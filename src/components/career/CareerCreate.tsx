@@ -9,7 +9,7 @@ import { cardPool, seasonLabel } from '../../hunt/cards';
 import { CATEGORIES, categoryLabel, categoryScore, feetInches, type CategoryId, type CategoryValues } from '../../career/categories';
 import { careerRarity, eliteRanks, rerollLowest, newWheel, spin, respin, move, take, landed, neighbour, wheelCategories, primeBoost, mustTake, canSpin, isComplete, openWheels, luckyLeft, boostLeft, ultraCheat, ultraOptions, REEL_LENGTH, STAR_BONUS, ELITE_MAX, PRIME_BOOST_POINTS, ULTRA_COST, ULTRA_RATING, ULTRA_CARD, type WheelState, type Wheel, type WheelRelics } from '../../career/wheel';
 import {
-  READINESS, NORMAL_READINESS, sandboxBuild, setSandbox, primeFromSandbox, categoryPaths, SANDBOX_MIN, SANDBOX_MAX, SANDBOX_HEIGHT, SANDBOX_WEIGHT, type SandboxBuild,
+  READINESS, NORMAL_READINESS, sandboxBuild, sandboxRatingCap, setSandbox, primeFromSandbox, categoryPaths, SANDBOX_MIN, SANDBOX_MAX, SANDBOX_HEIGHT, SANDBOX_WEIGHT, type SandboxBuild,
   suggestPosition, primeOverall, projectedPrime, buildPlayer, startProgress, primeFromBuild, capFor, buildSpent, rollPotential, RATING_CATEGORIES, BUILD_MIN, START_AGE, POTENTIAL_REROLLS,
   primeShape, type Prime, type Readiness, type Position, type Build,
 } from '../../career/create';
@@ -246,25 +246,38 @@ export function MyPlayerBuilder({ seed, onDone, onBack }: { seed: number; onDone
 
 // ---------------------------------------------------------------- Create Anything (unranked)
 
-/** Create Anything: every rating 1-120, any size, no budget. Just for fun: it never counts anywhere. Any rating (or
- * group) can be locked: it keeps exactly the number you gave it for the whole career, no growth and no aging. */
-export function SandboxBuilder({ onDone, onBack }: { onDone: (prime: Prime, locks: Record<string, number>) => void; onBack: () => void }) {
-  const [b, setB] = useState<SandboxBuild>(() => sandboxBuild(75));
-  const [locked, setLocked] = useState<ReadonlySet<string>>(() => new Set());
+export interface SandboxDraft { build: SandboxBuild; locked: ReadonlySet<string> }
+
+/** Create Anything: build an unranked player with optional rating locks. */
+export function SandboxBuilder({ draft, onDone, onBack }: {
+  draft?: SandboxDraft;
+  onDone: (prime: Prime, locks: Record<string, number>, draft: SandboxDraft) => void;
+  onBack: () => void;
+}) {
+  const [b, setB] = useState(() => draft?.build ?? sandboxBuild());
+  const [locked, setLocked] = useState<ReadonlySet<string>>(() => draft?.locked ?? new Set());
   const prime = primeFromSandbox(b);
   const pos = suggestPosition(prime);
+  const cap = sandboxRatingCap(b);
+  const presets = [1, 50, 75, 99, SANDBOX_MAX];
+  if (cap > SANDBOX_MAX) presets.push(cap);
   const groups = useMemo<RatingGroup[]>(() => CATEGORIES.filter(c => c.id !== 'size').map(c => ({ id: c.id, name: c.name, blurb: c.blurb, paths: categoryPaths(c.id) })), []);
   const free = (paths: string[]) => paths.filter(p => !locked.has(p));
   const setAll = (v: number) => setB(x => setSandbox(x, free(groups.flatMap(g => g.paths)), v));
   const lock = (paths: string[], on: boolean) => setLocked(prev => { const next = new Set(prev); for (const p of paths) { if (on) next.add(p); else next.delete(p); } return next; });
-  const done = () => onDone(prime, Object.fromEntries([...locked].map(p => [p, prime[groups.find(g => g.paths.includes(p))!.id as CategoryId][p]])));
+  const done = () => onDone(prime, Object.fromEntries([...locked].map(p => [p, prime[groups.find(g => g.paths.includes(p))!.id as CategoryId][p]])), { build: b, locked });
+  const overall = primeOverall(prime, 'exact', pos);
+  const overallBadge = <><span>PRIME OVERALL</span><b>{overall}</b></>;
   return <section className="hunt-stage cv-builder cv-sandbox">
     <CreateSteps step={0} />
     <div className="hunt-stage-head"><div><span className="pixel-eyebrow">CREATE ANYTHING</span><h2>Make him whatever you want</h2></div>
-      <div className="cv-budget"><span>PRIME OVERALL</span><b>{primeOverall(prime, 'exact', pos)}</b></div></div>
-    <p className="hint-text">Every rating from {SANDBOX_MIN} to {SANDBOX_MAX}, any height, no points to spend. <b>Just for fun:</b> this career never counts for leaderboards, XP, achievements or rewards.</p>
+      {b.extendedRatings ? <div className="cv-budget">{overallBadge}</div>
+        : <button type="button" className="cv-budget cv-sandbox-unlock" aria-label="Prime Overall (unlock 500 rating cap)"
+            onClick={() => setB(current => ({ ...current, extendedRatings: true }))}>{overallBadge}</button>}
+    </div>
+    <p className="hint-text" aria-live="polite">Every rating from {SANDBOX_MIN} to {cap}, any height, no points to spend. <b>Just for fun:</b> this career never counts for leaderboards, XP, achievements or rewards.</p>
     <div className="cv-sandbox-presets" role="group" aria-label="Set every rating">
-      <span>Set everything to</span>{[1, 50, 75, 99, 120].map(v => <button key={v} type="button" onClick={() => setAll(v)}>{v}</button>)}
+      <span>Set everything to</span>{presets.map(v => <button key={v} type="button" onClick={() => setAll(v)}>{v}</button>)}
       {locked.size > 0 && <span className="hint-text">({locked.size} locked, left as they are)</span>}
     </div>
     <div className="cv-sliders cv-sandbox-size">
@@ -273,10 +286,10 @@ export function SandboxBuilder({ onDone, onBack }: { onDone: (prime: Prime, lock
       <label><span>Weight <b>{b.weightLbs} lb</b></span><input type="range" min={SANDBOX_WEIGHT.min} max={SANDBOX_WEIGHT.max} value={b.weightLbs} onChange={e => setB({ ...b, weightLbs: Number(e.target.value) })} /></label>
     </div>
     <p className="hint-text"><PixelIcon name="lock" size={12} /> Lock a rating (or a whole group) and he keeps exactly that number his whole career: from his rookie year, with no growth and no aging. The group slider leaves it alone too.</p>
-    <RatingGroupsEditor groups={groups} value={p => b.values[p] ?? SANDBOX_MIN} min={SANDBOX_MIN} max={SANDBOX_MAX}
+    <RatingGroupsEditor groups={groups} value={p => b.values[p] ?? SANDBOX_MIN} min={SANDBOX_MIN} max={cap}
       onSet={(paths, v) => setB(x => setSandbox(x, paths, v))} locked={locked} onLock={lock}
       lockHint="Locked: he keeps this number his whole career (no growth, no aging); the group slider skips it." />
-    <p>Suggested position: <b>{pos}</b> · prime overall <b>{primeOverall(prime, 'exact', pos)}</b> <small className="hint-text">(over 99 a rating unlocks superstar effects: 110 athleticism plays all 48 minutes, 110 body owns the paint, 110 IQ lifts the team)</small></p>
+    <p>Suggested position: <b>{pos}</b> · prime overall <b>{overall}</b> <small className="hint-text">(over 99 a rating unlocks superstar effects: 110 athleticism plays all 48 minutes, 110 body owns the paint, 110 IQ lifts the team)</small></p>
     <div className="contest-actions"><button className="primary" onClick={done}>Next: name your player</button><button className="link-button" onClick={onBack}>Back</button></div>
   </section>;
 }

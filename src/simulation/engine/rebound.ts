@@ -1,6 +1,7 @@
 import type { Attributes } from '../types';
 import type { AggregatedFlags } from './effective';
 import type { RNG } from './rng';
+import { createAnythingPower } from './createAnything';
 
 export interface RebounderCandidate {
   playerId: string;
@@ -12,6 +13,11 @@ export interface RebounderCandidate {
 /** Calibrated so league-wide offensive rebound rate lands near the NBA's ~25% (it sat at ~47% without it). */
 export const DEFENSIVE_POSITION_EDGE = 2.7;
 const HEIGHT_PIVOT = 79, HEIGHT_POWER = 7;
+
+function reboundPower(c: RebounderCandidate): number {
+  const ratings = c.flags.createAnythingRatings;
+  return ratings ? createAnythingPower(c.isOffense ? ratings.offense.offensiveRebounding : ratings.defense.defensiveRebounding) : 0;
+}
 
 /** Returns the playerId who secures the rebound. Missed-shot location subtly shifts weights. */
 export function resolveRebound(
@@ -32,17 +38,17 @@ export function resolveRebound(
     // Superlinear so strong rebounders (usually bigs) clearly out-rebound guards, but not so steep that one big takes
     // every board: calibrated so the league leader lands near 13-14 per game and nobody averages 15+ (NBA 2023-24: 13.7).
     let w = (1 + Math.pow(Math.max(0, reb), 1.7) / 30 + vertical + threeBonus) * height;
-    w *= c.flags.reboundMultiplier;
+    w *= c.flags.reboundMultiplier * (1 + 5 * reboundPower(c));
     // Defenders start between their man and the rim (box-out position): real offenses win only ~1 in 4 misses.
     if (!c.isOffense) w *= DEFENSIVE_POSITION_EDGE;
     w *= c.isOffense ? offenseFrequencyMult : defenseFrequencyMult;
     return Math.max(0.01, w);
   });
-  // A rebounder rated past 99 (Career Mode) still can't take every board: at most about a third of the misses.
+  // Ordinary superstars have a soft ceiling on their share of rebounds. Exceptional sandbox ratings can break it.
   const total = weights.reduce((a, b) => a + b, 0);
   candidates.forEach((c, i) => {
     const reb = c.isOffense ? c.attributes.offense.offensiveRebounding : c.attributes.defense.defensiveRebounding;
-    if (reb > 99 && c.flags.reboundMultiplier === 1) weights[i] = Math.min(weights[i], 0.45 * (total - weights[i]));
+    if (reb > 99 && c.flags.reboundMultiplier === 1 && reboundPower(c) === 0) weights[i] = Math.min(weights[i], 0.45 * (total - weights[i]));
   });
   const idx = rng.weightedPick(weights);
   return candidates[idx].playerId;

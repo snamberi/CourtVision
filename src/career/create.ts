@@ -2,6 +2,7 @@ import type { PlayerSeason, PositionSuitability } from '../simulation/types';
 import type { BuildShape } from './prototype';
 import { makeDefaultSeason } from '../simulation/presets/samplePlayers';
 import { calculateOverall } from '../simulation/engine/overall';
+import { CREATE_ANYTHING_BASE_CAP, EXTENDED_CAREER_RATING_MAX } from '../simulation/engine/createAnything';
 import { positionsFrom } from '../history/realPlayers';
 import { RNG } from '../simulation/engine/rng';
 import { CATEGORIES, CATEGORY_BY_ID, MEASUREMENTS, categoryScore, categoryValues, withCategory, type CategoryId, type CategoryValues } from './categories';
@@ -48,7 +49,7 @@ export function valuesAt(prime: Prime, progress: Progress, readiness: Readiness)
         continue;
       }
       const top = target + r.primeBonus;
-      // Ratings top out at 120 (the best ever at something, see wheel.ts); an Ultra Cheat category keeps its 125.
+      // Training can reach 120, or the chosen target when a build already goes higher.
       vals[path] = clamp(top * (r.start + (1 - r.start) * p), exact ? 1 : 20, Math.max(120, target));
     }
     out[c.id] = vals;
@@ -141,9 +142,16 @@ export function primeOverall(prime: Prime, readiness: Readiness, pos: Position):
 
 // ---------------------------------------------------------------- Create Anything (unranked)
 
-/** Create Anything: every rating 1-120, any height. Values are "group.field" → rating, set per field. */
-export interface SandboxBuild { heightIn: number; wingspanIn: number; weightLbs: number; values: Record<string, number> }
-export const SANDBOX_MIN = 1, SANDBOX_MAX = 120;
+/** Create Anything ratings, keyed "group.field". */
+export interface SandboxBuild {
+  heightIn: number;
+  wingspanIn: number;
+  weightLbs: number;
+  values: Record<string, number>;
+  extendedRatings?: true;
+}
+export const SANDBOX_MIN = 1, SANDBOX_MAX = CREATE_ANYTHING_BASE_CAP;
+export const sandboxRatingCap = (b: SandboxBuild) => b.extendedRatings ? EXTENDED_CAREER_RATING_MAX : SANDBOX_MAX;
 export const SANDBOX_HEIGHT = { min: 60, max: 100 } as const;
 export const SANDBOX_WEIGHT = { min: 130, max: 400 } as const;
 
@@ -153,14 +161,17 @@ export function sandboxBuild(rating = 75, heightIn = 79): SandboxBuild {
   for (const c of CATEGORIES) for (const [g, k] of c.fields) if (!MEASUREMENTS.has(k)) values[`${g}.${k}`] = rating;
   return { heightIn, wingspanIn: heightIn + 4, weightLbs: 220, values };
 }
-/** Sets every rating of a category (or one field) to a value in 1-120. */
-export const setSandbox = (b: SandboxBuild, paths: string[], v: number): SandboxBuild =>
-  ({ ...b, values: { ...b.values, ...Object.fromEntries(paths.map(p => [p, Math.max(SANDBOX_MIN, Math.min(SANDBOX_MAX, Math.round(v)))])) } });
+/** Sets the chosen ratings within the build's current cap. */
+export function setSandbox(b: SandboxBuild, paths: string[], v: number): SandboxBuild {
+  const rating = clamp(v, SANDBOX_MIN, sandboxRatingCap(b));
+  return { ...b, values: { ...b.values, ...Object.fromEntries(paths.map(p => [p, rating])) } };
+}
 export const categoryPaths = (id: CategoryId) => CATEGORY_BY_ID.get(id)!.fields.filter(([, k]) => !MEASUREMENTS.has(k)).map(([g, k]) => `${g}.${k}`);
 
 export function primeFromSandbox(b: SandboxBuild): Prime {
   const h = Math.max(SANDBOX_HEIGHT.min, Math.min(SANDBOX_HEIGHT.max, Math.round(b.heightIn)));
   const span = Math.max(h - 12, Math.min(h + 18, Math.round(b.wingspanIn)));
+  const cap = sandboxRatingCap(b);
   const prime = {} as Prime;
   for (const c of CATEGORIES) {
     const vals: CategoryValues = {};
@@ -168,7 +179,7 @@ export function primeFromSandbox(b: SandboxBuild): Prime {
       const path = `${g}.${k}`;
       vals[path] = k === 'heightInches' ? h : k === 'wingspanInches' ? span : k === 'standingReachInches' ? Math.round(h * 1.32 + (span - h) * 0.6)
         : k === 'weightLbs' ? Math.max(SANDBOX_WEIGHT.min, Math.min(SANDBOX_WEIGHT.max, Math.round(b.weightLbs)))
-        : Math.max(SANDBOX_MIN, Math.min(SANDBOX_MAX, Math.round(b.values[path] ?? 75)));
+        : clamp(b.values[path] ?? 75, SANDBOX_MIN, cap);
     }
     prime[c.id] = vals;
   }

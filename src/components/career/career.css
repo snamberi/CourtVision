@@ -311,6 +311,19 @@ div.mp-callout { cursor: default; }
 
 /* Create Anything */
 .cv-sandbox-road { border-color: var(--c-border-ffd166, #ffd166); }
+.cv-sandbox button.cv-sandbox-unlock,
+.cv-sandbox button.cv-sandbox-unlock:hover:not(:disabled),
+.cv-sandbox button.cv-sandbox-unlock:active:not(:disabled) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  box-shadow: none;
+  transform: none;
+  cursor: inherit;
+}
 .cv-sandbox-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; }
 .cv-sandbox-presets button { min-width: 44px; }
 .cv-sandbox-size { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 8px 0 12px; }

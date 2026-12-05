@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { useEffect, useState } from 'react';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 import { RatingGroupsEditor } from '../components/RatingGroupsEditor';
+import { SandboxBuilder } from '../components/career/CareerCreate';
 
 afterEach(cleanup);
 const PATHS = ['offense.threePoint', 'offense.corner3', 'offense.pullUp3'];
@@ -36,4 +37,40 @@ describe('grouped ratings with locks', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Unlock Three-Point' }));
     expect(seen.locks.size).toBe(0);
   });
+});
+
+it('unlocks the hidden cap once per Create Anything draft and keeps the caps on individual controls', () => {
+  const onDone = vi.fn<Parameters<typeof SandboxBuilder>[0]['onDone']>();
+  const onBack = () => {};
+  const builder = render(<SandboxBuilder onDone={onDone} onBack={onBack} />);
+  const groupValue = screen.getByRole('spinbutton', { name: 'Three-Point value' });
+  fireEvent.change(groupValue, { target: { value: '500' } });
+  expect(groupValue.getAttribute('max')).toBe('120');
+  expect((groupValue as HTMLInputElement).value).toBe('120');
+  expect(screen.queryByRole('button', { name: '500' })).toBeNull();
+
+  const group = within(groupValue.closest('li')!);
+  fireEvent.click(group.getByRole('button', { name: /fine-tune/i }));
+  const rating = group.getByRole('slider', { name: 'Three Point' });
+  expect(rating.getAttribute('max')).toBe('120');
+  fireEvent.click(screen.getByRole('button', { name: /unlock 500 rating cap/i }));
+  expect(screen.queryByRole('button', { name: /unlock 500 rating cap/i })).toBeNull();
+  expect(groupValue.getAttribute('max')).toBe('500');
+  expect(rating.getAttribute('max')).toBe('500');
+  expect((rating as HTMLInputElement).value).toBe('120');
+  fireEvent.change(rating, { target: { value: '450' } });
+  fireEvent.click(group.getByRole('button', { name: 'Lock Three Point' }));
+  fireEvent.click(screen.getByRole('button', { name: '500' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Next: name your player' }));
+  const [prime, locks, draft] = onDone.mock.calls[0];
+  expect(prime.threePoint['offense.threePoint']).toBe(450);
+  expect(prime.threePoint['offense.corner3']).toBe(500);
+  expect(locks['offense.threePoint']).toBe(450);
+
+  builder.unmount();
+  const returned = render(<SandboxBuilder draft={draft} onDone={onDone} onBack={onBack} />);
+  expect(screen.getByRole('spinbutton', { name: 'Three-Point value' }).getAttribute('max')).toBe('500');
+  returned.unmount();
+  render(<SandboxBuilder onDone={onDone} onBack={onBack} />);
+  expect(screen.getByRole('spinbutton', { name: 'Three-Point value' }).getAttribute('max')).toBe('120');
 });

@@ -8,7 +8,7 @@ import type { LeagueRulesSettings } from '../leagueRules';
 import { computeRuleMods } from './ruleMods';
 import { applyEraRules } from '../eraRules';
 import { RNG } from './rng';
-import { resolveEffectivePlayer, CAREER_RATING_MAX } from './effective';
+import { resolveEffectivePlayer, onCourtRatingCap } from './effective';
 import { simulatePossession, type OnCourtPlayer, type PlayCall, type LastShotType, type PossessionResult } from './possession';
 import { shotFeet } from '../shotDistance';
 import { computeMatchups } from './matchups';
@@ -108,7 +108,8 @@ function buildOnCourtPlayer(season: PlayerSeason, fatigueMap: Record<PlayerId, F
 }
 function buildStaticOnCourt(season: PlayerSeason, customBadges: Badge[], sandboxMode: boolean, chemistryModifier: number): StaticOnCourt {
   const eff = resolveEffectivePlayer(season, customBadges, sandboxMode);
-  const clamp = (v: number) => Math.max(0, Math.min(sandboxMode ? 200 : season.careerPlayer || season.highRatings ? CAREER_RATING_MAX : 99, v));
+  const cap = sandboxMode ? Math.max(200, onCourtRatingCap(season)) : onCourtRatingCap(season);
+  const clamp = (v: number) => Math.max(0, Math.min(cap, v));
   // Team chemistry nudges communication/decision-making attributes without overpowering raw ability.
   if (chemistryModifier !== 0) {
     eff.attributes.offense.passingIQ = clamp(eff.attributes.offense.passingIQ + chemistryModifier);

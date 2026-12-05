@@ -1,7 +1,10 @@
 import type { Attributes, Badge, BadgeEffect, PlayerSeason } from '../types';
 import { getBadgeById } from '../badges';
+import { EXTENDED_CAREER_RATING_MAX } from './createAnything';
 
 export interface AggregatedFlags {
+  /** The original ratings for an unlocked Create Anything player, before on-court scaling. */
+  createAnythingRatings?: Attributes;
   perfectShooter: boolean;
   perfectBlocker: boolean;
   perfectStealer: boolean;
@@ -66,6 +69,7 @@ export function resolveEffectivePlayer(
   sandboxMode = false,
 ): EffectivePlayer {
   const attributes: Attributes = JSON.parse(JSON.stringify(season.attributes));
+  const createAnythingRatings = season.careerPlayer && season.extendedCareerRatings ? season.attributes : undefined;
   const flags = emptyFlags();
 
   for (const badgeId of new Set(season.badges)) {
@@ -74,14 +78,13 @@ export function resolveEffectivePlayer(
     applyEffect(attributes, flags, badge.effect);
   }
 
+  const activeFlags = sandboxMode ? flags : emptyFlags();
+  if (createAnythingRatings) activeFlags.createAnythingRatings = createAnythingRatings;
   if (!sandboxMode) {
-    // Realistic mode: clamp all numeric ratings to [0, 99], ignore broken flags. Career Mode's player can be one of
-    // history's greats at something (up to 120, see career/wheel.ts).
-    clampRealistic(attributes, season.careerPlayer || season.highRatings ? CAREER_RATING_MAX : 99);
-    return { attributes, flags: emptyFlags(), sandboxMode: false };
+    // Realistic mode keeps its usual rating limits, with higher caps for career players.
+    clampRealistic(attributes, onCourtRatingCap(season));
   }
-
-  return { attributes, flags, sandboxMode: true };
+  return { attributes, flags: activeFlags, sandboxMode };
 }
 
 function applyEffect(attributes: Attributes, flags: AggregatedFlags, effect: BadgeEffect) {
@@ -114,6 +117,9 @@ function applyEffect(attributes: Attributes, flags: AggregatedFlags, effect: Bad
 
 /** The highest rating Career Mode's player can carry: 120 (the best ever at something), 125 from Ultra Cheat. */
 export const CAREER_RATING_MAX = 125;
+export const onCourtRatingCap = (player: PlayerSeason) =>
+  player.careerPlayer && player.extendedCareerRatings ? EXTENDED_CAREER_RATING_MAX
+    : player.careerPlayer || player.highRatings ? CAREER_RATING_MAX : 99;
 
 /** Past 99 a rating counts half on the court: a 120 shooter is the best ever, not a 70% three-point shooter. */
 const pastNinetyNine = (v: number, max: number) => (v > 99 && max > 99 ? 99 + (Math.min(max, v) - 99) / 2 : Math.min(max, v));

@@ -3,6 +3,7 @@ import type { Attributes } from '../types';
 import type { AggregatedFlags } from './effective';
 import type { ShotType } from './shot';
 import { RIM_TYPES } from './shot';
+import { createAnythingPower } from './createAnything';
 
 export interface BallHandlerCandidate {
   playerId: string;
@@ -10,6 +11,7 @@ export interface BallHandlerCandidate {
   fatigueLevel: number;
   onCourt: boolean;
   iq?: number; // superFactor of IQ past 99 (superstar.ts): a floor general gets the ball more
+  usageBoost?: number;
 }
 
 /** Explicitly determines which on-court player has the ball this possession.
@@ -20,7 +22,7 @@ export function chooseBallHandler(candidates: BallHandlerCandidate[], rng: RNG):
   const weights = onCourt.map((c) => {
     // A floor general runs the offense whatever his position: his priority climbs toward 100.
     const priority = c.priority + (100 - c.priority) * 0.8 * (c.iq ?? 0);
-    return Math.max(0.3, Math.pow(priority / 100, 1.7) * 100) * (1 - c.fatigueLevel * 0.15) * (1 + (c.iq ?? 0));
+    return Math.max(0.3, Math.pow(priority / 100, 1.7) * 100) * (1 - c.fatigueLevel * 0.15) * (1 + (c.iq ?? 0)) * (1 + (c.usageBoost ?? 0));
   });
   const idx = rng.weightedPick(weights);
   return onCourt[idx].playerId;
@@ -28,6 +30,11 @@ export function chooseBallHandler(candidates: BallHandlerCandidate[], rng: RNG):
 
 /** Extra block reach from height past 7'0" (1 = no change). */
 export const blockLength = (heightInches: number) => 1 + Math.max(0, Math.min(96, heightInches || 0) - 84) * 0.17;
+
+export function createAnythingBlockPower(flags: AggregatedFlags): number {
+  const ratings = flags.createAnythingRatings?.defense;
+  return ratings ? createAnythingPower(Math.max(ratings.block, ratings.blockTiming, ratings.rimProtection)) : 0;
+}
 
 export function computeBlockProbability(
   defense: Attributes,
@@ -48,10 +55,12 @@ export function computeBlockProbability(
   // 0-100 shot-blocking skill; the curve keeps ordinary defenders modest and lets true rim protectors stand out.
   const skill = Math.max(0, Math.min(100, block * 0.35 + rimProtection * 0.2 + blockIQ * 0.15 + timing * 0.15 + vertical * 0.15));
   const talent = Math.pow(skill / 100, 1.8);
+  const power = createAnythingBlockPower(flags);
 
   // Jump shots are rarely blocked (NBA: about 1-2% of jumpers).
   if (!RIM_TYPES.includes(shotType) && shotType !== 'postShot' && shotType !== 'hook') {
-    return Math.max(0, Math.min(0.06, (0.004 + talent * 0.02) * blockFrequencyMult));
+    const base = Math.max(0, Math.min(0.06, (0.004 + talent * 0.02) * blockFrequencyMult));
+    return base + (1 - base) * 0.48 * power;
   }
   // Around the rim: about 8% for an average defender, 15-18% for an elite rim protector (NBA teams block about
   // 5 shots a game). Good finishers get their shot off more often.
@@ -60,5 +69,6 @@ export function computeBlockProbability(
   p *= blockLength(defense.physical.heightInches);
   p *= blockFrequencyMult;
   // The usual ceiling, raised for giants: their reach gets to shots nobody else can.
-  return Math.max(0.005, Math.min(0.35 * Math.min(1.15, blockLength(defense.physical.heightInches)), p));
+  const base = Math.max(0.005, Math.min(0.35 * Math.min(1.15, blockLength(defense.physical.heightInches)), p));
+  return base + (1 - base) * 0.84 * power;
 }

@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { sandboxBuild, setSandbox, primeFromSandbox, categoryPaths, buildPlayer, valuesAt, startProgress, primeOverall, SANDBOX_MAX, SANDBOX_MIN, type Progress } from '../career/create';
 import { CATEGORIES } from '../career/categories';
-import { isSandboxCareer, type CareerMeta } from '../career/career';
+import { isSandboxCareer, joinDraft, newCareerMeta, type CareerMeta } from '../career/career';
 import { careerCacheOf } from '../profile/profile';
 import { derive } from '../../server/derive';
 import { starLift, STAR_FROM, STAR_MAX } from '../simulation/engine/superstar';
+import { resolveEffectivePlayer } from '../simulation/engine/effective';
+import { simulateGame } from '../simulation/engine/game';
+import { generateFullLeague } from '../simulation/leagueGenerator';
+import { computeMakeProbability, type ShotContext } from '../simulation/engine/shot';
+import { computeBlockProbability } from '../simulation/engine/ballHandler';
 
 const full = (v: number) => Object.fromEntries(CATEGORIES.map(c => [c.id, v])) as Progress;
 
@@ -38,6 +43,77 @@ describe('Career: Create Anything', () => {
     expect(primeOverall(prime, 'exact', 'SF')).toBeGreaterThan(99);
     // A normal readiness still grows him toward what you built.
     expect(valuesAt(prime, startProgress(), 'balanced').athleticism['physical.speed']).toBeLessThan(120);
+  });
+
+  it('carries an unlocked 500-rated build through the draft and onto the court', () => {
+    const build = { ...sandboxBuild(), extendedRatings: true } as const;
+    const paths = CATEGORIES.flatMap(c => categoryPaths(c.id));
+    const prime = primeFromSandbox(setSandbox(build, paths, 600));
+    expect(prime.body['physical.weightLbs']).toBe(build.weightLbs);
+    const { league, extras } = generateFullLeague(21, 4, 10, 12, '2026', { priorSeasons: false });
+    const meta = newCareerMeta('max', 7, 'sandbox', { name: 'Max Out', pos: 'SF', jersey: 7 }, prime, 'exact', 'Max Out', '2026', startProgress());
+    const { trueSeason: player } = joinDraft(league, extras, { ...meta, extendedRatings: true }).extras.draftClass[0];
+    for (const path of paths) {
+      const [group, key] = path.split('.');
+      expect(player.attributes[group as keyof typeof player.attributes]).toHaveProperty(key, 500);
+    }
+    const effective = resolveEffectivePlayer(player);
+    expect(effective.attributes.offense.threePoint).toBe(299.5);
+    expect(effective.attributes.physical.speed).toBe(299.5);
+    const { trueSeason: wheelPlayer } = joinDraft(league, extras, { ...meta, mode: 'wheel', extendedRatings: true }).extras.draftClass[0];
+    expect(resolveEffectivePlayer(wheelPlayer).attributes.offense.threePoint).toBe(112);
+    const [home, away] = league.teams;
+    const game = simulateGame({
+      home: { ...home, seasons: [...home.seasons, { ...player, teamId: home.teamId }] },
+      away,
+      settings: { ...league.settings, seed: 7, sandboxMode: false, teamChemistryEnabled: true, injuriesEnabled: false },
+    });
+    expect(game.homeBox.players[player.playerId]?.minutes).toBeGreaterThan(0);
+  });
+
+  it('makes extreme shooting ratings take over their own shot types', () => {
+    const defense: ShotContext = { type: 'corner3', contest: 'heavy', fatigueLevel: 0, isClutch: false, isPlayoffs: false, shootingVariance: 0 };
+    const effective = (rating: number) => {
+      const build = setSandbox({ ...sandboxBuild(), extendedRatings: true }, ['offense.threePoint'], rating);
+      const player = buildPlayer({ name: 'Specialist', pos: 'SF', jersey: 2 }, primeFromSandbox(build), startProgress(), 'exact', '2026', 19, 7);
+      return resolveEffectivePlayer({ ...player, careerPlayer: true, extendedCareerRatings: true });
+    };
+    const baseline = effective(120);
+    const dominant = effective(250);
+    const extreme = effective(500);
+    const shot = (p: typeof baseline, ctx = defense) => computeMakeProbability(p.attributes, ctx, p.flags, 0.5);
+    expect(shot(dominant)).toBeGreaterThan(shot(baseline) + 0.25);
+    expect(shot(extreme)).toBe(1);
+    expect(shot(extreme, { ...defense, type: 'layup' })).toBe(shot(baseline, { ...defense, type: 'layup' }));
+    expect(computeBlockProbability(extreme.attributes, 'layup', 70, extreme.flags))
+      .toBe(computeBlockProbability(baseline.attributes, 'layup', 70, baseline.flags));
+  });
+
+  it('makes 250 dominate actual possessions, with 500 reaching another tier', () => {
+    const { league, extras } = generateFullLeague(21, 4, 10, 12, '2026', { priorSeasons: false });
+    const paths = CATEGORIES.flatMap(c => categoryPaths(c.id));
+    const [home, away] = league.teams;
+    const play = (rating: number, unlocked: boolean) => {
+      const build = setSandbox({ ...sandboxBuild(), ...(unlocked ? { extendedRatings: true } : {}) }, paths, rating);
+      const meta = newCareerMeta('power', 7, 'sandbox', { name: 'Power Test', pos: 'SF', jersey: 7 }, primeFromSandbox(build), 'exact', 'Power Test', '2026', startProgress());
+      const { trueSeason } = joinDraft(league, extras, { ...meta, extendedRatings: build.extendedRatings }).extras.draftClass[0];
+      return [7, 14, 33, 51].map(seed => simulateGame({
+        home: { ...home, seasons: [...home.seasons, { ...trueSeason, teamId: home.teamId }] },
+        away,
+        settings: { ...league.settings, seed, sandboxMode: false, injuriesEnabled: false },
+      }).homeBox.players[trueSeason.playerId]);
+    };
+    const baseline = play(120, false);
+    expect(play(120, true)).toEqual(baseline);
+    const dominant = play(250, true);
+    const extreme = play(500, true);
+    const mean = (rows: typeof baseline, key: 'points' | 'stl' | 'blk') => rows.reduce((sum, row) => sum + row[key], 0) / rows.length;
+    expect(mean(dominant, 'points')).toBeGreaterThan(mean(baseline, 'points') + 35);
+    expect(mean(extreme, 'points')).toBeGreaterThan(mean(dominant, 'points') + 25);
+    for (const key of ['stl', 'blk'] as const) {
+      expect(mean(dominant, key)).toBeGreaterThan(mean(baseline, key) + 5);
+      expect(mean(extreme, key)).toBeGreaterThan(mean(dominant, key) + 5);
+    }
   });
 
   it('never counts for XP, achievements or the online boards', () => {

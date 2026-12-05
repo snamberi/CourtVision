@@ -1,4 +1,5 @@
 import { superFactor, bodyOf } from './superstar';
+import { createAnythingPower } from './createAnything';
 import type { Attributes, ShotTendencies } from '../types';
 import type { AggregatedFlags } from './effective';
 import type { RNG } from './rng';
@@ -26,6 +27,8 @@ export interface ShotContext {
   defenderDefensiveIQ?: number; // for defensiveIQImpact
   ruleMods?: ShotRuleMods; // League Rules multipliers - see ruleMods.ts; omitted entirely => identical to pre-League-Rules behavior
   superBoost?: number; // IQ past 99 (superstar.ts): added to the make chance; 0 or omitted for ordinary players
+  /** An extreme passer can create a much easier look for a teammate. */
+  createdLook?: number;
 }
 
 function abilityForType(offense: Attributes['offense'], type: ShotType): number {
@@ -46,6 +49,14 @@ function abilityForType(offense: Attributes['offense'], type: ShotType): number 
     catchAndShoot3: 'catchAndShoot',
   };
   return offense[map[type]] as number;
+}
+
+export function createAnythingShotPower(flags: AggregatedFlags, type: ShotType): number {
+  const ratings = flags.createAnythingRatings?.offense;
+  if (!ratings) return 0;
+  const ability = abilityForType(ratings, type);
+  const rangeRating = THREE_POINT_TYPES.includes(type) ? ratings.threePoint : RIM_TYPES.includes(type) ? ratings.finishing : ratings.midrange;
+  return createAnythingPower(Math.max(ability, rangeRating));
 }
 
 /**
@@ -228,7 +239,10 @@ export function computeMakeProbability(
   // out around 50% on a single look and near Curry's 43% over a season.
   if (category === 'three' && p > THREE_SOFT_CAP) p = THREE_SOFT_CAP + (p - THREE_SOFT_CAP) * 0.25;
   const floor = category === 'rim' ? 0.12 : 0.06;
-  return Math.max(floor, Math.min(0.98, p));
+  const normal = Math.max(floor, Math.min(0.98, p));
+  const power = createAnythingShotPower(flags, ctx.type);
+  // Apply the extreme rating after the ordinary shooting curves and their soft ceilings.
+  return normal + (1 - normal) * (power + (1 - power) * (ctx.createdLook ?? 0));
 }
 
 export function resolveShot(
@@ -284,8 +298,8 @@ export function andOneProbability(type: ShotType, contest: ContestLevel): number
   return base[categoryOf(type)] * contestBoost[contest];
 }
 
-export function resolveFreeThrow(freeThrowRating: number, rng: RNG, difficultyMultiplier = 1): boolean {
+export function resolveFreeThrow(freeThrowRating: number, rng: RNG, difficultyMultiplier = 1, flags?: AggregatedFlags): boolean {
   // An average rating lands near the NBA's ~78%; poor shooters sit in the 60s, specialists near 90%.
   const p = Math.max(0.45, Math.min(0.95, 0.445 + freeThrowRating * 0.0056 * (2 - difficultyMultiplier)));
-  return rng.chance(p);
+  return rng.chance(p + (1 - p) * createAnythingPower(flags?.createAnythingRatings?.offense.freeThrow));
 }

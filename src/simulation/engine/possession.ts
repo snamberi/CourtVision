@@ -1,9 +1,10 @@
 import { superFactor, bodyOf, iqOf } from './superstar';
+import { createAnythingPower } from './createAnything';
 import type { Attributes, PlayerId, PositionSuitability, RoleTendencies, PassingTendencies } from '../types';
 import type { AggregatedFlags } from './effective';
 import type { RNG } from './rng';
-import { chooseBallHandler, computeBlockProbability, blockLength, type BallHandlerCandidate } from './ballHandler';
-import { chooseShotType, rollContestLevel, resolveShot, resolveFreeThrow, foulDrawProbability, andOneProbability, THREE_POINT_TYPES, RIM_TYPES, type ShotType } from './shot';
+import { chooseBallHandler, computeBlockProbability, blockLength, createAnythingBlockPower, type BallHandlerCandidate } from './ballHandler';
+import { chooseShotType, rollContestLevel, resolveShot, resolveFreeThrow, foulDrawProbability, andOneProbability, createAnythingShotPower, THREE_POINT_TYPES, RIM_TYPES, type ShotType } from './shot';
 import { resolveTurnover, type TurnoverContext } from './turnover';
 import { resolveRebound, type RebounderCandidate } from './rebound';
 import type { PlayerStatLine } from '../boxscore';
@@ -129,6 +130,38 @@ function applyThreePointOverride(weights: Record<ShotType, number>, target: numb
   return boosted;
 }
 
+function scoringPower(p: OnCourtPlayer): number {
+  const raw = p.flags.createAnythingRatings?.offense;
+  return raw ? createAnythingPower(Math.max(raw.threePoint, raw.midrange, raw.finishing)) : 0;
+}
+
+function passingPower(p: OnCourtPlayer): number {
+  const raw = p.flags.createAnythingRatings?.offense;
+  return raw ? createAnythingPower(Math.max(raw.passing, raw.passingIQ, raw.passingAccuracy)) : 0;
+}
+
+/** Extra steals still happen on a live ball. An exceptional defender can jump a lane away from their own matchup. */
+function rollCreateAnythingSteal(defense: OnCourtPlayer[], primaryDefender: OnCourtPlayer, handler: OnCourtPlayer, isPass: boolean, rng: RNG) {
+  let player: OnCourtPlayer | undefined;
+  let probability = 0;
+  for (const candidate of defense) {
+    const raw = candidate.flags.createAnythingRatings?.defense;
+    if (!raw) continue;
+    const onBall = !isPass && candidate === primaryDefender;
+    const power = createAnythingPower(Math.max(raw.steal, onBall ? raw.onBallSteal : raw.passingLaneSteal));
+    const chance = power * (onBall ? 0.44 : isPass ? 0.34 : 0.17);
+    if (chance > probability) {
+      player = candidate;
+      probability = chance;
+    }
+  }
+  if (!player) return undefined;
+  const raw = handler.flags.createAnythingRatings?.offense;
+  const protection = raw ? createAnythingPower(isPass ? Math.max(raw.passing, raw.passingAccuracy) : Math.max(raw.ballHandling, raw.ballSecurity)) : 0;
+  probability *= 1 - 0.85 * protection;
+  return rng.chance(probability) ? { player, probability } : undefined;
+}
+
 export function simulatePossession(input: PossessionInput): PossessionResult {
   const { rng, offense, defense } = input;
   const mods = input.ruleMods ?? NEUTRAL_RULE_MODS;
@@ -144,6 +177,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
     fatigueLevel: p.fatigue.level,
     onCourt: true,
     iq: iqs[i],
+    usageBoost: 6 * Math.max(scoringPower(p), passingPower(p), createAnythingPower(p.flags.createAnythingRatings?.offense.ballHandling)),
   }));
   // Before the 3-point line (era rules) a last-shot call for a three becomes a jumper.
   const call = input.playCall?.kind === 'lastShot' && (input.playCall.shot ?? 'three') === 'three' && mods.shotTypeWeight.three === 0
@@ -179,7 +213,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
   if (call?.kind === 'threes') passFrequency += 10; // swing it for the open three
   passFrequency += iqs[offense.indexOf(bh)] * 25; // a floor general sets teammates up
   if (bh.pureScorer) passFrequency *= 1 - bh.pureScorer * PURE_SCORER_PASS_CUT; // a pure scorer looks for his own shot
-  passFrequency = Math.max(12, Math.min(90, passFrequency));
+  passFrequency = Math.max(12, Math.min(90, passFrequency) - 51 * scoringPower(bh));
   // A called isolation, post-up or last shot stays with the man it was drawn up for (unless he's doubled).
   const keepIt = !!focus && focus === bh && !doubleTeamed && (call!.kind === 'iso' || call!.kind === 'post' || call!.kind === 'lastShot');
   const willPass = !keepIt && rng.chance(passFrequency / 100) && offense.length > 1;
@@ -200,7 +234,10 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
     perimeterDefenseImpactMultiplier: mods.turnover.perimeterDefenseImpact,
   };
 
-  const tov = resolveTurnover(bh.attributes, turnoverCtx, bh.flags, rng);
+  const extraSteal = rollCreateAnythingSteal(defense, primaryDefender, bh, willPass, rng);
+  const tov = extraSteal
+    ? { occurred: true, type: willPass ? 'PASSING_LANE_STEAL' : 'ON_BALL_STEAL', probability: extraSteal.probability, causedBySteal: true, stealerCredit: 'ON_BALL' } as const
+    : resolveTurnover(bh.attributes, turnoverCtx, bh.flags, rng);
   if (tov.occurred) {
     events.push(`Turnover: ${tov.type}`);
     // Charges, offensive fouls and illegal screens are personal fouls as well as turnovers.
@@ -208,8 +245,8 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
     addDelta(statDeltas, bh.playerId, { tov: 1, [`turnoverBreakdown.${tov.type}` as any]: 1, ...(offensiveFoul ? { pf: 1 } : {}) });
     if (tov.causedBySteal) {
       // Passing-lane steals go mostly to the defenders who read the lanes best.
-      const stealer = tov.stealerCredit === 'ON_BALL' ? primaryDefender
-        : defense[rng.weightedPick(defense.map(d => 4 + Math.pow(Math.max(1, d.attributes.defense.passingLaneSteal + d.attributes.defense.stealIQ) / 20, 2)))];
+      const stealer = extraSteal?.player ?? (tov.stealerCredit === 'ON_BALL' ? primaryDefender
+        : defense[rng.weightedPick(defense.map(d => 4 + Math.pow(Math.max(1, d.attributes.defense.passingLaneSteal + d.attributes.defense.stealIQ) / 20, 2)))]);
       addDelta(statDeltas, stealer.playerId, { stl: 1 });
       events.push(`${stealer.playerId} STEAL`);
     }
@@ -226,7 +263,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
       const freeThrowOutcomes: boolean[] = [];
       let ftMakes = 0;
       for (let i = 0; i < 2; i++) {
-        const made = resolveFreeThrow(bh.attributes.offense.freeThrow, rng, mods.shot.freeThrowDifficulty);
+        const made = resolveFreeThrow(bh.attributes.offense.freeThrow, rng, mods.shot.freeThrowDifficulty, bh.flags);
         freeThrowOutcomes.push(made);
         if (made) ftMakes++;
       }
@@ -248,14 +285,15 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
       // Lower defender contest/closeout = more "open" = more likely to be the pass target.
       const openness = defender ? Math.max(5, 100 - (defender.attributes.defense.contest + defender.attributes.defense.closeout) / 2) : 40;
       // Go-to scorers want it back: the swing pass finds the team's star more often (NBA top scorers use ~30% of trips).
-      return 1 + p.role.spotUpShooter * 0.35 + p.role.catchAndShoot * 0.35 + p.role.cutter * 0.15 + openness * 0.5 + Math.max(0, p.ballDominance - 50) * 0.7;
+      const weight = 1 + p.role.spotUpShooter * 0.35 + p.role.catchAndShoot * 0.35 + p.role.cutter * 0.15 + openness * 0.5 + Math.max(0, p.ballDominance - 50) * 0.7;
+      return weight * (1 + 4 * scoringPower(p));
     });
     shooter = teammates[rng.weightedPick(weights)];
     assistCandidate = bh;
     // The ball swings before the shot: about a third of the time the last pass comes from a teammate, not the man who
     // brought it up, so assists spread around and the lead guard lands near the NBA's 10-12 a game rather than 15-20.
     const swingers = teammates.filter(p => p !== shooter);
-    if (swingers.length && rng.chance(ASSIST_SWING)) assistCandidate = swingers[rng.weightedPick(swingers.map(p => 1 + p.attributes.offense.passingIQ / 20 + p.role.secondaryBallHandler / 40))];
+    if (swingers.length && rng.chance(ASSIST_SWING * (1 - passingPower(bh)))) assistCandidate = swingers[rng.weightedPick(swingers.map(p => 1 + p.attributes.offense.passingIQ / 20 + p.role.secondaryBallHandler / 40))];
     events.push(`Pass to ${shooter.playerId}`);
   }
   const shooterDefender = defense[input.matchups[offense.indexOf(shooter)]] ?? primaryDefender;
@@ -274,12 +312,21 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
   // Block check happens before the make/miss roll. At the rim, the defense's best shot-blocker often rotates over
   // to challenge (weak-side help), which is why real blocks concentrate on centers.
   const isRimShot = RIM_TYPES.includes(shotType) || shotType === 'postShot' || shotType === 'hook';
-  const helper = isRimShot ? defense.reduce((best, d) => blockSkill(d) > blockSkill(best) ? d : best, defense[0]) : shooterDefender;
-  const blocker = helper && helper !== shooterDefender && rng.chance(HELP_BLOCK_SHARE) ? helper : shooterDefender;
+  let helper = isRimShot ? defense.reduce((best, d) => blockSkill(d) > blockSkill(best) ? d : best, defense[0]) : shooterDefender;
+  let helpPower = createAnythingBlockPower(helper.flags);
+  for (const defender of defense) {
+    const power = createAnythingBlockPower(defender.flags);
+    if (power > helpPower) {
+      helper = defender;
+      helpPower = power;
+    }
+  }
+  const helpChance = isRimShot ? HELP_BLOCK_SHARE + 0.55 * helpPower : 0.72 * helpPower;
+  const blocker = helper !== shooterDefender && rng.chance(helpChance) ? helper : shooterDefender;
   const blockProb = computeBlockProbability(
     blocker.attributes, shotType, shooter.attributes.offense.finishing, blocker.flags,
     mods.blockFrequency * mods.blockSuccess, mods.rimProtection,
-  );
+  ) * (1 - 0.96 * createAnythingShotPower(shooter.flags, shotType));
   addDelta(statDeltas, blocker.playerId, { blkAtt: 1 });
   if (rng.chance(blockProb)) {
     events.push(`${blocker.playerId} BLOCK`);
@@ -307,7 +354,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
     let ftMakes = 0;
     const freeThrowOutcomes: boolean[] = [];
     for (let i = 0; i < ftAttempts; i++) {
-      const made = resolveFreeThrow(shooter.attributes.offense.freeThrow, rng, mods.shot.freeThrowDifficulty);
+      const made = resolveFreeThrow(shooter.attributes.offense.freeThrow, rng, mods.shot.freeThrowDifficulty, shooter.flags);
       freeThrowOutcomes.push(made);
       if (made) ftMakes++;
     }
@@ -330,6 +377,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
     effectiveAttrsForShot = { ...shooter.attributes, offense };
   }
 
+  const creation = assistCandidate ? passingPower(assistCandidate) : 0;
   const shotResult = resolveShot(
     effectiveAttrsForShot,
     {
@@ -338,6 +386,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
       defenderDefensiveIQ: shooterDefender.attributes.defense.defensiveIQ,
       // His own shots are better picks; everyone gets better looks with him on the floor.
       superBoost: iqs[offense.indexOf(shooter)] * 0.05 + floorGeneral * 0.04,
+      createdLook: 0.5 * creation,
       ruleMods: deep ? { ...mods.shot, threePointDifficulty: mods.shot.threePointDifficulty + FOUR_POINT_DIFFICULTY } : mods.shot,
     },
     shooter.flags,
@@ -359,7 +408,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
     // And-1: made shot despite contact draws the foul for a bonus free throw.
     if (rng.chance(andOneProbability(shotType, contest))) {
       addDelta(statDeltas, shooterDefender.playerId, { pf: 1 });
-      const bonusMade = resolveFreeThrow(shooter.attributes.offense.freeThrow, rng, mods.shot.freeThrowDifficulty);
+      const bonusMade = resolveFreeThrow(shooter.attributes.offense.freeThrow, rng, mods.shot.freeThrowDifficulty, shooter.flags);
       freeThrowOutcomes.push(bonusMade);
       addDelta(statDeltas, shooter.playerId, { fta: 1, ftm: bonusMade ? 1 : 0, points: bonusMade ? 1 : 0 });
       if (bonusMade) points += 1;
@@ -368,7 +417,8 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
 
     if (assistCandidate) {
       // Not every pass before a make is an assist (the shooter often beats his man first).
-      const assistChance = Math.min(0.9, (0.6 + assistCandidate.attributes.offense.passingIQ * 0.0042 + assistCandidate.role.primaryBallHandler * 0.0008) * mods.assistFrequency + iqs[offense.indexOf(assistCandidate)] * 0.12);
+      const base = Math.min(0.9, (0.6 + assistCandidate.attributes.offense.passingIQ * 0.0042 + assistCandidate.role.primaryBallHandler * 0.0008) * mods.assistFrequency + iqs[offense.indexOf(assistCandidate)] * 0.12);
+      const assistChance = base + (1 - base) * creation;
       if (assistCandidate.flags.automaticAssist || rng.chance(assistChance)) {
         addDelta(statDeltas, assistCandidate.playerId, { ast: 1 });
         events.push(`${assistCandidate.playerId} AST`);

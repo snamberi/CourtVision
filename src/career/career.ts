@@ -23,7 +23,7 @@ import type { NbaHistory } from '../history/nbaHistoryData';
  */
 
 export type CareerMode = 'wheel' | 'myplayer' | 'sandbox' | 'yourplayer';
-/** Create Anything careers (every rating 1-120, chosen freely): just for fun, never on boards, XP or rewards. */
+/** Create Anything careers are just for fun, never on boards, XP or rewards. */
 export const isSandboxCareer = (m: { mode?: string }) => m.mode === 'sandbox';
 /** Your Player careers (your own player from the Closet, simmed): XP and rewards count, the leaderboards don't. */
 export const isYourPlayerCareer = (m: { mode?: string }) => m.mode === 'yourplayer';
@@ -65,6 +65,8 @@ export interface CareerMeta {
   difficulty?: Level;
   /** Create Anything: ratings locked at the value they were built with ("group.field" → value); no growth, no aging. */
   locks?: Record<string, number>;
+  /** Create Anything: the higher rating cap was unlocked when this career was built. */
+  extendedRatings?: true;
 }
 
 export const newCareerMeta = (id: string, seed: number, mode: CareerMode, identity: Identity, prime: Prime, readiness: Readiness, playerId: string, startSeason: string, progress: Progress): CareerMeta => ({
@@ -100,7 +102,11 @@ export function uniqueName(league: League, extras: GMLeagueExtras, name: string)
 
 /** Year one: the player joins the draft class (the league must be stopped at the draft). */
 export function joinDraft(league: League, extras: GMLeagueExtras, meta: CareerMeta): { league: League; extras: GMLeagueExtras } {
-  const rookie = { ...buildPlayer({ ...meta.identity, name: meta.playerId }, meta.prime, meta.progress, meta.readiness, league.season ?? meta.startSeason, START_AGE, meta.seed, meta.locks), careerPlayer: true };
+  const rookie: PlayerSeason = {
+    ...buildPlayer({ ...meta.identity, name: meta.playerId }, meta.prime, meta.progress, meta.readiness, league.season ?? meta.startSeason, START_AGE, meta.seed, meta.locks),
+    careerPlayer: true,
+    ...(isSandboxCareer(meta) && meta.extendedRatings ? { extendedCareerRatings: true } : {}),
+  };
   const prospect: DraftProspect = { playerId: meta.playerId, trueSeason: rookie, scoutedPotential: rookie.development.potential, scoutingAccuracy: 0.95 };
   return { league, extras: { ...extras, draftClass: [prospect, ...extras.draftClass.filter(d => d.playerId !== meta.playerId)] } };
 }

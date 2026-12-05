@@ -1,6 +1,7 @@
 import type { Attributes } from '../types';
 import type { AggregatedFlags } from './effective';
 import type { RNG } from './rng';
+import { createAnythingPower } from './createAnything';
 
 export type TurnoverType =
   | 'BAD_HANDLE'
@@ -99,7 +100,11 @@ export function computeTurnoverProbability(
 
   base *= ctx.turnoverFrequencyMultiplier;
 
-  return Math.max(0.002, Math.min(0.6, base));
+  const raw = flags.createAnythingRatings?.offense;
+  const protection = raw && createAnythingPower(ctx.isPass
+    ? Math.max(raw.passing, raw.passingAccuracy)
+    : Math.max(raw.ballHandling, raw.ballSecurity));
+  return Math.max(0.002, Math.min(0.6, base)) * (1 - 0.94 * (protection ?? 0));
 }
 
 export function resolveTurnover(
