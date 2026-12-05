@@ -184,7 +184,23 @@ begin
  select * into oldrow from public.profiles where id=target_id for update;
  if not found or oldrow.role='owner' or exists(select 1 from cv_dev_private.owners where user_id=target_id) then raise exception 'Player cannot be edited' using errcode='22023'; end if;
  if operation='rename' then
-   if new_name is null or new_name !~ '^[A-Za-z0-9_]{3,18}$' then raise exception 'Invalid username' using errcode='22023'; end if;
+   if new_name is null or new_name !~ '^[A-Za-z0-9_]{1,18} then raise exception 'Invalid username' using errcode='22023'; end if;
+   update public.profiles set username=new_name,updated_at=now() where id=target_id returning * into newrow;
+ elsif operation in ('ban','unban') then
+   update public.profiles set banned=(operation='ban'),updated_at=now() where id=target_id returning * into newrow;
+ else raise exception 'Unsupported edit' using errcode='22023'; end if;
+ insert into cv_dev_private.owner_audit(actor,target,action,reason,before_value,after_value)
+ values(auth.uid(),target_id,operation,trim(reason_text),jsonb_build_object('username',oldrow.username,'banned',oldrow.banned),jsonb_build_object('username',newrow.username,'banned',newrow.banned));
+ return jsonb_build_object('ok',true);
+end $$;
+revoke all on function cv_dev_private.edit_player(uuid,text,text,text) from public,anon,authenticated;
+grant execute on function cv_dev_private.edit_player(uuid,text,text,text) to authenticated;
+create or replace function public.cv_dev_edit_player(target_id uuid,operation text,new_name text,reason_text text) returns jsonb language sql security invoker set search_path='' as $$select cv_dev_private.edit_player(target_id,operation,new_name,reason_text)$$;
+revoke all on function public.cv_dev_edit_player(uuid,text,text,text) from public,anon,authenticated;
+grant execute on function public.cv_dev_edit_player(uuid,text,text,text) to authenticated;
+notify pgrst,'reload schema';
+commit;
+ then raise exception 'Invalid username' using errcode='22023'; end if;
    update public.profiles set username=new_name,updated_at=now() where id=target_id returning * into newrow;
  elsif operation in ('ban','unban') then
    update public.profiles set banned=(operation='ban'),updated_at=now() where id=target_id returning * into newrow;
