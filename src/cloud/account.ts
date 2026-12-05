@@ -5,6 +5,7 @@ import type { SupabaseClient, Session } from '@supabase/supabase-js';
 import { noteFeat } from '../profile/feats';
 import { noteHonors } from '../profile/cosmetics';
 import { noteOwnerAccess } from '../profile/ownerAccess';
+import { setOwnerLuck } from '../profile/ownerLuck';
 import { TIERS } from './ranked';
 import { IS_DESKTOP_BUILD } from '../appMode';
 
@@ -62,6 +63,7 @@ export function supa(): Promise<SupabaseClient> {
 async function applySession(client: SupabaseClient, s: Session | null) {
   const before = session?.user.id;
   session = s;
+  if (!s || before !== s.user.id) setOwnerLuck(null);
   void import('./push').then(m => m.clearForeignPush(s?.user.id ?? null)).catch(() => {});
   // Passes belong to the account: signed out, this browser forgets them (they come back on sign-in).
   if (!s) { setAccount({ status: 'signedOut', userId: null, email: null, provider: null, profile: null }); if (before) noteOwnerAccess(false); return; }
@@ -83,8 +85,19 @@ export async function refreshProfile(client?: SupabaseClient): Promise<CloudProf
   // Leaderboard honors are granted by the server at sync; they unlock titles, the medal icon and the prism colour.
   noteHonors(profile?.stats?.honors);
   // Owner access (profiles.role, set only from the SQL editor). A database without the column yet leaves it as it was.
-  const role = await c.from('profiles').select('role').eq('id', session.user.id).maybeSingle();
-  if (!role.error) noteOwnerAccess((role.data as { role?: string | null } | null)?.role === 'owner');
+  const roleUser = session?.user.id;
+  if (!roleUser) return null;
+  const role = await c.from('profiles').select('role').eq('id', roleUser).maybeSingle();
+  if (session?.user.id !== roleUser) return null;
+  const owner = !role.error && (role.data as { role?: string | null } | null)?.role === 'owner';
+  if (!role.error) noteOwnerAccess(owner);
+  if (owner) {
+    try {
+      const luck = await c.rpc('cv_dev_get_luck');
+      if (session?.user.id === roleUser) setOwnerLuck(luck.error ? null : luck.data == null ? null : Number(luck.data));
+    } catch { if (session?.user.id === roleUser) setOwnerLuck(null); }
+  } else setOwnerLuck(null);
+  if (session?.user.id !== roleUser) return null;
   const best = profile?.stats?.rankedBest;
   if (typeof best === 'string') {
     try { localStorage.setItem('cv-ranked-best', best); } catch { /* storage blocked */ }
