@@ -45,7 +45,7 @@ function Reel({ h, wheel, onSettled }: { h: NbaHistory; wheel: Wheel; onSettled:
     <div className="cv-reel-strip" onAnimationEnd={e => { if (e.animationName === 'cv-spin') onSettled(); }} style={{ transform: `translateX(${-(target * SLICE + SLICE / 2)}px)`, ['--from' as string]: `${-(START * SLICE + SLICE / 2)}px` }}>
       {strip.map((id, i) => { const c = pool.byId.get(id)!; return <div key={i} className={`cv-slice rarity-${careerRarity(h, c.id)} ${i === target ? 'on' : ''}`}>
         <PlayerAvatar playerId={c.name} mode="portrait" size={30} primaryColor={teamColors(c.team).primary} secondaryColor={teamColors(c.team).secondary} />
-        <span><b>{c.name}</b><small>'{String(c.end).slice(2)} · {c.ovr}</small></span>
+        <span><b>{c.name}</b><small>'{String(c.end).slice(2)} · {Math.min(125,c.ovr+(wheel.ownerOvr??0))}</small></span>
       </div>; })}
     </div>
   </div>;
@@ -68,7 +68,7 @@ function Landed({ h, s, wheel, index, onTake, onBoost }: { h: NbaHistory; s: Whe
     <RevealSparks key={id} rarity={rolledRarity} active={!used} />
     {star && !used && <div className="cv-star-burst" aria-hidden="true">STAR!</div>}
     <div className="cv-landed-head"><PlayerAvatar playerId={c.name} primaryColor={teamColors(c.team).primary} secondaryColor={teamColors(c.team).secondary} size={56} pose={star ? 'raise' : 'stand'} />
-      <div><small>{careerRarity(h, c.id).toUpperCase()} · {c.pos}{star ? ` · +${STAR_BONUS} TO EVERY SKILL` : ''}</small><strong>{c.name}{boost && <span className="cv-boost-badge">{boost.mode === 'prime' ? 'PRIME' : 'SURGE'}</span>}</strong><span>{seasonLabel(c.end)} {c.teamName} · {c.ovr} OVR</span></div></div>
+      <div><small>{careerRarity(h, c.id).toUpperCase()} · {c.pos}{star ? ` · +${STAR_BONUS} TO EVERY SKILL` : ''}</small><strong>{c.name}{boost && <span className="cv-boost-badge">{boost.mode === 'prime' ? 'PRIME' : 'SURGE'}</span>}</strong><span>{seasonLabel(c.end)} {c.teamName} · {Math.min(125,c.ovr+(wheel.ownerOvr??0))} OVR</span></div></div>
     {boost
       ? <p className="hint-text">{boost.mode === 'prime' ? `Prime Boost: +${PRIME_BOOST_POINTS} on ${boost.raised.length} ratings.` : `Already at his peak: ${boost.raised.length} skills up 10-20%.`} Height never changes; nothing passes {ELITE_MAX}.</p>
       : !used && <button className="cv-boost-btn" disabled={!canBoost} onClick={onBoost}
