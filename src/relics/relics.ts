@@ -1,3 +1,4 @@
+import { getOwnerLuck } from '../profile/ownerLuck';
 import { mergeFeats50, noteRelicFeat50, type RelicFeat50 } from './mastery50';
 import { applyDeliveries, cleanDeliveries, type Delivery } from './deliveries';
 import { annualEventBalance } from '../retention/holiday';
@@ -315,7 +316,7 @@ export function weeklyLuck(s: LuckView, now = new Date()): number {
   return active.includes(r.id) ? Math.round(luckOf(s, r.id) * WEEKLY_BOOST * 100) / 100 : 0;
 }
 /** All your luck: the relics, sets and this week's relic (no cap). */
-export const totalLuck = (s: LuckView, now = new Date()) => Math.round((luckPercent(s) + weeklyLuck(s, now)) * 100) / 100;
+export const totalLuck = (s: LuckView, now = new Date()) => getOwnerLuck() ?? Math.round((luckPercent(s) + weeklyLuck(s, now)) * 100) / 100;
 
 /* ---- Fusing: five spare copies of one rarity make a relic of the next rarity up. ---- */
 
