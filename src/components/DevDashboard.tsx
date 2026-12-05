@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { supa, useAccount } from '../cloud/account';
 import './DevDashboard.css';
 import { DevConsole } from './DevConsole';
+import { LivePlayers } from './DevLivePlayers';
 
 type Day = { day:string; new:number; total:number; active:number|null };
 type RecordValue = { name:string; value:number|string|null } | null;
@@ -22,15 +23,30 @@ function Tile({label,value,detail}:{label:string;value:number|string|null;detail
   return <div className="cvd-tile"><span>{label}</span><strong>{typeof value==='string'?value:fmt(value)}</strong>{detail&&<small>{detail}</small>}</div>;
 }
 function Graph({days,field,title}:{days:Day[];field:'new'|'total'|'active';title:string}) {
+  const [selected,setSelected]=useState<number|null>(null);
   const values=days.map(d=>d[field]);
   const max=Math.max(1,...values.map(v=>v??0));
   const step=days.length>1?1000/(days.length-1):1000;
-  const path=values.map((v,i)=>v==null?'':(i===0||values[i-1]==null?'M':'L')+(i*step)+' '+(145-v/max*130)).join(' ');
-  return <section className="cvd-panel"><div className="cvd-sectionhead"><h2>{title}</h2><small>Peak {fmt(max===1&&values.every(v=>!v)?0:max)}</small></div>
-    {values.every(v=>v==null)?<p>Not tracked for this range.</p>:<><svg className="cvd-chart" viewBox="0 0 1000 155" role="img" aria-label={title} preserveAspectRatio="none">
+  const pointX=(i:number)=>field==='total'?i*step:(i+0.5)*1000/days.length;
+  const pointY=(v:number)=>145-v/max*130;
+  const path=values.map((v,i)=>v==null?'':(i===0||values[i-1]==null?'M':'L')+pointX(i)+' '+pointY(v)).join(' ');
+  const index=selected==null||!days.length?null:Math.max(0,Math.min(days.length-1,selected));
+  const hovered=index==null?null:days[index];
+  const hoverValue=hovered?.[field]??null;
+  const x=index==null?0:pointX(index);
+  return <section className="cvd-panel"><div className="cvd-sectionhead"><h2>{title}</h2><small>Peak {values.every(v=>v==null)?'—':fmt(max===1&&values.every(v=>!v)?0:max)}</small></div>
+    {values.every(v=>v==null)?<p>Not tracked for this range.</p>:<><div className="cvd-chart-wrap">
+    <svg className="cvd-chart" viewBox="0 0 1000 155" role="img" aria-label={title+' — hover, tap or use arrow keys to inspect values'} tabIndex={0} preserveAspectRatio="none"
+      onPointerMove={e=>{const r=e.currentTarget.getBoundingClientRect();const fraction=Math.max(0,Math.min(1,(e.clientX-r.left)/Math.max(1,r.width)));setSelected(Math.min(days.length-1,field==='total'?Math.round(fraction*(days.length-1)):Math.floor(fraction*days.length)));}}
+      onPointerDown={e=>{const r=e.currentTarget.getBoundingClientRect();const fraction=Math.max(0,Math.min(1,(e.clientX-r.left)/Math.max(1,r.width)));setSelected(Math.min(days.length-1,field==='total'?Math.round(fraction*(days.length-1)):Math.floor(fraction*days.length)));}}
+      onPointerLeave={()=>setSelected(null)} onBlur={()=>setSelected(null)} onFocus={()=>setSelected(i=>i??days.length-1)}
+      onKeyDown={e=>{if(e.key==='Escape'){setSelected(null);return;}if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();setSelected(i=>e.key==='Home'?0:e.key==='End'?days.length-1:Math.max(0,Math.min(days.length-1,(i??days.length-1)+(e.key==='ArrowLeft'?-1:1))));}}}>
       {[15,47.5,80,112.5,145].map(y=><line key={y} x1="0" x2="1000" y1={y} y2={y} stroke="#29313d" vectorEffect="non-scaling-stroke"/>)}
-      {field==='total'?<path d={path} fill="none" stroke="#7dd3a7" strokeWidth="2" vectorEffect="non-scaling-stroke"/>:values.map((v,i)=>v==null?null:<rect key={days[i].day} x={i*1000/days.length+1} y={145-v/max*130} width={Math.max(1,1000/days.length-2)} height={v/max*130} rx="2" fill={field==='active'?'#7dd3a7':'#8bb9e7'}><title>{days[i].day}: {v}</title></rect>)}
-    </svg><div className="cvd-axis"><span>{dayLabel(days[0]?.day??'')}</span><span>{dayLabel(days.at(-1)?.day??'')}</span></div></>}
+      {field==='total'?<path d={path} fill="none" stroke="#7dd3a7" strokeWidth="2" vectorEffect="non-scaling-stroke"/>:values.map((v,i)=>v==null?null:<rect key={days[i].day} x={i*1000/days.length+1} y={pointY(v)} width={Math.max(1,1000/days.length-2)} height={v/max*130} rx="2" fill={field==='active'?'#7dd3a7':'#8bb9e7'}/>)}
+      {index!=null&&<><line x1={x} x2={x} y1="0" y2="145" stroke="#d1d9e5" strokeDasharray="4 4" vectorEffect="non-scaling-stroke"/>{hoverValue!=null&&<ellipse cx={x} cy={pointY(hoverValue)} rx="5" ry="4" fill="#f5f7fa" stroke="#10151d" vectorEffect="non-scaling-stroke"/>}</>}
+    </svg>
+    {hovered&&<div className="cvd-chart-tooltip" style={{left:Math.max(0,Math.min(100,x/10))+'%',transform:x<180?'translateX(0)':x>820?'translateX(-100%)':'translateX(-50%)'}} role="status"><strong>{new Date(hovered.day+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Tbilisi'})}</strong><span>{title}: <b>{hoverValue==null?'Not tracked':fmt(hoverValue)}</b></span><small>Registered: {fmt(hovered.total)} · New: {fmt(hovered.new)}</small></div>}
+    </div><div className="cvd-axis"><span>{dayLabel(days[0]?.day??'')}</span><span>{dayLabel(days.at(-1)?.day??'')}</span></div></>}
   </section>;
 }
 export default function DevDashboard() {
@@ -67,6 +83,7 @@ export default function DevDashboard() {
   const full30=d.trackingStarted<d.series.at(-30)!.day;
   const records:[string,RecordValue][]=[['Court Score',d.scoreRecord],['Playtime (hours)',d.hoursRecord],['Hunt wins',d.huntRecord],['82–0 titles',d.perfectRecord],['Created player legacy',d.legacyRecord]];
   return <main className="cvd-shell"><DevConsole key={current.user}><div className="cvd-header"><div><div className="cvd-eyebrow">COURTVISION / PRIVATE</div><h1>Community dashboard</h1><p>Owner only · Tbilisi time · {new Date(d.asOf).toLocaleString('en-GB',{timeZone:'Asia/Tbilisi'})}</p></div><button onClick={()=>setRefresh(n=>n+1)}>Refresh</button></div>
+    <LivePlayers compact/>
     <div className="cvd-grid">
       <Tile label="Registered accounts" value={d.registered} detail="Current non-anonymous accounts"/>
       <Tile label="New today" value={d.newToday}/>
@@ -85,7 +102,7 @@ export default function DevDashboard() {
       <Tile label="Created player records" value={d.createdPlayers}/>
     </div>
     <div className="cvd-sectionhead"><h2>Growth</h2><div className="cvd-range">{[7,30,90].map(n=><button key={n} aria-pressed={range===n} onClick={()=>setRange(n)}>{n}D</button>)}</div></div>
-    <div className="cvd-charts"><Graph days={days} field="total" title="Registered accounts over time"/><Graph days={days} field="new" title="New accounts per day"/><Graph days={days} field="active" title="Signed-in visitors per day"/></div>
+    <div className="cvd-charts"><Graph key={range+"-total"} days={days} field="total" title="Registered accounts over time"/><Graph key={range+"-new"} days={days} field="new" title="New accounts per day"/><Graph key={range+"-active"} days={days} field="active" title="Signed-in visitors per day"/></div>
     <div className="cvd-grid">
       <Tile label="Registration record" value={d.peakRegistrations?.count??null} detail={d.peakRegistrations?.day}/>
       <Tile label="Daily visit record" value={d.peakVisits?.count??null} detail={d.peakVisits?.day}/>
