@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { accessToken, supa } from '../cloud/account';
+import { accessToken, getAccount, supa } from '../cloud/account';
 import { setOwnerLuck } from '../profile/ownerLuck';
 import { usernameProblem } from '../lib/names';
 import { RELICS } from '../relics/relics';
@@ -60,8 +60,9 @@ function LuckTools(){
   if(!ready||busy)return;
   const n=reset?null:Number(value);
   if(!reset&&(!value.trim()||n==null||!Number.isFinite(n)||n<0||n>1000000)){setStatus('Enter a percentage from 0 to 1,000,000.');return;}
+  const ownerId=getAccount().userId;if(!ownerId)return;
   setBusy(true);setStatus('');
-  try{const c=await supa();const {data,error}=await c.rpc('cv_dev_set_luck',{luck_percent:n});if(error)throw error;const v=data==null?null:Number(data);setCurrent(v);setOwnerLuck(v);setStatus(v==null?'Normal relic luck restored.':'Owner luck saved. Reopen your game mode to use the new setting.');}catch(e){setStatus(typeof e==='object'&&e&&'message'in e?String(e.message):'Save failed.');}finally{setBusy(false);}
+  try{const c=await supa();const {data,error}=await c.rpc('cv_dev_set_luck',{luck_percent:n});if(error)throw error;if(getAccount().userId!==ownerId)return;const v=data==null?null:Number(data);setCurrent(v);setOwnerLuck(v);setStatus(v==null?'Normal relic luck restored.':'Owner luck saved. Reopen your game mode to use the new setting.');}catch(e){setStatus(typeof e==='object'&&e&&'message'in e?String(e.message):'Save failed.');}finally{setBusy(false);}
  }
  return <section className="cvd-panel"><h2>Personal luck override</h2><p>Only your owner account. Overrides total relic luck for modes that use it; shared-seed fairness rules and fixed relic-draw odds remain unchanged.</p><div className="cvd-tile"><span>Current override</span><strong>{!ready?'Loading…':current==null?'Normal':num(current)+'%'}</strong></div><fieldset disabled={!ready||busy}><legend>Test luck percentage</legend><label>Luck (%)<input type="number" min="0" max="1000000" step="0.01" value={value} onChange={e=>setValue(e.target.value)}/></label><div className="cvd-formrow">{[100,1000,10000,100000,1000000].map(n=><button key={n} onClick={()=>setValue(String(n))}>{num(n)}%</button>)}</div><div className="cvd-formrow"><button className="cvd-primary" onClick={()=>void save()}>Save override</button><button onClick={()=>void save(true)}>Reset to normal</button></div></fieldset><p role="status">{status}</p></section>;
 }
