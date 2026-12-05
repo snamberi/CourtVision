@@ -286,6 +286,17 @@ export function SandboxBuilder({ draft, onDone, onBack }: {
         God Mode
       </label>
       <p id="cv-god-mode-warning"><b>WARNING — THE LEAGUE WILL NOT SURVIVE.</b> The scoreboard will scream past 5,000. A thousand rebounds, assists, steals and blocks every night will turn the record books to ash. When he steps onto the court, the other team will hear the final buzzer long before it sounds.</p>
+      {b.godMode && <div className="cv-ultra-god-mode">
+        <label>
+          <input type="checkbox" checked={b.godMode === 'ultra'} aria-describedby="cv-ultra-god-mode-warning"
+            onChange={e => {
+              const enabled = e.target.checked;
+              setB(current => ({ ...current, godMode: enabled ? 'ultra' : true }));
+            }} />
+          Ultra God Mode
+        </label>
+        <p id="cv-ultra-god-mode-warning"><b>WARNING — THE SCOREBOARD IS THE LAST THING STILL ALIVE.</b> A million points and 20,000 rebounds, assists, steals and blocks each night. By the time the buzzer sounds, the league will be a ghost story.</p>
+      </div>}
     </fieldset>}
     <div className="cv-sandbox-presets" role="group" aria-label="Set every rating">
       <span>Set everything to</span>{presets.map(v => <button key={v} type="button" onClick={() => setAll(v)}>{v}</button>)}

@@ -2,7 +2,7 @@ import type { Level } from '../retention/challenge';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras, DraftProspect } from '../simulation/gm';
 import { capSpaceRemaining, hasRosterRoom, movePlayerToTeam, signFreeAgent, computeAskingSalary } from '../simulation/gm';
-import type { PlayerSeason, SeasonStatTotals, SeasonMilestones } from '../simulation/types';
+import type { CareerGodMode, PlayerSeason, SeasonStatTotals, SeasonMilestones } from '../simulation/types';
 import { calculateOverall } from '../simulation/engine/overall';
 import { RNG } from '../simulation/engine/rng';
 import { getPlayerAwardsHistory } from '../simulation/leagueAnalytics';
@@ -70,7 +70,7 @@ export interface CareerMeta {
   /** Create Anything: the higher rating cap was unlocked when this career was built. */
   extendedRatings?: true;
   /** Create Anything's optional reality-breaking game rules. */
-  godMode?: true;
+  godMode?: CareerGodMode;
 }
 
 export const newCareerMeta = (id: string, seed: number, mode: CareerMode, identity: Identity, prime: Prime, readiness: Readiness, playerId: string, startSeason: string, progress: Progress): CareerMeta => ({
@@ -110,7 +110,7 @@ export function joinDraft(league: League, extras: GMLeagueExtras, meta: CareerMe
     ...buildPlayer({ ...meta.identity, name: meta.playerId }, meta.prime, meta.progress, meta.readiness, league.season ?? meta.startSeason, START_AGE, meta.seed, meta.locks),
     careerPlayer: true,
     ...(isSandboxCareer(meta) && meta.extendedRatings ? { extendedCareerRatings: true } : {}),
-    ...(isSandboxCareer(meta) && meta.extendedRatings && meta.godMode ? { careerGodMode: true } : {}),
+    ...(isSandboxCareer(meta) && meta.extendedRatings && meta.godMode ? { careerGodMode: meta.godMode } : {}),
   };
   const prospect: DraftProspect = { playerId: meta.playerId, trueSeason: rookie, scoutedPotential: rookie.development.potential, scoutingAccuracy: 0.95 };
   return { league, extras: { ...extras, draftClass: [prospect, ...extras.draftClass.filter(d => d.playerId !== meta.playerId)] } };

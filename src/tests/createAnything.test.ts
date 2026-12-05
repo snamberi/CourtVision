@@ -117,14 +117,17 @@ describe('Career: Create Anything', () => {
     }
   });
 
-  it('records God Mode bursts in both box scores, replays, and season averages', () => {
+  it.each([
+    { mode: true, action: 'God Mode', points: 5_000, other: 1_100 },
+    { mode: 'ultra', action: 'Ultra God Mode', points: 1_000_000, other: 20_000 },
+  ] as const)('records $action bursts in both box scores, replays, and season averages', ({ mode, action, points, other }) => {
     const { league, extras } = generateFullLeague(21, 4, 10, 12, '2026', { priorSeasons: false });
     const [team] = league.teams;
     const prime = primeFromSandbox(sandboxBuild());
     const career = newCareerMeta('god', 7, 'sandbox', { name: 'God Mode Test', pos: 'SF', jersey: 7 }, prime, 'exact', 'God Mode Test', '2026', startProgress());
-    const meta = { ...career, godMode: true, extendedRatings: true } as const;
+    const meta = { ...career, godMode: mode, extendedRatings: true } as const;
     const { trueSeason } = joinDraft(league, extras, meta).extras.draftClass[0];
-    expect(trueSeason.careerGodMode).toBe(true);
+    expect(trueSeason.careerGodMode).toBe(mode);
     expect(joinDraft(league, extras, { ...meta, mode: 'wheel' }).extras.draftClass[0].trueSeason.careerGodMode).toBeUndefined();
     const withGod = { ...team, seasons: [...team.seasons, { ...trueSeason, teamId: team.teamId }] };
     const result = simulateRemainingSeason({
@@ -135,10 +138,14 @@ describe('Career: Create Anything', () => {
     const player = result.teams[0].seasons.find(p => p.playerId === meta.playerId)!;
     const stats = player.seasonStats!;
     expect(stats.gamesPlayed).toBeGreaterThan(5);
-    expect(stats.points / stats.gamesPlayed).toBeGreaterThan(4500);
-    for (const stat of [stats.dreb, stats.ast, stats.stl, stats.blk]) expect(stat / stats.gamesPlayed).toBeGreaterThan(1000);
+    expect(stats.points / stats.gamesPlayed).toBeGreaterThan(points * 0.95);
+    expect(stats.points / stats.gamesPlayed).toBeLessThan(points * 1.05);
+    for (const stat of [stats.dreb, stats.ast, stats.stl, stats.blk]) {
+      expect(stat / stats.gamesPlayed).toBeGreaterThan(other * 0.9);
+      expect(stat / stats.gamesPlayed).toBeLessThan(other * 1.15);
+    }
     const game = simulateGame({ home: withGod, away: league.teams[1], settings: { ...league.settings, seed: 77 } });
-    expect(game.possessionLog.filter(event => event.action === 'God Mode')).toHaveLength(game.regulationPeriods!);
+    expect(game.possessionLog.filter(event => event.action === action)).toHaveLength(game.regulationPeriods!);
     expect(game.possessionLog.at(-1)?.homeScoreAfter).toBe(game.homeBox.points);
     const godLine = game.homeBox.players[meta.playerId];
     expect(2 * godLine.fgm + godLine.tpm + godLine.ftm).toBe(godLine.points);

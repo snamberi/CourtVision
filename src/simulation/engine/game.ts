@@ -426,7 +426,7 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
       secondChance = keptBall;
       if (!keptBall) offenseIsHome = !offenseIsHome;
     }
-    if (godRng && q < numQuarters) for (const { playerId } of gods) {
+    if (godRng && q < numQuarters) for (const { playerId, careerGodMode } of gods) {
       const isHome = !!homeBox.players[playerId];
       const rotation = isHome ? homeRotation : awayRotation;
       const opponentRotation = isHome ? awayRotation : homeRotation;
@@ -434,12 +434,13 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
       const teammates = Object.keys(rotation.seconds).filter(id => id !== playerId && rotation.seconds[id] > 0);
       const opponents = Object.keys(opponentRotation.seconds).filter(id => opponentRotation.seconds[id] > 0);
       if (!opponents.length) continue;
-      const burst = godModeBurst(playerId, teammates, opponents, numQuarters, settings.era.threePointLineDistance > 0, godRng);
+      const burst = godModeBurst(playerId, teammates, opponents, numQuarters, settings.era.threePointLineDistance > 0, godRng, careerGodMode);
+      const action = careerGodMode === 'ultra' ? 'Ultra God Mode' : 'God Mode';
       applyDeltaRouted(burst.deltas);
       possessionLog.push({
         quarter: q + 1, clockSeconds: 0, durationSeconds: 0,
         offenseTeamId: isHome ? home.teamId : away.teamId, ballHandlerId: playerId,
-        action: 'God Mode', result: 'MAKE',
+        action, result: 'MAKE',
         events: [`${playerId} warps the court · +${burst.points} PTS · ${burst.rebounds} REB · ${burst.assists} AST · ${burst.steals} STL · ${burst.blocks} BLK`],
         onCourtHome: previousHome, onCourtAway: previousAway,
         homeScoreAfter: homeBox.points, awayScoreAfter: awayBox.points,
