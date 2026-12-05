@@ -2,7 +2,7 @@ import type { NbaHistory } from '../history/nbaHistoryData';
 import { RNG } from '../simulation/engine/rng';
 import { simulateGame } from '../simulation/engine/game';
 import { DEFAULT_GAME_SETTINGS, ERA_PRESETS } from '../simulation/types';
-import { cardPool, cardPlayer, seasonLabel, type HuntCard, type Rarity } from '../hunt/cards';
+import { cardPool, cardPlayer, ownerSpinCard, ownerSpinPlayer, seasonLabel, type HuntCard, type Rarity } from '../hunt/cards';
 import { huntTeams, type HuntTeam } from '../hunt/teams';
 import { ERAS, eraCoach, eraOf, eraRules, underEra, type HuntEra } from '../hunt/eras';
 import { chemistry, chemistryBonus, type ChemistryBond } from '../hunt/chemistry';
@@ -124,6 +124,7 @@ export interface PerfectRun {
   view?: RunView;
   /** Relic luck when the run began (relics.ts). */
   luck?: number;
+  ownerOvr?: number;
   /** This week's era rule (Quick Spin): every reel lands in that era. */
   rule?: EraRule;
   /** The All-Star break trade (after game 41): three players you could trade for, and whether it's done. */
@@ -280,13 +281,13 @@ function rollFor(h: NbaHistory, run: PerfectRun, keep?: { franchise?: string; er
 
 // ---------------------------------------------------------------- starting and drafting
 
-export function newPerfectRun(h: NbaHistory, mode: PerfectMode, seed: number, daily?: string, opts: { secrets?: readonly string[]; level?: Level; view?: RunView; catOpts?: CategoryOptions; weekly?: string; custom?: string; rule?: EraRule; /** Relic luck, The Extra Pick (relics.ts) and your pet (the Hamster's reroll); ignored by the Daily and the Weekly. */ luck?: number; extraPick?: boolean; pet?: string | null } = {}): PerfectRun {
+export function newPerfectRun(h: NbaHistory, mode: PerfectMode, seed: number, daily?: string, opts: { ownerOvr?: number; secrets?: readonly string[]; level?: Level; view?: RunView; catOpts?: CategoryOptions; weekly?: string; custom?: string; rule?: EraRule; /** Relic luck, The Extra Pick (relics.ts) and your pet (the Hamster's reroll); ignored by the Daily and the Weekly. */ luck?: number; extraPick?: boolean; pet?: string | null } = {}): PerfectRun {
   // The Daily is the standard game for everyone.
   const level = daily ? 'pro' : opts.level ?? 'pro', view = daily ? STANDARD_VIEW : opts.view ?? STANDARD_VIEW;
   const shared = !!daily || !!opts.weekly;
   const extra = shared ? 0 : (opts.extraPick ? 1 : 0) + (opts.pet === 'hamster' ? 1 : 0);
   const rerolls = mode === 'quick' ? { team: 0, era: 0, prime: 0, spin: SPIN_REROLLS + extra, lucky: LUCKY_SPINS } : { team: 0, era: 0, prime: mode === 'franchise' ? 1 : 0, roll: SPIN_REROLLS + extra, lucky: LUCKY_SPINS };
-  const run: PerfectRun = { v: 1, mode, seed, daily, coachRerolls: shared ? 0 : ['trickOrTreat', 'allStarClipboard'].filter(id => opts.secrets?.includes(id)).length, stage: 'draft', squad: [], rolls: 0, rerolls, schedule: [], bosses: [], games: [], playoffs: [], ...(!shared && opts.luck ? { luck: opts.luck } : {}),
+  const run: PerfectRun = { v: 1, mode, seed, daily, coachRerolls: shared ? 0 : ['trickOrTreat', 'allStarClipboard'].filter(id => opts.secrets?.includes(id)).length, stage: 'draft', squad: [], rolls: 0, rerolls, schedule: [], bosses: [], games: [], playoffs: [], ...(!shared && opts.luck ? { luck: opts.luck } : {}), ...(!shared && opts.ownerOvr ? { ownerOvr: opts.ownerOvr } : {}),
     ...(level !== 'pro' ? { level } : {}), ...(view.numbers !== STANDARD_VIEW.numbers || view.colors !== STANDARD_VIEW.colors ? { view } : {}) };
   if (isCategoryMode(mode)) {
     const catOpts = opts.catOpts && Object.values(opts.catOpts).some(Boolean) ? opts.catOpts : undefined;
@@ -527,7 +528,8 @@ export function quickSpinCard(h: NbaHistory, run: PerfectRun): HuntCard {
   const pool = cardPool(h).byRarity[rarity].filter(c => fitsQuick(c, slot) && !taken.has(c.playerId) && c.ovr >= 45 && inRule(run, c));
   // An era rule with no one at this rarity and spot: the best fit from the era instead.
   const ruled = run.rule && !pool.length ? cardPool(h).cards.filter(c => fitsQuick(c, slot) && !taken.has(c.playerId) && inRule(run, c) && (rarity === 'legendary' || c.rarity !== 'legendary')) : [];
-  return pool[Math.floor(rng.next() * pool.length)] ?? ruled[Math.floor(rng.next() * ruled.length)] ?? cardPool(h).cards.find(c => !taken.has(c.playerId) && (rarity === 'legendary' || c.rarity !== 'legendary'))!;
+  const selected = pool[Math.floor(rng.next() * pool.length)] ?? ruled[Math.floor(rng.next() * ruled.length)] ?? cardPool(h).cards.find(c => !taken.has(c.playerId) && (rarity === 'legendary' || c.rarity !== 'legendary'))!;
+  return ownerSpinCard(selected, run.daily || run.weekly || run.duel ? 0 : run.ownerOvr);
 }
 
 /** Random cards for the reel to scroll past before it stops (cosmetic only). */
@@ -759,10 +761,10 @@ export function squadBonuses(h: NbaHistory, run: Pick<PerfectRun, 'squad' | 'coa
 }
 
 /** Your team's 0-100 rating (68 wins = 100) with every bonus. */
-export function perfectRating(h: NbaHistory, run: Pick<PerfectRun, 'squad' | 'coach' | 'lineup'>): number {
+export function perfectRating(h: NbaHistory, run: Pick<PerfectRun, 'squad' | 'coach' | 'lineup' | 'ownerOvr' | 'daily' | 'weekly' | 'duel'>): number {
   if (!run.squad.length) return 0;
   const b = squadBonuses(h, run);
-  return rosterRating(h, run.squad.map(id => card(h, id).ovr + (b.get(id) ?? 0)));
+  return rosterRating(h, run.squad.map(id => ownerSpinCard(card(h, id), run.daily || run.weekly || run.duel ? 0 : run.ownerOvr).ovr + (b.get(id) ?? 0)));
 }
 export const teamRating = (h: NbaHistory, t: HuntTeam) => rosterRating(h, t.roster.map(id => card(h, id).ovr));
 
@@ -831,9 +833,10 @@ function playGame(h: NbaHistory, run: PerfectRun, oppId: string, salt: number, b
   const hybrid = run.whatIf?.hybrid;
   const players = (order ?? healthy(run.squad)).map(id => {
     const p = underEra(hybrid && id === hybrid.base ? hybridPlayer(h, hybrid, 'P820', bonus.get(id) ?? 0) : cardPlayer(h, card(h, id), 'P820', bonus.get(id) ?? 0), era);
-    if (!defense) return p;
+    const ownerBonus = run.daily || run.weekly || run.duel ? 0 : run.ownerOvr;
+    if (!defense) return ownerSpinPlayer(p, ownerBonus);
     const d = p.attributes.defense;
-    return { ...p, attributes: { ...p.attributes, defense: { ...d, perimeterDefense: up(d.perimeterDefense), interiorDefense: up(d.interiorDefense), helpDefense: up(d.helpDefense), contest: up(d.contest) } } };
+    return ownerSpinPlayer({ ...p, attributes: { ...p.attributes, defense: { ...d, perimeterDefense: up(d.perimeterDefense), interiorDefense: up(d.interiorDefense), helpDefense: up(d.helpDefense), contest: up(d.contest) } } }, ownerBonus);
   });
   // Your lineup as you set it; otherwise the coach starts his best five.
   const mine = order
