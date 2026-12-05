@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supa, useAccount } from '../cloud/account';
 import './DevDashboard.css';
+import { DevConsole } from './DevConsole';
 
 type Day = { day:string; new:number; total:number; active:number|null };
 type RecordValue = { name:string; value:number|string|null } | null;
@@ -65,7 +66,7 @@ export default function DevDashboard() {
   const full7=d.trackingStarted<d.series.at(-7)!.day;
   const full30=d.trackingStarted<d.series.at(-30)!.day;
   const records:[string,RecordValue][]=[['Court Score',d.scoreRecord],['Playtime (hours)',d.hoursRecord],['Hunt wins',d.huntRecord],['82–0 titles',d.perfectRecord],['Created player legacy',d.legacyRecord]];
-  return <main className="cvd-shell"><div className="cvd-header"><div><div className="cvd-eyebrow">COURTVISION / PRIVATE</div><h1>Community dashboard</h1><p>Owner only · Tbilisi time · {new Date(d.asOf).toLocaleString('en-GB',{timeZone:'Asia/Tbilisi'})}</p></div><button onClick={()=>setRefresh(n=>n+1)}>Refresh</button></div>
+  return <main className="cvd-shell"><DevConsole key={current.user}><div className="cvd-header"><div><div className="cvd-eyebrow">COURTVISION / PRIVATE</div><h1>Community dashboard</h1><p>Owner only · Tbilisi time · {new Date(d.asOf).toLocaleString('en-GB',{timeZone:'Asia/Tbilisi'})}</p></div><button onClick={()=>setRefresh(n=>n+1)}>Refresh</button></div>
     <div className="cvd-grid">
       <Tile label="Registered accounts" value={d.registered} detail="Current non-anonymous accounts"/>
       <Tile label="New today" value={d.newToday}/>
@@ -94,5 +95,5 @@ export default function DevDashboard() {
     <section className="cvd-panel"><h2>Recent registrations</h2>{d.recent.map((r,i)=><div className="cvd-line" key={i}><span>{r.username}</span><span>{r.joined}</span></div>)}</section>
     <section className="cvd-panel"><h2>Top 100 · Court Score</h2><div className="cvd-tablewrap"><table><thead><tr><th>Rank</th><th>GM</th><th>Level</th><th>Score</th></tr></thead><tbody>{d.leaderboard.map(r=><tr key={r.rank}><td>{r.rank}</td><td>{r.username}</td><td>{fmt(r.level)}</td><td>{fmt(r.xp)}</td></tr>)}</tbody></table></div></section>
     <p className="cvd-note">Supabase account, profile and leaderboard data. Account history is reconstructed from currently existing accounts (deletions are not historical snapshots). Activity tracking starts {d.trackingStarted}; today is partial. Signed-out guests and browsers with Do Not Track or Global Privacy Control enabled are not counted in signed-in visit tracking. Owner/banned accounts are excluded from activity and competitive records. No retention or ranking-change history is inferred.</p>
-  </main>;
+  </DevConsole></main>;
 }
