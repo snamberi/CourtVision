@@ -36,7 +36,7 @@ export const STAR_BONUS = 3;
 export const PRIME_BOOSTS = 1;
 /** A boosted landing: his absolute prime (`prime`) or, already there, six skills raised 10-20% (`surge`). */
 export interface Boost { mode: 'prime' | 'surge'; values: Partial<Record<CategoryId, CategoryValues>>; raised: string[] }
-export interface Wheel { reel: string[]; stop: number; lucky?: boolean; boost?: Boost }
+export interface Wheel { reel: string[]; stop: number; ownerOvr?: number; lucky?: boolean; boost?: Boost }
 export interface WheelPick { cardId: string; values: CategoryValues }
 export interface WheelState {
   seed: number;
@@ -58,15 +58,17 @@ export interface WheelState {
   favLanded?: boolean;
   /** Relic luck (relics.ts): Stars and Greats come up that much more often on ordinary spins. */
   relicLuck?: number;
+  ownerOvr?: number;
+  ownerLuck?: boolean;
   /** Ultra Cheat (a secret relic): Lucky Spins can be traded for a category rated 130. */
   ultra?: boolean;
   cursedDice?: boolean;
 }
 
-export interface WheelRelics { secrets?: readonly string[]; luck?: number; eternalSpin?: boolean; luckyCharm?: boolean; ultraCheat?: boolean; /** Your pet: the Fox adds a respin. */ pet?: string | null }
+export interface WheelRelics { ownerOvr?: number; ownerLuck?: boolean; secrets?: readonly string[]; luck?: number; eternalSpin?: boolean; luckyCharm?: boolean; ultraCheat?: boolean; /** Your pet: the Fox adds a respin. */ pet?: string | null }
 export const newWheel = (seed: number, fav?: string, relics?: WheelRelics): WheelState => ({ seed, spinCount: 0, current: null, takenFrom: [], picks: {}, moves: { left: true, right: true },
   cursedDice: relics?.secrets?.includes('cursedDice'), respins: RESPINS + ['midnightReset', 'foundersWhistle', 'overtimeToken'].filter(id => relics?.secrets?.includes(id)).length + (relics?.eternalSpin ? 1 : 0) + (relics?.pet === 'fox' ? 1 : 0), triple: true, lucky: LUCKY_SPINS + (relics?.luckyCharm ? 1 : 0), ...(fav ? { fav } : {}),
-  ...(relics?.luck ? { relicLuck: Math.round(relics.luck * 100) / 100 } : {}), ...(relics?.ultraCheat ? { ultra: true } : {}) });
+  ...(relics?.luck ? { relicLuck: Math.round(relics.luck * 100) / 100 } : {}), ...(relics?.ownerOvr ? { ownerOvr: relics.ownerOvr } : {}), ...(relics?.ownerLuck ? { ownerLuck: true } : {}), ...(relics?.ultraCheat ? { ultra: true } : {}) });
 export const luckyLeft = (s: WheelState) => s.lucky ?? LUCKY_SPINS;
 export const boostLeft = (s: WheelState) => s.boost ?? PRIME_BOOSTS;
 
@@ -300,7 +302,7 @@ function makeWheels(h: NbaHistory, s: WheelState, count: number, lucky = false):
     // Your favourite player: landing on his rarity, a FAV_BOOST chance it is him (until he has come up once).
     const fav = s.fav && !s.favLanded ? favCard(h, s.fav) : undefined;
     if (fav && careerRarity(h, reel[stop]) === careerRarity(h, fav.id) && !reel.includes(fav.id) && rng.next() < FAV_BOOST) reel[stop] = fav.id;
-    return { reel, stop, ...(lucky ? { lucky: true } : {}) };
+    return { reel, stop, ...(s.ownerOvr ? { ownerOvr: s.ownerOvr } : {}), ...(lucky ? { lucky: true } : {}) };
   });
 }
 
@@ -335,7 +337,7 @@ export const neighbour = (w: Wheel, dir: 'left' | 'right') => w.reel[(w.stop + (
 export function take(h: NbaHistory, s: WheelState, wheel: number, cat: CategoryId): WheelState {
   if (!s.current || s.picks[cat] || s.takenFrom.includes(wheel) || !s.current[wheel]) return s;
   const cardId = landed(s.current[wheel]);
-  const picks = { ...s.picks, [cat]: { cardId, values: s.current[wheel].boost?.values[cat] ?? takenValues(h, cardId, cat) } };
+  const picks = { ...s.picks, [cat]: { cardId, values: wheelCategories(h, s.current[wheel])[cat] } };
   const takenFrom = [...s.takenFrom, wheel];
   const done = CATEGORIES.every(c => picks[c.id]);
   // The spin stays on the table (a triple spin's other wheels can still be taken from) until the next spin.
@@ -393,7 +395,10 @@ export function ultraCheat(s: WheelState, cat: CategoryId): WheelState {
 /** A wheel's categories as they would be taken (boosted when the Prime Boost was used on it). */
 export const wheelCategories = (h: NbaHistory, w: Wheel) => {
   const cats = donorCategories(h, landed(w));
-  return w.boost ? { ...cats, ...w.boost.values } as typeof cats : cats;
+  const selected = w.boost ? { ...cats, ...w.boost.values } as typeof cats : cats;
+  const bonus = w.ownerOvr ?? 0;
+  if (!Number.isInteger(bonus) || bonus <= 0 || bonus > 100) return selected;
+  return Object.fromEntries(Object.entries(selected).map(([cat,values]) => [cat,Object.fromEntries(Object.entries(values).map(([k,v]) => [k,MEASURE.has(k) ? v : Math.max(v,Math.min(125,v+bonus))]))])) as typeof cats;
 };
 
 /** Wheels that can still be taken from in the current spin. */
@@ -406,7 +411,15 @@ export function rerollLowest(h: NbaHistory, s: WheelState): WheelState {
   const pool = wheelPool(h).filter(c => c.id !== s.picks[cat]!.cardId);
   if (!pool.length) return s;
   const rng = new RNG(s.seed * 89 + 731);
-  const cardId = pool[rng.nextInt(pool.length)].id;
-  const values = wheelCategories(h, { reel: [cardId], stop: 0 })[cat];
+  // Preserve the original uniform reroll for regular accounts.
+  let cardId: string;
+  if (s.ownerLuck) {
+    const weights = pool.map(c => sliceWeight(h,c,luckMultiplier(s.relicLuck)));
+    let roll = rng.next() * weights.reduce((a,b)=>a+b,0);
+    let index = 0;
+    while (index < pool.length-1 && (roll -= weights[index]) >= 0) index++;
+    cardId = pool[index].id;
+  } else cardId = pool[rng.nextInt(pool.length)].id;
+  const values = wheelCategories(h, { reel: [cardId], stop: 0, ownerOvr: s.ownerOvr })[cat];
   return { ...s, cursedDice: false, picks: { ...s.picks, [cat]: { cardId, values } } };
 }
