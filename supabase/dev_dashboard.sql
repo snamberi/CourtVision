@@ -97,10 +97,10 @@ begin
     from board order by xp desc,id limit 100
   ),
   mode_totals as (
-    select e.key as mode, sum((e.value#>>'{}')::numeric) as seconds
+    select e.key as mode, sum(case when jsonb_typeof(e.value)='number' then greatest(0,(e.value#>>'{}')::numeric) else 0 end) as seconds
     from board cross join lateral jsonb_each(
       case when jsonb_typeof(stats->'playAreas')='object' then stats->'playAreas' else '{}'::jsonb end
-    ) e where jsonb_typeof(e.value)='number' and (e.value#>>'{}')::numeric >= 0
+    ) e where jsonb_typeof(e.value)='number'
     group by e.key
   )
   select jsonb_build_object(
