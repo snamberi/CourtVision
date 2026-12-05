@@ -1,3 +1,5 @@
+import { OfficeArt } from './OfficeDisplay';
+import './extrasRooms.css';
 import { AudioSettings } from '../audio/AudioSettings';
 import { Diagnostics } from './qol/Diagnostics';
 import { Glossary } from './qol/Glossary';
@@ -18,6 +20,7 @@ import { IS_DESKTOP_BUILD } from '../appMode';
 import { liteMode, performanceSetting, setPerformanceSetting, type PerformanceSetting } from '../lib/performanceMode';
 import { colourSafe, setColourSafe, setTextSize, textSize, reduceMotionSetting, setReduceMotion, type TextSize } from '../lib/accessibility';
 import { DifficultyCards } from './DifficultyCards';
+import { MENU_DESIGNS, readMenuDesign, saveMenuDesign, type MenuDesign } from '../menu/design';
 import { LEVELS, LEVEL_NAME, defaultLevel, setDefaultLevel, type Level } from '../retention/challenge';
 import { GOLD_UNLOCK_SECONDS, goldProgress, goldUnlocked, menuStyle, setMenuStyle, type MenuStyle } from '../lib/menuStyle';
 import { formatPlayTime, readPlayTime } from '../retention/playTime';
@@ -77,6 +80,18 @@ function MenuStylePicker() {
   </>;
 }
 
+function MenuArtworkPicker() {
+  const [design, setDesign] = useState(readMenuDesign);
+  const pick = (next: MenuDesign) => {
+    saveMenuDesign(next);
+    setDesign(next);
+  };
+  return <div className="hunt-pills perf-choice" role="group" aria-label="Menu artwork">
+    {MENU_DESIGNS.map(option => <button key={option.id} type="button" className={`hunt-pill ${design===option.id?'on':''}`}
+      aria-pressed={design===option.id} title={option.blurb} onClick={()=>pick(option.id)}>{option.name}</button>)}
+  </div>;
+}
+
 function SettingCard({ icon, title, blurb, wide, children }: { icon: string; title: string; blurb?: string; wide?: boolean; children: ReactNode }) {
   return <section className={`setting-card ${wide ? 'wide' : ''}`}>
     <h2><ModeIcon mode={icon === 'shield' ? 'hunt-legend' : icon === 'home' ? 'franchise' : icon === 'team' ? 'friends' : icon === 'chart' ? 'league-history' : 'perfect-custom'} size={36} /> {title}</h2>
@@ -90,10 +105,10 @@ function SettingCard({ icon, title, blurb, wide, children }: { icon: string; tit
  * install, privacy, and, tucked away at the bottom, the site owner's online status check.
  */
 export function SettingsPage({ onExit, backup, recovery }: { onExit: () => void; backup: ReactNode; recovery: ReactNode }) {
-  return <div className="hunt locker settings-page settings-menu">
+  return <div className="hunt extras-room locker settings-page settings-menu">
     <header className="hunt-top">
       <button className="hunt-exit" onClick={onExit}><PixelIcon name="exit" size={16} /> Main Menu</button>
-      <div className="hunt-title"><span className="pixel-eyebrow">LOOK, MENU STYLE, DIFFICULTY, BACKUPS, GRAPHICS, ACCESSIBILITY, PRIVACY</span><h1>Settings</h1></div>
+      <OfficeArt name="settings" /><div className="hunt-title"><span className="pixel-eyebrow">LOOK, MENU STYLE, DIFFICULTY, BACKUPS, GRAPHICS, ACCESSIBILITY, PRIVACY</span><h1>Settings</h1></div>
     </header>
     <PageJumps /><SaveStatus />
     <SmallRoom kind="settings" title="Make the game yours." detail="Set your look, tune the graphics and keep your leagues backed up." />
@@ -104,6 +119,9 @@ export function SettingsPage({ onExit, backup, recovery }: { onExit: () => void;
       </SettingCard>
       <SettingCard icon="home" title="Menu style" blurb="How the menus, the phone bar and the mode cards look. Gold Arcade unlocks after 24 hours of play.">
         <MenuStylePicker />
+      </SettingCard>
+      <SettingCard icon="home" title="Menu artwork" blurb="Choose the illustrations used in the main menu and setup screens.">
+        <MenuArtworkPicker />
       </SettingCard>
       </div></details><details><summary>Gameplay & accessibility</summary><div className="setting-cards">
       <SettingCard icon="shield" title="Default difficulty" blurb="What every mode starts on: League Hunt, 82-0, Survival, the All-Time Draft and Career. You can still change it in each mode.">

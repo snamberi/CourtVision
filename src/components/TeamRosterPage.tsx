@@ -1,3 +1,4 @@
+import { RosterHeading } from './RosterHeading';
 import { LockerRoomPanel, MoraleCell } from './MoralePanels';
 import { FranchiseLineup } from './presentation/LineupBoard';
 import { plural } from '../lib/humanize';
@@ -76,8 +77,9 @@ export function TeamRosterPage({
 
   return (
     <div className="roster-page">
+      <RosterHeading title="Team roster" art="career" />
       <div className="roster-controls">
-        <select value={teamId} onChange={(e) => setTeamId(e.target.value)}>
+        <select aria-label="Roster team" value={teamId} onChange={(e) => setTeamId(e.target.value)}>
           {teams.map((t) => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}
         </select>
         {onRunDevelopmentPass && <button onClick={onRunDevelopmentPass} title="Ages every player in the league by one season">
@@ -85,9 +87,9 @@ export function TeamRosterPage({
         </button>}
       </div>
 
-      {team && <TeamIdentityPanel key={team.teamId} team={team} history={franchiseHistory} currentChampion={currentChampion} currentSeason={currentSeason}
+      {team && <TeamIdentityPanel key={`identity-${team.teamId}`} team={team} history={franchiseHistory} currentChampion={currentChampion} currentSeason={currentSeason}
         onChange={onIdentityChange && canEditIdentity?.(team.teamId) ? identity => onIdentityChange(team.teamId, identity) : undefined} />}
-      {team && <FranchiseLineup key={team.teamId} team={team} injuries={injuries} onOpenPlayer={onSelectPlayer} />}
+      {team && <FranchiseLineup key={`lineup-${team.teamId}`} team={team} injuries={injuries} onOpenPlayer={onSelectPlayer} />}
       {team && (
         <div className="roster-team-summary">
           {(() => {
