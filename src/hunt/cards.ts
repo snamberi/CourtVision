@@ -99,3 +99,23 @@ export function cardPlayer(h: NbaHistory, card: HuntCard, teamId: string, bonus 
   const player = buildRealPlayer({ ...seed, rating: { ...seed.rating, ovr } }, String(card.end - 1), teamId, age, ovr, NBA_HISTORY_DATASET);
   return { ...player, playerId: `${card.name} '${String(card.end).slice(2)}`, seasonStats: undefined, careerHistory: [] };
 }
+
+// Owner-only solo-run bonus. Base cards and opponents are never mutated.
+// High-rating mode supports up to 125; body dimensions and tendencies are untouched.
+export const OWNER_SPIN_CAP = 125;
+export function ownerSpinCard(c: HuntCard, bonus = 0): HuntCard {
+  return bonus > 0 ? { ...c, ovr: Math.min(OWNER_SPIN_CAP, c.ovr + bonus) } : c;
+}
+export function ownerSpinPlayer(p: PlayerSeason, bonus = 0): PlayerSeason {
+  if (!Number.isInteger(bonus) || bonus <= 0 || bonus > 100) return p;
+  const attributes = structuredClone(p.attributes);
+  const raise = (group: object, keys?: string[]) => {
+    const row = group as Record<string, number>;
+    for (const k of keys ?? Object.keys(row)) {
+      if (typeof row[k] === 'number' && Number.isFinite(row[k])) row[k] = Math.max(row[k], Math.min(OWNER_SPIN_CAP, row[k] + bonus));
+    }
+  };
+  raise(attributes.offense); raise(attributes.defense); raise(attributes.mental);
+  raise(attributes.physical, ['vertical','speed','acceleration','strength','agility','balance','stamina','durability']);
+  return { ...p, attributes, highRatings: true };
+}
