@@ -3,10 +3,10 @@
 const BLOCKED = ['fuck', 'shit', 'cunt', 'nigg', 'fag', 'bitch', 'whore', 'rape', 'nazi', 'hitler', 'slut', 'retard', 'penis', 'vagina', 'porn'];
 export const isClean = (s: string) => { const flat = s.toLowerCase().replace(/[^a-z]/g, ''); return !BLOCKED.some(w => flat.includes(w)); };
 
-/** Usernames: 3-18 letters, digits or underscores (the database enforces the same pattern). */
+/** Usernames: 1-18 letters, digits or underscores (the database enforces the same pattern). */
 export function usernameProblem(raw: string): string | null {
   const u = raw.trim();
-  if (!/^[A-Za-z0-9_]{3,18}$/.test(u)) return 'Use 3-18 letters, numbers or underscores.';
+  if (!/^[A-Za-z0-9_]{1,18}$/.test(u)) return 'Use 1-18 letters, numbers or underscores.';
   if (!isClean(u)) return 'Pick a different name.';
   return null;
 }
