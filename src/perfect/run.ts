@@ -241,13 +241,13 @@ export const starCount = (h: NbaHistory, run: Pick<PerfectRun, 'squad'>) => run.
 export const starCapReached = (h: NbaHistory, run: Pick<PerfectRun, 'squad'>) => starCount(h, run) >= MAX_STARS;
 
 /** The players offered by a roll: each at his best season there (or of his career with the prime boost), minus anyone you have. */
-export function rollPool(h: NbaHistory, run: Pick<PerfectRun, 'squad' | 'prime'>, roll: PerfectRoll): HuntCard[] {
+export function rollPool(h: NbaHistory, run: Pick<PerfectRun, 'squad' | 'prime' | 'ownerOvr' | 'daily' | 'weekly' | 'duel'>, roll: PerfectRoll): HuntCard[] {
   const idx = franchiseIndex(h);
   const taken = new Set(run.squad.map(id => card(h, id).playerId));
   const capped = starCapReached(h, run);
   const list = (idx.pools.get(`${roll.franchise}|${roll.eraId}`) ?? []).filter(c => !taken.has(c.playerId));
   const out = run.prime ? list.map(c => idx.prime.get(c.playerId) ?? c).sort((a, b) => b.ovr - a.ovr) : list;
-  return capped ? out.filter(c => c.rarity !== 'legendary') : out;
+  return (capped ? out.filter(c => c.rarity !== 'legendary') : out).map(c => ownerSpinCard(c, run.daily || run.weekly || run.duel ? 0 : run.ownerOvr));
 }
 
 const MIN_POOL = 3;
