@@ -109,35 +109,33 @@ export function FranchiseCreate({ onBack, onStart, busy = null, initial = 'free'
   return <div className="create-page franchise-desk" data-environment="franchise">
     <header className="create-top">
       <button className="hunt-exit" onClick={onBack}><PixelIcon name="exit" size={16} /> Main Menu</button>
-      <div><span className="pixel-eyebrow">GM MODE</span><h1>New franchise</h1></div>
-      <img className="desk-header-art" alt="" src={menuArt('franchise', design)} />
+      <h1>New franchise</h1>
     </header>
 
-    <section className="create-step" aria-labelledby="create-step-game">
-      <h2 id="create-step-game"><span className="create-num">1</span> Choose your game</h2>
+    <details className="create-step create-game-options">
+      <summary><span className="create-num">1</span> Game type <strong>{CHALLENGES.find(option => option.id === challenge)?.title}</strong></summary>
       <div className="create-choices create-choices-6" role="radiogroup" aria-label="Game">
         {CHALLENGES.map(c => <button key={c.id} role="radio" aria-checked={challenge === c.id} className={`create-choice ${challenge === c.id ? 'selected' : ''}`} onClick={() => setChallenge(c.id)}>
           <span className="create-choice-head"><img alt="" className="desk-mode-art" src={menuArt(challengeArt[c.id], design)} /><b>{c.title}</b><small><PixelIcon name="clock" size={11} /> {c.time}</small></span>
           <span className="create-choice-blurb">{c.blurb}</span>
-          {c.id === 'dynasty' ? <span className="create-tag hot">New</span> : c.id !== 'free' && <span className="create-tag">Challenge</span>}
         </button>)}
       </div>
-    </section>
+    </details>
 
     {(challenge === 'free' || challenge === 'dynasty' || challenge === 'decade') && <>
       <section className="create-step" aria-labelledby="create-step-league">
         <h2 id="create-step-league"><span className="create-num">2</span> Pick a league</h2>
         <div className="create-choices create-choices-3" role="radiogroup" aria-label="League type">
           <button role="radio" aria-checked={source === 'history' || source === 'csv'} className={`create-choice ${source === 'history' || source === 'csv' ? 'selected' : ''}`} onClick={() => pickSource('history')}>
-            <span className="create-choice-head"><ModeIcon mode="league-history" size={52} /><b>Real NBA league</b><span className="create-tag hot">Most popular</span></span>
+            <span className="create-choice-head"><ModeIcon mode="league-history" size={36} /><b>Real NBA league</b></span>
             <span className="create-choice-blurb">Real players, real careers, awards and champions from any season since 1946. From the first game on, your league writes its own history.</span>
           </button>
           <button role="radio" aria-checked={source === 'random'} className={`create-choice ${source === 'random' ? 'selected' : ''}`} onClick={() => pickSource('random')}>
-            <span className="create-choice-head"><ModeIcon mode="league-random" size={52} /><b>Random league</b></span>
+            <span className="create-choice-head"><ModeIcon mode="league-random" size={36} /><b>Random league</b></span>
             <span className="create-choice-blurb">A freshly generated 30-team league: every player, team and storyline new. Nobody knows who the stars are yet.</span>
           </button>
           <button role="radio" aria-checked={source === 'world'} className={`create-choice ${source === 'world' ? 'selected' : ''}`} onClick={() => pickSource('world')}>
-            <span className="create-choice-head"><ModeIcon mode="league-world" size={52} /><b>Other leagues</b><span className="create-tag hot">New</span></span>
+            <span className="create-choice-head"><ModeIcon mode="league-world" size={36} /><b>Other leagues</b></span>
             <span className="create-choice-blurb">The EuroLeague, China's CBA, Georgia's Superleague or a college conference: real clubs, each league's own rules.</span>
           </button>
         </div>

@@ -16,12 +16,12 @@ interface Props {
   onProfile: () => void;
   onBoards: () => void;
   onShop: () => void;
-  onPhone: () => void;
+  onSettings: () => void;
   onFriends: () => void;
   onFriendList: () => void;
 }
 
-export function MenuMasthead({ design, xp, wallet, onProfile, onBoards, onShop, onPhone, onFriends, onFriendList }: Props) {
+export function MenuMasthead({ design, xp, wallet, onProfile, onBoards, onShop, onSettings, onFriends, onFriendList }: Props) {
   const account = useAccount();
   const level = levelFor(xp);
   const name = account.profile?.username || localName();
@@ -30,18 +30,19 @@ export function MenuMasthead({ design, xp, wallet, onProfile, onBoards, onShop, 
   return <header className="arena-header">
     <a className="arena-brand" href="#/menu" aria-label="CourtVision home"><img src={menuArt('hoop', design)} alt="" /><span>CourtVision</span></a>
     <div className="arena-header-tools">
-      <button type="button" className="arena-account" onClick={onProfile} aria-label={`Profile for ${name}, level ${level.level}`} title={`${xp.toLocaleString()} XP`}>
-        <span className="arena-portrait"><MyAvatar mode="portrait" size={34} animate={false} title="" /></span>
-        <span className="arena-player"><b>{name}</b><small>Lv. {level.level} <progress aria-label="Level progress" max={level.need || 1} value={level.need ? level.into : 1} /></small></span>
-      </button>
       <div className="arena-wallet">{([['coin', 'coins', wallet.coins], ['gem', 'gems', gemBalance(wallet)]] as const).map(([art, label, value]) =>
         <button key={art} type="button" onClick={onShop} aria-label={`${value.toLocaleString()} ${label}, open shop`}>
           <img src={menuArt(art, design)} alt="" /><b>{value.toLocaleString()}</b></button>)}</div>
       <AccountButton onCommunity={onBoards} onProfile={onProfile} boards={false} signedInChip={false} />
       <span className="arena-header-icons">
-        {install !== 'installed' && <button type="button" aria-label={installLabel} title={installLabel} onClick={() => void startInstall('menu')}><PixelIcon name="down" size={20} /></button>}
+        {install !== 'installed' && <button className="arena-install" type="button" aria-label={installLabel} title={installLabel} onClick={() => void startInstall('menu')}><PixelIcon name="down" size={18} /></button>}
         <NotificationApp onFriends={onFriends} onFriendList={onFriendList} />
-        <button className="arena-phone-button" aria-label="Open menu phone" title="Menu phone" onClick={onPhone}><PixelIcon name="menuPhone" size={21} /></button></span>
+        <button type="button" aria-label="Settings" title="Settings" onClick={onSettings}><PixelIcon name="gear" size={19} /></button>
+      </span>
+      <button type="button" className="arena-account" onClick={onProfile} aria-label={`Profile for ${name}, level ${level.level}`} title={`${xp.toLocaleString()} XP`}>
+        <span className="arena-portrait"><MyAvatar mode="portrait" size={29} animate={false} title="" /></span>
+        <span className="arena-player"><b>{name}</b><small>Level {level.level}</small></span>
+      </button>
     </div>
   </header>;
 }

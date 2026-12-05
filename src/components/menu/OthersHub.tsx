@@ -8,17 +8,15 @@ import { startInstall, downloadsWindows, useInstallState } from '../../pwa/pwa';
 import { collectionProgress, type RelicState } from '../../relics/relics';
 import { Modal } from '../Modal';
 import { PixelIcon } from '../PixelIcon';
-import { menuArt } from '../../menu/art';
-import type { MenuDesign } from '../../menu/design';
 
 interface Props {
-  design?: MenuDesign;
   saves: SaveSummary[];
   wallet: RelicState;
   onOpen: (e: ModeEntry) => void;
   onProfile: () => void;
   onBoards: () => void;
   onRelics: () => void;
+  onShop: () => void;
   onCloset: () => void;
   onLocker: () => void;
   onFriendList: () => void;
@@ -28,47 +26,57 @@ interface Props {
   onPhone: () => void;
 }
 
-export function OthersHub({ design = 'fieldhouse', saves, wallet, onOpen, onProfile, onBoards, onRelics, onCloset, onLocker, onFriendList, onRoad, onAchievements, onSettings, onPhone }: Props) {
-  const [panel, setPanel] = useState<'Almanac' | 'Rewards' | 'Collection' | 'Credits' | null>(null);
+export function OthersHub({ saves, wallet, onOpen, onProfile, onBoards, onRelics, onShop, onCloset, onLocker, onFriendList, onRoad, onAchievements, onSettings, onPhone }: Props) {
+  const [panel, setPanel] = useState<'Almanac' | 'Credits' | null>(null);
   const install = useInstallState(), collection = collectionProgress(wallet);
-  const tiles = [
-    { title: 'Profile', art: 'profile', text: 'Your GM, stats and progress.', go: onProfile },
-    { title: 'Leaderboards', art: 'podium', text: 'Global and mode-specific rankings.', go: onBoards },
-    { title: 'Almanac', art: 'almanac', text: 'Seasons, awards and league history.', go: () => setPanel('Almanac') },
-    { title: 'Rewards', art: 'gifts', text: 'Chests, spins and gifts.', go: () => setPanel('Rewards') },
-    { title: 'Settings', art: 'settings', text: 'Display, audio and account options.', go: onSettings },
-    { title: 'Collection', art: 'collection', text: `${collection.owned} / ${collection.total} relics collected.`, go: () => setPanel('Collection') },
-    { title: 'Achievements', art: 'achievements', text: 'Track goals and unlock rewards.', go: onAchievements },
-    { title: 'Credits', art: 'credits', text: 'About CourtVision and its creator.', go: () => setPanel('Credits') },
-  ];
-  const destinations = panel === 'Rewards' ? [
-    { title: 'Relic Vault', detail: `${wallet.spins} relic spins available`, go: onRelics },
-    { title: 'Season Pass', detail: 'Tier rewards and season cosmetics', go: () => onRoad('season') },
-    { title: 'Friend gifts', detail: 'Send and collect daily gifts', go: onFriendList },
-    { title: 'Level Road', detail: 'Unlocks earned with XP', go: () => onRoad('level') },
-    { title: 'Trophy Road', detail: 'Rewards for trophy milestones', go: () => onRoad('trophy') },
-  ] : [
-    { title: 'Relic Vault', detail: 'Browse your relics and loadout', go: onRelics },
-    { title: 'Closet', detail: 'Equip your character and cosmetics', go: onCloset },
-    { title: 'Trophy room', detail: 'Your GM trophies and records', go: onLocker },
+  const groups: { title: string; links: { title: string; icon: string; detail?: string; go: () => void }[] }[] = [
+    { title: 'Account', links: [
+      { title: 'Profile', icon: 'user', go: onProfile },
+      { title: 'Settings', icon: 'gear', go: onSettings },
+      { title: 'Closet', icon: 'jersey', go: onCloset },
+    ] },
+    { title: 'Community', links: [
+      { title: 'Leaderboards', icon: 'podium', go: onBoards },
+      { title: 'Friends and gifts', icon: 'menuFriends', go: onFriendList },
+      ...modesIn('compete').filter(entry => entry.action.kind === 'screen' && entry.id !== 'ranked').map(entry =>
+        ({ title: entry.title, icon: entry.icon, go: () => onOpen(entry) })),
+    ] },
+    { title: 'Progress and rewards', links: [
+      { title: 'Achievements', icon: 'star', go: onAchievements },
+      { title: 'Season Pass', icon: 'calendar', go: () => onRoad('season') },
+      { title: 'Level Road', icon: 'chart', go: () => onRoad('level') },
+      { title: 'Trophy Road', icon: 'trophy', go: () => onRoad('trophy') },
+      { title: 'Trophy room', icon: 'crown', go: onLocker },
+      { title: 'Relic Vault', icon: 'gift', detail: `${collection.owned} / ${collection.total} collected`, go: onRelics },
+      { title: 'Shop', icon: 'coin', go: onShop },
+    ] },
+    { title: 'Game and info', links: [
+      { title: 'League Almanac', icon: 'book', go: () => setPanel('Almanac') },
+      { title: 'What’s new', icon: 'list', go: () => { location.hash = '#/updates'; } },
+      { title: 'Menu phone', icon: 'menuPhone', go: onPhone },
+      { title: 'Credits', icon: 'heart', go: () => setPanel('Credits') },
+      ...(!IS_DESKTOP_BUILD && install !== 'installed' ? [{
+        title: downloadsWindows(install) ? 'Download CourtVision' : 'Install CourtVision',
+        icon: 'down',
+        go: () => { void startInstall('menu'); },
+      }] : []),
+    ] },
   ];
   return <>
-    <div className="arena-heading"><h1>Others hub</h1><p>Your account, collection and community</p></div>
-    <div className="arena-utility-grid">{tiles.map(tile => <button className="arena-utility" key={tile.title} onClick={tile.go}>
-      <img src={menuArt(tile.art, design)} alt="" /><span><strong>{tile.title}</strong><small>{tile.text}</small></span><b aria-hidden="true">»</b>
-    </button>)}</div>
-    <div className="arena-community"><h2>Play with others</h2><div>{modesIn('compete').filter(e => e.action.kind === 'screen' && e.id !== 'ranked').map(e =>
-      <button key={e.id} onClick={() => onOpen(e)}><PixelIcon name={e.icon} size={17} />{e.title}</button>)}</div></div>
-    <div className="arena-week-extra"><button onClick={onPhone}>Menu phone »</button><a href="#/updates">What’s new »</a>
-      {!IS_DESKTOP_BUILD && install !== 'installed' && <button onClick={() => void startInstall('menu')}>{downloadsWindows(install) ? 'Download' : 'Install app'} »</button>}</div>
+    <div className="arena-heading"><h1>More</h1></div>
+    <div className="arena-utility-grid">{groups.map(group => <section className="arena-panel arena-utility-group" key={group.title}>
+      <h2>{group.title}</h2>
+      {group.links.map(link => <button className="arena-row" key={link.title} type="button" onClick={link.go}>
+        <PixelIcon name={link.icon} size={18} /><span className="arena-row-copy"><strong>{link.title}</strong>{link.detail && <small>{link.detail}</small>}</span><span className="arena-chevron" aria-hidden="true">›</span>
+      </button>)}
+    </section>)}</div>
     {panel && <Modal label={panel} className="arena-dialog" onClose={() => setPanel(null)}>
       <div className="arena-dialog-head"><h2>{panel}</h2><button onClick={() => setPanel(null)}>Close</button></div>
       {panel === 'Almanac' ? (saves.length ? <><p>Choose a league to open its almanac.</p><div className="arena-option-list">{[...saves].sort((a, b) => b.updatedAt - a.updatedAt).map(s =>
-        <a key={s.id} href={routeHash({ saveId: s.id, tab: 'almanac' })}><PixelIcon name="book" /><span><strong>{s.name}</strong><small>{[s.controlledTeamName, s.season && formatSeasonYear(s.season)].filter(Boolean).join(' · ')}</small></span><b>»</b></a>)}</div></>
-        : <><p>Start a franchise to build a league almanac. Each saved league keeps its own history.</p><button className="arena-gold" onClick={() => onOpen(modeById('franchise')!)}>New franchise »</button></>)
-        : panel === 'Credits' ? <><p>CourtVision is a basketball management and simulation game by NineFoldVision.</p>
-          {!IS_DESKTOP_BUILD && <a href="/about.html">About CourtVision »</a>}</>
-          : <div className="arena-option-list">{destinations.map(d => <button key={d.title} onClick={d.go}><span><strong>{d.title}</strong><small>{d.detail}</small></span><b>»</b></button>)}</div>}
+        <a className="arena-row" key={s.id} href={routeHash({ saveId: s.id, tab: 'almanac' })}><PixelIcon name="book" /><span className="arena-row-copy"><strong>{s.name}</strong><small>{[s.controlledTeamName, s.season && formatSeasonYear(s.season)].filter(Boolean).join(' · ')}</small></span><span className="arena-chevron" aria-hidden="true">›</span></a>)}</div></>
+        : <><p>Start a franchise to build a league almanac. Each saved league keeps its own history.</p><button className="arena-gold" onClick={() => { setPanel(null); onOpen(modeById('franchise')!); }}>New franchise</button></>)
+        : <><p>CourtVision is a basketball management and simulation game by NineFoldVision.</p>
+          {!IS_DESKTOP_BUILD && <a href="/about.html">About CourtVision</a>}</>}
     </Modal>}
   </>;
 }

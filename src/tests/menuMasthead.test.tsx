@@ -16,7 +16,7 @@ afterEach(cleanup);
 describe('menu header', () => {
   it('uses the selected artwork for the hoop, coin and gem', () => {
     const go = vi.fn();
-    const props = { xp: 0, wallet: loadRelics(), onShop: go, onPhone: go, onBoards: go, onProfile: go, onFriends: go, onFriendList: go };
+    const props = { xp: 0, wallet: loadRelics(), onShop: go, onSettings: go, onBoards: go, onProfile: go, onFriends: go, onFriendList: go };
     const { container, rerender } = render(<MenuMasthead {...props} />);
     const sources = new Set<string>();
     for (const { id } of MENU_DESIGNS) {
@@ -32,18 +32,18 @@ describe('menu header', () => {
   });
 
   it('shows the current profile and wallet and opens the corresponding destinations', () => {
-    const profile = vi.fn(), shop = vi.fn(), phone = vi.fn();
+    const profile = vi.fn(), shop = vi.fn(), settings = vi.fn();
     const wallet = { ...loadRelics(), coins: 142, gems: 19, gemLedger: { earned: 19 } };
-    render(<MenuMasthead xp={720} wallet={wallet} onShop={shop} onPhone={phone} onBoards={() => {}}
+    render(<MenuMasthead xp={720} wallet={wallet} onShop={shop} onSettings={settings} onBoards={() => {}}
       onFriends={() => {}} onFriendList={() => {}} onProfile={profile} />);
     expect(screen.getByRole('link', { name: 'CourtVision home' }).getAttribute('href')).toBe('#/menu');
     fireEvent.click(screen.getByRole('button', { name: new RegExp('Profile for .+, level ' + levelFor(720).level) }));
     fireEvent.click(screen.getByRole('button', { name: '142 coins, open shop' }));
     fireEvent.click(screen.getByRole('button', { name: '19 gems, open shop' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Open menu phone' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     expect(profile).toHaveBeenCalledOnce();
     expect(shop).toHaveBeenCalledTimes(2);
-    expect(phone).toHaveBeenCalledOnce();
+    expect(settings).toHaveBeenCalledOnce();
     expect(screen.getByRole('button', { name: 'Notifications' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Sign in' }).getAttribute('data-chip')).toBe('false');
   });

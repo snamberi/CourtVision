@@ -32,12 +32,12 @@ function WeeklyLeaders({ week, onBoards }: { week: string; onBoards: () => void 
     return () => { current = false; };
   }, [week, key]);
   return <><article className="arena-panel arena-leaders">
-    <h2><PixelIcon name="podium" />Weekly leaderboard</h2>
+    <h2>Weekly leaderboard</h2>
     <small>Rebuild of the Week · Top 3</small>
     {board && board !== 'error' && board.rows.length ? <ol>{board.rows.map(row =>
       <li key={row.userId}><b>{row.rank}</b><CodeAvatar code={row.avatar} size={24} /><span>{row.username}</span><strong>{row.score.toLocaleString()} pts</strong></li>)}</ol>
       : <p role="status">{!cloudEnabled ? 'Online rankings are unavailable in this edition.' : board === 'error' ? 'The board is unavailable right now.' : !board ? 'Loading this week’s scores…' : 'The first finish this week takes the lead.'}</p>}
-    {cloudEnabled && <button className="arena-text-link" onClick={() => setOpen(true)}>View weekly boards »</button>}
+    {cloudEnabled && <button className="arena-text-link" onClick={() => setOpen(true)}>View weekly boards</button>}
   </article>
     {open && <WeeklyBoardDialog onClose={() => setOpen(false)} onCommunity={onBoards} />}
   </>;
@@ -68,28 +68,27 @@ export function WeeklyHub({ design = 'fieldhouse', onOpen, onRebuild, onRewards,
     ['Weekly streak', `${weeklyStreak(records, now)} wk`],
   ];
   return <>
-    <div className="arena-heading"><h1>Weekly hub</h1><div className="arena-clock"><PixelIcon name="clock" /><span>Week {Number(week.split('W')[1])}<small>{Math.floor(left / 1440)}d {Math.floor(left / 60) % 24}h {left % 60}m left</small></span></div></div>
+    <div className="arena-heading"><h1>Weekly</h1><div className="arena-clock"><PixelIcon name="clock" size={16} /><span>{Math.floor(left / 1440)}d {Math.floor(left / 60) % 24}h {left % 60}m left</span></div></div>
     <div className="arena-week-grid">
       <article className="arena-panel arena-feature"><img src={menuArt('weekly', design)} alt="" /><div>
         <span className="arena-kicker">Mode of the week</span><h2>{FEATURED_NAME[feature]}</h2>
         <p>Earn double XP on finished runs this week.</p>
-        <button className="arena-gold" disabled={!!busy} onClick={() => launch(feature)}>Play featured »</button>
+        <button className="arena-gold" disabled={!!busy} onClick={() => launch(feature)}>Play featured mode</button>
       </div></article>
-      <article className="arena-panel arena-challenges"><h2><PixelIcon name="calendar" />This week’s challenges</h2>
-        {challenges.map(c => <button key={c.title} disabled={!!busy} onClick={c.go}><PixelIcon name={c.icon} /><span><b>{c.title}</b><small>{c.detail}</small></span><em>{c.status}</em></button>)}
+      <article className="arena-panel arena-challenges"><h2>Challenges</h2>
+        {challenges.map(c => <button className="arena-row" key={c.title} disabled={!!busy} onClick={c.go}><PixelIcon name={c.icon} size={18} /><span className="arena-row-copy"><strong>{c.title}</strong><small>{c.detail}</small></span><small className="arena-challenge-status">{c.status}</small><span className="arena-chevron" aria-hidden="true">›</span></button>)}
       </article>
-      <article className="arena-panel arena-rewards"><h2>Weekly rewards</h2><img src={menuArt('chest', design)} alt="" />
-        <p>Season Pass · Tier {pass.tier} / {SEASON_TIERS}</p><button className="arena-gold" onClick={onRewards}>View rewards »</button></article>
+      <article className="arena-panel arena-rewards"><h2>Weekly rewards</h2>
+        <p>Season Pass · Tier {pass.tier} / {SEASON_TIERS}</p><button className="arena-secondary" onClick={onRewards}>View rewards</button></article>
       <WeeklyLeaders week={week} onBoards={onBoards} />
-      <article className="arena-panel arena-progress"><h2><PixelIcon name="chart" />Your progress</h2><div>
-        <span className="arena-medal"><PixelIcon name="trophy" size={45} /><b>2× XP</b></span>
-        <div><strong>Weekly bonus XP</strong><progress aria-label="Weekly bonus XP" max={WEEKLY_BONUS_CAP} value={bonus.xp} /><small>{bonus.xp.toLocaleString()} / {WEEKLY_BONUS_CAP.toLocaleString()} XP</small></div>
-      </div><p>{event.name} · {event.blurb}</p></article>
-      <article className="arena-panel arena-week-stats"><h2><PixelIcon name="chart" />Weekly stats</h2>
-        <dl>{stats.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></article>
+      <article className="arena-panel arena-progress"><h2>Your progress</h2>
+        <strong>Weekly bonus XP</strong><progress aria-label="Weekly bonus XP" max={WEEKLY_BONUS_CAP} value={bonus.xp} /><small>{bonus.xp.toLocaleString()} / {WEEKLY_BONUS_CAP.toLocaleString()} XP</small>
+        <dl>{stats.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+        <p>{event.name} · {event.blurb}</p>
+      </article>
     </div>
-    <div className="arena-week-extra"><button onClick={() => launch('legends')}>Daily Legend · League Hunt »</button>
-      {holiday && <a href="#/event">{holiday.holiday.name} · {daysLeft(holiday, now)} days left · {eventCoins(loadHoliday(), holiday.key)} {holiday.holiday.coins} »</a>}</div>
+    <div className="arena-week-extra"><button className="arena-text-link" onClick={() => launch('legends')}>Daily Legend · League Hunt</button>
+      {holiday && <a className="arena-text-link" href="#/event">{holiday.holiday.name} · {daysLeft(holiday, now)} days left · {eventCoins(loadHoliday(), holiday.key)} {holiday.holiday.coins}</a>}</div>
     <WeeklyRecap />
   </>;
 }

@@ -1,5 +1,3 @@
-import { menuArt } from '../../menu/art';
-import type { MenuDesign } from '../../menu/design';
 import { useEffect, useState } from 'react';
 import { modesIn, type ArcadeTabId, type ModeEntry } from '../../menu/modeCatalog';
 import { readLegendsRun, readStreetBest, readTour } from '../../arcade/streetRecords';
@@ -8,7 +6,6 @@ import { readDailyDraft } from '../../arcade/dailyDraft';
 import { loadOne } from '../../arcade/oneOnOne';
 import { weekKey } from '../../retention/week';
 import { PixelIcon } from '../PixelIcon';
-import { LaunchBar, PosterDeck } from './PosterDeck';
 
 const groups = {
   'Arcade': ['legends', 'street', 'oneOnOne'],
@@ -43,9 +40,8 @@ function gameStats(): Record<ArcadeTabId, [string, string]> {
   };
 }
 
-export function MinigamesHub({ design = 'fieldhouse', onOpen }: { design?: MenuDesign; onOpen: (entry: ModeEntry) => void }) {
+export function MinigamesHub({ onOpen, busy }: { onOpen: (entry: ModeEntry) => void; busy: string | null }) {
   const [filter, setFilter] = useState<Filter>('All');
-  const [id, setId] = useState(games[0].id);
   const [stats, setStats] = useState(gameStats);
   useEffect(() => {
     const refresh = () => setStats(gameStats());
@@ -53,20 +49,19 @@ export function MinigamesHub({ design = 'fieldhouse', onOpen }: { design?: MenuD
     return () => window.removeEventListener(ARCADE_EVENT, refresh);
   }, []);
   const visible = games.filter(e => inFilter(e, filter));
-  const selected = visible.find(e => e.id === id) ?? visible[0];
   return <div className="arena-minis">
-    <div className="arena-heading"><h1>Minigames <i aria-hidden="true">»</i></h1><p>Quick games on and off the court</p></div>
+    <div className="arena-heading"><h1>Minigames</h1></div>
     <div className="arena-filters" role="group" aria-label="Filter minigames">{filters.map(f =>
       <button type="button" key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-        {f} <span>({games.filter(e => inFilter(e, f)).length})</span>
+        {f}
       </button>)}</div>
-    <PosterDeck label="Minigames" entries={visible} selected={selected} onSelect={e => setId(e.id)} art={e => menuArt(`mini-${e.id}`, design)}>
-      {e => {
-        if (e.action.kind !== 'arcade') return null;
-        const [label, value] = stats[e.action.tab];
-        return <span className="arena-game-stat"><small><PixelIcon name={e.icon} size={14} />{label}</small><b>{value}</b></span>;
-      }}
-    </PosterDeck>
-    <LaunchBar entry={selected} onPlay={() => onOpen(selected)} />
+    <div className="arena-mode-grid">{visible.map(entry => {
+      const [label, value] = stats[entry.action.tab];
+      return <button key={entry.id} className="arena-row" type="button" aria-labelledby={`mini-${entry.id}`} aria-describedby={`mini-${entry.id}-description`} disabled={!!busy} onClick={() => onOpen(entry)}>
+        <span className="arena-mode-icon"><PixelIcon name={entry.icon} size={19} /></span>
+        <span className="arena-row-copy"><strong id={`mini-${entry.id}`}>{entry.title}</strong><small id={`mini-${entry.id}-description`}>{entry.desc}</small><small className="arena-mode-status">{label} · {value}</small></span>
+        <span className="arena-chevron" aria-hidden="true">›</span>
+      </button>;
+    })}</div>
   </div>;
 }

@@ -4,7 +4,7 @@ import { useAccount } from '../cloud/account';
 import { CookieSettingsLink, ConsentBanner } from '../consent/ConsentBanner';
 import { burst } from '../fx/effects';
 import { isMenuArtPreview, MENU_DESIGNS, readMenuDesign, saveMenuDesign } from '../menu/design';
-import { MENU_SECTIONS, type MenuSection } from '../menu/sections';
+import type { MenuSection } from '../menu/sections';
 import { modeById, type ModeEntry } from '../menu/modeCatalog';
 import { totalXp, levelFor, takeLevelUp, unlocksBetween, PROFILE_EVENT } from '../profile/profile';
 import { collectDailyCoins, grantLuckySpins, loadRelics, saveRelics, RELICS_EVENT } from '../relics/relics';
@@ -22,9 +22,9 @@ import { DISCORD_URL } from './DiscordLink';
 import { TrophyUnlock } from './locker/TrophyUnlock';
 import { MenuLearn } from './MenuLearn';
 import { MenuMasthead } from './MenuMasthead';
+import { MenuNavigation } from './MenuNavigation';
 import { MenuPhone } from './MenuPhone';
 import { Modal } from './Modal';
-import { PixelIcon } from './PixelIcon';
 import { PrivacyLink } from './PrivacyLink';
 import { ThemeWelcome, needsThemeChoice } from './ThemePicker';
 import { UpdateBanner } from './UpdateBanner';
@@ -33,8 +33,6 @@ import { PlayHub } from './menu/PlayHub';
 import { MinigamesHub } from './menu/MinigamesHub';
 import { WeeklyHub } from './menu/WeeklyHub';
 import { OthersHub } from './menu/OthersHub';
-import '@fontsource/bungee/latin-400.css';
-import '@fontsource/barlow-semi-condensed/latin-600.css';
 import './menuLearn.css';
 import './relics/relics.css';
 import './menu/arenaMenu.css';
@@ -51,6 +49,7 @@ interface Props {
   busy: string | null;
   saves: SaveSummary[];
   onOpenContinue: () => void;
+  onResume: (id: string) => void;
   onOpenMode: (entry: ModeEntry) => void;
   onCode: (code: string) => string | null;
   onCommunity: (tab?: 'boards' | 'friends') => void;
@@ -66,7 +65,7 @@ interface Props {
   onRoad: (road: 'level' | 'trophy' | 'season') => void;
 }
 
-export function MainMenu({ section, onSection, onStart, saves, onOpenContinue, busy, onLocker, onCode, onCommunity, onProfile, onFriends, onFriendList, onCloset, onSettings, onRelics, onShop, onRoad, onProfileTab, onOpenMode }: Props) {
+export function MainMenu({ section, onSection, onStart, saves, onOpenContinue, onResume, busy, onLocker, onCode, onCommunity, onProfile, onFriends, onFriendList, onCloset, onSettings, onRelics, onShop, onRoad, onProfileTab, onOpenMode }: Props) {
   const [design, setDesign] = useState(readMenuDesign);
   const [pickLook, setPickLook] = useState(needsThemeChoice);
   const [visit] = useState<Visit>(() => ({ v: noteVisit(), p: notePass(totalXp()) }));
@@ -109,30 +108,19 @@ export function MainMenu({ section, onSection, onStart, saves, onOpenContinue, b
         onClick={() => { setDesign(d.id); saveMenuDesign(d.id); }}>{d.name}</button>)}
     </div>}
     <div className="cv-arena" data-menu-design={design}>
-    <MenuMasthead design={design} xp={xp} wallet={wallet} onProfile={onProfile} onBoards={boards} onShop={onShop} onPhone={openPhone} onFriendList={onFriendList} onFriends={onFriends} />
+    <MenuMasthead design={design} xp={xp} wallet={wallet} onProfile={onProfile} onBoards={boards} onShop={onShop} onSettings={onSettings} onFriendList={onFriendList} onFriends={onFriends} />
+    <MenuNavigation section={section} onSection={onSection} />
     {IS_DESKTOP_BUILD && <UpdateBanner />}
     <SaveSafetyNudge /><RivalAlerts />
-    <div className="arena-layout">
-      <aside className="arena-rail">
-        <nav className="arena-nav" aria-label="Main menu">{MENU_SECTIONS.map(item =>
-          <button key={item.id} className={item.id === section ? 'is-current' : undefined} aria-current={item.id === section ? 'page' : undefined}
-            type="button" onClick={() => onSection(item.id)}><span><PixelIcon name={item.icon} size={22} />{item.title}</span></button>)}</nav>
-        <div className="arena-shortcuts" aria-label="Shortcuts">{[
-          { name: 'Leaderboards', icon: 'menuPodium', go: boards },
-          { name: 'Friends', icon: 'menuFriends', go: onFriendList },
-          { name: 'Settings', icon: 'menuSetup', go: onSettings },
-        ].map(link => <button key={link.name} aria-label={link.name} title={link.name} onClick={link.go}><PixelIcon name={link.icon} size={22} /></button>)}</div>
-      </aside>
       <main className={`arena-content arena-view-${section}`}>
-        {section === 'play' && <PlayHub design={design} onOpen={openMode} onContinue={onOpenContinue} saves={saves} busy={busy} />}
-        {section === 'minigames' && <MinigamesHub design={design} onOpen={openMode} />}
+        {section === 'play' && <PlayHub design={design} onOpen={openMode} onContinue={onOpenContinue} onResume={onResume} saves={saves} busy={busy} />}
+        {section === 'minigames' && <MinigamesHub onOpen={openMode} busy={busy} />}
         {section === 'weekly' && <WeeklyHub design={design} onOpen={openMode} onRebuild={() => onStart('rebuild', 'normal', '', '', undefined, 'weekly')}
           onRewards={() => onRoad('season')} onBoards={boards} busy={busy} xp={xp} />}
-        {section === 'others' && <><OthersHub design={design} saves={saves} wallet={wallet} onOpen={openMode} onProfile={onProfile} onBoards={boards} onRelics={onRelics}
+        {section === 'others' && <><OthersHub saves={saves} wallet={wallet} onOpen={openMode} onProfile={onProfile} onBoards={boards} onRelics={onRelics} onShop={onShop}
           onCloset={onCloset} onLocker={onLocker} onFriendList={onFriendList} onRoad={onRoad} onAchievements={achievements} onSettings={onSettings} onPhone={openPhone} />
           <details className="arena-code"><summary>Enter a league code</summary><CodeEntry busy={busy} onCode={onCode} /></details></>}
       </main>
-    </div>
     <footer className="arena-footer">
       <nav aria-label="Help and community">{!IS_DESKTOP_BUILD && <><a href="/how-to-play.html">How to play</a><a href="/guides/">Guides</a><a href="/faq.html">FAQ</a><a href="/about.html">About</a><a href="/contact.html">Contact</a><a href="/terms.html">Terms</a><a href="/changelog.html">Changelog</a></>}
         <PrivacyLink /><CookieSettingsLink /><a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Discord</a></nav>

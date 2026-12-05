@@ -249,7 +249,7 @@ export function CareerMode({ onExit }: { onExit: () => void }) {
   };
   const header = <header className="hunt-top">
     <button className="hunt-exit" onClick={() => { if (view.k === 'hub') onExit(); else { autopilotEnabled.current = false; operation.current++; cancelRef.current(); setBusy(null); setView({ k: 'hub' }); setActive(null); } }}><PixelIcon name="exit" size={16} /> {view.k === 'hub' ? 'Main Menu' : 'Careers'}</button>
-    <OfficeArt name="career" /><div className="hunt-title"><span className="pixel-eyebrow">ONE PLAYER, ONE CAREER</span><h1>Career Mode</h1></div>
+    <OfficeArt name="career" /><div className="hunt-title"><h1>Career Mode</h1></div>
   </header>;
 
   if (error) return <div className="hunt mode-suite">{header}<p className="empty-state">Something went wrong: {error}</p><button onClick={() => { setError(null); setView({ k: 'hub' }); }}>Back</button></div>;

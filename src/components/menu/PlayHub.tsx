@@ -1,66 +1,98 @@
+import { useEffect, useState } from 'react';
 import { menuArt } from '../../menu/art';
 import type { MenuDesign } from '../../menu/design';
-import { useEffect, useState } from 'react';
-import { modeById, subModesOf, type ModeEntry } from '../../menu/modeCatalog';
 import { localProgress, careerProgress } from '../../menu/inProgress';
+import { modeById, subModesOf, type ModeEntry } from '../../menu/modeCatalog';
 import { modeRecords } from '../../menu/modePresentation';
 import { modeOfWeek } from '../../retention/modeOfWeek';
 import { formatSeasonYear } from '../../simulation/calendar';
 import type { SaveSummary } from '../../storage/saves';
-import { PixelIcon } from '../PixelIcon';
 import { Modal } from '../Modal';
-import { ModeIcon } from '../ModeIcon';
-import { LaunchBar, PosterDeck } from './PosterDeck';
+import { PixelIcon } from '../PixelIcon';
 
-const POSTERS = {
-  franchise: ['Build a dynasty.', 'Draft and trade players.', 'Win championships.'],
-  legends: ['Spin your squad.', 'Face ten historic teams.', 'Conquer every era.'],
-  career: ['Create your player.', 'Grow your legacy.', 'Reach the Hall of Fame.'],
-  perfect: ['Draft an all-time team.', 'Win all 82 games.', 'Go 16–0 in the playoffs.'],
-  survival: ['Start with ten legends.', 'Trade after every win.', 'Survive your next rival.'],
-  story: ['Start on the blacktop.', 'Choose your path.', 'Discover nine endings.'],
-  yourCareer: ['Start at age thirteen.', 'Choose your school.', 'Earn your first contract.'],
-} as const;
-type PlayId = keyof typeof POSTERS;
-const entries = Object.keys(POSTERS).map(id => modeById(id)!);
+const primaryModes = ['franchise', 'career'].map(id => modeById(id)!);
+const otherModes = ['legends', 'perfect', 'survival', 'story', 'yourCareer'].map(id => modeById(id)!);
 
-export function PlayHub({ design = 'fieldhouse', onOpen, onContinue, saves, busy }: { design?: MenuDesign; onOpen: (entry: ModeEntry) => void; onContinue: () => void; saves: SaveSummary[]; busy: string | null }) {
-  const [selected, setSelected] = useState(entries[0]);
-  const [options, setOptions] = useState(false);
-  const [progress, setProgress] = useState(localProgress);
-  const [records, setRecords] = useState(modeRecords);
+interface Props {
+  design?: MenuDesign;
+  onOpen: (entry: ModeEntry) => void;
+  onContinue: () => void;
+  onResume: (id: string) => void;
+  saves: SaveSummary[];
+  busy: string | null;
+}
+
+export function PlayHub({ design = 'fieldhouse', onOpen, onContinue, onResume, saves, busy }: Props) {
+  const [options, setOptions] = useState<ModeEntry | null>(null);
+  const [progress] = useState(localProgress);
+  const [records] = useState(modeRecords);
+  const [career, setCareer] = useState<string>();
   useEffect(() => {
     let live = true;
     import('../../career/storage').then(m => m.listCareers()).then(list => {
       if (!live) return;
-      const active = careerProgress(list);
-      if (active) setProgress(p => ({ ...p, career: active }));
       const latest = [...list].sort((a, b) => b.updatedAt - a.updatedAt)[0];
-      if (latest) setRecords(r => ({ ...r, career: `${latest.identity.name} · ${latest.years.length} seasons${latest.status === 'retired' ? ' · retired' : ''}` }));
+      if (latest) setCareer(careerProgress(list) ?? `${latest.identity.name} · ${latest.years.length} seasons${latest.status === 'retired' ? ' · retired' : ''}`);
     }, () => {});
     return () => { live = false; };
   }, []);
   const latest = [...saves].sort((a, b) => b.updatedAt - a.updatedAt)[0];
-  const feature = modeOfWeek();
-  const info = (id: PlayId) => id === 'franchise' ? latest && `${latest.name}${latest.season ? ' · ' + formatSeasonYear(latest.season) : ''}` : progress[id] ?? records[id];
-  const subModes = subModesOf(selected.id);
+  const featured = modeOfWeek();
+  const modeInfo: Partial<Record<string, string>> = { ...records, ...progress };
+  const status = (entry: ModeEntry) => {
+    const note = entry.id === 'career' ? career : modeInfo[entry.id];
+    return [entry.id === featured ? '2× XP this week' : undefined, note].filter(Boolean).join(' · ');
+  };
+
   return <>
-    <div className="arena-heading"><h1>Play <i aria-hidden="true">»</i></h1><p>Choose a game mode</p></div>
-    <PosterDeck label="Game modes" entries={entries} selected={selected} onSelect={setSelected} art={e => menuArt(e.id, design)}
-      badge={e => e.id === feature || (e.id === 'franchise' && feature === 'rebuild') ? '2× XP · ' + (feature === 'rebuild' ? 'Rebuild' : 'Featured') : undefined}>
-      {entry => <span className="arena-facts">{POSTERS[entry.id as PlayId].map((line, i) =>
-        <span key={line}><PixelIcon name={i === 0 ? entry.icon : i === 1 ? 'team' : 'trophy'} size={16} />{line}</span>)}</span>}
-    </PosterDeck>
-    <LaunchBar entry={selected} onPlay={() => onOpen(selected)} busy={busy}>
-      {selected.id === 'franchise' && <button type="button" disabled={!!busy} onClick={onContinue}><PixelIcon name="list" size={16} />Saved leagues ({saves.length})</button>}
-      {subModes.length > 0 && <button type="button" disabled={!!busy} onClick={() => setOptions(true)}><PixelIcon name="grid" size={16} />Ways to play</button>}
-      {info(selected.id as PlayId) && <span className="arena-record"><PixelIcon name="star" size={14} />{info(selected.id as PlayId)}</span>}
-    </LaunchBar>
-    {options && <Modal label={`${selected.title} ways to play`} onClose={() => setOptions(false)} className="arena-dialog">
-      <div className="arena-dialog-head"><h2>{selected.title}</h2><button onClick={() => setOptions(false)}>Close</button></div>
-      <div className="arena-option-list">{[selected, ...subModes].map(e => <button type="button" key={e.id} disabled={!!busy} onClick={() => { setOptions(false); onOpen(e); }}>
-        <ModeIcon mode={e.id} size={38} /><span><strong>{e.title}</strong><small>{e.desc}</small></span><b aria-hidden="true">»</b>
-      </button>)}</div>
+    <div className="arena-heading"><h1>Play</h1>
+      <button className="arena-secondary" type="button" disabled={!!busy} onClick={onContinue}>
+        <PixelIcon name="list" size={17} />Saved leagues{saves.length > 0 && <> <span className="arena-count">{saves.length}</span></>}
+      </button>
+    </div>
+    {latest && <button className="arena-resume" type="button" aria-labelledby="resume-label resume-league" disabled={!!busy} onClick={() => onResume(latest.id)}>
+      <span className="arena-mode-icon"><PixelIcon name="play" size={16} /></span>
+      <span><strong id="resume-label">Resume league</strong><small id="resume-league">{[latest.name, latest.controlledTeamName, latest.season && formatSeasonYear(latest.season)].filter(Boolean).join(' · ')}</small></span>
+      <span className="arena-chevron" aria-hidden="true">›</span>
+    </button>}
+    <div className="arena-primary-modes">
+      {primaryModes.map(entry => <button key={entry.id} className={`arena-primary-mode arena-primary-${entry.id}`} type="button"
+        aria-labelledby={`play-${entry.id}`} aria-describedby={`play-${entry.id}-description`} disabled={!!busy} onClick={() => onOpen(entry)}>
+        <img className="arena-mode-art" src={menuArt(entry.id, design)} alt="" />
+        <span className="arena-primary-copy">
+          <strong id={`play-${entry.id}`}>{entry.title}</strong>
+          <span id={`play-${entry.id}-description`} className="arena-primary-description">{entry.desc}</span>
+          <span className="arena-primary-action">{entry.id === 'franchise' ? 'New franchise' : 'Open career'} <span aria-hidden="true">→</span></span>
+          {status(entry) && <small className="arena-mode-status">{status(entry)}</small>}
+        </span>
+      </button>)}
+    </div>
+    <section className="arena-section" aria-labelledby="other-modes">
+      <h2 id="other-modes">More modes</h2>
+      <div className="arena-mode-grid">
+        {otherModes.map(entry => <button key={entry.id} className="arena-row" type="button" aria-labelledby={`play-${entry.id}`} aria-describedby={`play-${entry.id}-description`} disabled={!!busy} onClick={() => {
+          if (subModesOf(entry.id).length) setOptions(entry);
+          else onOpen(entry);
+        }}>
+          <span className="arena-mode-icon"><PixelIcon name={entry.icon} size={19} /></span>
+          <span className="arena-row-copy"><strong id={`play-${entry.id}`}>{entry.title}</strong><small id={`play-${entry.id}-description`}>{entry.desc}</small>{status(entry) && <small className="arena-mode-status">{status(entry)}</small>}</span>
+          <span className="arena-chevron" aria-hidden="true">›</span>
+        </button>)}
+        <button className="arena-row" type="button" aria-label="Franchise challenges" disabled={!!busy} onClick={() => setOptions(primaryModes[0])}>
+          <span className="arena-mode-icon"><PixelIcon name="hammer" size={19} /></span>
+          <span className="arena-row-copy"><strong>Franchise challenges</strong><small>Rebuilds, dynasty runs, all-time drafts and more.</small></span>
+          <span className="arena-chevron" aria-hidden="true">›</span>
+        </button>
+      </div>
+    </section>
+    {options && <Modal label={options.id === 'franchise' ? 'Franchise challenges' : options.title} onClose={() => setOptions(null)} className="arena-dialog">
+      <div className="arena-dialog-head"><h2>{options.id === 'franchise' ? 'Franchise challenges' : options.title}</h2><button onClick={() => setOptions(null)}>Close</button></div>
+      <div className="arena-option-list">{(options.id === 'franchise' ? subModesOf(options.id) : [options, ...subModesOf(options.id)]).map(entry =>
+        <button className="arena-row" type="button" key={entry.id} disabled={!!busy} onClick={() => { setOptions(null); onOpen(entry); }}>
+          <span className="arena-mode-icon"><PixelIcon name={entry.icon} size={18} /></span>
+          <span className="arena-row-copy"><strong>{entry.title}</strong><small>{entry.desc}</small></span>
+          <span className="arena-chevron" aria-hidden="true">›</span>
+        </button>)}</div>
     </Modal>}
   </>;
 }

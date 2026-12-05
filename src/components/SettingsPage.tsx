@@ -72,8 +72,8 @@ function MenuStylePicker() {
   const pick = (s: MenuStyle) => { setMenuStyle(s); setStyle(menuStyle()); };
   return <>
     <DifficultyCards label="Menu style" value={style} onChange={pick} options={[
-      { id: 'classic', name: 'Classic', blurb: 'Sharp pixel panels in navy and orange.', level: 1, icon: 'court' },
-      { id: 'gold', name: 'Gold Arcade', blurb: 'Chunky rounded buttons, a gold Play coin, bold Oswald titles.', level: 4, icon: 'star', locked: open ? undefined : `play ${formatPlayTime(GOLD_UNLOCK_SECONDS - total)} more (24 hours in total)` },
+      { id: 'classic', name: 'Classic', blurb: 'The standard navy and orange menu.', level: 1, icon: 'court' },
+      { id: 'gold', name: 'Gold Arcade', blurb: 'Gold accents on the main menu.', level: 4, icon: 'star', locked: open ? undefined : `play ${formatPlayTime(GOLD_UNLOCK_SECONDS - total)} more (24 hours in total)` },
     ]} />
     {!open && <><i className="settings-progress" aria-hidden="true"><i style={{ width: `${goldProgress(total) * 100}%` }} /></i>
       <p className="hint-text">{formatPlayTime(total)} of 24 hours played.</p></>}
