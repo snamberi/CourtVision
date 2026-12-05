@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { LivePlayers } from './DevLivePlayers';
 import { accessToken, getAccount, supa } from '../cloud/account';
 import { setOwnerLuck, setOwnerSpinBonus } from '../profile/ownerLuck';
 import { usernameProblem } from '../lib/names';
@@ -12,7 +13,7 @@ type Player = {id:string;username:string|null;level:number;xp:number;banned:bool
 type Gift = {sender:string;recipient:string;coins:number;gems:number;spins:number;lucky:number;items:string[];cosmetics:string[];claimed:boolean;created_at:string};
 type Audit = {gm:string;action:string;reason:string;before_value:unknown;after_value:unknown;created_at:string};
 type Details = {community:Metric[];simulation:Metric[];modes:Metric[];social:Metric[];careers:Career[];careerRecords:({label:string;name:string;gm:string;value:Value}|null)[];giftHistory:Gift[];audit:Audit[];inventory:{table_name:string;columns:number}[]};
-const tabs=['Overview','Community','Simulation','Game modes','In-game records','Players','Gifts','Social & economy','Database','Luck override','Audit log'] as const;
+const tabs=['Overview','Community','Simulation','Game modes','In-game records','Live players','Players','Gifts','Social & economy','Database','Luck override','Audit log'] as const;
 type Tab=typeof tabs[number];
 const num=(v:Value|undefined)=>v==null||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('en-US',{maximumFractionDigits:2});
 const stamp=(s:string|null)=>s?new Date(s).toLocaleString('en-GB',{timeZone:'Asia/Tbilisi'}):'—';
@@ -91,6 +92,7 @@ export function DevConsole({children}:{children:ReactNode}){
  {metrics&&<><input className="cvd-search" aria-label="Filter statistics" placeholder="Filter statistics…" value={filter} onChange={e=>setFilter(e.target.value)}/><Metrics items={display(metrics)}/><p className="cvd-note">Missing values are shown as —. Profile totals and career records exclude owner/banned accounts; operational table counts may include all stored rows. Synced figures are not a census of offline games.</p></>}
  {tab==='Simulation'&&<p className="cvd-note">Career averages are unweighted across stored career records; PvP averages use recorded score pairs. These are not league-wide engine benchmarks. Local franchise possession data, shooting percentages and pace are not uploaded.</p>}
  {tab==='In-game records'&&details&&<><section className="cvd-panel"><h2>Career record holders</h2><DataTable headers={['Record','Player','GM','Value']} rows={details.careerRecords.filter(r=>r!==null).map(r=>[r.label,r.name,r.gm,num(r.value)])}/></section><section className="cvd-panel"><h2>Top 100 stored careers by legacy</h2><DataTable headers={['Player','GM','Legacy','Seasons','Titles','MVP','AS','PPG','RPG','APG','Points']} rows={details.careers.map(r=>[r.name,r.gm,num(r.legacy),num(r.seasons),num(r.titles),num(r.mvps),num(r.all_stars),num(r.ppg),num(r.rpg),num(r.apg),num(r.points)])}/></section></>}
+ {tab==='Live players'&&<LivePlayers/>}
  {tab==='Luck override'&&<><LuckTools/><SpinBonusTools/></>}
  {(tab==='Players'||tab==='Gifts')&&<PlayerTools key={tab} giftMode={tab==='Gifts'} changed={refresh}/>}
  {tab==='Gifts'&&details&&<section className="cvd-panel"><h2>Recent gift history (up to 100)</h2><DataTable headers={['Sender','Recipient','Coins','Gems','Spins','Lucky','Relics','Cosmetics','Status','Date']} rows={details.giftHistory.map(g=>[g.sender,g.recipient,num(g.coins),num(g.gems),num(g.spins),num(g.lucky),g.items?.join(', ')||'—',g.cosmetics?.join(', ')||'—',g.claimed?'Claimed':'Pending',stamp(g.created_at)])}/></section>}
