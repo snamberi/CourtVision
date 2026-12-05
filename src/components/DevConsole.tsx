@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { accessToken, getAccount, supa } from '../cloud/account';
-import { setOwnerLuck } from '../profile/ownerLuck';
+import { setOwnerLuck, setOwnerSpinBonus } from '../profile/ownerLuck';
 import { usernameProblem } from '../lib/names';
 import { RELICS } from '../relics/relics';
 import { SHOP_COSMETICS, SECRET_COSMETICS } from '../relics/shopCosmetics';
@@ -59,12 +59,23 @@ function LuckTools(){
  async function save(reset=false){
   if(!ready||busy)return;
   const n=reset?null:Number(value);
-  if(!reset&&(!value.trim()||n==null||!Number.isFinite(n)||n<0||n>1000000)){setStatus('Enter a percentage from 0 to 1,000,000.');return;}
+  if(!reset&&(!value.trim()||n==null||!Number.isFinite(n)||n<0||n>100000000)){setStatus('Enter a percentage from 0 to 100,000,000.');return;}
   const ownerId=getAccount().userId;if(!ownerId)return;
   setBusy(true);setStatus('');
   try{const c=await supa();const {data,error}=await c.rpc('cv_dev_set_luck',{luck_percent:n});if(error)throw error;if(getAccount().userId!==ownerId)return;const v=data==null?null:Number(data);setCurrent(v);setOwnerLuck(v);setStatus(v==null?'Normal relic luck restored.':'Owner luck saved. Reopen your game mode to use the new setting.');}catch(e){setStatus(typeof e==='object'&&e&&'message'in e?String(e.message):'Save failed.');}finally{setBusy(false);}
  }
- return <section className="cvd-panel"><h2>Personal luck override</h2><p>Only your owner account. Overrides total relic luck for modes that use it; shared-seed fairness rules and fixed relic-draw odds remain unchanged.</p><div className="cvd-tile"><span>Current override</span><strong>{!ready?'Loading…':current==null?'Normal':num(current)+'%'}</strong></div><fieldset disabled={!ready||busy}><legend>Test luck percentage</legend><label>Luck (%)<input type="number" min="0" max="1000000" step="0.01" value={value} onChange={e=>setValue(e.target.value)}/></label><div className="cvd-formrow">{[100,1000,10000,100000,1000000].map(n=><button key={n} onClick={()=>setValue(String(n))}>{num(n)}%</button>)}</div><div className="cvd-formrow"><button className="cvd-primary" onClick={()=>void save()}>Save override</button><button onClick={()=>void save(true)}>Reset to normal</button></div></fieldset><p role="status">{status}</p></section>;
+ return <section className="cvd-panel"><h2>Personal luck override</h2><p>Only your owner account. Overrides total relic luck for modes that use it; shared-seed fairness rules and fixed relic-draw odds remain unchanged.</p><div className="cvd-tile"><span>Current override</span><strong>{!ready?'Loading…':current==null?'Normal':num(current)+'%'}</strong></div><fieldset disabled={!ready||busy}><legend>Test luck percentage</legend><label>Luck (%)<input type="number" min="0" max="100000000" step="0.01" value={value} onChange={e=>setValue(e.target.value)}/></label><div className="cvd-chips">{[100,10000,100000,1000000,10000000,100000000].map(n=><button key={n} onClick={()=>setValue(String(n))}>{num(n)}%</button>)}</div><div className="cvd-formrow"><button className="cvd-primary" onClick={()=>void save()}>Save override</button><button onClick={()=>void save(true)}>Reset to normal</button></div></fieldset><p role="status">{status}</p></section>;
+}
+
+function SpinBonusTools(){
+ const [value,setValue]=useState('10'),[current,setCurrent]=useState<number|null>(null),[busy,setBusy]=useState(false),[status,setStatus]=useState('');
+ useEffect(()=>{let live=true;void(async()=>{try{const c=await supa();const {data,error}=await c.rpc('cv_dev_get_spin_bonus');if(!live)return;if(error||data==null)throw error??new Error('No setting');const n=Number(data);setValue(String(n));setCurrent(n);}catch{if(live)setStatus('Could not load spin bonus.');}})();return()=>{live=false};},[]);
+ async function save(n:number){
+  if(current==null||busy||!Number.isInteger(n)||n<0||n>100){setStatus('Enter a whole number from 0 to 100.');return;}
+  const ownerId=getAccount().userId;if(!ownerId)return;setBusy(true);setStatus('');
+  try{const c=await supa();const {data,error}=await c.rpc('cv_dev_set_spin_bonus',{spin_bonus:n});if(error)throw error;if(getAccount().userId!==ownerId)return;setCurrent(Number(data));setValue(String(data));setOwnerSpinBonus(Number(data));setStatus('Saved. Start a new solo run to use the new bonus.');}catch(e){setStatus(typeof e==='object'&&e&&'message'in e?String(e.message):'Save failed.');}finally{setBusy(false);}
+ }
+ return <section className="cvd-panel"><h2>Spun-player OVR bonus</h2><p>Boosts your own solo Hunt, 82–0 and Survival players and Career wheel categories, not opponents. Ratings are capped at 125; competitive shared-seed runs stay unchanged.</p><div className="cvd-tile"><span>Current bonus</span><strong>{current==null?'Loading…':'+'+current+' OVR'}</strong></div><fieldset disabled={current==null||busy}><legend>Owner spin bonus</legend><label>Extra rating points<input type="number" min="0" max="100" step="1" value={value} onChange={e=>setValue(e.target.value)}/></label><div className="cvd-chips">{[0,10,25,50,100].map(n=><button key={n} onClick={()=>setValue(String(n))}>+{n}</button>)}</div><div className="cvd-formrow"><button className="cvd-primary" onClick={()=>void save(value.trim()?Number(value):NaN)}>Save bonus</button><button onClick={()=>void save(0)}>Disable bonus</button></div></fieldset><p role="status">{status}</p></section>;
 }
 
 export function DevConsole({children}:{children:ReactNode}){
@@ -80,7 +91,7 @@ export function DevConsole({children}:{children:ReactNode}){
  {metrics&&<><input className="cvd-search" aria-label="Filter statistics" placeholder="Filter statistics…" value={filter} onChange={e=>setFilter(e.target.value)}/><Metrics items={display(metrics)}/><p className="cvd-note">Missing values are shown as —. Profile totals and career records exclude owner/banned accounts; operational table counts may include all stored rows. Synced figures are not a census of offline games.</p></>}
  {tab==='Simulation'&&<p className="cvd-note">Career averages are unweighted across stored career records; PvP averages use recorded score pairs. These are not league-wide engine benchmarks. Local franchise possession data, shooting percentages and pace are not uploaded.</p>}
  {tab==='In-game records'&&details&&<><section className="cvd-panel"><h2>Career record holders</h2><DataTable headers={['Record','Player','GM','Value']} rows={details.careerRecords.filter(r=>r!==null).map(r=>[r.label,r.name,r.gm,num(r.value)])}/></section><section className="cvd-panel"><h2>Top 100 stored careers by legacy</h2><DataTable headers={['Player','GM','Legacy','Seasons','Titles','MVP','AS','PPG','RPG','APG','Points']} rows={details.careers.map(r=>[r.name,r.gm,num(r.legacy),num(r.seasons),num(r.titles),num(r.mvps),num(r.all_stars),num(r.ppg),num(r.rpg),num(r.apg),num(r.points)])}/></section></>}
- {tab==='Luck override'&&<LuckTools/>}
+ {tab==='Luck override'&&<><LuckTools/><SpinBonusTools/></>}
  {(tab==='Players'||tab==='Gifts')&&<PlayerTools key={tab} giftMode={tab==='Gifts'} changed={refresh}/>}
  {tab==='Gifts'&&details&&<section className="cvd-panel"><h2>Recent gift history (up to 100)</h2><DataTable headers={['Sender','Recipient','Coins','Gems','Spins','Lucky','Relics','Cosmetics','Status','Date']} rows={details.giftHistory.map(g=>[g.sender,g.recipient,num(g.coins),num(g.gems),num(g.spins),num(g.lucky),g.items?.join(', ')||'—',g.cosmetics?.join(', ')||'—',g.claimed?'Claimed':'Pending',stamp(g.created_at)])}/></section>}
  {tab==='Database'&&details&&<section className="cvd-panel"><h2>Public schema inventory</h2><p>Metadata only. Private saves, emails, credentials, chat contents and payment data are intentionally excluded.</p><DataTable headers={['Table / view','Columns']} rows={details.inventory.map(r=>[r.table_name,num(r.columns)])}/></section>}
