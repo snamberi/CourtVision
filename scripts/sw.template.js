@@ -36,7 +36,7 @@ self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin || url.pathname.startsWith('/_vercel') || url.pathname.startsWith('/api/') || url.pathname.startsWith('/downloads/') || url.pathname === '/sw.js') return;
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/_vercel') || url.pathname.startsWith('/api/') || url.pathname.startsWith('/downloads/') || url.pathname === '/sw.js' || url.pathname === '/dev' || url.pathname === '/dev/') return;
 
   if (req.mode === 'navigate') {
     // Pages: always the newest from the server (past the browser's own cache), the saved copy only when offline.

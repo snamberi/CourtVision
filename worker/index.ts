@@ -19,6 +19,14 @@ export default {
     const { pathname } = new URL(request.url);
     const vars = { ...BUILD_ENV, ...Object.fromEntries(Object.entries(env).filter((e): e is [string, string] => typeof e[1] === 'string' && e[1].trim() !== '')) };
     const method = request.method;
+    // Manual owner URL only: serve the shell without a redirect or cache. Private data is fetched only by an owner-checked RPC.
+    if ((pathname === '/dev' || pathname === '/dev/') && (method === 'GET' || method === 'HEAD')) {
+      const shell = await env.ASSETS.fetch(new Request(new URL('/', request.url), { method, headers: request.headers }));
+      const headers = new Headers(shell.headers);
+      headers.set('Cache-Control', 'private, no-store');
+      headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+      return new Response(shell.body, { status: shell.status, headers });
+    }
     if (pathname === '/api/push') return handlePush(request, supaEnv(vars), pushEnv(vars));
     if (pathname === '/api/sync' && (method === 'POST' || method === 'DELETE')) return handleSync(request, supaEnv(vars));
     if (pathname === '/api/pvp' && method === 'POST') return handlePvp(request, supaEnv(vars));
