@@ -5,21 +5,25 @@ import { setOwnerLuck, setOwnerSpinBonus } from '../profile/ownerLuck';
 import { usernameProblem } from '../lib/names';
 import { RELICS } from '../relics/relics';
 import { SHOP_COSMETICS, SECRET_COSMETICS } from '../relics/shopCosmetics';
+import { calculatedBreakdown, type DevMetric } from '../analytics/devDashboardMetrics';
 
 type Value = number|string|null;
-type Metric = {label:string;value:Value;detail:string};
+type Metric = DevMetric;
 type Career = {name:string;gm:string;legacy:number;seasons:number;titles:number;mvps:number;all_stars:number;ppg:number;rpg:number;apg:number;points:number};
 type Player = {id:string;username:string|null;level:number;xp:number;banned:boolean;role:string|null;created_at:string;last_seen:string|null;play_seconds:number|null;titles:number|null;wins:number|null;seasons:number|null;careers:number|null;hunt_wins:number|null;perfect_titles:number|null};
 type Gift = {sender:string;recipient:string;coins:number;gems:number;spins:number;lucky:number;items:string[];cosmetics:string[];claimed:boolean;created_at:string};
 type Audit = {gm:string;action:string;reason:string;before_value:unknown;after_value:unknown;created_at:string};
 type Details = {community:Metric[];simulation:Metric[];modes:Metric[];social:Metric[];careers:Career[];careerRecords:({label:string;name:string;gm:string;value:Value}|null)[];giftHistory:Gift[];audit:Audit[];inventory:{table_name:string;columns:number}[]};
-const tabs=['Overview','Community','Simulation','Game modes','In-game records','Live players','Players','Gifts','Social & economy','Database','Luck override','Audit log'] as const;
-type Tab=typeof tabs[number];
+const navigation = [
+  { label: 'Analytics', tabs: ['Overview','Live players','Community','Simulation','Game modes','In-game records','Social & economy'] },
+  { label: 'Manage', tabs: ['Players','Gifts','Database','Luck override','Audit log'] },
+] as const;
+type Tab=typeof navigation[number]['tabs'][number];
 const num=(v:Value|undefined)=>v==null||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('en-US',{maximumFractionDigits:2});
 const stamp=(s:string|null)=>s?new Date(s).toLocaleString('en-GB',{timeZone:'Asia/Tbilisi'}):'—';
 const itemOptions=RELICS.map(r=>({id:r.id,name:r.name+' · '+r.rarity}));
 const cosmeticOptions=[...SHOP_COSMETICS,...SECRET_COSMETICS].map(c=>({id:c.key,name:c.name+' · '+c.kind}));
-function Metrics({items}:{items:Metric[]}){return <div className="cvd-grid cvd-metrics">{items.map(m=><div className="cvd-tile" key={m.label}><span>{m.label}</span><strong>{num(m.value)}</strong>{m.detail&&<small>{m.detail}</small>}</div>)}</div>}
+function Metrics({items}:{items:Metric[]}){return <div className="cvd-grid cvd-metrics">{items.map(m=><div className="cvd-tile" key={m.label}><span>{m.label}</span><strong>{num(m.value)}{m.value!=null?m.suffix:undefined}</strong>{m.detail&&<small>{m.detail}</small>}</div>)}</div>}
 function DataTable({headers,rows}:{headers:string[];rows:ReactNode[][]}){return <div className="cvd-tablewrap"><table><thead><tr>{headers.map((h,i)=><th key={i}>{h}</th>)}</tr></thead><tbody>{rows.length?rows.map((row,i)=><tr key={i}>{row.map((v,j)=><td key={j}>{v}</td>)}</tr>):<tr><td colSpan={headers.length}>No records.</td></tr>}</tbody></table></div>}
 function PlayerTools({giftMode,changed}:{giftMode:boolean;changed:()=>void}){
  const [search,setSearch]=useState(''),[query,setQuery]=useState(''),[page,setPage]=useState(0),[rows,setRows]=useState<Player[]>([]),[total,setTotal]=useState(0),[selected,setSelected]=useState<Player|null>(null);
@@ -79,17 +83,30 @@ function SpinBonusTools(){
  return <section className="cvd-panel"><h2>Spun-player OVR bonus</h2><p>Boosts your own solo Hunt, 82–0 and Survival players and Career wheel categories, not opponents. Ratings are capped at 125; competitive shared-seed runs stay unchanged.</p><div className="cvd-tile"><span>Current bonus</span><strong>{current==null?'Loading…':'+'+current+' OVR'}</strong></div><fieldset disabled={current==null||busy}><legend>Owner spin bonus</legend><label>Extra rating points<input type="number" min="0" max="100" step="1" value={value} onChange={e=>setValue(e.target.value)}/></label><div className="cvd-chips">{[0,10,25,50,100].map(n=><button key={n} onClick={()=>setValue(String(n))}>+{n}</button>)}</div><div className="cvd-formrow"><button className="cvd-primary" onClick={()=>void save(value.trim()?Number(value):NaN)}>Save bonus</button><button onClick={()=>void save(0)}>Disable bonus</button></div></fieldset><p role="status">{status}</p></section>;
 }
 
-export function DevConsole({children}:{children:ReactNode}){
+export function DevConsole({children}:{children:(showLivePlayers:()=>void)=>ReactNode}){
  const [tab,setTab]=useState<Tab>('Overview'),[details,setDetails]=useState<Details|null>(null),[revision,setRevision]=useState(0),[error,setError]=useState('');
  const [filter,setFilter]=useState('');
  useEffect(()=>{let live=true;void(async()=>{try{const c=await supa();const {data,error}=await c.rpc('cv_dev_console_details');if(!live)return;if(error)throw error;setDetails(data as Details);setError('');}catch{if(live){setDetails(null);setError('Expanded statistics unavailable. Refresh to retry.');}}})();return()=>{live=false};},[revision]);
  const refresh=()=>setRevision(n=>n+1);
  const metrics=tab==='Community'?details?.community:tab==='Simulation'?details?.simulation:tab==='Game modes'?details?.modes:tab==='Social & economy'?details?.social:undefined;
- const display=(list:Metric[])=>list.filter(m=>m.label.toLowerCase().includes(filter.toLowerCase()));
- return <div className="cvd-console"><aside className="cvd-sidebar"><div className="cvd-eyebrow">COURTVISION</div><h2>Owner console</h2><p>PRIVATE / ADMIN</p><nav aria-label="Developer categories">{tabs.map(t=><button key={t} aria-current={tab===t?'page':undefined} onClick={()=>{setTab(t);setFilter('')}}>{t}</button>)}</nav><div className="cvd-sidebarfoot">Live Supabase data<br/>Tbilisi time</div></aside><div className="cvd-content">
- {tab==='Overview'?children:<><div className="cvd-header"><div><div className="cvd-eyebrow">OWNER CONSOLE / {tab.toUpperCase()}</div><h1>{tab}</h1></div><button onClick={refresh}>Refresh data</button></div>
+ const selectTab=(next:Tab)=>{setTab(next);setFilter('');if(next!==tab)window.scrollTo(0,0);};
+ const display=(list:Metric[])=>list.filter(m=>m.label.toLowerCase().includes(filter.trim().toLowerCase()));
+ const calculated=metrics ? display(calculatedBreakdown(tab,metrics)) : [];
+ const visibleMetrics=metrics ? display(metrics) : [];
+ return <div className="cvd-console"><aside className="cvd-sidebar">
+   <div className="cvd-sidebar-brand"><span>CourtVision</span><h2>Dev Panel</h2></div>
+   <nav aria-label="Developer categories">{navigation.map(group=><div key={group.label} className="cvd-nav-group">
+     <span>{group.label}</span>
+     {group.tabs.map(t=><button key={t} aria-current={tab===t?'page':undefined} onClick={()=>selectTab(t)}>{t}</button>)}
+   </div>)}</nav>
+ </aside><div className="cvd-content">
+ {tab==='Overview'?children(()=>selectTab('Live players')):<><header className="cvd-header cvd-hero"><h1>{tab}</h1><button className="cvd-refresh" onClick={refresh}>Refresh data</button></header>
  {error&&<p role="alert">{error}</p>}
- {metrics&&<><input className="cvd-search" aria-label="Filter statistics" placeholder="Filter statistics…" value={filter} onChange={e=>setFilter(e.target.value)}/><Metrics items={display(metrics)}/><p className="cvd-note">Missing values are shown as —. Profile totals and career records exclude owner/banned accounts; operational table counts may include all stored rows. Synced figures are not a census of offline games.</p></>}
+ {metrics&&<><input className="cvd-search" aria-label="Filter statistics" placeholder="Filter statistics…" value={filter} onChange={e=>setFilter(e.target.value)}/>
+ {calculated.length>0&&<section className="cvd-block"><h2>Calculated rates</h2><Metrics items={calculated}/></section>}
+ {visibleMetrics.length>0&&<Metrics items={visibleMetrics}/>}
+ {!calculated.length&&!visibleMetrics.length&&<p role="status">No statistics match the filter.</p>}
+ <p className="cvd-note">Missing values are shown as —. Profile totals and career records exclude owner/banned accounts; operational table counts may include all stored rows. Synced figures are not a census of offline games.</p></>}
  {tab==='Simulation'&&<p className="cvd-note">Career averages are unweighted across stored career records; PvP averages use recorded score pairs. These are not league-wide engine benchmarks. Local franchise possession data, shooting percentages and pace are not uploaded.</p>}
  {tab==='In-game records'&&details&&<><section className="cvd-panel"><h2>Career record holders</h2><DataTable headers={['Record','Player','GM','Value']} rows={details.careerRecords.filter(r=>r!==null).map(r=>[r.label,r.name,r.gm,num(r.value)])}/></section><section className="cvd-panel"><h2>Top 100 stored careers by legacy</h2><DataTable headers={['Player','GM','Legacy','Seasons','Titles','MVP','AS','PPG','RPG','APG','Points']} rows={details.careers.map(r=>[r.name,r.gm,num(r.legacy),num(r.seasons),num(r.titles),num(r.mvps),num(r.all_stars),num(r.ppg),num(r.rpg),num(r.apg),num(r.points)])}/></section></>}
  {tab==='Live players'&&<LivePlayers/>}
