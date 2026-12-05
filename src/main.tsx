@@ -38,17 +38,29 @@ import './a11y.css'
 import { applyTheme, readTheme } from './theme/themes'
 import { startAccounts } from './cloud/account'
 import { startSync } from './cloud/sync'
+import { startDailyVisits } from './cloud/dailyVisits'
 
+const root = createRoot(document.getElementById('root')!)
+const devPath = location.pathname === '/dev' || location.pathname === '/dev/'
+if (devPath) {
+  const robots = document.querySelector('meta[name="robots"]') ?? document.head.appendChild(document.createElement('meta'))
+  robots.setAttribute('name','robots')
+  robots.setAttribute('content','noindex,nofollow,noarchive')
+  document.title = 'Court Vision'
+  void startAccounts()
+  root.render(<main>Loading…</main>)
+  void import('./components/DevDashboard').then(({default:Dashboard}) => root.render(<StrictMode><Dashboard /></StrictMode>)).catch(() => root.render(<main>Unavailable.</main>))
+} else {
 startGameAudio()
 applyPerformanceMode()
 applyAccessibility()
 applyTheme(readTheme() ?? 'original')
 startPwa()
 startSync()
-void startAccounts()
+void startAccounts().then(startDailyVisits)
 
 applyMenuStyle()
-createRoot(document.getElementById('root')!).render(
+root.render(
   <StrictMode>
     <App />
     <WebAnalytics />
@@ -56,5 +68,7 @@ createRoot(document.getElementById('root')!).render(
     <InstallGuideHost />
   </StrictMode>,
 )
+
+}
 
 import "./components/update50Polish.css";
