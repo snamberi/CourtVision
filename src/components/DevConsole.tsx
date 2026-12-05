@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { accessToken, supa } from '../cloud/account';
+import { setOwnerLuck } from '../profile/ownerLuck';
 import { usernameProblem } from '../lib/names';
 import { RELICS } from '../relics/relics';
 import { SHOP_COSMETICS, SECRET_COSMETICS } from '../relics/shopCosmetics';
@@ -11,7 +12,7 @@ type Player = {id:string;username:string|null;level:number;xp:number;banned:bool
 type Gift = {sender:string;recipient:string;coins:number;gems:number;spins:number;lucky:number;items:string[];cosmetics:string[];claimed:boolean;created_at:string};
 type Audit = {gm:string;action:string;reason:string;before_value:unknown;after_value:unknown;created_at:string};
 type Details = {community:Metric[];simulation:Metric[];modes:Metric[];social:Metric[];careers:Career[];careerRecords:({label:string;name:string;gm:string;value:Value}|null)[];giftHistory:Gift[];audit:Audit[];inventory:{table_name:string;columns:number}[]};
-const tabs=['Overview','Community','Simulation','Game modes','In-game records','Players','Gifts','Social & economy','Database','Audit log'] as const;
+const tabs=['Overview','Community','Simulation','Game modes','In-game records','Players','Gifts','Social & economy','Database','Luck override','Audit log'] as const;
 type Tab=typeof tabs[number];
 const num=(v:Value|undefined)=>v==null||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('en-US',{maximumFractionDigits:2});
 const stamp=(s:string|null)=>s?new Date(s).toLocaleString('en-GB',{timeZone:'Asia/Tbilisi'}):'—';
@@ -52,6 +53,19 @@ function PlayerTools({giftMode,changed}:{giftMode:boolean;changed:()=>void}){
  {giftMode?<><p>Custom gifts use CourtVision's existing validated owner-gift system. One gift per recipient per UTC day.</p><fieldset disabled={!selectable||selected.banned||busy}><legend>Reward</legend><div className="cvd-fields">{(Object.keys(amounts) as (keyof typeof amounts)[]).map(k=><label key={k}>{k}<input type="number" min="0" step="1" max={k==='coins'?10000000:k==='gems'?100000:10000} value={amounts[k]} onChange={e=>setAmounts(a=>({...a,[k]:e.target.value}))}/></label>)}</div><label>Relics<select value={item} onChange={e=>setItem(e.target.value)}><option value="">Choose relic</option>{itemOptions.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label><button disabled={!item||items.includes(item)||items.length>=20} onClick={()=>{setItems(a=>[...a,item]);setItem('')}}>Add relic</button><div className="cvd-chips">{items.map(id=><button key={id} onClick={()=>setItems(a=>a.filter(x=>x!==id))}>{itemOptions.find(o=>o.id===id)?.name??id} ×</button>)}</div><label>Cosmetics<select value={cosmetic} onChange={e=>setCosmetic(e.target.value)}><option value="">Choose cosmetic</option>{cosmeticOptions.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label><button disabled={!cosmetic||cosmetics.includes(cosmetic)||cosmetics.length>=20} onClick={()=>{setCosmetics(a=>[...a,cosmetic]);setCosmetic('')}}>Add cosmetic</button><div className="cvd-chips">{cosmetics.map(id=><button key={id} onClick={()=>setCosmetics(a=>a.filter(x=>x!==id))}>{cosmeticOptions.find(o=>o.id===id)?.name??id} ×</button>)}</div><label>Gift message<textarea maxLength={300} value={message} onChange={e=>setMessage(e.target.value)}/></label><button className="cvd-primary" disabled={busy} onClick={()=>void send()}>Review & send gift</button></fieldset></>:<fieldset disabled={!selectable||busy}><legend>Moderation</legend><label>New username<input maxLength={18} value={name} onChange={e=>setName(e.target.value)}/></label><label>Reason (required)<textarea maxLength={300} value={reason} onChange={e=>setReason(e.target.value)}/></label><div className="cvd-formrow"><button onClick={()=>void edit('rename')}>Rename</button><button className="cvd-danger" onClick={()=>void edit(selected.banned?'unban':'ban')}>{selected.banned?'Unban':'Ban from leaderboard'}</button></div><p>Only name and leaderboard moderation status can be edited. Scores, entitlements and authentication are protected.</p></fieldset>}</>}<p role="status" aria-live="polite">{status}</p></section>
  </div>;
 }
+function LuckTools(){
+ const [value,setValue]=useState('100000'),[current,setCurrent]=useState<number|null>(null),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState('');
+ useEffect(()=>{let live=true;void(async()=>{try{const c=await supa();const {data,error}=await c.rpc('cv_dev_get_luck');if(!live)return;if(error)throw error;const v=data==null?null:Number(data);setCurrent(v);if(v!=null)setValue(String(v));setReady(true);}catch{if(live)setStatus('Could not load owner setting.');}})();return()=>{live=false};},[]);
+ async function save(reset=false){
+  if(!ready||busy)return;
+  const n=reset?null:Number(value);
+  if(!reset&&(!value.trim()||n==null||!Number.isFinite(n)||n<0||n>1000000)){setStatus('Enter a percentage from 0 to 1,000,000.');return;}
+  setBusy(true);setStatus('');
+  try{const c=await supa();const {data,error}=await c.rpc('cv_dev_set_luck',{luck_percent:n});if(error)throw error;const v=data==null?null:Number(data);setCurrent(v);setOwnerLuck(v);setStatus(v==null?'Normal relic luck restored.':'Owner luck saved. Reopen your game mode to use the new setting.');}catch(e){setStatus(typeof e==='object'&&e&&'message'in e?String(e.message):'Save failed.');}finally{setBusy(false);}
+ }
+ return <section className="cvd-panel"><h2>Personal luck override</h2><p>Only your owner account. Overrides total relic luck for modes that use it; shared-seed fairness rules and fixed relic-draw odds remain unchanged.</p><div className="cvd-tile"><span>Current override</span><strong>{!ready?'Loading…':current==null?'Normal':num(current)+'%'}</strong></div><fieldset disabled={!ready||busy}><legend>Test luck percentage</legend><label>Luck (%)<input type="number" min="0" max="1000000" step="0.01" value={value} onChange={e=>setValue(e.target.value)}/></label><div className="cvd-formrow">{[100,1000,10000,100000,1000000].map(n=><button key={n} onClick={()=>setValue(String(n))}>{num(n)}%</button>)}</div><div className="cvd-formrow"><button className="cvd-primary" onClick={()=>void save()}>Save override</button><button onClick={()=>void save(true)}>Reset to normal</button></div></fieldset><p role="status">{status}</p></section>;
+}
+
 export function DevConsole({children}:{children:ReactNode}){
  const [tab,setTab]=useState<Tab>('Overview'),[details,setDetails]=useState<Details|null>(null),[revision,setRevision]=useState(0),[error,setError]=useState('');
  const [filter,setFilter]=useState('');
@@ -65,10 +79,11 @@ export function DevConsole({children}:{children:ReactNode}){
  {metrics&&<><input className="cvd-search" aria-label="Filter statistics" placeholder="Filter statistics…" value={filter} onChange={e=>setFilter(e.target.value)}/><Metrics items={display(metrics)}/><p className="cvd-note">Missing values are shown as —. Profile totals and career records exclude owner/banned accounts; operational table counts may include all stored rows. Synced figures are not a census of offline games.</p></>}
  {tab==='Simulation'&&<p className="cvd-note">Career averages are unweighted across stored career records; PvP averages use recorded score pairs. These are not league-wide engine benchmarks. Local franchise possession data, shooting percentages and pace are not uploaded.</p>}
  {tab==='In-game records'&&details&&<><section className="cvd-panel"><h2>Career record holders</h2><DataTable headers={['Record','Player','GM','Value']} rows={details.careerRecords.filter(r=>r!==null).map(r=>[r.label,r.name,r.gm,num(r.value)])}/></section><section className="cvd-panel"><h2>Top 100 stored careers by legacy</h2><DataTable headers={['Player','GM','Legacy','Seasons','Titles','MVP','AS','PPG','RPG','APG','Points']} rows={details.careers.map(r=>[r.name,r.gm,num(r.legacy),num(r.seasons),num(r.titles),num(r.mvps),num(r.all_stars),num(r.ppg),num(r.rpg),num(r.apg),num(r.points)])}/></section></>}
+ {tab==='Luck override'&&<LuckTools/>}
  {(tab==='Players'||tab==='Gifts')&&<PlayerTools key={tab} giftMode={tab==='Gifts'} changed={refresh}/>}
  {tab==='Gifts'&&details&&<section className="cvd-panel"><h2>Recent gift history (up to 100)</h2><DataTable headers={['Sender','Recipient','Coins','Gems','Spins','Lucky','Relics','Cosmetics','Status','Date']} rows={details.giftHistory.map(g=>[g.sender,g.recipient,num(g.coins),num(g.gems),num(g.spins),num(g.lucky),g.items?.join(', ')||'—',g.cosmetics?.join(', ')||'—',g.claimed?'Claimed':'Pending',stamp(g.created_at)])}/></section>}
  {tab==='Database'&&details&&<section className="cvd-panel"><h2>Public schema inventory</h2><p>Metadata only. Private saves, emails, credentials, chat contents and payment data are intentionally excluded.</p><DataTable headers={['Table / view','Columns']} rows={details.inventory.map(r=>[r.table_name,num(r.columns)])}/></section>}
- {tab==='Audit log'&&details&&<section className="cvd-panel"><h2>Recent moderation actions</h2><DataTable headers={['GM','Action','Reason','Before','After','Date']} rows={details.audit.map(a=>[a.gm,a.action,a.reason,JSON.stringify(a.before_value),JSON.stringify(a.after_value),stamp(a.created_at)])}/></section>}
+ {tab==='Audit log'&&details&&<section className="cvd-panel"><h2>Recent owner actions</h2><DataTable headers={['GM','Action','Reason','Before','After','Date']} rows={details.audit.map(a=>[a.gm,a.action,a.reason,JSON.stringify(a.before_value),JSON.stringify(a.after_value),stamp(a.created_at)])}/></section>}
  {!details&&!error&&tab!=='Players'&&tab!=='Gifts'&&<p>Loading statistics…</p>}</>}
  </div></div>;
 }
