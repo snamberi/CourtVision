@@ -193,7 +193,7 @@ export async function updateProfile(patch: Partial<Pick<CloudProfile, 'username'
     const { icon: _i, color: _c, ...rest } = patch;
     ({ error } = await client.from('profiles').update({ ...rest, updated_at: new Date().toISOString() }).eq('id', session.user.id));
   }
-  if (error) return error.code === '23505' ? 'That name is taken.' : error.code === '23514' ? 'Use 3-18 letters, numbers or underscores.' : error.message;
+  if (error) return error.code === '23505' ? 'That name is taken.' : (error.code === '23514' || error.code === '23502') ? 'Use 1-18 letters, numbers or underscores.' : error.message;
   await refreshProfile(client);
   return null;
 }
