@@ -276,6 +276,10 @@
         },
         {
           "type": "p",
+          "text": "**Online status.** While a signed-in player has the game open in a visible tab, the game periodically updates one last-seen timestamp for that account. The game owner uses this timestamp to estimate online status (recent heartbeat within two minutes) and view last observed online time. This record is overwritten rather than retaining a session history and is removed when the account is deleted. No IP address, device identifier or page details are stored in this record. Do Not Track and Global Privacy Control disable this tracking; older sign-in or cloud-save timestamps may be shown separately as account activity, not proof of being online."
+        },
+        {
+          "type": "p",
           "text": "**Umami Cloud analytics (web version only).** We also use Umami, a cookie-free analytics service, to count page views. It receives sanitized page categories (for example /game/standings), plus the referrer, browser, operating system, device type, screen size, language and approximate location (country, region and city) derived from your IP address. Umami does not use cookies or store your IP address; it counts visitors with a salted hash that rotates periodically. Our integration turns off automatic tracking and strips save IDs, player or game details, query strings and fragments from every page view. We also send a small set of anonymous gameplay events so we know which parts of the game are played: which mode was started or finished and its broad outcome (for example \"career, retired, Hall of Fame\" or \"League Hunt, lost at series 6\"), share-card and backup use, and app installs. Events carry only fixed labels and whole numbers, never names you typed, league contents, save or player identifiers, or free text. No events are sent when your browser sends a Do Not Track or Global Privacy Control signal. See [Umami's privacy information](https://umami.is/privacy). It is not loaded in the Windows edition."
         },
         {
