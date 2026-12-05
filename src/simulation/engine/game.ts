@@ -8,7 +8,7 @@ import type { LeagueRulesSettings } from '../leagueRules';
 import { computeRuleMods } from './ruleMods';
 import { applyEraRules } from '../eraRules';
 import { RNG } from './rng';
-import { godModeBurst, isCareerGod } from './godMode';
+import { godModeBurst, godModeLabel, isCareerGod } from './godMode';
 import { resolveEffectivePlayer, onCourtRatingCap } from './effective';
 import { simulatePossession, type OnCourtPlayer, type PlayCall, type LastShotType, type PossessionResult } from './possession';
 import { shotFeet } from '../shotDistance';
@@ -435,12 +435,11 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
       const opponents = Object.keys(opponentRotation.seconds).filter(id => opponentRotation.seconds[id] > 0);
       if (!opponents.length) continue;
       const burst = godModeBurst(playerId, teammates, opponents, numQuarters, settings.era.threePointLineDistance > 0, godRng, careerGodMode);
-      const action = careerGodMode === 'ultra' ? 'Ultra God Mode' : 'God Mode';
       applyDeltaRouted(burst.deltas);
       possessionLog.push({
         quarter: q + 1, clockSeconds: 0, durationSeconds: 0,
         offenseTeamId: isHome ? home.teamId : away.teamId, ballHandlerId: playerId,
-        action, result: 'MAKE',
+        action: godModeLabel(careerGodMode), result: 'MAKE',
         events: [`${playerId} warps the court · +${burst.points} PTS · ${burst.rebounds} REB · ${burst.assists} AST · ${burst.steals} STL · ${burst.blocks} BLK`],
         onCourtHome: previousHome, onCourtAway: previousAway,
         homeScoreAfter: homeBox.points, awayScoreAfter: awayBox.points,

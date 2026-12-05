@@ -8,7 +8,7 @@
 export type PlayerId = string;
 export type TeamId = string;
 /** The original God Mode uses true in existing saves. */
-export type CareerGodMode = true | 'ultra';
+export type CareerGodMode = true | 'ultra' | 'cosmic';
 
 // ---- Physical ----
 export interface PhysicalAttributes {

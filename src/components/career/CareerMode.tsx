@@ -13,6 +13,7 @@ import { readFavorites } from '../../profile/favorites';
 import type { NbaHistory } from '../../history/nbaHistoryData';
 import type { SeasonStatTotals } from '../../simulation/types';
 import { calculateOverall } from '../../simulation/engine/overall';
+import { godModeLabel } from '../../simulation/engine/godMode';
 import { formatSeasonYear as fy } from '../../simulation/calendar';
 import { initializeCoaching } from '../../simulation/staffManagement';
 import { DEFAULT_AWARD_SETTINGS } from '../../simulation/awards';
@@ -475,7 +476,7 @@ function CareerView({ h, a, busy, tradeAsked, onPlay, onAutopilot, onTraining, o
       <CareerCard meta={meta} overall={p ? calculateOverall(p) : null} age={p?.age} teamName={team ? team.name : 'Free agent'} teamId={team?.teamId ?? null} prime={primeOverall(meta.prime, meta.readiness, meta.identity.pos)} />
       <div className="cv-hero-info"><span className="pixel-eyebrow">#{meta.identity.jersey} · {meta.identity.pos} · AGE {p?.age ?? ''}{meta.draftYear ? ` · ${meta.draftYear} DRAFT CLASS` : ''}</span><h2>{meta.playerId}</h2>
         <p>{team ? team.name : 'Free agent'} · <b className="hunt-rating">{p ? calculateOverall(p) : '—'}</b> OVR · prime {primeOverall(meta.prime, meta.readiness, meta.identity.pos)}</p>
-        {meta.godMode && <p className="hint-text">{meta.godMode === 'ultra' ? 'Ultra God Mode active' : 'God Mode active'}</p>}
+        {meta.godMode && <p className="hint-text">{godModeLabel(meta.godMode)} active</p>}
         {meta.draft && <p className="hint-text">{meta.draft.pick ? `Drafted #${meta.draft.pick} overall by ${meta.draft.teamName} (${meta.draft.season} draft)` : `Undrafted (${meta.draft.season} draft)`}</p>}
         <div className="contest-actions cv-actions">
           <button className="primary hunt-play" disabled={busy} onClick={onPlay}>{offseason ? 'Play next season' : rookieYear ? 'Play rookie season' : 'Play the season'}</button>

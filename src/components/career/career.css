@@ -323,6 +323,13 @@ div.mp-callout { cursor: default; }
   padding: 10px 12px;
   border: 1px solid var(--c-fg-e85d5d, #e85d5d);
 }
+.cv-cosmic-god-mode {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 2px solid var(--c-fg-e85d5d, #e85d5d);
+}
+.cv-cosmic-god-mode label { align-items: flex-start; }
+.cv-cosmic-god-mode input { flex-shrink: 0; }
 .cv-sandbox button.cv-sandbox-unlock,
 .cv-sandbox button.cv-sandbox-unlock:hover:not(:disabled),
 .cv-sandbox button.cv-sandbox-unlock:active:not(:disabled) {

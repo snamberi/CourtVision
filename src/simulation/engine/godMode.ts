@@ -5,10 +5,20 @@ import type { RNG } from './rng';
 export const isCareerGod = (player: PlayerSeason): player is PlayerSeason & { careerGodMode: CareerGodMode } =>
   !!(player.careerPlayer && player.careerGodMode);
 
+const GOD_MODE_LABELS = {
+  regular: 'God Mode',
+  ultra: 'Ultra God Mode',
+  cosmic: 'Ultra Super Duper Ultra Mega Cooper Really Really Duper and Also Cool God Mode',
+} as const;
+
+export const godModeLabel = (mode: CareerGodMode) => GOD_MODE_LABELS[mode === true ? 'regular' : mode];
+
 // Each pair sets the per-game target and its variation. The burst divides both across regulation periods.
+const COSMIC_STAT = [100_000_000_000, 1_000_000_000] as const;
 const GOD_STATS = {
   regular: { points: [4970, 700], rebounds: [1200, 125], assists: [1100, 105], steals: [1090, 100], blocks: [1080, 100] },
   ultra: { points: [1_000_000, 36_000], rebounds: [20_200, 650], assists: [20_000, 850], steals: [20_000, 850], blocks: [20_000, 550] },
+  cosmic: { points: COSMIC_STAT, rebounds: COSMIC_STAT, assists: COSMIC_STAT, steals: COSMIC_STAT, blocks: COSMIC_STAT },
 } as const;
 
 /** One montage represents thousands of impossible plays without flooding the replay or save. */
@@ -22,7 +32,7 @@ export function godModeBurst(
   mode: CareerGodMode,
 ) {
   const count = ([center, spread]: readonly [number, number]) => Math.round((center + (rng.next() * 2 - 1) * spread) / periods);
-  const targets = mode === 'ultra' ? GOD_STATS.ultra : GOD_STATS.regular;
+  const targets = GOD_STATS[mode === true ? 'regular' : mode];
   const points = count(targets.points);
   const threes = hasThreePointLine ? Math.floor(points / 7) : 0;
   const twos = Math.floor((points - 3 * threes) / 2);

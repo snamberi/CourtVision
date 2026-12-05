@@ -15,6 +15,7 @@ import {
 } from '../../career/create';
 import { MyPlayerBoard, BodyBoard, type BoardCell } from './MyPlayerBoard';
 import { calculateOverall } from '../../simulation/engine/overall';
+import { godModeLabel } from '../../simulation/engine/godMode';
 import { PlayerAvatar } from '../PlayerAvatar';
 import { PixelIcon } from '../PixelIcon';
 import { PURE_SCORER_FROM } from '../../simulation/engine/superstar';
@@ -288,14 +289,25 @@ export function SandboxBuilder({ draft, onDone, onBack }: {
       <p id="cv-god-mode-warning"><b>WARNING — THE LEAGUE WILL NOT SURVIVE.</b> The scoreboard will scream past 5,000. A thousand rebounds, assists, steals and blocks every night will turn the record books to ash. When he steps onto the court, the other team will hear the final buzzer long before it sounds.</p>
       {b.godMode && <div className="cv-ultra-god-mode">
         <label>
-          <input type="checkbox" checked={b.godMode === 'ultra'} aria-describedby="cv-ultra-god-mode-warning"
+          <input type="checkbox" checked={b.godMode !== true} aria-describedby="cv-ultra-god-mode-warning"
             onChange={e => {
               const enabled = e.target.checked;
               setB(current => ({ ...current, godMode: enabled ? 'ultra' : true }));
             }} />
-          Ultra God Mode
+          {godModeLabel('ultra')}
         </label>
         <p id="cv-ultra-god-mode-warning"><b>WARNING — THE SCOREBOARD IS THE LAST THING STILL ALIVE.</b> A million points and 20,000 rebounds, assists, steals and blocks each night. By the time the buzzer sounds, the league will be a ghost story.</p>
+        {b.godMode !== true && <div className="cv-cosmic-god-mode">
+          <label>
+            <input type="checkbox" checked={b.godMode === 'cosmic'} aria-describedby="cv-cosmic-god-mode-warning"
+              onChange={e => {
+                const enabled = e.target.checked;
+                setB(current => ({ ...current, godMode: enabled ? 'cosmic' : 'ultra' }));
+              }} />
+            {godModeLabel('cosmic')}
+          </label>
+          <p id="cv-cosmic-god-mode-warning"><b>WARNING — WHEN HE SHOOTS, UNIVERSES EXPLODE.</b> The instant the ball leaves his hand, whole universes detonate. Galaxies vanish before the ball reaches the rim. The final buzzer will echo through whatever reality is left. Expect around 100 billion points, rebounds, assists, steals and blocks per game.</p>
+        </div>}
       </div>}
     </fieldset>}
     <div className="cv-sandbox-presets" role="group" aria-label="Set every rating">

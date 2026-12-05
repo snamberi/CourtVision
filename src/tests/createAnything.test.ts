@@ -120,6 +120,7 @@ describe('Career: Create Anything', () => {
   it.each([
     { mode: true, action: 'God Mode', points: 5_000, other: 1_100 },
     { mode: 'ultra', action: 'Ultra God Mode', points: 1_000_000, other: 20_000 },
+    { mode: 'cosmic', action: 'Ultra Super Duper Ultra Mega Cooper Really Really Duper and Also Cool God Mode', points: 100_000_000_000, other: 100_000_000_000 },
   ] as const)('records $action bursts in both box scores, replays, and season averages', ({ mode, action, points, other }) => {
     const { league, extras } = generateFullLeague(21, 4, 10, 12, '2026', { priorSeasons: false });
     const [team] = league.teams;
@@ -138,6 +139,7 @@ describe('Career: Create Anything', () => {
     const player = result.teams[0].seasons.find(p => p.playerId === meta.playerId)!;
     const stats = player.seasonStats!;
     expect(stats.gamesPlayed).toBeGreaterThan(5);
+    expect(Number.isSafeInteger(stats.points)).toBe(true);
     expect(stats.points / stats.gamesPlayed).toBeGreaterThan(points * 0.95);
     expect(stats.points / stats.gamesPlayed).toBeLessThan(points * 1.05);
     for (const stat of [stats.dreb, stats.ast, stats.stl, stats.blk]) {
