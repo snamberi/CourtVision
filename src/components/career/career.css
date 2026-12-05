@@ -311,6 +311,13 @@ div.mp-callout { cursor: default; }
 
 /* Create Anything */
 .cv-sandbox-road { border-color: var(--c-border-ffd166, #ffd166); }
+.cv-god-mode {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--c-border-ffd166, #ffd166);
+}
+.cv-god-mode label { display: inline-flex; align-items: center; gap: 8px; font-weight: bold; }
+.cv-god-mode p { margin: 6px 0 0; }
 .cv-sandbox button.cv-sandbox-unlock,
 .cv-sandbox button.cv-sandbox-unlock:hover:not(:disabled),
 .cv-sandbox button.cv-sandbox-unlock:active:not(:disabled) {

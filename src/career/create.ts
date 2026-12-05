@@ -149,6 +149,7 @@ export interface SandboxBuild {
   weightLbs: number;
   values: Record<string, number>;
   extendedRatings?: true;
+  godMode?: true;
 }
 export const SANDBOX_MIN = 1, SANDBOX_MAX = CREATE_ANYTHING_BASE_CAP;
 export const sandboxRatingCap = (b: SandboxBuild) => b.extendedRatings ? EXTENDED_CAREER_RATING_MAX : SANDBOX_MAX;

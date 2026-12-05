@@ -18,7 +18,7 @@ function releaseWorker(worker: Worker) {
 }
 
 /** Runs one Career Mode step in the background (see careerWorker.ts). `cancel` stops it. */
-export function runCareerStep(msg: Omit<CareerWorkerIn, 'ports'>, onProgress: (pct: number) => void): { done: Promise<Exclude<CareerWorkerOut, { type: 'progress' | 'error' }>>; cancel: () => void } {
+export function runCareerStep(msg: Omit<CareerWorkerIn, 'ports'>, onProgress: (pct: number) => void, trackFeats = true): { done: Promise<Exclude<CareerWorkerOut, { type: 'progress' | 'error' }>>; cancel: () => void } {
   const worker = acquireWorker();
   const engines = startEngineWorkers();
   let settled = false;
@@ -31,7 +31,7 @@ export function runCareerStep(msg: Omit<CareerWorkerIn, 'ports'>, onProgress: (p
       const m = e.data;
       if (m.type === 'progress') { onProgress(m.pct); return; }
       if (m.type === 'error') { finish(false); reject(new Error(m.message)); return; }
-      noteCurryHigh(m.league);
+      if (trackFeats) noteCurryHigh(m.league);
       finish(true);
       resolve({ ...m, league: restoreRetirees(m.league, full) });
     };

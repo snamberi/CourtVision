@@ -55,6 +55,8 @@ export interface CareerMeta {
   /** Two categories the player works on this offseason. */
   training: CategoryId[];
   autopilot: boolean;
+  /** Defaults to on for existing saves. Off lets Autopilot play past retirement age. */
+  autoRetire?: boolean;
   /** Things that happened this offseason (signings, trades), shown with the next season. */
   notes: string[];
   /** The season's big moment, waiting for your call (bigMoments.ts); and the calls you made. */
@@ -67,6 +69,8 @@ export interface CareerMeta {
   locks?: Record<string, number>;
   /** Create Anything: the higher rating cap was unlocked when this career was built. */
   extendedRatings?: true;
+  /** Create Anything's optional reality-breaking game rules. */
+  godMode?: true;
 }
 
 export const newCareerMeta = (id: string, seed: number, mode: CareerMode, identity: Identity, prime: Prime, readiness: Readiness, playerId: string, startSeason: string, progress: Progress): CareerMeta => ({
@@ -106,6 +110,7 @@ export function joinDraft(league: League, extras: GMLeagueExtras, meta: CareerMe
     ...buildPlayer({ ...meta.identity, name: meta.playerId }, meta.prime, meta.progress, meta.readiness, league.season ?? meta.startSeason, START_AGE, meta.seed, meta.locks),
     careerPlayer: true,
     ...(isSandboxCareer(meta) && meta.extendedRatings ? { extendedCareerRatings: true } : {}),
+    ...(isSandboxCareer(meta) && meta.extendedRatings && meta.godMode ? { careerGodMode: true } : {}),
   };
   const prospect: DraftProspect = { playerId: meta.playerId, trueSeason: rookie, scoutedPotential: rookie.development.potential, scoutingAccuracy: 0.95 };
   return { league, extras: { ...extras, draftClass: [prospect, ...extras.draftClass.filter(d => d.playerId !== meta.playerId)] } };
@@ -379,7 +384,7 @@ export function autopilotOffseason(meta: CareerMeta, league: League, extras: GML
   const found = findPlayer(league, extras, meta.playerId);
   if (!found) return { meta, league, extras };
   const ovr = calculateOverall(found.player);
-  if (autopilotRetires(found.player.age, ovr)) {
+  if (meta.autoRetire !== false && autopilotRetires(found.player.age, ovr)) {
     const gone = removeFromLeague(league, extras, meta.playerId);
     return { meta: retire(meta, h, league.season ?? '', found.player.age), ...gone };
   }

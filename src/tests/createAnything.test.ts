@@ -10,6 +10,7 @@ import { simulateGame } from '../simulation/engine/game';
 import { generateFullLeague } from '../simulation/leagueGenerator';
 import { computeMakeProbability, type ShotContext } from '../simulation/engine/shot';
 import { computeBlockProbability } from '../simulation/engine/ballHandler';
+import { simulateRemainingSeason } from '../simulation/league';
 
 const full = (v: number) => Object.fromEntries(CATEGORIES.map(c => [c.id, v])) as Progress;
 
@@ -114,6 +115,36 @@ describe('Career: Create Anything', () => {
       expect(mean(dominant, key)).toBeGreaterThan(mean(baseline, key) + 5);
       expect(mean(extreme, key)).toBeGreaterThan(mean(dominant, key) + 5);
     }
+  });
+
+  it('records God Mode bursts in both box scores, replays, and season averages', () => {
+    const { league, extras } = generateFullLeague(21, 4, 10, 12, '2026', { priorSeasons: false });
+    const [team] = league.teams;
+    const prime = primeFromSandbox(sandboxBuild());
+    const career = newCareerMeta('god', 7, 'sandbox', { name: 'God Mode Test', pos: 'SF', jersey: 7 }, prime, 'exact', 'God Mode Test', '2026', startProgress());
+    const meta = { ...career, godMode: true, extendedRatings: true } as const;
+    const { trueSeason } = joinDraft(league, extras, meta).extras.draftClass[0];
+    expect(trueSeason.careerGodMode).toBe(true);
+    expect(joinDraft(league, extras, { ...meta, mode: 'wheel' }).extras.draftClass[0].trueSeason.careerGodMode).toBeUndefined();
+    const withGod = { ...team, seasons: [...team.seasons, { ...trueSeason, teamId: team.teamId }] };
+    const result = simulateRemainingSeason({
+      ...league,
+      teams: [withGod, ...league.teams.slice(1)],
+      settings: { ...league.settings, injuriesEnabled: false },
+    }, 77);
+    const player = result.teams[0].seasons.find(p => p.playerId === meta.playerId)!;
+    const stats = player.seasonStats!;
+    expect(stats.gamesPlayed).toBeGreaterThan(5);
+    expect(stats.points / stats.gamesPlayed).toBeGreaterThan(4500);
+    for (const stat of [stats.dreb, stats.ast, stats.stl, stats.blk]) expect(stat / stats.gamesPlayed).toBeGreaterThan(1000);
+    const game = simulateGame({ home: withGod, away: league.teams[1], settings: { ...league.settings, seed: 77 } });
+    expect(game.possessionLog.filter(event => event.action === 'God Mode')).toHaveLength(game.regulationPeriods!);
+    expect(game.possessionLog.at(-1)?.homeScoreAfter).toBe(game.homeBox.points);
+    const godLine = game.homeBox.players[meta.playerId];
+    expect(2 * godLine.fgm + godLine.tpm + godLine.ftm).toBe(godLine.points);
+    expect(Object.values(game.homeBox.players).reduce((total, line) => total + line.points, 0)).toBe(game.homeScore);
+    expect(Object.values(game.awayBox.players).reduce((total, line) => total + line.ba, 0)).toBeGreaterThanOrEqual(godLine.blk);
+    expect(Object.values(game.awayBox.players).reduce((total, line) => total + line.tov, 0)).toBeGreaterThanOrEqual(godLine.stl);
   });
 
   it('never counts for XP, achievements or the online boards', () => {

@@ -1,6 +1,7 @@
 import type { Attributes, Badge, BadgeEffect, PlayerSeason } from '../types';
 import { getBadgeById } from '../badges';
 import { EXTENDED_CAREER_RATING_MAX } from './createAnything';
+import { isCareerGod } from './godMode';
 
 export interface AggregatedFlags {
   /** The original ratings for an unlocked Create Anything player, before on-court scaling. */
@@ -80,6 +81,10 @@ export function resolveEffectivePlayer(
 
   const activeFlags = sandboxMode ? flags : emptyFlags();
   if (createAnythingRatings) activeFlags.createAnythingRatings = createAnythingRatings;
+  if (isCareerGod(season)) {
+    activeFlags.noInjury = true;
+    activeFlags.infiniteStamina = true;
+  }
   if (!sandboxMode) {
     // Realistic mode keeps its usual rating limits, with higher caps for career players.
     clampRealistic(attributes, onCourtRatingCap(season));

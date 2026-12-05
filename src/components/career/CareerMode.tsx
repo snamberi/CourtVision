@@ -28,7 +28,7 @@ import {
 } from '../../career/career';
 import { legacyScore, top100, top100Rank } from '../../career/legacy';
 import { superstarTraits, seasonGoals, gradeGoals, goalRecord, leagueRanks, careerHighs, allTimeRanks, draftRival, type DraftRival } from '../../career/insights';
-import { listCareers, loadWorld, saveCareer, dropWorld, deleteCareer, type CareerWorld } from '../../career/storage';
+import { listCareers, loadWorld, saveCareer, setCareerAutoRetire, dropWorld, deleteCareer, type CareerWorld } from '../../career/storage';
 import { runCareerStep } from '../../career/runner';
 import { PixelIcon } from '../PixelIcon';
 import { PlayerAvatar } from '../PlayerAvatar';
@@ -74,6 +74,7 @@ export function CareerMode({ onExit }: { onExit: () => void }) {
   const [preReady, setPreReady] = useState(false);
   const operation = useRef(0);
   const autopilotEnabled = useRef(false);
+  const autoRetireEnabled = useRef(true);
   const [pace, setPace] = useState(2500);
   const cancelRef = useRef<() => void>(() => {});
   const [tradeAsked, setTradeAsked] = useState<string | null>(null);
@@ -139,6 +140,7 @@ export function CareerMode({ onExit }: { onExit: () => void }) {
   const startNew = async (mode: Mode, draftYear: number | null = null, weekly: WeeklyCareer | null = null) => {
     if (!h) return;
     autopilotEnabled.current = false;
+    autoRetireEnabled.current = true;
     const warm = pre.current && !weekly && draftYear == null && pre.current.draftYear == null ? pre.current : null;
     const seed = weekly ? weekly.seed : warm ? warm.seed : newSeed();
     setWeekly(weekly?.week ?? null);
@@ -162,10 +164,11 @@ export function CareerMode({ onExit }: { onExit: () => void }) {
       const level = weekly ? 'pro' : challengePrefs('career').level;
       let meta = { ...newCareerMeta(id, v.seed, v.mode, { name: c.name, pos: c.pos, jersey: c.jersey }, v.prime, c.readiness, playerId, w.league.season ?? '', startProgress()), ...(draftYear ? { draftYear } : {}), ...(weekly ? { weekly } : {}), ...(level !== 'pro' ? { difficulty: level } : {}), ...(v.locks ? { locks: v.locks } : {}) };
       if (v.sandboxDraft?.build.extendedRatings) meta.extendedRatings = true;
+      if (v.sandboxDraft?.build.godMode) meta.godMode = true;
       track('mode_start', { mode: 'career', variant: weekly ? 'weekly' : v.mode, past_draft: !!draftYear });
       const joined = joinDraft(w.league, w.extras, meta);
       setBusy({ label: 'Draft night…', pct: null });
-      const step = runCareerStep({ type: 'fromDraft', league: joined.league, extras: joined.extras, seed: v.seed + 7, partial: w.partial, awardSettings: DEFAULT_AWARD_SETTINGS }, () => {});
+      const step = runCareerStep({ type: 'fromDraft', league: joined.league, extras: joined.extras, seed: v.seed + 7, partial: w.partial, awardSettings: DEFAULT_AWARD_SETTINGS }, () => {}, !meta.godMode);
       cancelRef.current = step.cancel;
       const r = await step.done;
       if (ticket !== operation.current) return;
@@ -188,26 +191,27 @@ export function CareerMode({ onExit }: { onExit: () => void }) {
     try {
       const step = runCareerStep(world.phase === 'atDraft'
         ? { type: 'fromDraft', league: world.league, extras: world.extras, seed, partial: world.partial, thenToDraft: true, awardSettings: DEFAULT_AWARD_SETTINGS }
-        : { type: 'toDraft', league: world.league, extras: world.extras, seed, awardSettings: DEFAULT_AWARD_SETTINGS }, pct => { if (ticket === operation.current) setBusy(b => (b ? { ...b, pct: Math.max(b.pct ?? 0, Math.min(100, pct)) } : b)); });
+        : { type: 'toDraft', league: world.league, extras: world.extras, seed, awardSettings: DEFAULT_AWARD_SETTINGS }, pct => { if (ticket === operation.current) setBusy(b => (b ? { ...b, pct: Math.max(b.pct ?? 0, Math.min(100, pct)) } : b)); }, !meta.godMode);
       cancelRef.current = step.cancel;
       const r = await step.done;
       if (ticket !== operation.current) return;
       if (r.type !== 'atDraft') return;
       const landed = landSeason(meta, r.league, r.extras, r.partial.season);
       setTradeAsked(null);
-      persist({ ...landed.meta, autopilot: autopilotEnabled.current }, { ...world, league: landed.league, extras: landed.extras, phase: 'atDraft', partial: r.partial });
+      persist({ ...landed.meta, autopilot: autopilotEnabled.current, autoRetire: autoRetireEnabled.current }, { ...world, league: landed.league, extras: landed.extras, phase: 'atDraft', partial: r.partial });
     } catch (e) {
       if (ticket === operation.current && (e as Error).message !== 'cancelled') setError((e as Error).message);
     } finally { if (ticket === operation.current) setBusy(null); }
   }, [h, persist]);
 
-  // Autopilot: offseason choices and the next season, until he retires.
+  // Autopilot handles each offseason and starts the next season until stopped or automatically retired.
   useEffect(() => {
     if (!h || !active?.world || !active.meta.autopilot || active.meta.status !== 'active' || busy || active.meta.pendingMoment) return;
     const t = setTimeout(() => {
+      if (!autopilotEnabled.current) return;
       const { meta, world } = active;
       if (world!.phase === 'atDraft') {
-        const next = autopilotOffseason(meta, world!.league, world!.extras, h);
+        const next = autopilotOffseason({ ...meta, autoRetire: autoRetireEnabled.current }, world!.league, world!.extras, h);
         if (next.meta.status === 'retired') { persist(next.meta, null); return; }
         const a = { meta: next.meta, world: { ...world!, league: next.league, extras: next.extras } };
         persist(a.meta, a.world);
@@ -222,8 +226,16 @@ export function CareerMode({ onExit }: { onExit: () => void }) {
     pre.current?.cancel(); pre.current = null;
     const world = m.status === 'active' ? await loadWorld(m.id) : null;
     autopilotEnabled.current = false;
+    autoRetireEnabled.current = m.autoRetire !== false;
     setActive({ meta: { ...m, autopilot: false }, world: world ?? null });
     setView({ k: 'career' });
+  };
+
+  const changeAutoRetire = (enabled: boolean) => {
+    if (!active) return;
+    autoRetireEnabled.current = enabled;
+    setActive(current => current ? { ...current, meta: { ...current.meta, autoRetire: enabled } } : current);
+    void setCareerAutoRetire(active.meta.id, enabled);
   };
 
   const stopRun = () => { autopilotEnabled.current = false; operation.current++; cancelRef.current(); pre.current?.cancel(); pre.current = null; setBusy(null); setActive(a => a ? { ...a, meta: { ...a.meta, autopilot: false } } : a); };
@@ -245,7 +257,15 @@ export function CareerMode({ onExit }: { onExit: () => void }) {
     {pendingReward && <PostGameRewardPopup data={pendingReward} onClose={() => setPendingReward(null)} />}
     {header}
     <ModeBackdrop mode="career" />
-    {view.k === 'career' && active?.meta.status === 'active' && <div className="cv-run-controls"><label>Autopilot reading time <select value={pace} onChange={e => setPace(Number(e.target.value))}><option value={600}>Fast · 0.6 sec</option><option value={2500}>Balanced · 2.5 sec</option><option value={6000}>Relaxed · 6 sec</option></select></label><button onClick={() => void abandonRun()}>Abandon run</button></div>}
+    {view.k === 'career' && active?.meta.status === 'active' && <div className="cv-run-controls">
+      <label>Autopilot reading time <select value={pace} onChange={e => setPace(Number(e.target.value))}><option value={600}>Fast · 0.6 sec</option><option value={2500}>Balanced · 2.5 sec</option><option value={6000}>Relaxed · 6 sec</option></select></label>
+      <div>
+        <label><input type="checkbox" checked={active.meta.autoRetire !== false} aria-describedby="cv-auto-retire-note"
+          onChange={e => changeAutoRetire(e.target.checked)} /> Auto-retire</label>
+        <small id="cv-auto-retire-note" className="hint-text">With Auto-retire off, Autopilot keeps playing until you stop it.</small>
+      </div>
+      <button onClick={() => void abandonRun()}>Abandon run</button>
+    </div>}
     {busy && <div className="cv-busy" role="status"><span>{busy.label}</span><button onClick={() => { stopRun(); if (!active) setView({ k: 'hub' }); }}>Give up simulation · keep last save</button>{busy.pct != null && <div className="hunt-cap-bar"><i style={{ width: `${busy.pct}%` }} /></div>}
       {active?.meta.autopilot && <button className="link-button" onClick={() => { autopilotEnabled.current = false; setActive(a => (a ? { ...a, meta: { ...a.meta, autopilot: false } } : a)); }}>Stop autopilot after this season</button>}</div>}
     {active?.meta.whatIf50 && <p className="hint-text">WHAT-IF · {active.meta.whatIf50.label} · Separate Sandbox career</p>}
@@ -455,6 +475,7 @@ function CareerView({ h, a, busy, tradeAsked, onPlay, onAutopilot, onTraining, o
       <CareerCard meta={meta} overall={p ? calculateOverall(p) : null} age={p?.age} teamName={team ? team.name : 'Free agent'} teamId={team?.teamId ?? null} prime={primeOverall(meta.prime, meta.readiness, meta.identity.pos)} />
       <div className="cv-hero-info"><span className="pixel-eyebrow">#{meta.identity.jersey} · {meta.identity.pos} · AGE {p?.age ?? ''}{meta.draftYear ? ` · ${meta.draftYear} DRAFT CLASS` : ''}</span><h2>{meta.playerId}</h2>
         <p>{team ? team.name : 'Free agent'} · <b className="hunt-rating">{p ? calculateOverall(p) : '—'}</b> OVR · prime {primeOverall(meta.prime, meta.readiness, meta.identity.pos)}</p>
+        {meta.godMode && <p className="hint-text">God Mode active</p>}
         {meta.draft && <p className="hint-text">{meta.draft.pick ? `Drafted #${meta.draft.pick} overall by ${meta.draft.teamName} (${meta.draft.season} draft)` : `Undrafted (${meta.draft.season} draft)`}</p>}
         <div className="contest-actions cv-actions">
           <button className="primary hunt-play" disabled={busy} onClick={onPlay}>{offseason ? 'Play next season' : rookieYear ? 'Play rookie season' : 'Play the season'}</button>

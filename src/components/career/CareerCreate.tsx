@@ -276,6 +276,17 @@ export function SandboxBuilder({ draft, onDone, onBack }: {
             onClick={() => setB(current => ({ ...current, extendedRatings: true }))}>{overallBadge}</button>}
     </div>
     <p className="hint-text" aria-live="polite">Every rating from {SANDBOX_MIN} to {cap}, any height, no points to spend. <b>Just for fun:</b> this career never counts for leaderboards, XP, achievements or rewards.</p>
+    {b.extendedRatings && <fieldset className="cv-god-mode">
+      <label>
+        <input type="checkbox" checked={!!b.godMode} aria-describedby="cv-god-mode-warning"
+          onChange={e => {
+            const enabled = e.target.checked;
+            setB(current => ({ ...current, godMode: enabled ? true : undefined }));
+          }} />
+        God Mode
+      </label>
+      <p id="cv-god-mode-warning"><b>WARNING — THE LEAGUE WILL NOT SURVIVE.</b> The scoreboard will scream past 5,000. A thousand rebounds, assists, steals and blocks every night will turn the record books to ash. When he steps onto the court, the other team will hear the final buzzer long before it sounds.</p>
+    </fieldset>}
     <div className="cv-sandbox-presets" role="group" aria-label="Set every rating">
       <span>Set everything to</span>{presets.map(v => <button key={v} type="button" onClick={() => setAll(v)}>{v}</button>)}
       {locked.size > 0 && <span className="hint-text">({locked.size} locked, left as they are)</span>}

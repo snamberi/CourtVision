@@ -5,6 +5,7 @@ import type { PlayerStatLine } from '../boxscore';
 import type { FatigueState } from './fatigue';
 import { RNG } from './rng';
 import { superFactor, athleticismOf } from './superstar';
+import { isCareerGod } from './godMode';
 
 /** A clock-based rotation. Targets are a coach's plan; EXACT budgets are protected when feasible. */
 export class LiveRotation {
@@ -34,7 +35,7 @@ export class LiveRotation {
     this.opponent = opponent; this.roster = roster; this.totalSeconds = totalSeconds; this.coach = coach; this.rules = rules;
     this.hasExact = roster.some(s => s.minutes.mode === 'EXACT');
     const sorted = [...roster].sort((a, b) => {
-      const rank = (s: PlayerSeason) => coach.rotationPolicy?.starters.includes(s.playerId) ? -200 : s.rotationRole === 'starter' ? -100 : s.rotationRole === 'bench' ? 100 : 0;
+      const rank = (s: PlayerSeason) => isCareerGod(s) ? -300 : coach.rotationPolicy?.starters.includes(s.playerId) ? -200 : s.rotationRole === 'starter' ? -100 : s.rotationRole === 'bench' ? 100 : 0;
       const index = (s: PlayerSeason) => order.includes(s.playerId) ? order.indexOf(s.playerId) : 30 - s.minutes.target;
       return rank(a) - rank(b) || index(a) - index(b);
     });

@@ -8,6 +8,7 @@ import type { LeagueRulesSettings } from '../leagueRules';
 import { computeRuleMods } from './ruleMods';
 import { applyEraRules } from '../eraRules';
 import { RNG } from './rng';
+import { godModeBurst, isCareerGod } from './godMode';
 import { resolveEffectivePlayer, onCourtRatingCap } from './effective';
 import { simulatePossession, type OnCourtPlayer, type PlayCall, type LastShotType, type PossessionResult } from './possession';
 import { shotFeet } from '../shotDistance';
@@ -205,6 +206,8 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
 
   // Fixed for the whole game, so worked out once rather than on every possession for every player.
   const allSeasons = [...home.seasons, ...away.seasons];
+  const gods = allSeasons.filter(isCareerGod);
+  const godRng = gods.length ? new RNG((settings.seed ?? 1) + 90137) : undefined;
   const fatigueLoad = new Map(allSeasons.map((s) => {
     const isHome = !!homeBox.players[s.playerId];
     const coach = isHome ? homeCoach : awayCoach;
@@ -235,7 +238,7 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
   };
 
   let elapsed = 0;
-  const targetScore50 = Number.isFinite(opts.rules?.targetScore50) && opts.rules!.targetScore50! > 0 ? Math.max(10, Math.min(500, Math.round(opts.rules!.targetScore50!))) : undefined;
+  const targetScore50 = !godRng && Number.isFinite(opts.rules?.targetScore50) && opts.rules!.targetScore50! > 0 ? Math.max(10, Math.min(500, Math.round(opts.rules!.targetScore50!))) : undefined;
   // Overtime uses the same clock and substitution system; the safety cap handles degenerate sandbox rosters.
   periods50: for (let q = 0; q < numQuarters || (targetScore50 ? Math.max(homeBox.points, awayBox.points) < targetScore50 && q < numQuarters + 48 : homeBox.points === awayBox.points && q < numQuarters + 6); q++) {
     const periodMinutes = q < numQuarters ? qLen : Math.max(1, settings.era.overtimeLengthMinutes);
@@ -422,6 +425,25 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
       const keptBall = result.result === 'MISS' && result.debug.offensiveRebound === true;
       secondChance = keptBall;
       if (!keptBall) offenseIsHome = !offenseIsHome;
+    }
+    if (godRng && q < numQuarters) for (const { playerId } of gods) {
+      const isHome = !!homeBox.players[playerId];
+      const rotation = isHome ? homeRotation : awayRotation;
+      const opponentRotation = isHome ? awayRotation : homeRotation;
+      if (!rotation.seconds[playerId]) continue;
+      const teammates = Object.keys(rotation.seconds).filter(id => id !== playerId && rotation.seconds[id] > 0);
+      const opponents = Object.keys(opponentRotation.seconds).filter(id => opponentRotation.seconds[id] > 0);
+      if (!opponents.length) continue;
+      const burst = godModeBurst(playerId, teammates, opponents, numQuarters, settings.era.threePointLineDistance > 0, godRng);
+      applyDeltaRouted(burst.deltas);
+      possessionLog.push({
+        quarter: q + 1, clockSeconds: 0, durationSeconds: 0,
+        offenseTeamId: isHome ? home.teamId : away.teamId, ballHandlerId: playerId,
+        action: 'God Mode', result: 'MAKE',
+        events: [`${playerId} warps the court · +${burst.points} PTS · ${burst.rebounds} REB · ${burst.assists} AST · ${burst.steals} STL · ${burst.blocks} BLK`],
+        onCourtHome: previousHome, onCourtAway: previousAway,
+        homeScoreAfter: homeBox.points, awayScoreAfter: awayBox.points,
+      });
     }
   }
 

@@ -38,6 +38,13 @@ export async function saveCareer(meta: CareerMeta, world?: CareerWorld): Promise
     if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(CAREER_SAVED_EVENT, { detail: meta.id }));
   } catch { /* storage blocked or full: the career lasts as long as the page is open */ }
 }
+/** Update a running career's preference without rewriting its current season snapshot. */
+export async function setCareerAutoRetire(id: string, autoRetire: boolean): Promise<void> {
+  try {
+    const updated = await db.metas.update(id, { autoRetire, updatedAt: Date.now() });
+    if (updated && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(CAREER_SAVED_EVENT, { detail: id }));
+  } catch { /* the in-memory preference still applies to this session */ }
+}
 /** A finished career keeps its story; its league is dropped (it is big and nothing reads it again). */
 export async function dropWorld(id: string): Promise<void> { try { await db.worlds.delete(id); } catch { /* ignore */ } }
 export async function deleteCareer(id: string): Promise<void> {

@@ -48,6 +48,7 @@ it('unlocks the hidden cap once per Create Anything draft and keeps the caps on 
   expect(groupValue.getAttribute('max')).toBe('120');
   expect((groupValue as HTMLInputElement).value).toBe('120');
   expect(screen.queryByRole('button', { name: '500' })).toBeNull();
+  expect(screen.queryByRole('checkbox', { name: 'God Mode' })).toBeNull();
 
   const group = within(groupValue.closest('li')!);
   fireEvent.click(group.getByRole('button', { name: /fine-tune/i }));
@@ -58,6 +59,10 @@ it('unlocks the hidden cap once per Create Anything draft and keeps the caps on 
   expect(groupValue.getAttribute('max')).toBe('500');
   expect(rating.getAttribute('max')).toBe('500');
   expect((rating as HTMLInputElement).value).toBe('120');
+  const godMode = screen.getByRole('checkbox', { name: 'God Mode' });
+  expect((godMode as HTMLInputElement).checked).toBe(false);
+  expect(screen.getByText(/the league will not survive/i)).toBeTruthy();
+  fireEvent.click(godMode);
   fireEvent.change(rating, { target: { value: '450' } });
   fireEvent.click(group.getByRole('button', { name: 'Lock Three Point' }));
   fireEvent.click(screen.getByRole('button', { name: '500' }));
@@ -66,10 +71,12 @@ it('unlocks the hidden cap once per Create Anything draft and keeps the caps on 
   expect(prime.threePoint['offense.threePoint']).toBe(450);
   expect(prime.threePoint['offense.corner3']).toBe(500);
   expect(locks['offense.threePoint']).toBe(450);
+  expect(draft.build.godMode).toBe(true);
 
   builder.unmount();
   const returned = render(<SandboxBuilder draft={draft} onDone={onDone} onBack={onBack} />);
   expect(screen.getByRole('spinbutton', { name: 'Three-Point value' }).getAttribute('max')).toBe('500');
+  expect((screen.getByRole('checkbox', { name: 'God Mode' }) as HTMLInputElement).checked).toBe(true);
   returned.unmount();
   render(<SandboxBuilder onDone={onDone} onBack={onBack} />);
   expect(screen.getByRole('spinbutton', { name: 'Three-Point value' }).getAttribute('max')).toBe('120');

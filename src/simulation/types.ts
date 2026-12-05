@@ -313,6 +313,8 @@ export interface PlayerSeason {
   careerPlayer?: boolean;
   /** An unlocked Create Anything career uses the extended rating cap on court. */
   extendedCareerRatings?: true;
+  /** An unranked Create Anything player with God Mode enabled. */
+  careerGodMode?: true;
   /** Two-way contract: plays in the G League (faster development) and only suits up when called up. Not part of the 15-man roster. */
   twoWay?: boolean;
   /** A two-way player called up to the NBA roster for now. */

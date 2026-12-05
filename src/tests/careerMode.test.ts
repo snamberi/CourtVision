@@ -268,6 +268,28 @@ describe('Career Mode', () => {
     expect(findPlayer(traded.league, traded.extras, name)!.teamId).not.toBe(team.teamId);
   }, 300_000);
 
+  it('plays past retirement age with Auto-retire off and retires once turned back on', async () => {
+    const h = await loadHistoryForTests();
+    const { league, extras } = generateFullLeague(21, 4, 10, 12, '2026', { priorSeasons: false });
+    const [team, ...others] = league.teams;
+    const [player, ...teammates] = team.seasons;
+    const elder = { ...player, age: 47, careerPlayer: true };
+    const world = { ...league, teams: [{ ...team, seasons: [elder, ...teammates] }, ...others] };
+    const meta = { ...newCareerMeta('elder', 1, 'sandbox', { name: elder.playerId, pos: 'SF', jersey: 7 }, primeOf(h, 'Kobe Bryant'), 'exact', elder.playerId, '2026', startProgress()), autopilot: true };
+    const continues = autopilotOffseason({ ...meta, autoRetire: false }, world, extras, h);
+    expect(continues.meta.status).toBe('active');
+    expect(continues.meta.autopilot).toBe(true);
+    expect(findPlayer(continues.league, continues.extras, elder.playerId)?.player.age).toBe(47);
+    const next = autoPlayToDraft(continues.league, continues.extras, null, DEFAULT_AWARD_SETTINGS, 125);
+    const landed = landSeason(continues.meta, next.league, next.extras, next.partial.season);
+    expect(landed.year?.stats.gamesPlayed).toBeGreaterThan(0);
+    expect(findPlayer(landed.league, landed.extras, elder.playerId)?.player.age).toBe(48);
+    const retired = autopilotOffseason({ ...landed.meta, autoRetire: true }, landed.league, landed.extras, h);
+    expect(retired.meta.retired?.age).toBe(48);
+    expect(findPlayer(retired.league, retired.extras, elder.playerId)).toBeNull();
+    expect(autopilotOffseason(meta, world, extras, h).meta.status).toBe('retired');
+  });
+
   it('moments, jersey retirement and the Hall of Fame line', async () => {
     const h = await loadHistoryForTests();
     const meta0 = newCareerMeta('m', 1, 'wheel', { name: 'Moment Man', pos: 'SG', jersey: 24 }, primeOf(h, 'Kobe Bryant'), 'balanced', 'Moment Man', '2026', startProgress());
