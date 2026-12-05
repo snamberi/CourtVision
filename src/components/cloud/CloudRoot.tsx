@@ -63,7 +63,7 @@ function UsernameDialog() {
   return <Modal label="Choose your GM name">
     <span className="pixel-eyebrow">WELCOME, GM</span>
     <h2>Choose your GM name</h2>
-    <p className="hint-text">It's how you appear on the leaderboards and your profile. 3-18 letters, numbers or underscores.</p>
+    <p className="hint-text">It's how you appear on the leaderboards and your profile. 1-18 letters, numbers or underscores.</p>
     <form className="signin-email" onSubmit={e => { e.preventDefault(); void save(); }}>
       <div><input className="year-input" value={name} maxLength={18} onChange={e => { setName(e.target.value); setErr(null); }} placeholder="e.g. PixelGM_23" autoComplete="nickname" />
         <button className="primary" type="submit" disabled={busy || name.trim().length < 3}>{busy ? 'Saving…' : 'Save'}</button></div>
