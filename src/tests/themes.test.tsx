@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { transform, cssFiles, readCss } from '../../scripts/theme-palette.mjs';
 import { PALETTE } from '../theme/palette.gen';
-import { THEMES, THEME_BY_ID, themeLevel, themeTrophies, themeOpen, visibleThemes, mapColor, parseHex, analyse, family, themeCss, applyTheme, readTheme, setTheme, THEME_KEY, setLookMode, readLookMode, type ThemeId } from '../theme/themes';
+import { STARTER_THEME_IDS, THEMES, THEME_BY_ID, themeLevel, themeTrophies, themeOpen, visibleThemes, mapColor, parseHex, analyse, family, themeCss, applyTheme, readTheme, setTheme, THEME_KEY, setLookMode, readLookMode, type ThemeId } from '../theme/themes';
 import { ThemeWelcome, ThemeSection, ThemePicker, needsThemeChoice } from '../components/ThemePicker';
 import { LEVEL_ROAD, ROAD_LOOK_NAMES } from '../profile/cosmetics';
 import { THEME_SKINS, skinForMode } from '../theme/skins';
@@ -77,9 +77,9 @@ describe('themes', () => {
 });
 
 describe('looks on the Level Road', () => {
-  it('ten looks, one every 25 levels from 25 to 250, named the same on the road as in the picker', () => {
+  it('keeps ten standard themes, five event themes and one developer theme', () => {
     const road = LEVEL_ROAD.filter(([, k]) => k === 'look');
-    expect(road.map(([l]) => l)).toEqual([25, 50, 75, 100, 125, 150, 175, 200, 225, 250]);
+    expect(road.map(([l]) => l)).toEqual([50, 75, 150, 175, 250]);
     for (const [l, , id] of road) {
       const t = THEME_BY_ID.get(id as ThemeId);
       expect(t, id).toBeTruthy();
@@ -87,26 +87,25 @@ describe('looks on the Level Road', () => {
       expect(ROAD_LOOK_NAMES[id]).toBe(t!.name);
     }
     expect(Object.keys(ROAD_LOOK_NAMES).sort()).toEqual(road.map(([, , id]) => id).sort());
-    // The first five are free; ten on the Level Road, six on the Trophy Road: 21 in all.
-    expect(THEMES.filter(t => !t.staff && !t.season && !t.shop && themeLevel(t.id) === 1 && themeTrophies(t.id) === 0).map(t => t.id)).toEqual(['original', 'cartridge', 'scoreboard', 'prodark', 'terminal']);
+    expect(THEMES.filter(t => !t.staff && !t.season && !t.shop)).toHaveLength(10);
+    expect(THEMES.filter(t => !t.staff && !t.season && !t.shop && themeLevel(t.id) === 1 && themeTrophies(t.id) === 0).map(t => t.id)).toEqual(STARTER_THEME_IDS);
     // Two more are holiday event looks, bought in their event shops.
     expect(THEMES.filter(t => t.shop).map(t => t.id)).toEqual(['haunted', 'winterland']);
-    expect(THEMES.filter(t => themeTrophies(t.id) > 0).map(t => t.id)).toEqual(['aurora', 'royalcourt', 'galaxy', 'hallowed', 'eclipse', 'immortal']);
-    expect(themeOpen('galaxy', 250, 74_999)).toBe(false);
-    expect(themeOpen('galaxy', 1, 75_000)).toBe(true);
-    expect(THEMES).toHaveLength(27);
+    expect(THEMES.filter(t => themeTrophies(t.id) > 0).map(t => t.id)).toEqual(['aurora', 'immortal']);
+    expect(themeOpen('aurora', 250, 24_999)).toBe(false);
+    expect(themeOpen('aurora', 1, 25_000)).toBe(true);
+    expect(THEMES).toHaveLength(16);
     expect(THEMES.filter(t => t.season).map(t => t.id)).toEqual(['glitch', 'frozen', 'inferno']);
     // The game owner's look: closed and hidden for everyone else.
     expect(THEMES.filter(t => t.staff).map(t => t.id)).toEqual(['sovereign']);
     expect(themeOpen('sovereign', 750, 1e9)).toBe(false);
     expect(visibleThemes().some(t => t.id === 'sovereign')).toBe(false);
-    expect(unlocksBetween(20, 25)).toContain('the Front Office app look');
+    expect(unlocksBetween(45, 50)).toContain('the Hardwood app look');
   });
 
   it('a road look is locked in the picker until its level, then opens', () => {
     const picks: string[] = [];
     const { rerender } = render(<ThemePicker value="original" onPick={id => picks.push(id)} level={30} />);
-    expect(screen.getByRole('radio', { name: /Front Office/ })).not.toHaveProperty('disabled', true);
     const hardwood = screen.getByRole('radio', { name: /Hardwood/ });
     expect(hardwood).toHaveProperty('disabled', true);
     expect(hardwood.textContent).toContain('LV 50');
@@ -127,14 +126,23 @@ describe('picking a look', () => {
     expect(needsThemeChoice()).toBe(true);
     let done = false;
     render(<ThemeWelcome onDone={() => { done = true; }} />);
-    fireEvent.click(screen.getByRole('radio', { name: /Stat Terminal/ }));
-    expect(document.documentElement.dataset.cvTheme).toBe('terminal');
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
+    fireEvent.click(screen.getByRole('radio', { name: /Pro Dark/ }));
+    expect(document.documentElement.dataset.cvTheme).toBe('prodark');
     expect(document.getElementById('cv-theme')?.textContent).toContain('--c-bg-13213a:');
     expect(readTheme()).toBeNull(); // only tried so far
     fireEvent.click(screen.getByRole('button', { name: 'Play in this look' }));
     expect(done).toBe(true);
-    expect(readTheme()).toBe('terminal');
+    expect(readTheme()).toBe('prodark');
     expect(needsThemeChoice()).toBe(false);
+  });
+
+  it('falls back to a starter when an older device has a retired theme selected', () => {
+    localStorage.setItem(THEME_KEY, 'terminal');
+    expect(needsThemeChoice()).toBe(false);
+    expect(readTheme()).toBe('prodark');
+    localStorage.setItem(THEME_KEY, 'frontoffice');
+    expect(readTheme()).toBe('cartridge');
   });
 
   it('continuing without trying anything keeps the original (and does not ask again)', () => {
@@ -159,14 +167,14 @@ describe('picking a look', () => {
 
 describe('light and dark variants', () => {
   afterEach(() => { cleanup(); localStorage.clear(); applyTheme('original'); });
-  it('all 54 palettes keep text, muted text and actions readable', () => {
+  it('all palettes keep text, muted text and actions readable', () => {
     for (const t of THEMES) for (const mode of ['light','dark'] as const) {
       const s = skinForMode(t.id, mode);
       for (const [a,b] of [[s.text,s.panel],[s.muted,s.panel],[s.text,s.raised],[s.onAccent,s.accent]]) expect(contrast(a,b), `${t.id} ${mode}: ${a} / ${b}`).toBeGreaterThanOrEqual(4.5);
     }
   });
   it('brightness persists across looks and remaps the original light palette', () => {
-    setLookMode('light'); setTheme('terminal');
+    setLookMode('light'); setTheme('prodark');
     expect(readLookMode()).toBe('light');
     expect(document.documentElement.dataset.cvMode).toBe('light');
     setTheme('original');

@@ -2,25 +2,25 @@
 .create-page.franchise-desk {
   max-width: 1160px;
   gap: 20px;
-  --desk-edge: var(--look-line, #35394c);
-  --desk-gold: var(--look-accent, #ffc32b);
+  --desk-edge: var(--look-line, var(--c-border-35394c, #35394c));
+  --desk-gold: var(--look-accent, var(--c-any-ffc32b, #ffc32b));
 }
 .franchise-desk .create-top {
   gap: 12px; padding-block: 4px 18px; border-bottom: 1px solid var(--desk-edge);
 }
 .franchise-desk .create-top h1 {
-  flex: 1 1 180px; margin: 0; font: 750 clamp(27px,4.4vw,43px)/1.1 'Inter',sans-serif; letter-spacing: -.045em;
+  flex: 1 1 180px; margin: 0; font: 750 clamp(27px,4.4vw,43px)/1.1 var(--ff-body, 'Inter',sans-serif); letter-spacing: -.045em;
   color: var(--look-text); text-transform: none;
 }
 .franchise-desk .create-step, .franchise-desk .continue-save, .franchise-desk .continue-empty {
   background: var(--look-panel); border:1px solid var(--desk-edge); border-radius:10px; box-shadow:none;
 }
 .franchise-desk .create-step h2, .franchise-desk .continue-heading h2, .franchise-desk .continue-empty h2 {
-  font:700 clamp(17px,2.2vw,21px)/1.2 'Inter',sans-serif; letter-spacing:-.02em;
+  font:700 clamp(17px,2.2vw,21px)/1.2 var(--ff-body, 'Inter',sans-serif); letter-spacing:-.02em;
 }
-.franchise-desk .create-num { border-radius:6px; font:700 13px 'Inter',sans-serif; }
+.franchise-desk .create-num { border-radius:6px; font:700 13px var(--ff-body, 'Inter',sans-serif); }
 .franchise-desk .create-game-options { display: block; }
-.franchise-desk .create-game-options summary { cursor: pointer; font: 700 16px/1.5 'Inter',sans-serif; }
+.franchise-desk .create-game-options summary { cursor: pointer; font: 700 16px/1.5 var(--ff-body, 'Inter',sans-serif); }
 .franchise-desk .create-game-options summary strong { margin-left: 7px; color: var(--look-muted); font-size: 13px; font-weight: 550; }
 .franchise-desk .create-game-options .create-num { display: inline-grid; vertical-align: middle; margin-inline: 4px; }
 .franchise-desk .create-game-options .create-choices { margin-top: 14px; }
@@ -29,14 +29,14 @@
 .franchise-desk .create-choice:hover:not(:disabled) { transform:none; }
 .franchise-desk .desk-mode-art { width:32px;height:36px;object-fit:contain;image-rendering:pixelated;grid-row:span 2; }
 .franchise-desk .create-choices-6 .create-choice-head { display:grid;grid-template-columns:32px minmax(0,1fr);gap:2px 8px;align-items:center; }
-.franchise-desk .create-choice-head b { font:700 15px/1.25 'Inter',sans-serif; }
+.franchise-desk .create-choice-head b { font:700 15px/1.25 var(--ff-body, 'Inter',sans-serif); }
 .franchise-desk .create-go { border-radius:8px; }
 .franchise-desk .desk-archive-art { width:56px;height:56px;image-rendering:pixelated; }
 .franchise-desk .continue-empty { padding:32px;text-align:center; }
 .franchise-desk .continue-save { border-left:4px solid var(--desk-edge); }
 .franchise-desk .continue-save:first-child,.franchise-desk .continue-save.is-picked { border-left-color:var(--desk-gold); }
 .franchise-desk .create-settings-modal .share-box { border-radius:12px;border:1px solid var(--desk-edge);background:var(--look-panel); }
-.franchise-desk .create-settings-modal h2 { font:700 24px/1.15 'Inter',sans-serif; }
+.franchise-desk .create-settings-modal h2 { font:700 24px/1.15 var(--ff-body, 'Inter',sans-serif); }
 .franchise-desk .create-setting { border-radius:8px;padding-left:12px; }
 @media(max-width:560px){
   .create-page.franchise-desk { padding-inline:10px; }

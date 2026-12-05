@@ -2,9 +2,12 @@ import { nativeLookMode, type LookMode } from '../theme/skins';
 import { useEffect, useRef, useState } from 'react';
 import './themePicker.css';
 import { Modal } from './Modal';
-import { THEME_BY_ID, THEME_EVENT, readLookMode, setLookMode, readTheme, setTheme, applyTheme, themeLevel, themeTrophies, themeOpen, visibleThemes, type ThemeId, type ThemeSpec } from '../theme/themes';
+import { STARTER_THEME_IDS, THEME_BY_ID, THEME_EVENT, readLookMode, setLookMode, readTheme, setTheme, applyTheme, themeLevel, themeTrophies, themeOpen, visibleThemes, type ThemeId, type ThemeSpec } from '../theme/themes';
 import { totalTrophies } from '../profile/trophyRoad';
 import { levelFor, totalXp, PROFILE_EVENT } from '../profile/profile';
+
+const starterThemes = STARTER_THEME_IDS.map(id => THEME_BY_ID.get(id)!);
+const standardTheme = (theme: ThemeSpec) => !theme.season && !theme.shop && !theme.staff;
 
 /** The theme picked in this browser, following changes made anywhere (the picker, another tab). */
 export function useTheme(): ThemeId {
@@ -46,28 +49,39 @@ export function ThemePicker({ value, onPick, level, trophies = totalTrophies(), 
   useEffect(() => { const sync = () => updateMode(readLookMode()); window.addEventListener(THEME_EVENT, sync); window.addEventListener('storage', sync); return () => { window.removeEventListener(THEME_EVENT, sync); window.removeEventListener('storage', sync); }; }, []);
   // The previews use each theme's fonts; load them (small, bundled) so the cards look right.
   useEffect(() => { for (const t of themes) void t.loadFonts?.().catch(() => null); }, [themes]);
-  return <><div className="hunt-pills" role="group" aria-label="Appearance brightness">{(['light', 'dark'] as const).map(m => <button key={m} type="button" aria-pressed={(mode ?? nativeLookMode(value)) === m} className={`hunt-pill ${(mode ?? nativeLookMode(value)) === m ? 'on' : ''}`} onClick={() => { updateMode(m); setLookMode(m); }}>{m === 'light' ? 'Light' : 'Dark'}</button>)}</div><div className="theme-picker" role="radiogroup" aria-label="App look">
-    {themes.map(t => {
-      const need = themeLevel(t.id), cups = themeTrophies(t.id), locked = !themeOpen(t.id, level, trophies), on = value === t.id;
-      return <button key={t.id} type="button" role="radio" aria-checked={on} disabled={locked} title={t.blurb}
-        className={`theme-card ${on ? 'selected' : ''} ${locked ? 'locked' : ''}`} onClick={() => onPick(t.id)}>
-        <span className={`theme-preview-wrap ${on || locked ? 'tagged' : ''}`}><Preview t={t} mode={mode ?? nativeLookMode(t.id)} />{on ? <i className="theme-tag on">In use</i> : locked ? <i className="theme-tag">{t.season ? `SEASON TIER ${t.season.tier}` : cups ? `${cups / 1000}K TROPHIES` : `LV ${need}`}</i> : null}</span>
-        <span className="theme-card-head"><b>{t.name}</b></span>
-        <span className="theme-card-blurb">{t.blurb}</span>
-      </button>;
-    })}
-  </div></>;
+  const eventThemes = themes.filter(t => t.season || t.shop);
+  const developerThemes = themes.filter(t => t.staff);
+  const renderCards = (list: ThemeSpec[]) => <div className="theme-picker">{list.map(t => {
+    const need = themeLevel(t.id), cups = themeTrophies(t.id), locked = !themeOpen(t.id, level, trophies), on = value === t.id;
+    const requirement = t.season ? `Season tier ${t.season.tier}` : t.shop ? 'Event shop' : cups ? `${cups / 1000}K trophies` : `LV ${need}`;
+    return <button key={t.id} type="button" role="radio" aria-checked={on} disabled={locked} title={t.blurb}
+      className={`theme-card ${on ? 'selected' : ''} ${locked ? 'locked' : ''}`} onClick={() => onPick(t.id)}>
+      <span className={`theme-preview-wrap ${on || locked ? 'tagged' : ''}`}><Preview t={t} mode={mode ?? nativeLookMode(t.id)} />
+        {on ? <i className="theme-tag on">In use</i> : locked && <i className="theme-tag">{requirement}</i>}</span>
+      <span className="theme-card-head"><b>{t.name}</b></span>
+      <span className="theme-card-blurb">{t.blurb}</span>
+    </button>;
+  })}</div>;
+  return <>
+    <div className="hunt-pills" role="group" aria-label="Appearance brightness">{(['light', 'dark'] as const).map(m =>
+      <button key={m} type="button" aria-pressed={(mode ?? nativeLookMode(value)) === m} className={`hunt-pill ${(mode ?? nativeLookMode(value)) === m ? 'on' : ''}`}
+        onClick={() => { updateMode(m); setLookMode(m); }}>{m === 'light' ? 'Light' : 'Dark'}</button>)}</div>
+    <div className="theme-groups" role="radiogroup" aria-label="App look">
+      {renderCards(themes.filter(standardTheme))}
+      {eventThemes.length > 0 && <details><summary>Event and season themes</summary>{renderCards(eventThemes)}</details>}
+      {developerThemes.length > 0 && <details><summary>Developer themes</summary>{renderCards(developerThemes)}</details>}
+    </div>
+  </>;
 }
 
 /** The profile's "App look" section: every look, the road ones locked until their level. */
 export function ThemeSection() {
   const id = useTheme(), level = useLevel();
   const trophies = totalTrophies();
-  const list = visibleThemes();
+  const list = visibleThemes().filter(standardTheme);
   const open = list.filter(t => themeOpen(t.id, level, trophies)).length;
-  return <div className="profile-picker theme-section"><h3 className="hunt-subhead">App look <small>{open} of {list.length} unlocked</small></h3>
+  return <div className="profile-picker theme-section"><h3 className="hunt-subhead">App look <small>{open} of {list.length} standard themes unlocked</small></h3>
     <ThemePicker value={id} onPick={setTheme} level={level} trophies={trophies} />
-    <p className="hint-text">Changes the scenery, panels, colours and type throughout every mode. Kept on this device. A new look unlocks every 25 levels on the Level Road, and the legendary looks unlock on the Trophy Road.</p>
   </div>;
 }
 
@@ -85,16 +99,11 @@ export function ThemeWelcome({ onDone }: { onDone: () => void }) {
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Try a look on the whole app while choosing; it is saved on "Play in this look".
   const pick = (next: ThemeId) => { setId(next); applyTheme(next); };
-  // Only the looks open now; the road ones are a teaser line.
-  const open = visibleThemes().filter(t => themeOpen(t.id, level, totalTrophies()));
-  const later = visibleThemes().length - open.length;
   return <div className="share-modal theme-welcome" role="dialog" aria-modal="true" aria-labelledby="theme-welcome-title">
     <div className="share-box">
-      <span className="pixel-eyebrow">WELCOME TO COURT VISION</span>
       <h2 id="theme-welcome-title">Pick your look</h2>
-      <p className="hint-text">Tap one to try it on the whole game. You can change it any time in your Player Profile.</p>
-      <ThemePicker value={id} onPick={pick} level={level} themes={open} />
-      {later > 0 && <p className="hint-text">{later} more looks unlock on the Level Road and the Trophy Road as you play.</p>}
+      <p className="hint-text">Try each look here. To change it later, open More, then Closet, then App look.</p>
+      <ThemePicker value={id} onPick={pick} level={level} themes={starterThemes} />
       <div className="contest-actions"><button ref={keepRef} className="primary" onClick={keep}>Play in this look</button></div>
     </div>
   </div>;

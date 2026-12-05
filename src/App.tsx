@@ -89,7 +89,7 @@ import { pendingDecisions, chooseTreatment } from './simulation/medical';
 import { InjuryDecisionDialog } from './components/InjuryDecisionDialog';
 import { QuickJump, ShortcutHelp } from './components/QuickJump';
 import { typingIn, type JumpItem } from './navigation/quickJump';
-import { GROUPS } from './navigation/menu';
+import { FRANCHISE_HUBS, visibleNavItems } from './navigation/menu';
 import { crowdFill, arenaLevels } from './simulation/business';
 import { useBackgroundJobs } from './workers/useBackgroundJobs';
 import { ToastStack, type ToastData } from './components/ToastStack';
@@ -1568,10 +1568,17 @@ function App() {
   const coachLocked = !!league.settings.coachOnly && COACH_ONLY_HIDDEN.includes(tab);
   const lockedTabSet = new Set([...locked.flatMap((s) => s.feature.tabs), ...(league.gmCareer ? ROLE_LOCKED[gmRole(league)] : []), ...(league.settings.coachOnly ? COACH_ONLY_HIDDEN : [])]);
   const freshTabs = newFeatureTabs(unlockCtx);
+  const menuContext = {
+    hasControlledTeam: !!controlledTeam,
+    historical: !!league.historical,
+    seasonPhase,
+    hiddenTabs: league.settings.coachOnly ? COACH_ONLY_HIDDEN : undefined,
+  };
   // Every page you can open right now, for the Ctrl+K quick jump (same rules as the sidebar, locked pages left out).
   const jumpItems: JumpItem[] = [
-    ...GROUPS.flatMap(g => g.items.filter(i => !(i.requiresControlledTeam && !controlledTeam) && !(i.onlyDuringPhase && i.onlyDuringPhase !== seasonPhase)
-      && !(i.requiresHistorical && !league.historical) && !lockedTabSet.has(i.tab)).map(i => ({ label: i.label, tab: i.tab, group: g.title, sub: i.leagueSettingsSub }))),
+    ...FRANCHISE_HUBS.flatMap(group => visibleNavItems(group, menuContext)
+      .filter(item => !lockedTabSet.has(item.tab) && (sandboxMode || !SANDBOX_TABS.has(item.tab)))
+      .map(item => ({ label: item.label, tab: item.tab, group: item.section ?? group.label, sub: item.leagueSettingsSub, aliases: item.aliases }))),
     { label: 'Main Menu', tab: 'mainMenu', group: 'Leave' },
     ...league.teams.map(t => ({ label: t.name, tab: 'teamProfile', group: 'Team', kind: 'team' as const, id: t.teamId })),
     ...league.teams.flatMap(t => t.seasons.map(p => ({ label: p.playerId, tab: 'editor', group: t.name, kind: 'player' as const, id: p.playerId }))),
@@ -1962,12 +1969,13 @@ function App() {
         />
       )}
 
-      <PhoneTabs tab={tab} offers={extras.pendingTradeOffers.length} hasControlledTeam={!!controlledTeam} menuOpen={!sidebarCollapsed} onNavigate={navigateFromMenu} onMore={() => setSidebarCollapsed(v => !v)} />
+      <PhoneTabs tab={tab} offers={extras.pendingTradeOffers.length} context={menuContext} blockedTabs={lockedTabSet} menuOpen={!sidebarCollapsed} onNavigate={navigateFromMenu} onMore={() => setSidebarCollapsed(v => !v)} />
       <div className="app-body">
         <Sidebar
-          historical={!!league.historical}
+          {...menuContext}
           sandboxMode={sandboxMode} onMainMenu={() => setConfirmation('exit')}
           tab={tab}
+          leagueSettingsSub={leagueSettingsSub}
           onNavigate={navigateFromMenu}
           navMode={navMode}
           onNavModeChange={league.teams.length > 0 ? changeNavMode : undefined}
@@ -1975,12 +1983,9 @@ function App() {
           newTabs={freshTabs}
           onUnlockAll={() => changeTutorial({ unlockAll: true })}
           collapsed={sidebarCollapsed}
-          hasControlledTeam={!!controlledTeam}
-          seasonPhase={seasonPhase}
           onNavigateLeagueSettings={(sub) => { setLeagueSettingsSub(sub); setTab('leagueSettings'); }}
           pendingTradeOfferCount={extras.pendingTradeOffers.length}
           inboxUnread={inboxUnread}
-          hiddenTabs={league.settings.coachOnly ? COACH_ONLY_HIDDEN : undefined}
           courtChatNew={courtChatNew}
         />
         <main className={rosterTabs.has(tab) ? 'roster-workspace' : extrasTabs.has(tab) ? 'extras-workspace' : undefined} tabIndex={0} aria-label="Game content">

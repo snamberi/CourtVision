@@ -2,7 +2,7 @@
 :root .extras-room .hunt-top {display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:22px;padding:12px 0 18px;border:0;border-bottom:1px solid var(--look-line);background:transparent;border-radius:0}
 .extras-room .hunt-top>.office-art {width:52px;height:56px;object-fit:contain;image-rendering:pixelated}
 :root .extras-room .hunt-title {flex:1 1 180px;min-width:0;text-align:left}
-:root .extras-room .hunt-title h1 {margin:4px 0;font:750 clamp(26px,4vw,43px)/1.12 'Inter',sans-serif;color:var(--look-text);letter-spacing:-.045em;text-transform:none}
+:root .extras-room .hunt-title h1 {margin:4px 0;font:750 clamp(26px,4vw,43px)/1.12 var(--ff-body, 'Inter',sans-serif);color:var(--look-text);letter-spacing:-.045em;text-transform:none}
 .extras-room .arcade-workbench {display:grid;grid-template-columns:minmax(180px,224px) minmax(0,1fr);align-items:start;gap:clamp(16px,2.3vw,32px)}
 :root .extras-room .arcade-tabs {display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:8px;margin:0;background:var(--look-panel);border:1px solid var(--look-line);border-radius:10px}
 :root .extras-room .arcade-tabs button {display:flex;align-items:center;justify-content:flex-start;text-align:left;gap:8px;padding:7px 9px;min-width:0;border-radius:6px}

@@ -1,5 +1,5 @@
 import type { NavMode } from '../../tutorial/tutorialState';
-import { SIMPLE_HUBS } from '../../tutorial/simpleNav';
+import { FRANCHISE_HUBS } from '../../navigation/menu';
 
 interface Props {
   navMode: NavMode;
@@ -19,10 +19,10 @@ export function LessonsSettingsCard({ navMode, onNavModeChange, onReplayTour, ch
       <h4 id="lessons-settings-title">Menu &amp; lessons</h4>
       <fieldset className="lessons-mode">
         <legend>Menu size</legend>
-        <label><input type="radio" name="nav-mode" checked={navMode === 'simple'} onChange={() => onNavModeChange('simple')} /> <b>Simple</b> five places to go ({SIMPLE_HUBS.slice(0, 5).map((h) => h.label).join(', ')}), with tools added as your season goes</label>
+        <label><input type="radio" name="nav-mode" checked={navMode === 'simple'} onChange={() => onNavModeChange('simple')} /> <b>Simple</b> expand one group at a time, with tools added as your season goes</label>
         <label><input type="radio" name="nav-mode" checked={navMode === 'full'} onChange={() => onNavModeChange('full')} /> <b>Full</b> every page at once</label>
       </fieldset>
-      <p className="hint-text">Nothing is removed in Simple mode: every page sits under one of the five places.</p>
+      <p className="hint-text">{FRANCHISE_HUBS.map(hub => hub.label).join(' · ')}</p>
       <div className="code-mode-actions">
         <button type="button" onClick={onReplayTour}>Replay the coach&apos;s tour</button>
         {onToggleChecklist && <button type="button" onClick={onToggleChecklist}>{checklistHidden ? 'Show first-season checklist' : 'Hide first-season checklist'}</button>}

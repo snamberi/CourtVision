@@ -1,5 +1,5 @@
 /* Each miniature uses exactly the same materials and scenery as its full theme. */
-.theme-picker, .profile-picker > .theme-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 14px; }
+.theme-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 14px; }
 .theme-card { display: grid; grid-template-rows: auto auto 1fr; gap: 9px; min-width: 0; padding: 8px; text-align: left; background: var(--panel); color: var(--text); border: 1px solid var(--line); cursor: pointer; font-family: var(--font-data); text-transform: none; letter-spacing: 0; position: relative; }
 .theme-card:hover:not(:disabled) { border-color: var(--line-bright); }
 .theme-card.selected { border-color: var(--amber); outline: 2px solid var(--amber); outline-offset: 2px; }
@@ -27,4 +27,13 @@
 .theme-welcome .hint-text { margin: 0; }
 .theme-welcome .contest-actions { position: sticky; bottom: -1px; margin: 0 -4px; padding: 10px 4px 4px; background: var(--panel); border-top: 1px solid var(--line); }
 .theme-section { display: grid; gap: 12px; }
+.theme-groups, .theme-section > .theme-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.theme-section > .hunt-pills { display: flex; flex-wrap: wrap; }
+.theme-groups details { border-top: 1px solid var(--look-line); padding-block: 10px; }
+.theme-groups summary { cursor: pointer; font-weight: 650; }
+.theme-groups details[open] summary { margin-bottom: 12px; }
 .theme-section h3 small { display: inline-block; margin-left: 8px; font: 12px var(--font-data); text-transform: none; letter-spacing: 0; color: var(--text-dim); }
+
+@media (max-width: 560px) {
+  .theme-picker { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 8px; }
+}

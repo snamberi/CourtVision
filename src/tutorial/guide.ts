@@ -36,8 +36,8 @@ export function tourSteps(ctx: GuideContext): GuideStep[] {
       body: 'Home shows your record, your next game, the season road map and your first-season checklist. Come back here whenever you are not sure what to do next.',
     },
     {
-      id: 'myTeam', title: simple ? 'My Team' : 'Team', targets: ['[data-tour="hub-myTeam"]'],
-      body: `Your roster and rotation live here. Your coach plans minutes and adjusts the rotation as the season goes. On ${simple ? 'Rotation' : 'Your Team'} you can reorder the depth chart yourself: the top five start.`,
+      id: 'myTeam', title: 'Team', targets: ['[data-tour="hub-myTeam"]'],
+      body: 'Your roster and rotation live here. Your coach plans minutes and adjusts the rotation as the season goes. In Rotation, reorder the depth chart to choose your five starters.',
     },
     {
       id: 'frontOffice', title: 'Front Office', targets: ['[data-tour="hub-frontOffice"]'],
@@ -45,7 +45,7 @@ export function tourSteps(ctx: GuideContext): GuideStep[] {
     },
     {
       id: 'league', title: 'League', targets: ['[data-tour="hub-league"]'],
-      body: `Standings, playoffs, stats and award races for every team.${simple ? ' History keeps every season you play.' : ''}`,
+      body: 'Find standings, playoffs, stats and award races for every team. For past seasons, open More and choose League history.',
     },
     {
       id: 'roadmap', title: 'The season road map', tab: 'dashboard', targets: ['[data-tour="roadmap"]'],
@@ -53,7 +53,7 @@ export function tourSteps(ctx: GuideContext): GuideStep[] {
     },
     {
       id: 'checklist', title: 'Your checklist', tab: 'dashboard', targets: ['[data-tour="checklist"]', '[data-tour="checklist-toggle"]'],
-      body: `Eight lessons for your first season. Each one has a Go button that opens the right page. You can replay this tour from Settings & tools${simple ? '' : ' › Global Settings'}. Good luck, boss.`,
+      body: 'Eight lessons for your first season. Each one has a Go button that opens the right page. To replay the tour, open More and choose Settings & saves.',
     },
   ];
 }

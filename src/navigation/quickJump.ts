@@ -1,6 +1,6 @@
 /* The Ctrl+K quick jump's search and the keyboard shortcut list (src/components/QuickJump.tsx draws them). */
 
-export interface JumpItem { label: string; tab: string; group: string; sub?: 'awards' | 'rules'; /** Players and teams are found by name once you type. */ kind?: 'player' | 'team'; id?: string }
+export interface JumpItem { label: string; tab: string; group: string; sub?: 'awards' | 'rules'; aliases?: readonly string[]; /** Players and teams are found by name once you type. */ kind?: 'player' | 'team'; id?: string }
 
 /** Search words: a page matches when every word starts a word of its name or group ("fr ag" finds Free Agents). */
 export function matchJump(items: JumpItem[], query: string): JumpItem[] {
@@ -8,7 +8,7 @@ export function matchJump(items: JumpItem[], query: string): JumpItem[] {
   if (!words.length) return items.filter(i => !i.kind);
   if (query.trim().length < 2) items = items.filter(i => !i.kind);
   const scored = items.map(item => {
-    const name = item.label.toLowerCase(), hay = `${name} ${item.group.toLowerCase()}`.split(/[\s'/-]+/);
+    const name = item.label.toLowerCase(), hay = [name, item.group, ...(item.aliases ?? [])].join(' ').toLowerCase().split(/[\s'’/-]+/);
     if (!words.every(w => hay.some(h => h.startsWith(w)) || name.includes(w))) return null;
     return { item, score: (name.startsWith(words[0]) ? 0 : hay.some(h => h.startsWith(words[0])) ? 1 : 2) + (item.kind === 'player' ? 0.5 : item.kind === 'team' ? 0.25 : 0) };
   }).filter((x): x is { item: JumpItem; score: number } => !!x);

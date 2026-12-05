@@ -1,34 +1,27 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { DiscordLink } from './DiscordLink';
 import { SANDBOX_TABS } from '../navigation/permissions';
-import type { SeasonPhase } from '../simulation/league';
-import { GROUPS, NAV_ICONS, type LeagueSettingsSub, type NavItem } from '../navigation/menu';
-import { SIMPLE_HUBS, hubForTab, type HubId, type SimpleNavItem } from '../tutorial/simpleNav';
+import { FRANCHISE_HUBS, NAV_ICONS, hubForTab, visibleNavItems, type HubId, type LeagueSettingsSub, type NavContext, type NavGroup, type NavItem } from '../navigation/menu';
 import type { NavMode } from '../tutorial/tutorialState';
 import type { FeatureStatus } from '../tutorial/unlocks';
 import logoIcon from '../assets/brand/logo-icon.png';
 import { PixelIcon } from './PixelIcon';
 import { ScrollRail } from './ScrollRail';
 
-interface Props {
+interface Props extends NavContext {
   sandboxMode?: boolean;
   onMainMenu?: () => void;
   tab: string;
+  leagueSettingsSub?: LeagueSettingsSub;
   onNavigate: (tab: string) => void;
   onNavigateLeagueSettings: (sub: LeagueSettingsSub) => void;
   collapsed: boolean;
-  hasControlledTeam: boolean;
-  seasonPhase?: SeasonPhase;
   /** Shown as a badge on the "Trade Offers" nav item. */
   pendingTradeOfferCount?: number;
   /** Your team's games since you last opened CourtChat (a badge on its menu item). */
   courtChatNew?: number;
   /** Unread Inbox messages (a badge on its menu item). */
   inboxUnread?: number;
-  /** Pages this league does not use (e.g. the front office in coach-only leagues). */
-  hiddenTabs?: string[];
-  /** The league was started from the built-in NBA history (shows the NBA History archive). */
-  historical?: boolean;
   /** Simple shows five places to go; Full (the default) is the complete menu. */
   navMode?: NavMode;
   onNavModeChange?: (mode: NavMode) => void;
@@ -38,8 +31,6 @@ interface Props {
   newTabs?: Set<string>;
   onUnlockAll?: () => void;
 }
-
-const DATA_TOUR_FULL: Record<string, string> = { League: 'hub-league', Team: 'hub-myTeam', 'Front Office': 'hub-frontOffice' };
 
 function ModeSwitch({ mode, onChange }: { mode: NavMode; onChange: (mode: NavMode) => void }) {
   return (
@@ -55,8 +46,8 @@ function ModeSwitch({ mode, onChange }: { mode: NavMode; onChange: (mode: NavMod
 
 export function Sidebar(props: Props) {
   const {
-    tab, onNavigate, onNavigateLeagueSettings, sandboxMode = false, onMainMenu, collapsed, hasControlledTeam, seasonPhase,
-    pendingTradeOfferCount = 0, courtChatNew = 0, inboxUnread = 0, historical = false, navMode = 'full', onNavModeChange,
+    tab, leagueSettingsSub = 'rules', onNavigate, onNavigateLeagueSettings, sandboxMode = false, onMainMenu, collapsed,
+    pendingTradeOfferCount = 0, courtChatNew = 0, inboxUnread = 0, navMode = 'full', onNavModeChange,
   } = props;
   const [lastHub, setLastHub] = useState<HubId>('home');
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -67,12 +58,16 @@ export function Sidebar(props: Props) {
     const box = scrollRef.current.getBoundingClientRect();
     const item = current.getBoundingClientRect();
     if (item.top < box.top || item.bottom > box.bottom) current.scrollIntoView({ block: 'nearest' });
-  }, [tab, navMode]);
+  }, [tab, leagueSettingsSub, navMode]);
 
-  const handleClick = (item: NavItem | SimpleNavItem) => {
+  const handleClick = (item: NavItem) => {
     if (item.leagueSettingsSub) onNavigateLeagueSettings(item.leagueSettingsSub);
     else onNavigate(item.tab);
   };
+  const isCurrent = (item: NavItem) => item.tab === tab && (!item.leagueSettingsSub || item.leagueSettingsSub === leagueSettingsSub);
+  const badgeFor = (item: NavItem) => item.tab === 'tradeOffers' ? pendingTradeOfferCount : item.tab === 'courtChat' ? courtChatNew : item.tab === 'inbox' ? inboxUnread : 0;
+  const sectionHeading = (item: NavItem, previous?: NavItem) => !collapsed && item.section && item.section !== previous?.section
+    ? <div className="sidebar-section-title">{item.section}</div> : null;
   const brand = (
     <div className="sidebar-brand">
       <img src={logoIcon} alt="" className="sidebar-logo" />
@@ -95,17 +90,8 @@ export function Sidebar(props: Props) {
     const fresh = props.newTabs ?? new Set<string>();
     const activeHub = hubForTab(tab);
     const openHub = activeHub ?? lastHub;
-    const visible = (item: SimpleNavItem) => {
-      if (item.requiresControlledTeam && !hasControlledTeam) return false;
-      if (item.onlyDuringPhase && item.onlyDuringPhase !== seasonPhase) return false;
-      if (item.requiresHistorical && !historical) return false;
-      if (item.sandboxOnly && !sandboxMode) return false;
-      if (props.hiddenTabs?.includes(item.tab)) return false;
-      return !lockedTabs.has(item.tab);
-    };
-    const renderHub = (hubId: HubId) => {
-      const hub = SIMPLE_HUBS.find((h) => h.id === hubId)!;
-      const items = hub.items.filter(visible);
+    const renderHub = (hub: NavGroup) => {
+      const items = visibleNavItems(hub, props).filter(item => !lockedTabs.has(item.tab) && (sandboxMode || !SANDBOX_TABS.has(item.tab)));
       if (items.length === 0) return null;
       // The hub button opens its first page; a page named like the hub (Home) isn't listed again under it.
       const subItems = items.filter((i) => i.label !== hub.label);
@@ -113,7 +99,7 @@ export function Sidebar(props: Props) {
       const expanded = openHub === hub.id && subItems.length > 0;
       const hasNew = items.some((i) => fresh.has(i.tab));
       return (
-        <div className={`simple-hub ${hub.id === 'settings' ? 'simple-hub-settings' : ''}`} key={hub.id} data-tour={`hub-${hub.id}`}>
+        <div className="simple-hub" key={hub.id} data-tour={`hub-${hub.id}`}>
           <button
             className={`sidebar-item simple-hub-button ${activeHub === hub.id ? 'active' : ''}`}
             onClick={() => { setLastHub(hub.id); handleClick(items[0]); }}
@@ -128,22 +114,24 @@ export function Sidebar(props: Props) {
           </button>
           {expanded && (
             <div className="simple-hub-items">
-              {subItems.map((item) => {
-                const current = tab === item.tab;
-                const badge = item.tab === 'tradeOffers' ? pendingTradeOfferCount : item.tab === 'courtChat' ? courtChatNew : item.tab === 'inbox' ? inboxUnread : 0;
+              {subItems.map((item, index) => {
+                const current = isCurrent(item);
+                const badge = badgeFor(item);
                 return (
-                  <button
-                    key={item.label}
-                    className={`sidebar-item simple-sub-item ${current ? 'active' : ''}`}
-                    onClick={() => handleClick(item)}
-                    aria-label={item.label}
-                    aria-current={current ? 'page' : undefined}
-                    title={item.label}
-                  >
-                    {collapsed ? <PixelIcon name={NAV_ICONS[item.tab] ?? 'list'} size={16} /> : <span className="sidebar-item-label">{item.label}</span>}
-                    {fresh.has(item.tab) && !collapsed && <span className="sidebar-item-new">NEW</span>}
-                    {badge > 0 && <span className="sidebar-item-badge">{badge}</span>}
-                  </button>
+                  <Fragment key={item.label}>
+                    {sectionHeading(item, subItems[index - 1])}
+                    <button
+                      className={`sidebar-item simple-sub-item ${current ? 'active' : ''}`}
+                      onClick={() => handleClick(item)}
+                      aria-label={item.label}
+                      aria-current={current ? 'page' : undefined}
+                      title={item.label}
+                    >
+                      {collapsed ? <PixelIcon name={NAV_ICONS[item.tab] ?? 'list'} size={16} /> : <span className="sidebar-item-label">{item.label}</span>}
+                      {fresh.has(item.tab) && !collapsed && <span className="sidebar-item-new">NEW</span>}
+                      {badge > 0 && <span className="sidebar-item-badge">{badge}</span>}
+                    </button>
+                  </Fragment>
                 );
               })}
             </div>
@@ -155,7 +143,7 @@ export function Sidebar(props: Props) {
     return frame('sidebar-simple', (
       <>
         <div className="sidebar-group simple-hubs">
-          {(['home', 'myTeam', 'frontOffice', 'league', 'history'] as const).map(renderHub)}
+          {FRANCHISE_HUBS.map(renderHub)}
         </div>
         {!collapsed && locked.length > 0 && (
           <section className="simple-unlocks" aria-labelledby="simple-unlocks-title" data-tour="unlocks">
@@ -171,7 +159,6 @@ export function Sidebar(props: Props) {
             {props.onUnlockAll && <button type="button" className="simple-unlock-all" onClick={props.onUnlockAll}>I know the game: unlock everything</button>}
           </section>
         )}
-        <div className="sidebar-group simple-hubs simple-hubs-bottom">{renderHub('settings')}</div>
         {!collapsed && onNavModeChange && <button type="button" className="simple-show-all" onClick={() => onNavModeChange('full')}>Show all tools</button>}
       </>
     ));
@@ -179,35 +166,32 @@ export function Sidebar(props: Props) {
 
   return frame('sidebar-full', (
     <>
-      {GROUPS.map((group) => {
-        const visibleItems = group.items.filter((item) => {
-          if (item.requiresControlledTeam && !hasControlledTeam) return false;
-          if (item.onlyDuringPhase && item.onlyDuringPhase !== seasonPhase) return false;
-          if (item.requiresHistorical && !historical) return false;
-          if (props.hiddenTabs?.includes(item.tab)) return false;
-          return true;
-        });
+      {FRANCHISE_HUBS.map((group) => {
+        const visibleItems = visibleNavItems(group, props);
         if (visibleItems.length === 0) return null;
         return (
-          <div className="sidebar-group" key={group.title} data-tour={DATA_TOUR_FULL[group.title]}>
-            {!collapsed && <div className="sidebar-group-title">{group.title}</div>}
-            {visibleItems.map((item) => {
-              const badge = item.tab === 'tradeOffers' ? pendingTradeOfferCount : item.tab === 'courtChat' ? courtChatNew : item.tab === 'inbox' ? inboxUnread : 0;
+          <div className="sidebar-group" key={group.id} data-tour={`hub-${group.id}`}>
+            {!collapsed && <div className="sidebar-group-title">{group.label}</div>}
+            {visibleItems.map((item, index) => {
+              const badge = badgeFor(item);
+              const disabled = !sandboxMode && SANDBOX_TABS.has(item.tab);
+              const current = isCurrent(item);
               return (
-                <button
-                  key={`${group.title}-${item.label}`}
-                  className={`sidebar-item ${tab === item.tab ? 'active' : ''}`}
-                  disabled={!sandboxMode && SANDBOX_TABS.has(item.tab)}
-                  onClick={() => handleClick(item)}
-                  title={!sandboxMode && SANDBOX_TABS.has(item.tab) ? `${item.label} — enable Sandbox Mode` : item.label}
-                  aria-label={item.label}
-                  aria-current={tab === item.tab ? 'page' : undefined}
-                  data-tour={item.tab === 'dashboard' ? 'hub-home' : undefined}
-                >
-                  <PixelIcon name={!sandboxMode && SANDBOX_TABS.has(item.tab) ? 'lock' : NAV_ICONS[item.tab] ?? 'list'} size={18} />
-                  {!collapsed && <span className="sidebar-item-label">{item.label}</span>}
-                  {badge > 0 && <span className="sidebar-item-badge">{badge}</span>}
-                </button>
+                <Fragment key={item.label}>
+                  {sectionHeading(item, visibleItems[index - 1])}
+                  <button
+                    className={`sidebar-item ${current ? 'active' : ''}`}
+                    disabled={disabled}
+                    onClick={() => handleClick(item)}
+                    title={disabled ? `${item.label} — enable Sandbox Mode` : item.label}
+                    aria-label={item.label}
+                    aria-current={current ? 'page' : undefined}
+                  >
+                    <PixelIcon name={disabled ? 'lock' : NAV_ICONS[item.tab] ?? 'list'} size={18} />
+                    {!collapsed && <span className="sidebar-item-label">{item.label}</span>}
+                    {badge > 0 && <span className="sidebar-item-badge">{badge}</span>}
+                  </button>
+                </Fragment>
               );
             })}
           </div>

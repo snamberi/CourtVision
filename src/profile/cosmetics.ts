@@ -47,13 +47,13 @@ const ownerHow = (r: Rule) => ('owner' in r ? `Owner legacy ${r.owner}` : '');
 const albumHow = (r: Rule) => ('album' in r ? r.album === 'sets' ? `Complete ${r.n} team card set${r.n === 1 ? '' : 's'}` : `Collect ${r.n} legendary cards` : '');
 export interface Cosmetic<T extends string = string> { id: T; name: string; rule: Rule; how: string }
 
-/** Every 5 levels, one or two rewards (levels 5 to 250); every 25 levels also an app look (src/theme/themes.ts). */
+/** Regular profile rewards, with app looks at selected milestones. */
 export const LEVEL_ROAD: [number, RewardKind, string][] = [
   [5, 'icon', 'sneaker'], [5, 'color', 'orange'],
   [10, 'title', 'Scout'], [10, 'floor', 'planks'],
   [15, 'icon', 'whistle'], [15, 'color', 'red'],
   [20, 'title', 'Assistant GM'], [20, 'frame', 'gold'],
-  [25, 'icon', 'jersey-red'], [25, 'color', 'sky'], [25, 'look', 'frontoffice'],
+  [25, 'icon', 'jersey-red'], [25, 'color', 'sky'],
   [30, 'floor', 'parquet'], [30, 'icon', 'ball-classic'],
   [35, 'title', 'Floor General'], [35, 'color', 'pink'],
   [40, 'icon', 'clipboard'], [40, 'frame', 'hardwood'],
@@ -68,12 +68,12 @@ export const LEVEL_ROAD: [number, RewardKind, string][] = [
   [85, 'color', 'silver'], [85, 'icon', 'sneaker-blue'],
   [90, 'floor', 'midnight'], [90, 'icon', 'jersey-purple'],
   [95, 'title', 'Trade Machine'], [95, 'color', 'bronze'],
-  [100, 'icon', 'trophy'], [100, 'frame', 'banner'], [100, 'title', 'Dynasty Builder'], [100, 'look', 'playbook'],
+  [100, 'icon', 'trophy'], [100, 'frame', 'banner'], [100, 'title', 'Dynasty Builder'],
   [105, 'color', 'sand'], [105, 'icon', 'headband'],
   [110, 'icon', 'jersey-teal'], [110, 'title', 'Cap Wizard'],
   [115, 'color', 'coral'], [115, 'icon', 'ball-aba'],
   [120, 'icon', 'rocket'], [120, 'floor', 'asphalt'],
-  [125, 'title', 'Basketball Mind'], [125, 'color', 'gold'], [125, 'look', 'handheld'],
+  [125, 'title', 'Basketball Mind'], [125, 'color', 'gold'],
   [130, 'icon', 'jersey-black'], [130, 'color', 'lavender'],
   [135, 'title', 'Tactician'], [135, 'icon', 'shield'],
   [140, 'icon', 'sneaker-gold'], [140, 'color', 'crimson'],
@@ -88,12 +88,12 @@ export const LEVEL_ROAD: [number, RewardKind, string][] = [
   [185, 'icon', 'ball-neon'],
   [190, 'icon', 'trophy-silver'], [190, 'title', 'Hoops Historian'],
   [195, 'title', 'Franchise Savior'],
-  [200, 'title', 'Legend'], [200, 'icon', 'crown-ruby'], [200, 'look', 'arcade'],
+  [200, 'title', 'Legend'], [200, 'icon', 'crown-ruby'],
   [205, 'title', 'Kingmaker'],
   [210, 'color', 'obsidian'],
   [215, 'title', 'Visionary'],
   [220, 'title', 'Dynasty Architect'],
-  [225, 'title', 'Living Legend'], [225, 'look', 'comicpop'],
+  [225, 'title', 'Living Legend'],
   [230, 'title', 'Hall of Famer'],
   [235, 'title', 'Icon'],
   [240, 'title', 'Immortal'],
@@ -120,8 +120,7 @@ for (const [l, cat, id] of AVATAR_LEVEL_ROAD) LEVEL_ROAD.push([l, 'avatar', `${c
 LEVEL_ROAD.sort((a, b) => a[0] - b[0]);
 /** The app looks on the road, by id (their colours live in src/theme/themes.ts; a test keeps the names in step). */
 export const ROAD_LOOK_NAMES: Record<string, string> = {
-  frontoffice: 'Front Office', hardwood: 'Hardwood', blacktop: 'Blacktop', playbook: 'Playbook', handheld: 'Handheld',
-  broadcast: '90s Broadcast', neongrid: 'Neon Grid', arcade: '16-bit Arcade', comicpop: 'Comic Pop', championship: 'Championship',
+  hardwood: 'Hardwood', blacktop: 'Blacktop', broadcast: '90s Broadcast', neongrid: 'Neon Grid', championship: 'Championship',
 };
 /** The level a road reward opens at (undefined when it isn't on the road). */
 export const roadLevel = (kind: RewardKind, id: string) => LEVEL_ROAD.find(([, k, i]) => k === kind && i === id)?.[0];

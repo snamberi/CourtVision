@@ -8,7 +8,7 @@ import { RELEASES, unseenReleases } from '../content/whatsNew';
 
 const items: JumpItem[] = [
   { label: 'Free Agents', tab: 'freeAgency', group: 'Front Office' },
-  { label: 'Roster', tab: 'roster', group: 'Team' },
+  { label: 'Roster', tab: 'roster', group: 'Team', aliases: ['Player ratings'] },
   { label: 'Trade', tab: 'trade', group: 'Front Office' },
   { label: 'Trading Block', tab: 'tradeBlock', group: 'Front Office' },
   { label: 'Standings', tab: 'standings', group: 'League' },
@@ -21,6 +21,7 @@ describe('quick jump', () => {
     expect(matchJump(items, 'front').map(i => i.tab)).toEqual(['freeAgency', 'trade', 'tradeBlock']);
     expect(matchJump(items, '')).toHaveLength(items.length);
     expect(matchJump(items, 'zzz')).toEqual([]);
+    expect(matchJump(items, 'player rat').map(i => i.tab)).toEqual(['roster']);
   });
   it('ignores key presses meant for text boxes', () => {
     expect(typingIn(document.createElement('input'))).toBe(true);

@@ -1,19 +1,19 @@
 :is(.cv-arena, .arena-nav) {
   --menu-width: 1100px;
   --menu-gutter: clamp(16px, 4vw, 40px);
-  --menu-page: #10141b;
-  --menu-header: #131922;
-  --menu-surface: #191f29;
-  --menu-raised: #222a35;
-  --menu-line: #303945;
-  --menu-text: #f1f3f6;
-  --menu-muted: #b2bdcd;
-  --menu-accent: #ffc482;
-  --menu-on-accent: #26170b;
+  --menu-page: var(--c-any-10141b, #10141b);
+  --menu-header: var(--c-any-131922, #131922);
+  --menu-surface: var(--c-bg-191f29, #191f29);
+  --menu-raised: var(--c-any-222a35, #222a35);
+  --menu-line: var(--c-border-303945, #303945);
+  --menu-text: var(--c-fg-f1f3f6, #f1f3f6);
+  --menu-muted: var(--c-fg-b2bdcd, #b2bdcd);
+  --menu-accent: var(--c-any-ffc482, #ffc482);
+  --menu-on-accent: var(--c-any-26170b, #26170b);
   --menu-font: 'Inter', system-ui, sans-serif;
 }
 
-:root.menu-gold :is(.cv-arena, .arena-nav) { --menu-accent: #ffd45c; }
+:root.menu-gold :is(.cv-arena, .arena-nav) { --menu-accent: var(--c-any-ffd45c, #ffd45c); }
 :root:is([data-cv-theme], [data-cv-mode="light"]) :is(.cv-arena, .arena-nav) {
   --menu-page: var(--look-page);
   --menu-header: var(--look-panel);
@@ -154,7 +154,7 @@
   background: linear-gradient(118deg, var(--menu-surface) 33%, color-mix(in srgb, var(--menu-surface), var(--menu-accent) 12%));
 }
 :root .cv-arena .arena-primary-mode:hover { border-color: var(--menu-accent); }
-.arena-mode-art { position: absolute; inset: 0 0 0 auto; width: 46%; height: 100%; object-fit: cover; object-position: center; opacity: .87; mask-image: linear-gradient(90deg, transparent, #000 45%); image-rendering: pixelated; }
+.arena-mode-art { position: absolute; inset: 0 0 0 auto; width: 46%; height: 100%; object-fit: cover; object-position: center; opacity: .87; mask-image: linear-gradient(90deg, transparent, var(--c-any-000000, #000) 45%); image-rendering: pixelated; }
 .arena-primary-copy { z-index: 1; display: grid; justify-items: start; gap: 8px; max-width: 64%; }
 .arena-primary-copy > strong { font-size: clamp(22px, 3vw, 29px); line-height: 1.12; letter-spacing: -.045em; }
 .arena-primary-description { color: var(--menu-muted); font-size: 14px; }
@@ -217,7 +217,7 @@
 .arena-week-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 12px; align-items: start; }
 .arena-panel { min-width: 0; padding: clamp(14px, 2vw, 20px); border: 1px solid var(--menu-line); background: var(--menu-surface); border-radius: 12px; }
 .arena-feature { position: relative; display: flex; align-items: center; min-height: 146px; overflow: hidden; grid-column: 1 / -1; }
-.arena-feature > img { position: absolute; inset: 0 0 0 auto; width: 40%; height: 100%; object-fit: cover; opacity: .7; mask-image: linear-gradient(90deg, transparent, #000 50%); image-rendering: pixelated; }
+.arena-feature > img { position: absolute; inset: 0 0 0 auto; width: 40%; height: 100%; object-fit: cover; opacity: .7; mask-image: linear-gradient(90deg, transparent, var(--c-any-000000, #000) 50%); image-rendering: pixelated; }
 .arena-feature > div { z-index: 1; max-width: 66%; }
 :root .cv-arena .arena-feature h2 { margin-block: 3px; font-size: clamp(20px, 3.5vw, 28px); }
 .arena-panel p { margin: 8px 0 12px; color: var(--menu-muted); font-size: 13px; }
@@ -271,9 +271,9 @@
 :root .cv-arena .arena-phone-dialog .share-box { width: min(340px, calc(100vw - 24px)); }
 :root .cv-arena .arena-phone-dialog .menu-phone { position: static; width: min(242px, 100%); margin: auto; }
 
-.cv-art-preview { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 6px 10px; background: #f0eadc; color: #222537; font: 600 13px/1.3 'Inter', sans-serif; }
-:root .cv-art-preview button { min-height: 30px; padding: 4px 9px; border: 1px solid #b9b5aa; border-radius: 6px; background: transparent; color: inherit; box-shadow: none; font: inherit; }
-:root .cv-art-preview button[aria-pressed='true'] { background: #252830; color: #fff; }
+.cv-art-preview { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 6px 10px; background: var(--c-bg-f0eadc, #f0eadc); color: var(--c-fg-222537, #222537); font: 600 13px/1.3 var(--ff-body, 'Inter', sans-serif); }
+:root .cv-art-preview button { min-height: 30px; padding: 4px 9px; border: 1px solid var(--c-border-b9b5aa, #b9b5aa); border-radius: 6px; background: transparent; color: inherit; box-shadow: none; font: inherit; }
+:root .cv-art-preview button[aria-pressed='true'] { background: var(--c-bg-252830, #252830); color: var(--c-fg-ffffff, #fff); }
 
 @media (max-width: 680px) {
   .arena-header { min-height: 59px; }

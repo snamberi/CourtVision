@@ -1,133 +1,131 @@
 import type { SeasonPhase } from '../simulation/league';
 
 export type LeagueSettingsSub = 'awards' | 'rules';
+export type HubId = 'home' | 'myTeam' | 'frontOffice' | 'league' | 'more';
 
 export interface NavItem {
   label: string;
   tab: string;
+  aliases?: readonly string[];
   leagueSettingsSub?: LeagueSettingsSub;
-  /** Shown as a small count badge next to the label when > 0 (e.g. pending trade offers). */
-  badgeCount?: number;
-  /** Only shown when the user controls a team (e.g. "Your Team"). */
   requiresControlledTeam?: boolean;
-  /** Only shown during a specific season phase (e.g. Resign/Waive only during that window). */
   onlyDuringPhase?: SeasonPhase;
-  /** Only shown in leagues started from the built-in NBA history. */
   requiresHistorical?: boolean;
+  section?: 'History' | 'Settings' | 'Sandbox';
 }
 
 export interface NavGroup {
-  title: string;
+  id: HubId;
+  label: string;
+  icon: string;
   items: NavItem[];
 }
 
-export const GROUPS: NavGroup[] = [
-  {
-    title: 'League',
-    items: [
-      { label: 'Dashboard', tab: 'dashboard' },
-      { label: 'Inbox', tab: 'inbox' },
-      { label: 'Standings', tab: 'standings' },
-      { label: 'Playoffs', tab: 'playoffs' },
-      { label: 'In-Season Cup', tab: 'cup' },
-      { label: 'All-Star', tab: 'allStarWeekend' },
-      { label: 'World Games', tab: 'worldGames' },
-      { label: 'Schedule', tab: 'schedule' },
-      { label: 'Daily Schedule', tab: 'dailySchedule' },
-      { label: 'Road Trips', tab: 'travel', requiresControlledTeam: true },
-      { label: 'Finances', tab: 'finances' },
-      { label: 'History', tab: 'history' },
-      { label: 'Almanac', tab: 'almanac' },
-      { label: 'History Book', tab: 'historyBook' },
-      { label: 'NBA History', tab: 'nbaArchive', requiresHistorical: true },
-      { label: 'Real vs Yours', tab: 'realVsYours', requiresHistorical: true },
-      { label: 'Dynasty Rankings', tab: 'dynastyRankings' },
-      { label: 'Power Rankings', tab: 'powerRankings' },
-      { label: 'Season Preview', tab: 'seasonPreview' },
-      { label: 'Transactions', tab: 'transactions' },
-      { label: 'News Feed', tab: 'news' },
-      { label: 'Storylines', tab: 'storylines' },
-      { label: 'CourtChat', tab: 'courtChat' },
-      { label: 'Press Room', tab: 'press', requiresControlledTeam: true },
-      { label: 'Card Album', tab: 'cards' },
-    ],
-  },
-  {
-    title: 'Team',
-    items: [
-      { label: 'Your Team', tab: 'yourTeam', requiresControlledTeam: true },
-      { label: 'Roster', tab: 'roster' },
-      { label: 'Coaching', tab: 'coaching' },
-      { label: 'Staff Market', tab: 'staff' },
-      { label: 'Development', tab: 'development' },
-      { label: 'Lineup Lab', tab: 'lineupLab' },
-      { label: 'Summer Camp', tab: 'summerCamp', requiresControlledTeam: true },
-      { label: 'Schedule', tab: 'schedule' },
-      { label: 'Finances', tab: 'finances' },
-      { label: 'Team History', tab: 'teamHistory' },
-      { label: 'Franchise Timeline', tab: 'timeline' },
-    ],
-  },
-  {
-    title: 'Front Office',
-    items: [
-      { label: "Owner's Box", tab: 'ownerBox' },
-      { label: 'GM Office', tab: 'gmOffice' },
-      { label: 'GM Rivals', tab: 'gmRivals' },
-      { label: 'Summer League', tab: 'summerLeague' },
-      { label: 'Free Agents', tab: 'freeAgency' },
-      { label: 'Extensions', tab: 'extensions', requiresControlledTeam: true },
-      { label: 'Trade', tab: 'trade' },
-      { label: 'Three-Team Trade', tab: 'threeTeam', requiresControlledTeam: true },
-      { label: 'Trading Block', tab: 'tradeBlock' },
-      { label: 'Trade Offers', tab: 'tradeOffers' },
-      { label: 'Deadline Day', tab: 'deadline', requiresControlledTeam: true },
-      { label: 'Draft', tab: 'draft' },
-      { label: 'Compare Players', tab: 'compare' },
-      { label: 'Watch List', tab: 'watchList' },
-      { label: 'Hall of Fame', tab: 'hallOfFame' },
-      { label: 'Dream Matchup', tab: 'legends' },
-    ],
-  },
-  {
-    title: 'Stats',
-    items: [
-      { label: 'League Leaders', tab: 'analytics' },
-      { label: 'Player Stats', tab: 'playerStats' },
-      { label: 'Player Ratings', tab: 'database' },
-      { label: 'Player Search', tab: 'database' },
-      { label: 'Team Stats', tab: 'teamStats' },
-      { label: 'League Stats', tab: 'analytics' },
-      { label: 'Injuries', tab: 'injuries' },
-      { label: 'Medical Room', tab: 'medical', requiresControlledTeam: true },
-      { label: 'Award Races', tab: 'awards' },
-      { label: 'Year in Review', tab: 'yearInReview', requiresControlledTeam: true },
-      { label: 'Records', tab: 'records' },
-    ],
-  },
-  {
-    title: 'Sandbox',
-    items: [
-      { label: 'Sandbox Mode', tab: 'sandbox' },
-      { label: 'God Mode', tab: 'bulk' },
-      { label: 'Import/Export', tab: 'imports' },
-      { label: 'Auto Play', tab: 'autoPlay' },
-      { label: 'Fast Edit', tab: 'fastEdit' },
-      { label: 'Bulk Editor', tab: 'bulk' },
-      { label: 'Code Mode', tab: 'code' },
-      { label: 'Simulation Lab', tab: 'lab' },
-    ],
-  },
-  {
-    title: 'Settings',
-    items: [
-      { label: 'Global Settings', tab: 'settings' },
-      { label: 'Rewind', tab: 'rewind' },
-      { label: 'League Settings', tab: 'leagueSettings', leagueSettingsSub: 'rules' },
-      { label: 'Award Settings', tab: 'leagueSettings', leagueSettingsSub: 'awards' },
-    ],
-  },
+export const FRANCHISE_HUBS: NavGroup[] = [
+  { id: 'home', label: 'Home', icon: 'court', items: [
+    { label: 'Home', tab: 'dashboard', aliases: ['Dashboard', 'Franchise HQ'] },
+    { label: 'Inbox', tab: 'inbox' },
+    { label: 'Schedule', tab: 'schedule' },
+    { label: 'Daily schedule', tab: 'dailySchedule' },
+    { label: 'Preseason', tab: 'preseason', onlyDuringPhase: 'preseason' },
+    { label: 'Road trips', tab: 'travel', requiresControlledTeam: true },
+    { label: 'News', tab: 'news', aliases: ['News Feed'] },
+    { label: 'Storylines', tab: 'storylines' },
+    { label: 'CourtChat', tab: 'courtChat' },
+    { label: 'Press room', tab: 'press', requiresControlledTeam: true },
+    { label: 'Card album', tab: 'cards' },
+  ] },
+  { id: 'myTeam', label: 'Team', icon: 'team', items: [
+    { label: 'Rotation', tab: 'yourTeam', aliases: ['Your Team', 'My Team'], requiresControlledTeam: true },
+    { label: 'Roster', tab: 'roster' },
+    { label: 'Coaching', tab: 'coaching' },
+    { label: 'Development', tab: 'development' },
+    { label: 'Lineup Lab', tab: 'lineupLab' },
+    { label: 'Summer camp', tab: 'summerCamp', requiresControlledTeam: true },
+    { label: 'Injuries', tab: 'injuries' },
+    { label: 'Medical room', tab: 'medical', requiresControlledTeam: true },
+    { label: 'Staff', tab: 'staff', aliases: ['Staff Market'] },
+    { label: 'Finances', tab: 'finances' },
+    { label: 'Team history', tab: 'teamHistory' },
+    { label: 'Franchise timeline', tab: 'timeline' },
+  ] },
+  { id: 'frontOffice', label: 'Front Office', icon: 'trade', items: [
+    { label: 'Trade', tab: 'trade' },
+    { label: 'Trade offers', tab: 'tradeOffers' },
+    { label: 'Trading block', tab: 'tradeBlock' },
+    { label: 'Three-team trade', tab: 'threeTeam', requiresControlledTeam: true },
+    { label: 'Deadline Day', tab: 'deadline', requiresControlledTeam: true },
+    { label: 'Free agents', tab: 'freeAgency' },
+    { label: 'Extensions', tab: 'extensions', requiresControlledTeam: true },
+    { label: 'Re-sign / waive', tab: 'resignWaive', onlyDuringPhase: 'resign_waive' },
+    { label: 'Draft', tab: 'draft' },
+    { label: 'Summer League', tab: 'summerLeague' },
+    { label: 'Watch list', tab: 'watchList' },
+    { label: 'Compare players', tab: 'compare' },
+    { label: 'Owner’s Box', tab: 'ownerBox', aliases: ["Owner's Box"] },
+    { label: 'GM Office', tab: 'gmOffice' },
+    { label: 'GM rivals', tab: 'gmRivals' },
+  ] },
+  { id: 'league', label: 'League', icon: 'chart', items: [
+    { label: 'Standings', tab: 'standings' },
+    { label: 'Playoffs', tab: 'playoffs' },
+    { label: 'Cup', tab: 'cup', aliases: ['In-Season Cup'] },
+    { label: 'All-Star', tab: 'allStarWeekend' },
+    { label: 'World Games', tab: 'worldGames' },
+    { label: 'Power rankings', tab: 'powerRankings' },
+    { label: 'Season preview', tab: 'seasonPreview' },
+    { label: 'League leaders', tab: 'analytics', aliases: ['League Stats'] },
+    { label: 'Player stats', tab: 'playerStats' },
+    { label: 'Player search', tab: 'database', aliases: ['Player Ratings'] },
+    { label: 'Team stats', tab: 'teamStats' },
+    { label: 'Award races', tab: 'awards' },
+    { label: 'Year in review', tab: 'yearInReview', requiresControlledTeam: true },
+    { label: 'Transactions', tab: 'transactions' },
+  ] },
+  { id: 'more', label: 'More', icon: 'menu', items: [
+    { label: 'Settings & saves', tab: 'settings', aliases: ['Global Settings', 'Settings & tools'], section: 'Settings' },
+    { label: 'League rules', tab: 'leagueSettings', aliases: ['League Settings'], leagueSettingsSub: 'rules', section: 'Settings' },
+    { label: 'Award formulas', tab: 'leagueSettings', aliases: ['Award Settings'], leagueSettingsSub: 'awards', section: 'Settings' },
+    { label: 'Rewind', tab: 'rewind', section: 'Settings' },
+    { label: 'Auto Play', tab: 'autoPlay', section: 'Settings' },
+    { label: 'League history', tab: 'history', section: 'History' },
+    { label: 'Almanac', tab: 'almanac', section: 'History' },
+    { label: 'History Book', tab: 'historyBook', section: 'History' },
+    { label: 'Records', tab: 'records', section: 'History' },
+    { label: 'Hall of Fame', tab: 'hallOfFame', section: 'History' },
+    { label: 'NBA History', tab: 'nbaArchive', requiresHistorical: true, section: 'History' },
+    { label: 'Real vs Yours', tab: 'realVsYours', requiresHistorical: true, section: 'History' },
+    { label: 'Dynasty Rankings', tab: 'dynastyRankings', section: 'History' },
+    { label: 'Dream matchup', tab: 'legends', section: 'History' },
+    { label: 'Sandbox Mode', tab: 'sandbox', section: 'Sandbox' },
+    { label: 'God Mode', tab: 'bulk', aliases: ['Bulk Editor'], section: 'Sandbox' },
+    { label: 'Fast Edit', tab: 'fastEdit', section: 'Sandbox' },
+    { label: 'Code Mode', tab: 'code', section: 'Sandbox' },
+    { label: 'Simulation Lab', tab: 'lab', section: 'Sandbox' },
+    { label: 'Import/Export', tab: 'imports', section: 'Sandbox' },
+  ] },
 ];
+
+export interface NavContext {
+  hasControlledTeam: boolean;
+  historical?: boolean;
+  seasonPhase?: SeasonPhase;
+  hiddenTabs?: readonly string[];
+}
+
+export function visibleNavItems(group: NavGroup, context: NavContext) {
+  return group.items.filter(item => (
+    (!item.requiresControlledTeam || context.hasControlledTeam)
+    && (!item.requiresHistorical || context.historical)
+    && (!item.onlyDuringPhase || item.onlyDuringPhase === context.seasonPhase)
+    && !context.hiddenTabs?.includes(item.tab)
+  ));
+}
+
+export function hubForTab(tab: string): HubId | null {
+  return FRANCHISE_HUBS.find(group => group.items.some(item => item.tab === tab))?.id ?? null;
+}
+
 
 export const NAV_ICONS: Record<string, string> = {
   travel: 'calendar', cards: 'star', gmRivals: 'trade', timeline: 'trophy', ownerBox: 'star',

@@ -21,11 +21,13 @@ import { eventPieceHidden } from '../retention/holiday';
  * The picked theme is kept in this browser (cv-theme) and applied before the first render.
  */
 
-export type ThemeId = 'original' | 'cartridge' | 'scoreboard' | 'prodark' | 'terminal'
+export const STARTER_THEME_IDS = ['original', 'cartridge', 'prodark'] as const;
+
+export type ThemeId = typeof STARTER_THEME_IDS[number]
   // Unlocked on the Level Road (LEVEL_ROAD in profile/cosmetics.ts, reward kind 'look').
-  | 'frontoffice' | 'hardwood' | 'blacktop' | 'playbook' | 'handheld' | 'broadcast' | 'neongrid' | 'arcade' | 'comicpop' | 'championship'
+  | 'hardwood' | 'blacktop' | 'broadcast' | 'neongrid' | 'championship'
   // Unlocked on the Trophy Road (profile/trophyRoad.ts).
-  | 'aurora' | 'royalcourt' | 'galaxy' | 'hallowed' | 'eclipse' | 'immortal'
+  | 'aurora' | 'immortal'
   // The game owner's (hidden from everyone else).
   | 'sovereign'
   // Season Pass looks (retention/season.ts).
@@ -82,19 +84,6 @@ export const THEMES: ThemeSpec[] = [
     preview: { bg: '#c8c8c8', panel: '#ffffff', line: '#111111', text: '#111111', dim: '#555555', accent: '#e40521', onAccent: '#ffffff', hi: '#c4001a', display: "'Pixelify Sans', sans-serif", body: "'Inter', sans-serif" },
   },
   {
-    id: 'scoreboard', name: 'Scoreboard', blurb: 'A black LED board: amber dots, red for what matters.',
-    ramps: {
-      bg: [[0, '#030303'], [0.06, '#070605'], [0.15, '#0f0d09'], [0.2, '#15120c'], [0.27, '#1c1810'], [0.4, '#2a2213'], [0.6, '#6b5316'], [0.85, '#ffb000'], [1, '#ffc433']],
-      fg: [[0, '#0a0700'], [0.25, '#0a0700'], [0.4, '#7a5a12'], [0.7, '#b08120'], [0.8, '#c99320'], [0.9, '#ffae0a'], [1, '#ffc94d']],
-      border: [[0, '#000000'], [0.15, '#000000'], [0.25, '#2b2213'], [0.35, '#3d3016'], [0.5, '#5c4715'], [0.65, '#8a6a18'], [1, '#ffb000']],
-    },
-    shadow: '#000000',
-    accent: { red: '#ff4d4d', orange: '#ff3b30', gold: '#ffd23a', green: '#5dff5d', blue: '#3ac8ff', purple: '#d67bff' },
-    fonts: { display: "'DotGothic16', 'Oswald', sans-serif", pixel: "'Press Start 2P', monospace", vt: "'VT323', monospace" },
-    loadFonts: () => Promise.all([import('@fontsource/dotgothic16/latin-400.css'), import('@fontsource/dotgothic16/latin-ext-400.css')]),
-    preview: { bg: '#050505', panel: '#0f0d09', line: '#3d3016', text: '#ffae0a', dim: '#b08120', accent: '#ff3b30', onAccent: '#0a0700', hi: '#ff3b30', display: "'DotGothic16', monospace", body: "'Inter', sans-serif" },
-  },
-  {
     id: 'prodark', name: 'Pro Dark', blurb: 'Quiet charcoal, thin lines, orange only where it counts.',
     ramps: {
       bg: [[0, '#0b0d10'], [0.06, '#0d0f12'], [0.15, '#14171c'], [0.2, '#191c22'], [0.27, '#20242b'], [0.4, '#2b3039'], [0.7, '#9aa1ab'], [1, '#e6e8eb']],
@@ -107,19 +96,6 @@ export const THEMES: ThemeSpec[] = [
     fonts: { display: "'IBM Plex Sans', 'Inter', sans-serif", pixel: "'Press Start 2P', monospace", body: "'IBM Plex Sans', 'Inter', sans-serif", vt: "'IBM Plex Sans', 'Inter', sans-serif" },
     loadFonts: () => Promise.all([import('@fontsource/ibm-plex-sans/latin-400.css'), import('@fontsource/ibm-plex-sans/latin-600.css'), import('@fontsource/ibm-plex-sans/latin-ext-400.css'), import('@fontsource/ibm-plex-sans/latin-ext-600.css')]),
     preview: { bg: '#0d0f12', panel: '#14171c', line: '#262a32', text: '#e6e8eb', dim: '#8b919c', accent: '#f47b20', onAccent: '#140800', hi: '#f0c060', display: "'IBM Plex Sans', sans-serif", body: "'IBM Plex Sans', sans-serif" },
-  },
-  {
-    id: 'terminal', name: 'Stat Terminal', blurb: 'Green screen with scanlines. Monospace, for stat nerds.',
-    ramps: {
-      bg: [[0, '#010703'], [0.06, '#020b05'], [0.15, '#04140a'], [0.2, '#061a0d'], [0.27, '#092412'], [0.4, '#0d3a1c'], [0.7, '#1f9c45'], [1, '#3cff6e']],
-      fg: [[0, '#020b05'], [0.25, '#031008'], [0.4, '#157a35'], [0.7, '#27b554'], [0.8, '#30cc5e'], [0.9, '#3cff6e'], [1, '#b8ffc9']],
-      border: [[0, '#000000'], [0.15, '#021006'], [0.29, '#0f4f24'], [0.43, '#17803a'], [0.56, '#1f9c45'], [1, '#3cff6e']],
-    },
-    shadow: '#000000',
-    accent: { red: '#ff5f56', orange: '#3cff6e', gold: '#e8ff6a', green: '#9dffb4', blue: '#6fe9ff', purple: '#d49bff' },
-    accentText: { red: '#ff6b62', orange: '#b6ff5c', gold: '#e8ff6a', green: '#9dffb4', blue: '#6fe9ff', purple: '#d49bff' },
-    fonts: { display: "'VT323', monospace", pixel: "'Press Start 2P', monospace", body: "'IBM Plex Mono', monospace", vt: "'VT323', monospace" },
-    preview: { bg: '#020b05', panel: '#04140a', line: '#17803a', text: '#3cff6e', dim: '#27b554', accent: '#3cff6e', onAccent: '#020b05', hi: '#b6ff5c', display: "'VT323', monospace", body: "'IBM Plex Mono', monospace" },
   },
 ];
 
@@ -144,17 +120,6 @@ const fontsOf = (...loads: (() => Promise<unknown>)[]) => () => Promise.all(load
 
 THEMES.push(
   {
-    id: 'frontoffice', name: 'Front Office', blurb: 'Bright spreadsheet light mode with navy-blue actions.', light: true,
-    ramps: lightRamps({ floor: '#e9edf2', panel: '#ffffff', panel2: '#f5f7fa', panel3: '#e6ebf1', mid: '#9aa6b5', text: '#16202c', dim: '#4a5666', line: '#dde2e8', lineMid: '#aab4c1', lineStrong: '#44505f' }),
-    shadow: '#16202c26',
-    accent: { red: '#c62828', orange: '#1d5fd1', gold: '#c98a00', green: '#15803d', blue: '#0e7490', purple: '#6d28d9' },
-    accentText: { red: '#b3261e', orange: '#1a4fb8', gold: '#855b00', green: '#11692f', blue: '#0b5e74', purple: '#5b21b6' },
-    accentAny: { red: '#b3261e', orange: '#1a4fb8', gold: '#855b00', green: '#11692f', blue: '#0b5e74', purple: '#5b21b6' },
-    fonts: { display: "'Barlow Semi Condensed', 'Oswald', sans-serif", pixel: "'Barlow Semi Condensed', sans-serif", vt: "'Barlow Semi Condensed', sans-serif" },
-    loadFonts: fontsOf(() => import('@fontsource/barlow-semi-condensed/latin-600.css'), () => import('@fontsource/barlow-semi-condensed/latin-700.css'), () => import('@fontsource/barlow-semi-condensed/latin-ext-600.css')),
-    preview: { bg: '#e9edf2', panel: '#ffffff', line: '#aab4c1', text: '#16202c', dim: '#4a5666', accent: '#1d5fd1', onAccent: '#ffffff', hi: '#11692f', display: "'Barlow Semi Condensed', sans-serif", body: "'Inter', sans-serif" },
-  },
-  {
     id: 'hardwood', name: 'Hardwood', blurb: 'Warm maple floorboards, painted lines and key-blue actions.', light: true,
     ramps: lightRamps({ floor: '#dcb485', panel: '#fbf3e6', panel2: '#f5e8d3', panel3: '#ecd9bb', mid: '#b08a5c', text: '#2b1a10', dim: '#5a3f2a', line: '#dcc6a4', lineMid: '#a88660', lineStrong: '#4a3120' }),
     shadow: '#5b3517',
@@ -173,26 +138,6 @@ THEMES.push(
     fonts: { display: "'Permanent Marker', 'Oswald', cursive", pixel: "'Permanent Marker', cursive", vt: "'Permanent Marker', cursive" },
     loadFonts: fontsOf(() => import('@fontsource/permanent-marker/latin-400.css')),
     preview: { bg: '#1c1e21', panel: '#26292d', line: '#9a9d98', text: '#f1f1ec', dim: '#bdbdb4', accent: '#ff6a00', onAccent: '#1a0b00', hi: '#ffd400', display: "'Permanent Marker', cursive", body: "'Inter', sans-serif" },
-  },
-  {
-    id: 'playbook', name: 'Playbook', blurb: 'The coach\'s chalkboard: green slate and yellow chalk.',
-    ramps: darkRamps({ floor: '#16291f', panel: '#1f3b2d', panel2: '#244434', panel3: '#2a4d3b', raised: '#335a46', line: '#3f6451', lineMid: '#6f8f7c', lineStrong: '#a7b9aa', dim: '#c3cfbd', text: '#f3f1e7', bright: '#ffffff', ink: '#16291f' }),
-    shadow: '#0a140e',
-    accent: { red: '#ff8a80', orange: '#f5d76e', gold: '#ffe9a0', green: '#b6f5c8', blue: '#9ad7ff', purple: '#e0b3ff' },
-    fonts: { display: "'Caveat Brush', 'Oswald', cursive", pixel: "'Caveat Brush', cursive", vt: "'Caveat Brush', cursive" },
-    loadFonts: fontsOf(() => import('@fontsource/caveat-brush/latin-400.css'), () => import('@fontsource/caveat-brush/latin-ext-400.css')),
-    preview: { bg: '#16291f', panel: '#1f3b2d', line: '#a7b9aa', text: '#f3f1e7', dim: '#c3cfbd', accent: '#f5d76e', onAccent: '#16291f', hi: '#f5d76e', display: "'Caveat Brush', cursive", body: "'Inter', sans-serif" },
-  },
-  {
-    id: 'handheld', name: 'Handheld', blurb: 'Four shades of green, like a 1989 pocket console.', light: true,
-    ramps: lightRamps({ floor: '#a4c21f', panel: '#c3d95a', panel2: '#b9d149', panel3: '#adc73a', mid: '#6f8a1a', text: '#0a260a', dim: '#1d421d', line: '#8fa82a', lineMid: '#4d6b1c', lineStrong: '#0f380f' }),
-    shadow: '#0f380f',
-    accent: { red: '#8b1a1a', orange: '#0f380f', gold: '#5a5a00', green: '#1d5c1d', blue: '#1b4d5c', purple: '#4a2d5c' },
-    accentText: { red: '#7a1414', orange: '#0f380f', gold: '#454500', green: '#174d17', blue: '#163f4b', purple: '#3d244c' },
-    accentAny: { red: '#7a1414', orange: '#0f380f', gold: '#454500', green: '#174d17', blue: '#163f4b', purple: '#3d244c' },
-    fonts: { display: "'Silkscreen', monospace", pixel: "'Silkscreen', monospace", body: "'IBM Plex Mono', monospace" },
-    loadFonts: fontsOf(() => import('@fontsource/silkscreen/latin-400.css'), () => import('@fontsource/silkscreen/latin-700.css')),
-    preview: { bg: '#a4c21f', panel: '#c3d95a', line: '#0f380f', text: '#0a260a', dim: '#1d421d', accent: '#0f380f', onAccent: '#c3d95a', hi: '#7a1414', display: "'Silkscreen', monospace", body: "'IBM Plex Mono', monospace" },
   },
   {
     id: 'broadcast', name: '90s Broadcast', blurb: 'Friday-night TV: glossy blue bars and gold lettering.',
@@ -214,26 +159,6 @@ THEMES.push(
     preview: { bg: '#0d0221', panel: '#170536', line: '#b06ee0', text: '#fdf2ff', dim: '#d8bff2', accent: '#00f0ff', onAccent: '#0d0221', hi: '#ff5c93', display: "'Orbitron', sans-serif", body: "'Inter', sans-serif" },
   },
   {
-    id: 'arcade', name: '16-bit Arcade', blurb: 'A 90s cabinet: purple dusk, bevelled panels, gold coins.',
-    ramps: darkRamps({ floor: '#12062b', panel: '#241052', panel2: '#2a135f', panel3: '#31176e', raised: '#3b1d82', line: '#4a2a8f', lineMid: '#6a45c0', lineStrong: '#a58ef0', dim: '#d2c1ff', text: '#fff4dc', bright: '#ffffff', ink: '#1a0b3a' }),
-    shadow: '#070214',
-    accent: { red: '#ff5c7a', orange: '#ffcf33', gold: '#ffe38a', green: '#7dff9b', blue: '#6fd3ff', purple: '#ff7ad9' },
-    fonts: { display: "'Bungee', 'Oswald', sans-serif", pixel: "'Bungee', sans-serif", body: "'Chakra Petch', 'Inter', sans-serif", vt: "'Chakra Petch', sans-serif" },
-    loadFonts: fontsOf(() => import('@fontsource/bungee/latin-400.css'), () => import('@fontsource/chakra-petch/latin-400.css'), () => import('@fontsource/chakra-petch/latin-600.css'), () => import('@fontsource/chakra-petch/latin-ext-400.css')),
-    preview: { bg: '#12062b', panel: '#241052', line: '#6a45c0', text: '#fff4dc', dim: '#d2c1ff', accent: '#ffcf33', onAccent: '#1a0b3a', hi: '#ff7ad9', display: "'Bungee', sans-serif", body: "'Chakra Petch', sans-serif" },
-  },
-  {
-    id: 'comicpop', name: 'Comic Pop', blurb: 'Yellow halftone, thick ink outlines, a loud red pop.', light: true,
-    ramps: lightRamps({ floor: '#ffe14d', panel: '#ffffff', panel2: '#fffaf0', panel3: '#fff1b0', mid: '#b8a24a', text: '#111111', dim: '#333333', line: '#bdbdbd', lineMid: '#444444', lineStrong: '#111111' }),
-    shadow: '#111111',
-    accent: { red: '#c8102e', orange: '#e0103a', gold: '#b58100', green: '#0a7f3f', blue: '#1e5fff', purple: '#7a2cff' },
-    accentText: { red: '#b00e28', orange: '#c40e33', gold: '#7d5900', green: '#086b35', blue: '#174fd6', purple: '#6522d8' },
-    accentAny: { red: '#b00e28', orange: '#c40e33', gold: '#7d5900', green: '#086b35', blue: '#174fd6', purple: '#6522d8' },
-    fonts: { display: "'Bangers', 'Oswald', cursive", pixel: "'Bangers', cursive", vt: "'Bangers', cursive" },
-    loadFonts: fontsOf(() => import('@fontsource/bangers/latin-400.css'), () => import('@fontsource/bangers/latin-ext-400.css')),
-    preview: { bg: '#ffe14d', panel: '#ffffff', line: '#111111', text: '#111111', dim: '#333333', accent: '#e0103a', onAccent: '#ffffff', hi: '#174fd6', display: "'Bangers', cursive", body: "'Inter', sans-serif" },
-  },
-  {
     id: 'championship', name: 'Championship', blurb: 'Black and gold, engraved like a trophy. The last reward.',
     ramps: darkRamps({ floor: '#0a0a0b', panel: '#141311', panel2: '#191815', panel3: '#211f1a', raised: '#2a2720', line: '#3a3222', lineMid: '#6e5a2a', lineStrong: '#b8964a', dim: '#c4b595', text: '#f5ecd5', bright: '#fff8e4', ink: '#1a1405' }),
     shadow: '#000000',
@@ -249,42 +174,6 @@ THEMES.push(
     shadow: '#010609',
     accent: { red: '#ff6b9a', orange: '#6fffb0', gold: '#e8ff8a', green: '#6fffb0', blue: '#6fd3ff', purple: '#c79bff' },
     preview: { bg: '#04121a', panel: '#0a1f2b', line: '#2f7a86', text: '#effffb', dim: '#bfe8e0', accent: '#6fffb0', onAccent: '#04121a', hi: '#c79bff', display: "'Oswald', sans-serif", body: "'Inter', sans-serif" },
-  },
-  {
-    id: 'royalcourt', name: 'Royal Court', blurb: 'Deep purple velvet and polished gold trim. For basketball royalty.',
-    ramps: darkRamps({ floor: '#12061f', panel: '#1f0c33', panel2: '#26103e', panel3: '#2e144a', raised: '#381a58', line: '#4a2468', lineMid: '#7d4aa6', lineStrong: '#d4af37', dim: '#e6d3f5', text: '#fff6e0', bright: '#ffffff', ink: '#12061f' }),
-    shadow: '#07020d',
-    accent: { red: '#ff5c7a', orange: '#d4af37', gold: '#f0d27a', green: '#7ccf8f', blue: '#8fb8e8', purple: '#c9a0e8' },
-    fonts: { display: "'Cinzel', 'Oswald', serif", pixel: "'Cinzel', serif", vt: "'Cinzel', serif" },
-    loadFonts: fontsOf(() => import('@fontsource/cinzel/latin-600.css'), () => import('@fontsource/cinzel/latin-700.css')),
-    preview: { bg: '#12061f', panel: '#1f0c33', line: '#7d4aa6', text: '#fff6e0', dim: '#e6d3f5', accent: '#d4af37', onAccent: '#12061f', hi: '#c9a0e8', display: "'Cinzel', serif", body: "'Inter', sans-serif" },
-  },
-  {
-    id: 'galaxy', name: 'Galaxy', blurb: 'Deep space: a drifting starfield, nebula pink and comet blue.',
-    ramps: darkRamps({ floor: '#05030f', panel: '#0e0a24', panel2: '#130e2e', panel3: '#19123a', raised: '#211848', line: '#2c2060', lineMid: '#5a44a8', lineStrong: '#9f8cff', dim: '#d2caff', text: '#f5f2ff', bright: '#ffffff', ink: '#05030f' }),
-    shadow: '#020108',
-    accent: { red: '#ff5c93', orange: '#ff7ad9', gold: '#ffe38a', green: '#7dff9b', blue: '#6fd3ff', purple: '#b983ff' },
-    fonts: { display: "'Orbitron', 'Oswald', sans-serif", pixel: "'Orbitron', sans-serif", vt: "'Orbitron', sans-serif" },
-    loadFonts: fontsOf(() => import('@fontsource/orbitron/latin-600.css'), () => import('@fontsource/orbitron/latin-700.css')),
-    preview: { bg: '#05030f', panel: '#0e0a24', line: '#5a44a8', text: '#f5f2ff', dim: '#d2caff', accent: '#ff7ad9', onAccent: '#05030f', hi: '#6fd3ff', display: "'Orbitron', sans-serif", body: "'Inter', sans-serif" },
-  },
-  {
-    id: 'hallowed', name: 'Hallowed Hall', blurb: 'White marble and gold leaf, like the Hall of Fame itself.', light: true,
-    ramps: lightRamps({ floor: '#ece6d8', panel: '#fbf8f1', panel2: '#f5f0e4', panel3: '#ede5d2', mid: '#b9a77a', text: '#1d1706', dim: '#4a3f24', line: '#d8ccb0', lineMid: '#a8925a', lineStrong: '#7a5c14' }),
-    shadow: '#7a5c14',
-    accent: { red: '#a8323a', orange: '#b8860b', gold: '#b8860b', green: '#2f7a4a', blue: '#2f5fa8', purple: '#6b3fa0' },
-    accentText: { red: '#8f242c', orange: '#7a5808', gold: '#7a5808', green: '#1f6038', blue: '#244c8a', purple: '#56308a' },
-    accentAny: { red: '#8f242c', orange: '#8a6408', gold: '#8a6408', green: '#1f6038', blue: '#244c8a', purple: '#56308a' },
-    fonts: { display: "'Cinzel', 'Oswald', serif", pixel: "'Cinzel', serif", vt: "'Cinzel', serif" },
-    loadFonts: fontsOf(() => import('@fontsource/cinzel/latin-600.css'), () => import('@fontsource/cinzel/latin-700.css')),
-    preview: { bg: '#ece6d8', panel: '#fbf8f1', line: '#a8925a', text: '#1d1706', dim: '#4a3f24', accent: '#b8860b', onAccent: '#ffffff', hi: '#6b3fa0', display: "'Cinzel', serif", body: "'Inter', sans-serif" },
-  },
-  {
-    id: 'eclipse', name: 'Eclipse', blurb: 'A black sun with a burning corona: ember red on total darkness.',
-    ramps: darkRamps({ floor: '#050303', panel: '#120808', panel2: '#170a0a', panel3: '#1e0d0c', raised: '#281210', line: '#3a1814', lineMid: '#7a2e1e', lineStrong: '#ff7a3d', dim: '#f0c4a8', text: '#fff1e6', bright: '#ffffff', ink: '#050303' }),
-    shadow: '#000000',
-    accent: { red: '#ff3d3d', orange: '#ff7a3d', gold: '#ffc266', green: '#8fe38f', blue: '#8fb8e8', purple: '#e08fff' },
-    preview: { bg: '#050303', panel: '#120808', line: '#7a2e1e', text: '#fff1e6', dim: '#f0c4a8', accent: '#ff7a3d', onAccent: '#050303', hi: '#ffc266', display: "'Oswald', sans-serif", body: "'Inter', sans-serif" },
   },
   {
     id: 'immortal', name: 'Immortal', blurb: 'The final reward: a living rainbow edge around a night-black arena.',
@@ -344,17 +233,18 @@ THEMES.push(
 
 );
 
-/** The level a look opens at: the Level Road for the ten road looks, everyone for the rest. */
+/** The level required for a Level Road look. */
 export const themeLevel = (id: ThemeId) => roadLevel('look', id) ?? 1;
 /** Trophies a look needs (the Trophy Road looks), or 0. */
 export const themeTrophies = (id: ThemeId) => trophyNeed('look', id) ?? 0;
 /** Whether a look is open at this level and trophy count. */
 export const themeOpen = (id: ThemeId, level: number, trophies: number) => {
   const t = THEME_BY_ID.get(id);
+  if (!t) return false;
   if (hasOwnerAccess()) return true;
-  if (t?.shop) return shopOwned().includes(t.shop);
-  if (t?.season) return seasonTier(t.season.season) >= t.season.tier;
-  return !t?.staff && level >= themeLevel(id) && trophies >= themeTrophies(id);
+  if (t.shop) return shopOwned().includes(t.shop);
+  if (t.season) return seasonTier(t.season.season) >= t.season.tier;
+  return !t.staff && level >= themeLevel(id) && trophies >= themeTrophies(id);
 };
 /** The looks this browser can see (Game Owner looks only for the owner; holiday looks while their event is on, or once owned). */
 export const visibleThemes = () => (hasOwnerAccess() ? THEMES : THEMES.filter(t => !t.staff && !eventPieceHidden(t.shop, shopOwned())));
@@ -424,10 +314,19 @@ export function mapColor(t: ThemeSpec, role: Role, hex: string): string {
 export const THEME_KEY = 'cv-theme';
 export const THEME_EVENT = 'courtvision:theme';
 const isTheme = (v: unknown): v is ThemeId => typeof v === 'string' && THEME_BY_ID.has(v as ThemeId);
+const retiredThemes = new Map<string, ThemeId>([
+  ['scoreboard', 'original'], ['terminal', 'prodark'], ['frontoffice', 'cartridge'],
+  ['playbook', 'prodark'], ['handheld', 'cartridge'], ['arcade', 'original'], ['comicpop', 'cartridge'],
+  ['royalcourt', 'original'], ['galaxy', 'prodark'], ['hallowed', 'cartridge'], ['eclipse', 'prodark'],
+]);
 
 /** The theme picked in this browser, or null if none was picked yet. */
 export function readTheme(): ThemeId | null {
-  try { const v = localStorage.getItem(THEME_KEY); return isTheme(v) ? v : null; } catch { return null; }
+  try {
+    const id = localStorage.getItem(THEME_KEY);
+    if (isTheme(id)) return id;
+    return id ? retiredThemes.get(id) ?? null : null;
+  } catch { return null; }
 }
 
 export const LOOK_MODE_KEY = 'cv-look-mode';

@@ -2,8 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { generateFullLeague } from '../simulation/leagueGenerator';
 import type { League, SeasonPhase } from '../simulation/league';
 import { allStarBreakRound } from '../simulation/league';
-import { GROUPS } from '../navigation/menu';
-import { SIMPLE_HUBS, hubForTab } from '../tutorial/simpleNav';
+import { FRANCHISE_HUBS, hubForTab, visibleNavItems } from '../navigation/menu';
 import { createTutorial, markVisited, navModeOf, tutorialOf, updateTutorial } from '../tutorial/tutorialState';
 import { featureStatuses, lockedFeatures, newTabs, pendingUnlockNotices } from '../tutorial/unlocks';
 import { lessonStatuses } from '../tutorial/lessons';
@@ -76,12 +75,25 @@ describe('tutorial state', () => {
 });
 
 describe('Simple menu', () => {
-  it('keeps every page of the Full menu under exactly one hub', () => {
-    const fullTabs = new Set(GROUPS.flatMap((g) => g.items.map((i) => i.tab)));
-    for (const tab of fullTabs) expect(hubForTab(tab), tab).not.toBeNull();
+  it('uses five consistent destinations and gives each page one home', () => {
+    expect(FRANCHISE_HUBS.map(hub => hub.label)).toEqual(['Home', 'Team', 'Front Office', 'League', 'More']);
+    expect(hubForTab('inbox')).toBe('home');
+    expect(hubForTab('almanac')).toBe('more');
     const counts = new Map<string, number>();
-    for (const hub of SIMPLE_HUBS) for (const item of new Set(hub.items.map((i) => i.tab))) counts.set(item, (counts.get(item) ?? 0) + 1);
+    for (const hub of FRANCHISE_HUBS) for (const item of new Set(hub.items.map((i) => i.tab))) counts.set(item, (counts.get(item) ?? 0) + 1);
     for (const [tab, n] of counts) expect(n, tab).toBe(1);
+  });
+
+  it('filters navigation by team, season and historical context', () => {
+    const office = FRANCHISE_HUBS.find(hub => hub.id === 'frontOffice')!;
+    const more = FRANCHISE_HUBS.find(hub => hub.id === 'more')!;
+    const spectatorTabs = visibleNavItems(office, { hasControlledTeam: false, seasonPhase: 'regular_season' }).map(item => item.tab);
+    expect(spectatorTabs).not.toContain('extensions');
+    expect(spectatorTabs).not.toContain('resignWaive');
+    expect(visibleNavItems(office, { hasControlledTeam: true, seasonPhase: 'resign_waive' }).map(item => item.tab))
+      .toEqual(expect.arrayContaining(['extensions', 'resignWaive']));
+    expect(visibleNavItems(more, { hasControlledTeam: false }).some(item => item.tab === 'nbaArchive')).toBe(false);
+    expect(visibleNavItems(more, { hasControlledTeam: false, historical: true }).some(item => item.tab === 'nbaArchive')).toBe(true);
   });
 });
 

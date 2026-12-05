@@ -1,26 +1,34 @@
-import { GROUPS } from '../navigation/menu';
+import { FRANCHISE_HUBS, hubForTab, visibleNavItems, type NavContext } from '../navigation/menu';
 import { PixelIcon } from './PixelIcon';
 
-/*
- * GM mode on a phone: a tab bar along the bottom for the places you go most (Home, your team, trades, the league),
- * and More for the full menu. Hidden on wider screens, where the sidebar is always there.
- */
+interface Props {
+  tab: string;
+  context: NavContext;
+  blockedTabs: ReadonlySet<string>;
+  onNavigate: (tab: string) => void;
+  onMore: () => void;
+  menuOpen: boolean;
+  offers?: number;
+}
 
-const groupTabs = (title: string) => new Set(GROUPS.find(g => g.title === title)?.items.map(i => i.tab) ?? []);
-const TEAM = groupTabs('Team'), OFFICE = groupTabs('Front Office'), LEAGUE = new Set([...groupTabs('League'), ...groupTabs('Stats')]);
-
-export function PhoneTabs({ tab, hasControlledTeam, onNavigate, onMore, menuOpen, offers = 0 }: { tab: string; hasControlledTeam: boolean; onNavigate: (tab: string) => void; onMore: () => void; menuOpen: boolean; /** Trade offers waiting: a badge on Trade, which then opens them. */ offers?: number }) {
-  const area = tab === 'dashboard' ? 'home' : TEAM.has(tab) ? 'team' : OFFICE.has(tab) ? 'trade' : LEAGUE.has(tab) ? 'league' : null;
-  const items = [
-    { id: 'home', label: 'Home', icon: 'court', go: 'dashboard' },
-    { id: 'team', label: 'Team', icon: 'team', go: hasControlledTeam ? 'yourTeam' : 'roster' },
-    { id: 'trade', label: 'Trade', icon: 'trade', go: offers > 0 ? 'tradeOffers' : 'trade' },
-    { id: 'league', label: 'League', icon: 'chart', go: 'standings' },
-  ];
+export function PhoneTabs({ tab, context, blockedTabs, onNavigate, onMore, menuOpen, offers = 0 }: Props) {
+  const currentHub = hubForTab(tab);
   return <nav className="phone-tabs" aria-label="Quick navigation">
-    {items.map(i => <button key={i.id} className={area === i.id && !menuOpen ? 'active' : ''} aria-current={area === i.id && !menuOpen ? 'page' : undefined} onClick={() => onNavigate(i.go)}>
-      <PixelIcon name={i.icon} size={18} /><span>{i.label}</span>{i.id === 'trade' && offers > 0 && <b className="phone-tab-badge" aria-label={`${offers} trade offer${offers === 1 ? '' : 's'} waiting`}>{offers}</b>}
-    </button>)}
-    <button className={menuOpen ? 'active' : ''} aria-expanded={menuOpen} aria-controls="game-navigation" onClick={onMore}><PixelIcon name="menu" size={18} /><span>More</span></button>
+    {FRANCHISE_HUBS.map(hub => {
+      const current = !menuOpen && currentHub === hub.id;
+      if (hub.id === 'more') return <button key={hub.id} className={menuOpen || current ? 'active' : ''}
+        aria-current={current ? 'page' : undefined} aria-expanded={menuOpen} aria-controls="game-navigation" onClick={onMore}>
+        <PixelIcon name={hub.icon} size={18} /><span>{hub.label}</span>
+      </button>;
+
+      const pages = visibleNavItems(hub, context).filter(item => !blockedTabs.has(item.tab));
+      const offersPage = offers > 0 && pages.find(item => item.tab === 'tradeOffers');
+      const target = offersPage || pages[0];
+      return <button key={hub.id} className={current ? 'active' : ''} disabled={!target}
+        aria-current={current ? 'page' : undefined} onClick={() => { if (target) onNavigate(target.tab); }}>
+        <PixelIcon name={hub.icon} size={18} /><span>{hub.label}</span>
+        {offersPage && <b className="phone-tab-badge" aria-label={`${offers} trade offer${offers === 1 ? '' : 's'} waiting`}>{offers}</b>}
+      </button>;
+    })}
   </nav>;
 }

@@ -1,4 +1,4 @@
-.office-page { min-width:0; --office-line:var(--look-line,#394451); --office-accent:var(--look-accent,#ffbe38); }
+.office-page { min-width:0; --office-line:var(--look-line,var(--c-border-394451, #394451)); --office-accent:var(--look-accent,var(--c-any-ffbe38, #ffbe38)); }
 .office-page .office-heading {
   display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:16px;padding:16px 20px;
   color:var(--look-text);background:var(--look-panel);border:1px solid var(--office-line);border-left:5px solid var(--office-accent);border-radius:0;
