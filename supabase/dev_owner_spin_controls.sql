@@ -63,19 +63,19 @@ create table if not exists cv_dev_private.owner_spin_bonus (
 );
 alter table cv_dev_private.owner_spin_bonus enable row level security;
 revoke all on cv_dev_private.owner_spin_bonus from public,anon,authenticated;
-create or replace function cv_dev_private.get_owner_spin_bonus() returns integer language plpgsql stable security definer set search_path='' as $
+create or replace function cv_dev_private.get_owner_spin_bonus() returns integer language plpgsql stable security definer set search_path='' as $$
 declare v integer;
 begin
  perform cv_dev_private.require_owner();
  select bonus into v from cv_dev_private.owner_spin_bonus where user_id=auth.uid();
  return coalesce(v,10);
-end $;
+end $$;
 revoke all on function cv_dev_private.get_owner_spin_bonus() from public,anon,authenticated;
 grant execute on function cv_dev_private.get_owner_spin_bonus() to authenticated;
-create or replace function public.cv_dev_get_spin_bonus() returns integer language sql stable security invoker set search_path='' as $select cv_dev_private.get_owner_spin_bonus()$;
+create or replace function public.cv_dev_get_spin_bonus() returns integer language sql stable security invoker set search_path='' as $$select cv_dev_private.get_owner_spin_bonus()$$;
 revoke all on function public.cv_dev_get_spin_bonus() from public,anon,authenticated;
 grant execute on function public.cv_dev_get_spin_bonus() to authenticated;
-create or replace function cv_dev_private.set_owner_spin_bonus(spin_bonus integer) returns integer language plpgsql security definer set search_path='' as $
+create or replace function cv_dev_private.set_owner_spin_bonus(spin_bonus integer) returns integer language plpgsql security definer set search_path='' as $$
 declare old_value integer;
 begin
  perform cv_dev_private.require_owner();
@@ -87,10 +87,10 @@ begin
  insert into cv_dev_private.owner_audit(actor,target,action,reason,before_value,after_value) values(auth.uid(),auth.uid(),'spin_ovr_bonus','Owner personal testing',jsonb_build_object('bonus',coalesce(old_value,10)),jsonb_build_object('bonus',spin_bonus));
  end if;
  return spin_bonus;
-end $;
+end $$;
 revoke all on function cv_dev_private.set_owner_spin_bonus(integer) from public,anon,authenticated;
 grant execute on function cv_dev_private.set_owner_spin_bonus(integer) to authenticated;
-create or replace function public.cv_dev_set_spin_bonus(spin_bonus integer) returns integer language sql security invoker set search_path='' as $select cv_dev_private.set_owner_spin_bonus(spin_bonus)$;
+create or replace function public.cv_dev_set_spin_bonus(spin_bonus integer) returns integer language sql security invoker set search_path='' as $$select cv_dev_private.set_owner_spin_bonus(spin_bonus)$$;
 revoke all on function public.cv_dev_set_spin_bonus(integer) from public,anon,authenticated;
 grant execute on function public.cv_dev_set_spin_bonus(integer) to authenticated;
 notify pgrst,'reload schema';
