@@ -5,10 +5,13 @@ import type { RNG } from './rng';
 export const isCareerGod = (player: PlayerSeason): player is PlayerSeason & { careerGodMode: CareerGodMode } =>
   !!(player.careerPlayer && player.careerGodMode);
 
+export const isCareerGrowth = (player: PlayerSeason) => isCareerGod(player) && player.careerGodMode === 'growth';
+
 const GOD_MODE_LABELS = {
   regular: 'God Mode',
   ultra: 'Ultra God Mode',
   cosmic: 'Ultra Super Duper Ultra Mega Cooper Really Really Duper and Also Cool God Mode',
+  growth: '5× Season Growth',
 } as const;
 
 export const godModeLabel = (mode: CareerGodMode) => GOD_MODE_LABELS[mode === true ? 'regular' : mode];
@@ -21,7 +24,13 @@ const GOD_STATS = {
   cosmic: { points: COSMIC_STAT, rebounds: COSMIC_STAT, assists: COSMIC_STAT, steals: COSMIC_STAT, blocks: COSMIC_STAT },
 } as const;
 
-/** One montage represents thousands of impossible plays without flooding the replay or save. */
+// Leave headroom for team scores and the sum of many seasons in the number-based stat model.
+const LAST_FINITE_GROWTH_SEASON = Math.floor(Math.log(Number.MAX_VALUE / 1e18) / Math.log(5));
+
+export const seasonGrowthLine = (completedSeasons: number) =>
+  5 ** Math.min(LAST_FINITE_GROWTH_SEASON, Math.max(0, completedSeasons));
+
+/** One replay entry can represent several plays without flooding the replay or save. */
 export function godModeBurst(
   playerId: string,
   teammates: string[],
@@ -30,17 +39,24 @@ export function godModeBurst(
   hasThreePointLine: boolean,
   rng: RNG,
   mode: CareerGodMode,
+  completedSeasons = 0,
 ) {
-  const count = ([center, spread]: readonly [number, number]) => Math.round((center + (rng.next() * 2 - 1) * spread) / periods);
-  const targets = GOD_STATS[mode === true ? 'regular' : mode];
-  const points = count(targets.points);
+  const targets = mode === 'growth' ? undefined : GOD_STATS[mode === true ? 'regular' : mode];
+  const fixedLine = targets ? 0 : seasonGrowthLine(completedSeasons);
+  const count = (key: keyof typeof GOD_STATS.regular) => {
+    if (!targets) return fixedLine;
+    const [center, spread] = targets[key];
+    return Math.round((center + (rng.next() * 2 - 1) * spread) / periods);
+  };
+  const points = count('points');
   const threes = hasThreePointLine ? Math.floor(points / 7) : 0;
-  const twos = Math.floor((points - 3 * threes) / 2);
-  const freeThrows = points - 3 * threes - 2 * twos;
-  const rebounds = count(targets.rebounds);
-  const assists = teammates.length ? count(targets.assists) : 0;
-  const steals = count(targets.steals);
-  const blocks = Math.min(rebounds, count(targets.blocks));
+  const twoPointAndFreeThrowPoints = points - 3 * threes;
+  const twos = Math.floor(twoPointAndFreeThrowPoints / 2);
+  const freeThrows = twoPointAndFreeThrowPoints - 2 * twos;
+  const rebounds = count('rebounds');
+  const assists = teammates.length ? count('assists') : 0;
+  const steals = count('steals');
+  const blocks = Math.min(rebounds, count('blocks'));
   const makes = threes + twos;
   const deltas: Record<string, Partial<PlayerStatLine>> = {
     [playerId]: {

@@ -269,6 +269,7 @@ export function SandboxBuilder({ draft, onDone, onBack }: {
   const done = () => onDone(prime, Object.fromEntries([...locked].map(p => [p, prime[groups.find(g => g.paths.includes(p))!.id as CategoryId][p]])), { build: b, locked });
   const overall = primeOverall(prime, 'exact', pos);
   const overallBadge = <><span>PRIME OVERALL</span><b>{overall}</b></>;
+  const godModeEnabled = !!b.godMode && b.godMode !== 'growth';
   return <section className="hunt-stage cv-builder cv-sandbox">
     <CreateSteps step={0} />
     <div className="hunt-stage-head"><div><span className="pixel-eyebrow">CREATE ANYTHING</span><h2>Make him whatever you want</h2></div>
@@ -279,7 +280,7 @@ export function SandboxBuilder({ draft, onDone, onBack }: {
     <p className="hint-text" aria-live="polite">Every rating from {SANDBOX_MIN} to {cap}, any height, no points to spend. <b>Just for fun:</b> this career never counts for leaderboards, XP, achievements or rewards.</p>
     {b.extendedRatings && <fieldset className="cv-god-mode">
       <label>
-        <input type="checkbox" checked={!!b.godMode} aria-describedby="cv-god-mode-warning"
+        <input type="checkbox" checked={godModeEnabled} aria-describedby="cv-god-mode-warning"
           onChange={e => {
             const enabled = e.target.checked;
             setB(current => ({ ...current, godMode: enabled ? true : undefined }));
@@ -287,7 +288,7 @@ export function SandboxBuilder({ draft, onDone, onBack }: {
         God Mode
       </label>
       <p id="cv-god-mode-warning"><b>WARNING — THE LEAGUE WILL NOT SURVIVE.</b> The scoreboard will scream past 5,000. A thousand rebounds, assists, steals and blocks every night will turn the record books to ash. When he steps onto the court, the other team will hear the final buzzer long before it sounds.</p>
-      {b.godMode && <div className="cv-ultra-god-mode">
+      {godModeEnabled && <div className="cv-ultra-god-mode">
         <label>
           <input type="checkbox" checked={b.godMode !== true} aria-describedby="cv-ultra-god-mode-warning"
             onChange={e => {
@@ -309,6 +310,17 @@ export function SandboxBuilder({ draft, onDone, onBack }: {
           <p id="cv-cosmic-god-mode-warning"><b>WARNING — WHEN HE SHOOTS, UNIVERSES EXPLODE.</b> The instant the ball leaves his hand, whole universes detonate. Galaxies vanish before the ball reaches the rim. The final buzzer will echo through whatever reality is left. Expect around 100 billion points, rebounds, assists, steals and blocks per game.</p>
         </div>}
       </div>}
+    </fieldset>}
+    {b.extendedRatings && <fieldset className="cv-god-mode">
+      <label>
+        <input type="checkbox" checked={b.godMode === 'growth'} aria-describedby="cv-season-growth-help"
+          onChange={e => {
+            const enabled = e.target.checked;
+            setB(current => ({ ...current, godMode: enabled ? 'growth' : undefined }));
+          }} />
+        {godModeLabel('growth')}
+      </label>
+      <p id="cv-season-growth-help">Start with 1 point, 1 rebound, 1 assist, 1 steal and 1 block per game. All five multiply by 5 each new season.</p>
     </fieldset>}
     <div className="cv-sandbox-presets" role="group" aria-label="Set every rating">
       <span>Set everything to</span>{presets.map(v => <button key={v} type="button" onClick={() => setAll(v)}>{v}</button>)}

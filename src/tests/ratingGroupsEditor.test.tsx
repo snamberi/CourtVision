@@ -100,7 +100,14 @@ it('unlocks the hidden cap once per Create Anything draft and keeps the caps on 
   expect((screen.getByRole('checkbox', { name: 'God Mode' }) as HTMLInputElement).checked).toBe(true);
   expect(ultraMode().checked).toBe(true);
   expect(cosmicMode().checked).toBe(true);
+  const growthMode = () => screen.getByRole('checkbox', { name: '5× Season Growth' }) as HTMLInputElement;
+  fireEvent.click(growthMode());
+  expect(growthMode().checked).toBe(true);
+  expect(screen.queryByRole('checkbox', { name: 'Ultra God Mode' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Next: name your player' }));
+  expect(onDone.mock.calls[1][2].build.godMode).toBe('growth');
   returned.unmount();
   render(<SandboxBuilder onDone={onDone} onBack={onBack} />);
   expect(screen.getByRole('spinbutton', { name: 'Three-Point value' }).getAttribute('max')).toBe('120');
+  expect(screen.queryByRole('checkbox', { name: '5× Season Growth' })).toBeNull();
 });

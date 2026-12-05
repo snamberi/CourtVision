@@ -8,7 +8,7 @@ import type { LeagueRulesSettings } from '../leagueRules';
 import { computeRuleMods } from './ruleMods';
 import { applyEraRules } from '../eraRules';
 import { RNG } from './rng';
-import { godModeBurst, godModeLabel, isCareerGod } from './godMode';
+import { godModeBurst, godModeLabel, isCareerGod, isCareerGrowth } from './godMode';
 import { resolveEffectivePlayer, onCourtRatingCap } from './effective';
 import { simulatePossession, type OnCourtPlayer, type PlayCall, type LastShotType, type PossessionResult } from './possession';
 import { shotFeet } from '../shotDistance';
@@ -171,8 +171,11 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
   // Shot distances for the by-distance splits come from their own stream: they never change how the game plays out.
   const shotRng = new RNG((settings.seed ?? 1) + 50707);
   const totalSeconds = Math.round(numQuarters * qLen * 60);
-  const homeRotation = new LiveRotation(home.seasons, totalSeconds, homeCoach, opts.rules, rotationRng, home.rotationOrder, opts.isPlayoffs, away.seasons);
-  const awayRotation = new LiveRotation(away.seasons, totalSeconds, awayCoach, opts.rules, rotationRng, away.rotationOrder, opts.isPlayoffs, home.seasons);
+  // Growth players take part in the closing sequence, which gives them an exact line for the season.
+  const rotatingHome = home.seasons.some(isCareerGrowth) ? home.seasons.filter(p => !isCareerGrowth(p)) : home.seasons;
+  const rotatingAway = away.seasons.some(isCareerGrowth) ? away.seasons.filter(p => !isCareerGrowth(p)) : away.seasons;
+  const homeRotation = new LiveRotation(rotatingHome, totalSeconds, homeCoach, opts.rules, rotationRng, home.rotationOrder, opts.isPlayoffs, rotatingAway);
+  const awayRotation = new LiveRotation(rotatingAway, totalSeconds, awayCoach, opts.rules, rotationRng, away.rotationOrder, opts.isPlayoffs, rotatingHome);
   const impact = opts.rules?.coachingImpact ?? 100;
   let hMods = applyCoachingPlan(ruleMods, homeCoach, awayCoach, home.coachIdentity, away.coachIdentity, home.seasons, away.seasons, impact, opts.moraleImpact);
   let aMods = applyCoachingPlan(ruleMods, awayCoach, homeCoach, away.coachIdentity, home.coachIdentity, away.seasons, home.seasons, impact, opts.moraleImpact);
@@ -426,22 +429,40 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
       secondChance = keptBall;
       if (!keptBall) offenseIsHome = !offenseIsHome;
     }
-    if (godRng && q < numQuarters) for (const { playerId, careerGodMode } of gods) {
+    if (godRng && q < numQuarters) for (const { playerId, careerGodMode, careerGrowthSeasons } of gods) {
+      const growth = careerGodMode === 'growth';
+      if (growth && q !== numQuarters - 1) continue;
       const isHome = !!homeBox.players[playerId];
       const rotation = isHome ? homeRotation : awayRotation;
       const opponentRotation = isHome ? awayRotation : homeRotation;
-      if (!rotation.seconds[playerId]) continue;
+      if (!growth && !rotation.seconds[playerId]) continue;
       const teammates = Object.keys(rotation.seconds).filter(id => id !== playerId && rotation.seconds[id] > 0);
       const opponents = Object.keys(opponentRotation.seconds).filter(id => opponentRotation.seconds[id] > 0);
       if (!opponents.length) continue;
-      const burst = godModeBurst(playerId, teammates, opponents, numQuarters, settings.era.threePointLineDistance > 0, godRng, careerGodMode);
+      let onCourtHome = previousHome;
+      let onCourtAway = previousAway;
+      if (growth) {
+        const donorId = teammates.find(id => rotation.seconds[id] >= 60) ?? teammates[0];
+        if (!donorId) continue;
+        const seconds = Math.min(60, rotation.seconds[donorId]);
+        rotation.seconds[donorId] -= seconds;
+        rotation.seconds[playerId] = seconds;
+        const lineup = [...(isHome ? previousHome : previousAway)];
+        const benchIndex = lineup.indexOf(donorId);
+        if (benchIndex === -1) lineup.unshift(playerId);
+        else lineup[benchIndex] = playerId;
+        if (lineup.length > 5) lineup.pop();
+        if (isHome) onCourtHome = lineup;
+        else onCourtAway = lineup;
+      }
+      const burst = godModeBurst(playerId, teammates, opponents, numQuarters, settings.era.threePointLineDistance > 0, godRng, careerGodMode, careerGrowthSeasons);
       applyDeltaRouted(burst.deltas);
       possessionLog.push({
         quarter: q + 1, clockSeconds: 0, durationSeconds: 0,
         offenseTeamId: isHome ? home.teamId : away.teamId, ballHandlerId: playerId,
         action: godModeLabel(careerGodMode), result: 'MAKE',
-        events: [`${playerId} warps the court · +${burst.points} PTS · ${burst.rebounds} REB · ${burst.assists} AST · ${burst.steals} STL · ${burst.blocks} BLK`],
-        onCourtHome: previousHome, onCourtAway: previousAway,
+        events: [`${playerId} ${growth ? 'closes the game' : 'warps the court'} · +${burst.points} PTS · ${burst.rebounds} REB · ${burst.assists} AST · ${burst.steals} STL · ${burst.blocks} BLK`],
+        onCourtHome, onCourtAway,
         homeScoreAfter: homeBox.points, awayScoreAfter: awayBox.points,
       });
     }

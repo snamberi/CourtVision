@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sandboxBuild, setSandbox, primeFromSandbox, categoryPaths, buildPlayer, valuesAt, startProgress, primeOverall, SANDBOX_MAX, SANDBOX_MIN, type Progress } from '../career/create';
 import { CATEGORIES } from '../career/categories';
-import { isSandboxCareer, joinDraft, newCareerMeta, type CareerMeta } from '../career/career';
+import { isSandboxCareer, joinDraft, landSeason, newCareerMeta, freeAgentOffers, signOffer, type CareerMeta } from '../career/career';
 import { careerCacheOf } from '../profile/profile';
 import { derive } from '../../server/derive';
 import { starLift, STAR_FROM, STAR_MAX } from '../simulation/engine/superstar';
@@ -11,6 +11,8 @@ import { generateFullLeague } from '../simulation/leagueGenerator';
 import { computeMakeProbability, type ShotContext } from '../simulation/engine/shot';
 import { computeBlockProbability } from '../simulation/engine/ballHandler';
 import { simulateRemainingSeason } from '../simulation/league';
+import { autoPlayFromDraft, autoPlayToDraft } from '../simulation/autoPlay';
+import { DEFAULT_AWARD_SETTINGS } from '../simulation/awards';
 
 const full = (v: number) => Object.fromEntries(CATEGORIES.map(c => [c.id, v])) as Progress;
 
@@ -154,6 +156,32 @@ describe('Career: Create Anything', () => {
     expect(Object.values(game.homeBox.players).reduce((total, line) => total + line.points, 0)).toBe(game.homeScore);
     expect(Object.values(game.awayBox.players).reduce((total, line) => total + line.ba, 0)).toBeGreaterThanOrEqual(godLine.blk);
     expect(Object.values(game.awayBox.players).reduce((total, line) => total + line.tov, 0)).toBeGreaterThanOrEqual(godLine.stl);
+  });
+
+  it('multiplies the exact five-stat line by five after each completed career season', () => {
+    const initial = generateFullLeague(21, 6, 10, 12, '2026', { priorSeasons: false });
+    const draft = autoPlayToDraft(initial.league, initial.extras, null, DEFAULT_AWARD_SETTINGS, 1);
+    const prime = primeFromSandbox(sandboxBuild(120));
+    let meta: CareerMeta = {
+      ...newCareerMeta('growth', 7, 'sandbox', { name: 'Growth Test', pos: 'SF', jersey: 7 }, prime, 'exact', 'Growth Test', '2026', startProgress()),
+      autopilot: true, godMode: 'growth', extendedRatings: true,
+    };
+    const joined = joinDraft(draft.league, draft.extras, meta);
+    let world = autoPlayFromDraft(joined.league, joined.extras, null, 2, draft.partial);
+    for (const expected of [1, 5, 25, 125]) {
+      const finished = autoPlayToDraft(world.league, world.extras, null, DEFAULT_AWARD_SETTINGS, 100 + expected);
+      const landed = landSeason(meta, finished.league, finished.extras, finished.partial.season);
+      const stats = landed.year!.stats;
+      expect(stats.gamesPlayed).toBeGreaterThan(0);
+      for (const total of [stats.points, stats.oreb + stats.dreb, stats.ast, stats.stl, stats.blk]) {
+        expect(total).toBe(expected * stats.gamesPlayed);
+      }
+      meta = landed.meta;
+      if (expected === 125) break;
+      const [offer] = freeAgentOffers(landed.league, landed.extras, meta);
+      const next = offer ? signOffer(landed.league, landed.extras, meta, offer) : landed;
+      world = autoPlayFromDraft(next.league, next.extras, null, 200 + expected, finished.partial);
+    }
   });
 
   it('never counts for XP, achievements or the online boards', () => {

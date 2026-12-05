@@ -8,7 +8,7 @@
 export type PlayerId = string;
 export type TeamId = string;
 /** The original God Mode uses true in existing saves. */
-export type CareerGodMode = true | 'ultra' | 'cosmic';
+export type CareerGodMode = true | 'ultra' | 'cosmic' | 'growth';
 
 // ---- Physical ----
 export interface PhysicalAttributes {
@@ -317,6 +317,8 @@ export interface PlayerSeason {
   extendedCareerRatings?: true;
   /** An unranked Create Anything player with God Mode enabled. */
   careerGodMode?: CareerGodMode;
+  /** Completed seasons in 5× Season Growth. Zero is the rookie season. */
+  careerGrowthSeasons?: number;
   /** Two-way contract: plays in the G League (faster development) and only suits up when called up. Not part of the 15-man roster. */
   twoWay?: boolean;
   /** A two-way player called up to the NBA roster for now. */

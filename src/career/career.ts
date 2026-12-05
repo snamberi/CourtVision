@@ -162,6 +162,7 @@ export function applyProgress(league: League, extras: GMLeagueExtras, meta: Care
   for (const c of CATEGORIES) p = withCategory(p, vals[c.id]);
   p = withLocks(p, meta.locks);
   p = { ...p, tendencies: tendenciesFor(p), careerPlayer: true };
+  if (p.careerGodMode === 'growth') p.careerGrowthSeasons = meta.years.length;
   const overall = calculateOverall(p);
   const prime = primeOverall(meta.prime, meta.readiness, meta.identity.pos);
   p = { ...p, development: { ...p.development, potential: p.age < 27 ? Math.max(overall, prime) : overall } };
