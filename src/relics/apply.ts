@@ -1,3 +1,4 @@
+import { getOwnerLuck, getOwnerSpinBonus } from '../profile/ownerLuck';
 import { localRead, type Read } from '../lib/kv';
 import { loadRelics, totalLuck, type SecretId } from './relics';
 import { activePet, type PetId } from '../profile/pets';
@@ -9,6 +10,8 @@ import { totalXp, levelFor, xpParts } from '../profile/profile';
  */
 export interface RelicRunOpts {
   luck: number;
+  ownerOvr?: number;
+  ownerLuck?: boolean;
   secrets: SecretId[];
   secondWind: boolean; goldenTouch: boolean; ironWill: boolean; extraPick: boolean; clutchGene: boolean; eternalSpin: boolean; lastLook: boolean; ownersFavorite: boolean;
   luckyCharm: boolean; sixthSense: boolean; filmRoom: boolean; phoneTree: boolean; ultraCheat: boolean;
@@ -24,6 +27,8 @@ export function relicRunOpts(read: Read = localRead): RelicRunOpts {
   try { pet = activePet(levelFor(totalXp(xpParts(read))).level, read); } catch { /* no profile yet */ }
   return {
     pet, secrets: s.secrets,
+    ...(getOwnerSpinBonus() ? { ownerOvr: getOwnerSpinBonus() } : {}),
+    ...(getOwnerLuck() !== null ? { ownerLuck: true } : {}),
     luck: totalLuck(s) / 100 + (pet === 'bunny' ? BUNNY_LUCK : 0),
     secondWind: has('secondWind'), goldenTouch: has('goldenTouch'), ironWill: has('ironWill'), extraPick: has('extraPick'),
     clutchGene: has('clutchGene'), eternalSpin: has('eternalSpin'), lastLook: has('lastLook'), ownersFavorite: has('ownersFavorite'),
