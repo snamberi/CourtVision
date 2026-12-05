@@ -5,6 +5,8 @@ export function startDailyVisits() {
   let pending = false;
   async function note() {
     const a=getAccount();
+    const nav=navigator as Navigator & {globalPrivacyControl?:boolean;msDoNotTrack?:string};
+    if(nav.globalPrivacyControl||nav.doNotTrack==='1'||nav.msDoNotTrack==='1'||(window as Window & {doNotTrack?:string}).doNotTrack==='1')return;
     if(document.visibilityState!=='visible'||a.status!=='signedIn'||!a.userId||pending)return;
     const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tbilisi',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
     const key=a.userId+':'+day;
