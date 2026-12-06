@@ -27,7 +27,7 @@ export const UserAvatar = memo(function UserAvatar({ look, team = null, size = 9
   return <svg className={`user-avatar user-avatar--${mode}${className ? ` ${className}` : ''}`} width={size} height={height}
     viewBox={portrait ? AVATAR_PORTRAIT_VIEWBOX : `0 0 ${AVATAR_W} ${AVATAR_H}`} shapeRendering="crispEdges" role="img" aria-label={title}>
     {sprite.aura.length > 0 && <g className={`avatar-aura aura-${sprite.auraKind}${animate ? ' animated' : ''}`}>{sprite.aura.map(p => <path key={p.fill} fill={p.fill} d={p.d} />)}</g>}
-    {!portrait && <path d="M13 52h21v1h3v1H10v-1h3z" fill="#070d1a" opacity=".45" />}
+    {!portrait && <path d="M37 97h32v1h8v2H29v-2h8z" fill="#070d1a" opacity=".45" />}
     {sprite.paths.map(p => <path key={p.fill} fill={p.fill} d={p.d} />)}
   </svg>;
 });

@@ -1,5 +1,5 @@
 import { buildPlayerGrid, outlineGrid, gridToPaths, playerTraits, type Appearance, type SpriteGrid, type SpritePath } from './playerSprite';
-import { PLAYER_PIXELS, PLAYER_CENTER_X, PLAYER_FEET_Y, PLAYER_NECK_Y, RIG_X_SCALE, RIG_Y_SCALE, RIG_HEAD_SCALE, RIG_LEAN_SCALE } from './pixelPlayer64';
+import { BUILD_WIDTH, drawPlayerShoe, PLAYER_PIXELS, PLAYER_CENTER_X, PLAYER_FEET_Y, PLAYER_NECK_Y, PLAYER_SHOULDER_Y, PLAYER_HIP_Y, RIG_X_SCALE, RIG_Y_SCALE, RIG_HEAD_SCALE, RIG_LEAN_SCALE, type PlayerBuild, type PlayerView } from './pixelPlayer';
 
 /*
  * Frame-by-frame court animations for the players everyone already knows: the head, face, hair, beard, headwear and
@@ -7,7 +7,7 @@ import { PLAYER_PIXELS, PLAYER_CENTER_X, PLAYER_FEET_Y, PLAYER_NECK_Y, RIG_X_SCA
  * model that places his arms and legs, drawn in the same pixel style. Run cycles, dribbles, jump shots, layups,
  * dunks, passes, defence, rebounds, screens and celebrations are all separate models.
  *
- * Pose coordinates use the legacy 40 × 52 choreography rig; the rasterizer projects them onto native 64px art. Poses face right (the ball side is the
+ * Pose coordinates use the legacy 40 × 52 choreography rig; the rasterizer projects them onto the 96px grid. Poses face right (the ball side is the
  * right hand); a player facing left gets the mirrored pose, but his face and jersey number are never mirrored.
  */
 
@@ -24,8 +24,8 @@ export interface Pose {
   lie?: 1 | -1;
 }
 
-const PAD_X = 16, PAD_TOP = 20, AV_W = PLAYER_PIXELS, AV_H = PLAYER_PIXELS;
-export const SPRITE_W = AV_W + PAD_X * 2, SPRITE_H = AV_H + PAD_TOP + 12;
+const PAD_X = 24, PAD_TOP = 30;
+export const SPRITE_W = PLAYER_PIXELS + PAD_X * 2, SPRITE_H = PLAYER_PIXELS + PAD_TOP + 18;
 /** The point on the floor under the player, in sprite pixels. */
 export const ORIGIN_X = PLAYER_CENTER_X + PAD_X, ORIGIN_Y = PLAYER_FEET_Y + PAD_TOP;
 const FOOT = 49;
@@ -361,7 +361,7 @@ export type AnimationName = keyof typeof ANIMATIONS;
 /** How far above the feet the highest hand reaches, in avatar pixels (for meeting the rim on a dunk). */
 export const handReach = (p: Pose) => FOOT - Math.min(p.lH[1], p.rH[1]) - p.body[1];
 /** How far above the feet the top of the head is, in avatar pixels. */
-export const headTop = (p: Pose) => PLAYER_FEET_Y - 2 - Math.round(p.body[1] * RIG_Y_SCALE);
+export const headTop = (p: Pose) => PLAYER_FEET_Y - 3 - Math.round(p.body[1] * RIG_Y_SCALE);
 
 // ---------------------------------------------------------------- choosing a frame
 
@@ -476,11 +476,11 @@ function mix(a: string, b: string, t: number): string {
   return '#' + c.map(n => n.toString(16).padStart(2, '0')).join('');
 }
 
-export type CourtView = 'front' | 'frontLeft' | 'frontRight' | 'left' | 'right' | 'backLeft' | 'backRight' | 'back';
-export interface ActionLook { view?: CourtView; playerId: string; primary: string; secondary: string; jerseyNumber?: number | null; age?: number; jerseyStyle?: 'classic' | 'stripe' | 'split'; appearance?: Appearance }
+export type CourtView = PlayerView;
+export interface ActionLook { view?: CourtView; playerId: string; primary: string; secondary: string; jerseyNumber?: number | null; age?: number; build?: PlayerBuild; jerseyStyle?: 'classic' | 'stripe' | 'split'; appearance?: Appearance }
 
 const upperCache = new Map<string, SpriteGrid>();
-const lookKey = (l: ActionLook) => `${l.view ?? 'front'}|${l.playerId}|${l.primary}|${l.secondary}|${l.jerseyNumber ?? ''}|${l.age ?? ''}|${l.jerseyStyle ?? ''}|${l.appearance ? JSON.stringify(l.appearance) : ''}`;
+const lookKey = (l: ActionLook) => `${l.view ?? 'front'}|${l.playerId}|${l.primary}|${l.secondary}|${l.jerseyNumber ?? ''}|${l.age ?? ''}|${l.build ?? 'standard'}|${l.jerseyStyle ?? ''}|${l.appearance ? JSON.stringify(l.appearance) : ''}`;
 function upperBody(look: ActionLook): SpriteGrid {
   const key=lookKey(look);let grid=upperCache.get(key);
   if(!grid){
@@ -507,37 +507,43 @@ export function rasterizePoseGrid(input: Pose, look: ActionLook, facing = 1): Sp
     for(;;){rect(x-Math.floor(w/2),y-Math.floor(w/2),w,w,c);if(x===xx&&y===yy)break;const e=2*error;if(e>=dy){error+=dy;x+=sx;}if(e<=dx){error+=dx;y+=sy;}}
   };
   const skin=t.skin,light=mix(skin,'#ffe9cb',.25),dark=mix(skin,'#542c30',.35);
-  const kit=hex(look.primary,'#1d428a'),trim=hex(look.secondary,'#ffc72c'),kitLight=mix(kit,WHITE,.2);
+  const build=BUILD_WIDTH[look.build??'standard'],limbWidth=Math.sign(build);
+  const kit=hex(look.primary,'#1d428a'),trim=hex(look.secondary,'#ffc72c'),kitLight=mix(kit,WHITE,.2),kitDark=mix(kit,'#15121e',.35);
   const bx=Math.round(p.body[0]*RIG_X_SCALE),by=Math.round(p.body[1]*RIG_Y_SCALE),lean=Math.round((p.lean??0)*RIG_LEAN_SCALE);
   const joint=(v:P):P=>{const q=rigPoint(v);return[q[0]+bx+lean,q[1]+by];};
-  const place=(x:number,y:number):P=>p.lie?[PLAYER_CENTER_X+bx+p.lie*(51-y),51+by+Math.round((x-PLAYER_CENTER_X)*.5)]:[x+bx+lean,y+by];
+  const place=(x:number,y:number):P=>p.lie
+    ? [PLAYER_CENTER_X+bx+p.lie*(PLAYER_HIP_Y-y),PLAYER_HIP_Y+by+Math.round((x-PLAYER_CENTER_X)*.5)]
+    : [x+bx+lean,y+by];
   const leg=(hip:P,k:P,f:P)=>{
-    const knee=rigPoint(k),foot=rigPoint(f),ankle:P=[foot[0],foot[1]-3];
-    line(hip,knee,6,skin);line(knee,ankle,6,skin);line([knee[0]+2,knee[1]],[ankle[0]+2,ankle[1]],1,dark);
-    line([hip[0]-2,hip[1]],[knee[0]-2,knee[1]],1,light);
-    rect(ankle[0]-3,ankle[1]-1,6,4,WHITE);rect(ankle[0]-3,ankle[1]-1,6,1,trim);
-    rect(ankle[0]-1,ankle[1],1,2,'#d6d3d1');rect(ankle[0]+1,ankle[1],1,2,'#d6d3d1');
-    rect(foot[0]-4,foot[1]-1,9,2,kit);rect(foot[0]-3,foot[1]-2,6,2,kitLight);
-    rect(foot[0]-4,foot[1]+1,10,1,WHITE);rect(foot[0]-2,foot[1]-2,3,1,WHITE);
-    rect(foot[0]-1,foot[1]-1,3,1,WHITE);rect(foot[0]+4,foot[1],1,1,trim);
+    const knee=rigPoint(k),foot=rigPoint(f),ankle:P=[foot[0],foot[1]-5];
+    line(hip,knee,10+limbWidth,skin);line(knee,ankle,7+limbWidth,skin);
+    line([knee[0]+2,knee[1]],[ankle[0]+2,ankle[1]],1,dark);
+    line([hip[0]-2,hip[1]],[knee[0]-2,knee[1]],2,light);
+    rect(ankle[0]-4,ankle[1]-1,8,5,WHITE);rect(ankle[0]-4,ankle[1]-1,8,1,trim);
+    for(const rib of [-2,0,2])rect(ankle[0]+rib,ankle[1],1,3,'#d6ced0');
+    drawPlayerShoe(rect,foot[0],foot[1],kit,kitLight,kitDark,trim,facing);
   };
-  leg(place(26,51),p.lK,p.lF);leg(place(38,51),p.rK,p.rF);
+  leg(place(39,PLAYER_HIP_Y),p.lK,p.lF);leg(place(57,PLAYER_HIP_Y),p.rK,p.rF);
   const arm=(shoulder:P,e:P,h:P,sleeve:boolean,band:boolean)=>{
     const sh=place(...shoulder),el=p.lie?rigPoint(e):joint(e),hand=p.lie?rigPoint(h):joint(h);
     const a=sleeve?WHITE:skin,shade=sleeve?'#b9bdc9':dark;
-    line(sh,el,5,a);line(el,hand,5,a);line([sh[0]-2,sh[1]],[el[0]-2,el[1]],1,sleeve?'#dedee8':light);
-    if(band)rect(hand[0]-2,hand[1]-3,5,2,trim);
-    rect(hand[0]-2,hand[1]-2,5,5,skin);rect(hand[0]-2,hand[1]-2,3,1,light);
-    rect(hand[0]+2,hand[1],1,3,shade);set(hand[0]-1,hand[1]+2,dark);
+    line(sh,el,9+limbWidth,a);line(el,hand,6+limbWidth,a);
+    line([sh[0]-2,sh[1]],[el[0]-2,el[1]],2,sleeve?'#dedee8':light);
+    if(band)rect(hand[0]-3,hand[1]-5,7,3,trim);
+    rect(hand[0]-3,hand[1]-3,7,6,skin);
+    rect(hand[0]-2,hand[1]+3,5,1,skin);
+    rect(hand[0]-3,hand[1]-2,4,1,light);
+    rect(hand[0]+3,hand[1],1,3,shade);
+    set(hand[0]-1,hand[1]+3,dark);set(hand[0]+1,hand[1]+3,dark);
   };
   // Far arm behind the body in profile, then the head/jersey, then the near arm.
   const leftNear=look.view?.toLowerCase().endsWith('left')??false;
-  const left=()=>arm([22,38],p.lE,p.lH,t.sleeve,t.seed%3===0);
-  const right=()=>arm([42,38],p.rE,p.rH,false,t.seed%4<2);
+  const left=()=>arm([31-build,PLAYER_SHOULDER_Y],p.lE,p.lH,t.sleeve,t.seed%3===0);
+  const right=()=>arm([65+build,PLAYER_SHOULDER_Y],p.rE,p.rH,false,t.seed%4<2);
   const sideView=look.view==='left'||look.view==='right'||look.view?.startsWith('back');
   if(sideView)(leftNear?right:left)();
   const up=upperBody(look);
-  for(let y=0;y<AV_H;y++)for(let x=0;x<AV_W;x++){const c=up[y][x];if(c){const q=place(x,y);set(q[0],q[1],c);}}
+  for(let y=0;y<PLAYER_PIXELS;y++)for(let x=0;x<PLAYER_PIXELS;x++){const c=up[y][x];if(c){const q=place(x,y);set(q[0],q[1],c);}}
   if(sideView)(leftNear?left:right)();else if(p.lH[0]>20&&p.rH[0]>=20){right();left();}else{left();right();}
   return outlineGrid(grid);
 }

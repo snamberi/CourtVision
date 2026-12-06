@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { PlayerSeason } from '../simulation/types';
 import { HAIR_STYLES, BEARD_STYLES, HAT_STYLES, SKIN_TONES, HAIR_COLORS, HAT_COLORS, EYE_COLORS, EYE_STYLES, EXPRESSIONS, playerTraits, type Appearance } from '../visuals/playerSprite';
 import { actionSprite, POSES, SPRITE_W, SPRITE_H } from '../visuals/actionSprites';
+import { spriteBuild } from '../visuals/pixelPlayer';
 import { teamColors } from '../simulation/teamColors';
 import { useTeamIdentity } from '../visuals/TeamIdentityContext';
 import { PlayerAvatar } from './PlayerAvatar';
@@ -37,9 +38,11 @@ export function AppearancePanel({ season, onChange }: { season: PlayerSeason; on
   };
   const set = (patch: Appearance, message = 'Player appearance updated.') => replace({ ...look, ...patch }, message);
   const lookKey = JSON.stringify(look);
-  const frame = useMemo(() => actionSprite('LOOK', POSES.JUMPER[3], { playerId: season.playerId, primary: kit.primary, secondary: kit.secondary, jerseyStyle: identity?.jerseyStyle, jerseyNumber: season.jerseyNumber, age: season.age, appearance: JSON.parse(lookKey) }), [season.playerId, season.jerseyNumber, season.age, kit.primary, kit.secondary, identity?.jerseyStyle, lookKey]);
+  const physical = season.attributes.physical;
+  const build = spriteBuild(physical.heightInches, physical.weightLbs);
+  const frame = useMemo(() => actionSprite('LOOK', POSES.JUMPER[3], { playerId: season.playerId, primary: kit.primary, secondary: kit.secondary, jerseyStyle: identity?.jerseyStyle, jerseyNumber: season.jerseyNumber, age: season.age, build, appearance: JSON.parse(lookKey) }), [season.playerId, season.jerseyNumber, season.age, build, kit.primary, kit.secondary, identity?.jerseyStyle, lookKey]);
   const randomize = () => replace({ skin: Math.floor(Math.random() * SKIN_TONES.length), hairColor: Math.floor(Math.random() * 9), hairStyle: choose(HAIR_STYLES), beardStyle: choose(BEARD_STYLES), hatStyle: Math.random() < .65 ? 'none' : choose(HAT_STYLES), hatColor: Math.floor(Math.random() * HAT_COLORS.length), eyeColor: Math.floor(Math.random() * EYE_COLORS.length), eyeStyle: choose(EYE_STYLES), expression: choose(EXPRESSIONS) }, 'New player look applied.');
-  const avatar = (appearance: Appearance, size = 58) => <PlayerAvatar playerId={season.playerId} teamId={season.teamId} jerseyNumber={season.jerseyNumber} age={season.age} appearance={appearance} mode="portrait" size={size} />;
+  const avatar = (appearance: Appearance, size = 58) => <PlayerAvatar playerId={season.playerId} teamId={season.teamId} jerseyNumber={season.jerseyNumber} age={season.age} appearance={appearance} build={build} mode="portrait" size={size} />;
   const tiles = (items: readonly string[], key: 'hairStyle' | 'beardStyle' | 'hatStyle' | 'eyeStyle' | 'expression', selected: string) => items.filter(i => label(i).toLowerCase().includes(query.trim().toLowerCase())).map(i => {
     const patch = { [key]: i } as Appearance;
     return <button type="button" key={i} className={`studio-tile${selected === i ? ' selected' : ''}`} aria-pressed={selected === i} onClick={() => set(patch, `${label(i)} selected.`)} aria-label={i === 'none' ? 'None' : label(i)}>
@@ -54,7 +57,7 @@ export function AppearancePanel({ season, onChange }: { season: PlayerSeason; on
       <aside className="studio-preview-column">
         <div className="studio-stage"><div className="studio-stage-label"><span><i /> LIVE PREVIEW</span><span>#{season.jerseyNumber ?? '—'}</span></div>
           <div className="studio-view" role="group" aria-label="Player preview view">{(['full', 'portrait', 'court'] as const).map(v => <button type="button" key={v} aria-pressed={view === v} onClick={() => setView(v)}>{v === 'full' ? 'Full body' : v === 'portrait' ? 'Portrait' : 'On court'}</button>)}</div>
-          <div className={`studio-character studio-character--${view}`}><div className="studio-locker-lines" aria-hidden="true" />{view === 'court' ? <svg width={210} height={290} viewBox={`0 0 ${SPRITE_W} ${SPRITE_H}`} shapeRendering="crispEdges" role="img" aria-label="On the court">{frame.map(p => <path key={p.fill} fill={p.fill} d={p.d} />)}</svg> : <PlayerAvatar playerId={season.playerId} teamId={season.teamId} jerseyNumber={season.jerseyNumber} age={season.age} appearance={look} mode={view} size={view === 'full' ? 190 : 170} title={season.playerId} />}<div className="studio-platform" aria-hidden="true" /></div>
+          <div className={`studio-character studio-character--${view}`}><div className="studio-locker-lines" aria-hidden="true" />{view === 'court' ? <svg width={210} height={290} viewBox={`0 0 ${SPRITE_W} ${SPRITE_H}`} shapeRendering="crispEdges" role="img" aria-label="On the court">{frame.map(p => <path key={p.fill} fill={p.fill} d={p.d} />)}</svg> : <PlayerAvatar playerId={season.playerId} teamId={season.teamId} jerseyNumber={season.jerseyNumber} age={season.age} appearance={look} build={build} mode={view} size={view === 'full' ? 190 : 170} title={season.playerId} />}<div className="studio-platform" aria-hidden="true" /></div>
           <div className="studio-stage-caption"><small>YOUR PLAYER</small><strong>{season.playerId}</strong></div>
         </div>
         <div className="studio-actions"><button type="button" onClick={randomize}><PixelIcon name="shuffle" size={16} /> Randomize</button><button type="button" disabled={!history.length} onClick={() => { if (history.length) { onChange({ ...season, appearance: history.at(-1) }); setHistory(h => h.slice(0, -1)); setStatus('Last change undone.'); } }}>Undo</button></div>

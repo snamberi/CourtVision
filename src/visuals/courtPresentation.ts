@@ -2,7 +2,7 @@ import type { CourtActor, CourtBall, CourtPoint } from '../simulation/courtMotio
 import { hashPlayerId } from './playerSprite';
 import { likenessKey } from './likeness';
 import { smoothFrame, mirrorPose, upperHand, unprojectRigPoint, rigOffset, type CourtView, type P, type Pose } from './actionSprites';
-import { PLAYER_CENTER_X, PLAYER_FEET_Y } from './pixelPlayer64';
+import { PLAYER_CENTER_X, PLAYER_FEET_Y, PLAYER_PIXEL_SCALE } from './pixelPlayer';
 
 const clamp = (v:number,lo=0,hi=1)=>Math.max(lo,Math.min(hi,v));
 const ease = (v:number)=>{const t=clamp(v);return t*t*(3-2*t);};
@@ -37,7 +37,7 @@ export function reachBall(input:Pose,target:P,facing:number,twoHands=false):Pose
 
 /** A render pose has no effect on saved games, stats or simulation RNG. */
 export function presentAthlete(actor:CourtActor,ball:CourtBall,hoop:CourtPoint,carrier:boolean,height=79){
-  const scale=.96*clamp(height/79,.9,1.1),speed=Math.hypot(actor.vx??0,actor.vy??0);
+  const scale=.96/PLAYER_PIXEL_SCALE*clamp(height/79,.9,1.1),speed=Math.hypot(actor.vx??0,actor.vy??0);
   const moving=speed>14||actor.stride!==0;
   const f=smoothFrame({pose:actor.pose,anim:actor.anim,cycle:actor.cycle,carrier,moving,ballZ:ball.z,gait:actor.gait,onBall:actor.onBall});
   let pose:Pose={...f.pose};

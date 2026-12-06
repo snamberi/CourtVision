@@ -1,13 +1,13 @@
-/** Code-native, 64 × 64 pixel characters on one integer pixel grid. No image requests or saved-data changes.
+/** Code-native, 96 × 96 pixel characters on one integer pixel grid.
  * Keep the original ID hash and trait order: existing players retain their skin,
  * hair, beard and headwear choices while receiving the more detailed artwork.
  */
 import { likenessOf } from './likeness';
-import { buildPixelPlayer64, PLAYER_PIXELS, type PlayerView } from './pixelPlayer64';
+import { buildPixelPlayer, PLAYER_PIXELS, type PlayerBuild, type PlayerView } from './pixelPlayer';
 
 export const SPRITE_WIDTH = PLAYER_PIXELS;
 export const SPRITE_HEIGHT = PLAYER_PIXELS;
-export const PORTRAIT_VIEWBOX = '12 0 40 40';
+export const PORTRAIT_VIEWBOX = '22 0 52 52';
 
 export const HAIR_STYLES = [
   'bald', 'lowFade', 'buzzCut', 'short', 'shortWide', 'crop', 'cropWide',
@@ -123,6 +123,7 @@ export interface SpriteOptions {
   secondary: string;
   jerseyNumber?: number | null;
   age?: number;
+  build?: PlayerBuild;
   /** 'raise': both arms up (celebrations, holding a trophy overhead); 'none': no arms (the court animations draw their own). */
   pose?: 'stand' | 'raise' | 'none';
   /** false: no legs or shoes (the court animations draw their own). */
@@ -136,7 +137,7 @@ export function buildPlayerSprite(opts: SpriteOptions): SpritePath[] {
   return detailedSpritePaths(outlineGrid(buildPlayerGrid(opts)));
 }
 
-export function buildPlayerGrid(opts: SpriteOptions): SpriteGrid { return buildPixelPlayer64(opts); }
+export function buildPlayerGrid(opts: SpriteOptions): SpriteGrid { return buildPixelPlayer(opts); }
 
 export type SpriteGrid = (string | null)[][];
 /** The avatar as a colour grid (no outline yet): the court animations reuse its head, face, hair and jersey. */

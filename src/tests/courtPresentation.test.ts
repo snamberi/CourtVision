@@ -44,7 +44,7 @@ describe('court presentation',()=>{
   expect(near.contact).toBeGreaterThan(.9);expect(Math.abs(near.offsetX)).toBeLessThanOrEqual(35);
   expect(far.offsetX).toBe(0);expect(JSON.stringify(a)).toBe(before);
  });
- it('keeps the rendered 64px hand at the carried ball at either end of the court',()=>{
+ it('keeps the rendered 96px hand at the carried ball at either end of the court',()=>{
   for(const facing of [-1,1]){
    const a={...actor,pose:'dribble' as const,stride:0,vx:0,facing};
    const b={x:a.x+12*facing,y:a.y-3,z:23,spin:0};
@@ -52,11 +52,11 @@ describe('court presentation',()=>{
    const grid=rasterizePoseGrid(visual.pose,{playerId:a.id,primary:'#1d428a',secondary:'#ffc72c',view:visual.view},visual.facing);
    const x=Math.round(ORIGIN_X+(b.x-a.x-visual.offsetX)/visual.scale);
    const y=Math.round(ORIGIN_Y+(b.y-ballHeight(b.z)-a.y+visual.lift)/visual.scale);
-   const near=grid.slice(y-2,y+3).flatMap(row=>row.slice(x-2,x+3));
+   const near=grid.slice(y-3,y+4).flatMap(row=>row.slice(x-3,x+4));
    expect(near).toContain(playerTraits(a.id).skin);
    // The higher source resolution retains the prior on-court footprint.
-   expect(64*visual.scale).toBeGreaterThan(58);
-   expect(64*visual.scale).toBeLessThan(65);
+   expect(96*visual.scale).toBeGreaterThan(58);
+   expect(96*visual.scale).toBeLessThan(65);
   }
  });
  it('keeps the projection continuous and label lanes separate',()=>{
