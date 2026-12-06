@@ -1717,13 +1717,13 @@ function App() {
     return <div className="cv-franchise franchise-entry"><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening the draft room…</main>}><AllTimeDraft onExit={() => setScreen('menu')} onStart={(l, e, teamId, name) => { enterApp(l, e, teamId, name); setTab('dashboard'); }} /></Suspense></div>;
   }
   if (screen === 'community') {
-    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening Community…</main>}><Community key={communityTab} initialTab={communityTab} onExit={() => { setCommunityUser(null); setScreen('menu'); }} user={communityUser} onUser={u => setCommunityUser(u || null)} /></Suspense></>;
+    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening Community…</main>}><Community key={communityTab} initialTab={communityTab} onExit={() => { setCommunityUser(null); setScreen('menu'); }} user={communityUser} onUser={u => setCommunityUser(u || null)} /></Suspense></MenuScreen></>;
   }
   if (screen === 'online') {
-    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening Online Leagues…</main>}><OnlineLeaguesPage onExit={() => setScreen('menu')} onOpen={openOnlineLeague} /></Suspense></>;
+    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening Online Leagues…</main>}><OnlineLeaguesPage onExit={() => setScreen('menu')} onOpen={openOnlineLeague} /></Suspense></MenuScreen></>;
   }
   if (screen === 'clubs') {
-    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening Clans…</main>}><ClubsPage onExit={() => setScreen('menu')} onUser={u => { setCommunityTab('friends'); setCommunityUser(u); setScreen('community'); }} /></Suspense></>;
+    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening Clans…</main>}><ClubsPage onExit={() => setScreen('menu')} onUser={u => { setCommunityTab('friends'); setCommunityUser(u); setScreen('community'); }} /></Suspense></MenuScreen></>;
   }
   if (screen === 'updates') {
     return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening the updates…</main>}><UpdatesHub onExit={() => setScreen('menu')} /></Suspense></>;
@@ -1732,17 +1732,17 @@ function App() {
     return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening the event…</main>}><HolidayEventPage onExit={() => setScreen('menu')} onCloset={() => setScreen('closet')} /></Suspense></>;
   }
   if (screen === 'closet') {
-    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening your Closet…</main>}><ClosetPage onExit={() => setScreen('menu')} onProfile={() => { setProfileTab('profile'); setScreen('profile'); }} /></Suspense></>;
+    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening your Closet…</main>}><ClosetPage onExit={() => setScreen('menu')} onProfile={() => { setProfileTab('profile'); setScreen('profile'); }} /></Suspense></MenuScreen></>;
   }
   if (screen === 'friendList') {
-    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening your friend list…</main>}><FriendListPage onExit={() => setScreen('menu')} onFind={() => setScreen('friends')} onUser={u => { setCommunityTab('friends'); setCommunityUser(u); setScreen('community'); }} /></Suspense></>;
+    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening your friend list…</main>}><FriendListPage onExit={() => setScreen('menu')} onFind={() => setScreen('friends')} onUser={u => { setCommunityTab('friends'); setCommunityUser(u); setScreen('community'); }} /></Suspense></MenuScreen></>;
   }
   if (screen === 'friends') {
-    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening Friends…</main>}><FriendsPage onClubs={() => setScreen('clubs')} onOnline={() => setScreen('online')} onExit={() => setScreen('menu')} onUser={u => { setCommunityTab('friends'); setCommunityUser(u); setScreen('community'); }} onCommunity={() => { setCommunityUser(null); setCommunityTab('boards'); setScreen('community'); }} /></Suspense></>;
+    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening Friends…</main>}><FriendsPage onClubs={() => setScreen('clubs')} onOnline={() => setScreen('online')} onExit={() => setScreen('menu')} onUser={u => { setCommunityTab('friends'); setCommunityUser(u); setScreen('community'); }} onCommunity={() => { setCommunityUser(null); setCommunityTab('boards'); setScreen('community'); }} /></Suspense></MenuScreen></>;
   }
   // The GM Locker lives in the Player Profile now: an old #/locker link opens its Trophy room.
   if (screen === 'profile' || screen === 'locker') {
-    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening your profile…</main>}><ProfileHub key={`${screen}-${profileTab}`} initialTab={screen === 'locker' ? 'trophies' : profileTab} onExit={() => setScreen('menu')} onCloset={() => setScreen('closet')} /></Suspense></>;
+    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening your profile…</main>}><ProfileHub key={`${screen}-${profileTab}`} initialTab={screen === 'locker' ? 'trophies' : profileTab} onExit={() => setScreen('menu')} onCloset={() => setScreen('closet')} /></Suspense></MenuScreen></>;
   }
   if (screen === 'settings') {
     return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening Settings…</main>}><SettingsPage onExit={() => setScreen('menu')} backup={<BackupPanel />}
@@ -1764,13 +1764,13 @@ function App() {
     return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening Survival…</main>}><Survival onExit={() => setScreen('menu')} /></Suspense></MenuScreen></>;
   }
   if (screen === 'relics' || screen === 'shop') {
-    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening the Relic {screen === 'shop' ? 'Shop' : 'Vault'}…</main>}><RelicVault key={screen} view={screen === 'shop' ? 'shop' : 'vault'} onSwitch={() => setScreen(screen === 'shop' ? 'relics' : 'shop')} onExit={() => setScreen('menu')} /></Suspense></>;
+    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening the Relic {screen === 'shop' ? 'Shop' : 'Vault'}…</main>}><RelicVault key={screen} view={screen === 'shop' ? 'shop' : 'vault'} onSwitch={() => setScreen(screen === 'shop' ? 'relics' : 'shop')} onExit={() => setScreen('menu')} /></Suspense></MenuScreen></>;
   }
   if (screen === 'levelRoad' || screen === 'trophyRoad') {
-    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening the road…</main>}><RoadPage key={screen} road={screen === 'levelRoad' ? 'level' : 'trophy'} onSwitch={() => setScreen(screen === 'levelRoad' ? 'trophyRoad' : 'levelRoad')} onExit={() => setScreen('menu')} /></Suspense></>;
+    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening the road…</main>}><RoadPage key={screen} road={screen === 'levelRoad' ? 'level' : 'trophy'} onSwitch={() => setScreen(screen === 'levelRoad' ? 'trophyRoad' : 'levelRoad')} onExit={() => setScreen('menu')} /></Suspense></MenuScreen></>;
   }
   if (screen === 'seasonPass') {
-    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening the Season Pass…</main>}><SeasonPassPage onExit={() => setScreen('menu')} onRelics={() => setScreen('relics')} /></Suspense></>;
+    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening the Season Pass…</main>}><SeasonPassPage onExit={() => setScreen('menu')} onRelics={() => setScreen('relics')} /></Suspense></MenuScreen></>;
   }
   if (screen === 'yourCareer') {
     return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening Your Career…</main>}><YourCareer onExit={() => setScreen('menu')} /></Suspense></>;

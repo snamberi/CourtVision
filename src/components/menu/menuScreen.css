@@ -14,8 +14,8 @@
 .menu-screen-heading > div:first-child { min-width: 0; overflow-wrap: anywhere; }
 .menu-screen-actions, .menu-screen-status { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .menu-screen-status { margin-top: 8px; color: var(--menu-muted); font-size: 13px; }
-.menu-screen .game-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 16px; font-weight: 650; }
-:root .menu-screen .game-picker select {
+.menu-screen .menu-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 16px; font-weight: 650; }
+:root .menu-screen .menu-picker select {
   min-height: 40px;
   min-width: 0;
   max-width: 100%;
@@ -27,3 +27,15 @@
   font: inherit;
 }
 :root .menu-screen .arcade-game-content { min-width: 0; background: var(--menu-surface); border-color: var(--menu-line); }
+:root .menu-screen .arcade-switch button { font: 650 13px/1.4 var(--menu-font); }
+:root .menu-screen .signin-strip, :root .menu-screen .boards-layout {
+  padding: 14px;
+  border: 1px solid var(--menu-line);
+  border-radius: var(--menu-card-radius);
+  background: var(--menu-surface);
+}
+:root .menu-screen .boards-layout { display: block; }
+:root .menu-screen .board-head { gap: 8px 12px; }
+:root .menu-screen .board-head h2 { margin: 0; color: var(--menu-text); font: 750 18px/1.25 var(--menu-font); text-transform: none; }
+.menu-screen .board-head small { color: var(--menu-muted); }
+:root .menu-screen .board-head-icon { width: 34px; height: 34px; border: 1px solid var(--menu-line); border-radius: var(--menu-control-radius); }

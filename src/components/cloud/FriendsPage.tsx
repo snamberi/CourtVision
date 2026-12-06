@@ -1,4 +1,4 @@
-import { OfficeArt } from '../OfficeDisplay';
+import { MenuHeading } from '../menu/MenuScreen';
 import '../extrasRooms.css';
 import { PageJumps } from '../PageJumps';
 import { useEffect, useState } from 'react';
@@ -24,10 +24,7 @@ export function FriendsPage({ onExit, onUser, onCommunity, onClubs, onOnline }: 
   const acct = useAccount();
   const signedIn = acct.status === 'signedIn';
   return <div className="hunt extras-room locker friends-page">
-    <header className="hunt-top">
-      <button className="hunt-exit" onClick={onExit}><PixelIcon name="exit" size={16} /> Main Menu</button>
-      <OfficeArt name="mini-oneOnOne" /><div className="hunt-title"><span className="pixel-eyebrow">YOUR CREW</span><h1>Friends</h1></div>
-    </header>
+    <MenuHeading title="Friends" onBack={onExit} />
     <PageJumps />
     {!cloudEnabled ? <p className="empty-state">Accounts and friends are not switched on for this site yet.</p> : <div className="friends-grid">
       {!signedIn && <section className="locker-bay friends-signin">

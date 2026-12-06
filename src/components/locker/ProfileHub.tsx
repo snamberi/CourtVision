@@ -1,4 +1,5 @@
-import { OfficeArt } from '../OfficeDisplay';
+import { MenuHeading } from '../menu/MenuScreen';
+import { SectionLinks } from '../menu/SectionLinks';
 import '../extrasRooms.css';
 import { PageJumps } from '../PageJumps';
 import { useEffect, useState } from 'react';
@@ -72,13 +73,10 @@ export function ProfileHub({ onExit, onCloset, initialTab = 'profile' }: { onExi
   const trophies = shelf.length + hunt.wins + gm.titles + earned.length + rebuildTitles;
 
   return <div className="hunt extras-room locker">
-    <header className="hunt-top">
-      <button className="hunt-exit" onClick={onExit}><PixelIcon name="exit" size={16} /> Main Menu</button>
-      <OfficeArt name="profile" /><div className="hunt-title"><span className="pixel-eyebrow">YOUR CARD, ACHIEVEMENTS AND TROPHIES</span><h1>Player Profile</h1></div>
-      {onCloset && <button className="relic-switch" onClick={onCloset}><PixelIcon name="star" size={16} /> Closet</button>}
-    </header>
+    <MenuHeading title="Player Profile" onBack={onExit}
+      actions={onCloset && <button type="button" className="arena-secondary" onClick={onCloset}>Closet</button>} />
+    <SectionLinks label="Profile sections" options={TABS} current={tab} onSelect={setTab} />
     <PageJumps />
-    <div className="profile-tabs code-mode-actions" role="tablist" aria-label="Profile sections">{TABS.map(t => <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>{t.label}</button>)}</div>
 
     {tab === 'profile' && <ProfilePanel onCloset={onCloset} extras={<><div className="profile-extras"><LegacyPanel legacy={legacy} compact /><FavoritesPanel /></div><TrophyCase /><RelicShelf /></>} />}
     {tab === 'achievements' && <ModeAchievements stats={modes} rarity={rarity} />}

@@ -1,4 +1,5 @@
-import { OfficeArt } from '../OfficeDisplay';
+import { MenuHeading } from '../menu/MenuScreen';
+import { SectionLinks } from '../menu/SectionLinks';
 import '../extrasRooms.css';
 import { SCENARIOS } from '../../simulation/rebuildScenarios';
 import { PageJumps } from '../PageJumps';
@@ -59,19 +60,14 @@ const day = (offset: number) => new Date(Date.now() - offset * 86_400_000).toISO
 export function Community({ onExit, user, onUser, initialTab = 'boards' }: { onExit: () => void; user: string | null; onUser: (username: string | null) => void; initialTab?: Tab }) {
   const acct = useAccount();
   const [tab, setTab] = useState<Tab>(initialTab);
-  const tabs: [Tab, string][] = [['boards', 'Leaderboards'], ['ranked', 'Ranked'], ['pvp', 'Hunt PvP'], ['friends', 'Friends'], ['me', acct.status === 'signedIn' ? 'Your account' : 'Sign in']];
+  const tabs: [Tab, string][] = [['boards', 'Leaderboards'], ['ranked', 'Ranked'], ['pvp', 'Hunt PvP'], ['friends', 'Friends'], ['me', 'Account']];
   return <div className="hunt extras-room locker community">
-    <header className="hunt-top">
-      <button className="hunt-exit" onClick={user ? () => onUser(null) : onExit}><PixelIcon name="exit" size={16} /> {user ? 'Back' : 'Main Menu'}</button>
-      <OfficeArt name="podium" /><div className="hunt-title"><span className="pixel-eyebrow">PLAY AGAINST EVERYONE</span><h1>{user ? `@${user}` : 'Community'}</h1></div>
-    </header>
+    <MenuHeading title={user ? `@${user}` : 'Community'} onBack={user ? () => onUser(null) : onExit} backLabel={user ? 'Community' : 'Main Menu'} />
+    {cloudEnabled && !user && <SectionLinks label="Community sections" options={tabs.map(([id, label]) => ({ id, label }))} current={tab} onSelect={setTab} />}
     <PageJumps />
     {!cloudEnabled ? <><p className="empty-state">Accounts and online leaderboards are not switched on for this site yet.</p></>
       : user ? <ProfileView username={user} onUser={onUser} />
         : <>
-          <div className="stats-view-toggle community-tabs" role="tablist" aria-label="Community">
-            {tabs.map(([id, label]) => <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>{label}</button>)}
-          </div>
           {acct.status !== 'signedIn' && tab !== 'me' && <SignInStrip />}
           {tab === 'boards' && <Boards onUser={onUser} />}
           {tab === 'ranked' && <Ranked onUser={onUser} />}
@@ -83,7 +79,7 @@ export function Community({ onExit, user, onUser, initialTab = 'boards' }: { onE
 }
 
 function SignInStrip() {
-  return <div className="signin-strip"><span>Sign in to appear on the boards, play ranked and PvP, and keep your progress on every device.</span><button className="primary" onClick={openSignIn}>Sign in</button></div>;
+  return <div className="signin-strip"><span>Sign in for ranked play and to appear on leaderboards.</span><button className="arena-gold" onClick={openSignIn}>Sign in</button></div>;
 }
 
 // ---------------------------------------------------------------- leaderboards
@@ -116,12 +112,15 @@ function Boards({ onUser }: { onUser: (u: string) => void }) {
   }
   const current = BOARDS.find(b => b.id === board)!;
   return <section className="locker-bay boards-layout">
-    <nav className="board-nav" role="radiogroup" aria-label="Leaderboard">{BOARD_GROUPS.map(g => <div key={g} className="board-nav-group">
-      <small>{g.toUpperCase()}</small>
-      {BOARDS.filter(b => b.group === g).map(b => <button key={b.id} role="radio" aria-checked={board === b.id} className={board === b.id ? 'selected' : ''} onClick={() => setBoard(b.id)}><PixelIcon name={b.icon} size={14} /><span>{b.label}</span></button>)}
-    </div>)}</nav>
+    <label className="menu-picker">Leaderboard
+      <select value={board} onChange={e => setBoard(e.target.value as BoardId)}>
+        {BOARD_GROUPS.map(group => <optgroup key={group} label={group}>
+          {BOARDS.filter(board => board.group === group).map(board => <option key={board.id} value={board.id}>{board.label}</option>)}
+        </optgroup>)}
+      </select>
+    </label>
     <div className="board-main">
-    <header className="board-head"><span className="board-head-icon"><PixelIcon name={current.icon} size={22} /></span><div><span className="pixel-eyebrow">{current.group.toUpperCase()} · RANKED BY {label.toUpperCase()}</span><h2>{current.label}</h2></div>
+    <header className="board-head"><span className="board-head-icon"><PixelIcon name={current.icon} size={18} /></span><div><h2>{current.label}</h2><small>{current.group} · Ranked by {label}</small></div>
     <div className="board-options">
       {(board === 'wrebuild' || board === 'wcareer' || board === 'whunt' || board === 'w820' || board === 'wcat' || board === 'wguess' || board === 'whilo' || board === 'wbracket') && <button aria-pressed={lastWeek} onClick={() => setLastWeek(v => !v)}>{lastWeek ? `Last week (${weeks.last})` : `This week (${weeks.now})`}</button>}
       {board === 'players' && <button aria-pressed={weeklyPlayers} onClick={() => setWeeklyPlayers(v => !v)}>{weeklyPlayers ? 'This week' : 'All time'}</button>}

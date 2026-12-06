@@ -1,4 +1,4 @@
-import { OfficeArt } from '../OfficeDisplay';
+import { MenuHeading } from '../menu/MenuScreen';
 import '../extrasRooms.css';
 import { useEffect, useState } from 'react';
 import { cloudEnabled, useAccount } from '../../cloud/account';
@@ -33,10 +33,7 @@ export function OnlineLeaguesPage({ onExit, onOpen }: { onExit: () => void; onOp
     try { await onOpen(l); } catch (e) { setError((e as Error).message); setBusy(null); }
   };
   return <div className="hunt extras-room locker online-page">
-    <header className="hunt-top">
-      <button className="hunt-exit" onClick={onExit}><PixelIcon name="exit" size={16} /> Main Menu</button>
-      <OfficeArt name="franchise" /><div className="hunt-title"><span className="pixel-eyebrow">GM MODE · WITH FRIENDS</span><h1>Online Leagues</h1></div>
-    </header>
+    <MenuHeading title="Online Leagues" onBack={onExit} />
     {!cloudEnabled ? <p className="empty-state">Accounts and online leagues are not switched on for this site yet.</p> : !signedIn ? <section className="locker-bay">
       <h2><PixelIcon name="team" size={18} /> Run a league with your friends</h2>
       <p>Two to eight friends share one league, each running a team. Make your moves, press Ready, and the league moves forward when everyone is ready (or the deadline passes). Trades between friends need both of you to agree.</p>

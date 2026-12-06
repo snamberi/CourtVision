@@ -1,7 +1,7 @@
-import { OfficeArt } from '../OfficeDisplay';
+import { MenuHeading } from '../menu/MenuScreen';
+import { SectionLinks } from '../menu/SectionLinks';
 import '../extrasRooms.css';
 import { useState } from 'react';
-import { PixelIcon } from '../PixelIcon';
 import { AvatarEditor } from '../AvatarEditor';
 import { ClosetPickers, CLOSET_TABS, type ClosetTab } from '../ProfilePanel';
 import { MyRatingsPanel, PetsPanel } from './PlayerAndPets';
@@ -17,13 +17,9 @@ import './locker.css';
 export function ClosetPage({ onExit, onProfile, initialTab = 'character' }: { onExit: () => void; onProfile?: () => void; initialTab?: ClosetTab }) {
   const [tab, setTab] = useState<ClosetTab>(initialTab);
   return <div className="hunt extras-room locker closet-page">
-    <header className="hunt-top">
-      <button className="hunt-exit" onClick={onExit}><PixelIcon name="exit" size={16} /> Main Menu</button>
-      <OfficeArt name="career" /><div className="hunt-title"><span className="pixel-eyebrow">YOUR CHARACTER AND EVERY COSMETIC</span><h1>Closet</h1></div>
-      {onProfile && <button className="relic-switch" onClick={onProfile}><PixelIcon name="team" size={16} /> Profile</button>}
-    </header>
-    <div className="profile-tabs code-mode-actions" role="tablist" aria-label="Closet sections">{CLOSET_TABS.map(t =>
-      <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>{t.label}</button>)}</div>
+    <MenuHeading title="Closet" onBack={onExit}
+      actions={onProfile && <button type="button" className="arena-secondary" onClick={onProfile}>Profile</button>} />
+    <SectionLinks label="Closet sections" options={CLOSET_TABS} current={tab} onSelect={setTab} />
     {tab === 'character' ? <AvatarEditor /> : tab === 'ratings' ? <MyRatingsPanel /> : tab === 'pets' ? <PetsPanel /> : <ClosetPickers tab={tab} />}
   </div>;
 }

@@ -1,4 +1,5 @@
-import { OfficeArt } from '../OfficeDisplay';
+import { MenuHeading } from '../menu/MenuScreen';
+import { SectionLinks } from '../menu/SectionLinks';
 import '../extrasRooms.css';
 import { RelicMastery50 } from './RelicMastery50';
 import { mastered50 } from '../../relics/mastery50';
@@ -22,7 +23,6 @@ import { RelicArt } from './RelicArt';
 import '../hunt/hunt.css';
 import './relics.css';
 import { ShopCosmetics } from './ShopCosmetics';
-import { SmallRoom } from '../presentation/SmallRoom';
 import { SecretCosmeticFound, SecretCosmeticsSection } from './SecretCosmetics';
 import { SHOP_COSMETIC_WEIGHTS } from '../../relics/shopCosmetics';
 import { weeklyEvent } from '../../retention/weeklyEvent';
@@ -115,15 +115,12 @@ export function RelicVault({ onExit, view = 'vault', onSwitch }: { onExit: () =>
   const toEpic = PITY.epic - state.pity.epic, toLegendary = PITY.legendary - state.pity.legendary, toMythic = PITY.mythic - state.pity.mythic;
   const toLucky = LUCKY_PITY - (state.pity.lucky % LUCKY_PITY);
   return <div className={`hunt extras-room relic-vault ${compact ? 'compact-inventory' : ''}`}>
-    <header className="hunt-top">
-      <button className="hunt-exit" onClick={onExit}><PixelIcon name="exit" size={16} /> Main Menu</button>
-      <OfficeArt name={shop ? 'coin' : 'chest'} /><div className="hunt-title"><span className="pixel-eyebrow">{shop ? 'SPEND YOUR COINS · NEW RELICS EVERY DAY' : 'YOUR COLLECTION · EVERY MODE'}</span><h1>{shop ? 'Relic Shop' : 'Relic Vault'}</h1></div>
-      {onSwitch && <button className="relic-switch" onClick={onSwitch}><PixelIcon name={shop ? 'crown' : 'star'} size={16} /> {shop ? 'Relic Vault' : 'Shop'}</button>}
-    </header>
+    <MenuHeading title={shop ? 'Relic Shop' : 'Relic Vault'} onBack={onExit} />
+    {onSwitch && <SectionLinks label="Relic sections" options={[{ id: 'vault', label: 'Vault' }, { id: 'shop', label: 'Shop' }]} current={view}
+      onSelect={next => { if (next !== view) onSwitch(); }} />}
     <PageJumps />
     <label><input type="checkbox" checked={compact} onChange={e => {setCompact(e.target.checked); try {localStorage.setItem('cv-compact-inventory', e.target.checked ? '1' : '0');} catch { /* session only */ }}} /> Compact inventory · no reveal animations</label>
 
-    <SmallRoom kind={shop ? 'shop' : 'archive'} title={shop ? 'The collector’s counter' : 'Your collection, on display'} detail={shop ? 'Browse today’s relics, find your next cosmetic and build your collection.' : 'Inspect your relics and choose what to equip for your next run.'} />
     <section className="relic-stats" aria-label="Your relics">
       <div><span>Relic Spins</span><b>{state.spins}</b>{(state.luckySpins ?? 0) >= 10 && <button disabled={rolling} onClick={() => spinAll('free')}>Use 10 free Lucky Spins</button>}
         {(state.luckySpins ?? 0) > 0 && <small>+{state.luckySpins} free Lucky Spin{state.luckySpins === 1 ? '' : 's'}</small>}</div>

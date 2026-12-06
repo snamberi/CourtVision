@@ -59,7 +59,7 @@ export function Arcade({ tab, onTab, onExit }: { tab: ArcadeTab; onTab: (t: Arca
   }, []);
   return <main className="hunt extras-room locker arcade">
     <MenuHeading title={GAME_NAMES[tab]} onBack={onExit} backLabel="Minigames" />
-    <label className="game-picker">Switch game
+    <label className="menu-picker">Switch game
       <select value={tab} onChange={e => onTab(e.target.value as ArcadeTab)}>
         {Object.entries(ARCADE_GROUPS).map(([label, games]) => <optgroup key={label} label={label}>
           {games.map(game => <option key={game} value={game}>{GAME_NAMES[game]}</option>)}
@@ -107,7 +107,7 @@ function GuessBoard({ h, answer, guesses, onGuess, ended }: { h: NbaHistory; ans
         }} autoComplete="off" />
       {matches.length > 0 && <ul className="arcade-suggest" role="listbox">{matches.map((f, i) => <li key={f.idx}><button id={`guess-opt-${f.idx}`} role="option" aria-selected={i === active} className={i === active ? 'active' : ''} onMouseEnter={() => setActive(i)} onClick={() => guess(f)}><b>{f.name}</b><small>{f.team} · {f.debut}-{String(f.last).slice(2)}</small></button></li>)}</ul>}
     </div>}
-    <div className="arcade-grid" role="table" aria-label="Your guesses">
+    <div className="arcade-grid" role="table" aria-label="Your guesses" tabIndex={0}>
       <div className="arcade-row arcade-head" role="row"><span role="columnheader">Player</span>{['Team', 'Pos', 'Height', 'Debut', 'PPG', 'All-Star'].map(l => <span key={l} role="columnheader">{l}</span>)}</div>
       {Array.from({ length: GUESS_TRIES }, (_, i) => {
         const r = rows[i], f = guesses[i] != null ? byIdx.get(guesses[i]) : null;

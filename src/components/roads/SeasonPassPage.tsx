@@ -1,4 +1,4 @@
-import { OfficeArt } from '../OfficeDisplay';
+import { MenuHeading } from '../menu/MenuScreen';
 import '../extrasRooms.css';
 import { RoadTier } from './RoadTier';
 import { PageJumps } from '../PageJumps';
@@ -61,11 +61,8 @@ export function SeasonPassPage({ onExit, onRelics }: { onExit: () => void; onRel
   const got = rewards.filter(r => r.tier <= p.tier).length;
 
   return <div className="hunt extras-room road-page season-page">
-    <header className="hunt-top">
-      <button className="hunt-exit" onClick={onExit}><PixelIcon name="exit" size={16} /> Main Menu</button>
-      <OfficeArt name="weekly" /><div className="hunt-title"><span className="pixel-eyebrow">FREE FOR EVERYONE · EVERY MODE COUNTS</span><h1>Season Pass</h1></div>
-      {onRelics && <button className="relic-switch" onClick={onRelics}><PixelIcon name="flame" size={16} /> Relic Vault{free ? ` · ${free} free Lucky Spin${free === 1 ? '' : 's'}` : ''}</button>}
-    </header>
+    <MenuHeading title="Season Pass" onBack={onExit}
+      actions={onRelics && <button type="button" className="arena-secondary" onClick={onRelics}>Relic Vault{free ? ` · ${free} free Lucky Spin${free === 1 ? '' : 's'}` : ''}</button>} />
     <PageJumps />
     <section className="qol-panel"><h2>Next three tier rewards</h2>{tier >= SEASON_TIERS ? <p>All tiers completed.</p> : <ol className="qol-next-rewards">{Array.from({length: Math.min(3, SEASON_TIERS - tier)}, (_, i) => tier + i + 1).map(next => <li key={next}><b>Tier {next}</b><p>1 Lucky Spin{rewards.find(r => r.tier === next) ? ` + ${rewards.find(r => r.tier === next)!.name}` : ''}</p></li>)}</ol>}</section>
     <RoadTier completed={tier} total={SEASON_TIERS} />

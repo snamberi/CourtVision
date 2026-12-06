@@ -1,11 +1,10 @@
-import { OfficeArt } from '../OfficeDisplay';
+import { MenuHeading } from '../menu/MenuScreen';
 import '../extrasRooms.css';
 import { PageJumps } from '../PageJumps';
 import { useEffect, useState, type ReactNode } from 'react';
 import { LEVEL_ROAD } from '../../profile/cosmetics';
 import { TROPHY_ROAD, TROPHY_MAX, trophyParts } from '../../profile/trophyRoad';
 import { MAX_LEVEL, levelFor, totalXp, PROFILE_EVENT } from '../../profile/profile';
-import { PixelIcon } from '../PixelIcon';
 import { BrawlRoad, type RoadStop } from './BrawlRoad';
 import { RoadReward } from './RoadReward';
 import '../hunt/hunt.css';
@@ -31,11 +30,8 @@ export function RoadPage({ road, onExit, onSwitch }: { road: 'level' | 'trophy';
   useProgressTick();
   const level = road === 'level';
   return <div className="hunt extras-room road-page">
-    <header className="hunt-top">
-      <button className="hunt-exit" onClick={onExit}><PixelIcon name="exit" size={16} /> Main Menu</button>
-      <OfficeArt name={level ? 'profile' : 'podium'} /><div className="hunt-title"><span className="pixel-eyebrow">{level ? 'COURT SCORE FROM EVERY MODE' : 'WIN TO CLIMB'}</span><h1>{level ? 'Level Road' : 'Trophy Road'}</h1></div>
-      {onSwitch && <button className="relic-switch" onClick={onSwitch}><PixelIcon name={level ? 'trophy' : 'chart'} size={16} /> {level ? 'Trophy Road' : 'Level Road'}</button>}
-    </header>
+    <MenuHeading title={level ? 'Level Road' : 'Trophy Road'} onBack={onExit}
+      actions={onSwitch && <button type="button" className="arena-secondary" onClick={onSwitch}>{level ? 'Trophy Road' : 'Level Road'}</button>} />
     <PageJumps />
     {level ? <LevelRoadView /> : <TrophyRoadView />}
   </div>;
