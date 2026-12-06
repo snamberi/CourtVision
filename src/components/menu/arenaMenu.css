@@ -1,4 +1,4 @@
-:is(.cv-arena, .arena-nav) {
+:root {
   --menu-width: 1100px;
   --menu-gutter: clamp(16px, 4vw, 40px);
   --menu-page: var(--c-any-10141b, #10141b);
@@ -11,10 +11,13 @@
   --menu-accent: var(--c-any-ffc482, #ffc482);
   --menu-on-accent: var(--c-any-26170b, #26170b);
   --menu-font: 'Inter', system-ui, sans-serif;
+  --menu-card-radius: 12px;
+  --menu-control-radius: 8px;
+  --menu-title-size: clamp(34px, 5vw, 52px);
 }
 
-:root.menu-gold :is(.cv-arena, .arena-nav) { --menu-accent: var(--c-any-ffd45c, #ffd45c); }
-:root:is([data-cv-theme], [data-cv-mode="light"]) :is(.cv-arena, .arena-nav) {
+:root.menu-gold { --menu-accent: var(--c-any-ffd45c, #ffd45c); }
+:root:is([data-cv-theme], [data-cv-mode="light"]) {
   --menu-page: var(--look-page);
   --menu-header: var(--look-panel);
   --menu-surface: var(--look-panel);
@@ -111,7 +114,7 @@
 
 .arena-content { flex: 1; padding-block: clamp(27px, 4.3vw, 62px) clamp(36px, 6vw, 76px); }
 .arena-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: clamp(18px, 3vw, 30px); }
-:root .cv-arena .arena-heading h1 { margin: 0; color: var(--menu-text); font: 750 clamp(34px, 5vw, 52px)/1.05 var(--menu-font); letter-spacing: -.055em; text-transform: none; }
+:root .cv-arena .arena-heading h1 { margin: 0; color: var(--menu-text); font: 750 var(--menu-title-size)/1.05 var(--menu-font); letter-spacing: -.055em; text-transform: none; }
 :root .cv-arena :is(.arena-section, .arena-panel, .arena-dialog-head) h2 { margin: 0 0 12px; color: var(--menu-text); font: 700 18px/1.25 var(--menu-font); letter-spacing: -.02em; text-transform: none; }
 :root .cv-arena :is(.arena-secondary, .arena-gold, .arena-dialog-head button) {
   display: inline-flex;
@@ -215,7 +218,7 @@
 
 .arena-clock { display: flex; align-items: center; gap: 8px; color: var(--menu-muted); font-size: 13px; white-space: nowrap; }
 .arena-week-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 12px; align-items: start; }
-.arena-panel { min-width: 0; padding: clamp(14px, 2vw, 20px); border: 1px solid var(--menu-line); background: var(--menu-surface); border-radius: 12px; }
+.arena-panel { min-width: 0; padding: clamp(14px, 2vw, 20px); border: 1px solid var(--menu-line); background: var(--menu-surface); border-radius: var(--menu-card-radius); }
 .arena-feature { position: relative; display: flex; align-items: center; min-height: 146px; overflow: hidden; grid-column: 1 / -1; }
 .arena-feature > img { position: absolute; inset: 0 0 0 auto; width: 40%; height: 100%; object-fit: cover; opacity: .7; mask-image: linear-gradient(90deg, transparent, var(--c-any-000000, #000) 50%); image-rendering: pixelated; }
 .arena-feature > div { z-index: 1; max-width: 66%; }

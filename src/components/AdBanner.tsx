@@ -65,8 +65,8 @@ function SponsorCreative({ sponsor }: { sponsor: Sponsor }) {
 }
 
 /**
- * One advertisement banner. `slot` picks the placement (and its size class): 'top' is the slim strip under the
- * header, 'inline' sits at the end of each page's content, 'menu' closes out the main menu. Always labelled
+ * One advertisement banner. `slot` picks the ad unit and its size class: 'top' is the primary in-game placement,
+ * 'inline' is the secondary content placement, and 'menu' is for the main menu. Always labelled
  * "Advertisement" so it can't be mistaken for app content.
  *
  * A Google unit stays collapsed until Google reports an ad, so an empty ("unfilled") response never flashes a

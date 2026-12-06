@@ -1,9 +1,9 @@
-import { OfficeArt } from './OfficeDisplay';
 import { lazy, Suspense, useState } from 'react';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
 import { calculateOverall } from '../simulation/engine/overall';
-import { PlayerAvatar } from './PlayerAvatar';
+import { PlayerNameTag } from './PlayerAvatar';
+import { PixelIcon } from './PixelIcon';
 import { defaultTeam } from '../profile/favorites';
 
 const ExpansionDraftBoard = lazy(() => import('./ExpansionDraftBoard').then(m => ({ default: m.ExpansionDraftBoard })));
@@ -11,10 +11,11 @@ const ExpansionDraftBoard = lazy(() => import('./ExpansionDraftBoard').then(m =>
 interface Props {
   league: League;
   extras: GMLeagueExtras;
+  onBack: () => void;
   onConfirm: (league: League, extras: GMLeagueExtras, controlledTeamId: string, asOwner?: boolean) => void;
 }
 
-export function ChooseTeamScreen({ league, extras, onConfirm }: Props) {
+export function ChooseTeamScreen({ league, extras, onConfirm, onBack }: Props) {
   const [mode, setMode] = useState<'pick' | 'create' | 'own'>('pick');
   // Your favourite team (Profile) is picked for you when it is in this league; any team can still be chosen.
   const [pickedTeamId, setPickedTeamId] = useState(() => defaultTeam(league.teams.map(t => t.teamId)));
@@ -26,46 +27,43 @@ export function ChooseTeamScreen({ league, extras, onConfirm }: Props) {
   };
 
   const confirmPick = () => onConfirm(league, extras, pickedTeamId);
-  const previewPlayers = [...(league.teams.find((team) => team.teamId === pickedTeamId)?.seasons ?? [])]
+  const pickedTeam = league.teams.find(team => team.teamId === pickedTeamId);
+  const previewPlayers = [...(pickedTeam?.seasons ?? [])]
     .sort((a, b) => calculateOverall(b) - calculateOverall(a)).slice(0, 5);
 
   return (
-    <div className="main-menu office-page team-entry">
-      <header className="office-heading"><OfficeArt name="franchise" /><div><span className="pixel-eyebrow">{league.teams.length} franchises</span><h1 className="menu-title">CHOOSE YOUR TEAM</h1></div></header>
-
-
-      <div className="mode-grid">
-        <button className={`mode-card ${mode === 'pick' ? 'selected' : ''}`} aria-pressed={mode === 'pick'} onClick={() => setMode('pick')}>
-          <OfficeArt name="career" /><h3>Pick an Existing Team</h3>
-          <p>Take over one of the league's {league.teams.length} teams as-is{league.historical ? ', with its real roster' : ''}.</p>
-        </button>
-        <button className={`mode-card ${mode === 'create' ? 'selected' : ''}`} aria-pressed={mode === 'create'} onClick={() => setMode('create')}>
-          <OfficeArt name="mini-dailyDraft" /><h3>Create Your Own Team</h3>
-          <p>A real expansion draft: every team files a protection list, then you pick your roster from the exposed players.</p>
-        </button>
-        <button className={`mode-card ${mode === 'own' ? 'selected' : ''}`} aria-pressed={mode === 'own'} onClick={() => setMode('own')}>
-          <OfficeArt name="legends" /><h3>Own a Team</h3>
-          <p>The Owner's Box: hire a GM to run it, set the goal and the budget, build the arena, vote on the rules.</p>
-        </button>
+    <main className="franchise-team-entry">
+      <header className="franchise-heading"><h1>Choose your team</h1>
+        <button type="button" className="franchise-home-action" onClick={onBack}>Back to setup</button>
+      </header>
+      <div className="franchise-segments" role="group" aria-label="Franchise role">
+        <button type="button" aria-pressed={mode === 'pick'} onClick={() => setMode('pick')}>Manage a team</button>
+        <button type="button" aria-pressed={mode === 'create'} onClick={() => setMode('create')}>Expansion team</button>
+        <button type="button" aria-pressed={mode === 'own'} onClick={() => setMode('own')}>Own a team</button>
       </div>
 
       {(mode === 'pick' || mode === 'own') && (
-        <div className="team-pick-list">
-          <select aria-label="Team to manage" className="year-input" value={pickedTeamId} onChange={(e) => setPickedTeamId(e.target.value)}>
+        <section className="franchise-home-card franchise-team-picker">
+          {mode === 'own' && <p>Hire a GM to run the roster while you handle the budget, arena, and league votes.</p>}
+          <label>Team<select aria-label={mode === 'own' ? 'Team to own' : 'Team to manage'} className="year-input" value={pickedTeamId} onChange={(e) => setPickedTeamId(e.target.value)}>
             {league.teams.map((t) => (
               <option key={t.teamId} value={t.teamId}>{t.name} (avg OVR {avgOverall(t.teamId)})</option>
             ))}
-          </select>
-          <div className="team-pick-preview" aria-label="Top players on the selected team">
-            {previewPlayers.map((player) => <div key={player.playerId}><PlayerAvatar playerId={player.playerId} teamId={player.teamId} jerseyNumber={player.jerseyNumber} age={player.age} size={80} /><strong>{player.playerId}</strong><span>{calculateOverall(player)} OVR</span></div>)}
-          </div>
+          </select></label>
+          {previewPlayers.length > 0 && <div className="franchise-team-preview">
+            <h2>Top players</h2>
+            <ul>{previewPlayers.map(player => <li key={player.playerId}>
+              <PlayerNameTag playerId={player.playerId} teamId={player.teamId} jerseyNumber={player.jerseyNumber} size={26} />
+              <span>{calculateOverall(player)} OVR</span>
+            </li>)}</ul>
+          </div>}
           {mode === 'own'
-            ? <button className="primary menu-start" onClick={() => onConfirm(league, extras, pickedTeamId, true)}>Buy the {league.teams.find((t) => t.teamId === pickedTeamId)?.name}</button>
-            : <button className="primary menu-start" onClick={confirmPick}>Take Over {league.teams.find((t) => t.teamId === pickedTeamId)?.name}</button>}
-        </div>
+            ? <button className="primary franchise-home-action" disabled={!pickedTeam} onClick={() => onConfirm(league, extras, pickedTeamId, true)}>Buy the {pickedTeam?.name}</button>
+            : <button className="primary franchise-home-action" disabled={!pickedTeam} onClick={confirmPick}><PixelIcon name="team" size={16} /> Take over {pickedTeam?.name}</button>}
+        </section>
       )}
 
       {mode === 'create' && <Suspense fallback={<p className="empty-state" role="status">Loading…</p>}><ExpansionDraftBoard league={league} extras={extras} onDone={onConfirm} /></Suspense>}
-    </div>
+    </main>
   );
 }

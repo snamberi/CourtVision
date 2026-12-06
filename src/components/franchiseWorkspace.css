@@ -1,0 +1,230 @@
+/* Reuse the main menu's tokens throughout Franchise, including older screens that read the look variables. */
+.cv-franchise {
+  --look-page: var(--menu-page);
+  --look-panel: var(--menu-surface);
+  --look-raised: var(--menu-raised);
+  --look-line: var(--menu-line);
+  --look-edge: var(--menu-line);
+  --look-text: var(--menu-text);
+  --look-muted: var(--menu-muted);
+  --look-accent: var(--menu-accent);
+  --look-on-accent: var(--menu-on-accent);
+  --look-body: var(--menu-font);
+  --look-pixel: var(--menu-font);
+  --look-shadow: none;
+  --look-radius: var(--menu-control-radius);
+  --look-border: 1px;
+  --bg: var(--menu-page);
+  --panel: var(--menu-surface);
+  --panel-2: var(--menu-raised);
+  --panel-3: var(--menu-raised);
+  --line: var(--menu-line);
+  --line-strong: var(--menu-line);
+  --line-bright: var(--menu-muted);
+  --text: var(--menu-text);
+  --text-dim: var(--menu-muted);
+  --court: var(--menu-text);
+  --amber: var(--menu-accent);
+  --amber-bright: var(--menu-accent);
+  --shadow: none;
+  --cv-bg: var(--menu-page);
+  --cv-surface: var(--menu-surface);
+  --cv-surface-raised: var(--menu-raised);
+  --cv-border: var(--menu-line);
+  --cv-text: var(--menu-text);
+  --cv-text-muted: var(--menu-muted);
+  --cv-orange: var(--menu-accent);
+  --cv-gold: var(--menu-accent);
+  --font-ui: var(--menu-font);
+  --font-pixel: var(--menu-font);
+  --font-data: var(--menu-font);
+  --ff-body: var(--menu-font);
+  --ff-display: var(--menu-font);
+  background: var(--menu-page);
+  color: var(--menu-text);
+  font: 400 14px/1.5 var(--menu-font);
+}
+
+.franchise-entry { min-height: 100svh; }
+:root .cv-franchise.app-shell { height: 100dvh; background: var(--menu-page); }
+:root .cv-franchise .app-body > main {
+  min-width: 0;
+  background: var(--menu-page);
+  padding-block: clamp(22px, 3.4vw, 50px) 110px;
+  padding-inline: clamp(16px, 3.2vw, 44px);
+  scrollbar-color: var(--menu-line) var(--menu-page);
+}
+
+:root .cv-franchise .topbar {
+  flex: 0 0 auto;
+  align-items: center;
+  min-height: 70px;
+  gap: 12px;
+  padding: 10px clamp(16px, 3vw, 36px);
+  padding-right: 58px;
+  border: 0;
+  border-bottom: 1px solid var(--menu-line);
+  background: var(--menu-header);
+  color: var(--menu-text);
+}
+.franchise-context { min-width: 0; padding-left: 12px; border-left: 1px solid var(--menu-line); color: var(--menu-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.franchise-header-actions { display: flex; align-items: center; gap: 10px; margin-inline-start: auto; }
+.franchise-date { color: var(--menu-muted); font-size: 12px; white-space: nowrap; }
+:root .cv-franchise :is(button.sidebar-toggle, button.topbar-jump, button.franchise-home-action, .franchise-segments button, .roster-controls button) {
+  display: inline-flex;
+  width: auto;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 6px 11px;
+  border: 1px solid var(--menu-line);
+  border-radius: var(--menu-control-radius);
+  background: var(--menu-surface);
+  color: var(--menu-text);
+  box-shadow: none;
+  text-shadow: none;
+  transform: none;
+  font: 650 13px/1.35 var(--menu-font);
+}
+:root .cv-franchise :is(button.sidebar-toggle, button.topbar-jump, button.franchise-home-action, .franchise-segments button, .roster-controls button):hover:not(:disabled) { background: var(--menu-raised); transform: none; }
+:root .cv-franchise :is(button.franchise-home-action.primary, button.play-button-fixed:not(.blocked)) { background: var(--menu-accent); color: var(--menu-on-accent); border-color: var(--menu-accent); }
+:root .cv-franchise button.franchise-home-action.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--menu-accent), var(--menu-text) 13%); }
+:root .cv-franchise :is(.franchise-segments, .roster-controls) button[aria-pressed="true"] { border-color: var(--menu-accent); color: var(--menu-accent); background: var(--menu-raised); }
+:root .cv-franchise button.topbar-jump { white-space: nowrap; }
+.cv-franchise .topbar-jump kbd { background: var(--menu-raised); border: 1px solid var(--menu-line); border-radius: 4px; color: var(--menu-muted); padding: 2px 5px; font-size: 10px; }
+.franchise-header-actions .page-pin-menu { padding: 4px; font-size: 12px; }
+.franchise-header-actions .page-pin-compact { position: relative; white-space: nowrap; }
+.franchise-header-actions .page-pin-options { position: absolute; right: 0; inset-block-start: calc(100% + 4px); z-index: 500; width: min(230px, 70vw); padding: 10px; border: 1px solid var(--menu-line); border-radius: var(--menu-control-radius); background: var(--menu-surface); white-space: normal; }
+
+:root .cv-franchise .sidebar { background: var(--menu-header); border: 0; border-right: 1px solid var(--menu-line); }
+.cv-franchise :is(.sidebar-head, .sidebar-foot, .sidebar-scroll) { background: var(--menu-header); }
+.cv-franchise .sidebar-foot { border-top: 1px solid var(--menu-line); }
+.cv-franchise .sidebar .sidebar-exit { margin: 0; border: 0; }
+:root .cv-franchise .sidebar .sidebar-item {
+  border: 0;
+  border-inline-start: 2px solid transparent;
+  border-radius: 6px;
+  color: var(--menu-muted);
+  background: transparent;
+  box-shadow: none;
+  font: 550 13px/1.35 var(--menu-font);
+}
+:root .cv-franchise .sidebar .sidebar-item.active { border-inline-start-color: var(--menu-accent); background: var(--menu-raised); color: var(--menu-text); }
+:root .cv-franchise .sidebar .sidebar-item:hover:not(:disabled) { background: var(--menu-raised); color: var(--menu-text); }
+:root .cv-franchise .sidebar .simple-hub-button { min-height: 42px; font-weight: 700; }
+.cv-franchise .sidebar .simple-hub-button .pixel-icon { background: none; border: 0; }
+.cv-franchise .sidebar-group-title { margin-block: 4px 5px; color: var(--menu-muted); font: 700 12px/1.3 var(--menu-font); text-transform: none; letter-spacing: 0; }
+.cv-franchise .sidebar .nav-mode-switch button { font: 650 12px var(--menu-font); }
+.cv-franchise .sidebar .nav-mode-switch button.active { color: var(--menu-text); background: var(--menu-raised); }
+.cv-franchise .sidebar .simple-unlocks { border: 1px solid var(--menu-line); border-radius: var(--menu-control-radius); background: var(--menu-surface); }
+.cv-franchise .simple-unlocks-title { color: var(--menu-muted); cursor: pointer; font: 650 12px/1.4 var(--menu-font); text-transform: none; letter-spacing: 0; }
+.cv-franchise .simple-unlocks-title span { margin-inline-start: 5px; color: var(--menu-accent); }
+.cv-franchise .simple-hub-overflow > summary { padding: 5px 8px; color: var(--menu-muted); cursor: pointer; font: 650 12px/1.35 var(--menu-font); }
+.cv-franchise .simple-hub-overflow > summary:hover { color: var(--menu-text); }
+.cv-franchise .sidebar.collapsed .simple-hub-overflow > summary { padding-inline: 2px; text-align: center; }
+
+:root .cv-franchise :is(.franchise-heading, .office-heading, .roster-heading, .create-top, .draft-night-header, .scouting-head) :is(h1, h2),
+:root .cv-franchise .app-body > main > :is(h1, h2),
+:root .cv-franchise .app-body > main > :is(section, div) > :is(h1, h2) {
+  margin: 0;
+  color: var(--menu-text);
+  font: 750 var(--menu-title-size)/1.05 var(--menu-font);
+  letter-spacing: -.055em;
+  text-transform: none;
+}
+:root .cv-franchise :is(.office-heading, .roster-heading, .draft-night-header, .scouting-head) {
+  padding: 0 0 14px;
+  border: 0;
+  border-bottom: 1px solid var(--menu-line);
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+.cv-franchise :is(.office-heading, .roster-heading, .draft-night-header, .scouting-head) .office-art { width: 35px; height: 35px; }
+.franchise-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
+.franchise-heading p { margin: 0 0 5px; color: var(--menu-muted); font-size: 13px; }
+
+.cv-franchise .dashboard-page { max-width: var(--menu-width); margin-inline: auto; padding: 0; }
+.franchise-home-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.franchise-home-card, .franchise-disclosure {
+  min-width: 0;
+  padding: clamp(14px, 2vw, 20px);
+  border: 1px solid var(--menu-line);
+  border-radius: var(--menu-card-radius);
+  background: var(--menu-surface);
+  color: var(--menu-text);
+}
+.franchise-home-card { display: grid; align-content: space-between; justify-items: start; gap: 13px; }
+.franchise-home-card h2 { margin: 0; color: var(--menu-text); font: 700 clamp(17px, 2.4vw, 24px)/1.2 var(--menu-font); letter-spacing: -.03em; text-transform: none; }
+.franchise-home-card p { margin: 2px 0; color: var(--menu-muted); font-size: 13px; }
+.franchise-team-line, .franchise-next-game { display: flex; align-items: center; gap: 10px; min-width: 0; width: 100%; }
+.franchise-team-record, .franchise-next-game > :last-child:not(:first-child) { margin-inline-start: auto; }
+.franchise-team-record { color: var(--menu-text); font: 750 clamp(24px, 3.6vw, 39px)/1 var(--menu-font); letter-spacing: -.045em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.franchise-next-actions, .franchise-shortcuts, .franchise-segments { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.franchise-next-actions small { color: var(--menu-muted); }
+.franchise-shortcuts { margin-block: 12px 23px; }
+.franchise-disclosure { margin-block: 9px; padding-block: 0; }
+.franchise-disclosure > summary { min-height: 45px; padding-block: 12px; cursor: pointer; color: var(--menu-text); font: 650 14px/1.45 var(--menu-font); }
+.franchise-disclosure > summary::marker { color: var(--menu-accent); }
+.franchise-disclosure[open] { padding-bottom: 14px; }
+.franchise-disclosure[open] > summary { margin-bottom: 12px; border-bottom: 1px solid var(--menu-line); }
+.franchise-dashboard-stack { display: grid; gap: 12px; }
+.cv-franchise .dashboard-columns { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
+.cv-franchise .dashboard-panel { min-width: 0; box-shadow: none; }
+.cv-franchise .dashboard-panel h5 { color: var(--menu-text); font: 700 14px/1.3 var(--menu-font); text-transform: none; }
+.franchise-table-scroll { width: 100%; min-width: 0; max-width: 100%; overflow-x: auto; }
+.franchise-table-scroll table { margin: 0; }
+.cv-franchise .roster-table-basic { width: 100%; min-width: 0; }
+.cv-franchise .roster-table-basic :is(th, td) { padding-inline: 7px; }
+.cv-franchise .roster-table-basic .player-name-button { text-align: left; }
+.cv-franchise .roster-table-basic .player-name-tag { white-space: normal; }
+.cv-franchise .roster-table-detailed { min-width: max-content; }
+.cv-franchise .roster-list { margin-top: 14px; border: 1px solid var(--menu-line); border-radius: var(--menu-control-radius); }
+.cv-franchise .roster-controls select { min-height: 38px; }
+.franchise-content-ad { margin: clamp(46px, 8vw, 116px) auto 0; max-width: var(--menu-width); }
+.franchise-content-ad:empty { display: none; }
+
+.franchise-team-entry { width: min(740px, 100%); margin-inline: auto; padding: clamp(22px, 5vw, 58px) var(--menu-gutter); box-sizing: border-box; }
+.franchise-team-entry .franchise-segments { margin-bottom: 16px; }
+.franchise-team-picker { justify-items: stretch; }
+.franchise-team-picker label { display: grid; gap: 6px; font-weight: 650; }
+.franchise-team-picker select { width: 100%; max-width: none; }
+.franchise-team-picker > button { justify-self: start; }
+.franchise-team-preview h2 { font-size: 16px; }
+.franchise-team-preview ul { margin: 6px 0 0; padding: 0; list-style: none; }
+.franchise-team-preview li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-block: 6px; border-bottom: 1px solid var(--menu-line); }
+.franchise-team-preview li > span:last-child { flex-shrink: 0; color: var(--menu-muted); font-size: 12px; }
+
+.cv-franchise .play-button-root { right: 22px; bottom: 24px; }
+:root .cv-franchise .play-button-fixed {
+  min-height: 42px;
+  padding: 7px 14px;
+  border-radius: var(--menu-control-radius);
+  box-shadow: none;
+  text-shadow: none;
+  font: 750 14px/1.2 var(--menu-font);
+}
+:root .cv-franchise .play-menu { background: var(--menu-surface); color: var(--menu-text); border: 1px solid var(--menu-line); border-radius: var(--menu-card-radius); }
+.cv-franchise .play-menu-header strong { font: 750 17px/1.3 var(--menu-font); }
+.cv-franchise .play-menu-more > summary { color: var(--menu-muted); cursor: pointer; padding-block: 7px; }
+.cv-franchise .play-menu-more[open] > summary { margin-bottom: 8px; }
+
+@media (max-width: 720px) {
+  :root .cv-franchise .topbar { min-height: 59px; gap: 7px; padding: 8px 45px 8px 11px; }
+  .cv-franchise .arena-brand { font-size: 15px; white-space: nowrap; }
+  .cv-franchise .arena-brand img { width: 24px; height: 24px; }
+  .franchise-context, .franchise-date, .cv-franchise .topbar-jump :is(span, kbd) { display: none; }
+  .franchise-header-actions { gap: 4px; min-width: 0; }
+  :root .cv-franchise .app-body > main { width: 100%; margin: 0; padding-inline: 14px; padding-bottom: 130px; }
+  .cv-franchise .app-body .sidebar:not(.collapsed) { height: auto; bottom: calc(60px + env(safe-area-inset-bottom)); }
+  .cv-franchise .phone-tabs { gap: 0; background: var(--menu-header); border-top: 1px solid var(--menu-line); box-shadow: none; }
+  :root .cv-franchise .phone-tabs button { padding: 5px 2px; border-block-start: 2px solid transparent; border-radius: 0; color: var(--menu-muted); font: 650 10px/1.35 var(--menu-font); }
+  :root .cv-franchise .phone-tabs button.active { color: var(--menu-text); background: transparent; border-block-start-color: var(--menu-accent); }
+  .cv-franchise .phone-tabs button.active svg { color: var(--menu-accent); }
+  .franchise-home-summary { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .franchise-home-card { gap: 9px; }
+  .franchise-shortcuts { margin-bottom: 17px; }
+  .cv-franchise .roster-table-basic :is(th, td) { font-size: 11px; padding-inline: 4px; }
+  .cv-franchise .play-button-root { right: 12px; bottom: calc(67px + env(safe-area-inset-bottom)); }
+}

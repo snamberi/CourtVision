@@ -1,9 +1,7 @@
-import { OfficeArt } from './OfficeDisplay';
 import { formatSeasonYear } from '../simulation/calendar';
 import { ordinal } from '../lib/humanize';
 import type { ReactNode } from 'react';
 import { TeamLogo } from './TeamLogo';
-import { useTeamIdentity } from '../visuals/TeamIdentityContext';
 import { CupCard } from './CupPage';
 import { DeadlineCard } from './DeadlineDayPage';
 import { RivalryWeekCard } from './RivalryWeekCard';
@@ -20,7 +18,7 @@ import { perGameAverages } from '../simulation/careerStats';
 import { calculateOverall } from '../simulation/engine/overall';
 import { primaryPosition, effectiveRotation } from '../simulation/teamStatus';
 import type { PlayerSeason } from '../simulation/types';
-import { PlayerAvatar, PlayerNameTag } from './PlayerAvatar';
+import { PlayerNameTag } from './PlayerAvatar';
 import { OfficeRoom } from './OfficeRoom';
 import { PixelIcon } from './PixelIcon';
 import { LeagueTicker } from './LeagueTicker';
@@ -47,6 +45,7 @@ interface Props {
   today?: ReactNode;
   /** Last on the page (the league code to share). */
   footer?: ReactNode;
+  tourActive?: boolean;
 }
 
 const PHASE_LABEL: Record<SeasonPhase, string> = {
@@ -65,7 +64,7 @@ function leaderIn(players: PlayerSeason[], key: 'ppg' | 'rpg' | 'apg'): { player
   return best;
 }
 
-export function DashboardPage({ league, extras, controlledTeamId, seasonPhase, onGoTo, onSelectPlayer, roadMap, checklist, headerExtra, hideFinances = false, today, footer }: Props) {
+export function DashboardPage({ league, extras, controlledTeamId, seasonPhase, onGoTo, onSelectPlayer, roadMap, checklist, headerExtra, hideFinances = false, today, footer, tourActive = false }: Props) {
   const standings = computeStandings(league);
   const team = controlledTeamId ? league.teams.find((t) => t.teamId === controlledTeamId) : league.teams[0];
   const record = team ? standings.find((r) => r.teamId === team.teamId) : null;
@@ -101,56 +100,65 @@ export function DashboardPage({ league, extras, controlledTeamId, seasonPhase, o
   const opponentId = nextGame ? (nextGame.homeTeamId === team?.teamId ? nextGame.awayTeamId : nextGame.homeTeamId) : null;
   const opponent = opponentId ? league.teams.find((t) => t.teamId === opponentId) : null;
 
-  const identity = useTeamIdentity(team?.teamId);
   return (
     <div className="dashboard-page office-page">
-      <div className="dashboard-heading office-heading"><OfficeArt name="franchise" />
-        <div><span className="pixel-eyebrow">{formatSeasonYear(league.season)} / {PHASE_LABEL[seasonPhase]}</span><h1>Franchise HQ</h1></div>
-        <div className="dashboard-heading-actions">{headerExtra}<button onClick={() => onGoTo('roster')}><PixelIcon name="team" size={16} /> Manage roster</button></div>
+      <header className="franchise-heading">
+        <div><p>{formatSeasonYear(league.season)} · {PHASE_LABEL[seasonPhase]}</p><h1>Franchise HQ</h1></div>
+        {headerExtra}
+      </header>
+      <div className="franchise-home-summary">
+        <section className="franchise-home-card" aria-label={controlledTeamId ? 'Your team' : 'League spotlight'}>
+          <div className="franchise-team-line">
+            {team && <TeamLogo team={team} size={44} />}
+            <div><h2><TeamLink name={team?.name ?? 'CourtVision'} /></h2>
+              <p>{confRank > 0 && record && record.wins + record.losses > 0 ? `${ordinal(confRank)} in ${hasConferenceStructure(league) ? 'conference' : 'league'}` : 'No games yet'}</p></div>
+            <strong className="franchise-team-record" aria-label={record ? `${record.wins} wins, ${record.losses} losses` : '0 wins, 0 losses'}>{record ? `${record.wins}–${record.losses}` : '0–0'}</strong>
+          </div>
+          <button className="franchise-home-action" onClick={() => onGoTo('roster')}><PixelIcon name="team" size={16} /> Manage roster</button>
+        </section>
+        <section className="franchise-home-card" aria-labelledby="franchise-next">
+          <div className="franchise-next-game">
+            <div><p>Next game</p><h2 id="franchise-next">{nextGame && opponent ? <>{nextGame.homeTeamId === team?.teamId ? 'vs' : 'at'} <TeamLink name={opponent.name} /></> : 'No games scheduled'}</h2></div>
+            {opponent && <TeamLogo team={opponent} size={37} />}
+          </div>
+          <div className="franchise-next-actions">
+            <button className="franchise-home-action" onClick={() => onGoTo('schedule')}><PixelIcon name="calendar" size={16} /> Schedule</button>
+            {total > 0 && <small>{total - unplayed} of {total} played</small>}
+          </div>
+        </section>
       </div>
-      <div className="dashboard-hero" style={identity ? { ['--team-1' as string]: identity.primary, ['--team-2' as string]: identity.secondary } : undefined}>
-        <div className="dashboard-franchise"><span className="pixel-eyebrow">{controlledTeamId ? 'YOUR FRANCHISE' : 'LEAGUE SPOTLIGHT'}</span>
-          <div className="dashboard-franchise-row">{team && <TeamLogo team={team} size={64} />}<h2><TeamLink name={team?.name ?? 'Court Vision'} /></h2></div></div>
-        <div className="dashboard-hero-record">
-          <span className="dashboard-hero-wl">{record ? `${record.wins}-${record.losses}` : '0-0'}</span>
-          <span className="hint-text">
-            {confRank > 0 && record && record.wins + record.losses > 0 ? `${ordinal(confRank)} in conference` : 'No games yet'} · {PHASE_LABEL[seasonPhase]}
-          </span>
-          <span className="hint-text">{total - unplayed}/{total} games played</span>
-          {nextGame && opponent && (
-            <span className="hint-text">
-              Next: {nextGame.homeTeamId === team?.teamId ? 'vs' : '@'} <TeamLink name={opponent.name} />
-            </span>
-          )}
+      <div className="franchise-shortcuts" aria-label="Franchise shortcuts">
+        <button className="franchise-home-action" onClick={() => onGoTo('inbox')}><PixelIcon name="list" size={16} /> Inbox</button>
+        <button className="franchise-home-action" onClick={() => onGoTo('standings')}><PixelIcon name="chart" size={16} /> Standings</button>
+        {controlledTeamId && <button className="franchise-home-action" onClick={() => onGoTo('yourTeam')}><PixelIcon name="court" size={16} /> Rotation</button>}
+      </div>
+
+      {(roadMap || checklist) && <details className="franchise-disclosure" open={tourActive || undefined}>
+        <summary>{checklist ? 'Season plan and checklist' : 'Season plan'}</summary>
+        <div className={`home-top ${checklist ? 'with-checklist' : ''}`}>{roadMap}{checklist}</div>
+      </details>}
+      {today && <details className="franchise-disclosure">
+        <summary>Daily goals and locker room</summary>
+        <div className="dashboard-today">{today}</div>
+      </details>}
+      <details className="franchise-disclosure">
+        <summary>Front office and league events</summary>
+        <div className="franchise-dashboard-stack">
+          <LeagueTicker league={league} extras={extras} />
+          {controlledTeamId && <CoachIdentityCard league={league} teamId={controlledTeamId} onCoaching={() => onGoTo('coaching')} />}
+          {controlledTeamId && <OfficeRoom league={league} extras={extras} teamId={controlledTeamId} onGoTo={onGoTo} />}
+          <DecadeCard league={league} teamId={controlledTeamId} />
+          <div className="dashboard-duo">
+            <OwnerOfficeCard league={league} extras={extras} onOpen={() => onGoTo('gmOffice')} />
+            <CupCard league={league} controlledTeamId={controlledTeamId} onOpen={() => onGoTo('cup')} />
+            <DeadlineCard league={league} controlledTeamId={controlledTeamId} onOpen={() => onGoTo('deadline')} />
+            <RivalryWeekCard league={league} controlledTeamId={controlledTeamId} onPress={() => onGoTo('press')} />
+          </div>
         </div>
-      </div>
+      </details>
 
-      <LeagueTicker league={league} extras={extras} />
-      {today && <div className="dashboard-today">{today}</div>}
-      {(roadMap || checklist) && <div className={`home-top ${checklist ? 'with-checklist' : ''}`}>{roadMap}{checklist}</div>}
-      {controlledTeamId && <CoachIdentityCard league={league} teamId={controlledTeamId} onCoaching={() => onGoTo('coaching')} />}
-      {controlledTeamId && <OfficeRoom league={league} extras={extras} teamId={controlledTeamId} onGoTo={onGoTo} />}
-      <DecadeCard league={league} teamId={controlledTeamId} />
-      {starters.length > 0 && <section className="lineup-showcase" aria-label="Starting five">
-        <div className="lineup-showcase-header"><h5><PixelIcon name="court" size={16} /> Starting five</h5><span className="hint-text">Select a player to scout</span></div>
-        <div className="lineup-sprites">
-          {starters.map((player) => <button key={player.playerId} className="lineup-player" onClick={() => onSelectPlayer?.(player.playerId)} disabled={!onSelectPlayer}>
-            <span className="lineup-player-position">{primaryPosition(player)}</span>
-            <span className="lineup-player-ovr">{calculateOverall(player)}<small>OVR</small></span>
-            <PlayerAvatar playerId={player.playerId} teamId={player.teamId} jerseyNumber={player.jerseyNumber} age={player.age} size={80} />
-            <span className="lineup-player-name">{player.playerId}</span>
-            <span className="lineup-player-detail">#{player.jerseyNumber ?? '—'} · {player.age} YRS</span>
-          </button>)}
-        </div>
-      </section>}
-
-      <div className="dashboard-duo">
-        <OwnerOfficeCard league={league} extras={extras} onOpen={() => onGoTo('gmOffice')} />
-        <CupCard league={league} controlledTeamId={controlledTeamId} onOpen={() => onGoTo('cup')} />
-        <DeadlineCard league={league} controlledTeamId={controlledTeamId} onOpen={() => onGoTo('deadline')} />
-        <RivalryWeekCard league={league} controlledTeamId={controlledTeamId} onPress={() => onGoTo('press')} />
-      </div>
-
+      <details className="franchise-disclosure">
+        <summary>Stats, standings and headlines</summary>
       <div className="dashboard-columns">
         <section className="dashboard-panel">
           <h5>Conference</h5>
@@ -238,14 +246,14 @@ export function DashboardPage({ league, extras, controlledTeamId, seasonPhase, o
           ))}
           <button className="dashboard-link" onClick={() => onGoTo('news')}>» News Feed</button>
         </section>
-      </div>
+      </div></details>
 
-      <section className="dashboard-panel dashboard-lineup">
-        <h5>Starting Lineup</h5>
+      <details className="franchise-disclosure dashboard-lineup">
+        <summary>Starting lineup</summary>
         {starters.length === 0 ? (
           <p className="hint-text">No lineup set.</p>
         ) : (
-          <table className="db-table stat-line-table">
+          <div className="franchise-table-scroll" tabIndex={0} role="region" aria-label="Starting lineup stats"><table className="db-table stat-line-table">
             <thead>
               <tr><th className="col-name">Name</th><th>Pos</th><th>Age</th><th>Ovr</th><th>Pot</th><th>Contract</th><th>MP</th><th>PTS</th><th>TRB</th><th>AST</th></tr>
             </thead>
@@ -269,11 +277,11 @@ export function DashboardPage({ league, extras, controlledTeamId, seasonPhase, o
                 );
               })}
             </tbody>
-          </table>
+          </table></div>
         )}
         <button className="dashboard-link" onClick={() => onGoTo('roster')}>» Full Roster</button>
-      </section>
-      {footer}
+      </details>
+      {footer && <details className="franchise-disclosure"><summary>Share league</summary>{footer}</details>}
     </div>
   );
 }

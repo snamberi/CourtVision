@@ -4,7 +4,6 @@ import { SANDBOX_TABS } from '../navigation/permissions';
 import { FRANCHISE_HUBS, NAV_ICONS, hubForTab, visibleNavItems, type HubId, type LeagueSettingsSub, type NavContext, type NavGroup, type NavItem } from '../navigation/menu';
 import type { NavMode } from '../tutorial/tutorialState';
 import type { FeatureStatus } from '../tutorial/unlocks';
-import logoIcon from '../assets/brand/logo-icon.png';
 import { PixelIcon } from './PixelIcon';
 import { ScrollRail } from './ScrollRail';
 
@@ -68,18 +67,11 @@ export function Sidebar(props: Props) {
   const badgeFor = (item: NavItem) => item.tab === 'tradeOffers' ? pendingTradeOfferCount : item.tab === 'courtChat' ? courtChatNew : item.tab === 'inbox' ? inboxUnread : 0;
   const sectionHeading = (item: NavItem, previous?: NavItem) => !collapsed && item.section && item.section !== previous?.section
     ? <div className="sidebar-section-title">{item.section}</div> : null;
-  const brand = (
-    <div className="sidebar-brand">
-      <img src={logoIcon} alt="" className="sidebar-logo" />
-      {!collapsed && <span className="sidebar-brand-text">COURT VISION<small>FRONT OFFICE</small></span>}
-    </div>
-  );
   const modeSwitch = !collapsed && onNavModeChange ? <ModeSwitch mode={navMode} onChange={onNavModeChange} /> : null;
   const exit = <div className="sidebar-group sidebar-exit"><DiscordLink className="sidebar-item sidebar-discord" compact={collapsed} label="Discord" /><button className="sidebar-item" onClick={onMainMenu} aria-label="Main Menu" title="Main Menu"><PixelIcon name="exit" size={18} />{!collapsed && <span className="sidebar-item-label">Main Menu</span>}</button></div>;
-  /** Brand and menu switch stay on top and Main Menu stays at the bottom; everything between scrolls. */
   const frame = (className: string, body: ReactNode) => (
     <nav id="game-navigation" className={`sidebar ${className} ${collapsed ? 'collapsed' : ''}`} aria-label="Game navigation">
-      <div className="sidebar-head">{brand}{modeSwitch}</div>
+      {modeSwitch && <div className="sidebar-head">{modeSwitch}</div>}
       <div className="sidebar-scroll-wrap"><div className="sidebar-scroll" ref={scrollRef}>{body}</div><ScrollRail target={scrollRef} /></div>
       <div className="sidebar-foot">{exit}</div>
     </nav>
@@ -97,7 +89,29 @@ export function Sidebar(props: Props) {
       const subItems = items.filter((i) => i.label !== hub.label);
       const hubIsPage = items[0].label === hub.label;
       const expanded = openHub === hub.id && subItems.length > 0;
+      const featured = hub.id === 'more' ? subItems : subItems.slice(0, 4);
+      const moreItems = subItems.slice(featured.length);
       const hasNew = items.some((i) => fresh.has(i.tab));
+      const renderItems = (list: NavItem[]) => list.map((item, index) => {
+        const current = isCurrent(item);
+        const badge = badgeFor(item);
+        return (
+          <Fragment key={item.label}>
+            {sectionHeading(item, list[index - 1])}
+            <button
+              className={`sidebar-item simple-sub-item ${current ? 'active' : ''}`}
+              onClick={() => handleClick(item)}
+              aria-label={item.label}
+              aria-current={current ? 'page' : undefined}
+              title={item.label}
+            >
+              {collapsed ? <PixelIcon name={NAV_ICONS[item.tab] ?? 'list'} size={16} /> : <span className="sidebar-item-label">{item.label}</span>}
+              {fresh.has(item.tab) && !collapsed && <span className="sidebar-item-new">NEW</span>}
+              {badge > 0 && <span className="sidebar-item-badge">{badge}</span>}
+            </button>
+          </Fragment>
+        );
+      });
       return (
         <div className="simple-hub" key={hub.id} data-tour={`hub-${hub.id}`}>
           <button
@@ -114,26 +128,11 @@ export function Sidebar(props: Props) {
           </button>
           {expanded && (
             <div className="simple-hub-items">
-              {subItems.map((item, index) => {
-                const current = isCurrent(item);
-                const badge = badgeFor(item);
-                return (
-                  <Fragment key={item.label}>
-                    {sectionHeading(item, subItems[index - 1])}
-                    <button
-                      className={`sidebar-item simple-sub-item ${current ? 'active' : ''}`}
-                      onClick={() => handleClick(item)}
-                      aria-label={item.label}
-                      aria-current={current ? 'page' : undefined}
-                      title={item.label}
-                    >
-                      {collapsed ? <PixelIcon name={NAV_ICONS[item.tab] ?? 'list'} size={16} /> : <span className="sidebar-item-label">{item.label}</span>}
-                      {fresh.has(item.tab) && !collapsed && <span className="sidebar-item-new">NEW</span>}
-                      {badge > 0 && <span className="sidebar-item-badge">{badge}</span>}
-                    </button>
-                  </Fragment>
-                );
-              })}
+              {renderItems(featured)}
+              {moreItems.length > 0 && <details className="simple-hub-overflow" open={moreItems.some(isCurrent) || undefined}>
+                <summary aria-label={`More in ${hub.label}`}>{collapsed ? <PixelIcon name="menu" size={14} /> : `More in ${hub.label}`}</summary>
+                {renderItems(moreItems)}
+              </details>}
             </div>
           )}
         </div>
@@ -146,8 +145,8 @@ export function Sidebar(props: Props) {
           {FRANCHISE_HUBS.map(renderHub)}
         </div>
         {!collapsed && locked.length > 0 && (
-          <section className="simple-unlocks" aria-labelledby="simple-unlocks-title" data-tour="unlocks">
-            <h2 id="simple-unlocks-title" className="simple-unlocks-title">Unlocks as you play</h2>
+          <details className="simple-unlocks" data-tour="unlocks">
+            <summary className="simple-unlocks-title">Unlocks as you play <span>{locked.length}</span></summary>
             <ul>
               {locked.map((s) => (
                 <li key={s.feature.id}>
@@ -157,7 +156,7 @@ export function Sidebar(props: Props) {
               ))}
             </ul>
             {props.onUnlockAll && <button type="button" className="simple-unlock-all" onClick={props.onUnlockAll}>I know the game: unlock everything</button>}
-          </section>
+          </details>
         )}
         {!collapsed && onNavModeChange && <button type="button" className="simple-show-all" onClick={() => onNavModeChange('full')}>Show all tools</button>}
       </>

@@ -28,7 +28,7 @@ import { initializeCoaching } from './simulation/staffManagement';
 import { noteHolidayFinish } from './retention/holiday';
 import { setupCup } from './simulation/cup';
 import { advanceDeadlineHour, deadlineClock, describeDeadlineTrade, isBlockbuster, isDeadlineDayDue, isDeadlineDayOpen, openDeadlineDay, runToDeadline, scheduleDeadlineDay, tradeDeadlineEnabled, type DeadlineHourResult } from './simulation/deadlineDay';
-import { TeamLinksProvider, TeamLink } from './components/TeamLink';
+import { TeamLinksProvider } from './components/TeamLink';
 import { ConfirmationDialog } from './components/ConfirmationDialog';
 import { SANDBOX_TABS, canEditTeam } from './navigation/permissions';
 import { TeamIdentityProvider } from './visuals/TeamIdentityContext';
@@ -71,14 +71,15 @@ import { lessonStatuses, LESSONS, type HintId, type Lesson } from './tutorial/le
 import { hintStep, tourSteps } from './tutorial/guide';
 import { PHASE_NAMES, seasonRoadMap } from './tutorial/roadmap';
 import { PixelIcon } from './components/PixelIcon';
-import logoIcon from './assets/brand/logo-icon.png';
+import { menuArt } from './menu/art';
+import { readMenuDesign } from './menu/design';
 import { buildDemoTeam } from './simulation/presets/samplePlayers';
 import { simulateGame, type LiveCoachingCommand } from './simulation/engine/game';
 import { compactLeagueLogs } from './simulation/logPacking';
 import { DEFAULT_GAME_SETTINGS } from './simulation/types';
 import type { GameResult } from './simulation/boxscore';
 import type { League, LeagueTeam } from './simulation/league';
-import { generateRoundRobinSchedule, simulateFullRound, simulateToRound, roundTargetForTeamGames, roundTargetForDays, sortUnplayedByRound, gamesRemainingForTeam, computeStandings, computeConferenceStandings, hasConferenceStructure, isAllStarBreakPending } from './simulation/league';
+import { generateRoundRobinSchedule, simulateFullRound, simulateToRound, roundTargetForTeamGames, roundTargetForDays, sortUnplayedByRound, gamesRemainingForTeam, computeStandings, isAllStarBreakPending } from './simulation/league';
 import { generateFullLeague } from './simulation/leagueGenerator';
 import { developOffseasonLeague } from './simulation/engine/development';
 import { followsRealDevelopment } from './simulation/realDevelopmentGate';
@@ -102,6 +103,7 @@ import { MenuNavigation } from './components/MenuNavigation';
 import type { ModeEntry } from './menu/modeCatalog';
 import { menuHash, menuSectionOf, type MenuSection } from './menu/sections';
 import { MainMenu, type GameMode, type RealLeagueOptions } from './components/MainMenu';
+import './components/franchiseWorkspace.css';
 const SettingsPage = lazy(() => import('./components/SettingsPage').then(m => ({ default: m.SettingsPage })));
 import { ChooseTeamScreen } from './components/ChooseTeamScreen';
 import { retireJerseyNumber, unretireJerseyNumber } from './simulation/league';
@@ -177,7 +179,6 @@ import { awardOptions, computeFinalsMVP, finalsMVPLine, normalizeAwardSettings, 
 import { ChampionshipCelebration, type CelebrationInfo } from './components/ChampionshipCelebration';
 import { Sidebar } from './components/Sidebar';
 import { PhoneTabs } from './components/PhoneTabs';
-import { TeamLogo } from './components/TeamLogo';
 import { AdBanner } from './components/AdBanner';
 import { adsAllowedOnTab } from './ads/adPolicy';
 import { DownloadButton } from './components/DownloadButton';
@@ -1671,15 +1672,6 @@ function App() {
     setTab(lesson.go.tab as Tab);
     setHint(lesson.go.hint);
   };
-  // The header scoreboard: your record and place in the table.
-  const topbarRecord = (() => {
-    if (!controlledTeam || screen !== 'app') return null;
-    const row = computeStandings(league).find((r) => r.teamId === controlledTeam.teamId);
-    if (!row) return null;
-    const conference = hasConferenceStructure(league) && controlledTeam.conferenceId ? computeConferenceStandings(league)[controlledTeam.conferenceId] : null;
-    const rows = conference ?? computeStandings(league);
-    return { wins: row.wins, losses: row.losses, rank: rows.findIndex((r) => r.teamId === controlledTeam.teamId) + 1, scope: conference ? 'conference' : 'league' };
-  })();
   const checklistChip = tutorial?.origin === 'new' && controlledTeamId && tutorial.checklistHidden && lessons.length > 0 && lessonsDone < lessons.length
     ? <button type="button" className="checklist-chip" data-tour="checklist-toggle" onClick={() => changeTutorial({ checklistHidden: false })}>First-season checklist {lessonsDone}/{lessons.length}</button>
     : null;
@@ -1705,7 +1697,7 @@ function App() {
   const hubNavigation = <MenuNavigation onSection={section => { setMenuSection(section); setScreen('menu'); }} />;
 
   if (screen === 'draft') {
-    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening the draft room…</main>}><AllTimeDraft onExit={() => setScreen('menu')} onStart={(l, e, teamId, name) => { enterApp(l, e, teamId, name); setTab('dashboard'); }} /></Suspense></>;
+    return <div className="cv-franchise franchise-entry"><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening the draft room…</main>}><AllTimeDraft onExit={() => setScreen('menu')} onStart={(l, e, teamId, name) => { enterApp(l, e, teamId, name); setTab('dashboard'); }} /></Suspense></div>;
   }
   if (screen === 'community') {
     return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening Community…</main>}><Community key={communityTab} initialTab={communityTab} onExit={() => { setCommunityUser(null); setScreen('menu'); }} user={communityUser} onUser={u => setCommunityUser(u || null)} /></Suspense></>;
@@ -1743,7 +1735,7 @@ function App() {
     return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening the World Games…</main>}><WorldGamesMode key={`${worldGamesRun.games}-${worldGamesRun.country}`} games={worldGamesRun.games} country={worldGamesRun.country} onExit={() => setScreen('menu')} onNew={() => { setCreateChallenge('worldgames'); setScreen('create'); }} /></Suspense></>;
   }
   if (screen === 'create') {
-    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening New Franchise…</main>}><FranchiseCreate key={createChallenge} initial={createChallenge} busy={menuBusy} onBack={() => setScreen('menu')} onStart={startFromCreate} /></Suspense></>;
+    return <div className="cv-franchise franchise-entry"><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening New Franchise…</main>}><FranchiseCreate key={createChallenge} initial={createChallenge} busy={menuBusy} onBack={() => setScreen('menu')} onStart={startFromCreate} /></Suspense></div>;
   }
   if (screen === 'arcade') {
     return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening the quick games…</main>}><Arcade tab={arcadeTab} onTab={setArcadeTab} onExit={() => setScreen('menu')} /></Suspense></>;
@@ -1777,7 +1769,7 @@ function App() {
   }
 
   if (screen === 'continue') {
-    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening your leagues…</main>}><ContinueFranchise saves={saveSummaries} onContinue={continueSavedUniverse} onDeleteSave={handleDeleteSave} onRenameSave={handleRenameSave} onBack={() => setScreen('menu')} onCreate={() => { setCreateChallenge('free'); setScreen('create'); }} /></Suspense></>;
+    return <div className="cv-franchise franchise-entry"><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening your leagues…</main>}><ContinueFranchise saves={saveSummaries} onContinue={continueSavedUniverse} onDeleteSave={handleDeleteSave} onRenameSave={handleRenameSave} onBack={() => setScreen('menu')} onCreate={() => { setCreateChallenge('free'); setScreen('create'); }} /></Suspense></div>;
   }
 
   if (screen === 'menu') {
@@ -1812,11 +1804,12 @@ function App() {
 
   if (screen === 'chooseTeam' && pendingLeague && pendingExtras) {
     return (
-      <>
+      <div className="cv-franchise franchise-entry">
         <DownloadButton />
         <ChooseTeamScreen
           league={pendingLeague}
           extras={pendingExtras}
+          onBack={() => setScreen('create')}
           onConfirm={(l, e, teamId, asOwner) => {
             const withTour = l.tutorial ? l : { ...l, tutorial: createTutorial(l, { tourSeen: readTourSeen(), navMode: readPreferredNavMode() }) };
             if (!asOwner) { enterApp(withTour, e, teamId, pendingLeagueName); return; }
@@ -1827,39 +1820,33 @@ function App() {
           }}
         />
         <ConsentBanner />
-      </>
+      </div>
     );
   }
 
   return (
-    <LeagueAwardProvider league={league}><TeamLinksProvider teams={league.teams} saveId={activeSaveId}><TeamIdentityProvider teams={league.teams} freeAgents={extras.freeAgents} history={league.franchiseHistory} currentChampion={league.playoffBracket?.championTeamId} season={league.season}><div className="app-shell">
+    <LeagueAwardProvider league={league}><TeamLinksProvider teams={league.teams} saveId={activeSaveId}><TeamIdentityProvider teams={league.teams} freeAgents={extras.freeAgents} history={league.franchiseHistory} currentChampion={league.playoffBracket?.championTeamId} season={league.season}><div className="app-shell cv-franchise">
       <DownloadButton />
       {screen === 'app' && !handsOff && !injuryLater && injuryDecisions > 0 && <InjuryDecisionDialog league={league} teamId={controlledTeamId}
         onChoose={(id, t) => { setLeague(l => chooseTreatment(l, id, t)); pushToast(`Treatment set for ${id}.`, 'success'); }} onLater={() => setInjuryLater(true)} />}
       {overlay === 'jump' && <QuickJump items={jumpItems} onPick={jumpTo} onClose={() => setOverlay(null)} />}
       {overlay === 'keys' && <ShortcutHelp onClose={() => setOverlay(null)} />}
-      <header className="topbar"><PagePins name={tab} />
+      <header className="topbar">
         <button className="sidebar-toggle" onClick={() => setSidebarCollapsed((v) => !v)} aria-label="Toggle navigation" aria-expanded={!sidebarCollapsed} aria-controls="game-navigation" title="Toggle navigation">
           <PixelIcon name="menu" />
         </button>
-        <div className="brand">
-          <img src={logoIcon} alt="" className="brand-logo" />
-          <span className="brand-word">COURT VISION</span>
+        <div className="arena-brand">
+          <img src={menuArt('hoop', readMenuDesign())} alt="" />
+          <span>CourtVision</span>
         </div>
-        {league.teams.length > 0 && <button className="topbar-jump" onClick={() => setOverlay('jump')} title="Go to any page (Ctrl+K)" aria-keyshortcuts="Control+K">
-          <PixelIcon name="search" size={14} /><span>Go to…</span><kbd>Ctrl K</kbd>
-        </button>}
-        {controlledTeam && topbarRecord ? (
-          <div className="topbar-team">
-            <TeamLogo team={controlledTeam} size={32} />
-            <span className="topbar-team-text">
-              <TeamLink teamId={controlledTeam.teamId} />
-              <small>{topbarRecord.rank && topbarRecord.wins + topbarRecord.losses > 0 ? `${ordinalRank(topbarRecord.rank)} in ${topbarRecord.scope} · ` : ''}{PHASE_NAMES[seasonPhase]}</small>
-            </span>
-            <span className="topbar-record" aria-label={`Record ${topbarRecord.wins} and ${topbarRecord.losses}`}>{topbarRecord.wins}-{topbarRecord.losses}</span>
-          </div>
-        ) : <span className="phase-tag">{league.teams.length} teams · {PHASE_NAMES[seasonPhase]}</span>}
-        {league.calendarDate && <span className="calendar-date-tag">{formatDisplayDate(league.calendarDate)}</span>}
+        <span className="franchise-context">{controlledTeam?.name ?? saveName}</span>
+        <div className="franchise-header-actions">
+          {league.calendarDate && <time className="franchise-date">{formatDisplayDate(league.calendarDate)}</time>}
+          {league.teams.length > 0 && <button className="topbar-jump" onClick={() => setOverlay('jump')} title="Find a page (Ctrl+K)" aria-label="Find a page" aria-keyshortcuts="Control+K">
+            <PixelIcon name="search" size={16} /><span>Find a page</span><kbd>Ctrl K</kbd>
+          </button>}
+          <PagePins name={tab} compact />
+        </div>
       </header>
       {online && <OnlineBar session={online} league={league} extras={extras} teamId={controlledTeamId} onSession={setOnline}
         onReload={(snap, s) => { setLeague(snap.league); setExtras(snap.extras); setOnline(s); }}
@@ -1989,7 +1976,6 @@ function App() {
           courtChatNew={courtChatNew}
         />
         <main className={rosterTabs.has(tab) ? 'roster-workspace' : extrasTabs.has(tab) ? 'extras-workspace' : undefined} tabIndex={0} aria-label="Game content">
-        {adsAllowedOnTab(tab) && <AdBanner slot="top" refreshKey={tab} />}
         <Suspense fallback={<p className="empty-state page-loading" role="status">Loading…</p>}>
         {coachLocked && <CoachOnlyNotice onOpenSettings={() => { setLeagueSettingsSub('rules'); setTab('leagueSettings'); }} />}
         {tab === 'teamProfile' && <TeamProfilePage league={league} extras={extras} teamId={viewedTeamId} onSelectPlayer={selectPlayer} />}
@@ -2447,7 +2433,8 @@ function App() {
         {tab === 'dashboard' && (
           <DashboardPage
             league={league} extras={extras} controlledTeamId={controlledTeamId} seasonPhase={seasonPhase}
-            onGoTo={(t) => setTab(t as Tab)}
+            onGoTo={navigateFromMenu}
+            tourActive={tourActive}
             onSelectPlayer={selectPlayer}
             roadMap={league.teams.length > 1 ? <SeasonRoadMap
               map={seasonRoadMap(league, { controlledTeamId, autoAllStar, lockedTabs: lockedTabSet, freeAgencyDaysRemaining: extras.freeAgencyDaysRemaining })}
@@ -2533,7 +2520,7 @@ function App() {
 
         {tab === 'hallOfFame' && <HallOfFamePage league={league} onSelectPlayer={selectPlayer} />}
 
-        {adsAllowedOnTab(tab) && <AdBanner slot="inline" refreshKey={tab} />}
+        {adsAllowedOnTab(tab) && <div className="franchise-content-ad"><AdBanner slot="top" refreshKey={tab} /></div>}
         <footer className="legal-footer"><PrivacyLink /> · {!IS_DESKTOP_BUILD && <><a href="/terms.html">Terms</a> · </>}<CookieSettingsLink /><span className="studio-mark">A NinefoldVision™ game</span></footer>
         </Suspense>
       </main>
@@ -2544,8 +2531,3 @@ function App() {
 }
 
 export default App;
-
-function ordinalRank(n: number): string {
-  const v = n % 100;
-  return n + (['th', 'st', 'nd', 'rd'][(v - 20) % 10] ?? ['th', 'st', 'nd', 'rd'][v] ?? 'th');
-}

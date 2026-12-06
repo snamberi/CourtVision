@@ -19,15 +19,22 @@ describe('Simple menu', () => {
     const onNavigate = vi.fn();
     render(<Sidebar {...base} tab="dashboard" onNavigate={onNavigate} navMode="simple" onNavModeChange={() => {}} lockedFeatures={lockedAll} onUnlockAll={() => {}} />);
     const nav = screen.getByRole('navigation', { name: 'Game navigation' });
-    for (const label of ['Home', 'My Team', 'Front Office', 'League', 'History', 'Settings & tools']) expect(within(nav).getByRole('button', { name: label })).toBeTruthy();
-    // Home is open, with its pages listed.
-    expect(within(nav).getByRole('button', { name: 'News' })).toBeTruthy();
+    for (const label of ['Home', 'Team', 'Front Office', 'League', 'More']) expect(within(nav).getByRole('button', { name: label })).toBeTruthy();
+    expect(within(nav).getByRole('button', { name: 'Schedule' })).toBeTruthy();
+    const moreInHome = within(nav).getByLabelText('More in Home');
+    const homeLinks = moreInHome.closest('details')!;
+    expect(homeLinks.open).toBe(false);
+    fireEvent.click(moreInHome);
+    expect(homeLinks.open).toBe(true);
+    expect(within(homeLinks).getByRole('button', { name: 'News' })).toBeTruthy();
     // Locked tools are not in the menu, but are listed with when they open.
     expect(within(nav).queryByRole('button', { name: 'Trade' })).toBeNull();
     expect(within(nav).queryByRole('button', { name: 'Finances' })).toBeNull();
-    const unlocks = within(nav).getByRole('region', { name: 'Unlocks as you play' });
+    const unlocks = within(nav).getByText(/Unlocks as you play/).closest('details')!;
+    expect(unlocks.open).toBe(false);
+    fireEvent.click(unlocks.querySelector('summary')!);
     expect(within(unlocks).getByText('Trades & free agents')).toBeTruthy();
-    fireEvent.click(within(nav).getByRole('button', { name: 'My Team' }));
+    fireEvent.click(within(nav).getByRole('button', { name: 'Team' }));
     expect(onNavigate).toHaveBeenLastCalledWith('yourTeam');
     fireEvent.click(within(nav).getByRole('button', { name: 'League' }));
     expect(onNavigate).toHaveBeenLastCalledWith('standings');
@@ -45,9 +52,9 @@ describe('Simple menu', () => {
     expect(onMode).toHaveBeenLastCalledWith('full');
   });
 
-  it('keeps the Full menu as it was', () => {
+  it('shows all groups and tools in the Full menu', () => {
     render(<Sidebar {...base} tab="dashboard" onNavigate={() => {}} />);
-    for (const title of ['League', 'Team', 'Front Office', 'Stats', 'Sandbox', 'Settings']) expect(screen.getByText(title)).toBeTruthy();
+    for (const title of ['League', 'Team', 'Front Office', 'More', 'History', 'Sandbox', 'Settings']) expect(screen.getByText(title)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Trade' })).toBeTruthy();
     expect(screen.queryByRole('radiogroup', { name: 'Menu size' })).toBeNull();
   });

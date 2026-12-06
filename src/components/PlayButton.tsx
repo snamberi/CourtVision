@@ -7,9 +7,8 @@ import type { AutoPlayProgress, SeasonSimProgress } from '../workers/useBackgrou
 import type { ProgressStore } from '../workers/progressStore';
 import type { PlayoffBracket } from '../simulation/playoffs';
 
-/** "Next Game" counts your team's games; a week and a month are calendar time (a game every other day: ~3 and ~15). */
-const PRESETS: { label: string; games?: number; days?: number }[] = [
-  { label: 'Next Game', games: 1 },
+/** A week and a month advance by calendar days. */
+const PRESETS = [
   { label: '1 Week', days: 7 },
   { label: '1 Month', days: 30 },
 ];
@@ -89,11 +88,15 @@ export function PlayButton(props: PlayButtonProps) {
   const [customGames, setCustomGames] = useState(10);
   const [autoPlaySeasons, setAutoPlaySeasons] = useState(5);
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
     const onOutside = (e: MouseEvent) => { if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false); };
-    const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setOpen(false); triggerRef.current?.focus(); }
+    };
+    rootRef.current?.querySelector<HTMLButtonElement>('.play-menu-close')?.focus();
     document.addEventListener('mousedown', onOutside);
     document.addEventListener('keydown', onEsc);
     return () => { document.removeEventListener('mousedown', onOutside); document.removeEventListener('keydown', onEsc); };
@@ -127,10 +130,10 @@ export function PlayButton(props: PlayButtonProps) {
   return (
     <div className="play-button-root" ref={rootRef}>
       {open && (
-        <div className="play-menu" role="menu">
+        <div className="play-menu" id="franchise-play" role="dialog" aria-label="Play">
           <div className="play-menu-header">
             <strong>Play</strong>
-            <button className="play-menu-close" onClick={() => setOpen(false)} aria-label="Close">×</button>
+            <button className="play-menu-close" onClick={() => { setOpen(false); triggerRef.current?.focus(); }} aria-label="Close">×</button>
           </div>
 
           {rosterNote && (
@@ -170,9 +173,11 @@ export function PlayButton(props: PlayButtonProps) {
               <p className="hint-text">{props.teamUnplayedCount != null ? `${props.teamUnplayedCount} of your games left (${leagueUnplayedCount} around the league).` : `Generate up to ${leagueUnplayedCount} more games this season.`}</p>
               {props.onWatchNext && <button className="primary" disabled={leagueUnplayedCount === 0} onClick={() => doAndClose(props.onWatchNext!)}>Watch Next Game</button>}
               {props.onCoachNext && <button className="play-menu-secondary" disabled={leagueUnplayedCount === 0} onClick={() => doAndClose(props.onCoachNext!)}>Coach Next Game Live</button>}
+              <button disabled={leagueUnplayedCount === 0} onClick={() => doAndClose(() => onSimulateGames(1))}>Next Game</button>
+              <details className="play-menu-more"><summary>Simulate more games</summary>
               <div className="play-menu-presets">
                 {PRESETS.map((p) => (
-                  <button key={p.label} disabled={leagueUnplayedCount === 0} onClick={() => doAndClose(() => p.days ? onSimulateDays(p.days) : onSimulateGames(p.games ?? 1))}>
+                  <button key={p.label} disabled={leagueUnplayedCount === 0} onClick={() => doAndClose(() => onSimulateDays(p.days))}>
                     {p.label}
                   </button>
                 ))}
@@ -196,6 +201,7 @@ export function PlayButton(props: PlayButtonProps) {
                 season{autoPlaySeasons === 1 ? '' : 's'}
                 <button onClick={() => doAndClose(() => autoPlayJob.start(autoPlaySeasons))}>Go</button>
               </label>
+              </details>
             </div>
           )}
 
@@ -219,14 +225,18 @@ export function PlayButton(props: PlayButtonProps) {
             </div>
           )}
 
-          {!anyJobRunning && props.onToggleHandsOff && (
+          {!anyJobRunning && (props.onToggleHandsOff || props.onToggleAutoAllStar || props.onToggleAutoDeadline) && (
+            <details className="play-menu-more"><summary>Automation settings</summary>
+          {props.onToggleHandsOff && (
             <label className="play-menu-custom play-menu-toggle"><input type="checkbox" checked={!!props.handsOff} onChange={e => props.onToggleHandsOff!(e.target.checked)} /> Hands-off: handle everything for me (All-Star, Deadline Day, press, injuries, staff calls, recaps)</label>
           )}
-          {!anyJobRunning && !props.handsOff && (seasonPhase === 'regular_season' || seasonPhase === 'all_star') && props.onToggleAutoAllStar && (
+          {!props.handsOff && (seasonPhase === 'regular_season' || seasonPhase === 'all_star') && props.onToggleAutoAllStar && (
             <label className="play-menu-custom play-menu-toggle"><input type="checkbox" checked={!!props.autoAllStar} onChange={e => props.onToggleAutoAllStar!(e.target.checked)} /> Auto-play All-Star Weekend when the break arrives</label>
           )}
-          {!anyJobRunning && !props.handsOff && seasonPhase === 'regular_season' && props.onToggleAutoDeadline && (
+          {!props.handsOff && seasonPhase === 'regular_season' && props.onToggleAutoDeadline && (
             <label className="play-menu-custom play-menu-toggle"><input type="checkbox" checked={!!props.autoDeadline} onChange={e => props.onToggleAutoDeadline!(e.target.checked)} /> Auto-sim Trade Deadline Day when it arrives</label>
+          )}
+            </details>
           )}
 
           {!blocked && !anyJobRunning && seasonPhase === 'regular_season' && seasonComplete && (
@@ -300,7 +310,11 @@ export function PlayButton(props: PlayButtonProps) {
       )}
 
       <button
+        ref={triggerRef}
         className={`play-button-fixed ${blocked ? 'blocked' : ''}`}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        aria-controls={open ? 'franchise-play' : undefined}
         onClick={() => setOpen((v) => !v)}
         title={blocked ? 'Roster requirements not met — click for details' : 'Advance the season'}
       >

@@ -64,8 +64,9 @@ export function TeamRosterPage({
   const [retireNumber, setRetireNumber] = useState('');
   const [retirePlayerId, setRetirePlayerId] = useState('');
   const [teamId, setTeamId] = useState(initialTeamId ?? teams[0]?.teamId ?? '');
+  const [showDetails, setShowDetails] = useState(false);
   const team = teams.find((t) => t.teamId === teamId) ?? teams[0];
-  const form = useMemo(() => schedule && team ? recentForm(schedule, team.teamId, id => perGameAverages(team.seasons.find(p => p.playerId === id)?.seasonStats).ppg) : null, [schedule, team]);
+  const form = useMemo(() => showDetails && schedule && team ? recentForm(schedule, team.teamId, id => perGameAverages(team.seasons.find(p => p.playerId === id)?.seasonStats).ppg) : null, [schedule, showDetails, team]);
   const canManage = !!team && canEditIdentity?.(team.teamId) === true;
   const leader = team ? teamLeader(team) : null;
   const rotation = team ? effectiveRotation(team) : {};
@@ -82,11 +83,14 @@ export function TeamRosterPage({
         <select aria-label="Roster team" value={teamId} onChange={(e) => setTeamId(e.target.value)}>
           {teams.map((t) => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}
         </select>
+        {team && <button type="button" aria-pressed={showDetails} onClick={() => setShowDetails(v => !v)}>Stats and controls</button>}
+      </div>
+
+      {team && <details className="franchise-disclosure roster-tools">
+        <summary>Team management</summary>
         {onRunDevelopmentPass && <button onClick={onRunDevelopmentPass} title="Ages every player in the league by one season">
           Run Offseason Development Pass (all teams)
         </button>}
-      </div>
-
       {team && <TeamIdentityPanel key={`identity-${team.teamId}`} team={team} history={franchiseHistory} currentChampion={currentChampion} currentSeason={currentSeason}
         onChange={onIdentityChange && canEditIdentity?.(team.teamId) ? identity => onIdentityChange(team.teamId, identity) : undefined} />}
       {team && <FranchiseLineup key={`lineup-${team.teamId}`} team={team} injuries={injuries} onOpenPlayer={onSelectPlayer} />}
@@ -226,29 +230,29 @@ export function TeamRosterPage({
         </div>
       )}
 
-      <p className="hint-text">
-        The Delta column shows the Overall change from the last development pass (blank until you
-        run one). Young players below their Peak Age grow toward Potential; players at/past Peak
-        Age decline. PPG/RPG/APG/MPG and EFF reflect this season's games so far. The{' '}
-        <StarIcon className="inline-star" /> marks the team leader (highest Overall); an injured
-        player's name is followed by a <strong>+</strong> and the Status column shows days remaining.
-      </p>
-
       {team && <LockerRoomPanel team={team} />}
-      {team && canPlan && <div className={`roster-plan-note ${setMinutes > teamMinutes ? 'over' : ''}`} role="status">
+      <ChemistryWeb team={team} onSelectPlayer={onSelectPlayer} />
+      </details>}
+
+      {showDetails && team && canPlan && <div className={`roster-plan-note ${setMinutes > teamMinutes ? 'over' : ''}`} role="status">
         <b>Game plan</b>
         <span><b>Option</b>: your 1st option gets the most shots, then the 2nd and 3rd; everyone else defers to them.</span>
         <span><b>Playtime</b>: minutes a game from 0 to {gameMinutes}; that player plays it every game. Leave it blank (Auto) and the coach decides.</span>
         <span className="roster-plan-total">Set so far: <b>{Math.round(setMinutes)}</b> of {teamMinutes} team minutes{setMinutes > teamMinutes ? ' · more than a game holds, so some players will fall short' : ''}</span>
       </div>}
       {team && (
-        <table className="db-table roster-table">
+        <div className="franchise-table-scroll roster-list" tabIndex={0} role="region" aria-label="Roster players">
+        <table className={`db-table roster-table ${showDetails ? 'roster-table-detailed' : 'roster-table-basic'}`}>
           <thead>
             <tr>
-              <th>Player</th>{canPlan && <><th title="Scoring option: who gets the most shots">Option</th><th title="Minutes a game (blank = the coach decides)">Playtime</th></>}<th>Role</th><th>Pos</th><th>Age</th><th>OVR</th><th>POT</th><th>Delta</th>
-              <th>Contract</th><th>YWT</th>{showTradeValues && <th>Trade Value</th>}
-              <th>PPG</th>{schedule && <th title="Points in the last five games">Form</th>}<th>RPG</th><th>APG</th><th>MPG</th><th>EFF</th><th>Mood</th><th>Status</th>
-              {canManage && (onRelease || onTradeAway) && <th>Actions</th>}
+              <th scope="col">Player</th><th scope="col">Pos</th><th scope="col">Role</th><th scope="col">OVR</th><th scope="col">Status</th>
+              {showDetails && <>
+                {canPlan && <><th title="Scoring option: who gets the most shots">Option</th><th title="Minutes a game (blank = the coach decides)">Playtime</th></>}
+                <th>Age</th><th title="Potential">POT</th><th title="Overall change from the last development pass">Delta</th>
+                <th>Contract</th><th title="Years with this team">YWT</th>{showTradeValues && <th>Trade Value</th>}
+                <th>PPG</th>{schedule && <th title="Points in the last five games">Form</th>}<th>RPG</th><th>APG</th><th>MPG</th><th>EFF</th><th>Mood</th>
+                {canManage && (onRelease || onTradeAway) && <th>Actions</th>}
+              </>}
             </tr>
           </thead>
           <tbody>
@@ -263,13 +267,17 @@ export function TeamRosterPage({
                 const isLeader = leader?.playerId === s.playerId;
                 const contract = contracts?.[s.playerId];
                 const yearsWithTeam = countYearsWithTeam(s, team.teamId);
+                const playerName = <><PlayerNameTag playerId={s.playerId} teamId={s.teamId} jerseyNumber={s.jerseyNumber} size={24} />{isLeader && <StarIcon className="inline-star" />}</>;
                 return (
                   <tr key={s.playerId}>
-                    <td onClick={() => onSelectPlayer?.(s.playerId)} style={onSelectPlayer ? { cursor: 'pointer' } : undefined}>
-                      {isLeader && <StarIcon className="inline-star" />}
-                      <PlayerNameTag playerId={s.playerId} teamId={s.teamId} jerseyNumber={s.jerseyNumber} size={24} />
-                      {isInjured && <span className="injury-plus">+</span>}
+                    <td className="col-name">
+                      {onSelectPlayer ? <button type="button" className="player-name-button" onClick={() => onSelectPlayer(s.playerId)}>{playerName}</button> : playerName}
                     </td>
+                    <td>{primaryPosition(s)}</td>
+                    <td>{rotation[s.playerId] === 'starter' ? 'Starter' : 'Bench'}</td>
+                    <td>{overall}</td>
+                    <td>{isInjured ? <span className="injury-out-tag" title="Injured">{injury!.gamesRemaining}d</span> : '—'}</td>
+                    {showDetails && <>
                     {canPlan && <>
                       <td className="roster-option">
                         <select aria-label={`${s.playerId} scoring option`} className={optionOf(team.scoringOptions, s.playerId) ? `opt-${optionOf(team.scoringOptions, s.playerId)}` : ''} value={optionOf(team.scoringOptions, s.playerId) ?? ''}
@@ -282,10 +290,7 @@ export function TeamRosterPage({
                         <PlaytimeInput key={`${s.playerId}-${s.minutes.mode}-${s.minutes.target}`} player={s} max={gameMinutes} onSet={m => onPlaytime!(team.teamId, s.playerId, m)} />
                       </td>
                     </>}
-                    <td>{rotation[s.playerId] === 'starter' ? 'Starter' : 'Bench'}</td>
-                    <td>{primaryPosition(s)}</td>
                     <td>{s.age}</td>
-                    <td>{overall}</td>
                     <td>{s.development.potential.toFixed(0)}</td>
                     <td className={delta == null ? '' : delta > 0 ? 'delta-up' : delta < 0 ? 'delta-down' : ''}>
                       {delta == null ? '—' : `${delta > 0 ? '+' : ''}${delta}`}
@@ -303,20 +308,19 @@ export function TeamRosterPage({
                     <td>{avg.gamesPlayed > 0 ? stat1(avg.mpg) : '—'}</td>
                     <td>{avg.gamesPlayed > 0 ? stat1(avg.efficiency) : '—'}</td>
                     <MoraleCell p={s} fallback={relationshipLabel(relationshipWith(coach, s.playerId))} fallbackTitle={`Relationship with coach: ${Math.round(relationshipWith(coach, s.playerId))}/100`} />
-                    <td>{isInjured ? <span className="injury-out-tag">{injury!.gamesRemaining}d</span> : ''}</td>
                     {canManage && (onRelease || onTradeAway) && (
                       <td className="roster-actions">
                         {canManage && onRelease && <button onClick={() => onRelease(team.teamId, s.playerId)}>Release</button>}
                         {canManage && onTradeAway && <button onClick={() => onTradeAway(s.playerId)}>Trade away</button>}
                       </td>
                     )}
+                    </>}
                   </tr>
                 );
               })}
           </tbody>
-        </table>
+        </table></div>
       )}
-      {team && <ChemistryWeb team={team} onSelectPlayer={onSelectPlayer} />}
     </div>
   );
 }
