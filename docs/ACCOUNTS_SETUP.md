@@ -54,9 +54,14 @@ Supabase → **Authentication** → **URL Configuration**:
 
 ## 6. Email links
 
-Email sign-in is on by default. Supabase's built-in mailer only sends a few emails an hour, which is fine for testing
-but not for launch: add your own SMTP (e.g. Resend, free up to 3,000 emails a month) under **Authentication → SMTP
-Settings**. Discord and Google sign-in don't need email at all.
+Enable the **Email** provider and keep **Confirm email** on. Add a verified sender and custom SMTP under
+**Authentication → SMTP Settings** to deliver to players. Supabase's built-in mailer only sends to project team
+addresses. [Supabase SMTP setup](https://supabase.com/docs/guides/auth/auth-smtp)
+
+Use the default confirmation link (`{{ .ConfirmationURL }}`) in both **Confirm sign up** and **Magic link or
+OTP** templates. The link returns to the same CourtVision address where sign-in started, and the browser
+exchanges the one-time code using PKCE. The player opens the link in the same browser. Test delivery with an
+inbox outside the Supabase project team before releasing email sign-in.
 
 ## 7. Redeploy
 

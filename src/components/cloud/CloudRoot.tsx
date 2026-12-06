@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { closeSignIn, useSignInOpen } from '../../cloud/signIn';
 import { Modal } from '../Modal';
-import { cloudEnabled, explainAuthError, inAppBrowser, setAuthError, signInWith, updateProfile, useAccount, useAuthError, type Provider } from '../../cloud/account';
+import { cloudEnabled, explainAuthError, inAppBrowser, setAuthError, signInWith, signInWithEmail, updateProfile, useAccount, useAuthError, type Provider } from '../../cloud/account';
 import { usernameProblem } from '../../lib/names';
 import { track } from '../../analytics/track';
 
@@ -11,64 +11,106 @@ import { track } from '../../analytics/track';
 export const AGE_OK_KEY = 'cv-age-13-ok';
 const readAgeOk = () => { try { return localStorage.getItem(AGE_OK_KEY) === '1'; } catch { return false; } };
 const writeAgeOk = (ok: boolean) => { try { if (ok) localStorage.setItem(AGE_OK_KEY, '1'); else localStorage.removeItem(AGE_OK_KEY); } catch { /* storage blocked: the box still works this time */ } };
+// The profile trigger assigns this format to new players. Keeping it skips the prompt on this browser.
+const generatedName = /^player[1-9][0-9]{6}$/;
+const namePromptKey = (userId: string) => `courtvision:gm-name-prompt:${userId}`;
+const namePromptDone = (userId: string) => { try { return localStorage.getItem(namePromptKey(userId)) === '1'; } catch { return false; } };
 
 function SignInDialog() {
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<Provider | 'email' | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [ageOk, setAgeOk] = useState(readAgeOk);
+  const [email, setEmail] = useState('');
+  const [sent, setSent] = useState<string | null>(null);
   const lastError = useAuthError();
   const inApp = inAppBrowser();
   // Coming back with the browser's Back button (or a cancelled sign-in) restores this page as it was: free the buttons.
   useEffect(() => {
-    const reset = () => setBusy(null);
+    const reset = () => setBusy(current => current === 'email' ? current : null);
     window.addEventListener('pageshow', reset);
-    const t = busy ? window.setTimeout(reset, 15_000) : undefined;
+    const t = busy && busy !== 'email' ? window.setTimeout(reset, 15_000) : undefined;
     return () => { window.removeEventListener('pageshow', reset); window.clearTimeout(t); };
   }, [busy]);
   const go = async (p: Provider) => {
-    if (!ageOk) return;
+    if (!ageOk || busy) return;
     setBusy(p); setMsg(null);
     track('account', { action: 'sign_in', method: p });
     try { await signInWith(p); } catch (e) { setMsg(explainAuthError(e instanceof Error ? e.message : String(e))); setBusy(null); }
+  };
+  const sendLink = async () => {
+    const address = email.trim();
+    if (!ageOk || busy || !address) return;
+    setBusy('email'); setMsg(null); setSent(null);
+    track('account', { action: 'sign_in', method: 'email' });
+    try {
+      await signInWithEmail(address);
+      setSent(address);
+    } catch (error) {
+      setMsg(explainAuthError(error instanceof Error ? error.message : String(error)));
+    } finally {
+      setBusy(null);
+    }
   };
   const problem = msg ?? lastError;
   return <Modal label="Sign in" onClose={closeSignIn}>
     <span className="pixel-eyebrow">COURT VISION ACCOUNT</span>
     <h2>Sign in</h2>
     <p className="hint-text">Keep your level, trophies, records and retired careers on every device, and get on the online leaderboards. Free, and optional: the game works the same without it.</p>
-    {inApp && <p className="backup-msg err" role="alert">You're inside another app's browser, where Google sign-in is blocked. Open courtvisiongame.com in Chrome, Safari or Edge to sign in with Google (Discord works here).</p>}
+    {inApp && <p className="backup-msg err" role="alert">Google sign-in needs a regular browser. Use Discord here, or open CourtVision in your regular browser to sign in with Google or email.</p>}
     <label className="signin-age"><input type="checkbox" checked={ageOk} onChange={e => { setAgeOk(e.target.checked); writeAgeOk(e.target.checked); }} /> I am 13 or older, and I agree to the <a href="/terms.html" target="_blank" rel="noopener">Terms of Use</a> and <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</label>
     <div className="signin-options">
       <button className="signin-discord" disabled={!!busy || !ageOk} onClick={() => void go('discord')}><DiscordMark /> {busy === 'discord' ? 'Opening Discord…' : 'Continue with Discord'}</button>
       <button className="signin-google" disabled={!!busy || !ageOk} onClick={() => void go('google')}><GoogleMark /> {busy === 'google' ? 'Opening Google…' : 'Continue with Google'}</button>
     </div>
+    <form className="signin-email" onSubmit={e => { e.preventDefault(); void sendLink(); }}>
+      <label htmlFor="signin-email-address">Sign in with email</label>
+      <div>
+        <input id="signin-email-address" className="year-input" type="email" autoComplete="email" placeholder="you@gmail.com" required
+          value={email} disabled={!!busy} onChange={e => { setEmail(e.target.value); setSent(null); setMsg(null); }} />
+        <button className="primary" type="submit" disabled={!ageOk || !!busy || !email.trim()}>
+          {busy === 'email' ? 'Sending…' : sent ? 'Send another link' : 'Send sign-in link'}
+        </button>
+      </div>
+    </form>
+    {sent && <p className="hint-text" role="status">Check <strong>{sent}</strong> for a one-time sign-in link. Open it in the same browser you started in.</p>}
     {problem && <p className="backup-msg err" role="alert">{problem}</p>}
-    <p className="hint-text signin-fine">No password to remember. Finish signing in in the same tab you started it. Your GM leagues stay on this device (they are too big to sync); use Backup everything to move them. See the <a href="/privacy.html">Privacy Policy</a>.</p>
+    <p className="hint-text signin-fine">Your GM leagues stay on this device. Use Backup everything to move them.</p>
     <div className="contest-actions"><button className="link-button" onClick={() => { setAuthError(null); closeSignIn(); }}>Not now</button></div>
   </Modal>;
 }
 
-function UsernameDialog() {
+function UsernameDialog({ username, onDone }: { username: string | null; onDone: () => void }) {
   const [name, setName] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const save = async () => {
+    if (busy) return;
     const p = usernameProblem(name);
     if (p) { setErr(p); return; }
     setBusy(true);
-    const e = await updateProfile({ username: name.trim() });
-    setBusy(false);
-    if (e) setErr(e); else track('account', { action: 'username' });
+    setErr(null);
+    try {
+      const problem = await updateProfile({ username: name.trim() });
+      if (problem) { setErr(problem); return; }
+      track('account', { action: 'username' });
+      onDone();
+    } catch {
+      setErr('Your name could not be saved. Check your connection and try again.');
+    } finally {
+      setBusy(false);
+    }
   };
   return <Modal label="Choose your GM name">
     <span className="pixel-eyebrow">WELCOME, GM</span>
     <h2>Choose your GM name</h2>
     <p className="hint-text">It's how you appear on the leaderboards and your profile. 1-18 letters, numbers or underscores.</p>
     <form className="signin-email" onSubmit={e => { e.preventDefault(); void save(); }}>
-      <div><input className="year-input" value={name} maxLength={18} onChange={e => { setName(e.target.value); setErr(null); }} placeholder="e.g. PixelGM_23" autoComplete="nickname" />
-        <button className="primary" type="submit" disabled={busy || name.trim().length < 3}>{busy ? 'Saving…' : 'Save'}</button></div>
+      <label htmlFor="account-gm-name">GM name</label>
+      <div><input id="account-gm-name" className="year-input" value={name} maxLength={18} onChange={e => { setName(e.target.value); setErr(null); }} placeholder="e.g. PixelGM_23" autoComplete="nickname" disabled={busy} />
+        <button className="primary" type="submit" disabled={busy || !name.trim()}>{busy ? 'Saving…' : 'Save name'}</button></div>
     </form>
     {err && <p className="backup-msg err" role="alert">{err}</p>}
+    {username && <div className="contest-actions"><button className="link-button" disabled={busy} onClick={onDone}>Keep @{username}</button></div>}
   </Modal>;
 }
 
@@ -77,7 +119,7 @@ function NotReadyDialog() {
   return <Modal label="Sign in" onClose={closeSignIn}>
     <span className="pixel-eyebrow">COURT VISION ACCOUNT</span>
     <h2>Accounts are almost here</h2>
-    <p className="hint-text">Sign-in with Discord or Google is switching on soon. Your progress is safe in this browser in the meantime, and it will move to your account the first time you sign in.</p>
+    <p className="hint-text">Your progress is safe in this browser and will move to your account the first time you sign in.</p>
     <div className="contest-actions"><button className="primary" onClick={closeSignIn}>OK</button></div>
   </Modal>;
 }
@@ -85,9 +127,19 @@ function NotReadyDialog() {
 export function CloudRoot() {
   const isOpen = useSignInOpen();
   const acct = useAccount();
+  const [acknowledged, setAcknowledged] = useState<string | null>(null);
   useEffect(() => { if (acct.status === 'signedIn' && isOpen) closeSignIn(); }, [acct.status, isOpen]);
   if (!cloudEnabled) return isOpen ? <NotReadyDialog /> : null;
-  if (acct.status === 'signedIn' && acct.profile && !acct.profile.username) return <UsernameDialog />;
+  const profile = acct.profile;
+  if (acct.status === 'signedIn' && profile && profile.id === acct.userId) {
+    const { id, username } = profile;
+    if (!username || (generatedName.test(username) && acknowledged !== id && !namePromptDone(id))) {
+      return <UsernameDialog key={id} username={username} onDone={() => {
+        setAcknowledged(id);
+        try { localStorage.setItem(namePromptKey(id), '1'); } catch { /* reuse the in-memory choice */ }
+      }} />;
+    }
+  }
   return isOpen && acct.status !== 'signedIn' ? <SignInDialog /> : null;
 }
 

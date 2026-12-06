@@ -10,7 +10,7 @@ import { TIERS } from './ranked';
 import { IS_DESKTOP_BUILD } from '../appMode';
 
 /*
- * Accounts (web only): sign in with Discord or Google through Supabase Auth. Signing in is optional;
+ * Accounts (web only): sign in with Discord, Google, or email through Supabase Auth. Signing in is optional;
  * everything works signed out, as before. The Supabase library is loaded only when it is needed (a stored session,
  * a sign-in link coming back, or the player opening sign-in), so it costs nothing for everyone else.
  *
@@ -67,26 +67,28 @@ async function applySession(client: SupabaseClient, s: Session | null) {
   void import('./push').then(m => m.clearForeignPush(s?.user.id ?? null)).catch(() => {});
   // Passes belong to the account: signed out, this browser forgets them (they come back on sign-in).
   if (!s) { setAccount({ status: 'signedOut', userId: null, email: null, provider: null, profile: null }); if (before) noteOwnerAccess(false); return; }
-  setAccount({ status: 'signedIn', userId: s.user.id, email: s.user.email ?? null, provider: (s.user.app_metadata?.provider as string | undefined) ?? null });
+  setAccount({ status: 'signedIn', userId: s.user.id, email: s.user.email ?? null, provider: (s.user.app_metadata?.provider as string | undefined) ?? null,
+    ...(before !== s.user.id ? { profile: null } : {}) });
   noteFoundingAccount();
   if (before !== s.user.id || !state.profile) await refreshProfile(client);
-  if (before !== s.user.id) window.dispatchEvent(new Event(SIGNED_IN_EVENT));
+  if (before !== s.user.id && session?.user.id === s.user.id) window.dispatchEvent(new Event(SIGNED_IN_EVENT));
 }
 
 export const SIGNED_IN_EVENT = 'courtvision:signed-in';
 
 export async function refreshProfile(client?: SupabaseClient): Promise<CloudProfile | null> {
   const c = client ?? await supa();
-  if (!session) return null;
+  const roleUser = session?.user.id;
+  if (!roleUser) return null;
   // Accounts made before icons and name colours read without them (older databases may not have the columns yet).
-  let { data, error } = await c.from('profiles').select('id, username, title, frame, icon, color, level, xp, stats').eq('id', session.user.id).maybeSingle();
-  if (error) ({ data } = await c.from('profiles').select('id, username, title, frame, level, xp, stats').eq('id', session.user.id).maybeSingle());
+  let { data, error } = await c.from('profiles').select('id, username, title, frame, icon, color, level, xp, stats').eq('id', roleUser).maybeSingle();
+  if (session?.user.id !== roleUser) return null;
+  if (error) ({ data, error } = await c.from('profiles').select('id, username, title, frame, level, xp, stats').eq('id', roleUser).maybeSingle());
+  if (error || session?.user.id !== roleUser) return null;
   const profile = (data as CloudProfile | null) ?? null;
   // Leaderboard honors are granted by the server at sync; they unlock titles, the medal icon and the prism colour.
   noteHonors(profile?.stats?.honors);
   // Owner access (profiles.role, set only from the SQL editor). A database without the column yet leaves it as it was.
-  const roleUser = session?.user.id;
-  if (!roleUser) return null;
   const role = await c.from('profiles').select('role').eq('id', roleUser).maybeSingle();
   if (session?.user.id !== roleUser) return null;
   const owner = !role.error && (role.data as { role?: string | null } | null)?.role === 'owner';
@@ -118,7 +120,11 @@ export const useAuthError = () => useSyncExternalStore(cb => { errorSubs.add(cb)
 export function explainAuthError(raw: string): string {
   const m = raw.toLowerCase();
   if (/code verifier|flow state|pkce|both auth code and code verifier/.test(m))
-    return 'This sign-in attempt expired or its browser verification data is missing. Open courtvisiongame.com in your regular browser, allow site storage, and start Continue with Google again. Keep the same site address until sign-in finishes.';
+    return 'This sign-in attempt expired or its browser verification data is missing. Start sign-in again and finish in the same browser on the same site address.';
+  if (/otp_expired|invalid or has expired|token has expired/.test(m))
+    return 'This sign-in link has expired or has already been used. Request a fresh link from CourtVision.';
+  if (/rate.limit|too many requests|after \d+ seconds/.test(m))
+    return 'Too many sign-in attempts. Wait a moment and try again.';
   if (/access_denied|cancel/.test(m)) return 'Sign-in was cancelled. Try again whenever you like.';
   if (/disallowed_useragent|webview/.test(m)) return 'Google does not allow signing in from inside this app. Open the site in Chrome, Safari or Edge and sign in there.';
   if (/fetch|network|failed to fetch|load failed/.test(m)) return 'The connection dropped while signing in. Check your internet and try again.';
@@ -176,6 +182,16 @@ export async function signInWith(provider: Provider): Promise<void> {
   if (error) throw error;
 }
 
+export async function signInWithEmail(email: string): Promise<void> {
+  setAuthError(null);
+  const client = await supa();
+  const { error } = await client.auth.signInWithOtp({
+    email: email.trim(),
+    options: { emailRedirectTo: redirectTo(), shouldCreateUser: true },
+  });
+  if (error) throw error;
+}
+
 /** Signs out, after one last sync so nothing done on this device is left behind. */
 export async function signOut(opts: { sync?: boolean } = {}): Promise<void> {
   const client = await supa();
@@ -185,16 +201,20 @@ export async function signOut(opts: { sync?: boolean } = {}): Promise<void> {
 
 /** Username, title, frame, icon and name colour: the only profile fields a player writes directly (the database allows no others). */
 export async function updateProfile(patch: Partial<Pick<CloudProfile, 'username' | 'title' | 'frame' | 'icon' | 'color'>>): Promise<string | null> {
+  const userId = session?.user.id;
+  if (!userId) return 'Sign in first.';
   const client = await supa();
-  if (!session) return 'Sign in first.';
-  let { error } = await client.from('profiles').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', session.user.id);
+  if (session?.user.id !== userId) return 'Sign in first.';
+  let { error } = await client.from('profiles').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', userId);
   // A database not yet updated for icons and colours (schema.sql run before them): save the rest.
   if (error && /icon|color/.test(error.message) && ('icon' in patch || 'color' in patch)) {
     const { icon: _i, color: _c, ...rest } = patch;
-    ({ error } = await client.from('profiles').update({ ...rest, updated_at: new Date().toISOString() }).eq('id', session.user.id));
+    ({ error } = await client.from('profiles').update({ ...rest, updated_at: new Date().toISOString() }).eq('id', userId));
   }
   if (error) return error.code === '23505' ? 'That name is taken.' : (error.code === '23514' || error.code === '23502') ? 'Use 1-18 letters, numbers or underscores.' : error.message;
-  await refreshProfile(client);
+  if (session?.user.id !== userId) return 'Sign in first.';
+  const saved = await refreshProfile(client);
+  if (patch.username !== undefined && saved?.username !== patch.username) return 'We could not confirm your saved name. Try again.';
   return null;
 }
 
