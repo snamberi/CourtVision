@@ -24,6 +24,7 @@ begin
  d:=(t at time zone 'Asia/Tbilisi')::date;
  insert into cv_dev_private.player_presence(user_id,last_seen) values(u,t) on conflict do nothing;
  select engagement_seen into prev from cv_dev_private.player_presence where user_id=u for update;
+ t:=clock_timestamp(); d:=(t at time zone 'Asia/Tbilisi')::date;
  -- Same account across tabs/devices shares one clock. Ignore rapid duplicate heartbeats.
  if prev is not null and t-prev<interval '30 seconds' then
   -- A reconnect/reset must not accidentally credit an interval across a hidden tab.
@@ -72,7 +73,7 @@ begin
   from public.profiles p join auth.users a on a.id=p.id
   where p.role is distinct from 'owner' and not coalesce(p.banned,false) and not coalesce(a.is_anonymous,false)
  ), visits as (
-  select v.day,count(*) visitors,count(*) filter(where e.joined<v.day) returning
+  select v.day,count(*) visitors,count(*) filter(where e.joined<v.day) returning_count
   from cv_dev_private.daily_visits v join eligible e on e.id=v.user_id where v.day between d-89 and d group by v.day
  ), play as (
   select g.day,count(*) measured,sum(g.seconds) seconds,max(g.seconds) longest
@@ -81,7 +82,7 @@ begin
  select jsonb_build_object('asOf',now(),'visitStarted',visit_start,'playStarted',play_start,
  'series',jsonb_agg(jsonb_build_object('day',days.day,
  'visitors',case when days.day>=visit_start then coalesce(v.visitors,0) end,
- 'returning',case when days.day>=visit_start then coalesce(v.returning,0) end,
+ 'returning',case when days.day>=visit_start then coalesce(v.returning_count,0) end,
  'measuredVisitors',case when days.day>=play_start then coalesce(p.measured,0) end,
  'seconds',case when days.day>=play_start then coalesce(p.seconds,0) end,
  'longestSeconds',case when days.day>=play_start then p.longest end) order by days.day))
