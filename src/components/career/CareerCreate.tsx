@@ -272,12 +272,12 @@ export function SandboxBuilder({ draft, onDone, onBack }: {
   const godModeEnabled = !!b.godMode && b.godMode !== 'growth';
   return <section className="hunt-stage cv-builder cv-sandbox">
     <CreateSteps step={0} />
-    <div className="hunt-stage-head"><div><span className="pixel-eyebrow">CREATE ANYTHING</span><h2>Make him whatever you want</h2></div>
+    <div className="hunt-stage-head"><h2>Create Anything</h2>
       {b.extendedRatings ? <div className="cv-budget">{overallBadge}</div>
         : <button type="button" className="cv-budget cv-sandbox-unlock" aria-label="Prime Overall (unlock 500 rating cap)"
             onClick={() => setB(current => ({ ...current, extendedRatings: true }))}>{overallBadge}</button>}
     </div>
-    <p className="hint-text" aria-live="polite">Every rating from {SANDBOX_MIN} to {cap}, any height, no points to spend. <b>Just for fun:</b> this career never counts for leaderboards, XP, achievements or rewards.</p>
+    <p className="hint-text" aria-live="polite">Ratings {SANDBOX_MIN}–{cap}. Sandbox careers play for fun. Ranked play and rewards are disabled.</p>
     {b.extendedRatings && <fieldset className="cv-god-mode">
       <label>
         <input type="checkbox" checked={godModeEnabled} aria-describedby="cv-god-mode-warning"
@@ -326,12 +326,15 @@ export function SandboxBuilder({ draft, onDone, onBack }: {
       <span>Set everything to</span>{presets.map(v => <button key={v} type="button" onClick={() => setAll(v)}>{v}</button>)}
       {locked.size > 0 && <span className="hint-text">({locked.size} locked, left as they are)</span>}
     </div>
-    <div className="cv-sliders cv-sandbox-size">
-      <label><span>Height <b>{feetInches(b.heightIn)}</b></span><input type="range" min={SANDBOX_HEIGHT.min} max={SANDBOX_HEIGHT.max} value={b.heightIn} onChange={e => { const h = Number(e.target.value); setB({ ...b, heightIn: h, wingspanIn: b.wingspanIn + (h - b.heightIn) }); }} /></label>
-      <label><span>Wingspan <b>{feetInches(prime.size['physical.wingspanInches'])}</b></span><input type="range" min={b.heightIn - 12} max={b.heightIn + 18} value={b.wingspanIn} onChange={e => setB({ ...b, wingspanIn: Number(e.target.value) })} /></label>
-      <label><span>Weight <b>{b.weightLbs} lb</b></span><input type="range" min={SANDBOX_WEIGHT.min} max={SANDBOX_WEIGHT.max} value={b.weightLbs} onChange={e => setB({ ...b, weightLbs: Number(e.target.value) })} /></label>
-    </div>
-    <p className="hint-text"><PixelIcon name="lock" size={12} /> Lock a rating (or a whole group) and he keeps exactly that number his whole career: from his rookie year, with no growth and no aging. The group slider leaves it alone too.</p>
+    <details className="career-options">
+      <summary>Height, wingspan & weight <small>{feetInches(b.heightIn)} · {b.weightLbs} lb</small></summary>
+      <div className="cv-sliders cv-sandbox-size">
+        <label><span>Height <b>{feetInches(b.heightIn)}</b></span><input type="range" min={SANDBOX_HEIGHT.min} max={SANDBOX_HEIGHT.max} value={b.heightIn} onChange={e => { const h = Number(e.target.value); setB({ ...b, heightIn: h, wingspanIn: b.wingspanIn + (h - b.heightIn) }); }} /></label>
+        <label><span>Wingspan <b>{feetInches(prime.size['physical.wingspanInches'])}</b></span><input type="range" min={b.heightIn - 12} max={b.heightIn + 18} value={b.wingspanIn} onChange={e => setB({ ...b, wingspanIn: Number(e.target.value) })} /></label>
+        <label><span>Weight <b>{b.weightLbs} lb</b></span><input type="range" min={SANDBOX_WEIGHT.min} max={SANDBOX_WEIGHT.max} value={b.weightLbs} onChange={e => setB({ ...b, weightLbs: Number(e.target.value) })} /></label>
+      </div>
+    </details>
+    <p className="hint-text"><PixelIcon name="lock" size={12} /> Lock ratings to keep them at the same value through presets, training, and aging.</p>
     <RatingGroupsEditor groups={groups} value={p => b.values[p] ?? SANDBOX_MIN} min={SANDBOX_MIN} max={cap}
       onSet={(paths, v) => setB(x => setSandbox(x, paths, v))} locked={locked} onLock={lock}
       lockHint="Locked: he keeps this number his whole career (no growth, no aging); the group slider skips it." />

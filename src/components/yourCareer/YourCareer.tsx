@@ -1,4 +1,3 @@
-import { OfficeArt } from '../OfficeDisplay';
 import '../modeRooms.css';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import {
@@ -10,6 +9,7 @@ import { noteWeekRun } from '../../retention/weekLog';
 import { PlayerAvatar } from '../PlayerAvatar';
 import { PixelIcon } from '../PixelIcon';
 import './yourCareer.css';
+import '../career/careerWorkspace.css';
 
 /*
  * Your Career: build a player at 13, then choose your way through every season (yourCareer/yourCareer.ts).
@@ -54,13 +54,14 @@ function Radar({ ratings, size = 150 }: { ratings: Ratings; size?: number }) {
 export function YourCareer({ onExit }: { onExit: () => void }) {
   const [state, setState] = useState<YcState | null>(loadCareer);
   useEffect(() => { saveCareer(state); }, [state]);
-  return <div className="yc mode-suite">
-    <div className="yc-bar">
-      <button className="hunt-exit" onClick={onExit}><PixelIcon name="exit" size={16} /> Main Menu</button>
-      <OfficeArt name="yourCareer" /><h1 className="yc-bar-title">Your Career</h1>
-      {state && !state.done && <span className="yc-bar-season">{seasonLabel(START_YEAR + state.age - START_AGE)}</span>}
-    </div>
-    {state ? <Board s={state} onChange={setState} onNew={() => setState(null)} /> : <Create onStart={setState} />}
+  return <div className="cv-arena career-shell">
+    <main className="arena-content yc mode-suite career-workspace">
+      <header className="arena-heading">
+        <h1>Your Career</h1>
+        <button className="arena-secondary" onClick={onExit}><PixelIcon name="exit" size={16} /> Main Menu</button>
+      </header>
+      {state ? <Board s={state} onChange={setState} onNew={() => setState(null)} /> : <Create onStart={setState} />}
+    </main>
   </div>;
 }
 

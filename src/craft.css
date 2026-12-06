@@ -96,7 +96,6 @@
   :root .unlock-notice-actions button,
   :root .watch-controls button,
   :root .watch-reel-banner button,
-  :root :root .cv-tabs button,
   :root :root .series-reel-btn,
   :root button.dashboard-link {
   font-family: var(--font-display);

@@ -2,9 +2,6 @@
 .yc { max-width: 1240px; margin: 0 auto; padding: 0 16px 40px; }
 .yc h3, .yc h4 { margin: 0; }
 .yc-hint { margin: 0; font-size: 12.5px; color: var(--c-fg-94a0b2, #94a0b2); }
-.yc-bar { display: flex; align-items: center; gap: 14px; margin: 8px 0 14px; padding-bottom: 10px; border-bottom: 2px dashed var(--c-border-2a3546, #2a3546); }
-.yc-bar-title { white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; font: 600 20px/1 var(--font-display); letter-spacing: .08em; color: var(--c-fg-ffd166, #ffd166); }
-.yc-bar-season { margin-left: auto; padding: 3px 8px; background: var(--c-bg-0b1018, #0b1018); color: var(--c-fg-c9ced8, #c9ced8); font-size: 12px; letter-spacing: .08em; }
 
 /* Segmented A/B control (the interview and the Cards/Table switch). */
 .yc-seg { display: inline-flex; flex-wrap: wrap; border: 2px solid var(--c-border-0b1018, #0b1018); background: var(--c-bg-0b1018, #0b1018); }
@@ -191,13 +188,12 @@
   .yc-interview li { grid-template-columns: 1fr; }
   .yc-roots { grid-template-columns: 1fr; }
   .yc-lineup { gap: 3px; }
-  :root .yc-lineup button { min-height: 120px; padding: 4px 2px; }
+  :root .yc-lineup button { min-height: 78px; padding: 4px 2px; }
+  .yc-lineup .player-avatar { max-width: 100%; height: auto; }
   :root .yc-lineup button small { display: none; }
   .yc-banner { grid-template-columns: auto minmax(0, 1fr); }
   .yc-banner-facts { grid-column: 1 / -1; flex-wrap: wrap; padding-bottom: 10px; }
   .yc-banner-art { display: none; }
   .yc-banner { grid-template-columns: 1fr; }
   .yc-road li { font-size: 10px; }
-  .yc-bar-season { display: none; }
-  .yc-bar-title { font-size: 16px; }
 }
