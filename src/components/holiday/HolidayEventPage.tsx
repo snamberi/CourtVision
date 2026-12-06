@@ -1,24 +1,19 @@
-import { OfficeArt } from '../OfficeDisplay';
 import '../extrasRooms.css';
-import { HolidayArt } from './HolidayArt';
-export { HolidayArt } from './HolidayArt';
+import { HolidayScene, holidayColors, useHolidaySchedule } from './HolidayScene';
 import { EventCalendar } from '../qol/EventCalendar';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { PixelIcon } from '../PixelIcon';
 import { UserAvatar, useAvatar } from '../UserAvatar';
 import { FramedAvatar } from '../AvatarFrame';
 import { ProfileIcon } from '../ProfileIcon';
-import { activeHoliday, activeHolidays, HOLIDAYS, daysLeft, eventCoins, loadHoliday, HOLIDAY_EVENT, FINISH_COINS, WIN_COINS, type HolidayRun } from '../../retention/holiday';
+import { daysLeft, eventCoins, loadHoliday, HOLIDAY_EVENT, FINISH_COINS, WIN_COINS, type HolidayId, type HolidayRun } from '../../retention/holiday';
 import { piecesFor, type EventPiece } from '../../retention/holidayShop';
 import { buyEventPiece, buyEventKey } from '../../retention/holidayBuy';
-import { loadRelics, saveRelics, spinEventRelic, eventKeysLeft, SECRET_BY_ID, RELIC_BY_ID, RELICS_EVENT } from '../../relics/relics';
+import { loadRelics, saveRelics, spinEventRelic, eventKeysLeft, SECRET_BY_ID, RELIC_BY_ID, RELIC_RARITY, RELICS_EVENT, type SpinResult } from '../../relics/relics';
+import { RelicArt } from '../relics/RelicArt';
 import { THEME_BY_ID } from '../../theme/themes';
 import { burst } from '../../fx/effects';
-import type { CSSProperties } from 'react';
 import '../hunt/hunt.css';
-
-const varsOf = (run: HolidayRun): CSSProperties => ({ '--hol-bg': run.holiday.colors.bg, '--hol-panel': run.holiday.colors.panel, '--hol-accent': run.holiday.colors.accent, '--hol-text': run.holiday.colors.text, '--hol-glow': run.holiday.colors.glow } as CSSProperties);
-
 
 function Preview({ piece }: { piece: EventPiece }) {
   const { look, team } = useAvatar();
@@ -32,65 +27,146 @@ function Preview({ piece }: { piece: EventPiece }) {
   }
 }
 
-/** The holiday event: its coins, how to earn them, and its shop. Only reachable while the event is on. */
-export function HolidayEventPage({ onExit, onCloset }: { onExit: () => void; onCloset: () => void }) {
-  const [run, setRun] = useState(() => activeHoliday());
-  const [coins, setCoins] = useState(() => (run ? eventCoins(loadHoliday(), run.key) : 0));
+export function HolidayEventPage({ selected, onSelect, onExit, onCloset }: {
+  selected: HolidayId | null;
+  onSelect: (id: HolidayId) => void;
+  onExit: () => void;
+  onCloset: () => void;
+}) {
+  const { events, now } = useHolidaySchedule();
+  const run = selected ? events.find(entry => entry.holiday.id === selected) : events[0];
+  return <main className="hunt extras-room holiday">
+    <header className="holiday-toolbar">
+      <button className="hunt-exit" onClick={onExit}><PixelIcon name="exit" size={16} /> Main Menu</button>
+      <button className="relic-switch" onClick={onCloset}><PixelIcon name="team" size={16} /> Closet</button>
+    </header>
+    {events.length > 1 || (!run && events.length === 1) ? <nav aria-label="Live events" className="holiday-event-tabs">
+      {events.map(entry => <button type="button" key={entry.key} aria-pressed={entry.key === run?.key}
+        onClick={() => onSelect(entry.holiday.id)}>{entry.holiday.name}</button>)}
+    </nav> : null}
+    {run ? <LiveHoliday key={run.key} run={run} left={daysLeft(run, now)} onCloset={onCloset} />
+      : <section className="holiday-empty"><h1>{selected ? 'This event is closed' : 'No live events'}</h1><EventCalendar /></section>}
+    {run && <details className="holiday-calendar"><summary>Event calendar</summary><EventCalendar /></details>}
+  </main>;
+}
+
+function LiveHoliday({ run, left, onCloset }: { run: HolidayRun; left: number; onCloset: () => void }) {
+  const [coins, setCoins] = useState(() => eventCoins(loadHoliday(), run.key));
   const [owned, setOwned] = useState(() => loadRelics().cosmetics ?? []);
-  const [keys, setKeys] = useState(() => run ? eventKeysLeft(loadRelics(), run.key) : 0);
+  const [keys, setKeys] = useState(() => eventKeysLeft(loadRelics(), run.key));
   const [note, setNote] = useState<string | null>(null);
   useEffect(() => {
-    if (!run) return;
-    const sync = () => { setKeys(eventKeysLeft(loadRelics(), run.key)); setCoins(eventCoins(loadHoliday(), run.key)); setOwned(loadRelics().cosmetics ?? []); };
+    const sync = () => {
+      const relics = loadRelics();
+      setKeys(eventKeysLeft(relics, run.key));
+      setCoins(eventCoins(loadHoliday(), run.key));
+      setOwned(relics.cosmetics ?? []);
+    };
     sync();
     window.addEventListener(HOLIDAY_EVENT, sync); window.addEventListener(RELICS_EVENT, sync);
-    return () => { window.removeEventListener(HOLIDAY_EVENT, sync); window.removeEventListener(RELICS_EVENT, sync); };
-  }, [run]);
-  if (!run) return <div className="hunt extras-room"><header className="hunt-top"><button className="hunt-exit" onClick={onExit}><PixelIcon name="exit" size={16} /> Main Menu</button><OfficeArt name="weekly" /><div className="hunt-title"><h1>No event right now</h1></div></header>
-    <p className="hint-text">Holiday events show up here while they're on. Keep an eye on the main menu.</p><EventCalendar /></div>;
-  const h = run.holiday, pieces = piecesFor(h.id), left = daysLeft(run);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(HOLIDAY_EVENT, sync); window.removeEventListener(RELICS_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, [run.key]);
+  const h = run.holiday, pieces = piecesFor(h.id);
   const buy = (p: EventPiece, el: HTMLElement) => {
     const r = buyEventPiece(p.key);
     if (r === 'ok') { setNote(`${p.name} is yours. Wear it from the Closet.`); burst(el, { colors: [h.colors.accent, h.colors.glow, '#ffffff'], count: 24, power: 4 }); }
     else setNote(r === 'coins' ? `Not enough ${h.coins} yet.` : r === 'owned' ? 'You already have it.' : 'The event is over.');
-    setCoins(eventCoins(loadHoliday(), run.key)); setOwned(loadRelics().cosmetics ?? []);
   };
-  return <div className="hunt extras-room holiday" style={varsOf(run)}>
-    <p className="hint-text">Active play: +1 event currency every 10 minutes and +20 each hour (26 per hour total). Franchise, Your Career and Story earn 50% more (39 per full hour). Focused visible play only; partial bonuses carry forward.</p>
-    <details><summary>Event calendar</summary><EventCalendar /></details>
-    <header className="hunt-top">
-      <button className="hunt-exit" onClick={onExit}><PixelIcon name="exit" size={16} /> Main Menu</button>
-      <OfficeArt name="weekly" /><div className="hunt-title"><span className="pixel-eyebrow">HOLIDAY EVENT · {left} DAY{left === 1 ? '' : 'S'} LEFT</span><h1>{h.name}</h1></div>
-      <button className="relic-switch" onClick={onCloset}><PixelIcon name="team" size={16} /> Closet</button>
-    </header>
-    <nav aria-label="Active events" className="holiday-event-tabs">{activeHolidays().map(r => <button key={r.key} aria-pressed={r.key === run.key} onClick={() => { setRun(r); setNote(null); }}>{r.holiday.name}</button>)}</nav>
-    <section className="holiday-banner">
-      <span className="holiday-art"><HolidayArt id={h.id} size={72} /></span>
-      <span className="pixel-eyebrow">{run.start.toISOString().slice(5, 10).replace('-', '/')} → {new Date(run.end.getTime() - 86_400_000).toISOString().slice(5, 10).replace('-', '/')}</span>
-      <h2>{h.name}</h2>
-      <p>{h.blurb}</p>
-      <div className="holiday-coins" aria-label={`${coins} ${h.coins}`}><b>{coins.toLocaleString()}</b><span>{h.coins}</span></div>
-      <ul className="holiday-earn">
-        <li>Finish any game mode: <b>+{FINISH_COINS}</b> {FINISH_COINS === 1 ? h.coin : h.coins}.</li>
-        <li>Win it: <b>+{WIN_COINS}</b> {h.coins}.</li>
-        <li>Everything here can only be bought while the event is on. What you buy is yours for good.</li>
-      </ul>
+  return <div className="holiday-content" data-holiday={h.id} style={holidayColors(h)}>
+    <section className="holiday-hero">
+      <HolidayScene id={h.id} />
+      <div className="holiday-hero-copy">
+        <span className="holiday-tag"><i />Live event · {left} {left === 1 ? 'day' : 'days'} left</span>
+        <h1>{h.name}</h1>
+        <p>{h.blurb}</p>
+        <div className="holiday-coins"><b>{coins.toLocaleString()}</b> {h.coins}</div>
+      </div>
     </section>
-    {note && <p className="relic-note" role="status">{note}</p>}
-    <section className="holiday-banner" aria-labelledby="event-spin-heading">
-      <h2 id="event-spin-heading">{h.keyName} spin · 2× luck</h2>
-      <p>{keys} keys available. Unused keys and currency carry over when this event returns next year. Unlocks stay yours.</p>
-      <p>Twice the normal chance for each non-common rarity and Secret unlock; Common fills the remaining odds. Mission relics cannot drop. Pity guarantees still apply.</p>
-      <button disabled={coins < 10} onClick={() => setNote(buyEventKey(h.id) === 'ok' ? `${h.keyName} added.` : 'Unable to buy: check your currency or event dates.')}>Buy {h.keyName} · 10 {h.coins}</button>
-      <button disabled={keys < 1} onClick={() => { const result = spinEventRelic(loadRelics(), h.id); if (!result) { setNote('No key available, or the event has ended.'); return; } saveRelics(result.state); const found = result.result; setNote(`Found ${found.kind === 'secret' ? SECRET_BY_ID.get(found.id as never)?.name : RELIC_BY_ID.get(found.id)?.name}${found.duplicate ? ' (duplicate)' : ''}.`); }}>Use {h.keyName}</button>
-    </section>
-    <details><summary>Annual event calendar (UTC)</summary><ul>{HOLIDAYS.map(e => <li key={e.id}>{e.name}: starts {e.month + 1}/{e.day} · {e.coins} · {e.keyName}</li>)}</ul></details>
-    <h2 className="hunt-subhead">The {h.id === 'halloween' ? 'Spooky' : 'Holiday'} Shop</h2>
-    <div className="holiday-grid">{pieces.map(p => { const have = owned.includes(p.key); return <div key={p.key} className={`holiday-item ${have ? 'owned' : ''}`}>
-      <div className="holiday-preview"><Preview piece={p} /></div>
-      <b>{p.name}</b><small>{p.label}</small>
-      {have ? <button onClick={onCloset}><PixelIcon name="check" size={12} /> Owned · wear it</button>
-        : <button className="primary" disabled={coins < p.price} onClick={e => buy(p, e.currentTarget)}>{p.price} {h.coins}</button>}
-    </div>; })}</div>
+    <div className="holiday-overview">
+      <EventSpin run={run} coins={coins} keys={keys} />
+      <section className="holiday-panel" aria-labelledby="holiday-earn-heading">
+        <h2 id="holiday-earn-heading">Earn {h.coins}</h2>
+        <ul className="holiday-earn">
+          <li><span>Finish a game</span><b>+{FINISH_COINS}</b></li>
+          <li><span>Win a game</span><b>+{WIN_COINS}</b></li>
+          <li><span>Every 10 minutes of active play</span><b>+1</b></li>
+          <li><span>Each full hour of active play</span><b>+20 bonus</b></li>
+        </ul>
+        <p>Franchise, Your Career, and Story earn 50% more from active play. The timer runs while you’re playing in a focused tab.</p>
+      </section>
+    </div>
+    {pieces.length > 0 && <section className="holiday-panel" aria-labelledby="holiday-shop-heading">
+      <h2 id="holiday-shop-heading">{h.id === 'halloween' ? 'Spooky Shop' : 'Holiday Shop'}</h2>
+      <p>Shop while the event is live. Every cosmetic you unlock stays in your Closet.</p>
+      {note && <p className="relic-note" role="status">{note}</p>}
+      <div className="holiday-grid">{pieces.map(p => { const have = owned.includes(p.key); return <article key={p.key} className={`holiday-item ${have ? 'owned' : ''}`}>
+        <div className="holiday-preview"><Preview piece={p} /></div>
+        <b>{p.name}</b><small>{p.label}</small>
+        {have ? <button onClick={onCloset}><PixelIcon name="check" size={12} /> Owned · wear it</button>
+          : <button className="primary" disabled={coins < p.price} onClick={e => buy(p, e.currentTarget)}>{p.price} {h.coins}</button>}
+      </article>; })}</div>
+    </section>}
   </div>;
+}
+
+const spinDuration = 1100;
+
+function EventSpin({ run, coins, keys }: { run: HolidayRun; coins: number; keys: number }) {
+  const { holiday: h } = run;
+  const [spinning, setSpinning] = useState(false);
+  const [reward, setReward] = useState<SpinResult | null>(null);
+  const [notice, setNotice] = useState('');
+  const timer = useRef<number>(undefined);
+  const stage = useRef<HTMLDivElement>(null);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  function spin() {
+    if (timer.current !== undefined) return;
+    const rolled = spinEventRelic(loadRelics(), h.id);
+    if (!rolled) { setNotice('No key available, or the event has ended.'); return; }
+    saveRelics(rolled.state);
+    setReward(null);
+    setNotice('');
+    const reveal = () => {
+      timer.current = undefined;
+      setSpinning(false);
+      setReward(rolled.result);
+      const rare = ['secret', 'mythic', 'legendary'].includes(rolled.result.rarity);
+      burst(stage.current, { colors: [h.colors.accent, h.colors.glow, '#ffffff'], count: rare ? 70 : 28, power: rare ? 7 : 4, kind: rare ? 'confetti' : 'sparks' });
+    };
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.matches('.reduce-motion, .lite')) {
+      reveal();
+      return;
+    }
+    setSpinning(true);
+    timer.current = window.setTimeout(reveal, spinDuration);
+  }
+
+  const rewardName = reward && (reward.kind === 'secret' ? SECRET_BY_ID.get(reward.id as never)?.name : RELIC_BY_ID.get(reward.id)?.name);
+  return <section className="holiday-panel holiday-spin" aria-labelledby="event-spin-heading">
+    <div ref={stage} className="holiday-spin-stage" data-phase={spinning ? 'spinning' : reward ? 'revealed' : 'ready'}
+      style={{ '--hol-spin-duration': `${spinDuration}ms` } as CSSProperties}>
+      <span className="holiday-spin-ring" aria-hidden="true" />
+      <RelicArt id={reward?.id} size={84} />
+    </div>
+    <div className="holiday-spin-copy">
+      <h2 id="event-spin-heading">{h.keyName} spin</h2>
+      <p><b>{keys} {keys === 1 ? 'key' : 'keys'} available</b> · 2× luck</p>
+      <p className="holiday-result" role="status">{spinning ? 'Spinning…' : notice || (reward && rewardName
+        ? `${rewardName} · ${reward.rarity === 'secret' ? 'Secret' : RELIC_RARITY[reward.rarity].name}${reward.duplicate ? ` · Duplicate (+${reward.coins} Relic Coins)` : ''}` : '')}</p>
+      <div className="holiday-spin-actions">
+        <button type="button" className="primary" disabled={spinning || keys === 0} onClick={spin}>Use {h.keyName}</button>
+        <button type="button" disabled={spinning || coins < 10} onClick={() => setNotice(buyEventKey(h.id) === 'ok'
+          ? `${h.keyName} added.` : 'Unable to buy. Check your currency or the event dates.')}>Buy key · 10 {h.coins}</button>
+      </div>
+      <details><summary>Spin odds and carryover</summary>
+        <p>Twice the normal chance for each non-common rarity and Secret unlock. Common fills the remaining odds. Mission relics cannot drop. Pity guarantees still apply.</p>
+        <p>Unused keys and currency carry over to the next time this event runs.</p>
+      </details>
+    </div>
+  </section>;
 }

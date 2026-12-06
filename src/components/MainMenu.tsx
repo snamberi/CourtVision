@@ -13,6 +13,7 @@ import { claimChallenge, today } from '../retention/dailyChallenge';
 import { notePass } from '../retention/pass';
 import { claimStreakBonus } from '../retention/season';
 import { noteVisit } from '../retention/streak';
+import type { HolidayId } from '../retention/holiday';
 import type { TradeDifficulty } from '../simulation/gm';
 import type { SaveSummary } from '../storage/saves';
 import { RivalAlerts } from './cloud/RivalAlerts';
@@ -20,6 +21,7 @@ import { SaveSafetyNudge } from './cloud/SaveSafetyNudge';
 import { WelcomeSignIn, needsSignInWelcome } from './cloud/WelcomeSignIn';
 import { useSignInOpen } from '../cloud/signIn';
 import { PlayerVoiceMenu } from './menu/PlayerVoiceMenu';
+import { HolidayMenu } from './holiday/HolidayMenu';
 import { DISCORD_URL } from './DiscordLink';
 import { TrophyUnlock } from './locker/TrophyUnlock';
 import { MenuLearn } from './MenuLearn';
@@ -53,6 +55,7 @@ interface Props {
   onOpenContinue: () => void;
   onResume: (id: string) => void;
   onOpenMode: (entry: ModeEntry) => void;
+  onOpenHoliday: (id: HolidayId) => void;
   onCode: (code: string) => string | null;
   onCommunity: (tab?: 'boards' | 'friends') => void;
   onProfile: () => void;
@@ -67,7 +70,7 @@ interface Props {
   onRoad: (road: 'level' | 'trophy' | 'season') => void;
 }
 
-export function MainMenu({ section, onSection, onStart, saves, onOpenContinue, onResume, busy, onLocker, onCode, onCommunity, onProfile, onFriends, onFriendList, onCloset, onSettings, onRelics, onShop, onRoad, onProfileTab, onOpenMode }: Props) {
+export function MainMenu({ section, onSection, onStart, saves, onOpenContinue, onResume, busy, onLocker, onCode, onCommunity, onProfile, onFriends, onFriendList, onCloset, onSettings, onRelics, onShop, onRoad, onProfileTab, onOpenMode, onOpenHoliday }: Props) {
   const [design, setDesign] = useState(readMenuDesign);
   const [pickLook, setPickLook] = useState(needsThemeChoice);
   const [visit] = useState<Visit>(() => ({ v: noteVisit(), p: notePass(totalXp()) }));
@@ -116,7 +119,8 @@ export function MainMenu({ section, onSection, onStart, saves, onOpenContinue, o
     {IS_DESKTOP_BUILD && <UpdateBanner />}
     <SaveSafetyNudge /><RivalAlerts />
       <main className={`arena-content arena-view-${section}`}>
-        {section === 'play' && <PlayHub design={design} onOpen={openMode} onContinue={onOpenContinue} onResume={onResume} saves={saves} busy={busy} playerTools={<PlayerVoiceMenu />} />}
+        {section === 'play' && <PlayHub design={design} onOpen={openMode} onContinue={onOpenContinue} onResume={onResume} saves={saves} busy={busy}
+          playerTools={<><HolidayMenu onOpen={onOpenHoliday} /><PlayerVoiceMenu /></>} />}
         {section === 'minigames' && <MinigamesHub onOpen={openMode} busy={busy} />}
         {section === 'weekly' && <WeeklyHub design={design} onOpen={openMode} onRebuild={() => onStart('rebuild', 'normal', '', '', undefined, 'weekly')}
           onRewards={() => onRoad('season')} onBoards={boards} busy={busy} xp={xp} />}
