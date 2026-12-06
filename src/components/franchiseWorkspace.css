@@ -169,6 +169,27 @@
 .franchise-disclosure > summary::marker { color: var(--menu-accent); }
 .franchise-disclosure[open] { padding-bottom: 14px; }
 .franchise-disclosure[open] > summary { margin-bottom: 12px; border-bottom: 1px solid var(--menu-line); }
+
+:root .cv-franchise :is(.coaching-page, .development-center) > .season-feature-header {
+  padding: 0 0 14px;
+  border: 0;
+  border-bottom: 1px solid var(--menu-line);
+  background: transparent;
+  box-shadow: none;
+}
+:root .cv-franchise :is(.coaching-page, .development-center) > .season-feature-header h2 {
+  margin: 0 0 6px;
+  color: var(--menu-text);
+  font: 750 var(--menu-title-size)/1.05 var(--menu-font);
+  letter-spacing: -.055em;
+  text-transform: none;
+}
+:root .cv-franchise .coaching-page :is(.coaching-identity, .coaching-systems > section, .feature-stat-grid > div) {
+  border: 1px solid var(--menu-line);
+  border-radius: var(--menu-card-radius);
+  background: var(--menu-surface);
+  box-shadow: none;
+}
 .franchise-dashboard-stack { display: grid; gap: 12px; }
 .cv-franchise .dashboard-columns { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
 .cv-franchise .dashboard-panel { min-width: 0; box-shadow: none; }
