@@ -1,0 +1,14 @@
+.arena-nav-inner.section-links {
+  width: 100%;
+  margin: 0 0 18px;
+  padding: 0;
+  gap: 0 12px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--menu-line);
+}
+:root .arena-nav-inner.section-links button { min-height: 44px; padding-inline: 8px; white-space: normal; text-transform: none; }
+
+@media (max-width: 560px) {
+  .arena-nav-inner.section-links { gap: 0 4px; }
+  :root .arena-nav-inner.section-links button { padding-inline: 6px; font-size: 12px; }
+}

@@ -1,4 +1,3 @@
-import { OfficeArt } from './OfficeDisplay';
 import { PixelIcon } from './PixelIcon';
 import { plural } from '../lib/humanize';
 import { TeamLink, TeamText } from './TeamLink';
@@ -123,13 +122,13 @@ export function DraftPage({ league, extras, controlledTeamId, onChange, onSelect
     onDone={() => { setLotterySeen(true); onChange(league, { ...extras, lottery: { ...extras.lottery!, revealed: true } }); }} /></div>;
 
   return <div className="draft-view">
-    <div className="draft-night-header" data-tour="draft"><OfficeArt name="mini-dailyDraft" /><div><span className="eyebrow">DRAFT NIGHT</span><h3>Build the next era</h3><p className="hint-text">2 rounds · {n} picks per round · {Math.min(extras.draftPickIndex, order.length)} / {order.length} selected</p></div>
+    <header className="draft-night-header" data-tour="draft"><div><h1>Draft</h1><p className="hint-text">{Math.min(extras.draftPickIndex, order.length)} of {order.length} picks made · 2 rounds</p></div>
       <div className="code-mode-actions">
         {extras.draftDayOpen && <><button onClick={() => { const r = draftOnePick(league, extras); onChange(r.league, r.extras); setMessage(r.pick ? `${r.pick.teamName} selected ${r.pick.playerId}.` : 'Draft complete.'); }}>Sim One Pick</button>
           {controlledTeamId && <button onClick={() => { const r = autoDraftAIPicksUntilUserTurn(league, extras, controlledTeamId); onChange(r.league, r.extras); setMessage(`${plural(r.picks.length, 'pick')} simulated.`); }}>To Your Next Pick</button>}
           <button onClick={() => { const r = simEntireDraft(league, extras); onChange(r.league, r.extras); setMessage(`Draft complete. ${r.picks.length} selections made; undrafted players are now free agents.`); }}>To End of Draft</button></>}
       </div>
-    </div>
+    </header>
     {!extras.draftDayOpen && <p className="calendar-banner">{extras.draftPickIndex > 0 ? (league.seasonPhase === 'draft' ? 'Draft complete. Continue to re-signing and free agency.' : 'Draft complete. View the selections below.') : 'The draft opens after the season recap.'}</p>}
     {onClock && <div className="draft-clock-banner"><div className="draft-clock-card"><span className="hint-text">On the clock · {pickLabel(extras.draftPickIndex)}</span><strong><TeamLink name={teamName(onClock)} /></strong></div>
       {order[extras.draftPickIndex + 1] && <div className="draft-clock-card"><span className="hint-text">Up next · {pickLabel(extras.draftPickIndex + 1)}</span><strong><TeamLink name={teamName(order[extras.draftPickIndex + 1])} /></strong></div>}
@@ -189,10 +188,10 @@ export function DraftPage({ league, extras, controlledTeamId, onChange, onSelect
         <tbody>{scale.filter(r => r.round === round).map(r => <tr key={r.pick}><td>#{r.round === 1 ? r.pick : r.pick - n}</td><td>${(r.salary / 1e6).toFixed(2)}M</td><td>{r.years}</td></tr>)}</tbody>
       </table></div>)}</div>
     </details>
-    <h4>Future draft picks</h4><div className="finances-table-wrap"><table className="db-table"><thead><tr><th>Team</th><th>Round 1</th><th>Round 2</th></tr></thead><tbody>{league.teams.map(t => {
+    <details className="franchise-disclosure"><summary>Future draft picks</summary><div className="finances-table-wrap"><table className="db-table"><thead><tr><th>Team</th><th>Round 1</th><th>Round 2</th></tr></thead><tbody>{league.teams.map(t => {
       const owned = (extras.futurePicks ?? []).filter(p => p.currentOwnerTeamId === t.teamId).sort((a, b) => a.year - b.year);
       const list = (round: number) => owned.filter(p => p.round === round).map(p => `${p.year}${p.originalTeamId !== t.teamId ? ` via ${teamName(p.originalTeamId)}` : ''}${p.protection ? ` (${p.protection.label})` : ''}`).join(', ') || '—';
       return <tr key={t.teamId}><td><TeamLink name={t.name} /></td><td><TeamText text={list(1)} /></td><td><TeamText text={list(2)} /></td></tr>;
-    })}</tbody></table></div>
+    })}</tbody></table></div></details>
   </div>;
 }

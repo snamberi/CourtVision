@@ -90,7 +90,7 @@ import { pendingDecisions, chooseTreatment } from './simulation/medical';
 import { InjuryDecisionDialog } from './components/InjuryDecisionDialog';
 import { QuickJump, ShortcutHelp } from './components/QuickJump';
 import { typingIn, type JumpItem } from './navigation/quickJump';
-import { FRANCHISE_HUBS, visibleNavItems } from './navigation/menu';
+import { FRANCHISE_HUBS, managementMenuFor, visibleNavItems } from './navigation/menu';
 import { crowdFill, arenaLevels } from './simulation/business';
 import { useBackgroundJobs } from './workers/useBackgroundJobs';
 import { ToastStack, type ToastData } from './components/ToastStack';
@@ -100,6 +100,7 @@ import { AD_CONFIG } from './ads/adConfig';
 import { loadGoogleConsentTool } from './ads/adsense';
 import { IS_DESKTOP_BUILD } from './appMode';
 import { MenuNavigation } from './components/MenuNavigation';
+import { SectionLinks } from './components/menu/SectionLinks';
 import { SettingsNavigation } from './components/SettingsNavigation';
 import type { ModeEntry } from './menu/modeCatalog';
 import { menuHash, menuSectionOf, type MenuSection } from './menu/sections';
@@ -1991,6 +1992,10 @@ function App() {
           courtChatNew={courtChatNew}
         />
         <main className={rosterTabs.has(tab) ? 'roster-workspace' : extrasTabs.has(tab) ? 'extras-workspace' : undefined} tabIndex={0} aria-label="Game content">
+        {league.teams.length > 0 && (() => {
+          const section = managementMenuFor(tab, menuContext, lockedTabSet);
+          return section && <SectionLinks label={section.label} options={section.options} current={tab} onSelect={navigateFromMenu} />;
+        })()}
         <Suspense fallback={<p className="empty-state page-loading" role="status">Loading…</p>}>
         {coachLocked && <CoachOnlyNotice onOpenSettings={() => { setLeagueSettingsSub('rules'); setTab('leagueSettings'); }} />}
         {tab === 'teamProfile' && <TeamProfilePage league={league} extras={extras} teamId={viewedTeamId} onSelectPlayer={selectPlayer} />}
@@ -2024,8 +2029,8 @@ function App() {
         )}
 
         {tab === 'yourTeam' && controlledTeamId && (
-          <><TwoWayCard league={league} teamId={controlledTeamId} onChange={setLeague} onSelectPlayer={selectPlayer} />
-          <YourTeamPage currentChampion={playoffBracket?.championTeamId} league={league} controlledTeamId={controlledTeamId} onSelectPlayer={selectPlayer} onChange={setLeague} /></>
+          <><YourTeamPage currentChampion={playoffBracket?.championTeamId} league={league} controlledTeamId={controlledTeamId} onSelectPlayer={selectPlayer} onChange={setLeague} />
+          <TwoWayCard league={league} teamId={controlledTeamId} onChange={setLeague} onSelectPlayer={selectPlayer} /></>
         )}
 
         {tab === 'roster' && (

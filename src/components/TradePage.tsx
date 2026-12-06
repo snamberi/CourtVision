@@ -203,8 +203,9 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
             {league.teams.map((t) => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}
           </select> : <h3><TeamLink name={teamA.name} /></h3>}
           {renderRoster(teamA, fromA, setFromA)}
-          <h5 className="stats-subheading">Draft Picks</h5>
-          {renderPickList(teamAPicks, picksFromA, setPicksFromA)}
+          <details className="franchise-disclosure"><summary>Draft picks{picksFromA.length > 0 && ` · ${picksFromA.length} selected`}</summary>
+            {renderPickList(teamAPicks, picksFromA, setPicksFromA)}
+          </details>
         </div>
         <div>
           <h4 className="package-label">Trade partner sends</h4>
@@ -212,17 +213,16 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
             {league.teams.map((t) => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}
           </select>
           {renderRoster(teamB, fromB, setFromB)}
-          <h5 className="stats-subheading">Draft Picks</h5>
-          {renderPickList(teamBPicks, picksFromB, setPicksFromB)}
+          <details className="franchise-disclosure"><summary>Draft picks{picksFromB.length > 0 && ` · ${picksFromB.length} selected`}</summary>
+            {renderPickList(teamBPicks, picksFromB, setPicksFromB)}
+          </details>
         </div>
       </div>
-      <p className="hint-text">
-        Protecting a pick means it stays with its original team if it would land inside the protected range on draft
-        night - the other side gets nothing for it that year. Only your own unresolved pick can be protected.
-      </p>
-
       <TradeScale aName={teamA.name} bName={teamB.name} aiSide={teamAId === controlledTeamId ? 'b' : teamBId === controlledTeamId ? 'a' : 'b'} view={teamAId === controlledTeamId || teamBId !== controlledTeamId ? sides.b : sides.a}
         tolerance={tradeTolerance(extras)} empty={!fromA.length && !fromB.length && !picksFromA.length && !picksFromB.length} />
+      <details className="franchise-disclosure">
+        <summary>Trade breakdown</summary>
+        <p className="hint-text">A pick in its protected draft range stays with the original team. You can protect your own unresolved picks.</p>
       <div className="trade-comparison">
         <div><strong><TeamLink name={teamA.name} /> sends:</strong> {shortMoney(salaryA)} <small className="hint-text">· {directionLabel(sides.a.direction)}{showValues && <> · their view: give {sides.a.give.toFixed(0)} / get {sides.a.receive.toFixed(0)}</>}</small></div>
         <div><strong><TeamLink name={teamB.name} /> sends:</strong> {shortMoney(salaryB)} <small className="hint-text">· {directionLabel(sides.b.direction)}{showValues && <> · their view: give {sides.b.give.toFixed(0)} / get {sides.b.receive.toFixed(0)}</>}</small></div>
@@ -239,6 +239,7 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
         <ImprovementMeter label={`${teamA.name} avg overall`} before={avgBeforeA} after={avgAfterA} />
         <ImprovementMeter label={`${teamB.name} avg overall`} before={avgBeforeB} after={avgAfterB} />
       </div>
+      </details>
 
       <div className="trade-actions">
         <button

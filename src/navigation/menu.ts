@@ -122,6 +122,25 @@ export function visibleNavItems(group: NavGroup, context: NavContext) {
   ));
 }
 
+const MANAGEMENT_SECTIONS = [
+  { label: 'Team management', hub: 'myTeam', tabs: ['roster', 'yourTeam', 'coaching', 'development', 'staff', 'finances'] },
+  { label: 'Trades', hub: 'frontOffice', tabs: ['trade', 'tradeOffers', 'tradeBlock', 'threeTeam', 'deadline'] },
+  { label: 'Draft and contracts', hub: 'frontOffice', tabs: ['draft', 'summerLeague', 'freeAgency', 'extensions', 'resignWaive'] },
+];
+
+export function managementMenuFor(tab: string, context: NavContext, blockedTabs: ReadonlySet<string>) {
+  const section = MANAGEMENT_SECTIONS.find(group => group.tabs.includes(tab));
+  if (!section) return null;
+  const hub = FRANCHISE_HUBS.find(group => group.id === section.hub);
+  if (!hub) return null;
+  const available = visibleNavItems(hub, context);
+  const options = section.tabs.flatMap(id => {
+    const item = available.find(candidate => candidate.tab === id && !blockedTabs.has(id));
+    return item ? [{ id, label: item.label }] : [];
+  });
+  return options.length > 1 ? { label: section.label, options } : null;
+}
+
 export function hubForTab(tab: string): HubId | null {
   return FRANCHISE_HUBS.find(group => group.items.some(item => item.tab === tab))?.id ?? null;
 }

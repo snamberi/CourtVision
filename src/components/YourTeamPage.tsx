@@ -111,8 +111,6 @@ export function YourTeamPage({ league, controlledTeamId, onSelectPlayer, onChang
 
   return (
     <div className="your-team-page">
-      <TeamIdentityPanel team={team} history={league.franchiseHistory} currentChampion={currentChampion} currentSeason={league.season} onChange={onChange ? identity => applyTeamUpdate({ ...team, identity }) : undefined} />
-      <FranchiseLineup team={team} injuries={league.injuries} onOpenPlayer={onSelectPlayer} />
       <div className="yt-header">
         <div>
           <h2><TeamLink name={team.name} /></h2>
@@ -124,11 +122,14 @@ export function YourTeamPage({ league, controlledTeamId, onSelectPlayer, onChang
           {row && <div><span className="qs-label">Record</span><span className="qs-value">{row.wins}-{row.losses}</span></div>}
         </div>
       </div>
+      <FranchiseLineup team={team} injuries={league.injuries} onOpenPlayer={onSelectPlayer} />
+      <details className="franchise-disclosure"><summary>Team identity & banners</summary>
+        <TeamIdentityPanel team={team} history={league.franchiseHistory} currentChampion={currentChampion} currentSeason={league.season} onChange={onChange ? identity => applyTeamUpdate({ ...team, identity }) : undefined} />
+      </details>
 
       {onChange && (
         <p className="hint-text">
-          Drag a row onto another to reorder the depth chart, or use the ▲▼ arrows. The top 5 are your starters.
-          Click a row to highlight it; click a player's name to open their profile.
+          Drag a row or use the arrow buttons to reorder the depth chart. The top five start.
         </p>
       )}
 
