@@ -1,4 +1,4 @@
-import { OfficeArt } from '../OfficeDisplay';
+import { MenuHeading } from '../menu/MenuScreen';
 import '../modeRooms.css';
 import { ModeIcon } from '../ModeIcon';
 import { useEffect, useRef, useState } from 'react';
@@ -151,11 +151,8 @@ export function StoryMode({ onExit }: { onExit: () => void }) {
   const eyebrow = !story || story.done ? 'STREET TO THE LEAGUE'
     : story.nba ? `NBA SEASON ${nbaYear(story.nba)} OF ${NBA_SEASONS} · ${STOP_LABEL[story.nba.stop].toUpperCase()}`
     : inLeague ? 'THE NBA' : `ACT ${chapterOf(story)?.act ?? 1} OF ${ACTS} · ${(chapterOf(story)?.title ?? '').toUpperCase()}`;
-  const header = <header className="hunt-top">
-    <button className="hunt-exit" onClick={onExit}><PixelIcon name="exit" size={16} /> Main Menu</button>
-    <OfficeArt name="story" /><div className="hunt-title"><span className="pixel-eyebrow">{eyebrow}</span><h1>Story Mode</h1></div>
-    {story && !story.done && <button className="hunt-exit" onClick={() => { if (window.confirm('Start over? This story and its league will be lost.')) startOver(); }}>Start over</button>}
-  </header>;
+  const header = <MenuHeading title="Story Mode" onBack={onExit} status={story ? eyebrow : undefined}
+    actions={story && !story.done && <button className="arena-secondary" onClick={() => { if (window.confirm('Start over? This story and its league will be lost.')) startOver(); }}>Start over</button>} />;
   return <div className="hunt mode-suite story">
     {pendingReward && <PostGameRewardPopup data={pendingReward} onClose={() => setPendingReward(null)} />}
     {header}

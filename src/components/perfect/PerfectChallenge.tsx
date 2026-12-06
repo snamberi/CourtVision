@@ -1,4 +1,4 @@
-import { OfficeArt } from '../OfficeDisplay';
+import { MenuHeading } from '../menu/MenuScreen';
 import '../modeRooms.css';
 import { BestComparison } from '../qol/BestComparison';
 import { ResultCount, ResultCrest, MvpSpotlight } from '../presentation/ResultPresentation';
@@ -16,7 +16,7 @@ import { eraOf } from '../../hunt/eras';
 import {
   makeTrade, tradePending, tradeFits, TRADE_UP,
   newPerfectRun, weeklyRule, ERA_RULES, type EraRule, pickPlayer, quickSpinCard, reelFiller, rerollTeam, rerollEra, applyPrime, rerollSpin, luckySpin, spinsLeft, luckyLeft, rollRerollsLeft, lineupOf, swapLineup, setLineup, ROTATION_MINUTES, rerollCoach, pickCoach, playNext, rollPool, franchiseName, franchiseAbbr, franchiseIndex, eraShort, ROLL_ERAS, eraById, teamBonds,
-  perfectRating, teamRating, summary, starCount, starCapReached, MAX_STARS, coachMatchup, coachMatchupText, streakPressure, STREAK_STEP, STREAK_MAX, OPP_EDGE, verdict, BOSS_TEAMS, QUICK_SLOTS, QUICK_SLOT_LABEL, SQUAD, SEASON_GAMES, ROUND_NAMES, WINS_NEEDED, SCORE, COACH_BY_ID,
+  perfectRating, teamRating, summary, starCount, starCapReached, MAX_STARS, coachMatchup, coachMatchupText, streakPressure, STREAK_STEP, STREAK_MAX, OPP_EDGE, verdict, QUICK_SLOTS, QUICK_SLOT_LABEL, SQUAD, SEASON_GAMES, ROUND_NAMES, WINS_NEEDED, SCORE, COACH_BY_ID,
   newWhatIfRun, isFreeMode, type WhatIf, type WhatIfKind,
   isCategoryMode, categoryPool, rerollCategory, categoryMultiplier, picksFromCategory, STARTERS, optionMultiplier, OPTION_MULTIPLIER, SHOT_CLOCK, autoPick, categoryLocked, bestFive, type CategoryOptions,
   type PerfectRun, type PerfectMode, type PerfectGame,
@@ -145,11 +145,9 @@ export function PerfectChallenge({ onExit }: { onExit: () => void }) {
     setRun(r);
   };
 
-  const header = <header className="hunt-top">
-    <button className="hunt-exit" onClick={onExit}><PixelIcon name="exit" size={16} /> Main Menu</button>
-    <OfficeArt name="perfect" /><div className="hunt-title"><span className="pixel-eyebrow">{run ? (run.from === 'hunt' ? 'HUNT SQUAD · BONUS RUN' : `${MODE_INFO[run.mode].name.toUpperCase()}${run.daily ? ' · DAILY' : ''}`) : 'BUILD A TEAM · PLAY ALL 82'}</span><h1>82-0 Challenge</h1></div>
-    {run && run.stage !== 'done' && <button className="hunt-exit" onClick={() => { if (window.confirm('Give up this run? It will not count.')) setRun(null); }}>Give up</button>}
-  </header>;
+  const header = <MenuHeading title="82-0 Challenge" onBack={onExit}
+    status={run ? run.from === 'hunt' ? 'Hunt squad · Bonus run' : `${MODE_INFO[run.mode].name}${run.daily ? ' · Daily' : ''}` : undefined}
+    actions={run && run.stage !== 'done' && <button className="arena-secondary" onClick={() => { if (window.confirm('Give up this run? It will not count.')) setRun(null); }}>Give up</button>} />;
   if (error) return <div className="hunt mode-suite p820">{header}<p className="empty-state">Could not load the NBA history data: {error}</p></div>;
   if (!h) return <div className="hunt mode-suite p820">{header}<p className="empty-state">Loading 80 years of basketball…</p></div>;
   // Category Draft shows no rarity colours until the run is over (you pick on the name alone).
@@ -198,9 +196,7 @@ function Hub({ h, records, onStart, onWhatIf, onBattle }: { h: NbaHistory; recor
   const set = (p: Partial<typeof prefs>) => { const next = { ...prefs, ...p }; setPrefs(next); saveChallengePrefs('perfect', next); };
   const mult = challengeMultiplier(prefs.level, prefs.view);
   return <section className="p820-hub">
-    <div className="p820-hero"><span className="p820-goal">82-0</span><span className="p820-goal-plus">+ 16-0</span>
-      <p>Build a ten-man team from all of NBA history, play a full 82-game season against real teams from every era, then four playoff rounds. Bosses on the schedule: {BOSS_TEAMS.map(b => b.tag).join(', ')}.</p></div>
-    <section className="p820-quickstart"><span className="pixel-eyebrow">FIRST RUN? START HERE</span><h2>Build a team. Chase a perfect season.</h2><ol><li>Roll your roster.</li><li>Play the regular season.</li><li>Win four playoff rounds.</li></ol><p>Rookie difficulty, visible ratings and no pick timer. You can explore other drafts when you’re ready.</p><button className="primary" onClick={() => onStart('quick', Math.floor(Math.random() * 1_000_000_000), undefined, { level: 'rookie', view: { numbers: true, colors: true }, catOpts: { tips: true, clock: false, mixed: false } })}>Start my first run</button></section>
+    <section className="p820-quickstart"><h2>Quick start</h2><p>Draft ten players, go 82–0, and sweep all four playoff rounds. This run uses Rookie difficulty, visible ratings, and untimed picks.</p><button className="arena-gold" onClick={() => onStart('quick', Math.floor(Math.random() * 1_000_000_000), undefined, { level: 'rookie', view: { numbers: true, colors: true }, catOpts: { tips: true, clock: false, mixed: false } })}>Start my first run</button></section>
     <details className="p820-setup-details"><summary>Customize difficulty & draft rules</summary>
     <div className="p820-options">
       <div><h3 className="hunt-subhead">Difficulty</h3><LevelPicker value={prefs.level} onChange={level => set({ level })} blurbs={LEVEL_BLURB} /></div>

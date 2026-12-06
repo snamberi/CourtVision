@@ -1,6 +1,8 @@
-import { OfficeArt } from '../OfficeDisplay';
 import '../extrasRooms.css';
 import { ModeIcon } from '../ModeIcon';
+import { MenuHeading } from '../menu/MenuScreen';
+import { ARCADE_GROUPS } from '../../menu/arcadeGroups';
+import type { ArcadeTabId } from '../../menu/modeCatalog';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { noteHolidayFinish } from '../../retention/holiday';
 import type { NbaHistory } from '../../history/nbaHistoryData';
@@ -20,21 +22,12 @@ import '../hunt/hunt.css';
 import '../locker/locker.css';
 import './arcade.css';
 
-export type ArcadeTab = 'grid' | 'guess' | 'categorize' | 'guessTeam' | 'hilo' | 'bracket' | 'quiz' | 'legends' | 'street' | 'oneOnOne' | 'tour' | 'dailyDraft';
-const TABS: { id: ArcadeTab; label: string; icon: string }[] = [
-  { id: 'grid', label: 'Daily Grid', icon: 'list' },
-  { id: 'dailyDraft', label: 'Daily Draft', icon: 'trophy' },
-  { id: 'guess', label: 'Guess the Player', icon: 'search' },
-  { id: 'categorize', label: 'Categorize', icon: 'grid' },
-  { id: 'guessTeam', label: 'Guess the Team', icon: 'team' },
-  { id: 'hilo', label: 'Higher or Lower', icon: 'up' },
-  { id: 'bracket', label: 'Bracket Challenge', icon: 'trophy' },
-  { id: 'quiz', label: 'NBA Quiz', icon: 'star' },
-  { id: 'legends', label: 'Legends Tournament', icon: 'crown' },
-  { id: 'street', label: '3v3 Street', icon: 'team' },
-  { id: 'oneOnOne', label: '1v1', icon: 'swords' },
-  { id: 'tour', label: 'GM Tournament', icon: 'trophy' },
-];
+export type ArcadeTab = ArcadeTabId;
+const GAME_NAMES: Record<ArcadeTab, string> = {
+  grid: 'Daily Grid', dailyDraft: 'Daily Draft', guess: 'Guess the Player', categorize: 'Categorize',
+  guessTeam: 'Guess the Team', hilo: 'Higher or Lower', bracket: 'Bracket Challenge', quiz: 'NBA Quiz',
+  legends: 'Legends Tournament', street: '3v3 Street', oneOnOne: '1v1', tour: 'GM Tournament',
+};
 import { LegendsGame, StreetGame, GmTournament } from './StreetGames';
 import { OneOnOne } from './OneOnOne';
 import { GridGame } from './GridGame';
@@ -64,21 +57,19 @@ export function Arcade({ tab, onTab, onExit }: { tab: ArcadeTab; onTab: (t: Arca
     import('../../history/nbaHistoryData').then(m => m.loadNbaHistory()).then(d => { if (live) setH(d); }, e => { if (live) setError(e instanceof Error ? e.message : String(e)); });
     return () => { live = false; };
   }, []);
-  return <div className="hunt extras-room locker arcade">
-    <header className="hunt-top">
-      <button className="hunt-exit" onClick={onExit}><PixelIcon name="exit" size={16} /> Main Menu</button>
-      <OfficeArt name={`mini-${tab === 'legends' ? 'legendsT' : tab}`} /><div className="hunt-title"><span className="pixel-eyebrow">QUICK GAMES · REAL NBA HISTORY</span><h1>{TABS.find(t => t.id === tab)!.label}</h1></div>
-    </header>
-    <div className="arcade-workbench">
-    <label className="arcade-picker">Game<select value={tab} onChange={e => onTab(e.target.value as ArcadeTab)}>{TABS.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}</select></label>
-    <nav className="arcade-tabs" role="tablist" aria-label="Quick games">
-      {TABS.map(t => <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'selected' : ''} onClick={() => onTab(t.id)}><OfficeArt name={`mini-${t.id === 'legends' ? 'legendsT' : t.id}`} /> {t.label}</button>)}
-    </nav>
+  return <main className="hunt extras-room locker arcade">
+    <MenuHeading title={GAME_NAMES[tab]} onBack={onExit} backLabel="Minigames" />
+    <label className="game-picker">Switch game
+      <select value={tab} onChange={e => onTab(e.target.value as ArcadeTab)}>
+        {Object.entries(ARCADE_GROUPS).map(([label, games]) => <optgroup key={label} label={label}>
+          {games.map(game => <option key={game} value={game}>{GAME_NAMES[game]}</option>)}
+        </optgroup>)}
+      </select>
+    </label>
     <div className="arcade-game-content">{error ? <p className="empty-state">Could not load the NBA history data: {error}</p>
       : !h ? <p className="empty-state">Loading 80 years of basketball…</p>
       : tab === 'grid' ? <GridGame h={h} /> : tab === 'dailyDraft' ? <DailyDraftGame h={h} /> : tab === 'guess' ? <GuessGame h={h} onNext={() => onTab('hilo')} /> : tab === 'categorize' ? <CategorizeGame h={h} /> : tab === 'guessTeam' ? <GuessTeamGame h={h} /> : tab === 'hilo' ? <HiloGame h={h} /> : tab === 'quiz' ? <QuizGame h={h} /> : tab === 'legends' ? <LegendsGame h={h} /> : tab === 'street' ? <StreetGame h={h} /> : tab === 'oneOnOne' ? <OneOnOne h={h} /> : tab === 'tour' ? <GmTournament h={h} /> : <BracketGame h={h} />}</div>
-    </div>
-  </div>;
+  </main>;
 }
 
 // ---------------------------------------------------------------- Guess the Player

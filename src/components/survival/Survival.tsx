@@ -1,4 +1,4 @@
-import { OfficeArt } from '../OfficeDisplay';
+import { MenuHeading } from '../menu/MenuScreen';
 import '../modeRooms.css';
 import { BestComparison } from '../qol/BestComparison';
 import { LineupBoard } from '../presentation/LineupBoard';
@@ -72,11 +72,9 @@ export function Survival({ onExit }: { onExit: () => void }) {
     setRun(newSurvivalRun(h, daily ? dailySeed(daily) : newSeed(), daily ? 'pro' : level, daily, relicRunOpts()));
   };
 
-  const header = <header className="hunt-top">
-    <button className="hunt-exit" onClick={onExit}><PixelIcon name="exit" size={16} /> Main Menu</button>
-    <OfficeArt name="survival" /><div className="hunt-title"><span className="pixel-eyebrow">{run && run.stage !== 'over' ? `ROUND ${roundNo(run)} · ${SURVIVAL_LEVELS[run.level].name.toUpperCase()}${run.daily ? ' · DAILY' : ''}` : 'LAST TEAM STANDING'}</span><h1>Survival</h1></div>
-    {run && run.stage !== 'over' && <button className="hunt-exit" onClick={() => { if (window.confirm('Give up this run? It will not count.')) setRun(null); }}>Give up</button>}
-  </header>;
+  const header = <MenuHeading title="Survival" onBack={onExit}
+    status={run && run.stage !== 'over' ? `Round ${roundNo(run)} · ${SURVIVAL_LEVELS[run.level].name}${run.daily ? ' · Daily' : ''}` : undefined}
+    actions={run && run.stage !== 'over' && <button className="arena-secondary" onClick={() => { if (window.confirm('Give up this run? It will not count.')) setRun(null); }}>Give up</button>} />;
   if (error) return <div className="hunt mode-suite surv">{header}<p className="empty-state">Could not load the NBA history data: {error}</p></div>;
   if (!h) return <div className="hunt mode-suite surv">{header}<p className="empty-state">Loading 80 years of basketball…</p></div>;
   return <div className="hunt mode-suite surv mode-environment" data-environment="survival">

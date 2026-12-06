@@ -1,8 +1,5 @@
 /* Quick games: Guess the Player, Higher or Lower, the Bracket Challenge. */
 .arcade { max-width: 1120px; margin: 0 auto; }
-.arcade-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 18px; }
-.arcade-tabs button { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; }
-.arcade-tabs button.selected { background: var(--amber); color: var(--c-fg-140c02, #140c02); border-color: var(--c-border-ffd29c, #ffd29c); }
 .arcade-legend { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; color: var(--text-dim); }
 .arcade-legend i { display: inline-block; width: 12px; height: 12px; }
 .arcade-legend i.hit, .arcade-cell.hit { background: var(--c-bg-2f9e55, #2f9e55); color: var(--c-fg-ffffff, #fff); }

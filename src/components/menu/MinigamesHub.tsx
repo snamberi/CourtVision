@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { modesIn, type ArcadeTabId, type ModeEntry } from '../../menu/modeCatalog';
+import { ARCADE_GROUPS } from '../../menu/arcadeGroups';
 import { readLegendsRun, readStreetBest, readTour } from '../../arcade/streetRecords';
 import { ARCADE_EVENT, endlessOf, guessStreak, gridStreak, isGuessDone, readArcade } from '../../arcade/storage';
 import { readDailyDraft } from '../../arcade/dailyDraft';
@@ -7,15 +8,10 @@ import { loadOne } from '../../arcade/oneOnOne';
 import { weekKey } from '../../retention/week';
 import { PixelIcon } from '../PixelIcon';
 
-const groups = {
-  'Arcade': ['legends', 'street', 'oneOnOne'],
-  'Puzzle': ['grid', 'guess', 'categorize', 'guessTeam', 'hilo', 'quiz'],
-  'Challenge': ['dailyDraft', 'bracket', 'tour'],
-} satisfies Record<string, ArcadeTabId[]>;
-type Filter = 'All' | keyof typeof groups;
+type Filter = 'All' | keyof typeof ARCADE_GROUPS;
 const filters: Filter[] = ['All', 'Arcade', 'Puzzle', 'Challenge'];
 const games = modesIn('quick', 'compete').filter((e): e is ModeEntry & { action: { kind: 'arcade'; tab: ArcadeTabId } } => e.action.kind === 'arcade');
-const inFilter = (e: typeof games[number], f: Filter) => f === 'All' || (groups[f] as ArcadeTabId[]).includes(e.action.tab);
+const inFilter = (e: typeof games[number], f: Filter) => f === 'All' || (ARCADE_GROUPS[f] as ArcadeTabId[]).includes(e.action.tab);
 
 function gameStats(): Record<ArcadeTabId, [string, string]> {
   const day = new Date().toISOString().slice(0, 10);
