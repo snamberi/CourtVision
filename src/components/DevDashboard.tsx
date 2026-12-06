@@ -33,7 +33,9 @@ function Tile({label,value,detail,accent}:{label:string;value:number|string|null
 function Graph({days,field,title}:{days:ChartDay[];field:'new'|'total'|'active'|'hours'|'avgMinutes'|'measured';title:string}) {
   const [selected,setSelected]=useState<number|null>(null);
   const values=days.map(d=>d[field]);
-  const max=Math.max(1,...values.map(v=>v??0));
+  const peak=Math.max(0,...values.map(v=>v??0));
+  const max=peak>0?peak:1;
+  const displayValue=(v:number|null|undefined)=>v==null?'Not tracked':field==='hours'?duration(v*3600):field==='avgMinutes'?duration(v*60):fmt(v);
   const step=days.length>1?1000/(days.length-1):1000;
   const pointX=(i:number)=>field==='total'?i*step:(i+0.5)*1000/days.length;
   const pointY=(v:number)=>145-v/max*130;
@@ -42,7 +44,7 @@ function Graph({days,field,title}:{days:ChartDay[];field:'new'|'total'|'active'|
   const hovered=index==null?null:days[index];
   const hoverValue=hovered?.[field]??null;
   const x=index==null?0:pointX(index);
-  return <section className={`cvd-panel cvd-graph cvd-graph-${field}`}><div className="cvd-sectionhead"><h3>{title}</h3><small>Peak {values.every(v=>v==null)?'—':fmt(max===1&&values.every(v=>!v)?0:max)}</small></div>
+  return <section className={`cvd-panel cvd-graph cvd-graph-${field}`}><div className="cvd-sectionhead"><h3>{title}</h3><small>Peak {values.every(v=>v==null)?'—':displayValue(peak)}</small></div>
     {values.every(v=>v==null)?<p>Not tracked for this range.</p>:<><div className="cvd-chart-wrap">
     <svg className="cvd-chart" viewBox="0 0 1000 155" role="img" aria-label={title+' — hover, tap or use arrow keys to inspect values'} tabIndex={0} preserveAspectRatio="none"
       onPointerMove={e=>{const r=e.currentTarget.getBoundingClientRect();const fraction=Math.max(0,Math.min(1,(e.clientX-r.left)/Math.max(1,r.width)));setSelected(Math.min(days.length-1,field==='total'?Math.round(fraction*(days.length-1)):Math.floor(fraction*days.length)));}}
@@ -53,7 +55,7 @@ function Graph({days,field,title}:{days:ChartDay[];field:'new'|'total'|'active'|
       {field==='total'?<path d={path} fill="none" stroke="currentColor" strokeWidth="2.5" vectorEffect="non-scaling-stroke"/>:values.map((v,i)=>v==null?null:<rect key={days[i].day} x={i*1000/days.length+3} y={pointY(v)} width={Math.max(1,1000/days.length-6)} height={v/max*130} rx="2" fill="currentColor"/>)}
       {index!=null&&<><line x1={x} x2={x} y1="0" y2="145" stroke="var(--cvd-ink)" strokeDasharray="4 4" vectorEffect="non-scaling-stroke"/>{hoverValue!=null&&<circle cx={x} cy={pointY(hoverValue)} r="4" fill="var(--cvd-ink)" stroke="var(--cvd-bg)" vectorEffect="non-scaling-stroke"/>}</>}
     </svg>
-    {hovered&&<div className="cvd-chart-tooltip" style={{left:Math.max(0,Math.min(100,x/10))+'%',transform:x<180?'translateX(0)':x>820?'translateX(-100%)':'translateX(-50%)'}} role="status"><strong>{new Date(hovered.day+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Tbilisi'})}</strong><span>{title}: <b>{hoverValue==null?'Not tracked':fmt(hoverValue)}</b></span><small>Registered: {fmt(hovered.total)} · New: {fmt(hovered.new)}</small></div>}
+    {hovered&&<div className="cvd-chart-tooltip" style={{left:Math.max(0,Math.min(100,x/10))+'%',transform:x<180?'translateX(0)':x>820?'translateX(-100%)':'translateX(-50%)'}} role="status"><strong>{new Date(hovered.day+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Tbilisi'})}</strong><span>{title}: <b>{displayValue(hoverValue)}</b></span><small>Registered: {fmt(hovered.total)} · New: {fmt(hovered.new)}</small></div>}
     </div><div className="cvd-axis"><span>{dayLabel(days[0]?.day??'')}</span><span>{dayLabel(days.at(-1)?.day??'')}</span></div></>}
   </section>;
 }
@@ -114,8 +116,8 @@ function DailyEngagement({growth}:{growth:ActivityDay[]}) {
   </div>
   <div className="cvd-charts">
    <Graph key={range+'-engagement-visitors'} days={chart} field="active" title="Daily unique visitors"/>
-   <Graph key={range+'-engagement-hours'} days={chart} field="hours" title="Daily total playtime (h)"/>
-   <Graph key={range+'-engagement-average'} days={chart} field="avgMinutes" title="Average time per measured visitor (min)"/>
+   <Graph key={range+'-engagement-hours'} days={chart} field="hours" title="Daily total playtime"/>
+   <Graph key={range+'-engagement-average'} days={chart} field="avgMinutes" title="Average time per measured visitor"/>
   </div>
   <section className="cvd-panel"><h3>Daily breakdown</h3><div className="cvd-tablewrap"><table><thead><tr><th>Date</th><th>Visitors</th><th>New</th><th>Returning</th><th>Measured</th><th>Playtime</th><th>Avg / measured visitor</th></tr></thead><tbody>{[...days].reverse().map(d=><tr key={d.day}><td>{dayLabel(d.day)}{d.day===today?.day?' (today)':''}</td><td>{fmt(d.visitors)}</td><td>{fmt(d.visitors==null||d.returning==null?null:d.visitors-d.returning)}</td><td>{fmt(d.returning)}</td><td>{fmt(d.measuredVisitors)}</td><td>{duration(d.seconds)}</td><td>{duration(d.seconds==null||!d.measuredVisitors?null:d.seconds/d.measuredVisitors)}</td></tr>)}</tbody></table></div></section>
   <p className="cvd-note">Playtime is an estimate from consecutive visible-tab heartbeats, including menus, not necessarily active input. First and last partial intervals may be missed. {data.playStarted?'Playtime tracking began '+dayLabel(data.playStarted)+'.':'Playtime tracking has not received a heartbeat yet.'} Older days are unavailable, not zero. Averages per day exclude today and the first partial tracking day. Time per visitor uses only measured visit-days. Signed-in players only; excludes owners, banned players and privacy opt-outs. Auto-refreshes each minute.</p>
