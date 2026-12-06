@@ -1,5 +1,6 @@
 import { buildPlayerGrid, outlineGrid, gridToPaths, playerTraits, type Appearance, type SpriteGrid, type SpritePath } from './playerSprite';
 import { drawPlayerShoe, PLAYER_PIXELS, PLAYER_CENTER_X, PLAYER_FEET_Y, PLAYER_NECK_Y, PLAYER_SHOULDER_Y, PLAYER_HIP_Y, RIG_X_SCALE, RIG_Y_SCALE, RIG_HEAD_SCALE, RIG_LEAN_SCALE, type PlayerView } from './pixelPlayer';
+import { PLAYER_INK } from './arcadeFace';
 
 /*
  * Frame-by-frame court animations for the players everyone already knows: the head, face, hair, beard, headwear and
@@ -505,7 +506,7 @@ export function rasterizePoseGrid(input: Pose, look: ActionLook, facing = 1): Sp
   if (!input.lean && !input.lie && JOINTS.every(joint => input[joint] === STAND[joint])) {
     const still = buildPlayerGrid({ ...look, view: facing < 0 ? 'left' : 'right' });
     still.forEach((row, y) => row.forEach((cell, x) => { if (cell) set(x, y, cell); }));
-    return outlineGrid(grid);
+    return outlineGrid(grid, PLAYER_INK);
   }
   const rect=(x:number,y:number,w:number,h:number,c:string)=>{for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++)set(x+xx,y+yy,c);};
   // Integer Bresenham strokes: small square brushes, deliberately stepped edges.
@@ -514,7 +515,7 @@ export function rasterizePoseGrid(input: Pose, look: ActionLook, facing = 1): Sp
     const dx=Math.abs(xx-x),dy=-Math.abs(yy-y),sx=x<xx?1:-1,sy=y<yy?1:-1;let error=dx+dy;
     for(;;){rect(x-Math.floor(w/2),y-Math.floor(w/2),w,w,c);if(x===xx&&y===yy)break;const e=2*error;if(e>=dy){error+=dy;x+=sx;}if(e<=dx){error+=dx;y+=sy;}}
   };
-  const skin=t.skin,light=mix(skin,'#ffe9cb',.25),dark=mix(skin,'#542c30',.35);
+  const skin=t.skin,light=mix(skin,'#ffe2af',.23),dark=mix(skin,'#442329',.39);
   const kit=hex(look.primary,'#1d428a'),trim=hex(look.secondary,'#ffc72c'),kitLight=mix(kit,WHITE,.2),kitDark=mix(kit,'#15121e',.35);
   const bx=Math.round(p.body[0]*RIG_X_SCALE),by=Math.round(p.body[1]*RIG_Y_SCALE),lean=Math.round((p.lean??0)*RIG_LEAN_SCALE);
   const joint=(v:P):P=>{const q=rigPoint(v);return[q[0]+bx+lean,q[1]+by];};
@@ -527,7 +528,6 @@ export function rasterizePoseGrid(input: Pose, look: ActionLook, facing = 1): Sp
     line([knee[0]+2,knee[1]],[ankle[0]+2,ankle[1]],1,dark);
     line([hip[0]-2,hip[1]],[knee[0]-2,knee[1]],2,light);
     rect(ankle[0]-4,ankle[1]-1,8,5,WHITE);rect(ankle[0]-4,ankle[1]-1,8,1,trim);
-    for(const rib of [-2,0,2])rect(ankle[0]+rib,ankle[1],1,3,'#d6ced0');
     drawPlayerShoe(rect,foot[0],foot[1],kit,kitLight,kitDark,trim,facing);
   };
   leg(place(39,PLAYER_HIP_Y),p.lK,p.lF);leg(place(57,PLAYER_HIP_Y),p.rK,p.rF);
@@ -537,11 +537,10 @@ export function rasterizePoseGrid(input: Pose, look: ActionLook, facing = 1): Sp
     line(sh,el,8,a);line(el,hand,6,a);
     line([sh[0]-2,sh[1]],[el[0]-2,el[1]],2,sleeve?'#dedee8':light);
     if(band)rect(hand[0]-3,hand[1]-5,7,3,trim);
-    rect(hand[0]-3,hand[1]-3,7,6,skin);
-    rect(hand[0]-2,hand[1]+3,5,1,skin);
-    rect(hand[0]-3,hand[1]-2,4,1,light);
-    rect(hand[0]+3,hand[1],1,3,shade);
-    set(hand[0]-1,hand[1]+3,dark);set(hand[0]+1,hand[1]+3,dark);
+    rect(hand[0]-3,hand[1]-2,7,5,skin);
+    rect(hand[0]-2,hand[1]+3,5,1,shade);
+    rect(hand[0]-3,hand[1]-3,3,2,light);
+    rect(hand[0]+2,hand[1],2,3,shade);
   };
   // Far arm behind the body in profile, then the head/jersey, then the near arm.
   const leftNear=facing<0;
@@ -551,7 +550,7 @@ export function rasterizePoseGrid(input: Pose, look: ActionLook, facing = 1): Sp
   const up=upperBody(look,facing);
   for(let y=0;y<PLAYER_PIXELS;y++)for(let x=0;x<PLAYER_PIXELS;x++){const c=up[y][x];if(c){const q=place(x,y);set(q[0],q[1],c);}}
   (leftNear?left:right)();
-  return outlineGrid(grid);
+  return outlineGrid(grid, PLAYER_INK);
 }
 
 // ---------------------------------------------------------------- cache

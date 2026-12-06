@@ -4,6 +4,7 @@
  */
 import { likenessOf } from './likeness';
 import { buildPixelPlayer, PLAYER_PIXELS, type PlayerView } from './pixelPlayer';
+import { PLAYER_INK } from './arcadeFace';
 
 export const SPRITE_WIDTH = PLAYER_PIXELS;
 export const SPRITE_HEIGHT = PLAYER_PIXELS;
@@ -131,13 +132,14 @@ export interface SpriteOptions {
   legs?: boolean;
   /** false: expose the native arms and neck so the Closet can draw its own clothes. */
   uniform?: boolean;
+  stance?: import('./wardrobeFit').ArcadeStance;
   appearance?: Appearance;
 }
 export interface SpritePath { fill: string; d: string }
 
 /** Rasterize the layers, then batch horizontal runs by color into a small SVG path set. */
 export function buildPlayerSprite(opts: SpriteOptions): SpritePath[] {
-  return detailedSpritePaths(outlineGrid(buildPlayerGrid(opts)));
+  return detailedSpritePaths(outlineGrid(buildPlayerGrid(opts), PLAYER_INK));
 }
 
 export function buildPlayerGrid(opts: SpriteOptions): SpriteGrid { return buildPixelPlayer(opts); }
@@ -459,14 +461,14 @@ export function drawHat(rect: (x: number, y: number, w: number, h: number, color
 }
 
 /** A one-pixel outline follows the final silhouette, including fingers and hair. */
-export function outlineGrid(grid: SpriteGrid): SpriteGrid {
+export function outlineGrid(grid: SpriteGrid, ink = OUTLINE): SpriteGrid {
   const H = grid.length, W = grid[0]?.length ?? 0;
   const outlined = grid.map((row) => [...row]);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     if (!grid[y][x]) continue;
     for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
       const xx = x + dx, yy = y + dy;
-      if (xx >= 0 && xx < W && yy >= 0 && yy < H && !grid[yy][xx]) outlined[yy][xx] = OUTLINE;
+      if (xx >= 0 && xx < W && yy >= 0 && yy < H && !grid[yy][xx]) outlined[yy][xx] = ink;
     }
   }
   return outlined;

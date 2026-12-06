@@ -1,8 +1,9 @@
-import { buildLegacyPlayerGrid as buildPlayerGrid, buildPlayerGrid as nativePlayerGrid, outlineGrid, detailedSpritePaths, gridToPaths, drawHat, mix, HAIR_STYLES, BEARD_STYLES, HAT_STYLES, type SpriteGrid, type SpritePath, type HairStyle, type BeardStyle, type HatStyle } from './playerSprite';
+import { buildLegacyPlayerGrid as buildPlayerGrid, buildPlayerGrid as nativePlayerGrid, outlineGrid, detailedSpritePaths, gridToPaths, drawHat, mix, HAIR_STYLES, BEARD_STYLES, HAT_STYLES, type SpriteGrid, type SpritePath, type HairStyle, type BeardStyle, type HatStyle, type Appearance } from './playerSprite';
 import { teamColors } from '../simulation/teamColors';
 import { PLAYER_PIXELS } from './pixelPlayer';
 import { SKINS, HAIR_COLORS, SHOES, RAINBOW, outfitDef, colorHex, type AvatarLook, type Outfit } from '../profile/avatar';
-import { arcadeGarmentCut, drawArcadeShoes, fitWardrobeRect, type GarmentCut, type ShoeStyle, type WardrobeRect as Rect, type WardrobeShade as Shade } from './wardrobeFit';
+import { arcadeGarmentCut, drawArcadeAnkles, drawArcadeShoes, fitWardrobeRect, type ArcadeStance, type GarmentCut, type ShoeStyle, type WardrobeRect as Rect, type WardrobeShade as Shade } from './wardrobeFit';
+import { drawArcadeEyewear, PLAYER_INK } from './arcadeFace';
 
 /*
  * Draws the profile character (src/profile/avatar.ts) from the saved cosmetic masks and the native 96 × 96 player body:
@@ -298,11 +299,13 @@ function drawHair(r: Rect, id: string, hair: Shade) {
     case 'pompadour': h(12, 6, 16, 4); h(11, 8, 2, 3); h(27, 8, 2, 3); h(12, 2, 16, 5); h(14, 1, 12, 1); r(14, 3, 10, 1, hair.l); return;
     case 'bowlCut': h(11, 5, 18, 7); h(10, 8, 2, 6); h(28, 8, 2, 6); r(12, 11, 16, 1, hair.d); r(13, 6, 10, 1, hair.l); return;
     case 'punkSpikes': h(12, 7, 16, 3); for (let x = 12; x < 28; x += 3) { h(x, 2, 2, 5); h(x, 1, 1, 1); } return;
-    case 'sovereignFlame':
-      // Swept back like a blue flame, long at the back, with streaks of white fire.
-      h(11, 4, 18, 7); h(9, 7, 4, 10); h(27, 7, 4, 10); h(8, 14, 3, 8); h(29, 14, 3, 8); h(7, 20, 2, 4); h(31, 20, 2, 4);
-      for (const [x, top] of [[10, 2], [13, 0], [17, 0], [21, 0], [25, 1], [28, 3]] as const) { h(x, top + 1, 3, 5 - top); h(x + 1, top, 1, 1); }
-      r(14, 1, 1, 6, '#ffffff'); r(22, 1, 1, 6, '#9fe7ff'); r(10, 9, 1, 10, hair.l); r(29, 9, 1, 10, hair.d); r(18, 3, 1, 4, '#ffffff'); return;
+    case 'sovereignFlame': {
+      const ink = mix(hair.c, '#202747', .62);
+      r(13, 3, 6, 8, ink); r(18, 1, 9, 10, ink); r(11, 7, 18, 5, ink);
+      r(10, 10, 4, 11, ink); r(27, 9, 4, 11, ink);
+      r(11, 12, 2, 6, mix(ink, hair.c, .32)); r(16, 5, 7, 2, mix(ink, hair.c, .32));
+      return;
+    }
     case 'iceSpikes': case 'magmaSpikes': {
       // Hair frozen into icicles pointing up, with frost on the tips (Inferno: spikes of magma with glowing tips).
       const c = id === 'magmaSpikes' ? FIRE_SET : ICE_SET;
@@ -346,10 +349,7 @@ function drawBeard(r: Rect, id: string, hair: Shade) {
 }
 
 function drawCustomHat(r: Rect, id: string, hairHex: string) {
-  const gold = shade('#ffd166');
   switch (id) {
-    case 'crown': r(12, 4, 16, 4, gold.c); r(12, 2, 2, 2, gold.c); r(16, 1, 2, 3, gold.c); r(22, 1, 2, 3, gold.c); r(26, 2, 2, 2, gold.c); r(19, 0, 2, 4, gold.c);
-      r(12, 7, 16, 1, gold.d); r(15, 5, 2, 1, '#e8322e'); r(19, 5, 2, 1, '#4da3ff'); r(23, 5, 2, 1, '#6fdc93'); r(13, 4, 6, 1, gold.l); return;
     case 'foxMask':
       // A white fox mask with red markings.
       r(13, 9, 14, 11, '#f4f6fa'); r(13, 6, 3, 3, '#f4f6fa'); r(24, 6, 3, 3, '#f4f6fa'); r(14, 7, 1, 2, '#e8322e'); r(25, 7, 1, 2, '#e8322e');
@@ -360,20 +360,6 @@ function drawCustomHat(r: Rect, id: string, hairHex: string) {
       r(11, 5, 18, 6, '#e8508a'); r(10, 8, 3, 12, '#e8508a'); r(27, 8, 3, 12, '#e8508a');
       r(12, 9, 16, 12, '#161a24'); r(13, 9, 3, 1, '#3a3f4a');
       for (const [x, y] of [[19, 12], [20, 12], [18, 13], [21, 13], [17, 14], [22, 14], [17, 15], [22, 15], [18, 16], [21, 16], [19, 17], [20, 17]] as const) r(x, y, 1, 1, '#f4f6fa'); return;
-    case 'blueCrown': {
-      // A king's crown in sapphire and gold, with a white-hot jewel.
-      const b = shade('#2f6fff');
-      r(11, 4, 18, 5, b.c); r(11, 1, 2, 3, b.c); r(15, 0, 2, 4, b.c); r(19, 0, 2, 4, '#ffd166'); r(23, 0, 2, 4, b.c); r(27, 1, 2, 3, b.c);
-      r(11, 8, 18, 1, '#ffd166'); r(11, 4, 18, 1, '#ffd166'); r(12, 5, 6, 1, b.l);
-      r(14, 6, 2, 1, '#9fe7ff'); r(19, 5, 2, 2, '#ffffff'); r(24, 6, 2, 1, '#9fe7ff'); r(19, 0, 2, 1, '#ffffff'); return;
-    }
-    case 'iceCrown': case 'flameCrown': {
-      // A crown of ice crystals (Inferno: a band of rock with flames for points).
-      const c = id === 'flameCrown' ? FIRE_SET : ICE_SET;
-      r(12, 5, 16, 3, c.mid); r(12, 7, 16, 1, c.deep); r(12, 5, 16, 1, c.light);
-      for (const [x, hgt] of [[12, 3], [15, 4], [19, 5], [23, 4], [26, 3]] as const) { r(x, 5 - hgt, 2, hgt, c.light); r(x, 5 - hgt, 1, hgt, c.top); }
-      r(19, 6, 2, 1, c.top); return;
-    }
     case 'glitchHalo':
       // A halo that failed to load: broken segments, split colours and an error block.
       r(13, 1, 4, 1, G_CYAN); r(18, 1, 3, 1, G_WHITE); r(23, 1, 4, 1, G_MAGENTA); r(15, 0, 3, 1, G_MAGENTA); r(21, 0, 4, 1, G_CYAN); r(14, 2, 2, 1, G_WHITE); r(24, 2, 3, 1, G_CYAN);
@@ -384,7 +370,12 @@ function drawCustomHat(r: Rect, id: string, hairHex: string) {
     case 'catEars': for (const x of [12, 23]) { r(x, 5, 5, 4, hairHex); r(x + 1, 3, 3, 2, hairHex); r(x + 2, 2, 1, 1, hairHex); r(x + 1, 5, 3, 3, '#ff9fc8'); } return;
     case 'devilHorns': r(12, 4, 3, 4, '#d0202e'); r(12, 2, 2, 2, '#d0202e'); r(12, 1, 1, 1, '#ff6b6b'); r(25, 4, 3, 4, '#d0202e'); r(26, 2, 2, 2, '#d0202e'); r(27, 1, 1, 1, '#ff6b6b'); return;
     case 'bunnyEars': r(13, 0, 4, 8, '#f4f6fa'); r(23, 0, 4, 8, '#f4f6fa'); r(14, 1, 2, 6, '#ff9fc8'); r(24, 1, 2, 6, '#ff9fc8'); r(11, 8, 18, 2, '#f4f6fa'); return;
-    case 'wizardHat': { const c = shade('#5a2d91'); for (let y = 0; y < 9; y++) r(20 - Math.ceil(y * 0.9), y, 1 + Math.ceil(y * 1.8), 1, c.c); r(8, 9, 24, 2, c.d); r(19, 2, 1, 1, '#ffd166'); r(16, 6, 1, 1, '#ffd166'); r(22, 5, 1, 1, '#ffd166'); return; }
+    case 'wizardHat': {
+      const c = shade('#5a437d');
+      for (let y = 0; y < 9; y++) r(20 - Math.ceil(y * .9), y, 1 + Math.ceil(y * 1.8), 1, c.c);
+      r(8, 9, 24, 2, c.d); r(14, 8, 13, 1, c.d);
+      r(19, 5, 1, 3, '#d6b271'); r(18, 6, 3, 1, '#d6b271'); return;
+    }
     case 'topHat': r(13, 0, 14, 9, '#161a24'); r(14, 0, 3, 8, '#2b3040'); r(13, 6, 14, 2, '#c8102e'); r(9, 9, 22, 2, '#161a24'); return;
     case 'vikingHelmet': r(12, 4, 16, 6, '#b8c0cc'); r(13, 4, 5, 2, '#eef1f6'); r(11, 9, 18, 2, '#5b6b82'); r(19, 4, 2, 6, '#8a93a3');
       r(8, 4, 3, 5, '#f4f0e6'); r(7, 1, 2, 4, '#f4f0e6'); r(29, 4, 3, 5, '#f4f0e6'); r(31, 1, 2, 4, '#f4f0e6'); return;
@@ -415,34 +406,12 @@ function drawCustomHat(r: Rect, id: string, hairHex: string) {
   }
 }
 
-function drawEyes(r: Rect, id: string) {
-  const y = 14;
-  switch (id) {
-    case 'glasses': for (const [x, w] of [[12, 7], [22, 6]] as const) { r(x, y - 1, w, 1, OUTLINE); r(x, y + 4, w, 1, OUTLINE); r(x, y - 1, 1, 6, OUTLINE); r(x + w - 1, y - 1, 1, 6, OUTLINE); } r(19, y + 1, 3, 1, OUTLINE); return;
-    case 'shades': r(12, y, 7, 4, '#111827'); r(22, y, 6, 4, '#111827'); r(19, y + 1, 3, 1, '#111827'); r(13, y, 2, 1, '#8a93a3'); r(23, y, 2, 1, '#8a93a3'); return;
-    case 'goggles': r(10, y, 20, 4, '#1a1f2a'); r(12, y, 6, 4, '#6fd3ff'); r(22, y, 6, 4, '#6fd3ff'); r(13, y, 2, 1, WHITE); r(23, y, 2, 1, WHITE); return;
-    case 'threeD': r(12, y - 1, 16, 6, '#f4f6fa'); r(13, y, 5, 4, '#e8322e'); r(22, y, 5, 4, '#2fd6e6'); return;
-    case 'heartShades': for (const x of [12, 22]) { r(x, y, 6, 3, '#ff4d8d'); r(x + 1, y + 3, 4, 1, '#ff4d8d'); r(x + 2, y + 4, 2, 1, '#ff4d8d'); r(x + 2, y - 1, 1, 1, '#ff4d8d'); r(x + 4, y - 1, 1, 1, '#ff4d8d'); r(x + 1, y, 1, 1, WHITE); } r(18, y + 1, 4, 1, '#ff4d8d'); return;
-    case 'monocle': r(22, y - 1, 6, 1, '#ffd166'); r(22, y + 4, 6, 1, '#ffd166'); r(22, y - 1, 1, 6, '#ffd166'); r(27, y - 1, 1, 6, '#ffd166'); r(27, y + 5, 1, 6, '#ffd166'); return;
-    case 'eyepatch': r(12, y - 1, 7, 6, '#111827'); r(11, 11, 2, 1, '#111827'); r(18, 11, 11, 1, '#111827'); return;
-    case 'skiGoggles': r(10, y - 2, 20, 6, '#2b2f3a'); r(12, y - 1, 16, 4, '#ff9d3d'); r(12, y - 1, 16, 1, '#ffd166'); r(14, y + 1, 3, 1, WHITE); return;
-    case 'cyberVisor': r(11, y, 19, 3, '#ff2d4a'); r(11, y + 1, 19, 1, '#ffb3b3'); r(29, y - 1, 2, 5, '#5b6b82'); return;
-    case 'starEyes': for (const x of [16, 25]) { r(x - 1, y + 1, 4, 1, '#ffd166'); r(x, y, 2, 3, '#ffd166'); r(x, y + 3, 1, 1, '#ffd166'); r(x + 1, y + 3, 1, 1, '#ffd166'); r(x, y + 1, 2, 1, WHITE); } return;
-    case 'sharingan': for (const x of [16, 25]) { r(x - 1, y, 3, 4, '#d0202e'); r(x, y + 1, 1, 2, OUTLINE); r(x - 1, y, 1, 1, OUTLINE); r(x + 1, y + 3, 1, 1, OUTLINE); r(x + 1, y, 1, 1, '#ff8080'); } return;
-    case 'voidFace':
-      // No face: a void of night sky where the face should be, edged in blue light.
-      r(12, 10, 16, 12, '#04061a'); r(13, 9, 14, 1, '#04061a'); r(14, 22, 12, 1, '#04061a');
-      r(12, 10, 1, 12, '#1f4fd9'); r(27, 10, 1, 12, '#1f4fd9');
-      for (const [x, yy, c] of [[15, 12, '#ffffff'], [24, 13, '#9fe7ff'], [19, 16, '#b8a8ff'], [17, 19, '#ffffff'], [23, 18, '#6fd3ff'], [21, 11, '#ffffff']] as const) r(x, yy, 1, 1, c);
-      return;
-    case 'snowGoggles': r(10, y - 1, 20, 6, '#2b4b6b'); r(12, y, 6, 4, I_ICE); r(22, y, 6, 4, I_ICE); r(12, y, 6, 1, I_SNOW); r(22, y, 6, 1, I_SNOW); r(13, y + 2, 2, 1, I_FROST); r(23, y + 2, 2, 1, I_FROST); r(18, y + 1, 4, 2, '#2b4b6b'); return;
-    case 'lavaGoggles': r(10, y - 1, 20, 6, '#2a0d08'); r(12, y, 6, 4, F_LAVA); r(22, y, 6, 4, F_LAVA); r(12, y, 6, 1, F_HOT); r(22, y, 6, 1, F_HOT); r(13, y + 2, 2, 1, F_EMBER); r(23, y + 2, 2, 1, F_EMBER); r(18, y + 1, 4, 2, '#2a0d08'); return;
-    case 'glitchVisor': r(11, y, 19, 3, G_DARK); r(10, y + 1, 19, 1, G_MAGENTA); r(12, y + 1, 19, 1, G_CYAN); r(14, y, 3, 1, G_WHITE); r(24, y + 2, 4, 1, G_CYAN); r(29, y - 1, 2, 5, '#3a2a55'); return;
-    case 'blindfold': r(11, y - 1, 18, 5, '#161a24'); r(11, y - 1, 18, 1, '#3a3f4a'); r(28, y + 3, 2, 3, '#161a24'); return;
-    case 'scouter': r(22, y - 1, 6, 5, '#7dff9b'); r(22, y - 1, 6, 1, '#b8ffcc'); r(28, 11, 3, 8, '#e8322e'); r(29, 12, 1, 6, '#ff9d9d'); return;
-    case 'glowRed': for (const x of [16, 25]) { r(x, y, 2, 4, '#ff2d2d'); r(x, y, 1, 1, '#ffd166'); } r(13, y + 1, 1, 1, '#ff2d2d'); return;
-    case 'sparkle': for (const [x, w] of [[13, 5], [23, 4]] as const) { r(x, y - 1, w, 5, WHITE); r(x + w - 3, y - 1, 3, 5, '#2f5fb3'); r(x + w - 3, y - 1, 1, 1, WHITE); r(x + w - 1, y + 2, 1, 1, '#9fc3ff'); } return;
+function drawFigureGlasses(r: Rect) {
+  for (const [x, w] of [[12, 7], [22, 6]] as const) {
+    r(x, 13, w, 1, OUTLINE); r(x, 18, w, 1, OUTLINE);
+    r(x, 13, 1, 6, OUTLINE); r(x + w - 1, 13, 1, 6, OUTLINE);
   }
+  r(19, 15, 3, 1, OUTLINE);
 }
 
 function drawNeck(r: Rect, id: string) {
@@ -450,9 +419,9 @@ function drawNeck(r: Rect, id: string) {
     case 'frostCape': r(11, 24, 3, 2, I_FROST); r(26, 24, 3, 2, I_FROST); r(19, 25, 2, 1, I_SNOW); r(13, 23, 14, 1, I_SNOW); return;
     case 'ghostCape': r(11, 24, 3, 2, '#e9eef7'); r(26, 24, 3, 2, '#e9eef7'); r(19, 25, 2, 1, '#8bdc3f'); r(13, 23, 14, 1, '#ffffff'); return;
     case 'holidayScarf':
-      // A thick knitted scarf in red and green stripes, one end hanging down.
-      r(14, 24, 12, 3, '#e8323c'); for (let x = 15; x < 26; x += 3) r(x, 24, 1, 3, '#1f8a3a'); r(15, 24, 10, 1, '#ff8080');
-      for (let y = 26; y < 36; y++) r(23, y, 3, 1, y % 3 ? '#e8323c' : '#1f8a3a'); r(23, 36, 1, 1, '#f4f6fa'); r(25, 36, 1, 1, '#f4f6fa'); return;
+      r(14, 24, 12, 3, '#478368'); r(15, 24, 8, 1, '#80a482');
+      r(23, 26, 3, 9, '#356450'); r(23, 30, 3, 2, '#a65360');
+      r(23, 35, 3, 1, '#d3b392'); return;
     case 'flameCape': r(11, 24, 3, 2, F_EMBER); r(26, 24, 3, 2, F_EMBER); r(19, 25, 2, 1, F_HOT); r(13, 23, 14, 1, F_HOT); return;
     case 'goldChain': case 'silverChain': { const c = id === 'goldChain' ? '#ffd166' : '#d7dde6'; r(16, 27, 1, 3, c); r(23, 27, 1, 3, c); r(17, 30, 1, 1, c); r(22, 30, 1, 1, c); r(18, 31, 4, 1, c); r(19, 32, 2, 2, c); return; }
     case 'headphones': r(13, 24, 14, 2, '#2b2f3a'); r(12, 24, 3, 3, '#e8322e'); r(25, 24, 3, 3, '#e8322e'); return;
@@ -474,44 +443,6 @@ function drawNeck(r: Rect, id: string) {
 /** Pieces worn behind the body (drawn only where the body isn't). */
 function drawBack(back: Rect, id: string) {
   switch (id) {
-    case 'capeRed': case 'capeBlack': case 'capeGold': { const c = shade(id === 'capeRed' ? '#c8102e' : id === 'capeGold' ? '#e8b84a' : '#1a1f2a'); for (let y = 25; y < 49; y++) { const s = Math.floor((y - 25) / 5); back(10 - s, y, 20 + s * 2, 1, (y + s) % 7 === 0 ? c.d : c.c); } return; }
-    case 'blackWings':
-      // Big black angel wings, feathers edged in blue fire.
-      for (const [x0, dir] of [[9, -1], [30, 1]] as const) for (let i = 0; i < 11; i++) {
-        const x = dir < 0 ? x0 - i : x0 + i, top = 14 + Math.floor(i * 0.6), len = 22 - Math.floor(i * 1.2);
-        back(x, top, 1, len, i % 3 === 2 ? '#2a2f3f' : '#0b0e16');
-        back(x, top + len, 1, 1, i % 2 ? '#4da3ff' : '#9fe7ff');
-        if (i % 3 === 0) back(x, top, 1, 1, '#3a4258');
-      }
-      return;
-    case 'sovereignCape':
-      // The Sovereign's golden cape, edged in blue, widening to the floor.
-      for (let y = 24; y < 50; y++) {
-        const s = Math.floor((y - 24) / 4), x0 = 9 - s, w = 22 + s * 2;
-        back(x0, y, 1, 1, '#1f4fd9'); back(x0 + w - 1, y, 1, 1, '#1f4fd9');
-        for (let x = x0 + 1; x < x0 + w - 1; x++) back(x, y, 1, 1, (x + y) % 7 === 0 ? '#ffe08a' : (y + s) % 6 === 0 ? '#c9971f' : '#ffd166');
-      }
-      return;
-    case 'ghostCape':
-      // A sheet-ghost cape: pale and see-through, ragged at the hem, with two hollow eyes on the back.
-      for (let y = 25; y < 48; y++) { const sp = Math.floor((y - 25) / 5); back(10 - sp, y, 20 + sp * 2, 1, (y + sp) % 7 === 0 ? '#cfd8e6' : '#eef2f8'); }
-      for (let x = 5; x < 35; x += 2) back(x, 48 + (x % 4 ? 1 : 0), 1, 2, '#cfd8e6');
-      back(15, 31, 2, 3, '#2a2140'); back(23, 31, 2, 3, '#2a2140'); return;
-    case 'frostCape': case 'flameCape': {
-      // A pale blue cape, frosted at the edges, ending in icicles (Inferno: a cape of flame, burning at the hem).
-      const c = id === 'flameCape' ? FIRE_SET : ICE_SET;
-      for (let y = 25; y < 48; y++) { const sp = Math.floor((y - 25) / 5); back(10 - sp, y, 20 + sp * 2, 1, (y + sp) % 6 === 0 ? c.light : c.mid); back(10 - sp, y, 1, 1, c.top); back(29 + sp, y, 1, 1, c.top); }
-      for (let x = 6; x < 34; x += 3) back(x, 48 + (x % 2), 1, 2, c.top);
-      return;
-    }
-    case 'glitchWings':
-      // Wings made of data: rows of pixel blocks in cyan and magenta, some missing.
-      for (const [x0, dir] of [[9, -1], [30, 1]] as const) for (let i = 0; i < 10; i++) {
-        const x = dir < 0 ? x0 - i : x0 + i, top = 16 + Math.floor(i * 0.7), len = 18 - i;
-        for (let y = top; y < top + len; y += 2) if ((x * 7 + y * 3) % 5) back(x, y, 1, 2, (i + Math.floor(y / 2)) % 3 === 0 ? G_WHITE : i % 2 ? G_MAGENTA : G_CYAN);
-      }
-      return;
-    case 'angelWings': for (const [x0, dir] of [[9, -1], [30, 1]] as const) for (let i = 0; i < 9; i++) { const x = dir < 0 ? x0 - i : x0 + i; back(x, 20 + Math.floor(i / 2), 1, 16 - i, i % 3 === 2 ? '#dfe6f0' : '#f8fbff'); } return;
     case 'batWings': for (const [x0, dir] of [[9, -1], [30, 1]] as const) for (let i = 0; i < 9; i++) { const x = dir < 0 ? x0 - i : x0 + i; back(x, 20 + i, 1, 10 - (i % 3) * 2, i % 3 === 0 ? '#3b1d5a' : '#5a2d82'); } return;
     case 'jetpack': back(7, 26, 5, 12, '#8a93a3'); back(28, 26, 5, 12, '#8a93a3'); back(8, 26, 3, 1, '#c9d1dc'); back(29, 26, 3, 1, '#c9d1dc'); back(8, 38, 3, 3, '#ff9d3d'); back(29, 38, 3, 3, '#ff9d3d'); back(9, 41, 1, 2, '#ffd166'); back(30, 41, 1, 2, '#ffd166'); return;
     case 'backpack': back(11, 26, 18, 12, '#e8322e'); return;
@@ -525,7 +456,6 @@ function drawBack(back: Rect, id: string) {
       }
       return;
 
-    case 'weightedCape': for (let y = 24; y < 50; y++) { const s = Math.floor((y - 24) / 4); back(8 - s, y, 24 + s * 2, 1, (y + s) % 6 === 0 ? '#c9d1dc' : '#eef1f6'); } return;
     case 'tail': {
       // A furry tail curling out from behind the waist.
       const fur = '#8a5a2b', dark = '#5a3a1a';
@@ -537,10 +467,10 @@ function drawBack(back: Rect, id: string) {
 
 // ---------------------------------------------------------------- auras
 
-const AURA_COLORS: Record<string, string[]> = {
+const AURA_COLORS: Partial<Record<string, readonly [string, string, ...string[]]>> = {
   fire: ['#ff4d2e', '#ff9d3d', '#ffd166'], golden: ['#ffe14d', '#fff3a0', '#ffc400'], lightning: ['#6fd3ff', '#ffffff', '#4da3ff'],
   shadow: ['#3b1d5a', '#6a3fb5', '#1a1030'], ice: ['#bfe6ff', '#ffffff', '#6db8ff'], toxic: ['#7dff5a', '#3fae5f', '#d0ff8a'],
-  cosmic: ['#6a45c0', '#ff7ad9', '#6fd3ff', '#ffffff'], rainbow: RAINBOW, sparkles: ['#ffd166', '#ffffff'], hearts: ['#ff4d8d', '#ff9fc8'],
+  cosmic: ['#6a45c0', '#ff7ad9'], rainbow: ['#d1747f', '#d8a46e', '#c6c77f', '#71b4a0', '#7799cd', '#a48fc0'], sparkles: ['#ffd166', '#ffffff'], hearts: ['#ff4d8d', '#ff9fc8'],
   superWarrior: ['#ffe14d', '#fff6b0', '#ffc400', '#ffffff'], storm: ['#7b4dff', '#c9b3ff', '#3b1d9a'],
   sakura: ['#ffb7d5', '#ff8fc0', '#fff0f6'], hunter: ['#e8322e', '#ffd166', '#ff9d3d', '#7a1010'], cursed: ['#2a2f8a', '#4d6bff', '#9fb3ff', '#0b0f3a'],
   cosmicFire: ['#9fe7ff', '#1f4fd9', '#6fd3ff', '#ffffff', '#4a2fbf', '#0a1f7a'],
@@ -551,92 +481,66 @@ const AURA_COLORS: Record<string, string[]> = {
   snowfall: ['#ffffff', '#dff4ff', '#e8323c', '#3fbf5f', '#ffd166'],
 };
 function auraCells(grid: SpriteGrid, kind: string): SpriteGrid {
-  const H = grid.length, W = grid[0].length;
   const out: SpriteGrid = grid.map(row => row.map(() => null));
   const colors = AURA_COLORS[kind];
   if (!colors) return out;
-  const noise = (x: number, y: number) => ((x * 73856093) ^ (y * 19349663)) >>> 0;
-  /** Body within `side` pixels across and `below` pixels under (or `above` over) this cell. */
-  const near = (x: number, y: number, side: number, above: number, below: number) => {
-    for (let dy = -above; dy <= below; dy++) for (let dx = -side; dx <= side; dx++) {
-      const xx = x + dx, yy = y + dy;
-      if (xx >= 0 && xx < W && yy >= 0 && yy < H && grid[yy][xx]) return true;
+  const [main, accent] = colors;
+  const draw: Rect = (x, y, w, h, color) => {
+    for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) {
+      if (grid[yy]?.[xx] === null) out[yy][xx] = color;
     }
-    return false;
   };
-  const rising = kind === 'inferno' || kind === 'fire' || kind === 'golden' || kind === 'lightning' || kind === 'superWarrior' || kind === 'storm' || kind === 'cursed' || kind === 'hunter' || kind === 'cosmicFire';
-  const crackle = kind === 'superWarrior' || kind === 'storm' || kind === 'cursed' || kind === 'cosmicFire';
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    if (grid[y][x]) continue;
-    if (kind === 'blizzard') {
-      // A snowstorm: a pale frost haze close to the body and snowflakes swirling further out.
-      if (near(x, y, 1, 1, 1)) { if (noise(x, y) % 3 === 0) out[y][x] = colors[2]; continue; }
-      if (near(x, y, 5, 5, 5) && noise(x, y) % 7 === 0) out[y][x] = colors[noise(y, x) % 2];
-      continue;
+  const star = (x: number, y: number, fill: string) => {
+    draw(x + 2, y, 1, 5, fill); draw(x, y + 2, 5, 1, fill);
+  };
+  const clusters = [[20, 25], [78, 35], [19, 72], [81, 67]] as const;
+  if (['sparkles', 'hearts', 'sakura', 'snowfall', 'blizzard', 'cosmic'].includes(kind)) {
+    for (const [i, [x, y]] of clusters.entries()) {
+      const fill = i % 2 ? accent : main;
+      if (kind === 'hearts') {
+        draw(x, y, 2, 2, fill); draw(x + 3, y, 2, 2, fill);
+        draw(x + 1, y + 2, 3, 1, fill); draw(x + 2, y + 3, 1, 1, fill);
+      } else if (kind === 'sakura') {
+        draw(x, y + 2, 3, 2, fill); draw(x + 2, y, 2, 3, fill);
+      } else star(x, y, fill);
     }
-    if (kind === 'haunted') {
-      // A purple mist hugging the body, green wisps and the odd bat (an orange-eyed dot pair) further out.
-      if (near(x, y, 1, 1, 1)) { if (noise(x, y) % 3 === 0) out[y][x] = colors[noise(y, x) % 2 ? 0 : 2]; continue; }
-      if (near(x, y, 4, 4, 3) && noise(x, y) % 11 === 0) { out[y][x] = colors[1]; continue; }
-      if (near(x, y, 6, 6, 2) && noise(x, y) % 37 === 0 && x + 1 < W && !grid[y][x + 1]) { out[y][x] = colors[2]; out[y][x + 1] = colors[3]; }
-      continue;
-    }
-    if (kind === 'snowfall') {
-      // Snowflakes drifting all around, and a string of holiday lights close to the body.
-      if (near(x, y, 1, 1, 1)) { if (noise(x, y) % 5 === 0) out[y][x] = colors[2 + (noise(y, x) % 3)]; continue; }
-      if (near(x, y, 6, 6, 6) && noise(x, y) % 9 === 0) out[y][x] = colors[noise(y, x) % 2];
-      continue;
-    }
+    return out;
+  }
+
+  // A few broad accents leave the silhouette and face readable when a full outfit is equipped.
+  for (const [x, y, direction] of [[22, 49, 1], [78, 59, -1], [18, 76, 1]] as const) {
     if (kind === 'glitch') {
-      // Torn scanlines: whole rows shift sideways in one colour channel, with stray dead pixels further out.
-      const row = noise(7, y) % 5, shift = row === 0 ? -2 : row === 1 ? 2 : 0;
-      if (shift && near(x - shift, y, 0, 0, 0)) { out[y][x] = shift < 0 ? colors[0] : colors[1]; continue; }
-      if (!near(x, y, 1, 1, 1) && near(x, y, 4, 4, 4) && noise(x, y) % 13 === 0) out[y][x] = colors[noise(y, x) % 3];
-      continue;
+      draw(x, y, 6, 2, main); draw(x + 3, y + 3, 6, 2, accent); draw(x - 1, y + 6, 4, 1, main);
+    } else if (kind === 'lightning' || kind === 'storm' || kind === 'superWarrior') {
+      draw(x, y, 3, 6, main); draw(x, y + 4, 7, 2, accent); draw(x + 4, y + 6, 2, 5, main);
+    } else {
+      for (let i = 0; i < 5; i++) {
+        const fill = kind === 'rainbow' ? colors[(i + (direction < 0 ? 2 : 0)) % colors.length] : i < 2 ? accent : main;
+        draw(x + i * direction, y + i * 2, i + 1, 2, fill);
+      }
     }
-    if (kind === 'sparkles' || kind === 'hearts' || kind === 'sakura') {
-      // Bits floating in the margin around the body.
-      if (near(x, y, 1, 1, 1) || !near(x, y, 3, 3, 3) || noise(x, y) % 9) continue;
-      out[y][x] = colors[noise(y, x) % colors.length];
-      if ((kind === 'hearts' || kind === 'sakura') && x + 1 < W && !grid[y][x + 1]) out[y][x + 1] = colors[0];
-      continue;
-    }
-    // Flames and bolts rise: the aura reaches higher above the body than beside it, in tongues.
-    if (!near(x, y, 2, 1, rising ? 3 : 2)) {
-      // The super warrior's power crackles with little bolts further out.
-      if (crackle && near(x, y, 3, 3, 4) && noise(x, y) % 11 === 0) out[y][x] = kind === 'storm' ? '#ffffff' : '#9fe7ff';
-      // Cosmic fire scatters stars further out.
-      else if (kind === 'cosmicFire' && near(x, y, 5, 5, 5) && noise(x, y) % 17 === 0) out[y][x] = noise(y, x) % 3 ? '#ffffff' : '#b8a8ff';
-      continue;
-    }
-    if (rising && !near(x, y, 1, 1, 1) && noise(x, Math.floor(y / 2)) % 3 === 0) continue;
-    const band = rising ? Math.min(colors.length - 1, near(x, y, 1, 1, 1) ? 0 : 1 + (noise(x, y) % (colors.length - 1))) : (kind === 'rainbow' ? Math.floor((x + y) / 3) : x + y * 2) % colors.length;
-    out[y][x] = colors[band];
   }
   return out;
 }
 
 // ---------------------------------------------------------------- the whole character
 
-const rainbowAt = (x: number, y: number) => RAINBOW[Math.floor((x + y) / 4) % RAINBOW.length];
-/** Glitch skin and hair: a dark screen with torn cyan and magenta rows and the odd white pixel. */
+const rainbowAt = (x: number, y: number) => RAINBOW[Math.floor((x + y * 2) / 14) % RAINBOW.length];
+/** Larger scanlines survive the thumbnail crop. */
 const glitchAt = (x: number, y: number, base: string) => {
-  const row = ((y * 2654435761) >>> 0) % 7, cell = ((x * 73856093) ^ (y * 19349663)) >>> 0;
-  if (row === 0) return G_CYAN;
-  if (row === 1 && x % 3) return G_MAGENTA;
-  return cell % 23 === 0 ? G_WHITE : base;
+  if (y % 15 < 2 && x % 16 < 12) return G_CYAN;
+  if (y % 15 === 2 && x % 16 > 7) return G_MAGENTA;
+  return base;
 };
-/** Frozen skin and hair: ice with frost veins and sparkles. */
+/** A few frost veins follow the same light direction as the character. */
 const frozenAt = (x: number, y: number) => {
-  const cell = ((x * 73856093) ^ (y * 19349663)) >>> 0;
-  if (cell % 29 === 0) return I_SNOW;
-  return (x + y * 2) % 9 === 0 ? I_FROST : (x * 3 + y) % 11 < 4 ? I_ICE : '#b8e2fb';
+  const band = (x + Math.floor(y / 2)) % 16;
+  return band < 2 ? I_FROST : band < 7 ? '#b8e2fb' : I_ICE;
 };
 /** Inferno skin and hair: dark cooling rock with glowing lava cracks. */
 const infernoAt = (x: number, y: number) => {
-  const cell = ((x * 73856093) ^ (y * 19349663)) >>> 0;
-  if (cell % 31 === 0) return F_HOT;
-  return (x * 2 + y) % 10 === 0 ? F_LAVA : (x + y * 3) % 13 === 0 ? F_EMBER : (x + y) % 2 ? '#3a1208' : '#2a0d08';
+  const band = (x + Math.floor(y / 3) * 2) % 19;
+  return band === 0 ? F_EMBER : band < 3 ? F_LAVA : '#3a1612';
 };
 const patterned = (hex: string) => hex === 'rainbow' || hex === 'glitch' || hex === 'frozen' || hex === 'inferno';
 const patternAt = (hex: string, x: number, y: number, base: string) => hex === 'glitch' ? glitchAt(x, y, base) : hex === 'frozen' ? frozenAt(x, y) : hex === 'inferno' ? infernoAt(x, y) : rainbowAt(x, y);
@@ -656,9 +560,43 @@ const HAT_Y = [[0, -2], [4, 7], [8, 16], [11, 23], [15, 31], [21, 44]] as const;
 const HAIR_Y = [[0, 1], [8, 17], [15, 30], [22, 42], [32, 59]] as const;
 const BEARD_Y = [[11, 25], [16, 33], [19, 40], [22, 45], [28, 54], [35, 65]] as const;
 const EYE_X = [[10, 38], [12, 42], [16, 47], [19, 53], [22, 56], [25, 61], [28, 65], [31, 69]] as const;
-const EYE_Y = [[10, 21], [13, 27], [14, 29], [18, 37], [22, 44]] as const;
 const BACK_X = [[0, 4], [9, 28], [20, 49], [30, 70], [40, 94]] as const;
 const BACK_Y = [[14, 26], [25, 48], [38, 68], [51, 94]] as const;
+
+const CAPE_PALETTES: Record<string, [base: string, fold: string, edge: string]> = {
+  capeRed: ['#ae354b', '#652a43', '#ca5560'], capeBlack: ['#34354a', '#201f31', '#55526a'],
+  capeGold: ['#b58b55', '#78533f', '#d8ac6f'], sovereignCape: ['#c39a58', '#765548', '#4d6091'],
+  frostCape: ['#83a8b9', '#526d8b', '#c5e1e7'], flameCape: ['#ab4e39', '#652e36', '#eda26c'],
+  ghostCape: ['#b3aec9', '#737397', '#ddd9e8'], weightedCape: ['#c0becb', '#7b7b94', '#e4dfde'],
+};
+
+function drawStudioBack(r: Rect, id: string) {
+  const cape = CAPE_PALETTES[id];
+  if (cape) {
+    const [base, fold, edge] = cape;
+    for (let y = 47; y < 89; y++) {
+      const drift = Math.floor((y - 47) / 4);
+      const left = 38 - drift, right = 64 + drift * 2;
+      r(left, y, right - left, 1, base);
+      r(left, y, 2, 1, edge); r(right - 2, y, 2, 1, edge);
+      r(right - 9 - Math.floor(drift / 3), y, 6, 1, fold);
+      if (y >= 63) r(left + 5, y, 4, 1, fold);
+    }
+    return;
+  }
+  if (id === 'blackWings' || id === 'angelWings' || id === 'glitchWings') {
+    const [base, shadow, edge] = id === 'angelWings' ? ['#c4c5d4', '#82849e', '#efebea']
+      : id === 'glitchWings' ? ['#445474', '#28354f', '#73b5bf'] : ['#333950', '#222439', '#6579a1'];
+    for (const [x, dir] of [[39, -1], [62, 1]] as const) for (let i = 0; i < 26; i++) {
+      const top = 44 - Math.floor(i / 2), tall = 29 - Math.floor(i * .75);
+      r(x + i * dir, top, 1, tall, base);
+      r(x + i * dir, top + Math.floor(tall * .55), 1, Math.ceil(tall * .45), shadow);
+      r(x + i * dir, top, 1, 2, edge);
+    }
+    return;
+  }
+  drawBack(fitWardrobeRect(r, BACK_X, BACK_Y), id);
+}
 
 const SHOE_STYLES: Record<string, ShoeStyle> = {
   boots: { upper: '#6b4423', trim: '#c18d57', sole: '#2b1a10', cut: 'boot' },
@@ -686,40 +624,80 @@ function arcadeShoeStyle(id: string, outfit: Outfit): ShoeStyle {
   return SHOE_STYLES[id] ?? { upper: colorHex(SHOES, id), trim: id === 'white' ? '#aab9c9' : WHITE, sole: WHITE };
 }
 
-/** Extra stitching and folds on the native grid where the smaller recipe couldn't show them. */
-function finishArcadeOutfit(r: Rect, outfit: Outfit) {
+type StudioPose = { stance: ArcadeStance; eyes: Appearance['eyeStyle']; expression: Appearance['expression'] };
+function studioPose(outfit: Outfit): StudioPose {
+  switch (outfit.kind) {
+    case 'hoodie': case 'tee': case 'hawaiian': return { stance: 'relaxed', eyes: 'relaxed', expression: 'smile' };
+    case 'varsity': case 'santa': case 'arcade80s': return { stance: 'relaxed', eyes: 'steady', expression: 'grin' };
+    case 'suit': case 'tux': case 'royal': return { stance: 'formal', eyes: 'steady', expression: 'neutral' };
+    case 'wizard': case 'sovereign': case 'captain': return { stance: 'formal', eyes: 'focused', expression: 'determined' };
+    default: return { stance: 'athletic', eyes: 'focused', expression: 'determined' };
+  }
+}
+
+/** Readable garment shapes led by one large light plane and one identifying detail. */
+function drawStudioOutfit(r: Rect, cut: GarmentCut, outfit: Outfit, kit: { primary: string; secondary: string }, skin: Shade) {
   const main = shade(outfit.main), trim = shade(outfit.trim);
   switch (outfit.kind) {
     case 'hoodie':
-      r(42, 58, 16, 7, main.c);
-      r(44, 60, 12, 1, main.d); r(43, 61, 2, 3, main.d); r(55, 61, 2, 3, main.d);
-      r(45, 64, 10, 1, main.l); r(30, 63, 5, 1, main.l); r(65, 63, 4, 1, main.l);
-      r(47, 56, 1, 1, trim.l); r(52, 56, 1, 1, trim.l);
-      break;
-    case 'suit': case 'tux':
-      r(43, 50, 5, 2, main.l); r(44, 52, 4, 2, main.l); r(46, 54, 3, 2, main.l);
-      r(53, 50, 5, 2, main.d); r(53, 52, 4, 2, main.d); r(52, 54, 3, 2, main.d);
-      r(55, 56, 3, 1, WHITE); r(50, 64, 1, 1, main.l);
-      break;
-    case 'varsity':
-      r(43, 53, 3, 1, trim.l); r(53, 54, 3, 1, main.d);
-      for (const y of [55, 59, 63]) r(49, y, 1, 1, WHITE);
-      r(30, 63, 6, 1, trim.l); r(65, 63, 5, 1, trim.l);
-      break;
+      cut.top(main); cut.long(main); cut.trousers(shade('#3c4457'));
+      r(43, 46, 14, 4, main.d); r(45, 49, 10, 2, main.l);
+      r(47, 51, 1, 5, WHITE); r(53, 51, 1, 4, WHITE);
+      r(44, 60, 13, 5, main.d); r(44, 60, 11, 3, main.c); r(46, 59, 8, 1, main.l);
+      return;
     case 'tee':
-      r(45, 49, 10, 2, main.d); r(47, 51, 6, 1, main.l);
-      r(53, 55, 4, 4, main.d); r(53, 55, 4, 1, main.l);
-      break;
-    case 'royal': case 'sovereign': case 'wizard':
-      r(39, 74, 1, 6, main.l); r(41, 77, 1, 4, main.l); r(56, 75, 1, 5, main.d);
-      r(44, 80, 2, 1, trim.l); r(55, 80, 2, 1, trim.l);
-      break;
+      cut.top(main); cut.short(main); cut.trousers(trim);
+      r(44, 47, 13, 3, main.d); r(47, 50, 8, 1, main.l);
+      r(53, 54, 5, 4, main.d); r(53, 54, 5, 1, main.l);
+      return;
+    case 'varsity':
+      cut.top(main); cut.long(trim); cut.trousers(shade('#465e7e'));
+      r(40, 47, 22, 2, main.d); r(48, 50, 2, 16, main.d);
+      r(54, 53, 4, 5, trim.l); r(55, 54, 2, 3, main.c);
+      r(41, 66, 18, 2, trim.c); r(37, 63, 7, 1, main.c); r(62, 63, 6, 1, main.c);
+      return;
+    case 'suit': case 'tux': {
+      const cloth = shade(mix(outfit.main, '#687f9b', .23));
+      cut.top(cloth); cut.long(cloth); cut.trousers(shade(mix(outfit.main, '#738298', .45)));
+      r(46, 48, 10, 10, WHITE); r(46, 56, 9, 5, WHITE);
+      r(45, 48, 2, 4, cloth.l); r(46, 52, 2, 4, cloth.l); r(47, 56, 2, 4, cloth.l);
+      r(54, 48, 3, 4, cloth.d); r(53, 52, 3, 4, cloth.d); r(52, 56, 3, 5, cloth.d);
+      if (outfit.kind === 'suit') { r(49, 51, 3, 2, trim.d); r(50, 53, 2, 6, trim.c); }
+      else { r(47, 50, 7, 3, PLAYER_INK); r(49, 51, 3, 1, trim.c); }
+      r(55, 55, 4, 2, WHITE); r(50, 63, 2, 1, cloth.l);
+      return;
+    }
+    case 'santa':
+      cut.top(main); cut.long(main); cut.trousers(main);
+      r(48, 48, 4, 19, trim.c); r(39, 66, 22, 3, trim.c);
+      r(39, 61, 23, 4, '#3b2936'); r(48, 61, 5, 4, '#dab674'); r(49, 62, 3, 2, '#3b2936');
+      r(36, 63, 8, 2, trim.c); r(61, 62, 7, 2, trim.d);
+      return;
+    case 'royal': case 'sovereign': case 'wizard': {
+      const gold = trim.c;
+      cut.top(main); cut.long(main); cut.trousers(shade(main.d)); cut.coat(main, main.d);
+      r(38, 47, 25, 3, outfit.kind === 'royal' && outfit.id !== 'sovereign' ? WHITE : gold);
+      r(44, 50, 3, 4, gold); r(47, 54, 4, 4, gold); r(50, 58, 4, 5, gold);
+      r(39, 65, 22, 3, main.d); r(48, 65, 5, 3, gold);
+      r(38, 79, 9, 2, gold); r(52, 79, 8, 2, trim.d);
+      if (outfit.kind === 'wizard') { r(44, 57, 2, 5, gold); r(42, 59, 6, 1, gold); }
+      return;
+    }
+    default: drawOutfit(fitWardrobeRect(r, TORSO_X, TORSO_Y), outfit, kit, skin, cut);
   }
 }
 
 function drawArcadeHeadwear(r: Rect, id: string, kit: string, hair: string) {
   const cap = shade(kit), red = shade('#c8102e');
   switch (id) {
+    case 'crown': case 'blueCrown': case 'iceCrown': case 'flameCrown': {
+      const [metal, shadow, jewel] = id === 'iceCrown' ? ['#b8dce6', '#577990', '#f4f5de']
+        : id === 'flameCrown' ? ['#a44a38', '#5b2c36', '#f5b16c']
+        : id === 'blueCrown' ? ['#688ec6', '#394e80', '#ebc276'] : ['#d5a760', '#80593d', '#ab566e'];
+      r(36, 8, 28, 8, metal); r(37, 4, 4, 6, metal); r(48, 1, 5, 10, metal); r(59, 5, 4, 6, metal);
+      r(36, 14, 28, 3, shadow); r(47, 9, 7, 3, jewel); r(49, 8, 3, 5, jewel);
+      return;
+    }
     case 'cap': case 'capBack': case 'propeller': {
       const s = id === 'propeller' ? shade('#4da3ff') : cap;
       r(38, 6, 21, 3, s.c); r(33, 9, 31, 6, s.c); r(31, 14, 35, 7, s.c);
@@ -762,16 +740,13 @@ export function buildAvatarGrid({ look, team }: AvatarOptions): { grid: SpriteGr
   const classicHair = (HAIR_STYLES as readonly string[]).includes(look.hair), classicBeard = (BEARD_STYLES as readonly string[]).includes(look.beard);
   const kit = outfitKit(look, team);
   const jersey = o.kind === 'jersey';
-  const customShoes = !jersey || look.shoes !== 'team';
+  const { stance, eyes, expression } = studioPose(o);
   const native = nativePlayerGrid({
-    playerId: BODY_ID, primary: kit.primary, secondary: kit.secondary, jerseyNumber: kit.number, jerseyStyle: o.style, uniform: jersey,
+    playerId: BODY_ID, primary: kit.primary, secondary: kit.secondary, jerseyNumber: kit.number, jerseyStyle: o.style, uniform: jersey, stance, legs: false,
     appearance: { skinHex: skinBase, hairHex: hairBase, hairStyle: (classicHair ? look.hair : 'bald') as HairStyle,
-      beardStyle: (classicBeard ? look.beard : 'none') as BeardStyle, hatStyle: 'none' },
+      beardStyle: (classicBeard ? look.beard : 'none') as BeardStyle, hatStyle: 'none', eyeStyle: eyes, expression },
   });
-  const grid: SpriteGrid = Array.from({ length: AVATAR_H }, (_, y) => Array.from({ length: AVATAR_W }, (_, x) => {
-    const row = y - AVATAR_PAD;
-    return customShoes && row >= 80 ? null : native[row]?.[x - AVATAR_PAD] ?? null;
-  }));
+  const grid: SpriteGrid = Array.from({ length: AVATAR_H }, (_, y) => Array.from({ length: AVATAR_W }, (_, x) => native[y - AVATAR_PAD]?.[x - AVATAR_PAD] ?? null));
   type Paint = (x: number, y: number, color: string) => void;
   const brush = (paint: Paint): Rect => (x, y, w, h, color) => {
     for (let yy = Math.max(0, y + AVATAR_PAD); yy < Math.min(AVATAR_H, y + h + AVATAR_PAD); yy++) {
@@ -781,23 +756,27 @@ export function buildAvatarGrid({ look, team }: AvatarOptions): { grid: SpriteGr
   const r = brush((x, y, color) => { grid[y][x] = color; });
   const skin = shade(skinBase), hair: Shade = { c: hairBase, l: mix(hairBase, '#a8a0b4', .3), d: mix(hairBase, OUTLINE, .4) };
 
-  if (customShoes) {
-    r(36, 79, 6, 5, skin.c); r(52, 79, 6, 5, skin.d);
-  }
+  drawArcadeAnkles(brush((x, y, color) => { grid[y][x] ??= color; }), skin, stance);
   if (!jersey) {
     const coverage = new Uint8Array(AVATAR_W * AVATAR_H);
-    const cut = arcadeGarmentCut(brush((x, y, color) => { coverage[y * AVATAR_W + x] = 1; grid[y][x] = color; }));
+    const cut = arcadeGarmentCut(brush((x, y, color) => { coverage[y * AVATAR_W + x] = 1; grid[y][x] = color; }), stance);
     const detail = brush((x, y, color) => { if (coverage[y * AVATAR_W + x]) grid[y][x] = color; });
-    drawOutfit(fitWardrobeRect(detail, TORSO_X, TORSO_Y), o, kit, skin, cut);
-    finishArcadeOutfit(detail, o);
+    drawStudioOutfit(detail, cut, o, kit, skin);
   }
-  if (customShoes) drawArcadeShoes(r, arcadeShoeStyle(look.shoes, o), skin);
+  const shoes = jersey && look.shoes === 'team'
+    ? { upper: kit.primary, trim: kit.secondary, sole: WHITE }
+    : arcadeShoeStyle(look.shoes, o);
+  drawArcadeShoes(r, shoes, skin, stance);
   if (!classicBeard) drawBeard(fitWardrobeRect(r, EYE_X, BEARD_Y), look.beard, hair);
   if (!classicHair) drawHair(fitWardrobeRect(r, HEAD_X, HAIR_Y), look.hair, hair);
   drawArcadeHeadwear(r, look.hat, kit.primary, hairBase);
-  drawEyes(fitWardrobeRect(r, EYE_X, EYE_Y), look.eyes);
+  drawArcadeEyewear(r, look.eyes);
   drawNeck(fitWardrobeRect(r, TORSO_X, TORSO_Y), look.neck);
-  drawBack(fitWardrobeRect(brush((x, y, color) => { grid[y][x] ??= color; }), BACK_X, BACK_Y), look.neck);
+  if (look.neck !== 'none') {
+    const background: SpriteGrid = grid.map(row => row.map(() => null));
+    drawStudioBack(brush((x, y, color) => { background[y][x] = color; }), look.neck);
+    grid.forEach((row, y) => row.forEach((color, x) => { if (!color) row[x] = background[y][x]; }));
+  }
 
   // Rainbow and glitch skin and hair: every shade of the stand-in colour takes the pattern at that spot, keeping its shading.
   if (patterned(skinHex) || patterned(hairHex)) {
@@ -813,7 +792,7 @@ export function buildAvatarGrid({ look, team }: AvatarOptions): { grid: SpriteGr
     if (patterned(hairHex)) {
       shades.set(HAIR_KEY, hairAt);
       add(HAIR_KEY, hairAt, '#a8a0b4', .3); add(HAIR_KEY, hairAt, OUTLINE, .4); add(HAIR_KEY, hairAt, '#77606b', .34);
-      shades.set(mix(mix(HAIR_KEY, '#77606b', .34), HAIR_KEY, .35), (x, y) => mix(hairAt(x, y), '#77606b', .22));
+      add(HAIR_KEY, hairAt, PLAYER_INK, .25);
     }
     // Stubble and close fades blend skin and hair.
     for (const amount of [.32, .5, .56]) shades.set(mix(hairBase, skinBase, amount), (x, y) => mix(patterned(hairHex) ? hairAt(x, y) : hairBase, patterned(skinHex) ? skinAt(x, y) : skinBase, amount));
@@ -824,7 +803,7 @@ export function buildAvatarGrid({ look, team }: AvatarOptions): { grid: SpriteGr
     }
   }
 
-  const outlined = outlineGrid(grid);
+  const outlined = outlineGrid(grid, PLAYER_INK);
   return { grid: outlined, aura: auraCells(outlined, look.aura) };
 }
 export function buildAvatarSprite(opts: AvatarOptions): AvatarSprite {
@@ -853,7 +832,7 @@ export function buildFigureGrid({ id, skin, hair, hairStyle = 'short', beard = '
   const outfit = { id: 'figure', name: '', rule: { level: 1 }, kind, main, trim } as Outfit;
   drawOutfit(r, outfit, { primary: main, secondary: trim }, skinShade);
   drawShoes(r, 'black', outfit, skinShade);
-  if (glasses) drawEyes(r, 'glasses');
+  if (glasses) drawFigureGlasses(r);
   if (pose !== 'down') {
     // Clear the hanging arms, then pose new ones in the outfit's sleeve colour.
     for (let y = 25; y < 38; y++) for (let x = 0; x < 40; x++) if (x < 12 || x > 27) grid[y][x] = null;

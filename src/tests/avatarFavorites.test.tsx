@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { loadHistoryForTests } from './helpers/nbaHistoryFixture';
 import { AVATAR_CATEGORIES, AVATAR_TROPHY_ROAD, OUTFITS, DEFAULT_AVATAR, randomAvatar, cleanAvatar, avatarItem, type AvatarLook } from '../profile/avatar';
-import { buildAvatarGrid, outfitKit } from '../visuals/avatarSprite';
+import { AVATAR_PAD, buildAvatarGrid, outfitKit } from '../visuals/avatarSprite';
 import { teamColors } from '../simulation/teamColors';
 import { TROPHY_ROAD } from '../profile/trophyRoad';
 import { isOpen, unlockContext } from '../profile/cosmetics';
@@ -72,6 +72,17 @@ describe('your character', () => {
     expect(html).toContain('aura-fire');
     expect(html).toContain('#552583');
     expect(renderToStaticMarkup(<UserAvatar look={DEFAULT_AVATAR} mode="portrait" />)).toContain('user-avatar--portrait');
+  });
+
+  it('keeps both pupils visible behind clear glasses and hides them behind tinted shades', () => {
+    const samplePupils = (eyes: string) => {
+      const { grid } = buildAvatarGrid({ look: { ...DEFAULT_AVATAR, eyes } });
+      return [50, 62].map(x => grid[32 + AVATAR_PAD][x + AVATAR_PAD]);
+    };
+    const bare = samplePupils('none');
+    expect(bare).toEqual(['#100b12', '#100b12']);
+    expect(samplePupils('glasses')).toEqual(bare);
+    expect(samplePupils('shades').every((color, i) => color !== bare[i])).toBe(true);
   });
 });
 

@@ -1,4 +1,6 @@
 import { mix, playerTraits, type SpriteGrid, type SpriteOptions } from './playerSprite';
+import { drawArcadeExpression, drawArcadeEyewear, PLAYER_INK as INK } from './arcadeFace';
+import { drawArcadeAnkles, drawArcadeArms, drawArcadeShoes } from './wardrobeFit';
 
 /** Each native cell holds one palette color or transparency. */
 export const PLAYER_PIXELS = 96;
@@ -9,7 +11,7 @@ export const RIG_X_SCALE = 1.14 * PLAYER_PIXEL_SCALE, RIG_Y_SCALE = (PLAYER_FEET
 export const RIG_HEAD_SCALE = PLAYER_NECK_Y / 24, RIG_LEAN_SCALE = .75 * PLAYER_PIXEL_SCALE;
 export type PlayerView = 'front' | 'frontLeft' | 'frontRight' | 'left' | 'right' | 'backLeft' | 'backRight' | 'back';
 type Stamp = (x: number, y: number, width: number, height: number, color: string) => void;
-const INK = '#100b12', CREAM = '#fbe1af';
+const CREAM = '#fbe1af';
 
 const DIGITS: Record<string, string[]> = {
   0: ['01110','11011','11011','11011','11011','11011','01110'],
@@ -24,94 +26,32 @@ const DIGITS: Record<string, string[]> = {
   9: ['01110','11011','11011','01111','00011','00011','01110'],
 };
 
-// The three-quarter stance, traced as editable palette cells from the reference.
-// x: ink, h: hair, s/d: skin and shadow, c: cream or kit trim, j/k: kit and shadow.
-const HEAD = [
-  '...........xxx........',
-  '......xxx..xhxxxx.....',
-  '.....xhhhxxxhxxhhx....',
-  '..xxxxxxhhhhxxhhhxxx..',
-  '.xhhhhxxxxhhhxhhxxhhx.',
-  '.xxxxxhhxxxhhhhxxhhhx.',
-  '..xxhhhhxhhxxhhxxhxx..',
-  '.xxxhhhxxhhxxxxxxxxxx.',
-  'xhhhxxxssxxsssssshxhhx',
-  'xhxxhhxssssssssssshxxx',
-  'xxxhhhxssssssssssssxxx',
-  '.xxhxxxsxxxdssssdxxx..',
-  'xhhxxxxsshxxxsshxxhx..',
-  'xhxxxxxssccxssssxccx..',
-  'xxxxssxssccxssssxccx..',
-  '..xsssxssccxssssxccx..',
-  '..xsssdssssssssdssdx..',
-  '..xxssdsssssssssssdx..',
-  '....xxxssssssxsxssdx..',
-  '.....xxxsssxshsxssx...',
-  '.......xxxxxxxxxxx....',
+// Large connected tufts catch the light above the forehead and along the near temple.
+const CURLS = [
+  '.......hhh..hhh...',
+  '....hhhhhhhhhhhh..',
+  '..hhhhlllhlhhhhlh.',
+  '.hhlllhhhlhhhhhhh.',
+  '.hhhhlllhhhhlhhhhh',
+  'hhlllhhhhhhhhhh.h.',
+  'hllhhhh.hhhhh...h.',
+  'hhhhhh...........h',
+  '.hhhh............h',
+  '.hhh..............',
+  '..hh..............',
 ] as const;
-const BODY = [
-  '...xdsdcjcxddxcxx.....',
-  '..xssssxcjjcdcjjxxx...',
-  '..xssssxcjjcccjjxsx...',
-  '.xxssssxcjjjjjjjxsx...',
-  '.xsssdxcjjjjjjjjxssx..',
-  '.xssssxcjjjjjjjjxssx..',
-  '.xssxxxjjjjjjjjjxssx..',
-  'xssssxxkjjjjjjjjxxssx.',
-  'xsssssxckkkkkkkkxssssx',
-  'xsssxsxxccccccccxsxssx',
-  '.xssxxcjkkkkkkkjxsxssx',
-  '..xxxxcjjjjjjjjjxxssxx',
-  '...xxcjjjjjxkjjjcxxx..',
-  '...xccjjjjxxkjjjcx....',
-  '....xxccccxxcccccx....',
-] as const;
-const KIT_ONLY = [
-  '.......cjcxddxcxx.....',
-  '.......xcjjcdcjjx.....',
-  '.......xcjjcccjjx.....',
-  '.......xcjjjjjjjx.....',
-  '......xcjjjjjjjjx.....',
-  '......xcjjjjjjjjx.....',
-  '......xjjjjjjjjjx.....',
-  '......xkjjjjjjjjx.....',
-  '......xckkkkkkkkx.....',
-  '......xxccccccccx.....',
-  '.....xcjkkkkkkkjx.....',
-  '.....xcjjjjjjjjjx.....',
-  '....xcjjjjjxkjjjcx....',
-  '....xcjjjjxxkjjjcx....',
-  '....xxccccxxcccccx....',
-] as const;
-const LEGS = [
-  '....xsssxx..xxssx.....',
-  '....xsssx....xssx.....',
-  '...xxkkx.....xkkxx....',
-  '..xkkkcx....xxxxcxx...',
-  '.xxkcckxx...xkkccccxx.',
-  '.xkkkkkkx...xkkkkkkkx.',
-  '.xccccccx...xcccccccx.',
-  '.xxxxxxxx...xxxxxxxxx.',
-] as const;
-
 const color = (value: string, fallback: string) =>
   /^#[\da-f]{6}$/i.test(value) ? value : /^#[\da-f]{3}$/i.test(value) ? '#' + [...value.slice(1)].map(c => c + c).join('') : fallback;
 const leftView = (view?: PlayerView) => view?.toLowerCase().endsWith('left') ?? false;
 
 export function drawPlayerShoe(rect: Stamp, x: number, y: number, kit: string, kitLight: string, kitDark: string, trim: string, direction = 1) {
   const shoe: Stamp = (dx, dy, w, h, fill) => rect(x + (direction < 0 ? 1 - dx - w : dx), y + dy, w, h, fill);
-  shoe(-5, -7, 9, 6, INK);
-  shoe(-4, -6, 7, 5, kitDark);
-  shoe(-6, -4, 13, 6, INK);
-  shoe(-5, -3, 11, 4, kit);
-  shoe(3, -3, 5, 5, INK);
-  shoe(3, -2, 4, 3, kitDark);
-  shoe(-4, -3, 4, 2, kitLight);
-  shoe(-3, -5, 4, 1, trim);
-  shoe(-1, -3, 5, 1, trim);
-  shoe(1, -2, 4, 1, CREAM);
+  shoe(-5, -7, 9, 6, kitDark);
+  shoe(-6, -4, 13, 5, kit);
+  shoe(5, -3, 3, 3, kitDark);
+  shoe(-4, -4, 5, 3, kitLight);
+  shoe(-2, -5, 5, 2, trim);
   shoe(-5, 0, 12, 2, CREAM);
-  shoe(-6, 2, 14, 1, INK);
 }
 
 export function buildPixelPlayer(opts: SpriteOptions): SpriteGrid {
@@ -129,48 +69,34 @@ export function buildPixelPlayer(opts: SpriteOptions): SpriteGrid {
   const skin = traits.skin, highlight = mix(skin, '#ffe2af', .23);
   const skinDark = mix(skin, '#442329', .39), lip = mix(skin, INK, .69);
   const hair = traits.hair, hairLight = mix(hair, '#77606b', .34);
-  const colors: Record<string, string> = { x: INK, h: hairLight, s: skin, d: skinDark, c: trim, j: kit, k: kitDark };
-  const drawRows = (rows: readonly string[], y: number, palette: Readonly<Record<string, string>>, omitKit = false) => {
-    rows.forEach((row, dy) => [...row].forEach((cell, dx) => {
-      if (cell === '.') return;
-      if (omitKit && KIT_ONLY[dy][dx] !== '.' && !(dy < 3 && (cell === 's' || cell === 'd'))) return;
-      rect(26 + dx * 2, y + dy * 2, 2, 2, palette[cell]);
-    }));
-  };
-  if (opts.legs !== false) drawRows(LEGS, 76, colors);
-  const uniform = opts.uniform !== false;
-  drawRows(opts.pose === 'none' || opts.pose === 'raise' ? KIT_ONLY : BODY, 46, colors, !uniform);
+  const uniform = opts.uniform !== false, stance = opts.stance ?? 'athletic';
+  const skinShade = { c: skin, l: highlight, d: skinDark };
+  if (opts.legs !== false) {
+    drawArcadeAnkles(rect, skinShade, stance);
+    drawArcadeShoes(rect, { upper: kit, trim, sole: CREAM }, skinShade, stance);
+  }
+  if (opts.pose !== 'none' && opts.pose !== 'raise') drawArcadeArms(rect, skinShade, stance);
+  rect(46, 44, 10, 7, skinDark); rect(46, 44, 7, 4, skin);
 
   if (uniform) {
-    if (opts.jerseyStyle === 'stripe') {
-      rect(44, 53, 12, 2, kitLight);
-      rect(42, 56, 15, 1, mix(kit, trim, .25));
-    }
-    if (opts.jerseyStyle === 'split') rect(52, 53, 6, 10, mix(kit, trim, .31));
-    rect(43, 60, 1, 4, kitLight);
-    rect(45, 62, 2, 1, kitLight);
-    rect(55, 61, 2, 1, kitDark);
-    rect(57, 49, 1, 7, trim);
-    rect(41, 71, 2, 2, kitLight);
-    rect(53, 73, 2, 1, kitDark);
+    rect(39, 46, 7, 7, kit); rect(55, 46, 7, 8, kitDark);
+    rect(40, 51, 22, 17, kit); rect(58, 50, 4, 18, kitDark);
+    rect(41, 52, 4, 13, kitLight); rect(45, 49, 10, 3, trim);
+    rect(39, 48, 2, 8, trim); rect(60, 48, 2, 7, trim);
+    rect(38, 67, 23, 5, kitDark); rect(37, 69, 13, 8, kit); rect(50, 70, 12, 6, kitDark);
+    rect(38, 68, 23, 2, trim); rect(37, 75, 11, 2, trim); rect(50, 74, 12, 2, trim);
+    if (opts.jerseyStyle === 'stripe') rect(43, 53, 15, 2, kitLight);
+    if (opts.jerseyStyle === 'split') rect(53, 53, 5, 12, mix(kit, trim, .28));
   }
 
   if (opts.pose === 'raise') {
     for (const x of [33, 59]) {
-      rect(x, 29, 7, 22, INK);
-      rect(x + 1, 29, 5, 20, skin);
-      rect(x, 22, 7, 9, INK);
-      rect(x + 1, 23, 5, 8, skin);
-      rect(x + 2, 24, 2, 1, highlight);
+      rect(x, 29, 7, 22, skin); rect(x + 5, 31, 2, 19, skinDark);
+      rect(x + 1, 23, 6, 9, skin); rect(x + 2, 24, 3, 2, highlight);
     }
-  } else if (opts.pose !== 'none') {
-    rect(33, 62, 2, 2, skinDark);
-    rect(34, 60, 1, 3, highlight);
-    rect(64, 64, 1, 2, skinDark);
-    if (uniform && traits.sleeve) {
-      rect(31, 51, 7, 6, trim); rect(29, 56, 6, 6, trim);
-      rect(32, 54, 2, 6, mix(trim, INK, .16));
-    }
+  } else if (opts.pose !== 'none' && uniform && traits.sleeve) {
+    rect(33, 52, 6, 6, trim); rect(30, 57, 7, 5, trim);
+    rect(34, 55, 3, 7, mix(trim, INK, .25));
   }
 
   // The lettering preserves the number when the body is mirrored.
@@ -184,75 +110,40 @@ export function buildPixelPlayer(opts: SpriteOptions): SpriteGrid {
     })));
   }
 
-  // The supplied silhouette is the curly/twist cut. Other saved cuts use the same face and kit.
-  const referenceCut = /afro|curly|twists|dreads|braids|cornrows/i.test(traits.hairStyle);
-  if (referenceCut) {
-    drawRows(HEAD, 4, { ...colors, c: CREAM, h: traits.hairStyle === 'twists' ? hairLight : mix(hairLight, hair, .35) });
-    rect(38, 11, 2, 1, hair);
-    rect(48, 12, 2, 1, hair);
-    rect(56, 16, 1, 2, hair);
-    if (/Long|Piled|boxBraids/.test(traits.hairStyle)) {
-      rect(30, 27, 3, 14, hair);
-      rect(30, 31, 1, 7, hairLight);
-      rect(63, 27, 3, 8, hair);
-      rect(64, 27, 1, 6, hairLight);
+  // The jaw stays at the neck anchor. The lighter forehead and near cheek form one plane.
+  rect(42, 20, 20, 3, skin); rect(39, 22, 25, 15, skin);
+  rect(38, 33, 26, 6, skin); rect(40, 39, 23, 3, skin); rect(43, 42, 18, 3, skin);
+  rect(34, 31, 6, 6, skin); rect(35, 33, 3, 3, skinDark);
+  rect(40, 24, 5, 9, highlight); rect(39, 34, 4, 4, highlight);
+  rect(62, 26, 2, 13, skinDark); rect(60, 39, 3, 3, skinDark); rect(54, 43, 7, 2, skinDark);
+
+  const cut = traits.hairStyle;
+  if (/afro|curly|twists|dreads|braids|cornrows/i.test(cut)) {
+    CURLS.forEach((row, y) => [...row].forEach((cell, x) => {
+      if (cell !== '.') rect(30 + x * 2, 9 + y * 2, 2, 2, cell === 'l' ? hairLight : hair);
+    }));
+    if (/Long|Piled|boxBraids/.test(cut)) {
+      rect(32, 26, 4, 15, hair); rect(33, 28, 1, 8, hairLight); rect(64, 25, 3, 11, hair);
     }
-  } else {
-    // Ear, forehead, jaw and eyes are placed on the same anchors across every cut.
-    rect(40, 20, 24, 16, skin); rect(37, 27, 27, 11, skin);
-    rect(38, 38, 25, 5, skin); rect(41, 43, 19, 2, skin);
-    rect(33, 32, 6, 6, INK); rect(34, 33, 4, 4, skin);
-    rect(64, 24, 2, 17, INK); rect(37, 39, 2, 3, INK);
-    rect(39, 44, 23, 2, INK);
-    const cut = traits.hairStyle;
-    if (cut !== 'bald') {
-      const close = /buzz|fade|waves/i.test(cut);
-      const top = /flat|highTop|mohawk/i.test(cut) ? 8 : close ? 13 : 10;
-      rect(39, top, 22, 3, INK); rect(35, top + 3, 29, 6, INK);
-      rect(37, top + 2, 26, 7, hair);
-      rect(34, top + 6, 31, close ? 4 : 7, hair);
-      rect(34, 21, 6, 7, hair);
-      rect(60, 20, 5, 4, hair);
-      rect(41, top + 3, 7, 1, hairLight);
-      rect(50, top + 4, 5, 1, hairLight);
-      rect(57, top + 6, 4, 1, hairLight);
-      if (cut.startsWith('mohawk')) {
-        rect(38, 14, 6, 4, skin); rect(57, 14, 7, 4, skin);
-        rect(46, 7, 9, 10, hair); rect(47, 8, 2, 6, hairLight);
-      }
-      if (/fade|waves/i.test(cut)) rect(35, 20, 4, 2, mix(hair, skin, .56));
-      if (/part|slick/i.test(cut)) rect(54, top + 3, 1, 5, skinDark);
-      if (opts.age != null && opts.age >= 36) rect(36, 22, 2, 3, opts.age >= 43 ? '#c6bec4' : '#a79caa');
+  } else if (cut !== 'bald') {
+    const close = /buzz|fade|waves/i.test(cut);
+    const top = /flat|highTop|mohawk/i.test(cut) ? 11 : close ? 16 : 13;
+    rect(41, top, 19, 3, hair); rect(37, top + 2, 26, 4, hair);
+    rect(35, top + 6, 29, close ? 4 : 7, hair); rect(35, 22, 5, 7, hair); rect(61, 21, 4, 4, hair);
+    rect(40, top + 3, 11, 2, hairLight); rect(38, top + 5, 5, 2, hairLight);
+    if (cut.startsWith('mohawk')) {
+      rect(40, 17, 5, 4, skin); rect(57, 17, 7, 4, skin);
+      rect(46, 9, 9, 9, hair); rect(47, 11, 3, 5, hairLight);
     }
+    if (/fade|waves/i.test(cut)) rect(36, 23, 4, 2, mix(hair, skin, .56));
+    if (/part|slick/i.test(cut)) rect(53, top + 2, 1, 5, skinDark);
+    if (opts.age != null && opts.age >= 36) rect(36, 23, 2, 3, opts.age >= 43 ? '#c6bec4' : '#a79caa');
   }
 
-  // Crisp eye and cheek highlights are painted at single-cell resolution.
-  const relaxed = traits.eyeStyle === 'relaxed', wide = traits.eyeStyle === 'wide';
-  const eyeTop = relaxed ? 30 : 28, eyeHeight = relaxed ? 6 : wide ? 10 : 8;
-  if (!referenceCut || relaxed || wide) {
-    rect(44, 26, 6, 1, INK);
-    rect(45, 27, 6, 1, INK);
-    rect(59, 25, 5, 2, INK);
-    rect(44, eyeTop, 8, eyeHeight, INK);
-    rect(59, eyeTop, 5, eyeHeight, INK);
-    rect(44, eyeTop + 2, 4, eyeHeight - 1, CREAM); rect(61, eyeTop + 2, 3, eyeHeight - 1, CREAM);
-  }
-  rect(47, eyeTop + 2, 1, 2, '#fff2d1'); rect(62, eyeTop + 2, 1, 1, '#fff2d1');
-  if (opts.appearance?.eyeColor != null) {
-    const iris = mix(INK, traits.eyeColor, .73);
-    rect(49, eyeTop + 3, 1, 3, iris); rect(60, eyeTop + 3, 1, 3, iris);
-  }
-  if (traits.eyeStyle === 'focused') rect(44, eyeTop - 1, 4, 1, INK);
-  rect(42, 36, 2, 1, highlight);
-  rect(37, 34, 2, 1, highlight);
-  if (referenceCut) rect(35, 35, 2, 1, skinDark);
-  rect(56, 35, 2, 2, skinDark);
-  rect(55, 37, 2, 1, skinDark);
-  rect(51, 40, 7, 1, lip);
-  if (traits.expression === 'smile' || traits.expression === 'grin') {
-    rect(52, 40, 5, 1, CREAM);
-    rect(53, 41, 4, 1, lip);
-  }
+  drawArcadeExpression(rect, {
+    brow: mix(hair, INK, .25), mouth: lip, nose: skinDark, iris: mix(INK, traits.eyeColor, .65),
+    eyes: traits.eyeStyle, expression: traits.expression,
+  });
 
   const beard = traits.beardStyle;
   if (/full|boxed|round|long|lumberjack/i.test(beard)) {
@@ -284,11 +175,6 @@ export function buildPixelPlayer(opts: SpriteOptions): SpriteGrid {
       if (hat === 'beanieCuffed') rect(37, 19, 27, 2, shine);
     }
   }
-  if (traits.goggles) {
-    rect(41, 28, 14, 9, INK); rect(57, 28, 8, 9, INK);
-    rect(54, 30, 4, 2, INK);
-    rect(42, 29, 11, 6, '#70a8b0'); rect(58, 29, 6, 6, '#70a8b0');
-    rect(43, 30, 5, 1, CREAM); rect(59, 30, 3, 1, CREAM);
-  }
+  if (traits.goggles) drawArcadeEyewear(rect, 'goggles');
   return grid;
 }
