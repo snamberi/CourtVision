@@ -1,9 +1,20 @@
 import type { Appearance } from './playerSprite';
-import type { WardrobeRect as Rect } from './wardrobeFit';
+import type { WardrobeRect as Rect, WardrobeShade } from './wardrobeFit';
 
 export const PLAYER_INK = '#100b12';
 const RIM = '#343047', RIM_LIGHT = '#6d657b', IVORY = '#f4dcc0';
 const LENSES = [[43, 11], [57, 8]] as const;
+
+/** A stepped scalp wraps into the near temple and leaves room for the brow and ear. */
+export function drawArcadeBaldScalp(r: Rect, skin: WardrobeShade) {
+  r(45, 12, 12, 2, skin.c); r(41, 14, 19, 2, skin.c);
+  r(39, 16, 23, 2, skin.c); r(37, 18, 27, 3, skin.c);
+  r(36, 21, 29, 5, skin.c); r(36, 26, 8, 5, skin.c);
+  r(42, 16, 10, 2, skin.l); r(40, 18, 11, 2, skin.l);
+  r(38, 20, 10, 3, skin.l); r(38, 23, 7, 5, skin.l); r(39, 28, 4, 4, skin.l);
+  r(57, 14, 3, 2, skin.d); r(60, 16, 2, 2, skin.d);
+  r(62, 18, 2, 3, skin.d); r(63, 21, 2, 5, skin.d);
+}
 
 /** The near eye has a wider silhouette. Both pupils lead the same three-quarter gaze. */
 export function drawArcadeExpression(r: Rect, { brow, mouth, nose, iris, eyes, expression }: {

@@ -2,7 +2,7 @@ import { buildLegacyPlayerGrid as buildPlayerGrid, buildPlayerGrid as nativePlay
 import { teamColors } from '../simulation/teamColors';
 import { PLAYER_PIXELS } from './pixelPlayer';
 import { SKINS, HAIR_COLORS, SHOES, RAINBOW, outfitDef, colorHex, type AvatarLook, type Outfit } from '../profile/avatar';
-import { arcadeGarmentCut, drawArcadeAnkles, drawArcadeShoes, fitWardrobeRect, type ArcadeStance, type GarmentCut, type ShoeStyle, type WardrobeRect as Rect, type WardrobeShade as Shade } from './wardrobeFit';
+import { arcadeGarmentCut, drawArcadeLowerLegs, drawArcadeShoes, fitWardrobeRect, type ArcadeStance, type GarmentCut, type ShoeStyle, type WardrobeRect as Rect, type WardrobeShade as Shade } from './wardrobeFit';
 import { drawArcadeEyewear, PLAYER_INK } from './arcadeFace';
 
 /*
@@ -756,7 +756,7 @@ export function buildAvatarGrid({ look, team }: AvatarOptions): { grid: SpriteGr
   const r = brush((x, y, color) => { grid[y][x] = color; });
   const skin = shade(skinBase), hair: Shade = { c: hairBase, l: mix(hairBase, '#a8a0b4', .3), d: mix(hairBase, OUTLINE, .4) };
 
-  drawArcadeAnkles(brush((x, y, color) => { grid[y][x] ??= color; }), skin, stance);
+  drawArcadeLowerLegs(brush((x, y, color) => { grid[y][x] ??= color; }), skin, stance);
   if (!jersey) {
     const coverage = new Uint8Array(AVATAR_W * AVATAR_H);
     const cut = arcadeGarmentCut(brush((x, y, color) => { coverage[y * AVATAR_W + x] = 1; grid[y][x] = color; }), stance);

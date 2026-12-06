@@ -35,6 +35,17 @@ describe('pixel player identity and rendering', () => {
     expect(buildPlayerSprite(player)).toEqual(buildPlayerSprite({ ...player }));
   });
 
+  it('gives the bald cut a rounded scalp in the selected skin tone', () => {
+    for (const skinHex of ['#f2c9a0', '#a86b3c', '#3d2616']) {
+      const grid = buildPlayerGrid({ ...player, appearance: { skinHex, hairStyle: 'bald', hatStyle: 'none', beardStyle: 'none' } });
+      const crown = grid[12].flatMap((cell, x) => cell === skinHex ? [x] : []);
+      const temple = grid[21].flatMap((cell, x) => cell === skinHex ? [x] : []);
+      expect(crown.length).toBeGreaterThan(0);
+      expect(temple.at(-1)! - temple[0]).toBeGreaterThan(crown.at(-1)! - crown[0]);
+      expect(grid[16][32]).toBeNull();
+    }
+  });
+
   it('mirrors the hand-drawn face and keeps the uniform lettering readable', () => {
     const right = buildPlayerGrid({ ...player, jerseyLabel: '07', view: 'right' });
     const left = buildPlayerGrid({ ...player, jerseyLabel: '07', view: 'left' });

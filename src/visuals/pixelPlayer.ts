@@ -1,6 +1,6 @@
 import { mix, playerTraits, type SpriteGrid, type SpriteOptions } from './playerSprite';
-import { drawArcadeExpression, drawArcadeEyewear, PLAYER_INK as INK } from './arcadeFace';
-import { drawArcadeAnkles, drawArcadeArms, drawArcadeShoes } from './wardrobeFit';
+import { drawArcadeBaldScalp, drawArcadeExpression, drawArcadeEyewear, PLAYER_INK as INK } from './arcadeFace';
+import { drawArcadeArms, drawArcadeLowerLegs, drawArcadeShoes, drawArcadeShorts } from './wardrobeFit';
 
 /** Each native cell holds one palette color or transparency. */
 export const PLAYER_PIXELS = 96;
@@ -72,7 +72,7 @@ export function buildPixelPlayer(opts: SpriteOptions): SpriteGrid {
   const uniform = opts.uniform !== false, stance = opts.stance ?? 'athletic';
   const skinShade = { c: skin, l: highlight, d: skinDark };
   if (opts.legs !== false) {
-    drawArcadeAnkles(rect, skinShade, stance);
+    drawArcadeLowerLegs(rect, skinShade, stance);
     drawArcadeShoes(rect, { upper: kit, trim, sole: CREAM }, skinShade, stance);
   }
   if (opts.pose !== 'none' && opts.pose !== 'raise') drawArcadeArms(rect, skinShade, stance);
@@ -83,8 +83,7 @@ export function buildPixelPlayer(opts: SpriteOptions): SpriteGrid {
     rect(40, 51, 22, 17, kit); rect(58, 50, 4, 18, kitDark);
     rect(41, 52, 4, 13, kitLight); rect(45, 49, 10, 3, trim);
     rect(39, 48, 2, 8, trim); rect(60, 48, 2, 7, trim);
-    rect(38, 67, 23, 5, kitDark); rect(37, 69, 13, 8, kit); rect(50, 70, 12, 6, kitDark);
-    rect(38, 68, 23, 2, trim); rect(37, 75, 11, 2, trim); rect(50, 74, 12, 2, trim);
+    drawArcadeShorts(rect, { c: kit, l: kitLight, d: kitDark }, trim, stance);
     if (opts.jerseyStyle === 'stripe') rect(43, 53, 15, 2, kitLight);
     if (opts.jerseyStyle === 'split') rect(53, 53, 5, 12, mix(kit, trim, .28));
   }
@@ -118,14 +117,16 @@ export function buildPixelPlayer(opts: SpriteOptions): SpriteGrid {
   rect(62, 26, 2, 13, skinDark); rect(60, 39, 3, 3, skinDark); rect(54, 43, 7, 2, skinDark);
 
   const cut = traits.hairStyle;
-  if (/afro|curly|twists|dreads|braids|cornrows/i.test(cut)) {
+  if (cut === 'bald') {
+    drawArcadeBaldScalp(rect, skinShade);
+  } else if (/afro|curly|twists|dreads|braids|cornrows/i.test(cut)) {
     CURLS.forEach((row, y) => [...row].forEach((cell, x) => {
       if (cell !== '.') rect(30 + x * 2, 9 + y * 2, 2, 2, cell === 'l' ? hairLight : hair);
     }));
     if (/Long|Piled|boxBraids/.test(cut)) {
       rect(32, 26, 4, 15, hair); rect(33, 28, 1, 8, hairLight); rect(64, 25, 3, 11, hair);
     }
-  } else if (cut !== 'bald') {
+  } else {
     const close = /buzz|fade|waves/i.test(cut);
     const top = /flat|highTop|mohawk/i.test(cut) ? 11 : close ? 16 : 13;
     rect(41, top, 19, 3, hair); rect(37, top + 2, 26, 4, hair);
