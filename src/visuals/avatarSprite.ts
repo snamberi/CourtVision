@@ -1,7 +1,8 @@
 import { buildLegacyPlayerGrid as buildPlayerGrid, buildPlayerGrid as nativePlayerGrid, outlineGrid, detailedSpritePaths, gridToPaths, drawHat, mix, HAIR_STYLES, BEARD_STYLES, HAT_STYLES, type SpriteGrid, type SpritePath, type HairStyle, type BeardStyle, type HatStyle } from './playerSprite';
 import { teamColors } from '../simulation/teamColors';
-import { PLAYER_PIXELS, PLAYER_CENTER_X, PLAYER_NECK_Y, RIG_X_SCALE, RIG_Y_SCALE, RIG_HEAD_SCALE } from './pixelPlayer';
+import { PLAYER_PIXELS } from './pixelPlayer';
 import { SKINS, HAIR_COLORS, SHOES, RAINBOW, outfitDef, colorHex, type AvatarLook, type Outfit } from '../profile/avatar';
+import { arcadeGarmentCut, drawArcadeShoes, fitWardrobeRect, type GarmentCut, type ShoeStyle, type WardrobeRect as Rect, type WardrobeShade as Shade } from './wardrobeFit';
 
 /*
  * Draws the profile character (src/profile/avatar.ts) from the saved cosmetic masks and the native 96 × 96 player body:
@@ -14,20 +15,12 @@ export const AVATAR_W = PLAYER_PIXELS + AVATAR_PAD * 2;
 export const AVATAR_H = PLAYER_PIXELS + AVATAR_PAD * 2;
 /** The head and shoulders, in the padded grid. */
 export const AVATAR_PORTRAIT_VIEWBOX = `${22 + AVATAR_PAD} ${AVATAR_PAD} 52 52`;
-/** A fixed body seed: steady eyes, a smile, no earring. */
-/** Preserve every legacy cosmetic mask while placing it on the new body. The
- * head uses the new face beneath accessory pixels; coordinates are nearest-cell,
- * so no blended or fractional pixels are ever created. */
-function dressNative(native: SpriteGrid, legacy: SpriteGrid, base: SpriteGrid, fullBody: boolean): SpriteGrid {
-  return native.map((row,y)=>row.map((c,x)=>{
-    const head=y<PLAYER_NECK_Y;
-    const sx=Math.round(20+(x-PLAYER_CENTER_X)/(head?1.85:RIG_X_SCALE));
-    const sy=Math.round(head?y/RIG_HEAD_SCALE:24+(y-PLAYER_NECK_Y)/RIG_Y_SCALE);
-    if(sx<0||sx>=40||sy<0||sy>=52)return c;
-    const clothed=legacy[sy]?.[sx]??null,old=base[sy]?.[sx]??null;
-    return (!head&&fullBody)||clothed!==old ? clothed : c;
-  }));
+export function avatarPortraitViewBox(look: AvatarLook): string {
+  return look.hat !== 'none' && !(HAT_STYLES as readonly string[]).includes(look.hat)
+    ? '21 0 64 64'
+    : AVATAR_PORTRAIT_VIEWBOX;
 }
+/** A fixed body seed: steady eyes, a smile, no earring. */
 const BODY_ID = 'cv-you-4';
 const OUTLINE = '#080d19';
 const WHITE = '#fff3df';
@@ -41,8 +34,6 @@ const I_DEEP = '#4d86b3', I_ICE = '#9fd8ff', I_FROST = '#dff4ff', I_SNOW = '#fff
 const F_DEEP = '#7a1010', F_LAVA = '#ff4d2e', F_EMBER = '#ffb347', F_HOT = '#ffe066';
 const ICE_SET = { deep: I_DEEP, mid: I_ICE, light: I_FROST, top: I_SNOW }, FIRE_SET = { deep: F_DEEP, mid: F_LAVA, light: F_EMBER, top: F_HOT };
 
-type Rect = (x: number, y: number, w: number, h: number, c: string) => void;
-interface Shade { c: string; l: string; d: string }
 const shade = (c: string): Shade => ({ c, l: mix(c, WHITE, 0.25), d: mix(c, OUTLINE, 0.4) });
 
 export interface AvatarOptions { look: AvatarLook; /** Your favourite team's colours for "Your team" pieces. */ team?: { primary: string; secondary: string } | null }
@@ -65,59 +56,65 @@ function pants(r: Rect, s: Shade) {
 /** A coat's skirt to the knees, open in the middle. */
 function coatSkirt(r: Rect, s: Shade, inner: string) { r(11, 38, 18, 7, s.c); r(18, 38, 4, 7, inner); r(11, 44, 18, 1, s.d); r(26, 38, 3, 7, s.d); }
 
-function drawOutfit(r: Rect, o: Outfit, team: { primary: string; secondary: string }, skin: Shade) {
+const legacyGarmentCut = (r: Rect): GarmentCut => ({
+  top: s => torso(r, s), long: s => longSleeves(r, s), short: s => shortSleeves(r, s),
+  trousers: s => pants(r, s), coat: (s, lining) => coatSkirt(r, s, lining),
+});
+
+function drawOutfit(r: Rect, o: Outfit, team: { primary: string; secondary: string }, skin: Shade, cut: GarmentCut = legacyGarmentCut(r)) {
+  const { top, long, short, trousers, coat } = cut;
   const main = shade(team.primary), trim = shade(team.secondary);
   const white = shade('#f4f6fa'), black = shade('#161a24'), gold = '#ffd166';
   switch (o.kind) {
     case 'jersey': return; // the body's own uniform, in these colours
-    case 'tee': torso(r, main); shortSleeves(r, main); pants(r, trim); return;
+    case 'tee': top(main); short(main); trousers(trim); return;
     case 'hoodie':
-      torso(r, main); longSleeves(r, main); pants(r, trim);
+      top(main); long(main); trousers(trim);
       r(12, 23, 4, 3, main.d); r(24, 23, 4, 3, main.d); r(15, 32, 10, 4, main.d); r(16, 33, 8, 2, main.c);
       r(18, 28, 1, 3, WHITE); r(21, 28, 1, 3, WHITE); return;
     case 'track':
-      torso(r, main); longSleeves(r, main); pants(r, main);
+      top(main); long(main); trousers(main);
       r(12, 26, 1, 12, trim.c); r(27, 26, 1, 12, trim.c); r(9, 27, 1, 5, trim.c); r(30, 27, 1, 5, trim.c);
       r(20, 28, 1, 10, trim.l); r(12, 41, 1, 5, trim.c); r(27, 41, 1, 5, trim.c); return;
     case 'suit': case 'tux': {
-      torso(r, main); longSleeves(r, main); pants(r, main);
+      top(main); long(main); trousers(main);
       r(18, 27, 4, 9, WHITE); r(17, 27, 1, 8, main.d); r(22, 27, 1, 8, main.d);
       if (o.kind === 'suit') r(19, 28, 2, 7, trim.c); else { r(17, 27, 6, 2, black.c); r(19, 27, 2, 2, black.l); }
       r(20, 36, 1, 1, main.l); return;
     }
     case 'varsity':
-      torso(r, main); longSleeves(r, trim); pants(r, shade('#3b5b8f'));
+      top(main); long(trim); trousers(shade('#3b5b8f'));
       r(21, 29, 4, 5, trim.c); r(22, 30, 2, 3, main.c); r(12, 36, 16, 1, trim.c); r(20, 28, 1, 8, trim.d); return;
     case 'overalls':
-      torso(r, trim); shortSleeves(r, trim); pants(r, main);
+      top(trim); short(trim); trousers(main);
       r(15, 29, 10, 9, main.c); r(15, 25, 2, 4, main.c); r(23, 25, 2, 4, main.c); r(16, 30, 1, 1, gold); r(23, 30, 1, 1, gold); r(18, 31, 4, 3, main.d); return;
     case 'labcoat':
-      torso(r, main); longSleeves(r, main); pants(r, shade('#3a3f4a'));
-      r(17, 27, 6, 11, trim.c); r(19, 28, 2, 8, shade('#c8102e').c); coatSkirt(r, main, '#3a3f4a'); r(13, 33, 3, 3, main.d); return;
+      top(main); long(main); trousers(shade('#3a3f4a'));
+      r(17, 27, 6, 11, trim.c); r(19, 28, 2, 8, shade('#c8102e').c); coat(main, '#3a3f4a'); r(13, 33, 3, 3, main.d); return;
     case 'chef':
-      torso(r, main); longSleeves(r, main); pants(r, trim);
+      top(main); long(main); trousers(trim);
       for (const y of [29, 32, 35]) { r(17, y, 1, 1, trim.c); r(22, y, 1, 1, trim.c); } return;
     case 'referee':
-      torso(r, main); shortSleeves(r, main); pants(r, trim);
+      top(main); short(main); trousers(trim);
       for (let x = 12; x < 28; x += 3) r(x, 26, 1, 12, trim.c);
       r(9, 26, 1, 3, trim.c); r(30, 26, 1, 3, trim.c); return;
     case 'hawaiian':
-      torso(r, main); shortSleeves(r, main); pants(r, trim);
+      top(main); short(main); trousers(trim);
       for (const [x, y, c] of [[13, 28, '#ff6fb8'], [22, 27, '#ffd166'], [17, 32, '#ffd166'], [24, 34, '#ff6fb8'], [14, 35, '#f4f6fa'], [20, 30, '#f4f6fa'], [10, 27, '#ff6fb8']] as const) r(x, y, 2, 2, c);
       r(20, 27, 1, 11, main.d); return;
     case 'santa':
-      torso(r, main); longSleeves(r, main); pants(r, main);
+      top(main); long(main); trousers(main);
       r(19, 27, 2, 11, trim.c); r(12, 36, 16, 2, trim.c); r(12, 34, 16, 2, black.c); r(19, 34, 2, 2, gold); r(7, 31, 3, 1, trim.c); r(30, 31, 3, 1, trim.c); return;
     case 'astronaut':
-      torso(r, main); longSleeves(r, main); pants(r, main);
+      top(main); long(main); trousers(main);
       r(16, 29, 8, 5, trim.c); r(17, 30, 2, 1, '#e85d5d'); r(20, 30, 2, 1, '#6fdc93'); r(17, 32, 5, 1, '#4da3ff'); r(12, 38, 16, 1, trim.d); r(12, 43, 6, 1, trim.c); r(22, 43, 6, 1, trim.c); return;
     case 'armor':
-      torso(r, main); longSleeves(r, shade(o.trim)); pants(r, shade(o.trim));
+      top(main); long(shade(o.trim)); trousers(shade(o.trim));
       r(9, 24, 5, 3, main.l); r(26, 24, 5, 3, main.c); r(12, 30, 16, 1, main.d); r(12, 34, 16, 1, main.d); r(19, 27, 2, 10, main.l); r(12, 42, 6, 2, main.c); r(22, 42, 6, 2, main.c); return;
     // ------------------------------------------------ anime-inspired
     case 'warriorArmor':
       // A blue bodysuit under a white chest plate, with gold shoulder straps and white gloves.
-      torso(r, shade('#1f3a8a')); longSleeves(r, shade('#1f3a8a')); pants(r, shade('#1f3a8a'));
+      top(shade('#1f3a8a')); long(shade('#1f3a8a')); trousers(shade('#1f3a8a'));
       r(12, 27, 16, 9, '#f4f6fa'); r(12, 27, 2, 9, '#ffffff'); r(25, 27, 3, 9, '#c9d1dc'); r(14, 31, 12, 1, '#c9d1dc');
       r(10, 24, 5, 4, '#e8b84a'); r(25, 24, 5, 4, '#c9971f'); r(14, 25, 3, 2, '#e8b84a'); r(23, 25, 3, 2, '#c9971f');
       r(12, 36, 7, 4, '#e8b84a'); r(21, 36, 7, 4, '#c9971f'); r(18, 36, 4, 2, '#1f3a8a');
@@ -125,27 +122,27 @@ function drawOutfit(r: Rect, o: Outfit, team: { primary: string; secondary: stri
     // ------------------------------------------------ anime and TV-inspired, part two
     case 'trainer':
       // A blue vest over a black tee, green gloves and jeans.
-      torso(r, black); shortSleeves(r, black); pants(r, shade('#2f4f8f'));
+      top(black); short(black); trousers(shade('#2f4f8f'));
       r(12, 25, 4, 13, main.c); r(24, 25, 4, 13, main.d); r(12, 25, 2, 13, main.l); r(14, 30, 2, 1, WHITE); r(24, 30, 2, 1, WHITE);
       r(7, 30, 4, 3, '#3fae5f'); r(29, 30, 4, 3, '#2f8a4a'); return;
     case 'arcade80s':
-      torso(r, main); shortSleeves(r, main); pants(r, shade('#3b5b8f'));
+      top(main); short(main); trousers(shade('#3b5b8f'));
       r(16, 25, 8, 1, trim.c); r(9, 28, 4, 1, trim.c); r(27, 28, 4, 1, trim.c);
       r(17, 29, 6, 4, '#1a1f2a'); r(18, 30, 1, 2, '#ff6fb8'); r(20, 30, 1, 2, '#4fd6d6'); r(22, 30, 1, 2, '#ffd166'); return;
     case 'contestant':
-      torso(r, main); longSleeves(r, main); pants(r, main);
+      top(main); long(main); trousers(main);
       r(12, 26, 1, 12, trim.c); r(27, 26, 1, 12, trim.c); r(9, 27, 1, 5, trim.c); r(30, 27, 1, 5, trim.c); r(20, 27, 1, 11, main.d);
       r(21, 28, 6, 4, WHITE); for (const x of [22, 24, 26]) r(x, 29, 1, 2, OUTLINE); r(12, 41, 1, 5, trim.c); r(27, 41, 1, 5, trim.c); return;
     case 'guard':
-      torso(r, main); longSleeves(r, main); pants(r, main);
+      top(main); long(main); trousers(main);
       r(20, 25, 1, 11, main.d); r(12, 36, 16, 2, trim.c); r(19, 36, 2, 2, '#8a93a3'); r(7, 30, 4, 3, trim.c); r(29, 30, 4, 3, trim.c);
       r(12, 43, 6, 3, trim.c); r(22, 43, 6, 3, trim.c); r(15, 27, 1, 2, main.l); return;
     case 'demonHunter':
-      torso(r, main); longSleeves(r, main); pants(r, main);
+      top(main); long(main); trousers(main);
       r(16, 25, 8, 2, main.l); for (const y of [29, 32]) r(20, y, 1, 1, '#ffd166'); r(12, 36, 16, 1, trim.c); r(19, 36, 2, 1, '#ffd166');
       r(12, 42, 6, 4, trim.c); r(22, 42, 6, 4, trim.c); for (const y of [43, 45]) { r(12, y, 6, 1, '#c9d1dc'); r(22, y, 6, 1, '#c9d1dc'); } return;
     case 'webHero': {
-      torso(r, main); longSleeves(r, main); pants(r, trim);
+      top(main); long(main); trousers(trim);
       r(12, 31, 3, 7, trim.c); r(25, 31, 3, 7, trim.c); r(9, 29, 4, 3, trim.c); r(27, 29, 4, 3, trim.c);
       for (let x = 13; x < 28; x += 3) r(x, 26, 1, 5, main.d);
       for (let y = 27; y < 31; y += 2) r(12, y, 16, 1, main.d);
@@ -153,83 +150,83 @@ function drawOutfit(r: Rect, o: Outfit, team: { primary: string; secondary: stri
       r(12, 43, 6, 3, main.c); r(22, 43, 6, 3, main.c); return;
     }
     case 'soulReaper':
-      torso(r, main); longSleeves(r, main); coatSkirt(r, main, main.d); r(12, 41, 6, 5, main.c); r(22, 41, 6, 5, main.c);
+      top(main); long(main); coat(main, main.d); r(12, 41, 6, 5, main.c); r(22, 41, 6, 5, main.c);
       r(18, 27, 4, 3, WHITE); for (let i = 0; i < 5; i++) { r(16 + i, 27 + i, 1, 1, WHITE); r(23 - i, 27 + i, 1, 1, WHITE); }
       r(12, 35, 16, 2, trim.c); r(12, 36, 16, 1, '#c9d1dc'); r(7, 31, 3, 1, main.l); r(30, 31, 3, 1, main.l); return;
     case 'capedHero':
-      torso(r, main); longSleeves(r, main); pants(r, main);
+      top(main); long(main); trousers(main);
       r(20, 27, 1, 9, main.d); r(12, 36, 16, 2, black.c); r(19, 36, 2, 2, '#ffd166');
       r(7, 30, 4, 3, trim.c); r(29, 30, 4, 3, trim.c); r(12, 42, 6, 4, trim.c); r(22, 42, 6, 4, trim.c); r(12, 42, 6, 1, trim.l); r(22, 42, 6, 1, trim.l); return;
     case 'sorcerer':
-      torso(r, main); longSleeves(r, main); pants(r, main);
+      top(main); long(main); trousers(main);
       r(14, 23, 12, 4, main.d); r(15, 23, 10, 1, main.l); r(19, 25, 2, 2, trim.c); r(19, 25, 1, 1, trim.l);
       r(11, 41, 7, 5, main.c); r(22, 41, 7, 5, main.c); r(12, 38, 16, 1, main.d); return;
     case 'airNomad':
-      torso(r, main); longSleeves(r, main); pants(r, trim);
+      top(main); long(main); trousers(trim);
       for (let i = 0; i < 13; i++) r(11 + i, 25 + i, 3, 1, trim.c);
       r(11, 24, 6, 2, trim.c); r(12, 36, 16, 1, trim.d); r(7, 31, 3, 1, main.l); r(30, 31, 3, 1, main.l); return;
     case 'gi':
-      torso(r, main); shortSleeves(r, main); pants(r, main);
+      top(main); short(main); trousers(main);
       r(17, 27, 6, 4, trim.c); r(18, 27, 4, 2, skin.c); r(12, 35, 16, 2, trim.c); r(7, 31, 3, 2, trim.c); r(30, 32, 3, 2, trim.c);
       r(22, 29, 3, 3, WHITE); r(23, 30, 1, 1, OUTLINE); return;
     case 'ninja':
-      torso(r, main); longSleeves(r, main); pants(r, main);
+      top(main); long(main); trousers(main);
       r(11, 25, 18, 3, trim.c); r(9, 26, 4, 2, trim.c); r(27, 26, 4, 2, trim.c); r(20, 28, 1, 9, WHITE); r(12, 44, 6, 2, trim.c); r(22, 44, 6, 2, trim.c); return;
     case 'pirate':
-      torso(r, main); pants(r, shade('#2f5fb3'));
+      top(main); trousers(shade('#2f5fb3'));
       r(17, 27, 6, 10, skin.c); r(17, 27, 1, 10, skin.d); r(12, 36, 16, 2, trim.c); r(12, 38, 16, 1, trim.d); r(20, 27, 1, 1, main.d); return;
     case 'scout':
-      torso(r, white); longSleeves(r, main); pants(r, white);
+      top(white); long(main); trousers(white);
       r(12, 25, 4, 9, trim.c); r(24, 25, 4, 9, trim.c); r(12, 34, 16, 1, trim.d); r(16, 30, 8, 1, trim.d); r(12, 40, 16, 1, trim.d); r(13, 43, 5, 1, trim.d); r(22, 43, 5, 1, trim.d); return;
     case 'haori': {
-      torso(r, main); longSleeves(r, main); pants(r, black);
+      top(main); long(main); trousers(black);
       const checker = (x0: number, y0: number, w: number, h: number) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (((x >> 1) + (y >> 1)) % 2) r(x, y, 1, 1, trim.c); };
       checker(12, 26, 16, 12); checker(7, 26, 6, 6); checker(27, 26, 6, 6);
-      r(18, 27, 4, 11, black.c); coatSkirt(r, main, black.c); checker(11, 38, 7, 6); checker(22, 38, 7, 6); return;
+      r(18, 27, 4, 11, black.c); coat(main, black.c); checker(11, 38, 7, 6); checker(22, 38, 7, 6); return;
     }
     case 'gakuran':
-      torso(r, main); longSleeves(r, main); pants(r, main);
+      top(main); long(main); trousers(main);
       r(16, 25, 8, 2, main.d); for (const y of [29, 32, 35]) r(20, y, 1, 1, trim.c); r(12, 38, 16, 1, trim.d); return;
     case 'hero':
-      torso(r, main); longSleeves(r, main); pants(r, main);
+      top(main); long(main); trousers(main);
       r(18, 29, 5, 4, gold); r(19, 30, 3, 2, trim.c); r(12, 37, 16, 2, trim.c); r(19, 37, 2, 2, gold); r(7, 30, 3, 2, trim.c); r(30, 30, 3, 2, trim.c); return;
     case 'plugsuit':
-      torso(r, main); longSleeves(r, main); pants(r, main);
+      top(main); long(main); trousers(main);
       r(11, 25, 18, 2, trim.c); r(12, 31, 16, 1, trim.c); r(19, 27, 2, 4, trim.l); r(12, 42, 6, 1, trim.c); r(22, 42, 6, 1, trim.c); r(9, 29, 4, 1, trim.c); r(27, 29, 4, 1, trim.c); return;
     case 'cloudrobe':
-      torso(r, main); longSleeves(r, main); pants(r, main); coatSkirt(r, main, main.d);
+      top(main); long(main); trousers(main); coat(main, main.d);
       r(16, 25, 8, 2, trim.c);
       for (const [x, y] of [[13, 29], [22, 33], [13, 40], [23, 41], [8, 27]] as const) { r(x, y, 4, 2, trim.c); r(x + 1, y - 1, 2, 1, trim.c); r(x, y + 1, 4, 1, WHITE); } return;
     case 'kimono':
-      torso(r, main); longSleeves(r, main); coatSkirt(r, main, main.d);
+      top(main); long(main); coat(main, main.d);
       for (let i = 0; i < 6; i++) { r(17 + i, 27 + i, 1, 1, main.d); }
       r(12, 34, 16, 3, trim.c); r(18, 34, 4, 3, trim.d); r(12, 41, 6, 5, main.c); r(22, 41, 6, 5, main.c); return;
     case 'sailor':
-      torso(r, main); shortSleeves(r, main); pants(r, trim);
+      top(main); short(main); trousers(trim);
       r(11, 25, 18, 3, trim.c); r(16, 28, 8, 1, trim.c); r(18, 28, 4, 2, '#e8322e'); r(19, 30, 2, 2, '#e8322e'); r(12, 36, 16, 1, trim.c); return;
     case 'captain':
-      torso(r, black); longSleeves(r, main); pants(r, black);
+      top(black); long(main); trousers(black);
       r(12, 25, 5, 13, main.c); r(23, 25, 5, 13, main.c); r(10, 25, 4, 1, gold); r(26, 25, 4, 1, gold); r(10, 24, 4, 1, gold); r(26, 24, 4, 1, gold);
       r(11, 38, 7, 7, main.c); r(22, 38, 7, 7, main.c); r(11, 44, 7, 1, main.d); r(22, 44, 7, 1, main.d); r(18, 27, 4, 1, gold); return;
     case 'flamecloak':
-      torso(r, shade('#1f2f55')); longSleeves(r, main); pants(r, shade('#1f2f55'));
+      top(shade('#1f2f55')); long(main); trousers(shade('#1f2f55'));
       r(12, 25, 5, 13, main.c); r(23, 25, 5, 13, main.c); r(11, 38, 7, 7, main.c); r(22, 38, 7, 7, main.c);
       for (let x = 11; x < 29; x++) { if (x >= 18 && x < 22) continue; const h = 1 + ((x * 7) % 3); r(x, 45 - h, 1, h, x % 2 ? trim.c : '#ff9d3d'); }
       r(7, 30, 3, 2, trim.c); r(30, 30, 3, 2, trim.c); return;
     case 'sovereign':
       // A sapphire robe in gold: gold pauldrons and collar, a gold sash and belt, a blue jewel, gold-trimmed hems.
-      torso(r, main); longSleeves(r, main); pants(r, main); coatSkirt(r, main, main.d);
+      top(main); long(main); trousers(main); coat(main, main.d);
       r(9, 24, 6, 3, trim.c); r(25, 24, 6, 3, trim.c); r(9, 24, 6, 1, trim.l); r(25, 26, 6, 1, trim.d);
       r(15, 24, 10, 2, trim.c); r(16, 25, 8, 1, trim.d);
       for (let i = 0; i < 11; i++) r(14 + i, 27 + i, 2, 1, trim.c);
       r(11, 37, 18, 2, trim.c); r(11, 38, 18, 1, trim.d); r(19, 36, 3, 3, '#6fd3ff'); r(19, 36, 1, 1, '#9fe7ff');
       r(11, 44, 18, 1, trim.c); r(7, 31, 3, 1, trim.c); r(30, 31, 3, 1, trim.c); r(18, 39, 4, 6, '#0e1a5a'); return;
     case 'royal':
-      torso(r, main); longSleeves(r, main); pants(r, main); coatSkirt(r, main, main.d);
+      top(main); long(main); trousers(main); coat(main, main.d);
       r(11, 24, 18, 3, WHITE); for (const x of [13, 17, 22, 26]) r(x, 25, 1, 1, OUTLINE);
       r(19, 27, 2, 18, trim.c); r(11, 44, 18, 1, trim.c); r(7, 31, 3, 1, WHITE); r(30, 31, 3, 1, WHITE); return;
     case 'wizard':
-      torso(r, main); longSleeves(r, main); coatSkirt(r, main, main.d); r(12, 41, 6, 5, main.c); r(22, 41, 6, 5, main.c);
+      top(main); long(main); coat(main, main.d); r(12, 41, 6, 5, main.c); r(22, 41, 6, 5, main.c);
       for (const [x, y] of [[13, 28], [24, 30], [16, 34], [22, 40], [13, 42], [26, 36], [9, 28], [30, 29]] as const) r(x, y, 1, 1, gold);
       r(12, 35, 16, 1, trim.c); return;
   }
@@ -393,8 +390,6 @@ function drawCustomHat(r: Rect, id: string, hairHex: string) {
       r(8, 4, 3, 5, '#f4f0e6'); r(7, 1, 2, 4, '#f4f0e6'); r(29, 4, 3, 5, '#f4f0e6'); r(31, 1, 2, 4, '#f4f0e6'); return;
     case 'partyHat': for (let y = 0; y < 9; y++) r(20 - Math.floor(y * 0.7), y, 1 + Math.floor(y * 1.4), 1, y % 3 === 0 ? '#ffd166' : y % 3 === 1 ? '#ff6fb8' : '#4da3ff'); r(19, 0, 2, 1, '#f4f6fa'); return;
     case 'chefHat': r(12, 0, 16, 7, '#f4f6fa'); r(11, 1, 3, 5, '#f4f6fa'); r(26, 1, 3, 5, '#f4f6fa'); r(12, 7, 16, 3, '#e3e7ee'); r(14, 1, 3, 1, '#ffffff'); return;
-    case 'propeller': drawHat(r, 'cap', '#4da3ff', '#000'); r(19, 2, 2, 2, '#ffd166'); r(13, 1, 7, 1, '#e8322e'); r(20, 1, 7, 1, '#6fdc93'); return;
-    case 'santaHat': r(12, 4, 16, 6, '#c8102e'); r(22, 2, 6, 3, '#c8102e'); r(27, 3, 3, 5, '#c8102e'); r(29, 7, 3, 3, '#f4f6fa'); r(11, 8, 18, 3, '#f4f6fa'); return;
     case 'elfHat':
       // A green elf cap flopping to one side, red trim and a gold bell.
       r(12, 4, 16, 6, '#1f8a3a'); r(14, 4, 4, 1, '#3fbf5f'); r(22, 2, 7, 3, '#1f8a3a'); r(28, 3, 3, 4, '#1f8a3a'); r(30, 6, 3, 3, '#ffd166'); r(31, 7, 1, 1, '#c9971f'); r(11, 8, 18, 3, '#e8323c'); r(12, 8, 16, 1, '#ff6b6b'); return;
@@ -477,8 +472,7 @@ function drawNeck(r: Rect, id: string) {
 }
 
 /** Pieces worn behind the body (drawn only where the body isn't). */
-function drawBack(grid: SpriteGrid, id: string) {
-  const back: Rect = (x, y, w, h, c) => { for (let yy = Math.max(0, y); yy < Math.min(grid.length, y + h); yy++) for (let xx = Math.max(0, x); xx < Math.min(grid[0].length, x + w); xx++) if (!grid[yy][xx]) grid[yy][xx] = c; };
+function drawBack(back: Rect, id: string) {
   switch (id) {
     case 'capeRed': case 'capeBlack': case 'capeGold': { const c = shade(id === 'capeRed' ? '#c8102e' : id === 'capeGold' ? '#e8b84a' : '#1a1f2a'); for (let y = 25; y < 49; y++) { const s = Math.floor((y - 25) / 5); back(10 - s, y, 20 + s * 2, 1, (y + s) % 7 === 0 ? c.d : c.c); } return; }
     case 'blackWings':
@@ -655,35 +649,155 @@ export function outfitKit(look: AvatarLook, team?: AvatarOptions['team']): { pri
   return { ...colors, number: look.kitNumber ?? o.number ?? null };
 }
 
+const TORSO_X = [[7, 29], [11, 38], [14, 41], [20, 50], [26, 58], [29, 63], [33, 70]] as const;
+const TORSO_Y = [[23, 45], [26, 49], [30, 55], [32, 59], [34, 62], [38, 69], [41, 75], [44, 80], [46, 84]] as const;
+const HEAD_X = [[0, 10], [10, 30], [15, 39], [20, 50], [27, 63], [33, 74], [40, 88]] as const;
+const HAT_Y = [[0, -2], [4, 7], [8, 16], [11, 23], [15, 31], [21, 44]] as const;
+const HAIR_Y = [[0, 1], [8, 17], [15, 30], [22, 42], [32, 59]] as const;
+const BEARD_Y = [[11, 25], [16, 33], [19, 40], [22, 45], [28, 54], [35, 65]] as const;
+const EYE_X = [[10, 38], [12, 42], [16, 47], [19, 53], [22, 56], [25, 61], [28, 65], [31, 69]] as const;
+const EYE_Y = [[10, 21], [13, 27], [14, 29], [18, 37], [22, 44]] as const;
+const BACK_X = [[0, 4], [9, 28], [20, 49], [30, 70], [40, 94]] as const;
+const BACK_Y = [[14, 26], [25, 48], [38, 68], [51, 94]] as const;
+
+const SHOE_STYLES: Record<string, ShoeStyle> = {
+  boots: { upper: '#6b4423', trim: '#c18d57', sole: '#2b1a10', cut: 'boot' },
+  heroBoots: { upper: '#e8322e', trim: '#ffd166', sole: '#9b1f2b', cut: 'boot' },
+  warriorBoots: { upper: '#f4f6fa', trim: '#e8b84a', sole: '#5b6b82', cut: 'boot' },
+  cosmicBoots: { upper: '#0e1a5a', trim: '#ffd166', sole: '#6fd3ff', cut: 'boot', effect: 'spark' },
+  magmaBoots: { upper: '#42140b', trim: F_EMBER, sole: F_LAVA, cut: 'boot', effect: 'flame' },
+  rocket: { upper: '#adb8c9', trim: '#e2ebfa', sole: '#414f68', cut: 'boot', effect: 'flame' },
+  sandals: { upper: '#8a5a2b', trim: '#b12735', sole: '#8a5a2b', cut: 'sandal' },
+  iceSkates: { upper: I_FROST, trim: I_SNOW, sole: I_DEEP, effect: 'blade' },
+  glitch: { upper: G_DARK, trim: G_WHITE, sole: G_CYAN, effect: 'glitch' },
+  candyCane: { upper: '#e8323c', trim: WHITE, sole: WHITE, effect: 'candy' },
+  batKicks: { upper: '#332147', trim: '#aa7fe1', sole: '#5a2d91', effect: 'bat' },
+};
+
+function arcadeShoeStyle(id: string, outfit: Outfit): ShoeStyle {
+  if (id === 'team') {
+    switch (outfit.kind) {
+      case 'suit': case 'tux': return { upper: '#292530', trim: '#675c6d', sole: '#201a26', cut: 'dress' };
+      case 'santa': case 'wizard': case 'captain': case 'royal': case 'sovereign':
+        return { upper: mix(outfit.main, OUTLINE, .65), trim: outfit.trim, sole: '#201a26', cut: 'boot' };
+      default: return { upper: outfit.main, trim: outfit.trim, sole: WHITE };
+    }
+  }
+  return SHOE_STYLES[id] ?? { upper: colorHex(SHOES, id), trim: id === 'white' ? '#aab9c9' : WHITE, sole: WHITE };
+}
+
+/** Extra stitching and folds on the native grid where the smaller recipe couldn't show them. */
+function finishArcadeOutfit(r: Rect, outfit: Outfit) {
+  const main = shade(outfit.main), trim = shade(outfit.trim);
+  switch (outfit.kind) {
+    case 'hoodie':
+      r(42, 58, 16, 7, main.c);
+      r(44, 60, 12, 1, main.d); r(43, 61, 2, 3, main.d); r(55, 61, 2, 3, main.d);
+      r(45, 64, 10, 1, main.l); r(30, 63, 5, 1, main.l); r(65, 63, 4, 1, main.l);
+      r(47, 56, 1, 1, trim.l); r(52, 56, 1, 1, trim.l);
+      break;
+    case 'suit': case 'tux':
+      r(43, 50, 5, 2, main.l); r(44, 52, 4, 2, main.l); r(46, 54, 3, 2, main.l);
+      r(53, 50, 5, 2, main.d); r(53, 52, 4, 2, main.d); r(52, 54, 3, 2, main.d);
+      r(55, 56, 3, 1, WHITE); r(50, 64, 1, 1, main.l);
+      break;
+    case 'varsity':
+      r(43, 53, 3, 1, trim.l); r(53, 54, 3, 1, main.d);
+      for (const y of [55, 59, 63]) r(49, y, 1, 1, WHITE);
+      r(30, 63, 6, 1, trim.l); r(65, 63, 5, 1, trim.l);
+      break;
+    case 'tee':
+      r(45, 49, 10, 2, main.d); r(47, 51, 6, 1, main.l);
+      r(53, 55, 4, 4, main.d); r(53, 55, 4, 1, main.l);
+      break;
+    case 'royal': case 'sovereign': case 'wizard':
+      r(39, 74, 1, 6, main.l); r(41, 77, 1, 4, main.l); r(56, 75, 1, 5, main.d);
+      r(44, 80, 2, 1, trim.l); r(55, 80, 2, 1, trim.l);
+      break;
+  }
+}
+
+function drawArcadeHeadwear(r: Rect, id: string, kit: string, hair: string) {
+  const cap = shade(kit), red = shade('#c8102e');
+  switch (id) {
+    case 'cap': case 'capBack': case 'propeller': {
+      const s = id === 'propeller' ? shade('#4da3ff') : cap;
+      r(38, 6, 21, 3, s.c); r(33, 9, 31, 6, s.c); r(31, 14, 35, 7, s.c);
+      r(37, 9, 9, 2, s.l); r(53, 9, 1, 11, s.d); r(61, 12, 4, 8, s.d); r(31, 20, 35, 2, s.d);
+      if (id === 'capBack') { r(28, 20, 16, 3, s.d); r(51, 18, 7, 2, hair); r(48, 20, 12, 1, s.l); }
+      else { r(51, 20, 20, 3, s.d); r(56, 20, 12, 1, s.l); r(49, 13, 4, 3, WHITE); }
+      if (id === 'propeller') { r(48, 1, 3, 5, '#ffd166'); r(39, 1, 10, 2, '#e8322e'); r(50, 0, 9, 2, '#6fdc93'); }
+      return;
+    }
+    case 'beanie': case 'beanieCuffed': case 'skullCap': {
+      const top = id === 'skullCap' ? 9 : 4;
+      r(39, top, 19, 3, cap.c); r(34, top + 3, 28, 4, cap.c); r(30, top + 7, 35, 20 - top - 7, cap.c);
+      r(41, top + 2, 5, 1, cap.l); r(38, top + 5, 1, 14 - top, cap.l); r(58, top + 5, 2, 14 - top, cap.d);
+      r(31, 19, 35, 3, cap.d);
+      if (id === 'beanieCuffed') { r(29, 18, 38, 5, cap.l); r(30, 22, 36, 1, cap.d); r(53, 19, 5, 3, WHITE); }
+      return;
+    }
+    case 'bucket':
+      r(38, 7, 23, 3, cap.c); r(35, 10, 29, 9, cap.c); r(31, 17, 36, 4, cap.d);
+      r(28, 20, 43, 3, cap.c); r(26, 22, 47, 2, cap.d); r(33, 20, 17, 1, cap.l);
+      r(39, 10, 6, 2, cap.l);
+      return;
+    case 'santaHat':
+      r(43, 2, 18, 3, red.l); r(39, 5, 26, 3, red.c); r(35, 8, 33, 4, red.c);
+      r(33, 12, 30, 6, red.c); r(62, 9, 7, 7, red.d); r(69, 12, 4, 5, red.d);
+      r(37, 10, 4, 6, red.l); r(32, 17, 33, 5, WHITE); r(34, 21, 29, 1, '#c8b7ad');
+      r(69, 15, 6, 6, WHITE); r(70, 20, 4, 2, '#c8b7ad');
+      return;
+  }
+  if ((HAT_STYLES as readonly string[]).includes(id)) {
+    // The headband and visor stay below the hairline, with side tabs to wrap around it.
+    drawHat(fitWardrobeRect(r, HEAD_X, HAT_Y), id as HatStyle, kit, hair);
+  } else drawCustomHat(fitWardrobeRect(r, HEAD_X, HAT_Y), id, hair);
+}
+
 export function buildAvatarGrid({ look, team }: AvatarOptions): { grid: SpriteGrid; aura: SpriteGrid } {
   const o = outfitDef(look.outfit);
   const skinHex = colorHex(SKINS, look.skin), hairHex = colorHex(HAIR_COLORS, look.hairColor);
   const skinBase = patterned(skinHex) ? SKIN_KEY : skinHex, hairBase = patterned(hairHex) ? HAIR_KEY : hairHex;
   const classicHair = (HAIR_STYLES as readonly string[]).includes(look.hair), classicBeard = (BEARD_STYLES as readonly string[]).includes(look.beard);
   const kit = outfitKit(look, team);
-  const kitMain = kit.primary, kitTrim = kit.secondary;
-  const grid = buildPlayerGrid({
-    playerId: BODY_ID, primary: kitMain, secondary: kitTrim, jerseyNumber: kit.number, jerseyStyle: o.style,
-    appearance: { skinHex: skinBase, hairHex: hairBase, hairStyle: (classicHair ? look.hair : 'bald') as HairStyle, beardStyle: (classicBeard ? look.beard : 'none') as BeardStyle, hatStyle: 'none' },
+  const jersey = o.kind === 'jersey';
+  const customShoes = !jersey || look.shoes !== 'team';
+  const native = nativePlayerGrid({
+    playerId: BODY_ID, primary: kit.primary, secondary: kit.secondary, jerseyNumber: kit.number, jerseyStyle: o.style, uniform: jersey,
+    appearance: { skinHex: skinBase, hairHex: hairBase, hairStyle: (classicHair ? look.hair : 'bald') as HairStyle,
+      beardStyle: (classicBeard ? look.beard : 'none') as BeardStyle, hatStyle: 'none' },
   });
-  const undressed=grid.map(row=>row.slice());
-  const native=nativePlayerGrid({ playerId:BODY_ID, primary:kitMain, secondary:kitTrim, jerseyNumber:kit.number, jerseyStyle:o.style,
-    appearance:{skinHex:skinBase,hairHex:hairBase,hairStyle:(classicHair?look.hair:'bald') as HairStyle,beardStyle:(classicBeard?look.beard:'none') as BeardStyle,hatStyle:'none'} });
-  const r: Rect = (x, y, w, h, c) => {
-    for (let yy = Math.max(0, y); yy < Math.min(grid.length, y + h); yy++) for (let xx = Math.max(0, x); xx < Math.min(grid[0].length, x + w); xx++) grid[yy][xx] = c;
+  const grid: SpriteGrid = Array.from({ length: AVATAR_H }, (_, y) => Array.from({ length: AVATAR_W }, (_, x) => {
+    const row = y - AVATAR_PAD;
+    return customShoes && row >= 80 ? null : native[row]?.[x - AVATAR_PAD] ?? null;
+  }));
+  type Paint = (x: number, y: number, color: string) => void;
+  const brush = (paint: Paint): Rect => (x, y, w, h, color) => {
+    for (let yy = Math.max(0, y + AVATAR_PAD); yy < Math.min(AVATAR_H, y + h + AVATAR_PAD); yy++) {
+      for (let xx = Math.max(0, x + AVATAR_PAD); xx < Math.min(AVATAR_W, x + w + AVATAR_PAD); xx++) paint(xx, yy, color);
+    }
   };
-  const skin = shade(skinBase), hair: Shade = { c: hairBase, l: mix(hairBase, '#a8a0b4', 0.3), d: mix(hairBase, OUTLINE, 0.4) };
+  const r = brush((x, y, color) => { grid[y][x] = color; });
+  const skin = shade(skinBase), hair: Shade = { c: hairBase, l: mix(hairBase, '#a8a0b4', .3), d: mix(hairBase, OUTLINE, .4) };
 
-  drawOutfit(r, o, kit, skin);
-  drawShoes(r, look.shoes, o, skin);
-  if (!classicBeard) drawBeard(r, look.beard, hair);
-  if (!classicHair) drawHair(r, look.hair, hair);
-  if ((HAT_STYLES as readonly string[]).includes(look.hat)) drawHat(r, look.hat as HatStyle, kitMain, skinBase);
-  else drawCustomHat(r, look.hat, hairBase);
-  drawEyes(r, look.eyes);
-  drawNeck(r, look.neck);
-  drawBack(grid, look.neck);
-  grid.splice(0,grid.length,...dressNative(native,grid,undressed,o.kind!=='jersey'));
+  if (customShoes) {
+    r(36, 79, 6, 5, skin.c); r(52, 79, 6, 5, skin.d);
+  }
+  if (!jersey) {
+    const coverage = new Uint8Array(AVATAR_W * AVATAR_H);
+    const cut = arcadeGarmentCut(brush((x, y, color) => { coverage[y * AVATAR_W + x] = 1; grid[y][x] = color; }));
+    const detail = brush((x, y, color) => { if (coverage[y * AVATAR_W + x]) grid[y][x] = color; });
+    drawOutfit(fitWardrobeRect(detail, TORSO_X, TORSO_Y), o, kit, skin, cut);
+    finishArcadeOutfit(detail, o);
+  }
+  if (customShoes) drawArcadeShoes(r, arcadeShoeStyle(look.shoes, o), skin);
+  if (!classicBeard) drawBeard(fitWardrobeRect(r, EYE_X, BEARD_Y), look.beard, hair);
+  if (!classicHair) drawHair(fitWardrobeRect(r, HEAD_X, HAIR_Y), look.hair, hair);
+  drawArcadeHeadwear(r, look.hat, kit.primary, hairBase);
+  drawEyes(fitWardrobeRect(r, EYE_X, EYE_Y), look.eyes);
+  drawNeck(fitWardrobeRect(r, TORSO_X, TORSO_Y), look.neck);
+  drawBack(fitWardrobeRect(brush((x, y, color) => { grid[y][x] ??= color; }), BACK_X, BACK_Y), look.neck);
 
   // Rainbow and glitch skin and hair: every shade of the stand-in colour takes the pattern at that spot, keeping its shading.
   if (patterned(skinHex) || patterned(hairHex)) {
@@ -691,10 +805,18 @@ export function buildAvatarGrid({ look, team }: AvatarOptions): { grid: SpriteGr
     const shades = new Map<string, Recolor>();
     const skinAt: Recolor = (x, y) => patternAt(skinHex, x, y, '#4a5478'), hairAt: Recolor = (x, y) => patternAt(hairHex, x, y, G_DARK);
     const add = (key: string, at: Recolor, toward: string, amt: number) => shades.set(mix(key, toward, amt), (x, y) => mix(at(x, y), toward, amt));
-    if (patterned(skinHex)) { shades.set(SKIN_KEY, skinAt); add(SKIN_KEY, skinAt, '#ffe9cb', 0.25); add(SKIN_KEY, skinAt, '#542c30', 0.35); add(SKIN_KEY, skinAt, '#351c29', 0.55); add(SKIN_KEY, skinAt, WHITE, 0.25); add(SKIN_KEY, skinAt, OUTLINE, 0.4); }
-    if (patterned(hairHex)) { shades.set(HAIR_KEY, hairAt); add(HAIR_KEY, hairAt, '#a8a0b4', 0.3); add(HAIR_KEY, hairAt, OUTLINE, 0.4); add(HAIR_KEY, hairAt, '#15121e', 0.4); }
-    // Stubble blends skin and hair.
-    shades.set(mix(skinBase, hairBase, 0.5), (x, y) => mix(patterned(skinHex) ? skinAt(x, y) : skinBase, patterned(hairHex) ? hairAt(x, y) : hairBase, 0.5));
+    if (patterned(skinHex)) {
+      shades.set(SKIN_KEY, skinAt);
+      add(SKIN_KEY, skinAt, '#ffe2af', .23); add(SKIN_KEY, skinAt, '#442329', .39); add(SKIN_KEY, skinAt, '#100b12', .69);
+      add(SKIN_KEY, skinAt, WHITE, .25); add(SKIN_KEY, skinAt, OUTLINE, .4);
+    }
+    if (patterned(hairHex)) {
+      shades.set(HAIR_KEY, hairAt);
+      add(HAIR_KEY, hairAt, '#a8a0b4', .3); add(HAIR_KEY, hairAt, OUTLINE, .4); add(HAIR_KEY, hairAt, '#77606b', .34);
+      shades.set(mix(mix(HAIR_KEY, '#77606b', .34), HAIR_KEY, .35), (x, y) => mix(hairAt(x, y), '#77606b', .22));
+    }
+    // Stubble and close fades blend skin and hair.
+    for (const amount of [.32, .5, .56]) shades.set(mix(hairBase, skinBase, amount), (x, y) => mix(patterned(hairHex) ? hairAt(x, y) : hairBase, patterned(skinHex) ? skinAt(x, y) : skinBase, amount));
     for (let y = 0; y < grid.length; y++) for (let x = 0; x < grid[0].length; x++) {
       const c = grid[y][x];
       const f = c ? shades.get(c) : undefined;
@@ -702,11 +824,7 @@ export function buildAvatarGrid({ look, team }: AvatarOptions): { grid: SpriteGr
     }
   }
 
-  const padded: SpriteGrid = Array.from({ length: AVATAR_H }, (_, y) => Array.from({ length: AVATAR_W }, (_, x) => {
-    const gy = y - AVATAR_PAD, gx = x - AVATAR_PAD;
-    return gy >= 0 && gy < grid.length && gx >= 0 && gx < grid[0].length ? grid[gy][gx] : null;
-  }));
-  const outlined = outlineGrid(padded);
+  const outlined = outlineGrid(grid);
   return { grid: outlined, aura: auraCells(outlined, look.aura) };
 }
 export function buildAvatarSprite(opts: AvatarOptions): AvatarSprite {

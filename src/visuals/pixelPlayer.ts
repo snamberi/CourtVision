@@ -130,25 +130,30 @@ export function buildPixelPlayer(opts: SpriteOptions): SpriteGrid {
   const skinDark = mix(skin, '#442329', .39), lip = mix(skin, INK, .69);
   const hair = traits.hair, hairLight = mix(hair, '#77606b', .34);
   const colors: Record<string, string> = { x: INK, h: hairLight, s: skin, d: skinDark, c: trim, j: kit, k: kitDark };
-  const drawRows = (rows: readonly string[], y: number, palette: Readonly<Record<string, string>>) => {
+  const drawRows = (rows: readonly string[], y: number, palette: Readonly<Record<string, string>>, omitKit = false) => {
     rows.forEach((row, dy) => [...row].forEach((cell, dx) => {
-      if (cell !== '.') rect(26 + dx * 2, y + dy * 2, 2, 2, palette[cell]);
+      if (cell === '.') return;
+      if (omitKit && KIT_ONLY[dy][dx] !== '.' && !(dy < 3 && (cell === 's' || cell === 'd'))) return;
+      rect(26 + dx * 2, y + dy * 2, 2, 2, palette[cell]);
     }));
   };
   if (opts.legs !== false) drawRows(LEGS, 76, colors);
-  drawRows(opts.pose === 'none' || opts.pose === 'raise' ? KIT_ONLY : BODY, 46, colors);
+  const uniform = opts.uniform !== false;
+  drawRows(opts.pose === 'none' || opts.pose === 'raise' ? KIT_ONLY : BODY, 46, colors, !uniform);
 
-  if (opts.jerseyStyle === 'stripe') {
-    rect(44, 53, 12, 2, kitLight);
-    rect(42, 56, 15, 1, mix(kit, trim, .25));
+  if (uniform) {
+    if (opts.jerseyStyle === 'stripe') {
+      rect(44, 53, 12, 2, kitLight);
+      rect(42, 56, 15, 1, mix(kit, trim, .25));
+    }
+    if (opts.jerseyStyle === 'split') rect(52, 53, 6, 10, mix(kit, trim, .31));
+    rect(43, 60, 1, 4, kitLight);
+    rect(45, 62, 2, 1, kitLight);
+    rect(55, 61, 2, 1, kitDark);
+    rect(57, 49, 1, 7, trim);
+    rect(41, 71, 2, 2, kitLight);
+    rect(53, 73, 2, 1, kitDark);
   }
-  if (opts.jerseyStyle === 'split') rect(52, 53, 6, 10, mix(kit, trim, .31));
-  rect(43, 60, 1, 4, kitLight);
-  rect(45, 62, 2, 1, kitLight);
-  rect(55, 61, 2, 1, kitDark);
-  rect(57, 49, 1, 7, trim);
-  rect(41, 71, 2, 2, kitLight);
-  rect(53, 73, 2, 1, kitDark);
 
   if (opts.pose === 'raise') {
     for (const x of [33, 59]) {
@@ -162,7 +167,7 @@ export function buildPixelPlayer(opts: SpriteOptions): SpriteGrid {
     rect(33, 62, 2, 2, skinDark);
     rect(34, 60, 1, 3, highlight);
     rect(64, 64, 1, 2, skinDark);
-    if (traits.sleeve) {
+    if (uniform && traits.sleeve) {
       rect(31, 51, 7, 6, trim); rect(29, 56, 6, 6, trim);
       rect(32, 54, 2, 6, mix(trim, INK, .16));
     }
@@ -171,7 +176,7 @@ export function buildPixelPlayer(opts: SpriteOptions): SpriteGrid {
   // The lettering preserves the number when the body is mirrored.
   const label = opts.jerseyLabel ?? (opts.jerseyNumber != null && Number.isFinite(opts.jerseyNumber)
     ? String(Math.max(0, Math.min(99, Math.round(opts.jerseyNumber)))) : '');
-  if (/^\d{1,2}$/.test(label)) {
+  if (uniform && /^\d{1,2}$/.test(label)) {
     const width = label.length * 6 - 1, start = 45 + (label.length === 1 ? 3 : 0);
     const x = mirrored ? PLAYER_PIXELS - start - width : start;
     [...label].forEach((digit, i) => DIGITS[digit].forEach((row, dy) => [...row].forEach((cell, dx) => {

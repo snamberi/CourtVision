@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useState } from 'react';
 import { readAvatar, avatarItem, AVATAR_EVENT, type AvatarLook, type AvatarCategory } from '../profile/avatar';
 import { readFavorites, FAVORITES_EVENT } from '../profile/favorites';
 import { teamColors } from '../simulation/teamColors';
-import { buildAvatarSprite, AVATAR_W, AVATAR_H, AVATAR_PORTRAIT_VIEWBOX } from '../visuals/avatarSprite';
+import { buildAvatarSprite, avatarPortraitViewBox, AVATAR_W, AVATAR_H } from '../visuals/avatarSprite';
 
 /** Your character as saved, kept current when you change it (or your favourite team) anywhere. */
 export function useAvatar(): { look: AvatarLook; team: { primary: string; secondary: string } | null } {
@@ -15,19 +15,23 @@ export function useAvatar(): { look: AvatarLook; team: { primary: string; second
   return { look: state.look, team: state.fav ? teamColors(state.fav) : null };
 }
 
-interface Props { look: AvatarLook; team?: { primary: string; secondary: string } | null; size?: number; mode?: 'full' | 'portrait'; className?: string; title?: string; /** Aura animation (off for the small tiles). */ animate?: boolean }
+interface Props { look: AvatarLook; team?: { primary: string; secondary: string } | null; size?: number; mode?: 'full' | 'portrait' | 'footwear'; className?: string; title?: string; /** Aura animation (off for the small tiles). */ animate?: boolean }
+const FOOTWEAR_FRAME = { x: 26, y: 74, width: 54, height: 31 };
 
 /** The profile character (see src/profile/avatar.ts). */
 export const UserAvatar = memo(function UserAvatar({ look, team = null, size = 96, mode = 'full', className, title = 'Your character', animate = true }: Props) {
   // By value: a new object with the same pieces doesn't redraw.
   const key = JSON.stringify({ look, team });
   const sprite = useMemo(() => buildAvatarSprite(JSON.parse(key) as { look: AvatarLook; team: Props['team'] }), [key]);
-  const portrait = mode === 'portrait';
-  const height = Math.round(size * (portrait ? 1 : AVATAR_H / AVATAR_W));
+  const footwear = mode === 'footwear';
+  const height = Math.round(size * (footwear ? FOOTWEAR_FRAME.height / FOOTWEAR_FRAME.width : 1));
+  const viewBox = mode === 'portrait' ? avatarPortraitViewBox(look) : footwear
+    ? `${FOOTWEAR_FRAME.x} ${FOOTWEAR_FRAME.y} ${FOOTWEAR_FRAME.width} ${FOOTWEAR_FRAME.height}`
+    : `0 0 ${AVATAR_W} ${AVATAR_H}`;
   return <svg className={`user-avatar user-avatar--${mode}${className ? ` ${className}` : ''}`} width={size} height={height}
-    viewBox={portrait ? AVATAR_PORTRAIT_VIEWBOX : `0 0 ${AVATAR_W} ${AVATAR_H}`} shapeRendering="crispEdges" role="img" aria-label={title}>
+    viewBox={viewBox} shapeRendering="crispEdges" role="img" aria-label={title}>
     {sprite.aura.length > 0 && <g className={`avatar-aura aura-${sprite.auraKind}${animate ? ' animated' : ''}`}>{sprite.aura.map(p => <path key={p.fill} fill={p.fill} d={p.d} />)}</g>}
-    {!portrait && <path d="M37 97h32v1h8v2H29v-2h8z" fill="#070d1a" opacity=".45" />}
+    {mode === 'full' && <path d="M37 97h32v1h8v2H29v-2h8z" fill="#070d1a" opacity=".45" />}
     {sprite.paths.map(p => <path key={p.fill} fill={p.fill} d={p.d} />)}
   </svg>;
 });

@@ -129,6 +129,8 @@ export interface SpriteOptions {
   pose?: 'stand' | 'raise' | 'none';
   /** false: no legs or shoes (the court animations draw their own). */
   legs?: boolean;
+  /** false: expose the native arms and neck so the Closet can draw its own clothes. */
+  uniform?: boolean;
   appearance?: Appearance;
 }
 export interface SpritePath { fill: string; d: string }

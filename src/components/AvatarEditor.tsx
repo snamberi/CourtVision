@@ -48,6 +48,8 @@ export function AvatarEditor() {
   const all = AVATAR_CATEGORIES.reduce((n, c) => n + visible(c.items).length, 0);
   const shown = visible(category.items).filter(i => (!query.trim() || i.name.toLowerCase().includes(query.trim().toLowerCase())) && (filter === 'all' || (filter === 'open' ? open(i) : !open(i))));
   const display = preview ? { ...look, [preview.cat]: preview.item.id } : look;
+  const tileView = cat === 'shoes' ? 'footwear' : HEAD.includes(cat) ? 'portrait' : 'full';
+  const tileSize = cat === 'outfit' || cat === 'shoes' || cat === 'neck' ? 84 : 63;
   const commit = (next: AvatarLook, message: string) => {
     setPreview(null);
     if (JSON.stringify(next) !== JSON.stringify(look)) { setHistory(h => [...h.slice(-19), look]); saveAvatar(next); }
@@ -80,7 +82,7 @@ export function AvatarEditor() {
     <div className="studio-layout">
       <aside className="studio-preview-column">
         <div className="studio-stage" style={{ '--studio-kit': team?.primary ?? '#f47b20' } as CSSProperties}>
-          <div className="studio-stage-label"><span><i /> LIVE PREVIEW</span><span>CV / 01</span></div>
+          <div className="studio-stage-label"><span><i /> LIVE PREVIEW</span></div>
           <div className="studio-view" role="group" aria-label="Preview view">
             {(['full', 'portrait'] as const).map(v => <button type="button" key={v} aria-pressed={view === v} onClick={() => setView(v)}>{v === 'full' ? 'Full body' : 'Portrait'}</button>)}
           </div>
@@ -112,7 +114,7 @@ export function AvatarEditor() {
           const unlocked = open(i), equipped = look[cat] === i.id, trying = preview?.cat === cat && preview.item.id === i.id;
           return <button type="button" key={i.id} aria-pressed={equipped} className={`studio-tile${equipped ? ' selected' : ''}${!unlocked ? ' locked' : ''}${trying ? ' trying' : ''}`} onClick={() => { if (!unlocked) { setPreview({ cat, item: i }); return; } commit({ ...look, [cat]: i.id }, `${i.name} equipped.`); if (cat === 'outfit' && outfitDef(i.id).kind === 'jersey') setJerseyAsk(true); }} aria-label={`${i.name}${unlocked ? equipped ? ', equipped' : '' : `, locked: ${avatarHow(i)}, preview`}`}>
             <span className="studio-tile-state">{equipped ? <PixelIcon name="check" size={13} /> : !unlocked ? <PixelIcon name="lock" size={13} /> : null}</span>
-            <span className="studio-tile-art">{i.hex && <span className={`studio-color-chip${PATTERNS.has(i.hex) ? ` ${i.hex}` : ''}`} style={!PATTERNS.has(i.hex) ? { background: i.hex } : undefined} />}<UserAvatar look={{ ...look, ...(cat === 'hair' ? { hat: 'none' } : {}), [cat]: i.id }} team={team} size={63} mode={HEAD.includes(cat) ? 'portrait' : 'full'} animate={false} title={i.name} /></span>
+            <span className="studio-tile-art">{i.hex && <span className={`studio-color-chip${PATTERNS.has(i.hex) ? ` ${i.hex}` : ''}`} style={!PATTERNS.has(i.hex) ? { background: i.hex } : undefined} />}<UserAvatar look={{ ...look, ...(cat === 'hair' ? { hat: 'none' } : {}), [cat]: i.id }} team={team} size={tileSize} mode={tileView} animate={false} title={i.name} /></span>
             <b>{i.name}</b><small>{equipped ? 'Equipped' : unlocked ? 'Available' : avatarHow(i)}</small>
           </button>;
         })}</div>
