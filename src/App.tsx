@@ -100,6 +100,7 @@ import { AD_CONFIG } from './ads/adConfig';
 import { loadGoogleConsentTool } from './ads/adsense';
 import { IS_DESKTOP_BUILD } from './appMode';
 import { MenuNavigation } from './components/MenuNavigation';
+import { SettingsNavigation } from './components/SettingsNavigation';
 import type { ModeEntry } from './menu/modeCatalog';
 import { menuHash, menuSectionOf, type MenuSection } from './menu/sections';
 import { MainMenu, type GameMode, type RealLeagueOptions } from './components/MainMenu';
@@ -329,6 +330,18 @@ function buildInitialExtras(league: League): GMLeagueExtras {
 }
 
 const extrasTabs = new Set(['history', 'historyBook', 'almanac', 'records', 'hallOfFame', 'nbaArchive', 'dynastyRankings', 'teamHistory', 'timeline', 'legends', 'sandbox', 'fastEdit', 'bulk', 'imports', 'code', 'settings', 'leagueSettings', 'cards', 'courtChat', 'rewind']);
+const FRANCHISE_SETTINGS_SECTIONS = [
+  { id: 'saves', label: 'Saves' },
+  { id: 'menu', label: 'Menu & lessons' },
+  { id: 'exhibition', label: 'Exhibition' },
+  { id: 'imports', label: 'CSV import' },
+  { id: 'sandbox', label: 'Sandbox tools' },
+] as const;
+const LEAGUE_SETTINGS_SECTIONS = [
+  { id: 'rules', label: 'League rules' },
+  { id: 'awards', label: 'Award formulas' },
+] as const;
+type FranchiseSettingsSection = (typeof FRANCHISE_SETTINGS_SECTIONS)[number]['id'];
 const rosterTabs = new Set(['roster', 'yourTeam', 'database', 'editor', 'playerDevelopment', 'compare', 'lineupLab', 'development', 'coaching', 'watchList', 'medical', 'injuries', 'draft', 'trade', 'tradeOffers', 'tradeBlock', 'threeTeam', 'deadline', 'freeAgency', 'extensions', 'resignWaive', 'summerCamp', 'summerLeague']);
 type Screen = 'continue' | 'menu' | 'chooseTeam' | 'app' | 'hunt' | 'perfect' | 'survival' | 'story' | 'relics' | 'shop' | 'levelRoad' | 'trophyRoad' | 'seasonPass' | 'career' | 'locker' | 'profile' | 'community' | 'draft' | 'settings' | 'arcade' | 'create' | 'worldGamesMode' | 'friends' | 'clubs' | 'online' | 'friendList' | 'closet' | 'holiday' | 'updates' | 'yourCareer';
 const ARCADE_HASH: Record<ArcadeTab, string> = { grid: '#/grid', guess: '#/guess', categorize: '#/categorize', guessTeam: '#/guess-the-team', hilo: '#/higher-lower', bracket: '#/bracket', quiz: '#/quiz', legends: '#/legends', street: '#/street', oneOnOne: '#/1v1', tour: '#/tournament', dailyDraft: '#/daily-draft' };
@@ -395,6 +408,7 @@ function App() {
   const awardSettings = useMemo<AwardSettings>(() => normalizeAwardSettings(league.awardSettings), [league.awardSettings]);
   const setAwardSettings = useCallback((next: AwardSettings) => setLeague((l) => ({ ...l, awardSettings: normalizeAwardSettings(next) })), [setLeague]);
   const [leagueSettingsSub, setLeagueSettingsSub] = useState<'awards' | 'rules'>('awards');
+  const [franchiseSettingsSection, setFranchiseSettingsSection] = useState<FranchiseSettingsSection | null>(null);
   const playoffBracket = league.playoffBracket ?? null;
   const setPlayoffBracket = (bracket: PlayoffBracket | null) => setLeague(l => ({ ...l, playoffBracket: bracket ?? undefined }));
   const [celebration, setCelebration] = useState<CelebrationInfo | null>(null);
@@ -543,6 +557,7 @@ function App() {
     // Whatever is on screen must only ever auto-save into ITS OWN save slot. Without this reset, starting a new
     // game that has no slot of its own would keep writing over the previously opened save.
     setActiveSaveId(existingSaveId ?? null);
+    setFranchiseSettingsSection(null);
     setLeague(l);
     // Next summer's draft class is on the board all season (older saves get theirs here).
     setExtras(ensureUpcomingDraftClass(l, e));
@@ -2260,110 +2275,142 @@ function App() {
         )}
 
         {tab === 'leagueSettings' && (
-          <div>
-            <nav className="subtabs">
-              <button className={leagueSettingsSub === 'awards' ? 'active' : ''} onClick={() => setLeagueSettingsSub('awards')}>Award Formulas</button>
-              <button className={leagueSettingsSub === 'rules' ? 'active' : ''} onClick={() => setLeagueSettingsSub('rules')}>League Rules</button>
-            </nav>
+          <div className="settings-workspace">
+            <header className="settings-heading"><h1>League settings</h1></header>
+            <SettingsNavigation label="League settings categories" sections={LEAGUE_SETTINGS_SECTIONS} active={leagueSettingsSub} onSelect={setLeagueSettingsSub} />
             {leagueSettingsSub === 'awards' && <Suspense fallback={<p className="empty-state page-loading" role="status">Loading…</p>}><LeagueSettingsPage settings={awardSettings} onChange={setAwardSettings} seasonGames={seasonGamesPerTeam(league)} onSave={() => { handleSaveNow(); pushToast('Award settings saved.', 'success'); }} /></Suspense>}
-            {leagueSettingsSub === 'rules' && (
-              <><HistoricalSettingsCard league={league} extras={extras} onChange={setLeague} /><GameLengthCard league={league} onChange={setLeague} /><CoachOnlyCard league={league} onChange={setLeague} /><section className="settings-card">
-                <h4>Roster and trade rules</h4><p className="hint-text">10–18 players for regular-season games. Coaches sign or waive players to meet the limits. Draft and offseason moves can temporarily exceed them.</p>
-                <label className="trade-value-toggle"><input type="checkbox" checked={extras.tradeSettings.showValues === true} onChange={e => setExtras(prev => ({ ...prev, tradeSettings: { ...prev.tradeSettings, showValues: e.target.checked } }))} /> Show trade values</label>
-              </section><LeagueRulesPage
+            {leagueSettingsSub === 'rules' && <div className="settings-panel">
+              <div className="settings-panel settings-panel-grid">
+                <GameLengthCard league={league} onChange={setLeague} />
+                <CoachOnlyCard league={league} onChange={setLeague} />
+              </div>
+              <details className="settings-disclosure">
+                <summary>Coaching, rosters & trades</summary>
+                <div className="settings-panel settings-panel-grid">
+                  <CoachingSettingsPanel league={league} onChange={setLeague} />
+                  <section>
+                    <h2>Roster and trade rules</h2>
+                    <p className="hint-text">Regular-season rosters have 10–18 players. Draft and offseason moves can temporarily exceed these limits.</p>
+                    <label className="trade-value-toggle"><input type="checkbox" checked={extras.tradeSettings.showValues === true} onChange={e => setExtras(prev => ({ ...prev, tradeSettings: { ...prev.tradeSettings, showValues: e.target.checked } }))} /> Show trade values</label>
+                  </section>
+                </div>
+              </details>
+              {league.historical && <details className="settings-disclosure">
+                <summary>Historical league settings</summary>
+                <HistoricalSettingsCard league={league} extras={extras} onChange={setLeague} />
+              </details>}
+              <LeagueRulesPage
                 rules={league.rulesSettings ?? DEFAULT_LEAGUE_RULES}
                 onChange={(rules) => setLeague((l) => ({ ...l, rulesSettings: rules, seasonPhase: rules.allStarEnabled === false && l.seasonPhase === 'all_star' ? 'regular_season' : l.seasonPhase }))}
                 onSave={() => { handleSaveNow(); pushToast('League rules saved.', 'success'); }}
-              /></>
-            )}
-            <CoachingSettingsPanel league={league} onChange={setLeague} />
+              />
+            </div>}
           </div>
         )}
 
-        {(tab === 'settings' || tab === 'imports') && (
-          <div className="settings-page settings-cards">
-            {league.teams.length === 0 && <section className="import-setup"><span className="pixel-eyebrow">LEAGUE SETUP</span><h2>Import your league</h2><p>Real League starts with your CSV data. Preview the players below, then build your teams to begin.</p><button onClick={() => document.getElementById('csv-league-import')?.scrollIntoView({ behavior: 'smooth' })}>Go to CSV Import</button></section>}
-            <section>
-              <h4>Menu</h4>
-              <button onClick={() => setConfirmation('exit')}>Back to Main Menu</button>
-            </section>
+        {(tab === 'settings' || tab === 'imports') && (() => {
+          const hasTeams = league.teams.length > 0;
+          const canImportCsv = sandboxMode || !hasTeams || !!league.worldLeague;
+          const sections = FRANCHISE_SETTINGS_SECTIONS.filter(({ id }) => {
+            if (id === 'imports') return canImportCsv;
+            if (id === 'sandbox') return sandboxMode;
+            return id === 'saves' || hasTeams;
+          });
+          const preferred = tab === 'imports' ? 'imports' : franchiseSettingsSection ?? (hasTeams ? 'saves' : 'imports');
+          const active = sections.find(section => section.id === preferred)?.id ?? 'saves';
+          return <div className="settings-workspace">
+            <header className="arena-heading settings-heading">
+              <h1>Franchise settings</h1>
+              <button type="button" className="franchise-home-action" onClick={() => setConfirmation('exit')}>Main Menu</button>
+            </header>
+            <SettingsNavigation label="Franchise settings categories" sections={sections} active={active} onSelect={next => {
+              setFranchiseSettingsSection(next);
+              if (tab === 'imports' && next !== 'imports') setTab('settings');
+            }} />
 
-            {league.teams.length > 0 && <LessonsSettingsCard
-              navMode={navMode}
-              onNavModeChange={changeNavMode}
-              onReplayTour={startTour}
-              checklistHidden={tutorial?.checklistHidden ?? true}
-              onToggleChecklist={controlledTeamId ? () => changeTutorial((t) => ({ checklistHidden: !t.checklistHidden })) : undefined}
-              lockedCount={locked.length}
-              onUnlockAll={() => changeTutorial({ unlockAll: true })}
-            />}
+            <div className="settings-panel" hidden={active !== 'saves'}>
+              <section>
+                <h2>League backups</h2>
+                <div className="code-mode-actions">
+                  <button onClick={handleSaveNow}>Save league now</button>
+                  <button onClick={handleExport} title="Ctrl/Cmd+S">Export league (JSON)</button>
+                  {sandboxMode && <button onClick={() => fileInputRef.current?.click()}>Import league (JSON)</button>}
+                  <input
+                    ref={fileInputRef} type="file" accept="application/json" hidden
+                    onChange={(e) => { const f = e.target.files?.[0]; if (f) handleImportFile(f); e.target.value = ''; }}
+                  />
+                </div>
+                <SaveRecoveryPanel saveId={activeSaveId} beforeAction={async () => { await debouncedSave.flush(); }} onOpen={async id => { jobs.resetAll(); await debouncedSave.flush(); await continueSavedUniverse(id); }} />
+              </section>
+            </div>
 
-            {sandboxMode && <section>
-              <h4>Tools</h4>
-              <div className="code-mode-actions">
-                <button onClick={() => setTab('database')}>Database</button>
-                <button onClick={() => setTab('bulk')}>Bulk Editor</button>
-                <button onClick={() => setTab('fastEdit')}>Fast Edit</button>
-                <button onClick={() => setTab('code')}>Code Mode</button>
-                <button onClick={() => setTab('legends')}>Legends</button>
-                <button onClick={() => setTab('lab')}>Simulation Lab</button>
-              </div>
-            </section>}
+            {hasTeams && <div className="settings-panel" hidden={active !== 'menu'}>
+              <LessonsSettingsCard
+                navMode={navMode}
+                onNavModeChange={changeNavMode}
+                onReplayTour={startTour}
+                checklistHidden={tutorial?.checklistHidden ?? true}
+                onToggleChecklist={controlledTeamId ? () => changeTutorial((t) => ({ checklistHidden: !t.checklistHidden })) : undefined}
+                lockedCount={locked.length}
+                onUnlockAll={() => changeTutorial({ unlockAll: true })}
+              />
+            </div>}
 
-            {sandboxMode && <section>
-              <h4>Simulation Settings</h4>
+            {hasTeams && <div className="settings-panel" hidden={active !== 'exhibition'}>
+              <section>
+                <h2>Exhibition game</h2>
+                <div className="exhibition-controls">
+                  <select aria-label="Home team" value={exhibitionHomeId} onChange={(e) => setExhibitionHomeId(e.target.value)}>
+                    {league.teams.map((t) => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}
+                  </select>
+                  <span>vs</span>
+                  <select aria-label="Away team" value={exhibitionAwayId} onChange={(e) => setExhibitionAwayId(e.target.value)}>
+                    {league.teams.map((t) => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}
+                  </select>
+                  <button className="primary" disabled={league.teams.length < 2} onClick={runExhibitionGame}>Simulate game</button>
+                </div>
+                {gameResult && boxscoreSource === 'exhibition' && <button onClick={() => setTab('boxscore')}>View exhibition box score</button>}
+              </section>
+            </div>}
 
-              <label className="rating-row">
-                <span className="rating-label">Seed</span>
-                <input type="number" className="rating-number" value={seed} onChange={(e) => setSeed(Number(e.target.value))} />
-              </label>
-              <label className="rating-row">
-                <span className="rating-label">Preset</span>
-                <select defaultValue="" onChange={(e) => e.target.value && applyPreset(e.target.value as PresetName)}>
-                  <option value="" disabled>Choose…</option>
-                  {Object.keys(SETTINGS_PRESETS).map((name) => <option key={name} value={name}>{name}</option>)}
-                </select>
-              </label>
-            </section>}
+            {canImportCsv && <div className="settings-panel" hidden={active !== 'imports'}>
+              <section>
+                <h2>Import players from CSV</h2>
+                {!hasTeams && <p className="hint-text">Preview the players in your CSV, then build your teams to start the league.</p>}
+                {league.worldLeague && <p className="hint-text">Use one row per player with the team name as shown in this league, height in inches, position and per-game stats. You can release players from the roster page after importing their replacements.</p>}
+                <ImportPage teams={league.teams} onAddToTeam={addImportedPlayers} onBuildLeague={buildLeagueFromImport} />
+              </section>
+            </div>}
 
-            <section className="wide">
-              <h4>Save / Load Universe</h4>
-              <SaveRecoveryPanel saveId={activeSaveId} beforeAction={async () => { await debouncedSave.flush(); }} onOpen={async id => { jobs.resetAll(); await debouncedSave.flush(); await continueSavedUniverse(id); }} />
-              <div className="code-mode-actions">
-                <button onClick={handleSaveNow}>Save Locally Now</button>
-                <button onClick={handleExport} title="Ctrl/Cmd+S">Export Universe (JSON)</button>
-                {sandboxMode && <button onClick={() => fileInputRef.current?.click()}>Import Universe (JSON)</button>}
-                <input
-                  ref={fileInputRef} type="file" accept="application/json" style={{ display: 'none' }}
-                  onChange={(e) => { const f = e.target.files?.[0]; if (f) handleImportFile(f); e.target.value = ''; }}
-                />
-              </div>
-            </section>
-
-            {(sandboxMode || league.teams.length === 0 || !!league.worldLeague) && <section className="wide">
-              <h4 id="csv-league-import">Import Data (CSV to league/roster)</h4>
-              {league.worldLeague && <p className="hint-text">Bring in the real rosters: one row per player with his team's name in the team column (as it is in this league), his height in inches, position and per-game stats. Pick the team below and add them; release the generated players you replace from the roster page.</p>}
-              <ImportPage teams={league.teams} onAddToTeam={addImportedPlayers} onBuildLeague={buildLeagueFromImport} />
-            </section>}
-
-            <section>
-              <h4>Exhibition Game</h4>
-              <div className="exhibition-controls">
-                <select value={exhibitionHomeId} onChange={(e) => setExhibitionHomeId(e.target.value)}>
-                  {league.teams.map((t) => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}
-                </select>
-                <span>vs</span>
-                <select value={exhibitionAwayId} onChange={(e) => setExhibitionAwayId(e.target.value)}>
-                  {league.teams.map((t) => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}
-                </select>
-                <button className="primary" disabled={league.teams.length < 2} onClick={runExhibitionGame}>Simulate Game</button>
-              </div>
-              {gameResult && boxscoreSource === 'exhibition' && (
-                <p className="hint-text">Box score is open on the Box Score page. <button onClick={() => setTab('boxscore')}>View it</button></p>
-              )}
-            </section>
-          </div>
-        )}
+            {sandboxMode && <div className="settings-panel settings-panel-grid" hidden={active !== 'sandbox'}>
+              <section>
+                <h2>Editing tools</h2>
+                <div className="code-mode-actions">
+                  <button onClick={() => setTab('database')}>Database</button>
+                  <button onClick={() => setTab('bulk')}>Bulk Editor</button>
+                  <button onClick={() => setTab('fastEdit')}>Fast Edit</button>
+                  <button onClick={() => setTab('code')}>Code Mode</button>
+                  <button onClick={() => setTab('legends')}>Legends</button>
+                  <button onClick={() => setTab('lab')}>Simulation Lab</button>
+                </div>
+              </section>
+              <section>
+                <h2>Simulation setup</h2>
+                <label className="rating-row">
+                  <span className="rating-label">Seed</span>
+                  <input type="number" className="rating-number" value={seed} onChange={(e) => setSeed(Number(e.target.value))} />
+                </label>
+                <label className="rating-row">
+                  <span className="rating-label">Preset</span>
+                  <select defaultValue="" onChange={(e) => e.target.value && applyPreset(e.target.value as PresetName)}>
+                    <option value="" disabled>Choose…</option>
+                    {Object.keys(SETTINGS_PRESETS).map((name) => <option key={name} value={name}>{name}</option>)}
+                  </select>
+                </label>
+              </section>
+            </div>}
+          </div>;
+        })()}
 
         {tab === 'boxscore' && (() => {
           const playedGames = league.schedule.filter((g) => g.played && g.result);
@@ -2457,7 +2504,7 @@ function App() {
 
         {tab === 'autoPlay' && (
           <div className="settings-page">
-            {league.teams.length === 0 && <section className="import-setup"><span className="pixel-eyebrow">LEAGUE SETUP</span><h2>Import your league</h2><p>Real League starts with your CSV data. Preview the players below, then build your teams to begin.</p><button onClick={() => document.getElementById('csv-league-import')?.scrollIntoView({ behavior: 'smooth' })}>Go to CSV Import</button></section>}
+            {league.teams.length === 0 && <section className="import-setup"><h2>Import your league</h2><p>Build your teams from a CSV before using Auto Play.</p><button onClick={() => { setFranchiseSettingsSection('imports'); setTab('settings'); }}>Go to CSV import</button></section>}
             <section>
               <h4>Auto Play</h4>
               <p className="hint-text">

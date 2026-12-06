@@ -1,16 +1,12 @@
-import { OfficeArt } from './OfficeDisplay';
-import './extrasRooms.css';
 import { AudioSettings } from '../audio/AudioSettings';
 import { Diagnostics } from './qol/Diagnostics';
 import { Glossary } from './qol/Glossary';
 import { EventCalendar } from './qol/EventCalendar';
 import { SaveStatus } from './qol/SaveStatus';
 import { CareerCloud } from './cloud/CareerCloud';
-import { PageJumps } from './PageJumps';
 import { useState, type ReactNode } from 'react';
-import { SmallRoom } from './presentation/SmallRoom';
-import { ModeIcon } from './ModeIcon';
 import { PixelIcon } from './PixelIcon';
+import { SettingsNavigation } from './SettingsNavigation';
 import { InstallAppButton } from './InstallAppButton';
 import { ThemeChip } from './ThemePicker';
 import { OnlineStatus } from './cloud/OnlineStatus';
@@ -92,65 +88,75 @@ function MenuArtworkPicker() {
   </div>;
 }
 
-function SettingCard({ icon, title, blurb, wide, children }: { icon: string; title: string; blurb?: string; wide?: boolean; children: ReactNode }) {
-  return <section className={`setting-card ${wide ? 'wide' : ''}`}>
-    <h2><ModeIcon mode={icon === 'shield' ? 'hunt-legend' : icon === 'home' ? 'franchise' : icon === 'team' ? 'friends' : icon === 'chart' ? 'league-history' : 'perfect-custom'} size={36} /> {title}</h2>
+function SettingCard({ title, blurb, children }: { title: string; blurb?: string; children: ReactNode }) {
+  return <section className="setting-card">
+    <h2>{title}</h2>
     {blurb && <p className="hint-text">{blurb}</p>}
     <div className="setting-card-body">{children}</div>
   </section>;
 }
 
-/**
- * Settings (the gear in the main menu header): one card per setting. Backups and league recovery, graphics, the app
- * install, privacy, and, tucked away at the bottom, the site owner's online status check.
- */
-export function SettingsPage({ onExit, backup, recovery }: { onExit: () => void; backup: ReactNode; recovery: ReactNode }) {
-  return <div className="hunt extras-room locker settings-page settings-menu">
-    <header className="hunt-top">
-      <button className="hunt-exit" onClick={onExit}><PixelIcon name="exit" size={16} /> Main Menu</button>
-      <OfficeArt name="settings" /><div className="hunt-title"><span className="pixel-eyebrow">LOOK, MENU STYLE, DIFFICULTY, BACKUPS, GRAPHICS, ACCESSIBILITY, PRIVACY</span><h1>Settings</h1></div>
-    </header>
-    <PageJumps /><SaveStatus />
-    <SmallRoom kind="settings" title="Make the game yours." detail="Set your look, tune the graphics and keep your leagues backed up." />
-    <div className="settings-groups"><details open><summary>Appearance & sound</summary><div className="setting-cards">
-      <SettingCard icon="star" title="Music & sound" blurb="Tune your courtside soundtrack, clicks and announcer."><AudioSettings /></SettingCard>
-      <SettingCard icon="star" title="Look" blurb="The colours, fonts and menu art of the whole game. Pick from every look.">
-        <span className="settings-theme"><ThemeChip /></span>
-      </SettingCard>
-      <SettingCard icon="home" title="Menu style" blurb="How the menus, the phone bar and the mode cards look. Gold Arcade unlocks after 24 hours of play.">
-        <MenuStylePicker />
-      </SettingCard>
-      <SettingCard icon="home" title="Menu artwork" blurb="Choose the illustrations used in the main menu and setup screens.">
-        <MenuArtworkPicker />
-      </SettingCard>
-      </div></details><details><summary>Gameplay & accessibility</summary><div className="setting-cards">
-      <SettingCard icon="shield" title="Default difficulty" blurb="What every mode starts on: League Hunt, 82-0, Survival, the All-Time Draft and Career. You can still change it in each mode.">
-        <DefaultDifficulty />
-      </SettingCard>
-      <SettingCard icon="star" title="Graphics" blurb="Lite mode stops looping animations and blur, and uses fewer simulation workers. Auto turns it on for low-memory devices.">
-        <PerformanceToggle />
-      </SettingCard>
-      <SettingCard icon="search" title="Accessibility" blurb="Bigger text for the whole game, and rarity colours that stay easy to tell apart with colour blindness. Press ? in a league for keyboard shortcuts.">
-        <AccessibilityToggles />
-      </SettingCard>
-      </div></details><details><summary>Saves & recovery</summary><div className="setting-cards">      <SettingCard icon="check" title="Backup everything">{backup}</SettingCard>
-      <SettingCard icon="chart" title="League recovery">{recovery}</SettingCard>
-<CareerCloud /></div></details><details><summary>App, privacy & support</summary>    <details><summary>Event calendar</summary><EventCalendar /></details>
-    <details><summary>Search the game glossary</summary><Glossary /></details>
-    <Diagnostics />
-<div className="setting-cards">
-      <SettingCard icon="play" title="Install the app" blurb="Court Vision as a real app on your PC or phone: its own icon and window, offline too, same saves.">
-        <p className="settings-install"><InstallAppButton /></p>
-        <p className="hint-text settings-install-note">You're playing the installed app.</p>
-      </SettingCard>
-      <SettingCard icon="team" title="Privacy" blurb="What Court Vision stores, and your cookie choices.">
-        <p className="settings-links"><PrivacyLink /> · <CookieSettingsLink /></p>
-        {import.meta.env.VITE_BUILD_STAMP && <p className="hint-text settings-build">Version {import.meta.env.VITE_BUILD_STAMP}</p>}
-      </SettingCard>
-      {!IS_DESKTOP_BUILD && <SettingCard icon="settings" title="Advanced" blurb="Checks the online services (accounts and leaderboards).">
+const SECTIONS = [
+  { id: 'appearance', label: 'Appearance & sound' },
+  { id: 'gameplay', label: 'Gameplay & accessibility' },
+  { id: 'saves', label: 'Saves & recovery' },
+  { id: 'support', label: 'App & support' },
+] as const;
 
-        <details className="settings-advanced"><summary>Online status</summary><OnlineStatus /></details>
-      </SettingCard>}
-    </div></details></div>
+export function SettingsPage({ onExit, backup, recovery }: { onExit: () => void; backup: ReactNode; recovery: ReactNode }) {
+  const [active, setActive] = useState<(typeof SECTIONS)[number]['id']>('appearance');
+  return <div className="cv-arena settings-shell">
+    <main className="arena-content settings-workspace">
+      <header className="arena-heading settings-heading">
+        <h1>Settings</h1>
+        <button type="button" className="arena-secondary" onClick={onExit}><PixelIcon name="exit" size={16} /> Main Menu</button>
+      </header>
+      <SettingsNavigation label="Settings categories" sections={SECTIONS} active={active} onSelect={setActive} />
+
+      <div className="settings-panel settings-panel-grid" hidden={active !== 'appearance'}>
+        <SettingCard title="Appearance">
+          <div className="settings-row"><h3>App theme</h3><span className="settings-theme"><ThemeChip /></span></div>
+          <div className="settings-row"><h3>Menu artwork</h3><MenuArtworkPicker /></div>
+          <div className="settings-row"><h3>Menu style</h3><MenuStylePicker /></div>
+        </SettingCard>
+        <SettingCard title="Music & sound"><AudioSettings /></SettingCard>
+      </div>
+
+      <div className="settings-panel settings-panel-grid" hidden={active !== 'gameplay'}>
+        <SettingCard title="Default difficulty" blurb="Used when starting a new run. You can also choose a difficulty in each mode.">
+          <DefaultDifficulty />
+        </SettingCard>
+        <SettingCard title="Graphics" blurb="Lite reduces animation and uses fewer simulation workers. Auto chooses for your device.">
+          <PerformanceToggle />
+        </SettingCard>
+        <SettingCard title="Accessibility"><AccessibilityToggles /></SettingCard>
+      </div>
+
+      <div className="settings-panel settings-panel-grid" hidden={active !== 'saves'}>
+        <div className="wide"><SaveStatus /></div>
+        <SettingCard title="Backup everything">{backup}</SettingCard>
+        <SettingCard title="League recovery">{recovery}</SettingCard>
+        <div className="wide"><CareerCloud /></div>
+      </div>
+
+      <div className="settings-panel settings-panel-grid" hidden={active !== 'support'}>
+        <SettingCard title="Install the app">
+          <p className="settings-install"><InstallAppButton /></p>
+          <p className="hint-text settings-install-note">You're playing the installed app.</p>
+        </SettingCard>
+        <SettingCard title="Privacy">
+          <p className="settings-links"><PrivacyLink /> · <CookieSettingsLink /></p>
+          {import.meta.env.VITE_BUILD_STAMP && <p className="hint-text settings-build">Version {import.meta.env.VITE_BUILD_STAMP}</p>}
+        </SettingCard>
+        <SettingCard title="Help">
+          <details className="settings-utility"><summary>Event calendar</summary><EventCalendar /></details>
+          <details className="settings-utility"><summary>Search the game glossary</summary><Glossary /></details>
+          <Diagnostics />
+        </SettingCard>
+        {!IS_DESKTOP_BUILD && <SettingCard title="Online services">
+          <details className="settings-utility"><summary>Online status</summary><OnlineStatus /></details>
+        </SettingCard>}
+      </div>
+    </main>
   </div>;
 }

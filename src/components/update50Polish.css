@@ -24,11 +24,8 @@
 .cv-site-footer p { color: var(--look-muted); margin: 8px 0; }
 .cv-site-footer nav { line-height: 2.5; align-self: center; }
 .cv-site-footer .studio-mark { grid-column: 1 / -1; border-top: 1px solid var(--look-line); padding-top: 12px; }
-.settings-groups { display: grid; gap: 16px; }
-.settings-groups > details, .p820-setup-details { border: 1px solid var(--look-line); border-radius: 10px; background: var(--look-panel); padding: 16px; }
-.settings-groups > details > summary, .p820-setup-details > summary { cursor: pointer; font: 600 18px/1.5 var(--look-body); color: var(--look-text); }
-.settings-groups .setting-cards { padding-top: 18px; gap: 18px; }
-.settings-groups .setting-card { min-width: 0; }
+.p820-setup-details { border: 1px solid var(--look-line); border-radius: 10px; background: var(--look-panel); padding: 16px; }
+.p820-setup-details > summary { cursor: pointer; font: 600 18px/1.5 var(--look-body); color: var(--look-text); }
 .p820-quickstart { padding: clamp(18px,4vw,32px); border: 2px solid var(--look-accent); border-radius: 12px; background: var(--look-panel); display: grid; gap: 12px; }
 .p820-quickstart ol { display: flex; flex-wrap: wrap; gap: 12px 32px; padding-left: 24px; }
 .p820-quickstart p { color: var(--look-muted); max-width: 65ch; }

@@ -59,18 +59,15 @@ export function ImportPage({ teams, onAddToTeam, onBuildLeague }: Props) {
   return (
     <div className="import-page">
       <p className="hint-text">
-        Import pipeline: Raw CSV → Parser → Normalizer (estimates attributes from box-score
-        stats — tagged "generated", never claimed as official ratings) → Player Matching →
-        Validation → ready to add to a team roster. Paste your own CSV or use the loaded
-        fictional sample.
+        Paste a player CSV or use the sample. Preview the rows and any warnings before adding players. The game estimates attributes from their stats.
       </p>
       <textarea
-        className="code-editor" rows={8} spellCheck={false}
+        className="code-editor" rows={8} spellCheck={false} aria-label="Player CSV"
         value={csvText} onChange={(e) => setCsvText(e.target.value)}
       />
       <div className="code-mode-actions">
-        <button className="primary" onClick={runPipeline}>Run Import Pipeline</button>
-        <button onClick={() => setCsvText(SAMPLE_IMPORT_CSV)}>Load Sample Data</button>
+        <button className="primary" onClick={runPipeline}>Preview players</button>
+        <button onClick={() => setCsvText(SAMPLE_IMPORT_CSV)}>Load sample CSV</button>
       </div>
 
       {report && (
@@ -98,26 +95,30 @@ export function ImportPage({ teams, onAddToTeam, onBuildLeague }: Props) {
 
       {rows && (
         <>
-          <table className="db-table">
-            <thead><tr><th></th><th>Name</th><th>Season</th><th>3PT (est.)</th><th>Warnings</th></tr></thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.playerId}>
-                  <td><input type="checkbox" checked={selected.has(r.playerId)} onChange={() => toggle(r.playerId)} /></td>
-                  <td>{r.displayName}</td>
-                  <td>{r.season.season}</td>
-                  <td>{r.season.attributes.offense.threePoint.toFixed(0)}</td>
-                  <td className="hint-text">{r.warnings.join(' ')}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="stat-table-scroll">
+            <table className="db-table">
+              <thead><tr><th></th><th>Name</th><th>Season</th><th>3PT (est.)</th><th>Warnings</th></tr></thead>
+              <tbody>
+                {rows.map((r, index) => (
+                  <tr key={`${r.playerId}-${index}`}>
+                    <td><input aria-label={`Select ${r.displayName}`} type="checkbox" checked={selected.has(r.playerId)} onChange={() => toggle(r.playerId)} /></td>
+                    <td>{r.displayName}</td>
+                    <td>{r.season.season}</td>
+                    <td>{r.season.attributes.offense.threePoint.toFixed(0)}</td>
+                    <td className="hint-text">{r.warnings.join(' ')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <div className="code-mode-actions">
-            <select value={targetTeamId} onChange={(e) => setTargetTeamId(e.target.value)}>
-              {teams.map((t) => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}
-            </select>
-            <button className="primary" disabled={teams.length === 0} onClick={addSelected}>Add {selected.size} selected to team</button>
-            <button onClick={buildLeague}>Build New League From Selected (grouped by Team column)</button>
+            {teams.length > 0 && <>
+              <select aria-label="Team for imported players" value={targetTeamId} onChange={(e) => setTargetTeamId(e.target.value)}>
+                {teams.map((t) => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}
+              </select>
+              <button className="primary" onClick={addSelected}>Add {selected.size} selected to team</button>
+            </>}
+            <button className={teams.length === 0 ? 'primary' : undefined} onClick={buildLeague}>Build league from selected players</button>
           </div>
         </>
       )}

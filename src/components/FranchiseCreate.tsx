@@ -145,7 +145,7 @@ export function FranchiseCreate({ onBack, onStart, busy = null, initial = 'free'
             <span className="create-choice-blurb">{d.blurb}</span>
             <small className="create-world-rules">{gameLengthText(d.periods, d.minutes)} · {d.shotClock}-second clock · playoffs: {d.playoffs.teams} teams, {d.playoffs.gamesToWin === 1 ? 'one game a round' : `first to ${d.playoffs.gamesToWin}`}</small>
           </button>; })}</div>
-          <p className="hint-text">Real club names; the players are generated in each league's mix of home players and imports, at its level. Know the real rosters? Open Settings → Import Data in your league and paste them (name, team, height, position, per-game stats): they are rated from their numbers.</p>
+          <p className="hint-text">Real clubs start with generated rosters. To add real players, open CSV import in Franchise settings and paste their names, teams, heights, positions and per-game stats.</p>
         </div>}
         {(source === 'history' || source === 'csv') && <div className="create-sub">
           <label className="create-check"><input type="checkbox" checked={source === 'csv'} onChange={e => setSource(e.target.checked ? 'csv' : 'history')} /> Use my own data instead (import a CSV after the league opens)</label>
