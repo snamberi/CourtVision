@@ -78,7 +78,7 @@ begin
  ), play as (
   select g.day,count(*) measured,sum(g.seconds) seconds,max(g.seconds) longest
   from cv_dev_private.daily_engagement g join eligible e on e.id=g.user_id where g.day between d-89 and d group by g.day
- ), days as (select d-i day from generate_series(0,89) i)
+ ), days as (select d-i as day from generate_series(0,89) i)
  select jsonb_build_object('asOf',now(),'visitStarted',visit_start,'playStarted',play_start,
  'series',jsonb_agg(jsonb_build_object('day',days.day,
  'visitors',case when days.day>=visit_start then coalesce(v.visitors,0) end,
