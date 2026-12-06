@@ -5,7 +5,6 @@ import type { Appearance } from '../visuals/playerSprite';
 import { memo, useMemo } from 'react';
 import { teamColors } from '../simulation/teamColors';
 import { buildPlayerSprite, SPRITE_WIDTH, SPRITE_HEIGHT, PORTRAIT_VIEWBOX } from '../visuals/playerSprite';
-import { spriteBuild, type PlayerBuild } from '../visuals/pixelPlayer';
 
 export type AvatarMode = 'full' | 'portrait';
 
@@ -17,7 +16,6 @@ interface PlayerAvatarProps {
   secondaryColor?: string;
   jerseyNumber?: number | null;
   heightInches?: number;
-  build?: PlayerBuild;
   /** Optional appearance-only aging; never changes the player's saved identity. */
   age?: number;
   mode?: AvatarMode;
@@ -34,7 +32,7 @@ interface PlayerAvatarProps {
  * Paths are grouped by color and memoized: detailed sprites use a compact set of SVG paths.
  */
 export const PlayerAvatar = memo(function PlayerAvatar({
-  playerId, teamId, primaryColor, secondaryColor, jerseyNumber, heightInches, build, age, jerseyStyle,
+  playerId, teamId, primaryColor, secondaryColor, jerseyNumber, heightInches, age, jerseyStyle,
   mode = 'full', size = 48, className, title, pose, appearance,
 }: PlayerAvatarProps) {
   const identity = useTeamIdentity(teamId);
@@ -47,8 +45,8 @@ export const PlayerAvatar = memo(function PlayerAvatar({
   const style = jerseyStyle ?? identity?.jerseyStyle;
   const primary = primaryColor ?? colors.primary;
   const secondary = secondaryColor ?? colors.secondary;
-  const paths = useMemo(() => buildPlayerSprite({ playerId, primary, secondary, jerseyNumber, age, build, jerseyStyle: style, pose, appearance: stableLook }),
-    [playerId, primary, secondary, jerseyNumber, age, build, style, pose, stableLook]);
+  const paths = useMemo(() => buildPlayerSprite({ playerId, primary, secondary, jerseyNumber, age, jerseyStyle: style, pose, appearance: stableLook }),
+    [playerId, primary, secondary, jerseyNumber, age, style, pose, stableLook]);
   const scale = heightInches && Number.isFinite(heightInches) ? Math.max(0.86, Math.min(1.16, heightInches / 79)) : 1;
   const width = Math.round(size * scale);
   const height = Math.round(width * (mode === 'portrait' ? 1 : SPRITE_HEIGHT / SPRITE_WIDTH));
@@ -81,10 +79,9 @@ interface PlayerNameTagProps {
 
 /** The common "small portrait avatar + name" pairing used in list rows throughout the app — tables, checkboxes, compare cards, wherever a player's name shows up. Deliberately omits heightInches-based scaling by default (a fixed-size icon reads better in a dense table row) unless explicitly passed. */
 export function PlayerNameTag({ season, playerId, teamId, jerseyNumber, heightInches, name, size = 26, className }: PlayerNameTagProps) {
-  const physical = season?.attributes.physical;
   return (
     <span className={className ? `player-name-with-avatar ${className}` : 'player-name-with-avatar'}>
-      <PlayerAvatar playerId={playerId} teamId={teamId} jerseyNumber={jerseyNumber} heightInches={heightInches} build={spriteBuild(physical?.heightInches, physical?.weightLbs)} mode="portrait" size={size} />
+      <PlayerAvatar playerId={playerId} teamId={teamId} jerseyNumber={jerseyNumber} heightInches={heightInches} mode="portrait" size={size} />
       <span>{name ?? playerId}{season && <PlayerStatSummary player={season} />}</span>
     </span>
   );

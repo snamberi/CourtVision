@@ -73,7 +73,7 @@ for i, player in enumerate(players):
     x = gutter + i * player_step
     place(sheet, player['grid'], x, player_top, 2)
     draw.text((x + 12, player_top + native_size * 2 + 5), player['name'], font=font(13), fill=text)
-draw.text((gutter, views_top), 'Eight directions', font=font(18, True), fill=accent)
+draw.text((gutter, views_top), 'Three-quarter stance and mirror', font=font(18, True), fill=accent)
 for i, view in enumerate(views):
     x = gutter + i * pose_step
     place(sheet, view['grid'], x, views_top + 16)

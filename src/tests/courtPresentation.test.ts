@@ -6,16 +6,17 @@ import type {CourtActor} from '../simulation/courtMotion';
 const actor:CourtActor={id:'Stephen Curry',teamId:'GSW',x:500,y:310,jump:0,stride:1,pose:'run',facing:1,vx:100,vy:0,cycle:.3,gait:'run'};
 const hoop={x:900,y:310},ball={x:512,y:307,z:23,spin:0};
 describe('court presentation',()=>{
- it('selects eight directions without mirroring jersey digits or changing identity',()=>{
+ it('collapses court directions to the same two player drawings',()=>{
   const expected:CourtView[]=['right','frontRight','front','frontLeft','left','backLeft','back','backRight'];
   const sprites=new Set<string>();
   for(let i=0;i<8;i++){
    const view=courtView(Math.cos(i*Math.PI/4)*100,Math.sin(i*Math.PI/4)*100);
    expect(view).toBe(expected[i]);
-   const paths=actionSprite('view-test',ANIMATIONS.run[0],{playerId:actor.id,primary:'#1d428a',secondary:'#ffc72c',jerseyNumber:30,view});
+   const facing = view.toLowerCase().endsWith('left') ? -1 : 1;
+   const paths=actionSprite('view-test',ANIMATIONS.run[0],{playerId:actor.id,primary:'#1d428a',secondary:'#ffc72c',jerseyNumber:30},facing);
    expect(paths.some(p=>p.fill==='#1d428a')).toBe(true);sprites.add(JSON.stringify(paths));
   }
-  expect(sprites.size).toBe(8);
+  expect(sprites.size).toBe(2);
  });
  it('keeps a foot planted during grounded running and bends on braking',()=>{
   for(let i=0;i<32;i++){
@@ -49,7 +50,7 @@ describe('court presentation',()=>{
    const a={...actor,pose:'dribble' as const,stride:0,vx:0,facing};
    const b={x:a.x+12*facing,y:a.y-3,z:23,spin:0};
    const visual=presentAthlete(a,b,hoop,true);
-   const grid=rasterizePoseGrid(visual.pose,{playerId:a.id,primary:'#1d428a',secondary:'#ffc72c',view:visual.view},visual.facing);
+   const grid=rasterizePoseGrid(visual.pose,{playerId:a.id,primary:'#1d428a',secondary:'#ffc72c'},visual.facing);
    const x=Math.round(ORIGIN_X+(b.x-a.x-visual.offsetX)/visual.scale);
    const y=Math.round(ORIGIN_Y+(b.y-ballHeight(b.z)-a.y+visual.lift)/visual.scale);
    const near=grid.slice(y-3,y+4).flatMap(row=>row.slice(x-3,x+4));

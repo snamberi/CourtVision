@@ -3,7 +3,7 @@
  * hair, beard and headwear choices while receiving the more detailed artwork.
  */
 import { likenessOf } from './likeness';
-import { buildPixelPlayer, PLAYER_PIXELS, type PlayerBuild, type PlayerView } from './pixelPlayer';
+import { buildPixelPlayer, PLAYER_PIXELS, type PlayerView } from './pixelPlayer';
 
 export const SPRITE_WIDTH = PLAYER_PIXELS;
 export const SPRITE_HEIGHT = PLAYER_PIXELS;
@@ -122,8 +122,9 @@ export interface SpriteOptions {
   primary: string;
   secondary: string;
   jerseyNumber?: number | null;
+  /** Optional display text keeps a leading zero on reference and custom jerseys. */
+  jerseyLabel?: string;
   age?: number;
-  build?: PlayerBuild;
   /** 'raise': both arms up (celebrations, holding a trophy overhead); 'none': no arms (the court animations draw their own). */
   pose?: 'stand' | 'raise' | 'none';
   /** false: no legs or shoes (the court animations draw their own). */

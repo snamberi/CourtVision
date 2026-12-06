@@ -1,5 +1,5 @@
 import { buildPlayerGrid, outlineGrid, gridToPaths, playerTraits, type Appearance, type SpriteGrid, type SpritePath } from './playerSprite';
-import { BUILD_WIDTH, drawPlayerShoe, PLAYER_PIXELS, PLAYER_CENTER_X, PLAYER_FEET_Y, PLAYER_NECK_Y, PLAYER_SHOULDER_Y, PLAYER_HIP_Y, RIG_X_SCALE, RIG_Y_SCALE, RIG_HEAD_SCALE, RIG_LEAN_SCALE, type PlayerBuild, type PlayerView } from './pixelPlayer';
+import { drawPlayerShoe, PLAYER_PIXELS, PLAYER_CENTER_X, PLAYER_FEET_Y, PLAYER_NECK_Y, PLAYER_SHOULDER_Y, PLAYER_HIP_Y, RIG_X_SCALE, RIG_Y_SCALE, RIG_HEAD_SCALE, RIG_LEAN_SCALE, type PlayerView } from './pixelPlayer';
 
 /*
  * Frame-by-frame court animations for the players everyone already knows: the head, face, hair, beard, headwear and
@@ -41,6 +41,7 @@ const LEGS_TOGETHER = { lK: [16, 44], lF: [16, 49], rK: [24, 44], rF: [24, 49] }
 const LEGS_TUCK = { lK: [15, 43], lF: [14, 47], rK: [25, 43], rF: [26, 47] } as const;
 
 const STAND = pose({ body: [0, 0], lE: [8, 32], lH: [6, 37], rE: [32, 32], rH: [34, 37], ...LEGS_STAND });
+const JOINTS = ['body', 'lE', 'lH', 'rE', 'rH', 'lK', 'lF', 'rK', 'rF'] as const;
 const BREATH = pose({ ...STAND, body: [0, 1] });
 /** Triple threat: knees bent, the ball on the right hip. */
 const READY = pose({ body: [0, 2], lE: [11, 34], lH: [20, 36], rE: [31, 34], rH: [27, 37], ...LEGS_BENT });
@@ -477,15 +478,17 @@ function mix(a: string, b: string, t: number): string {
 }
 
 export type CourtView = PlayerView;
-export interface ActionLook { view?: CourtView; playerId: string; primary: string; secondary: string; jerseyNumber?: number | null; age?: number; build?: PlayerBuild; jerseyStyle?: 'classic' | 'stripe' | 'split'; appearance?: Appearance }
+export interface ActionLook { playerId: string; primary: string; secondary: string; jerseyNumber?: number | null; jerseyLabel?: string; age?: number; jerseyStyle?: 'classic' | 'stripe' | 'split'; appearance?: Appearance }
 
 const upperCache = new Map<string, SpriteGrid>();
-const lookKey = (l: ActionLook) => `${l.view ?? 'front'}|${l.playerId}|${l.primary}|${l.secondary}|${l.jerseyNumber ?? ''}|${l.age ?? ''}|${l.build ?? 'standard'}|${l.jerseyStyle ?? ''}|${l.appearance ? JSON.stringify(l.appearance) : ''}`;
-function upperBody(look: ActionLook): SpriteGrid {
-  const key=lookKey(look);let grid=upperCache.get(key);
+const lookKey = (l: ActionLook) => `${l.playerId}|${l.primary}|${l.secondary}|${l.jerseyLabel ?? l.jerseyNumber ?? ''}|${l.age ?? ''}|${l.jerseyStyle ?? ''}|${l.appearance ? JSON.stringify(l.appearance) : ''}`;
+function upperBody(look: ActionLook, facing: number): SpriteGrid {
+  const view = facing < 0 ? 'left' : 'right';
+  const key = `${view}|${lookKey(look)}`;
+  let grid=upperCache.get(key);
   if(!grid){
     if(upperCache.size>600)upperCache.clear();
-    grid=buildPlayerGrid({...look,pose:'none',legs:false});upperCache.set(key,grid);
+    grid=buildPlayerGrid({...look,view,pose:'none',legs:false});upperCache.set(key,grid);
   }
   return grid;
 }
@@ -499,6 +502,11 @@ export function rasterizePoseGrid(input: Pose, look: ActionLook, facing = 1): Sp
   const p=facing<0?mirrorPose(input):input,t=playerTraits(look.playerId,look.appearance);
   const grid:SpriteGrid=Array.from({length:SPRITE_H},()=>Array(SPRITE_W).fill(null));
   const set=(x:number,y:number,c:string)=>{const xx=Math.round(x)+PAD_X,yy=Math.round(y)+PAD_TOP;if(xx>=0&&xx<SPRITE_W&&yy>=0&&yy<SPRITE_H)grid[yy][xx]=c;};
+  if (!input.lean && !input.lie && JOINTS.every(joint => input[joint] === STAND[joint])) {
+    const still = buildPlayerGrid({ ...look, view: facing < 0 ? 'left' : 'right' });
+    still.forEach((row, y) => row.forEach((cell, x) => { if (cell) set(x, y, cell); }));
+    return outlineGrid(grid);
+  }
   const rect=(x:number,y:number,w:number,h:number,c:string)=>{for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++)set(x+xx,y+yy,c);};
   // Integer Bresenham strokes: small square brushes, deliberately stepped edges.
   const line=(a:P,b:P,w:number,c:string)=>{
@@ -507,7 +515,6 @@ export function rasterizePoseGrid(input: Pose, look: ActionLook, facing = 1): Sp
     for(;;){rect(x-Math.floor(w/2),y-Math.floor(w/2),w,w,c);if(x===xx&&y===yy)break;const e=2*error;if(e>=dy){error+=dy;x+=sx;}if(e<=dx){error+=dx;y+=sy;}}
   };
   const skin=t.skin,light=mix(skin,'#ffe9cb',.25),dark=mix(skin,'#542c30',.35);
-  const build=BUILD_WIDTH[look.build??'standard'],limbWidth=Math.sign(build);
   const kit=hex(look.primary,'#1d428a'),trim=hex(look.secondary,'#ffc72c'),kitLight=mix(kit,WHITE,.2),kitDark=mix(kit,'#15121e',.35);
   const bx=Math.round(p.body[0]*RIG_X_SCALE),by=Math.round(p.body[1]*RIG_Y_SCALE),lean=Math.round((p.lean??0)*RIG_LEAN_SCALE);
   const joint=(v:P):P=>{const q=rigPoint(v);return[q[0]+bx+lean,q[1]+by];};
@@ -516,7 +523,7 @@ export function rasterizePoseGrid(input: Pose, look: ActionLook, facing = 1): Sp
     : [x+bx+lean,y+by];
   const leg=(hip:P,k:P,f:P)=>{
     const knee=rigPoint(k),foot=rigPoint(f),ankle:P=[foot[0],foot[1]-5];
-    line(hip,knee,10+limbWidth,skin);line(knee,ankle,7+limbWidth,skin);
+    line(hip,knee,9,skin);line(knee,ankle,7,skin);
     line([knee[0]+2,knee[1]],[ankle[0]+2,ankle[1]],1,dark);
     line([hip[0]-2,hip[1]],[knee[0]-2,knee[1]],2,light);
     rect(ankle[0]-4,ankle[1]-1,8,5,WHITE);rect(ankle[0]-4,ankle[1]-1,8,1,trim);
@@ -527,7 +534,7 @@ export function rasterizePoseGrid(input: Pose, look: ActionLook, facing = 1): Sp
   const arm=(shoulder:P,e:P,h:P,sleeve:boolean,band:boolean)=>{
     const sh=place(...shoulder),el=p.lie?rigPoint(e):joint(e),hand=p.lie?rigPoint(h):joint(h);
     const a=sleeve?WHITE:skin,shade=sleeve?'#b9bdc9':dark;
-    line(sh,el,9+limbWidth,a);line(el,hand,6+limbWidth,a);
+    line(sh,el,8,a);line(el,hand,6,a);
     line([sh[0]-2,sh[1]],[el[0]-2,el[1]],2,sleeve?'#dedee8':light);
     if(band)rect(hand[0]-3,hand[1]-5,7,3,trim);
     rect(hand[0]-3,hand[1]-3,7,6,skin);
@@ -537,14 +544,13 @@ export function rasterizePoseGrid(input: Pose, look: ActionLook, facing = 1): Sp
     set(hand[0]-1,hand[1]+3,dark);set(hand[0]+1,hand[1]+3,dark);
   };
   // Far arm behind the body in profile, then the head/jersey, then the near arm.
-  const leftNear=look.view?.toLowerCase().endsWith('left')??false;
-  const left=()=>arm([31-build,PLAYER_SHOULDER_Y],p.lE,p.lH,t.sleeve,t.seed%3===0);
-  const right=()=>arm([65+build,PLAYER_SHOULDER_Y],p.rE,p.rH,false,t.seed%4<2);
-  const sideView=look.view==='left'||look.view==='right'||look.view?.startsWith('back');
-  if(sideView)(leftNear?right:left)();
-  const up=upperBody(look);
+  const leftNear=facing<0;
+  const left=()=>arm([38,PLAYER_SHOULDER_Y],p.lE,p.lH,t.sleeve,t.seed%3===0);
+  const right=()=>arm([60,PLAYER_SHOULDER_Y],p.rE,p.rH,false,t.seed%4<2);
+  (leftNear?right:left)();
+  const up=upperBody(look,facing);
   for(let y=0;y<PLAYER_PIXELS;y++)for(let x=0;x<PLAYER_PIXELS;x++){const c=up[y][x];if(c){const q=place(x,y);set(q[0],q[1],c);}}
-  if(sideView)(leftNear?left:right)();else if(p.lH[0]>20&&p.rH[0]>=20){right();left();}else{left();right();}
+  (leftNear?left:right)();
   return outlineGrid(grid);
 }
 

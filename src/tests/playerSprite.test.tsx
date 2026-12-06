@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { buildPlayerSprite, buildPlayerGrid, playerTraits, detailedSpritePaths, HAIR_STYLES, BEARD_STYLES, HAT_STYLES } from '../visuals/playerSprite';
 import { PlayerAvatar } from '../components/PlayerAvatar';
-import { spriteBuild } from '../visuals/pixelPlayer';
 
 const player = { playerId: 'Damon Cross', primary: '#552583', secondary: '#fdb927', jerseyNumber: 1 };
 
@@ -36,14 +35,13 @@ describe('pixel player identity and rendering', () => {
     expect(buildPlayerSprite(player)).toEqual(buildPlayerSprite({ ...player }));
   });
 
-  it('draws distinct body widths without changing the same player’s face', () => {
-    const builds = [spriteBuild(74, 180), spriteBuild(), spriteBuild(82, 280)];
-    expect(builds).toEqual(['lean', 'standard', 'power']);
-    const [lean, standard, power] = builds.map(build => buildPlayerGrid({ ...player, build }));
-    expect(lean.slice(0, 36)).toEqual(power.slice(0, 36));
-    const occupied = (grid: typeof lean) => grid[44].filter(Boolean).length;
-    expect(occupied(lean)).toBeLessThan(occupied(standard));
-    expect(occupied(standard)).toBeLessThan(occupied(power));
+  it('mirrors the hand-drawn face and keeps the uniform lettering readable', () => {
+    const right = buildPlayerGrid({ ...player, jerseyLabel: '07', view: 'right' });
+    const left = buildPlayerGrid({ ...player, jerseyLabel: '07', view: 'left' });
+    expect(left.slice(0, 46)).toEqual(right.slice(0, 46).map(row => row.toReversed()));
+    const label = (grid: typeof left, x: number) =>
+      grid.slice(54, 61).map(row => row.slice(x, x + 11).map(cell => cell === player.secondary));
+    expect(label(left, 40)).toEqual(label(right, 45));
   });
 
   it('changes the kit after a trade while retaining identity colors', () => {

@@ -11,7 +11,7 @@ import type { CourtActor, CourtBall, CourtFrame, CourtPoint, CourtShot } from '.
 import { resolveTeamIdentity, type TeamIdentity } from '../simulation/teamIdentity';
 import { useTeamIdentity } from '../visuals/TeamIdentityContext';
 import { actionSprite, pickFrame, headTop, rigPoint, ORIGIN_X, ORIGIN_Y } from '../visuals/actionSprites';
-import { PLAYER_CENTER_X, PLAYER_PIXEL_SCALE, spriteBuild } from '../visuals/pixelPlayer';
+import { PLAYER_CENTER_X, PLAYER_PIXEL_SCALE } from '../visuals/pixelPlayer';
 import { presentAthlete, labelOffsets, RIM_HEIGHT, ballHeight } from '../visuals/courtPresentation';
 import { PlayerAvatar } from './PlayerAvatar';
 import { PixelBall } from './PixelIcon';
@@ -147,8 +147,7 @@ function Bench({x,y,players,kit,count=9,teamId,reaction=0}:{x:number;y:number;pl
  return <g data-testid={`bench-${teamId}`} data-reacting={reaction>0?'true':'false'}>{Array.from({length:count},(_,i)=>{const p=players[i],t=Math.max(0,Math.min(1,reaction-i*.025));
   const active=t>0&&t<.98;
   const f=pickFrame({pose:'idle',anim:active?{kind:i%4===0?'celebrate':i%4===1?'nightNight':'clap',t}:undefined,carrier:false,moving:false,ballZ:0});
-  const physical=p?.attributes.physical;
-  const sprite=p&&active?actionSprite(f.id,f.pose,{playerId:p.playerId,primary:kit.primary,secondary:kit.secondary,jerseyNumber:p.jerseyNumber,age:p.age,build:spriteBuild(physical?.heightInches,physical?.weightLbs),jerseyStyle:kit.jerseyStyle,appearance:p.appearance}):null;
+  const sprite=p&&active?actionSprite(f.id,f.pose,{playerId:p.playerId,primary:kit.primary,secondary:kit.secondary,jerseyNumber:p.jerseyNumber,age:p.age,jerseyStyle:kit.jerseyStyle,appearance:p.appearance}):null;
   return <g key={i} transform={`translate(${x+i*28},${y})`}>
    <rect x="0" y="6" width="22" height="18" fill="#1d2a3c" stroke="#0a111c" shapeRendering="crispEdges"/><rect x="2" y="0" width="18" height="10" fill="#2c3e55" shapeRendering="crispEdges"/>
    {p&&<><g className={active?'bench-rest bench-rest-hidden':'bench-rest'} transform="translate(-2,-14)"><PlayerAvatar playerId={p.playerId} teamId={teamId} size={26} jerseyNumber={p.jerseyNumber} age={p.age} primaryColor={kit.primary} secondaryColor={kit.secondary} jerseyStyle={kit.jerseyStyle} appearance={p.appearance}/></g>
@@ -281,12 +280,11 @@ const lastName=(id:string)=>{const parts=id.split(/[\s-]+/);return (parts[parts.
 function Athlete({actor,player,identity,hot,visual,sprites='native'}:{actor:CourtActor;player?:PlayerSeason;identity:TeamIdentity;hot:boolean;visual:ReturnType<typeof presentAthlete>;sprites?:CourtSprites}){
  const {pose,frameId,facing,view,lift,offsetX}=visual;
  const v2=sprites==='v2';
- const physical=player?.attributes.physical;
- const look={playerId:actor.id,primary:identity.primary,secondary:identity.secondary,jerseyNumber:player?.jerseyNumber,age:player?.age,build:spriteBuild(physical?.heightInches,physical?.weightLbs),jerseyStyle:identity.jerseyStyle,appearance:player?.appearance};
+ const look={playerId:actor.id,primary:identity.primary,secondary:identity.secondary,jerseyNumber:player?.jerseyNumber,age:player?.age,jerseyStyle:identity.jerseyStyle,appearance:player?.appearance};
  const [cv,cf]=chibiView(view,facing);
  // Both sprite grids occupy the same space on the court.
  const scale=v2?visual.scale*PLAYER_PIXEL_SCALE*1.38:visual.scale;
- const paths=v2?chibiSprite(frameId,pose,look,cv,cf):actionSprite(frameId,pose,{...look,view},facing);
+ const paths=v2?chibiSprite(frameId,pose,look,cv,cf):actionSprite(frameId,pose,look,facing);
  const top=-(v2?chibiHeadTop(pose):headTop(pose))*scale-lift;
  return <g className="court-player" data-player-id={actor.id} data-pose={actor.pose} data-view={view} data-sprites={sprites} data-frame={frameId} transform={`translate(${actor.x.toFixed(2)},${actor.y.toFixed(2)})`}>
   <g transform={`translate(${offsetX.toFixed(2)},${(-lift).toFixed(2)}) scale(${scale.toFixed(3)}) translate(${-(v2?CHIBI_ORIGIN_X:ORIGIN_X)},${-(v2?CHIBI_ORIGIN_Y:ORIGIN_Y)})`} shapeRendering="crispEdges">
