@@ -10,9 +10,6 @@ export function drawArcadeBaldScalp(r: Rect, skin: WardrobeShade) {
   r(45, 12, 12, 2, skin.c); r(41, 14, 19, 2, skin.c);
   r(39, 16, 23, 2, skin.c); r(37, 18, 27, 3, skin.c);
   r(36, 21, 29, 5, skin.c); r(36, 26, 8, 5, skin.c);
-  r(42, 16, 10, 2, skin.l); r(40, 18, 11, 2, skin.l);
-  r(38, 20, 10, 3, skin.l); r(38, 23, 7, 5, skin.l); r(39, 28, 4, 4, skin.l);
-  r(57, 14, 3, 2, skin.d); r(60, 16, 2, 2, skin.d);
   r(62, 18, 2, 3, skin.d); r(63, 21, 2, 5, skin.d);
 }
 
@@ -31,7 +28,7 @@ export function drawArcadeExpression(r: Rect, { brow, mouth, nose, iris, eyes, e
     r(x + width - 3, top + 1, 3, height, iris);
     r(x + width - 2, top + 1, 1, height, PLAYER_INK);
   }
-  r(54, 35, 2, 2, nose); r(53, 37, 3, 1, nose);
+  r(54, 35, 2, 2, nose);
   switch (expression) {
     case 'grin': r(49, 40, 8, 2, mouth); r(50, 40, 6, 1, IVORY); r(56, 39, 2, 1, mouth); break;
     case 'smile': r(51, 41, 5, 1, mouth); r(56, 40, 2, 1, mouth); break;

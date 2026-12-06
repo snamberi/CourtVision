@@ -1,6 +1,6 @@
 import { mix, playerTraits, type SpriteGrid, type SpriteOptions } from './playerSprite';
 import { drawArcadeBaldScalp, drawArcadeExpression, drawArcadeEyewear, PLAYER_INK as INK } from './arcadeFace';
-import { drawArcadeArms, drawArcadeLowerLegs, drawArcadeShoes, drawArcadeShorts } from './wardrobeFit';
+import { arcadeSkinShade, drawArcadeArms, drawArcadeLowerLegs, drawArcadeShoes, drawArcadeShorts } from './wardrobeFit';
 
 /** Each native cell holds one palette color or transparency. */
 export const PLAYER_PIXELS = 96;
@@ -30,11 +30,11 @@ const DIGITS: Record<string, string[]> = {
 const CURLS = [
   '.......hhh..hhh...',
   '....hhhhhhhhhhhh..',
-  '..hhhhlllhlhhhhlh.',
-  '.hhlllhhhlhhhhhhh.',
-  '.hhhhlllhhhhlhhhhh',
-  'hhlllhhhhhhhhhh.h.',
-  'hllhhhh.hhhhh...h.',
+  '..hhhhlllhhhhhhhh.',
+  '.hhllllhhhhhhhhhh.',
+  '.hhhhhhhhhhhhhhhhh',
+  'hhllhhhhhhhhhhh.h.',
+  'hhhhhhh.hhhhh...h.',
   'hhhhhh...........h',
   '.hhhh............h',
   '.hhh..............',
@@ -44,12 +44,11 @@ const color = (value: string, fallback: string) =>
   /^#[\da-f]{6}$/i.test(value) ? value : /^#[\da-f]{3}$/i.test(value) ? '#' + [...value.slice(1)].map(c => c + c).join('') : fallback;
 const leftView = (view?: PlayerView) => view?.toLowerCase().endsWith('left') ?? false;
 
-export function drawPlayerShoe(rect: Stamp, x: number, y: number, kit: string, kitLight: string, kitDark: string, trim: string, direction = 1) {
+export function drawPlayerShoe(rect: Stamp, x: number, y: number, kit: string, kitDark: string, trim: string, direction = 1) {
   const shoe: Stamp = (dx, dy, w, h, fill) => rect(x + (direction < 0 ? 1 - dx - w : dx), y + dy, w, h, fill);
   shoe(-5, -7, 9, 6, kitDark);
   shoe(-6, -4, 13, 5, kit);
   shoe(5, -3, 3, 3, kitDark);
-  shoe(-4, -4, 5, 3, kitLight);
   shoe(-2, -5, 5, 2, trim);
   shoe(-5, 0, 12, 2, CREAM);
 }
@@ -65,12 +64,12 @@ export function buildPixelPlayer(opts: SpriteOptions): SpriteGrid {
   const mirrored = leftView(opts.view);
   const rect: Stamp = (x, y, w, h, fill) => stamp(mirrored ? PLAYER_PIXELS - x - w : x, y, w, h, fill);
   const kit = color(opts.primary, '#096259'), trim = color(opts.secondary, CREAM);
-  const kitLight = mix(kit, CREAM, .23), kitDark = mix(kit, INK, .45);
-  const skin = traits.skin, highlight = mix(skin, '#ffe2af', .23);
-  const skinDark = mix(skin, '#442329', .39), lip = mix(skin, INK, .69);
-  const hair = traits.hair, hairLight = mix(hair, '#77606b', .34);
+  const kitDark = mix(kit, INK, .24);
+  const skinShade = arcadeSkinShade(traits.skin);
+  const { c: skin, d: skinDark } = skinShade;
+  const lip = mix(skin, INK, .69);
+  const hair = traits.hair, hairLight = mix(hair, '#77606b', .22);
   const uniform = opts.uniform !== false, stance = opts.stance ?? 'athletic';
-  const skinShade = { c: skin, l: highlight, d: skinDark };
   if (opts.legs !== false) {
     drawArcadeLowerLegs(rect, skinShade, stance);
     drawArcadeShoes(rect, { upper: kit, trim, sole: CREAM }, skinShade, stance);
@@ -81,17 +80,16 @@ export function buildPixelPlayer(opts: SpriteOptions): SpriteGrid {
   if (uniform) {
     rect(39, 46, 7, 7, kit); rect(55, 46, 7, 8, kitDark);
     rect(40, 51, 22, 17, kit); rect(58, 50, 4, 18, kitDark);
-    rect(41, 52, 4, 13, kitLight); rect(45, 49, 10, 3, trim);
-    rect(39, 48, 2, 8, trim); rect(60, 48, 2, 7, trim);
-    drawArcadeShorts(rect, { c: kit, l: kitLight, d: kitDark }, trim, stance);
-    if (opts.jerseyStyle === 'stripe') rect(43, 53, 15, 2, kitLight);
+    rect(45, 49, 10, 2, trim); rect(39, 48, 2, 7, trim);
+    drawArcadeShorts(rect, { c: kit, l: kit, d: kitDark }, trim, stance);
+    if (opts.jerseyStyle === 'stripe') rect(43, 62, 15, 2, mix(kit, trim, .5));
     if (opts.jerseyStyle === 'split') rect(53, 53, 5, 12, mix(kit, trim, .28));
   }
 
   if (opts.pose === 'raise') {
     for (const x of [33, 59]) {
       rect(x, 29, 7, 22, skin); rect(x + 5, 31, 2, 19, skinDark);
-      rect(x + 1, 23, 6, 9, skin); rect(x + 2, 24, 3, 2, highlight);
+      rect(x + 1, 23, 6, 9, skin);
     }
   } else if (opts.pose !== 'none' && uniform && traits.sleeve) {
     rect(33, 52, 6, 6, trim); rect(30, 57, 7, 5, trim);
@@ -109,12 +107,11 @@ export function buildPixelPlayer(opts: SpriteOptions): SpriteGrid {
     })));
   }
 
-  // The jaw stays at the neck anchor. The lighter forehead and near cheek form one plane.
+  // One skin tone across the face, with a short shadow at the far jaw.
   rect(42, 20, 20, 3, skin); rect(39, 22, 25, 15, skin);
   rect(38, 33, 26, 6, skin); rect(40, 39, 23, 3, skin); rect(43, 42, 18, 3, skin);
-  rect(34, 31, 6, 6, skin); rect(35, 33, 3, 3, skinDark);
-  rect(40, 24, 5, 9, highlight); rect(39, 34, 4, 4, highlight);
-  rect(62, 26, 2, 13, skinDark); rect(60, 39, 3, 3, skinDark); rect(54, 43, 7, 2, skinDark);
+  rect(34, 31, 6, 6, skin); rect(35, 33, 2, 2, skinDark);
+  rect(62, 34, 2, 5, skinDark); rect(61, 39, 2, 3, skinDark);
 
   const cut = traits.hairStyle;
   if (cut === 'bald') {
@@ -131,7 +128,7 @@ export function buildPixelPlayer(opts: SpriteOptions): SpriteGrid {
     const top = /flat|highTop|mohawk/i.test(cut) ? 11 : close ? 16 : 13;
     rect(41, top, 19, 3, hair); rect(37, top + 2, 26, 4, hair);
     rect(35, top + 6, 29, close ? 4 : 7, hair); rect(35, 22, 5, 7, hair); rect(61, 21, 4, 4, hair);
-    rect(40, top + 3, 11, 2, hairLight); rect(38, top + 5, 5, 2, hairLight);
+    rect(40, top + 3, 10, 2, hairLight);
     if (cut.startsWith('mohawk')) {
       rect(40, 17, 5, 4, skin); rect(57, 17, 7, 4, skin);
       rect(46, 9, 9, 9, hair); rect(47, 11, 3, 5, hairLight);

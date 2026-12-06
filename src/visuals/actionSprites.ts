@@ -1,6 +1,7 @@
 import { buildPlayerGrid, outlineGrid, gridToPaths, playerTraits, type Appearance, type SpriteGrid, type SpritePath } from './playerSprite';
 import { drawPlayerShoe, PLAYER_PIXELS, PLAYER_CENTER_X, PLAYER_FEET_Y, PLAYER_NECK_Y, PLAYER_SHOULDER_Y, PLAYER_HIP_Y, RIG_X_SCALE, RIG_Y_SCALE, RIG_HEAD_SCALE, RIG_LEAN_SCALE, type PlayerView } from './pixelPlayer';
 import { PLAYER_INK } from './arcadeFace';
+import { arcadeSkinShade } from './wardrobeFit';
 
 /*
  * Frame-by-frame court animations for the players everyone already knows: the head, face, hair, beard, headwear and
@@ -515,8 +516,8 @@ export function rasterizePoseGrid(input: Pose, look: ActionLook, facing = 1): Sp
     const dx=Math.abs(xx-x),dy=-Math.abs(yy-y),sx=x<xx?1:-1,sy=y<yy?1:-1;let error=dx+dy;
     for(;;){rect(x-Math.floor(w/2),y-Math.floor(w/2),w,w,c);if(x===xx&&y===yy)break;const e=2*error;if(e>=dy){error+=dy;x+=sx;}if(e<=dx){error+=dx;y+=sy;}}
   };
-  const skin=t.skin,light=mix(skin,'#ffe2af',.23),dark=mix(skin,'#442329',.39);
-  const kit=hex(look.primary,'#1d428a'),trim=hex(look.secondary,'#ffc72c'),kitLight=mix(kit,WHITE,.2),kitDark=mix(kit,'#15121e',.35);
+  const {c:skin,d:dark}=arcadeSkinShade(t.skin);
+  const kit=hex(look.primary,'#1d428a'),trim=hex(look.secondary,'#ffc72c'),kitDark=mix(kit,PLAYER_INK,.24);
   const bx=Math.round(p.body[0]*RIG_X_SCALE),by=Math.round(p.body[1]*RIG_Y_SCALE),lean=Math.round((p.lean??0)*RIG_LEAN_SCALE);
   const joint=(v:P):P=>{const q=rigPoint(v);return[q[0]+bx+lean,q[1]+by];};
   const place=(x:number,y:number):P=>p.lie
@@ -526,20 +527,18 @@ export function rasterizePoseGrid(input: Pose, look: ActionLook, facing = 1): Sp
     const knee=rigPoint(k),foot=rigPoint(f),ankle:P=[foot[0],foot[1]-5];
     line(hip,knee,9,skin);line(knee,ankle,7,skin);
     line([knee[0]+2,knee[1]],[ankle[0]+2,ankle[1]],1,dark);
-    line([hip[0]-2,hip[1]],[knee[0]-2,knee[1]],2,light);
     rect(ankle[0]-4,ankle[1]-1,8,5,WHITE);rect(ankle[0]-4,ankle[1]-1,8,1,trim);
-    drawPlayerShoe(rect,foot[0],foot[1],kit,kitLight,kitDark,trim,facing);
+    drawPlayerShoe(rect,foot[0],foot[1],kit,kitDark,trim,facing);
   };
   leg(place(39,PLAYER_HIP_Y),p.lK,p.lF);leg(place(57,PLAYER_HIP_Y),p.rK,p.rF);
   const arm=(shoulder:P,e:P,h:P,sleeve:boolean,band:boolean)=>{
     const sh=place(...shoulder),el=p.lie?rigPoint(e):joint(e),hand=p.lie?rigPoint(h):joint(h);
     const a=sleeve?WHITE:skin,shade=sleeve?'#b9bdc9':dark;
     line(sh,el,8,a);line(el,hand,6,a);
-    line([sh[0]-2,sh[1]],[el[0]-2,el[1]],2,sleeve?'#dedee8':light);
     if(band)rect(hand[0]-3,hand[1]-5,7,3,trim);
     rect(hand[0]-3,hand[1]-2,7,5,skin);
     rect(hand[0]-2,hand[1]+3,5,1,shade);
-    rect(hand[0]-3,hand[1]-3,3,2,light);
+    rect(hand[0]-3,hand[1]-3,3,2,skin);
     rect(hand[0]+2,hand[1],2,3,shade);
   };
   // Far arm behind the body in profile, then the head/jersey, then the near arm.

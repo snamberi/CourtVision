@@ -2,7 +2,7 @@ import { buildLegacyPlayerGrid as buildPlayerGrid, buildPlayerGrid as nativePlay
 import { teamColors } from '../simulation/teamColors';
 import { PLAYER_PIXELS } from './pixelPlayer';
 import { SKINS, HAIR_COLORS, SHOES, RAINBOW, outfitDef, colorHex, type AvatarLook, type Outfit } from '../profile/avatar';
-import { arcadeGarmentCut, drawArcadeLowerLegs, drawArcadeShoes, fitWardrobeRect, type ArcadeStance, type GarmentCut, type ShoeStyle, type WardrobeRect as Rect, type WardrobeShade as Shade } from './wardrobeFit';
+import { ARCADE_SKIN_SHADOW, arcadeGarmentCut, arcadeSkinShade, drawArcadeLowerLegs, drawArcadeShoes, fitWardrobeRect, type ArcadeStance, type GarmentCut, type ShoeStyle, type WardrobeRect as Rect, type WardrobeShade as Shade } from './wardrobeFit';
 import { drawArcadeEyewear, PLAYER_INK } from './arcadeFace';
 
 /*
@@ -578,9 +578,8 @@ function drawStudioBack(r: Rect, id: string) {
       const drift = Math.floor((y - 47) / 4);
       const left = 38 - drift, right = 64 + drift * 2;
       r(left, y, right - left, 1, base);
-      r(left, y, 2, 1, edge); r(right - 2, y, 2, 1, edge);
-      r(right - 9 - Math.floor(drift / 3), y, 6, 1, fold);
-      if (y >= 63) r(left + 5, y, 4, 1, fold);
+      r(right - 8, y, 8, 1, fold);
+      if (y >= 86) r(left, y, right - left, 1, edge);
     }
     return;
   }
@@ -635,60 +634,141 @@ function studioPose(outfit: Outfit): StudioPose {
   }
 }
 
-/** Readable garment shapes led by one large light plane and one identifying detail. */
-function drawStudioOutfit(r: Rect, cut: GarmentCut, outfit: Outfit, kit: { primary: string; secondary: string }, skin: Shade) {
-  const main = shade(outfit.main), trim = shade(outfit.trim);
+const flatCloth = (c: string): Shade => ({ c, l: c, d: mix(c, PLAYER_INK, .22) });
+
+/** Give each style one recognizable cut or emblem before adding a second colour. */
+function drawStudioOutfit(r: Rect, cut: GarmentCut, outfit: Outfit, skin: Shade) {
+  const main = flatCloth(outfit.main), trim = flatCloth(outfit.trim);
+  const dark = flatCloth('#292d3b'), denim = flatCloth('#465e7e');
+  const long = (top = main, pants = main) => { cut.top(top); cut.long(top); cut.trousers(pants); };
+  const short = (top = main, pants = trim) => { cut.top(top); cut.short(top); cut.trousers(pants); };
   switch (outfit.kind) {
+    case 'jersey': return;
     case 'hoodie':
-      cut.top(main); cut.long(main); cut.trousers(shade('#3c4457'));
-      r(43, 46, 14, 4, main.d); r(45, 49, 10, 2, main.l);
-      r(47, 51, 1, 5, WHITE); r(53, 51, 1, 4, WHITE);
-      r(44, 60, 13, 5, main.d); r(44, 60, 11, 3, main.c); r(46, 59, 8, 1, main.l);
+      long(main, dark);
+      r(44, 47, 13, 3, main.d); r(44, 60, 13, 4, main.d);
+      if (outfit.id === 'uglySweater') r(40, 55, 20, 4, trim.c);
       return;
     case 'tee':
-      cut.top(main); cut.short(main); cut.trousers(trim);
-      r(44, 47, 13, 3, main.d); r(47, 50, 8, 1, main.l);
-      r(53, 54, 5, 4, main.d); r(53, 54, 5, 1, main.l);
+      short(); r(45, 48, 11, 2, main.d);
       return;
     case 'varsity':
-      cut.top(main); cut.long(trim); cut.trousers(shade('#465e7e'));
-      r(40, 47, 22, 2, main.d); r(48, 50, 2, 16, main.d);
-      r(54, 53, 4, 5, trim.l); r(55, 54, 2, 3, main.c);
-      r(41, 66, 18, 2, trim.c); r(37, 63, 7, 1, main.c); r(62, 63, 6, 1, main.c);
+      cut.top(main); cut.long(trim); cut.trousers(denim);
+      r(49, 50, 2, 16, main.d); r(54, 53, 4, 4, trim.c);
       return;
     case 'suit': case 'tux': {
-      const cloth = shade(mix(outfit.main, '#687f9b', .23));
-      cut.top(cloth); cut.long(cloth); cut.trousers(shade(mix(outfit.main, '#738298', .45)));
-      r(46, 48, 10, 10, WHITE); r(46, 56, 9, 5, WHITE);
-      r(45, 48, 2, 4, cloth.l); r(46, 52, 2, 4, cloth.l); r(47, 56, 2, 4, cloth.l);
-      r(54, 48, 3, 4, cloth.d); r(53, 52, 3, 4, cloth.d); r(52, 56, 3, 5, cloth.d);
-      if (outfit.kind === 'suit') { r(49, 51, 3, 2, trim.d); r(50, 53, 2, 6, trim.c); }
-      else { r(47, 50, 7, 3, PLAYER_INK); r(49, 51, 3, 1, trim.c); }
-      r(55, 55, 4, 2, WHITE); r(50, 63, 2, 1, cloth.l);
+      const cloth = flatCloth(mix(outfit.main, '#687f9b', .18));
+      long(cloth, flatCloth(mix(outfit.main, '#738298', .34)));
+      r(46, 48, 10, 5, WHITE); r(48, 53, 6, 7, WHITE);
+      if (outfit.kind === 'suit') r(50, 50, 3, 8, trim.c);
+      else { r(47, 50, 8, 2, PLAYER_INK); r(50, 49, 2, 4, PLAYER_INK); }
       return;
     }
+    case 'track': case 'contestant':
+      long(); r(49, 49, 2, 17, trim.c); r(58, 52, 2, 14, trim.c);
+      if (outfit.kind === 'contestant') r(53, 53, 5, 3, WHITE);
+      return;
+    case 'overalls':
+      short(trim, main);
+      r(43, 47, 3, 12, main.c); r(53, 47, 3, 12, main.c); r(43, 55, 14, 12, main.c);
+      r(47, 58, 6, 4, main.d);
+      return;
+    case 'labcoat': case 'captain':
+      long(main, dark); cut.coat(main, dark.c);
+      r(47, 48, 6, 14, outfit.kind === 'labcoat' ? trim.c : dark.c);
+      if (outfit.kind === 'captain') { r(37, 47, 7, 2, trim.c); r(57, 47, 7, 2, trim.c); }
+      return;
+    case 'chef':
+      long(main, trim);
+      for (const x of [45, 54]) for (const y of [54, 60]) r(x, y, 2, 2, trim.c);
+      return;
+    case 'referee':
+      short();
+      for (const x of [40, 46, 52, 58]) r(x, 50, 2, 17, trim.c);
+      return;
+    case 'hawaiian':
+      short();
+      r(43, 52, 4, 4, '#efa5ad'); r(52, 59, 5, 4, WHITE); r(43, 63, 4, 3, trim.c);
+      return;
     case 'santa':
-      cut.top(main); cut.long(main); cut.trousers(main);
+      long();
       r(48, 48, 4, 19, trim.c); r(39, 66, 22, 3, trim.c);
-      r(39, 61, 23, 4, '#3b2936'); r(48, 61, 5, 4, '#dab674'); r(49, 62, 3, 2, '#3b2936');
-      r(36, 63, 8, 2, trim.c); r(61, 62, 7, 2, trim.d);
+      r(39, 61, 23, 3, '#3b2936'); r(48, 60, 5, 5, '#dab674');
       return;
-    case 'royal': case 'sovereign': case 'wizard': {
-      const gold = trim.c;
-      cut.top(main); cut.long(main); cut.trousers(shade(main.d)); cut.coat(main, main.d);
-      r(38, 47, 25, 3, outfit.kind === 'royal' && outfit.id !== 'sovereign' ? WHITE : gold);
-      r(44, 50, 3, 4, gold); r(47, 54, 4, 4, gold); r(50, 58, 4, 5, gold);
-      r(39, 65, 22, 3, main.d); r(48, 65, 5, 3, gold);
-      r(38, 79, 9, 2, gold); r(52, 79, 8, 2, trim.d);
-      if (outfit.kind === 'wizard') { r(44, 57, 2, 5, gold); r(42, 59, 6, 1, gold); }
+    case 'armor': case 'warriorArmor': {
+      const under = outfit.kind === 'warriorArmor' ? flatCloth('#293e7c') : trim;
+      long(under, under);
+      r(39, 47, 24, 3, outfit.kind === 'warriorArmor' ? trim.c : main.d);
+      r(41, 50, 19, 12, main.c); r(43, 61, 15, 4, main.d);
       return;
     }
-    default: drawOutfit(fitWardrobeRect(r, TORSO_X, TORSO_Y), outfit, kit, skin, cut);
+    case 'astronaut':
+      long(); r(43, 53, 14, 8, trim.c); r(46, 55, 8, 3, '#336d94');
+      return;
+    case 'trainer': case 'pirate':
+      short(outfit.kind === 'pirate' ? skin : trim, denim);
+      r(39, 48, 7, 19, main.c); r(55, 48, 7, 19, main.d);
+      return;
+    case 'arcade80s': case 'sailor':
+      short();
+      r(44, 48, 13, 3, trim.c);
+      r(47, 54, 7, 4, outfit.kind === 'sailor' ? '#bd4957' : trim.c);
+      return;
+    case 'guard': case 'demonHunter': case 'gakuran': case 'sorcerer':
+      long(); r(44, 47, 13, 3, trim.c);
+      r(49, 51, 2, 13, main.d); r(49, 55, 2, 2, trim.c);
+      return;
+    case 'webHero':
+      long(main, trim);
+      r(53, 56, 9, 11, trim.c); r(45, 54, 8, 2, PLAYER_INK); r(48, 52, 2, 7, PLAYER_INK);
+      return;
+    case 'hero': case 'capedHero': case 'plugsuit':
+      long();
+      r(39, 65, 22, 3, trim.c);
+      r(47, 52, 7, 6, trim.c);
+      return;
+    case 'gi': case 'airNomad':
+      if (outfit.kind === 'gi') short(main, main); else long();
+      for (let i = 0; i < 4; i++) r(42 + i * 2, 49 + i * 3, 5, 3, trim.c);
+      r(39, 63, 22, 3, trim.d);
+      return;
+    case 'ninja':
+      long(); r(38, 47, 25, 5, trim.c); r(49, 53, 2, 13, trim.c);
+      return;
+    case 'scout':
+      long(main, flatCloth(WHITE)); r(39, 47, 24, 8, main.d); r(48, 52, 4, 3, trim.c);
+      return;
+    case 'haori':
+      long(main, trim); cut.coat(main, trim.c);
+      r(40, 51, 7, 7, trim.c); r(52, 58, 8, 7, trim.c);
+      r(38, 74, 8, 7, trim.c); r(52, 69, 8, 6, trim.c);
+      return;
+    case 'cloudrobe': case 'soulReaper': case 'kimono': case 'flamecloak':
+      long(); cut.coat(main, main.d);
+      if (outfit.kind === 'cloudrobe') {
+        r(43, 54, 9, 4, trim.c); r(45, 52, 5, 2, trim.c); r(53, 73, 8, 4, trim.c);
+      } else if (outfit.kind === 'flamecloak') {
+        r(35, 80, 27, 3, trim.c); r(40, 76, 4, 5, trim.c); r(55, 75, 4, 6, trim.c);
+      } else {
+        r(44, 48, 10, 3, trim.c); r(39, 63, 22, 3, trim.c);
+        if (outfit.id === 'skeletonRobe') r(45, 55, 10, 2, trim.c);
+      }
+      return;
+    case 'royal': case 'sovereign': case 'wizard':
+      long(main, flatCloth(main.d)); cut.coat(main, main.d);
+      r(39, 47, 23, 3, outfit.kind === 'royal' && outfit.id !== 'sovereign' ? WHITE : trim.c);
+      if (outfit.kind === 'sovereign') {
+        r(43, 50, 4, 4, trim.c); r(46, 54, 4, 4, trim.c); r(49, 58, 4, 5, trim.c);
+      } else if (outfit.kind === 'wizard') {
+        r(48, 55, 2, 7, trim.c); r(45, 57, 8, 2, trim.c);
+      } else r(49, 51, 3, 15, trim.c);
+      r(38, 79, 22, 2, trim.c);
+      return;
   }
 }
 
 function drawArcadeHeadwear(r: Rect, id: string, kit: string, hair: string) {
-  const cap = shade(kit), red = shade('#c8102e');
+  const cap = flatCloth(kit), red = flatCloth('#c8102e');
   switch (id) {
     case 'crown': case 'blueCrown': case 'iceCrown': case 'flameCrown': {
       const [metal, shadow, jewel] = id === 'iceCrown' ? ['#b8dce6', '#577990', '#f4f5de']
@@ -699,32 +779,29 @@ function drawArcadeHeadwear(r: Rect, id: string, kit: string, hair: string) {
       return;
     }
     case 'cap': case 'capBack': case 'propeller': {
-      const s = id === 'propeller' ? shade('#4da3ff') : cap;
+      const s = id === 'propeller' ? flatCloth('#4da3ff') : cap;
       r(38, 6, 21, 3, s.c); r(33, 9, 31, 6, s.c); r(31, 14, 35, 7, s.c);
-      r(37, 9, 9, 2, s.l); r(53, 9, 1, 11, s.d); r(61, 12, 4, 8, s.d); r(31, 20, 35, 2, s.d);
-      if (id === 'capBack') { r(28, 20, 16, 3, s.d); r(51, 18, 7, 2, hair); r(48, 20, 12, 1, s.l); }
-      else { r(51, 20, 20, 3, s.d); r(56, 20, 12, 1, s.l); r(49, 13, 4, 3, WHITE); }
+      r(31, 20, 35, 2, s.d);
+      if (id === 'capBack') { r(28, 20, 16, 3, s.d); r(51, 18, 7, 2, hair); }
+      else { r(51, 20, 20, 3, s.d); r(50, 13, 3, 3, WHITE); }
       if (id === 'propeller') { r(48, 1, 3, 5, '#ffd166'); r(39, 1, 10, 2, '#e8322e'); r(50, 0, 9, 2, '#6fdc93'); }
       return;
     }
     case 'beanie': case 'beanieCuffed': case 'skullCap': {
       const top = id === 'skullCap' ? 9 : 4;
       r(39, top, 19, 3, cap.c); r(34, top + 3, 28, 4, cap.c); r(30, top + 7, 35, 20 - top - 7, cap.c);
-      r(41, top + 2, 5, 1, cap.l); r(38, top + 5, 1, 14 - top, cap.l); r(58, top + 5, 2, 14 - top, cap.d);
       r(31, 19, 35, 3, cap.d);
-      if (id === 'beanieCuffed') { r(29, 18, 38, 5, cap.l); r(30, 22, 36, 1, cap.d); r(53, 19, 5, 3, WHITE); }
+      if (id === 'beanieCuffed') r(29, 18, 38, 5, cap.d);
       return;
     }
     case 'bucket':
       r(38, 7, 23, 3, cap.c); r(35, 10, 29, 9, cap.c); r(31, 17, 36, 4, cap.d);
-      r(28, 20, 43, 3, cap.c); r(26, 22, 47, 2, cap.d); r(33, 20, 17, 1, cap.l);
-      r(39, 10, 6, 2, cap.l);
+      r(28, 20, 43, 3, cap.c); r(26, 22, 47, 2, cap.d);
       return;
     case 'santaHat':
-      r(43, 2, 18, 3, red.l); r(39, 5, 26, 3, red.c); r(35, 8, 33, 4, red.c);
+      r(43, 2, 18, 3, red.c); r(39, 5, 26, 3, red.c); r(35, 8, 33, 4, red.c);
       r(33, 12, 30, 6, red.c); r(62, 9, 7, 7, red.d); r(69, 12, 4, 5, red.d);
-      r(37, 10, 4, 6, red.l); r(32, 17, 33, 5, WHITE); r(34, 21, 29, 1, '#c8b7ad');
-      r(69, 15, 6, 6, WHITE); r(70, 20, 4, 2, '#c8b7ad');
+      r(32, 17, 33, 5, WHITE); r(69, 15, 6, 6, WHITE);
       return;
   }
   if ((HAT_STYLES as readonly string[]).includes(id)) {
@@ -754,14 +831,14 @@ export function buildAvatarGrid({ look, team }: AvatarOptions): { grid: SpriteGr
     }
   };
   const r = brush((x, y, color) => { grid[y][x] = color; });
-  const skin = shade(skinBase), hair: Shade = { c: hairBase, l: mix(hairBase, '#a8a0b4', .3), d: mix(hairBase, OUTLINE, .4) };
+  const skin = arcadeSkinShade(skinBase), hair: Shade = { c: hairBase, l: mix(hairBase, '#a8a0b4', .18), d: mix(hairBase, OUTLINE, .25) };
 
   drawArcadeLowerLegs(brush((x, y, color) => { grid[y][x] ??= color; }), skin, stance);
   if (!jersey) {
     const coverage = new Uint8Array(AVATAR_W * AVATAR_H);
     const cut = arcadeGarmentCut(brush((x, y, color) => { coverage[y * AVATAR_W + x] = 1; grid[y][x] = color; }), stance);
     const detail = brush((x, y, color) => { if (coverage[y * AVATAR_W + x]) grid[y][x] = color; });
-    drawStudioOutfit(detail, cut, o, kit, skin);
+    drawStudioOutfit(detail, cut, o, skin);
   }
   const shoes = jersey && look.shoes === 'team'
     ? { upper: kit.primary, trim: kit.secondary, sole: WHITE }
@@ -786,12 +863,11 @@ export function buildAvatarGrid({ look, team }: AvatarOptions): { grid: SpriteGr
     const add = (key: string, at: Recolor, toward: string, amt: number) => shades.set(mix(key, toward, amt), (x, y) => mix(at(x, y), toward, amt));
     if (patterned(skinHex)) {
       shades.set(SKIN_KEY, skinAt);
-      add(SKIN_KEY, skinAt, '#ffe2af', .23); add(SKIN_KEY, skinAt, '#442329', .39); add(SKIN_KEY, skinAt, '#100b12', .69);
-      add(SKIN_KEY, skinAt, WHITE, .25); add(SKIN_KEY, skinAt, OUTLINE, .4);
+      add(SKIN_KEY, skinAt, PLAYER_INK, ARCADE_SKIN_SHADOW); add(SKIN_KEY, skinAt, PLAYER_INK, .69);
     }
     if (patterned(hairHex)) {
       shades.set(HAIR_KEY, hairAt);
-      add(HAIR_KEY, hairAt, '#a8a0b4', .3); add(HAIR_KEY, hairAt, OUTLINE, .4); add(HAIR_KEY, hairAt, '#77606b', .34);
+      add(HAIR_KEY, hairAt, '#a8a0b4', .18); add(HAIR_KEY, hairAt, OUTLINE, .25); add(HAIR_KEY, hairAt, '#77606b', .22);
       add(HAIR_KEY, hairAt, PLAYER_INK, .25);
     }
     // Stubble and close fades blend skin and hair.
