@@ -18,6 +18,8 @@ import type { SaveSummary } from '../storage/saves';
 import { RivalAlerts } from './cloud/RivalAlerts';
 import { SaveSafetyNudge } from './cloud/SaveSafetyNudge';
 import { WelcomeSignIn, needsSignInWelcome } from './cloud/WelcomeSignIn';
+import { useSignInOpen } from '../cloud/signIn';
+import { PlayerVoiceMenu } from './menu/PlayerVoiceMenu';
 import { DISCORD_URL } from './DiscordLink';
 import { TrophyUnlock } from './locker/TrophyUnlock';
 import { MenuLearn } from './MenuLearn';
@@ -78,6 +80,7 @@ export function MainMenu({ section, onSection, onStart, saves, onOpenContinue, o
   const [phone, setPhone] = useState(false);
   const [askSignIn, setAskSignIn] = useState(true);
   const account = useAccount();
+  const signInOpen = useSignInOpen();
   const showSignIn = askSignIn && needsSignInWelcome(account.status);
   useEffect(() => {
     const refresh = () => setWallet(loadRelics());
@@ -113,7 +116,7 @@ export function MainMenu({ section, onSection, onStart, saves, onOpenContinue, o
     {IS_DESKTOP_BUILD && <UpdateBanner />}
     <SaveSafetyNudge /><RivalAlerts />
       <main className={`arena-content arena-view-${section}`}>
-        {section === 'play' && <PlayHub design={design} onOpen={openMode} onContinue={onOpenContinue} onResume={onResume} saves={saves} busy={busy} />}
+        {section === 'play' && <PlayHub design={design} onOpen={openMode} onContinue={onOpenContinue} onResume={onResume} saves={saves} busy={busy} playerTools={<PlayerVoiceMenu />} />}
         {section === 'minigames' && <MinigamesHub onOpen={openMode} busy={busy} />}
         {section === 'weekly' && <WeeklyHub design={design} onOpen={openMode} onRebuild={() => onStart('rebuild', 'normal', '', '', undefined, 'weekly')}
           onRewards={() => onRoad('season')} onBoards={boards} busy={busy} xp={xp} />}
@@ -134,7 +137,7 @@ export function MainMenu({ section, onSection, onStart, saves, onOpenContinue, o
     </Modal>}
     {seasonPay.cosmetics.length > 0 && <Suspense fallback={null}><SeasonTierUp cosmetics={seasonPay.cosmetics} spins={seasonPay.spins} onClose={() => setSeasonPay({ spins: 0, cosmetics: [] })} onOpenPass={() => onRoad('season')} /></Suspense>}
     <LevelUpNote onProfile={onProfile} /><StreakNote visit={visit} onProfile={onProfile} /><TrophyUnlock onProfile={onProfile} /><ConsentBanner />
-    {pickLook ? <ThemeWelcome onDone={() => setPickLook(false)} /> : showSignIn ? <WelcomeSignIn onDone={() => setAskSignIn(false)} /> : <WhatsNew />}
+    {pickLook ? <ThemeWelcome onDone={() => setPickLook(false)} /> : showSignIn ? <WelcomeSignIn onDone={() => setAskSignIn(false)} /> : !signInOpen && <WhatsNew />}
   </div></>;
 }
 type Visit = { v: ReturnType<typeof noteVisit>; p: ReturnType<typeof notePass> };

@@ -5,6 +5,7 @@ import { AD_CONFIG } from '../ads/adConfig';
 import { advertisingPermitted } from '../ads/adPolicy';
 import { IS_DESKTOP_BUILD } from '../appMode';
 import { PRIVACY_HASH } from '../components/PrivacyLink';
+import { Modal } from '../components/Modal';
 
 /**
  * First-visit cookie banner plus a re-openable "Cookie settings" panel, for the web build only.
@@ -37,9 +38,8 @@ export function ConsentBanner() {
   const panel = consent.preferencesOpen || expanded;
 
   return (
-    <div className="consent-overlay" role="dialog" aria-modal="true" aria-labelledby="consent-heading">
-      <div className="consent-banner">
-        <h2 id="consent-heading">Cookies &amp; privacy</h2>
+    <Modal label="Cookies & privacy" className="consent-dialog" panelClassName="consent-banner" onClose={consent.record ? close : undefined} dismissOnBackdrop={false}>
+        <h2>Cookies &amp; privacy</h2>
         {!panel ? (
           <>
             <p>
@@ -48,10 +48,10 @@ export function ConsentBanner() {
               cookies to do that. The choices below control advertising. Cookie-free Vercel Analytics measures page usage on the web version; it never receives your leagues.{' '}
               <a href={PRIVACY_HASH}>Privacy Policy</a>.
             </p>
-            <div className="consent-actions">
+            <div className="consent-actions dialog-actions">
               <button className="consent-btn-secondary" onClick={() => setExpanded(true)}>Manage preferences</button>
-              <button className="consent-btn-secondary" onClick={rejectAll}>Reject non-essential</button>
-              <button className="consent-btn-primary" onClick={acceptAll}>Accept all</button>
+              <button data-dialog-focus className="consent-btn-secondary" onClick={rejectAll}>Reject non-essential</button>
+              <button className="primary" onClick={acceptAll}>Accept all</button>
             </div>
           </>
         ) : (
@@ -83,15 +83,14 @@ export function ConsentBanner() {
                 <a href={PRIVACY_HASH}>Privacy Policy, Section 5</a> for detail and opt-out links.
               </p>
             </div>
-            <div className="consent-actions">
+            <div className="consent-actions dialog-actions">
               {consent.record && <button className="consent-btn-secondary" onClick={close}>Close</button>}
               <button className="consent-btn-secondary" onClick={() => { setDraftAdvertising(false); saveConsent(false); setExpanded(false); }}>Reject all</button>
-              <button className="consent-btn-primary" onClick={savePreferences}>Save preferences</button>
+              <button className="primary" onClick={savePreferences}>Save preferences</button>
             </div>
           </>
         )}
-      </div>
-    </div>
+    </Modal>
   );
 }
 

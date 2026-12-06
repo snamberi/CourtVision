@@ -1,4 +1,5 @@
 import { MenuHeading } from '../menu/MenuScreen';
+import { useConfirmation } from '../useConfirmation';
 import '../modeRooms.css';
 import { ModeIcon } from '../ModeIcon';
 import { useEffect, useRef, useState } from 'react';
@@ -43,6 +44,7 @@ const money = (n: number) => `$${(n / 1_000_000).toFixed(1)}M`;
 
 /** Story Mode: Street to the League, then fifteen seasons in the real NBA. */
 export function StoryMode({ onExit }: { onExit: () => void }) {
+  const { ask, confirmation } = useConfirmation();
   const [story, setStoryState] = useState<StoryState | null>(loadStory);
   const [world, setWorld] = useState<StoryWorld | null>(null);
   const [worldMissing, setWorldMissing] = useState(false);
@@ -152,8 +154,11 @@ export function StoryMode({ onExit }: { onExit: () => void }) {
     : story.nba ? `NBA SEASON ${nbaYear(story.nba)} OF ${NBA_SEASONS} · ${STOP_LABEL[story.nba.stop].toUpperCase()}`
     : inLeague ? 'THE NBA' : `ACT ${chapterOf(story)?.act ?? 1} OF ${ACTS} · ${(chapterOf(story)?.title ?? '').toUpperCase()}`;
   const header = <MenuHeading title="Story Mode" onBack={onExit} status={story ? eyebrow : undefined}
-    actions={story && !story.done && <button className="arena-secondary" onClick={() => { if (window.confirm('Start over? This story and its league will be lost.')) startOver(); }}>Start over</button>} />;
+    actions={story && !story.done && <button className="arena-secondary" onClick={() => ask({
+      title: 'Start over?', description: 'This deletes the current story and its league.', confirmLabel: 'Start over', destructive: true, onConfirm: startOver,
+    })}>Start over</button>} />;
   return <div className="hunt mode-suite story">
+    {confirmation}
     {pendingReward && <PostGameRewardPopup data={pendingReward} onClose={() => setPendingReward(null)} />}
     {header}
     {!story ? <Create endings={endings} onStart={(name, style, town) => { track('mode_start', { mode: 'story', style }); void dropStoryWorlds(); setStory(newStory(newSeed(), name, style, town, relicRunOpts())); }} />

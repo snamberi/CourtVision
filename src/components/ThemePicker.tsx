@@ -1,5 +1,5 @@
 import { nativeLookMode, type LookMode } from '../theme/skins';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import './themePicker.css';
 import { Modal } from './Modal';
 import { STARTER_THEME_IDS, THEME_BY_ID, THEME_EVENT, readLookMode, setLookMode, readTheme, setTheme, applyTheme, themeLevel, themeTrophies, themeOpen, visibleThemes, type ThemeId, type ThemeSpec } from '../theme/themes';
@@ -89,24 +89,15 @@ export function ThemeSection() {
 export function ThemeWelcome({ onDone }: { onDone: () => void }) {
   const [id, setId] = useState<ThemeId>(() => readTheme() ?? 'original');
   const level = useLevel();
-  const keepRef = useRef<HTMLButtonElement>(null);
   const keep = () => { setTheme(id); onDone(); };
-  useEffect(() => {
-    keepRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') keep(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Try a look on the whole app while choosing; it is saved on "Play in this look".
   const pick = (next: ThemeId) => { setId(next); applyTheme(next); };
-  return <div className="share-modal theme-welcome" role="dialog" aria-modal="true" aria-labelledby="theme-welcome-title">
-    <div className="share-box">
-      <h2 id="theme-welcome-title">Pick your look</h2>
+  return <Modal label="Pick your look" onClose={keep} dismissOnBackdrop={false} className="theme-welcome">
+      <h2>Pick your look</h2>
       <p className="hint-text">Try each look here. To change it later, open More, then Closet, then App look.</p>
       <ThemePicker value={id} onPick={pick} level={level} themes={starterThemes} />
-      <div className="contest-actions"><button ref={keepRef} className="primary" onClick={keep}>Play in this look</button></div>
-    </div>
-  </div>;
+      <div className="contest-actions dialog-actions"><button data-dialog-focus className="primary" onClick={keep}>Play in this look</button></div>
+  </Modal>;
 }
 
 /** Whether the first-visit picker still has to be shown. */

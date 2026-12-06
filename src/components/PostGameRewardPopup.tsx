@@ -4,6 +4,7 @@ import { loadRelics, rewardOf, SECRET_BY_ID } from '../relics/relics';
 import { totalXp, levelFor } from '../profile/profile';
 import { RelicArt } from './relics/RelicArt';
 import { PixelIcon } from './PixelIcon';
+import { Modal } from './Modal';
 import './relics/relics.css';
 
 export interface PostGameRewardData {
@@ -39,12 +40,6 @@ export function PostGameRewardPopup({ data, onClose }: { data: PostGameRewardDat
   const resultLabel = RESULT_LABEL[data.result ?? ''] ?? 'Finished';
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
-  useEffect(() => {
     if (!leveled) return;
     try {
       type WkAudio = typeof AudioContext;
@@ -63,12 +58,7 @@ export function PostGameRewardPopup({ data, onClose }: { data: PostGameRewardDat
   }, [leveled]);
 
   return (
-    <div
-      className="share-modal pgr-overlay"
-      role="presentation"
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
-    >
-      <div className="share-box pgr-box" role="dialog" aria-modal="true" aria-label="Run rewards">
+    <Modal label="Run rewards" onClose={onClose} className="pgr-overlay" panelClassName="pgr-box">
         <div className="pgr-head">
           <span className="pixel-eyebrow">{data.mode.toUpperCase()}</span>
           <h2 ref={head} className={`pgr-result ${won ? 'pgr-won' : isLost ? 'pgr-lost' : 'pgr-done'}`}>{resultLabel}</h2>
@@ -113,13 +103,12 @@ export function PostGameRewardPopup({ data, onClose }: { data: PostGameRewardDat
             </div>
           </div>
         )}
-        <div className="pgr-actions">
+        <div className="pgr-actions dialog-actions">
           {(reward?.spins ?? 0) > 0 && (
             <button className="primary" onClick={() => { onClose(); window.location.hash = '#/relics'; }}>Spin now</button>
           )}
-          <button onClick={onClose}>Continue</button>
+          <button data-dialog-focus onClick={onClose}>Continue</button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

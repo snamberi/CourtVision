@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { menuArt } from '../../menu/art';
 import type { MenuDesign } from '../../menu/design';
 import { localProgress, careerProgress } from '../../menu/inProgress';
@@ -20,9 +20,10 @@ interface Props {
   onResume: (id: string) => void;
   saves: SaveSummary[];
   busy: string | null;
+  playerTools?: ReactNode;
 }
 
-export function PlayHub({ design = 'fieldhouse', onOpen, onContinue, onResume, saves, busy }: Props) {
+export function PlayHub({ design = 'fieldhouse', onOpen, onContinue, onResume, saves, busy, playerTools }: Props) {
   const [options, setOptions] = useState<ModeEntry | null>(null);
   const [progress] = useState(localProgress);
   const [records] = useState(modeRecords);
@@ -55,6 +56,7 @@ export function PlayHub({ design = 'fieldhouse', onOpen, onContinue, onResume, s
       <span><strong id="resume-label">Resume league</strong><small id="resume-league">{[latest.name, latest.controlledTeamName, latest.season && formatSeasonYear(latest.season)].filter(Boolean).join(' · ')}</small></span>
       <span className="arena-chevron" aria-hidden="true">›</span>
     </button>}
+    {playerTools}
     <div className="arena-primary-modes">
       {primaryModes.map(entry => <button key={entry.id} className={`arena-primary-mode arena-primary-${entry.id}`} type="button"
         aria-labelledby={`play-${entry.id}`} aria-describedby={`play-${entry.id}-description`} disabled={!!busy} onClick={() => onOpen(entry)}>

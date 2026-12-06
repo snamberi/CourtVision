@@ -1,4 +1,5 @@
 import { MenuHeading } from '../menu/MenuScreen';
+import { useConfirmation } from '../useConfirmation';
 import '../modeRooms.css';
 import { BestComparison } from '../qol/BestComparison';
 import { ResultCount, ResultCrest, MvpSpotlight } from '../presentation/ResultPresentation';
@@ -71,6 +72,7 @@ const MODE_INFO: Record<PerfectMode, { name: string; blurb: string; icon: string
 
 /** The 82-0 Challenge: build a team, play all 82, then the playoffs. The goal: 82-0 and 16-0. */
 export function PerfectChallenge({ onExit }: { onExit: () => void }) {
+  const { ask, confirmation } = useConfirmation();
   const [h, setH] = useState<NbaHistory | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [run, setRunState] = useState<PerfectRun | null>(() => loadPerfectRun());
@@ -147,11 +149,14 @@ export function PerfectChallenge({ onExit }: { onExit: () => void }) {
 
   const header = <MenuHeading title="82-0 Challenge" onBack={onExit}
     status={run ? run.from === 'hunt' ? 'Hunt squad · Bonus run' : `${MODE_INFO[run.mode].name}${run.daily ? ' · Daily' : ''}` : undefined}
-    actions={run && run.stage !== 'done' && <button className="arena-secondary" onClick={() => { if (window.confirm('Give up this run? It will not count.')) setRun(null); }}>Give up</button>} />;
+    actions={run && run.stage !== 'done' && <button className="arena-secondary" onClick={() => ask({
+      title: 'Give up this run?', description: 'Your current run will end without posting a result.', confirmLabel: 'Give up', destructive: true, onConfirm: () => setRun(null),
+    })}>Give up</button>} />;
   if (error) return <div className="hunt mode-suite p820">{header}<p className="empty-state">Could not load the NBA history data: {error}</p></div>;
   if (!h) return <div className="hunt mode-suite p820">{header}<p className="empty-state">Loading 80 years of basketball…</p></div>;
   // Category Draft shows no rarity colours until the run is over (you pick on the name alone).
   return <div className={`hunt mode-suite p820 ${run && run.stage !== 'done' && ((run.view && !run.view.colors) || isCategoryMode(run.mode)) ? 'no-rarity' : ''}`}>
+    {confirmation}
     {pendingReward && <PostGameRewardPopup data={pendingReward} onClose={() => setPendingReward(null)} />}
     {header}
     {run && run.stage !== 'done' && <DuelBanner duel={run.duel} />}

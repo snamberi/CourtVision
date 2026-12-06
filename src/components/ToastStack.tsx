@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { PixelIcon } from './PixelIcon';
+import './overlays.css';
 
 export interface ToastData {
   id: number;
@@ -18,7 +20,9 @@ export function toastDurationMs(message: string, tone: ToastData['tone'] = 'info
 }
 
 function ToastItem({ toast, onDismiss }: { toast: ToastData; onDismiss: (id: number) => void }) {
-  const [paused, setPaused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const paused = hovered || focused;
   const remainingRef = useRef(toastDurationMs(toast.message, toast.tone));
   const startedAtRef = useRef(0);
 
@@ -36,15 +40,14 @@ function ToastItem({ toast, onDismiss }: { toast: ToastData; onDismiss: (id: num
   return (
     <div
       className={`toast-item toast-${toast.tone}`}
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
-      onBlur={() => setPaused(false)}
-      // A tap on the toast itself closes it too (easier than the small × on a phone).
-      onClick={() => onDismiss(toast.id)}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
     >
+      <PixelIcon name={toast.tone === 'success' ? 'check' : toast.tone === 'error' ? 'warning' : 'list'} size={16} />
       <span>{toast.message}</span>
-      <button onClick={e => { e.stopPropagation(); onDismiss(toast.id); }} aria-label="Dismiss notification">×</button>
+      <button type="button" onClick={() => onDismiss(toast.id)} aria-label="Dismiss notification">×</button>
     </div>
   );
 }

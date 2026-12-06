@@ -49,6 +49,8 @@ import { RelicReward, RelicCase } from '../relics/RelicReward';
 import { PostGameRewardPopup, type PostGameRewardData } from '../PostGameRewardPopup';
 import './career.css';
 import './careerWorkspace.css';
+import { Modal } from '../Modal';
+import { useConfirmation } from '../useConfirmation';
 
 type View =
   | { k: 'hub' | 'career' }
@@ -79,6 +81,7 @@ export function CareerMode({ onExit }: { onExit: () => void }) {
   const [draftYear, setDraftYear] = useState<number | null>(null);
   const [weekly, setWeekly] = useState<string | null>(null);
   const [pendingReward, setPendingReward] = useState<PostGameRewardData | null>(null);
+  const { ask, confirmation } = useConfirmation();
 
   useEffect(() => {
     let live = true;
@@ -241,7 +244,7 @@ export function CareerMode({ onExit }: { onExit: () => void }) {
 
   const stopRun = () => { autopilotEnabled.current = false; operation.current++; cancelRef.current(); pre.current?.cancel(); pre.current = null; setBusy(null); setActive(a => a ? { ...a, meta: { ...a.meta, autopilot: false } } : a); };
   const abandonRun = async () => {
-    if (!active || !window.confirm('Abandon this career? This deletes this run and its saved seasons. No retirement rewards are granted.')) return;
+    if (!active) return;
     const id = active.meta.id; stopRun();
     try { await deleteCareer(id); setActive(null); setView({ k: 'hub' }); await refresh(); }
     catch { setError('Could not abandon this career. Your saved run is still available.'); }
@@ -276,6 +279,7 @@ export function CareerMode({ onExit }: { onExit: () => void }) {
 
   return <div className="cv-arena career-shell">
     <main className="arena-content hunt cv career-workspace">
+      {confirmation}
       <header className="arena-heading">
         <h1>Career Mode</h1>
         <button className="arena-secondary" onClick={returnToCareers}><PixelIcon name="exit" size={16} /> {view.k === 'hub' ? 'Main Menu' : 'Careers'}</button>
@@ -309,7 +313,10 @@ export function CareerMode({ onExit }: { onExit: () => void }) {
               </div>
               <div className="career-actions">
                 <button className="arena-secondary" disabled={!!busy} onClick={() => void createWhatIf()}>Create separate what-if career</button>
-                <button className="link-button" onClick={() => void abandonRun()}>Abandon career</button>
+                <button className="link-button" onClick={() => ask({
+                  title: 'Abandon this career?', description: 'This deletes the career and its saved seasons. Retirement rewards are forfeited.',
+                  confirmLabel: 'Abandon career', destructive: true, onConfirm: abandonRun,
+                })}>Abandon career</button>
               </div>
             </>}
             onPlay={() => playSeason(active)}
@@ -331,16 +338,14 @@ export function CareerMode({ onExit }: { onExit: () => void }) {
 function MomentDialog({ moment, name, onChoose }: { moment: BigMoment; name: string; onChoose: (index: number) => void }) {
   const [picked, setPicked] = useState<number | null>(null);
   const c = picked != null ? moment.choices[picked] : null;
-  return <div className="share-modal cv-moment" role="dialog" aria-modal="true" aria-labelledby="cv-moment-title">
-    <div className="share-box">
+  return <Modal label={moment.title} className="cv-moment">
       <span className="pixel-eyebrow">BIG MOMENT · {moment.season}</span>
       <h2 id="cv-moment-title">{moment.title}</h2>
       <p>{moment.text}</p>
       {!c ? <div className="cv-moment-choices">{moment.choices.map((ch, i) => <button key={i} onClick={() => setPicked(i)}>
         <b>{ch.label}</b><small>{[ch.legacy ? `+${ch.legacy} Legacy` : '', ch.train ? `Training: ${CATEGORY_BY_ID.get(ch.train.cat)?.name ?? ch.train.cat}` : ''].filter(Boolean).join(' · ')}</small></button>)}</div>
         : <><p className="cv-moment-result"><b>{name}:</b> {c.result}</p><button className="primary" onClick={() => onChoose(picked!)}>Continue</button></>}
-    </div>
-  </div>;
+  </Modal>;
 }
 
 // ---------------------------------------------------------------- the hub

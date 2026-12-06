@@ -1,4 +1,5 @@
 import { MenuHeading } from '../menu/MenuScreen';
+import { useConfirmation } from '../useConfirmation';
 import '../modeRooms.css';
 import { BestComparison } from '../qol/BestComparison';
 import { LineupBoard } from '../presentation/LineupBoard';
@@ -39,6 +40,7 @@ const newSeed = () => Math.floor(Math.random() * 1_000_000_000);
 
 /** Survival: start with legends, pay a player for every win, and see how long you last. */
 export function Survival({ onExit }: { onExit: () => void }) {
+  const { ask, confirmation } = useConfirmation();
   const [h, setH] = useState<NbaHistory | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [run, setRunState] = useState<SurvivalRun | null>(loadSurvivalRun);
@@ -74,10 +76,13 @@ export function Survival({ onExit }: { onExit: () => void }) {
 
   const header = <MenuHeading title="Survival" onBack={onExit}
     status={run && run.stage !== 'over' ? `Round ${roundNo(run)} · ${SURVIVAL_LEVELS[run.level].name}${run.daily ? ' · Daily' : ''}` : undefined}
-    actions={run && run.stage !== 'over' && <button className="arena-secondary" onClick={() => { if (window.confirm('Give up this run? It will not count.')) setRun(null); }}>Give up</button>} />;
+    actions={run && run.stage !== 'over' && <button className="arena-secondary" onClick={() => ask({
+      title: 'Give up this run?', description: 'Your current run will end without posting a result.', confirmLabel: 'Give up', destructive: true, onConfirm: () => setRun(null),
+    })}>Give up</button>} />;
   if (error) return <div className="hunt mode-suite surv">{header}<p className="empty-state">Could not load the NBA history data: {error}</p></div>;
   if (!h) return <div className="hunt mode-suite surv">{header}<p className="empty-state">Loading 80 years of basketball…</p></div>;
   return <div className="hunt mode-suite surv mode-environment" data-environment="survival">
+    {confirmation}
     {pendingReward && <PostGameRewardPopup data={pendingReward} onClose={() => setPendingReward(null)} />}
     {header}
     {!run ? <Hub records={records} onStart={start} />

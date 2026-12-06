@@ -52,10 +52,9 @@ function SignInDialog() {
     }
   };
   const problem = msg ?? lastError;
-  return <Modal label="Sign in" onClose={closeSignIn}>
-    <span className="pixel-eyebrow">COURT VISION ACCOUNT</span>
+  return <Modal label="Sign in" onClose={closeSignIn} className="account-modal">
     <h2>Sign in</h2>
-    <p className="hint-text">Keep your level, trophies, records and retired careers on every device, and get on the online leaderboards. Free, and optional: the game works the same without it.</p>
+    <p className="hint-text">Sync your progress across devices and join the leaderboards.</p>
     {inApp && <p className="backup-msg err" role="alert">Google sign-in needs a regular browser. Use Discord here, or open CourtVision in your regular browser to sign in with Google or email.</p>}
     <label className="signin-age"><input type="checkbox" checked={ageOk} onChange={e => { setAgeOk(e.target.checked); writeAgeOk(e.target.checked); }} /> I am 13 or older, and I agree to the <a href="/terms.html" target="_blank" rel="noopener">Terms of Use</a> and <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</label>
     <div className="signin-options">
@@ -75,7 +74,7 @@ function SignInDialog() {
     {sent && <p className="hint-text" role="status">Check <strong>{sent}</strong> for a one-time sign-in link. Open it in the same browser you started in.</p>}
     {problem && <p className="backup-msg err" role="alert">{problem}</p>}
     <p className="hint-text signin-fine">Your GM leagues stay on this device. Use Backup everything to move them.</p>
-    <div className="contest-actions"><button className="link-button" onClick={() => { setAuthError(null); closeSignIn(); }}>Not now</button></div>
+    <div className="dialog-actions"><button onClick={() => { setAuthError(null); closeSignIn(); }}>Not now</button></div>
   </Modal>;
 }
 
@@ -100,17 +99,16 @@ function UsernameDialog({ username, onDone }: { username: string | null; onDone:
       setBusy(false);
     }
   };
-  return <Modal label="Choose your GM name">
-    <span className="pixel-eyebrow">WELCOME, GM</span>
+  return <Modal label="Choose your GM name" className="account-modal">
     <h2>Choose your GM name</h2>
     <p className="hint-text">It's how you appear on the leaderboards and your profile. 1-18 letters, numbers or underscores.</p>
     <form className="signin-email" onSubmit={e => { e.preventDefault(); void save(); }}>
       <label htmlFor="account-gm-name">GM name</label>
-      <div><input id="account-gm-name" className="year-input" value={name} maxLength={18} onChange={e => { setName(e.target.value); setErr(null); }} placeholder="e.g. PixelGM_23" autoComplete="nickname" disabled={busy} />
+      <div><input data-dialog-focus id="account-gm-name" className="year-input" value={name} maxLength={18} onChange={e => { setName(e.target.value); setErr(null); }} placeholder="e.g. PixelGM_23" autoComplete="nickname" disabled={busy} />
         <button className="primary" type="submit" disabled={busy || !name.trim()}>{busy ? 'Saving…' : 'Save name'}</button></div>
     </form>
     {err && <p className="backup-msg err" role="alert">{err}</p>}
-    {username && <div className="contest-actions"><button className="link-button" disabled={busy} onClick={onDone}>Keep @{username}</button></div>}
+    {username && <div className="dialog-actions"><button disabled={busy} onClick={onDone}>Keep @{username}</button></div>}
   </Modal>;
 }
 

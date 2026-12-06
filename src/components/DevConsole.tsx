@@ -6,6 +6,7 @@ import { usernameProblem } from '../lib/names';
 import { RELICS } from '../relics/relics';
 import { SHOP_COSMETICS, SECRET_COSMETICS } from '../relics/shopCosmetics';
 import { calculatedBreakdown, type DevMetric } from '../analytics/devDashboardMetrics';
+import { DevFeedback, DevPolls } from './DevPlayerVoice';
 
 type Value = number|string|null;
 type Metric = DevMetric;
@@ -17,6 +18,7 @@ type Details = {community:Metric[];simulation:Metric[];modes:Metric[];social:Met
 const navigation = [
   { label: 'Analytics', tabs: ['Overview','Live players','Community','Simulation','Game modes','In-game records','Social & economy'] },
   { label: 'Manage', tabs: ['Players','Gifts','Database','Luck override','Audit log'] },
+  { label: 'Player input', tabs: ['Feedback & Support', 'Community Polls'] },
 ] as const;
 type Tab=typeof navigation[number]['tabs'][number];
 const num=(v:Value|undefined)=>v==null||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('en-US',{maximumFractionDigits:2});
@@ -110,6 +112,8 @@ export function DevConsole({children}:{children:(showLivePlayers:()=>void)=>Reac
  {tab==='Simulation'&&<p className="cvd-note">Career averages are unweighted across stored career records; PvP averages use recorded score pairs. These are not league-wide engine benchmarks. Local franchise possession data, shooting percentages and pace are not uploaded.</p>}
  {tab==='In-game records'&&details&&<><section className="cvd-panel"><h2>Career record holders</h2><DataTable headers={['Record','Player','GM','Value']} rows={details.careerRecords.filter(r=>r!==null).map(r=>[r.label,r.name,r.gm,num(r.value)])}/></section><section className="cvd-panel"><h2>Top 100 stored careers by legacy</h2><DataTable headers={['Player','GM','Legacy','Seasons','Titles','MVP','AS','PPG','RPG','APG','Points']} rows={details.careers.map(r=>[r.name,r.gm,num(r.legacy),num(r.seasons),num(r.titles),num(r.mvps),num(r.all_stars),num(r.ppg),num(r.rpg),num(r.apg),num(r.points)])}/></section></>}
  {tab==='Live players'&&<LivePlayers/>}
+ {tab==='Feedback & Support'&&<DevFeedback refresh={revision}/>}
+ {tab==='Community Polls'&&<DevPolls refresh={revision}/>}
  {tab==='Luck override'&&<><LuckTools/><SpinBonusTools/></>}
  {(tab==='Players'||tab==='Gifts')&&<PlayerTools key={tab} giftMode={tab==='Gifts'} changed={refresh}/>}
  {tab==='Gifts'&&details&&<section className="cvd-panel"><h2>Recent gift history (up to 100)</h2><DataTable headers={['Sender','Recipient','Coins','Gems','Spins','Lucky','Relics','Cosmetics','Status','Date']} rows={details.giftHistory.map(g=>[g.sender,g.recipient,num(g.coins),num(g.gems),num(g.spins),num(g.lucky),g.items?.join(', ')||'—',g.cosmetics?.join(', ')||'—',g.claimed?'Claimed':'Pending',stamp(g.created_at)])}/></section>}

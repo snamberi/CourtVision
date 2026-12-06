@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ShareCardSpec } from '../share/shareCard';
 import { PixelIcon } from './PixelIcon';
 import { track } from '../analytics/track';
+import { Modal } from './Modal';
 
 /** "Share card": opens a preview of the result as an image, with Download, Copy and (on phones) Share. */
 export function ShareCardButton({ spec, fileName, text, label = 'Share card', tall = false }: { spec: ShareCardSpec; fileName: string; text: string; label?: string; /** Offer the 9:16 version (TikTok, Reels, Stories). */ tall?: boolean }) {
@@ -34,18 +35,17 @@ export function ShareCardButton({ spec, fileName, text, label = 'Share card', ta
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
   return <>
     <button onClick={() => { setOpen(true); setStatus(null); }}><PixelIcon name="star" size={14} /> {label}</button>
-    {open && <div className="share-modal" role="dialog" aria-label="Share card" onClick={e => { if (e.target === e.currentTarget) setOpen(false); }}>
-      <div className="share-box">
+    {open && <Modal label="Share card" onClose={() => setOpen(false)} className="share-preview-modal">
+        <h2>Share card</h2>
         {tall && <div className="share-format" role="radiogroup" aria-label="Card shape"><button role="radio" aria-checked={!vertical} className={!vertical ? 'on' : ''} onClick={() => setVertical(false)}>Landscape</button><button role="radio" aria-checked={vertical} className={vertical ? 'on' : ''} onClick={() => setVertical(true)}>9:16 TikTok</button></div>}
         {img ? <img className={vertical ? 'share-tall' : ''} src={img.url} alt={`${spec.title}: share card`} width={vertical ? 270 : 600} height={vertical ? 480 : 315} /> : <div className="share-loading">Drawing the card…</div>}
-        <div className="contest-actions">
+        <div className="contest-actions dialog-actions">
           {canShare && <button className="primary" disabled={!img} onClick={() => act('share')}>Share</button>}
           <button className={canShare ? '' : 'primary'} disabled={!img} onClick={() => act('copy')}>Copy image</button>
           <button disabled={!img} onClick={() => act('download')}>Download</button>
           <button className="link-button" onClick={() => setOpen(false)}>Close</button>
         </div>
         {status && <p className="hint-text" role="status">{status}</p>}
-      </div>
-    </div>}
+    </Modal>}
   </>;
 }

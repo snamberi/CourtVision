@@ -11,6 +11,7 @@ import { hotHand, playbackClock, playbackForEntry, playbackScore } from '../simu
 import { courtFrame, courtShot, replayDuration, type CourtFrame } from '../simulation/courtMotion';
 import type { PossessionLogEntry, PossessionPlayback } from '../simulation/boxscore';
 import { PixelIcon } from './PixelIcon';
+import { Modal } from './Modal';
 import { WatchCourt, type CourtCamera, type CourtSprites } from './WatchCourt';
 import { detectHighlights, reelFor, formatGameClock, HIGHLIGHT_LABEL, HIGHLIGHT_MIN, type Highlight } from '../simulation/highlights';
 import { liveBoxScore } from '../simulation/liveBox';
@@ -363,11 +364,11 @@ export function WatchGame({game,home,away,homeRoster=[],awayRoster=[],onBoxScore
       onSkip={()=>{setHalftimeOpen(false);setPlaying(true);}}/>}
 
     {clip&&clipFrame&&<div ref={clipStage} className="clip-stage" aria-hidden="true" inert><WatchCourt sprites={sprites} frame={clipFrame} home={home} away={away} rosters={rosters} crowdFill={occasion?1:crowdFill} arena={court?.arena} building={court?.building} rivalry={!!court?.rivalryWeek} duos={court?.duos} coaches={court?.coaches} refs={crew.map(r=>r.number)} labels camera="full" bug={{homeScore:clipProgress>=.98?clip.h.homeScoreAfter:playbackScore(game,clip.h.index).home,awayScore:clipProgress>=.98?clip.h.awayScoreAfter:playbackScore(game,clip.h.index).away,clock:playbackClock(game,clip.h.index,clipProgress).replace(' · ',' ')}}/></div>}
-    {clipOut&&<div className="share-modal" role="dialog" aria-label="Highlight clip" onClick={e=>{if(e.target===e.currentTarget)setClipOut(null);}}><div className="share-box">
+    {clipOut&&<Modal label="Highlight clip" onClose={()=>setClipOut(null)}>
       <img src={clipOut.url} alt={clipOut.text} width={640} height={416}/>
       <div className="contest-actions">{typeof navigator.share==='function'&&<button className="primary" onClick={()=>void saveClip('share')}>Share</button>}<button className={typeof navigator.share==='function'?'':'primary'} onClick={()=>void saveClip('download')}>Download GIF</button><button className="link-button" onClick={()=>setClipOut(null)}>Close</button></div>
       <p className="hint-text">{(clipOut.blob.size/1024/1024).toFixed(1)} MB GIF · plays on Discord, X and in messages.{clipStatus?` ${clipStatus}`:''}</p>
-    </div></div>}
+    </Modal>}
     <div ref={arena} className={`watch-stage ${bigmo&&camera!=='full'?`bigmo-${bigmo.phase}`:''} ${frame?.callout?.text==='SLAM!'&&playing&&(frame.callout.t??1)<.45?'slam-shake':''}`}>
       {bigmo&&<div className={`bigmo-tag ${bigmo.phase}`} role="status">{bigmo.phase==='hit'?<b>{BIG_CALL[bigmo.h.kind]??HIGHLIGHT_LABEL[bigmo.h.kind].toUpperCase()}</b>:<><b>REPLAY</b><small>slow motion · {bigmo.h.playerId}</small></>}</div>}
       {reelNow&&<div className="watch-reel-banner" role="status"><b>{autoReel?`${autoReel.label} · `:''}HIGHLIGHT {reel!.pos+1}/{reel!.plays.length}</b><span>{HIGHLIGHT_LABEL[reelNow.kind]} · {reelNow.text}</span><button onClick={()=>{setReel(null);setPlaying(false);if(recording.current)void stopRecording();}}>{isRecording?'Stop recording':'Exit reel'}</button></div>}

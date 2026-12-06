@@ -8,6 +8,7 @@ import {
 import { noteWeekRun } from '../../retention/weekLog';
 import { PlayerAvatar } from '../PlayerAvatar';
 import { PixelIcon } from '../PixelIcon';
+import { useConfirmation } from '../useConfirmation';
 import './yourCareer.css';
 import '../career/careerWorkspace.css';
 
@@ -156,6 +157,7 @@ const SENDER: Record<string, [string, string]> = {
 function Board({ s, onChange, onNew }: { s: YcState; onChange: (s: YcState) => void; onNew: () => void }) {
   const [flash, setFlash] = useState<string | null>(null);
   const [view, setView] = useState<'cards' | 'table'>('cards');
+  const { ask, confirmation } = useConfirmation();
   const ovr = overall(s.ratings, s.pos);
   const totals = careerTotals(s);
   const club = s.club;
@@ -206,7 +208,10 @@ function Board({ s, onChange, onNew }: { s: YcState; onChange: (s: YcState) => v
           </div>
           {s.seasons.length === 0 ? <p className="yc-hint">Your first season is still ahead of you.</p> : view === 'cards' ? <SeasonCards rows={s.seasons} /> : <SeasonList rows={s.seasons} />}
         </div>
-        {!s.done && <button className="link-button yc-abandon" onClick={() => { if (window.confirm('Abandon this career? It cannot be undone.')) onNew(); }}>Abandon this career</button>}
+        {!s.done && <button className="link-button yc-abandon" onClick={() => ask({
+          title: 'Abandon this career?', description: 'This will delete your current career progress.',
+          confirmLabel: 'Abandon career', destructive: true, onConfirm: onNew,
+        })}>Abandon this career</button>}
       </div>
 
       <aside className="yc-side">
@@ -220,6 +225,7 @@ function Board({ s, onChange, onNew }: { s: YcState; onChange: (s: YcState) => v
         </div>
       </aside>
     </div>
+    {confirmation}
   </section>;
 }
 

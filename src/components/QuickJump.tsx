@@ -12,7 +12,7 @@ export function QuickJump({ items, onPick, onClose }: { items: JumpItem[]; onPic
   const pick = (item?: JumpItem) => { if (item) { onPick(item); onClose(); } };
   return <Modal label="Go to a page" onClose={onClose} className="quick-jump">
     <label className="quick-jump-search"><PixelIcon name="search" size={16} />
-      <input autoFocus value={query} placeholder="Go to… (roster, trade, standings)" aria-label="Page name" aria-controls="quick-jump-list"
+      <input data-dialog-focus value={query} placeholder="Go to… (roster, trade, standings)" aria-label="Page name" aria-controls="quick-jump-list"
         aria-activedescendant={found[at] ? `qj-${at}` : undefined}
         onChange={e => { setQuery(e.target.value); setAt(0); }}
         onKeyDown={e => {
