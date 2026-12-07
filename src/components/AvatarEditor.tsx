@@ -48,9 +48,11 @@ export function AvatarEditor() {
   const all = AVATAR_CATEGORIES.reduce((n, c) => n + visible(c.items).length, 0);
   const shown = visible(category.items).filter(i => (!query.trim() || i.name.toLowerCase().includes(query.trim().toLowerCase())) && (filter === 'all' || (filter === 'open' ? open(i) : !open(i))));
   const display = preview ? { ...look, [preview.cat]: preview.item.id } : look;
-  const tileLook = cat === 'hair' || cat === 'outfit' ? { ...look, hat: 'none' } : look;
+  const tileLook = { ...look };
+  if (cat === 'hair' || cat === 'hairColor' || cat === 'beard' || cat === 'eyes' || cat === 'outfit') tileLook.hat = 'none';
+  if (cat === 'hairColor' && look.hair === 'bald' && look.beard === 'none') tileLook.hair = 'twists';
   const tileView = cat === 'shoes' ? 'footwear' : HEAD.includes(cat) ? 'portrait' : 'full';
-  const tileSize = cat === 'outfit' || cat === 'shoes' || cat === 'neck' ? 72 : 66;
+  const tileSize = cat === 'skin' || cat === 'aura' ? 66 : 72;
   const commit = (next: AvatarLook, message: string) => {
     setPreview(null);
     if (JSON.stringify(next) !== JSON.stringify(look)) { setHistory(h => [...h.slice(-19), look]); saveAvatar(next); }

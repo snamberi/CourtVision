@@ -66,6 +66,8 @@ function paintLeg(r: WardrobeRect, leg: LegPlacement, shade: WardrobeShade, top:
     const y = top + i;
     const x = legX(leg, y) - Math.floor(width / 2);
     r(x, y, width, 1, near ? shade.c : shade.d);
+    if (near && i > 1 && width > 6) r(x + width - 2, y, 2, 1, shade.d);
+    if (near && y === KNEE_ROW) r(x + 1, y, Math.min(4, width - 2), 1, shade.l);
   }
 }
 
@@ -73,8 +75,9 @@ export function drawArcadeArms(r: WardrobeRect, skin: WardrobeShade, stance: Arc
   const { nearElbow, nearWrist, farElbow, farWrist } = STANCES[stance];
   r(35, 48, 8, 6, skin.c); r(33, 52, 9, 5, skin.c);
   r(nearElbow, 55, 9, 6, skin.c); r(nearElbow + 2, 60, 8, 4, skin.c);
-  r(nearElbow + 2, 61, 5, 1.5, skin.d);
-  r(nearWrist, 63, 7, 4, skin.c); r(nearWrist + 1, 67, 5, 2, skin.d); r(nearWrist + 5, 62, 3, 3, skin.c);
+  r(nearElbow + 2, 60, 4, 2, skin.d);
+  r(nearWrist, 63, 7, 4, skin.c); r(nearWrist + 1, 67, 5, 2, skin.c);
+  r(nearWrist + 5, 62, 3, 3, skin.c); r(nearWrist + 5, 65, 2, 2, skin.d);
   r(59, 48, 6, 8, skin.d); r(farElbow - 3, 53, 7, 8, skin.d);
   r(farWrist - 2, 60, 7, 6, skin.d); r(farWrist, 66, 4, 2, skin.d);
 }
@@ -98,18 +101,21 @@ export function drawArcadeShorts(r: WardrobeRect, cloth: WardrobeShade, trim: st
 export function arcadeGarmentCut(r: WardrobeRect, stance: ArcadeStance): GarmentCut {
   const { nearElbow, nearWrist, farElbow, farWrist, near, far } = STANCES[stance];
   const top: GarmentCut['top'] = s => {
-    r(37, 46, 10, 8, s.c); r(54, 46, 10, 8, s.d);
-    r(40, 50, 22, 19, s.c); r(39, 55, 3, 13, s.c);
-    r(47, 50, 8, 2, s.d); r(58, 51, 4, 17, s.d);
+    r(38, 46, 9, 3, s.c); r(54, 46, 9, 3, s.d);
+    r(36, 49, 29, 4, s.c); r(39, 53, 24, 6, s.c);
+    r(39, 59, 23, 7, s.c); r(40, 66, 22, 3, s.d);
+    r(58, 49, 6, 4, s.d); r(59, 53, 3, 13, s.d);
+    r(47, 49, 8, 2, s.d); r(39, 49, 6, 1, s.l);
   };
   const short: GarmentCut['short'] = s => {
-    r(35, 47, 8, 8, s.c); r(33, 51, 8, 5, s.c);
-    r(60, 47, 6, 5, s.d); r(61, 51, 5, 5, s.d);
+    r(35, 48, 8, 5, s.c); r(33, 52, 8, 4, s.c); r(34, 55, 6, 2, s.d);
+    r(60, 48, 5, 5, s.d); r(61, 52, 5, 4, s.d);
   };
   const long: GarmentCut['long'] = s => {
     short(s);
     r(nearElbow, 54, 10, 7, s.c); r(nearElbow + 1, 58, 9, 5, s.c);
-    r(nearWrist - 1, 61, 9, 3, s.c); r(nearWrist, 63, 7, 2, s.d);
+    r(nearElbow + 2, 59, 5, 2, s.d);
+    r(nearWrist - 1, 61, 9, 3, s.c); r(nearWrist - 1, 63, 8, 2, s.d);
     r(farElbow - 4, 53, 8, 8, s.d); r(farWrist - 3, 59, 8, 5, s.d);
   };
   const trousers: GarmentCut['trousers'] = s => {
@@ -119,8 +125,9 @@ export function arcadeGarmentCut(r: WardrobeRect, stance: ArcadeStance): Garment
     paintLeg(r, near, s, 72, widths, true);
   };
   const coat: GarmentCut['coat'] = (s, lining) => {
-    r(38, 66, 23, 6, s.c); r(36, 72, 25, 6, s.c); r(34, 78, 29, 5, s.c);
-    r(47, 68, 5, 15, lining); r(57, 73, 5, 10, s.d);
+    r(38, 66, 23, 6, s.c); r(37, 72, 24, 6, s.c); r(36, 78, 26, 4, s.c);
+    r(47, 68, 4, 14, lining); r(57, 73, 5, 9, s.d);
+    r(37, 81, 11, 2, s.d); r(51, 81, 11, 2, s.d);
   };
   return { top, short, long, trousers, coat };
 }
@@ -142,7 +149,7 @@ export function drawArcadeShoes(r: WardrobeRect, style: ShoeStyle, skin: Wardrob
     const y = floor - 2;
     const shoe: WardrobeRect = (dx, dy, w, h, fill) => r(x + (direction < 0 ? 1 - dx - w : dx), y + dy, w, h, fill);
     if (cut === 'boot') {
-      r(x - 5, y - 14, 10, 10, upper); r(x - 5, y - 14, 10, 2, trim);
+      r(x - 5, y - 14, 10, 10, upper); r(x - 4, y - 14, 8, 2, trim);
       r(x + 2, y - 12, 3, 7, dark);
     }
     if (cut === 'sandal') {
@@ -151,17 +158,21 @@ export function drawArcadeShoes(r: WardrobeRect, style: ShoeStyle, skin: Wardrob
       shoe(-5, -1, 14, 2, sole);
       continue;
     }
-    shoe(-4, -7, 9, 5, upper); shoe(-5, -4, 13, 4, upper); shoe(7, -3, 2, 3, dark);
+    if (!cut) shoe(-4, -9, 8, 2, dark);
+    shoe(-4, -7, 8, 5, upper); shoe(-5, -4, 12, 4, upper);
+    shoe(6, -3, 3, 3, upper); shoe(-5, -1, 14, 1, dark);
     shoe(-5, 0, 14, 2, sole);
     if (!cut || cut === 'boot') {
-      shoe(-1, -6, 5, 1.5, trim);
-      shoe(2, -3, 3, 1.5, trim);
+      shoe(0, -6, 4, 1, trim);
+      shoe(2, -4, 4, 1, trim);
+    } else {
+      shoe(0, -5, 4, 1, trim);
     }
 
     if (effect === 'blade') {
       shoe(-3, 2, 2, 2, dark); shoe(6, 2, 2, 2, dark); shoe(-5, 4, 16, 1, '#cfecfb');
     } else if (effect === 'flame') {
-      shoe(-1, 2, 7, 2, '#ff8a46');
+      shoe(-1, 2, 7, 1, '#e86642'); shoe(1, 3, 4, 1, '#ffad62');
     } else if (effect === 'candy') {
       for (const dx of [-4, 1, 6]) shoe(dx, 0, 2, 2, upper);
     } else if (effect === 'glitch') {

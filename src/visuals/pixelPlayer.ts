@@ -1,5 +1,6 @@
+import { drawClassicBeard, drawClassicHair } from './arcadeHair';
 import { mix, playerTraits, type SpriteGrid, type SpriteOptions } from './playerSprite';
-import { drawArcadeEyewear } from './arcadeFace';
+import { coversCrown, drawArcadeEyewear, drawClassicHeadwear } from './arcadeFace';
 import { arcadeSkinShade, drawArcadeArms } from './wardrobeFit';
 import { SPRITE_CELL } from './spriteGrid';
 
@@ -186,18 +187,13 @@ export function buildPixelPlayer(opts: SpriteOptions): SpriteGrid {
   }
 
   // The supplied silhouette is the curly/twist cut. Other saved cuts use the same face and kit.
-  const referenceCut = /afro|curly|twists|dreads|braids|cornrows/i.test(traits.hairStyle);
+  const covered = coversCrown(traits.hatStyle);
+  const referenceCut = traits.hairStyle === 'twists' && !covered;
   if (referenceCut) {
-    drawRows(HEAD, 4, { ...colors, c: CREAM, h: traits.hairStyle === 'twists' ? hairLight : mix(hairLight, hair, .35) });
+    drawRows(HEAD, 4, { ...colors, c: CREAM, h: hairLight });
     rect(38, 11, 2, 1, hair);
     rect(48, 12, 2, 1, hair);
     rect(56, 16, 1, 2, hair);
-    if (/Long|Piled|boxBraids/.test(traits.hairStyle)) {
-      rect(30, 27, 3, 14, hair);
-      rect(30, 31, 1, 7, hairLight);
-      rect(63, 27, 3, 8, hair);
-      rect(64, 27, 1, 6, hairLight);
-    }
   } else {
     // Ear, forehead, jaw and eyes are placed on the same anchors across every cut.
     rect(40, 20, 24, 16, skin); rect(37, 27, 27, 11, skin);
@@ -205,29 +201,20 @@ export function buildPixelPlayer(opts: SpriteOptions): SpriteGrid {
     rect(33, 32, 6, 6, INK); rect(34, 33, 4, 4, skin);
     rect(64, 24, 2, 17, INK); rect(37, 39, 2, 3, INK);
     rect(39, 44, 23, 2, INK);
-    const cut = traits.hairStyle;
+    const cut = covered && traits.hairStyle !== 'bald' ? 'lowFade' : traits.hairStyle;
     if (cut === 'bald') {
       rect(44, 12, 13, 2, skin); rect(41, 14, 19, 2, skin);
       rect(39, 16, 23, 2, skin); rect(37, 18, 27, 5, skin);
       rect(36, 23, 29, 4, skin);
       rect(62, 18, 2, 5, skinDark); rect(63, 23, 2, 4, skinDark);
     } else {
-      const close = /buzz|fade|waves/i.test(cut);
-      const top = /flat|highTop|mohawk/i.test(cut) ? 8 : close ? 13 : 10;
-      rect(39, top, 22, 3, INK); rect(35, top + 3, 29, 6, INK);
-      rect(37, top + 2, 26, 7, hair);
-      rect(34, top + 6, 31, close ? 4 : 7, hair);
-      rect(34, 21, 6, 7, hair);
-      rect(60, 20, 5, 4, hair);
-      rect(41, top + 3, 7, 1, hairLight);
-      rect(50, top + 4, 5, 1, hairLight);
-      rect(57, top + 6, 4, 1, hairLight);
-      if (cut.startsWith('mohawk')) {
-        rect(38, 14, 6, 4, skin); rect(57, 14, 7, 4, skin);
-        rect(46, 7, 9, 10, hair); rect(47, 8, 2, 6, hairLight);
+      drawClassicHair(rect, cut, hair, hairLight, mix(hair, skin, .56));
+      if (covered && cut !== traits.hairStyle) {
+        drawClassicHair((x, y, w, h, fill) => {
+          const top = Math.max(y, 26);
+          if (y + h > top) rect(x, top, w, y + h - top, fill);
+        }, traits.hairStyle, hair, hairLight, mix(hair, skin, .56));
       }
-      if (/fade|waves/i.test(cut)) rect(35, 20, 4, 2, mix(hair, skin, .56));
-      if (/part|slick/i.test(cut)) rect(54, top + 3, 1, 5, skinDark);
       if (opts.age != null && opts.age >= 36) rect(36, 22, 2, 3, opts.age >= 43 ? '#c6bec4' : '#a79caa');
     }
   }
@@ -260,36 +247,10 @@ export function buildPixelPlayer(opts: SpriteOptions): SpriteGrid {
     rect(53, 41, 4, 1, lip);
   }
 
-  const beard = traits.beardStyle;
-  if (/full|boxed|round|long|lumberjack/i.test(beard)) {
-    rect(38, 38, 4, 5, hair); rect(60, 37, 3, 7, hair);
-    rect(41, 43, 20, 3, hair); rect(43, 43, 5, 1, hairLight);
-    if (/long|lumberjack/i.test(beard)) rect(44, 46, 13, 2, hair);
-  } else if (beard.startsWith('stubble') || /strap|mutton/i.test(beard)) {
-    const stubble = mix(hair, skin, beard === 'stubbleLight' ? .5 : .32);
-    rect(39, 39, 2, 3, stubble); rect(61, 38, 1, 4, stubble);
-    rect(44, 43, 3, 1, stubble); rect(49, 43, 2, 1, stubble);
-    rect(56, 43, 4, 1, stubble);
-  } else if (/goatee|vandyke|anchor|balboa|circleBeard|soulPatch/.test(beard)) {
-    rect(51, 43, beard === 'goateeWide' ? 8 : 5, 2, hair);
-    rect(50, 39, 9, 1, hair);
-  } else if (/mustache|thinLine/.test(beard)) rect(50, 39, 9, beard === 'mustacheThick' ? 2 : 1, hair);
+  const stubble = mix(hair, skin, traits.beardStyle === 'stubbleLight' ? .5 : .32);
+  drawClassicBeard(rect, traits.beardStyle, hair, hairLight, stubble);
 
-  if (traits.hatStyle) {
-    const hat = traits.hatStyle, hc = traits.hatColor, shine = mix(hc, CREAM, .34);
-    if (/headband|visor/i.test(hat)) {
-      rect(38, 22, 27, hat === 'headbandWide' ? 4 : 3, hc);
-      rect(39, 22, 23, 1, shine);
-      if (hat === 'visor') rect(59, 24, 9, 2, hc);
-    } else {
-      rect(36, 13, 29, 8, hc); rect(39, 10, 23, 5, hc);
-      rect(37, 20, 27, 2, mix(hc, INK, .38));
-      rect(41, 12, 8, 1, shine);
-      if (/cap|bucket/.test(hat)) rect(hat === 'capBack' ? 30 : 58, 21, 11, 2, hc);
-      if (hat === 'durag') rect(34, 19, 4, 13, hc);
-      if (hat === 'beanieCuffed') rect(37, 19, 27, 2, shine);
-    }
-  }
   if (traits.goggles) drawArcadeEyewear(rect, 'goggles');
+  if (traits.hatStyle) drawClassicHeadwear(rect, traits.hatStyle, traits.hatColor, hair);
   return grid;
 }
