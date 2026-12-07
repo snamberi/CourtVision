@@ -21,8 +21,8 @@ describe('your character', () => {
       for (const i of c.items) {
         const look: AvatarLook = { ...DEFAULT_AVATAR, [c.id]: i.id };
         const { grid } = buildAvatarGrid({ look });
-        expect(grid).toHaveLength(106); // 96 native pixels + the 5px aura margin on both sides
-        expect(grid.every(row=>row.length===106)).toBe(true);
+        expect(grid).toHaveLength(36); // 32 artwork cells plus a 2-cell margin on each side
+        expect(grid.every(row=>row.length===36)).toBe(true);
         const colours = new Set(grid.flat().filter(Boolean));
         expect([...colours].some(x => /fe01fe|01fefe/i.test(x!)), `${c.id}:${i.id}`).toBe(false);
       }
@@ -77,7 +77,7 @@ describe('your character', () => {
   it('keeps both pupils visible behind clear glasses and hides them behind tinted shades', () => {
     const samplePupils = (eyes: string) => {
       const { grid } = buildAvatarGrid({ look: { ...DEFAULT_AVATAR, eyes } });
-      return [50, 62].map(x => grid[32 + AVATAR_PAD][x + AVATAR_PAD]);
+      return [16, 20].map(x => grid[10 + AVATAR_PAD / 3][x + AVATAR_PAD / 3]);
     };
     const bare = samplePupils('none');
     expect(bare).toEqual(['#100b12', '#100b12']);

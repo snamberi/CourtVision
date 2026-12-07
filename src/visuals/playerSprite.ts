@@ -1,14 +1,15 @@
-/** Code-native, 96 × 96 pixel characters on one integer pixel grid.
+/** Code-native characters drawn on a 32 × 32 pixel grid.
  * Keep the original ID hash and trait order: existing players retain their skin,
  * hair, beard and headwear choices while receiving the more detailed artwork.
  */
 import { likenessOf } from './likeness';
 import { buildPixelPlayer, PLAYER_PIXELS, type PlayerView } from './pixelPlayer';
 import { PLAYER_INK } from './arcadeFace';
+import { SPRITE_CELL } from './spriteGrid';
 
 export const SPRITE_WIDTH = PLAYER_PIXELS;
 export const SPRITE_HEIGHT = PLAYER_PIXELS;
-export const PORTRAIT_VIEWBOX = '22 0 52 52';
+export const PORTRAIT_VIEWBOX = '21 0 54 54';
 
 export const HAIR_STYLES = [
   'bald', 'lowFade', 'buzzCut', 'short', 'shortWide', 'crop', 'cropWide',
@@ -139,7 +140,7 @@ export interface SpritePath { fill: string; d: string }
 
 /** Rasterize the layers, then batch horizontal runs by color into a small SVG path set. */
 export function buildPlayerSprite(opts: SpriteOptions): SpritePath[] {
-  return detailedSpritePaths(outlineGrid(buildPlayerGrid(opts), PLAYER_INK));
+  return gridToPaths(outlineGrid(buildPlayerGrid(opts), PLAYER_INK), SPRITE_CELL);
 }
 
 export function buildPlayerGrid(opts: SpriteOptions): SpriteGrid { return buildPixelPlayer(opts); }

@@ -4,21 +4,24 @@ import { PLAYER_PIXELS } from './pixelPlayer';
 import { SKINS, HAIR_COLORS, SHOES, RAINBOW, outfitDef, colorHex, type AvatarLook, type Outfit } from '../profile/avatar';
 import { ARCADE_SKIN_SHADOW, arcadeGarmentCut, arcadeSkinShade, drawArcadeLowerLegs, drawArcadeShoes, fitWardrobeRect, type ArcadeStance, type GarmentCut, type ShoeStyle, type WardrobeRect as Rect, type WardrobeShade as Shade } from './wardrobeFit';
 import { drawArcadeEyewear, PLAYER_INK } from './arcadeFace';
+import { paintSpriteRect, SPRITE_CELL } from './spriteGrid';
 
 /*
- * Draws the profile character (src/profile/avatar.ts) from the saved cosmetic masks and the native 96 × 96 player body:
+ * Draws the profile character from the saved cosmetic masks and the 32 × 32 player body:
  * outfit, shoes, new hair and beards, headwear, eyewear, neck and back pieces, and an aura around the outline. The
- * finished grid has a 5-pixel margin for the aura.
+ * finished grid has a two-cell margin for the aura.
  */
 
-export const AVATAR_PAD = 5;
+export const AVATAR_PAD = 6;
 export const AVATAR_W = PLAYER_PIXELS + AVATAR_PAD * 2;
 export const AVATAR_H = PLAYER_PIXELS + AVATAR_PAD * 2;
+const GRID_SIZE = AVATAR_W / SPRITE_CELL;
+const GRID_PAD = AVATAR_PAD / SPRITE_CELL;
 /** The head and shoulders, in the padded grid. */
-export const AVATAR_PORTRAIT_VIEWBOX = `${22 + AVATAR_PAD} ${AVATAR_PAD} 52 52`;
+export const AVATAR_PORTRAIT_VIEWBOX = '24 6 60 60';
 export function avatarPortraitViewBox(look: AvatarLook): string {
   return look.hat !== 'none' && !(HAT_STYLES as readonly string[]).includes(look.hat)
-    ? '21 0 64 64'
+    ? '21 0 66 66'
     : AVATAR_PORTRAIT_VIEWBOX;
 }
 /** A fixed body seed: steady eyes, a smile, no earring. */
@@ -485,11 +488,9 @@ function auraCells(grid: SpriteGrid, kind: string): SpriteGrid {
   const colors = AURA_COLORS[kind];
   if (!colors) return out;
   const [main, accent] = colors;
-  const draw: Rect = (x, y, w, h, color) => {
-    for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) {
-      if (grid[yy]?.[xx] === null) out[yy][xx] = color;
-    }
-  };
+  const draw: Rect = (x, y, w, h, color) => paintSpriteRect(x, y, w, h, (column, row) => {
+    if (grid[row]?.[column] === null) out[row][column] = color;
+  });
   const star = (x: number, y: number, fill: string) => {
     draw(x + 2, y, 1, 5, fill); draw(x, y + 2, 5, 1, fill);
   };
@@ -823,21 +824,21 @@ export function buildAvatarGrid({ look, team }: AvatarOptions): { grid: SpriteGr
     appearance: { skinHex: skinBase, hairHex: hairBase, hairStyle: (classicHair ? look.hair : 'bald') as HairStyle,
       beardStyle: (classicBeard ? look.beard : 'none') as BeardStyle, hatStyle: 'none', eyeStyle: eyes, expression },
   });
-  const grid: SpriteGrid = Array.from({ length: AVATAR_H }, (_, y) => Array.from({ length: AVATAR_W }, (_, x) => native[y - AVATAR_PAD]?.[x - AVATAR_PAD] ?? null));
+  const grid: SpriteGrid = Array.from({ length: GRID_SIZE }, (_, y) => Array.from({ length: GRID_SIZE }, (_, x) => native[y - GRID_PAD]?.[x - GRID_PAD] ?? null));
   type Paint = (x: number, y: number, color: string) => void;
   const brush = (paint: Paint): Rect => (x, y, w, h, color) => {
-    for (let yy = Math.max(0, y + AVATAR_PAD); yy < Math.min(AVATAR_H, y + h + AVATAR_PAD); yy++) {
-      for (let xx = Math.max(0, x + AVATAR_PAD); xx < Math.min(AVATAR_W, x + w + AVATAR_PAD); xx++) paint(xx, yy, color);
-    }
+    paintSpriteRect(x + AVATAR_PAD, y + AVATAR_PAD, w, h, (column, row) => {
+      if (row >= 0 && row < GRID_SIZE && column >= 0 && column < GRID_SIZE) paint(column, row, color);
+    });
   };
   const r = brush((x, y, color) => { grid[y][x] = color; });
   const skin = arcadeSkinShade(skinBase), hair: Shade = { c: hairBase, l: mix(hairBase, '#a8a0b4', .18), d: mix(hairBase, OUTLINE, .25) };
 
   drawArcadeLowerLegs(brush((x, y, color) => { grid[y][x] ??= color; }), skin, stance);
   if (!jersey) {
-    const coverage = new Uint8Array(AVATAR_W * AVATAR_H);
-    const cut = arcadeGarmentCut(brush((x, y, color) => { coverage[y * AVATAR_W + x] = 1; grid[y][x] = color; }), stance);
-    const detail = brush((x, y, color) => { if (coverage[y * AVATAR_W + x]) grid[y][x] = color; });
+    const coverage = new Uint8Array(GRID_SIZE * GRID_SIZE);
+    const cut = arcadeGarmentCut(brush((x, y, color) => { coverage[y * GRID_SIZE + x] = 1; grid[y][x] = color; }), stance);
+    const detail = brush((x, y, color) => { if (coverage[y * GRID_SIZE + x]) grid[y][x] = color; });
     drawStudioOutfit(detail, cut, o, skin);
   }
   const shoes = jersey && look.shoes === 'team'
@@ -875,7 +876,7 @@ export function buildAvatarGrid({ look, team }: AvatarOptions): { grid: SpriteGr
     for (let y = 0; y < grid.length; y++) for (let x = 0; x < grid[0].length; x++) {
       const c = grid[y][x];
       const f = c ? shades.get(c) : undefined;
-      if (f) grid[y][x] = f(x, y);
+      if (f) grid[y][x] = f(x * SPRITE_CELL, y * SPRITE_CELL);
     }
   }
 
@@ -884,7 +885,7 @@ export function buildAvatarGrid({ look, team }: AvatarOptions): { grid: SpriteGr
 }
 export function buildAvatarSprite(opts: AvatarOptions): AvatarSprite {
   const { grid, aura } = buildAvatarGrid(opts);
-  return { paths: detailedSpritePaths(grid), aura: gridToPaths(aura), auraKind: opts.look.aura };
+  return { paths: gridToPaths(grid, SPRITE_CELL), aura: gridToPaths(aura, SPRITE_CELL), auraKind: opts.look.aura };
 }
 
 // ---------------------------------------------------------------- coaches and referees

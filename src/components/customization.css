@@ -26,7 +26,7 @@
 .studio-view button { flex: 1; font-size: 11px; padding: 7px 5px; min-height: 33px; border: 1px solid var(--studio-border); background: var(--studio-bg); color: var(--studio-muted); box-shadow: none; }
 .studio-view button[aria-pressed="true"] { background: var(--studio-raised); border-color: var(--studio-accent); color: var(--studio-text); }
 .studio-character { position: relative; display: flex; align-items: center; justify-content: center; height: 310px; isolation: isolate; overflow: hidden; background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--studio-kit, var(--studio-accent)) 11%, transparent), transparent 70%); }
-.studio-character > svg { z-index: 2; position: relative; max-width: 90%; height: auto; filter: drop-shadow(3px 5px 0 var(--c-shadow-070d1966, #070d1966)); }
+.studio-character > svg { z-index: 2; position: relative; max-width: 90%; height: auto; }
 .studio-character--portrait > svg { border: 0; background: none; }
 .studio-locker-lines { position: absolute; inset: 28px 18px 48px; z-index: -1; border: 1px solid var(--studio-border); opacity: .65; background: repeating-linear-gradient(90deg, transparent 0, transparent calc(33.333% - 1px), var(--studio-border) calc(33.333% - 1px), var(--studio-border) 33.333%); }
 .studio-locker-lines::before, .studio-locker-lines::after { content: ''; position: absolute; left: 8px; right: 8px; top: 12px; height: 12px; border-top: 2px solid var(--studio-border); border-bottom: 2px solid var(--studio-border); }

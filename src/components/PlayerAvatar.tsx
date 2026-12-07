@@ -59,7 +59,7 @@ export const PlayerAvatar = memo(function PlayerAvatar({
       shapeRendering="crispEdges" role="img" aria-label={title ?? `${playerId} avatar`}
     >
       {title && <title>{title}</title>}
-      {mode === 'full' && <path d="M32 92h32v1h8v2H24v-2h8z" fill="#070d1a" opacity=".45" />}
+      {mode === 'full' && <path d="M27 93h42v3H27z" fill="#070d1a" opacity=".45" />}
       {paths.map(({ fill, d }) => <path key={fill} fill={fill} d={d} />)}
     </svg>
   );

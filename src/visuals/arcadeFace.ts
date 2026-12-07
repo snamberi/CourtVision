@@ -1,41 +1,9 @@
 import type { Appearance } from './playerSprite';
-import type { WardrobeRect as Rect, WardrobeShade } from './wardrobeFit';
+import type { WardrobeRect as Rect } from './wardrobeFit';
 
 export const PLAYER_INK = '#100b12';
 const RIM = '#343047', RIM_LIGHT = '#6d657b', IVORY = '#f4dcc0';
 const LENSES = [[43, 11], [57, 8]] as const;
-
-/** A stepped scalp wraps into the near temple and leaves room for the brow and ear. */
-export function drawArcadeBaldScalp(r: Rect, skin: WardrobeShade) {
-  r(45, 12, 12, 2, skin.c); r(41, 14, 19, 2, skin.c);
-  r(39, 16, 23, 2, skin.c); r(37, 18, 27, 3, skin.c);
-  r(36, 21, 29, 5, skin.c); r(36, 26, 8, 5, skin.c);
-  r(62, 18, 2, 3, skin.d); r(63, 21, 2, 5, skin.d);
-}
-
-/** The near eye has a wider silhouette. Both pupils lead the same three-quarter gaze. */
-export function drawArcadeExpression(r: Rect, { brow, mouth, nose, iris, eyes, expression }: {
-  brow: string; mouth: string; nose: string; iris: string;
-  eyes: Appearance['eyeStyle']; expression: Appearance['expression'];
-}) {
-  const top = eyes === 'relaxed' ? 30 : 29;
-  const height = eyes === 'wide' ? 5 : eyes === 'relaxed' ? 3 : 4;
-  for (const [x, width] of [[44, 8], [58, 6]] as const) {
-    r(x + 1, top - 4, width - 3, 1, brow);
-    if (eyes === 'focused') r(x + width - 3, top - 3, 2, 1, brow);
-    r(x, top, width - 1, 1, PLAYER_INK);
-    r(x + 1, top + 1, width - 1, height, IVORY);
-    r(x + width - 3, top + 1, 3, height, iris);
-    r(x + width - 2, top + 1, 1, height, PLAYER_INK);
-  }
-  r(54, 35, 2, 2, nose);
-  switch (expression) {
-    case 'grin': r(49, 40, 8, 2, mouth); r(50, 40, 6, 1, IVORY); r(56, 39, 2, 1, mouth); break;
-    case 'smile': r(51, 41, 5, 1, mouth); r(56, 40, 2, 1, mouth); break;
-    case 'determined': r(51, 40, 6, 1, mouth); r(50, 41, 2, 1, mouth); break;
-    default: r(51, 41, 5, 1, mouth);
-  }
-}
 
 /** Stepped corners and an offset bridge fit the turn of the face. Clear lenses leave the eyes exposed. */
 function lens(r: Rect, x: number, w: number, y: number, h: number, rim: string, tint?: string) {
@@ -46,14 +14,19 @@ function lens(r: Rect, x: number, w: number, y: number, h: number, rim: string, 
 
 export function drawArcadeEyewear(r: Rect, id: string) {
   switch (id) {
-    case 'glasses': case 'shades': case 'threeD': {
-      const clear = id === 'glasses', stereo = id === 'threeD';
-      const rim = stereo ? IVORY : clear ? RIM : PLAYER_INK;
+    case 'glasses':
+      r(39, 30, 6, 3, RIM);
+      r(45, 27, 9, 3, RIM); r(57, 27, 9, 3, RIM);
+      r(45, 33, 9, 3, RIM); r(57, 33, 9, 3, RIM);
+      r(51, 30, 6, 3, RIM); r(63, 30, 3, 3, RIM);
+      return;
+    case 'shades': case 'threeD': {
+      const stereo = id === 'threeD';
+      const rim = stereo ? IVORY : PLAYER_INK;
       const fill = stereo ? ['#c74355', '#4198ba'] : ['#383853', '#2d2d47'];
       r(39, 30, 4, 1, rim); r(40, 29, 3, 1, rim); r(54, 30, 3, 1, rim);
-      LENSES.forEach(([x, w], i) => lens(r, x, w, 28, clear ? 7 : 8, rim, clear ? undefined : fill[i]));
-      // One reflection per pair of frames, on the side facing the light.
-      r(45, clear ? 28 : 30, clear ? 3 : 5, 1, clear ? RIM_LIGHT : stereo ? '#ed8590' : '#9794ad');
+      LENSES.forEach(([x, w], i) => lens(r, x, w, 28, 8, rim, fill[i]));
+      r(45, 30, 3, 3, stereo ? '#ed8590' : '#9794ad');
       if (id === 'shades') r(45, 31, 2, 1, '#74738f');
       return;
     }
