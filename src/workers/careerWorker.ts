@@ -5,6 +5,7 @@ import { EnginePool } from './enginePool';
 import { compactLeagueLogs } from '../simulation/logPacking';
 import type { GMLeagueExtras } from '../simulation/gm';
 import type { AwardSettings } from '../components/LeagueSettingsPage';
+import { captureUniverseSeason, type UniverseSeason } from '../career/universe';
 
 /*
  * Career Mode's league runs here, half a season at a time: `toDraft` plays the season up to the draft (the career then
@@ -24,10 +25,12 @@ export type CareerWorkerIn = {
   stopAtDecider?: boolean;
   /** `toDraft`: finish the playoffs already under way instead of starting them over. */
   continueBracket?: boolean;
+  /** Keep the tracked player's completed regular-season box scores for Universe. */
+  universePlayerId?: string;
 };
 export type CareerWorkerOut =
   | { type: 'progress'; pct: number }
-  | { type: 'atDraft'; league: League; extras: GMLeagueExtras; partial: AutoPlayHalfSeason; draftPicks?: { playerId: string; teamId: string }[] }
+  | { type: 'atDraft'; league: League; extras: GMLeagueExtras; partial: AutoPlayHalfSeason; draftPicks?: { playerId: string; teamId: string }[]; universeSeason?: UniverseSeason }
   | { type: 'inSeason'; league: League; extras: GMLeagueExtras; draftPicks: { playerId: string; teamId: string }[] }
   | { type: 'stretched'; league: League; extras: GMLeagueExtras }
   | { type: 'error'; message: string };
@@ -69,10 +72,13 @@ self.onmessage = async (e: MessageEvent<CareerWorkerIn>) => {
       return next;
     };
     const seed = msg.seed + 1;
+    const universePlayerId = msg.universePlayerId;
+    let universeSeason: UniverseSeason | undefined;
+    const captureSeason = universePlayerId ? (played: League) => { universeSeason = captureUniverseSeason(played, universePlayerId); } : undefined;
     const half = pool || msg.continueBracket
-      ? await autoPlayToDraftAsync(league, extras, null, msg.awardSettings, seed, pool ? round : async (l, sd) => simulateFullRound(l, sd), msg.continueBracket)
-      : autoPlayToDraft(league, extras, null, msg.awardSettings, seed);
-    post({ type: 'atDraft', league: compactLeagueLogs(half.league), extras: half.extras, partial: half.partial, ...(draftPicks ? { draftPicks } : {}) });
+      ? await autoPlayToDraftAsync(league, extras, null, msg.awardSettings, seed, pool ? round : async (l, sd) => simulateFullRound(l, sd), msg.continueBracket, captureSeason)
+      : autoPlayToDraft(league, extras, null, msg.awardSettings, seed, captureSeason);
+    post({ type: 'atDraft', league: compactLeagueLogs(half.league), extras: half.extras, partial: half.partial, ...(draftPicks ? { draftPicks } : {}), ...(universeSeason ? { universeSeason } : {}) });
   } catch (err) {
     post({ type: 'error', message: err instanceof Error ? err.message : String(err) });
   } finally {

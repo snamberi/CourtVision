@@ -18,6 +18,7 @@ import { SYNC_KEYS, type ProgressBlob, type CodeResult } from '../src/cloud/merg
 import { seasonOf, dailyLegendPoints, weeklyRebuildPoints, weeklyCareerPoints, dailyGoalPoints, tierFor } from '../src/cloud/ranked';
 import type { CareerMeta } from '../src/career/career';
 import { careerResume } from '../src/career/career';
+import { countsForCareerRewards } from '../src/career/modes';
 import { loadMyRatings } from '../src/profile/myRatings';
 import { AVATAR_CATEGORIES, DEFAULT_AVATAR, cleanAvatar, type AvatarLook } from '../src/profile/avatar';
 import { avatarFrameDef } from '../src/profile/avatarFrames';
@@ -83,7 +84,7 @@ export function derive(blob: ProgressBlob, now = new Date()): Derived {
     const r = m.retired, name = cleanName(m.playerId);
     if (m.status !== 'retired' || !r || !name || !int(Math.round(r.legacy), 0, 400) || !Array.isArray(m.years) || !int(m.years.length, 1, 25)) continue;
     // Create Anything careers (every rating chosen freely) count for nothing.
-    if (m.mode === 'sandbox') continue;
+    if (!countsForCareerRewards(m)) continue;
     // Rookie careers (the easy setting) and Your Player careers (your own player, simmed) count for your XP but stay
     // off the Legacy board.
     if (m.difficulty === 'rookie' || m.mode === 'yourplayer') { counted.push(m); continue; }
@@ -97,7 +98,7 @@ export function derive(blob: ProgressBlob, now = new Date()): Derived {
     counted.push(m);
     if (!best || legacy > best.legacy) best = { name, legacy };
   }
-  const careerCache: CareerXpCache = { ...careerCacheOf(counted), careers: (blob.careers as CareerMeta[]).filter(c => c && c.mode !== 'sandbox').length, retired: players.length, legacy: legacySum, hallOfFame: hof };
+  const careerCache: CareerXpCache = { ...careerCacheOf(counted), careers: (blob.careers as CareerMeta[]).filter(c => c && countsForCareerRewards(c)).length, retired: players.length, legacy: legacySum, hallOfFame: hof };
   const readWithCareers = (k: string) => (k === 'cv-profile-careers' ? JSON.stringify(careerCache) : read(k));
 
   // Weekly results.

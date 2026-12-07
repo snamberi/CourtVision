@@ -14,6 +14,7 @@ import { buildPlayer, withLocks, tendenciesFor, valuesAt, primeOverall, MAX_PROG
 import { emptyResume, legacyScore, top100, top100Rank, type LegacyResume } from './legacy';
 import { seasonMoment, applyMomentChoice, storyLegacy, type BigMoment, type MomentPick } from './bigMoments';
 import type { NbaHistory } from '../history/nbaHistoryData';
+import { countsForCareerRewards, isSandboxCareer, type CareerMode } from './modes';
 
 /*
  * Career Mode: one player's whole career in a real league. The league plays every season with the main game's engine
@@ -22,13 +23,11 @@ import type { NbaHistory } from '../history/nbaHistoryData';
  * may ask for a trade, and eventually retires.
  */
 
-export type CareerMode = 'wheel' | 'myplayer' | 'sandbox' | 'yourplayer';
-/** Create Anything careers are just for fun, never on boards, XP or rewards. */
-export const isSandboxCareer = (m: { mode?: string }) => m.mode === 'sandbox';
+export { isSandboxCareer, type CareerMode } from './modes';
 /** Your Player careers (your own player from the Closet, simmed): XP and rewards count, the leaderboards don't. */
 export const isYourPlayerCareer = (m: { mode?: string }) => m.mode === 'yourplayer';
 /** Careers that never go on a leaderboard. */
-export const isUnrankedCareer = (m: { mode?: string }) => isSandboxCareer(m) || isYourPlayerCareer(m);
+export const isUnrankedCareer = (m: { mode?: string }) => !countsForCareerRewards(m) || isYourPlayerCareer(m);
 export interface CareerAward { key: string; label: string }
 export interface CareerYear {
   season: string; age: number; teamId: string | null; teamName: string; overall: number;

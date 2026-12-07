@@ -243,7 +243,8 @@ export interface AutoPlayHalfSeason {
  * the playoffs, awards and the rollover into the new season. Career Mode steps in here (its player joins the draft
  * class, trains, picks his next team) and then calls `autoPlayFromDraft`.
  */
-export function autoPlayToDraft(league: League, extras: GMLeagueExtras, controlledTeamId: string | null, awardSettings: AwardSettings, seed: number) {
+export function autoPlayToDraft(league: League, extras: GMLeagueExtras, controlledTeamId: string | null, awardSettings: AwardSettings, seed: number,
+  onCompletedSeason?: (league: League) => void) {
   const weekend: AllStarOutcome = { allStarGameMVPPlayerId: null, threePointChampionId: null, dunkChampionId: null };
   let currentLeague = withoutDeadlineStop(league);
   for (let guard = 0; guard < 5; guard++) {
@@ -251,17 +252,17 @@ export function autoPlayToDraft(league: League, extras: GMLeagueExtras, controll
     if (!isAllStarBreakPending(currentLeague)) break;
     currentLeague = playAllStarBreak(currentLeague, awardSettings, seed, guard, weekend);
   }
-  return seasonToDraft(currentLeague, extras, controlledTeamId, awardSettings, seed, weekend);
+  return seasonToDraft(currentLeague, extras, controlledTeamId, awardSettings, seed, weekend, undefined, onCompletedSeason);
 }
 
 /** `autoPlayToDraft` with each game day run by `simulateRound` (engine workers in parallel). */
 export async function autoPlayToDraftAsync(league: League, extras: GMLeagueExtras, controlledTeamId: string | null, awardSettings: AwardSettings, seed: number,
   simulateRound: (league: League, seedBase: number) => Promise<League>,
   /** Story Mode: the playoffs already under way on `league.playoffBracket` are finished instead of started over. */
-  continueBracket = false) {
+  continueBracket = false, onCompletedSeason?: (league: League) => void) {
   if (continueBracket && league.playoffBracket && !league.schedule.some((g) => !g.played)) {
     const none: AllStarOutcome = { allStarGameMVPPlayerId: null, threePointChampionId: null, dunkChampionId: null };
-    return seasonToDraft({ ...league, playoffBracket: undefined }, extras, controlledTeamId, awardSettings, seed, none, league.playoffBracket);
+    return seasonToDraft({ ...league, playoffBracket: undefined }, extras, controlledTeamId, awardSettings, seed, none, league.playoffBracket, onCompletedSeason);
   }
   const weekend: AllStarOutcome = { allStarGameMVPPlayerId: null, threePointChampionId: null, dunkChampionId: null };
   let currentLeague = withoutDeadlineStop(league);
@@ -274,7 +275,7 @@ export async function autoPlayToDraftAsync(league: League, extras: GMLeagueExtra
     if (!isAllStarBreakPending(currentLeague)) break;
     currentLeague = playAllStarBreak(currentLeague, awardSettings, seed, guard, weekend);
   }
-  return seasonToDraft(currentLeague, extras, controlledTeamId, awardSettings, seed, weekend);
+  return seasonToDraft(currentLeague, extras, controlledTeamId, awardSettings, seed, weekend, undefined, onCompletedSeason);
 }
 
 /** Where a stretch of the regular season stops (Story Mode's moments): a team's game count, the All-Star break, or the end. */
@@ -348,6 +349,7 @@ function seasonToDraft(
   league: League, extras: GMLeagueExtras, controlledTeamId: string | null, awardSettings: AwardSettings, seed: number, weekend: AllStarOutcome,
   /** Playoffs already under way (or finished): they continue from here instead of starting over. */
   existingBracket?: PlayoffBracket | null,
+  onCompletedSeason?: (league: League) => void,
 ): { league: League; extras: GMLeagueExtras; controlledTeamId: string | null; partial: AutoPlayHalfSeason } {
   let currentLeague = league;
   let currentExtras = extras;
@@ -369,6 +371,7 @@ function seasonToDraft(
   };
 
   // 3. Season transition: aging, retirements, awards archived to franchise history, fresh draft class.
+  onCompletedSeason?.(currentLeague);
   const roster = beginNewSeasonRoster(currentLeague, currentExtras, seed + 7777, optionsFrom(awardSettings), championship);
   const seasonAwards: SeasonAwards = roster.summary.seasonAwards;
   currentLeague = roster.league;

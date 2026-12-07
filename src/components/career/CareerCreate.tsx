@@ -142,7 +142,7 @@ export function WheelBuilder({ h, seed, fav, relics, onDone, onBack }: { h: NbaH
     <div className="cv-builder-head"><span className="pixel-eyebrow">RANDOM MODE · SPIN {s.spinCount}</span> <LuckChip luck={relics?.luck} /><h2>{done ? 'Your player is built' : busy ? 'Spinning…' : mustTake(s) ? 'Take one category' : 'Spin the wheel'}</h2></div>
     <div className="cv-tools">
       <button className="primary cv-spin-btn" disabled={!canSpin(s)} onClick={() => setS(spin(h, s))}>Spin</button>
-      <button className="cv-lucky-btn" disabled={!canSpin(s) || luckyLeft(s) <= 0} onClick={() => setS(spin(h, s, false, true))} title="Always lands on a Star or a Great">Lucky Spin ({luckyLeft(s)})</button>
+      <button className="cv-lucky-btn" disabled={!canSpin(s) || luckyLeft(s) <= 0} onClick={() => setS(spin(h, s, false, true))} title="70% Legendary · 30% Mythic">Lucky Spin ({luckyLeft(s)})</button>
       <button disabled={!canSpin(s) || !s.triple} onClick={() => setS(spin(h, s, true))} title="Three wheels at once; take from any of them">Triple Spin {s.triple ? '(1)' : '(used)'}</button>
       <button disabled={busy || !mustTake(s) || s.respins <= 0 || !!s.current?.some(w => w.boost)} onClick={() => setS(respin(h, s))} title="Spin again without taking anything">Respin ({s.respins})</button>
       <button disabled={busy || !mustTake(s) || !single || !s.moves.left || !!w0?.boost} onClick={() => setS(move(s, 'left'))} title={w0 && !busy ? `Move to ${pool.byId.get(neighbour(w0, 'left'))?.name}` : ''}>← Move left</button>
@@ -151,7 +151,7 @@ export function WheelBuilder({ h, seed, fav, relics, onDone, onBack }: { h: NbaH
     <details className="cv-howto"><summary>How the wheel works</summary>
       <p className="hint-text">Every player in NBA history is on the wheel once, at his best season; the odds lean a little toward good players (Star about 7%, Great about 18%), and among Stars the all-time greats come up most. Take one category from the player it stops on: you get his exact ratings as your player's prime, +{STAR_BONUS} on every skill from a Star. The best ever at a skill go past 99, up to {ELITE_MAX}. Two Lucky Spins (70% Legendary and 30% Mythic; every visible slice belongs to one of those tiers), Move Left and Move Right once each, two respins, one triple spin (take one category from each of the three), and one free Prime Boost: +{PRIME_BOOST_POINTS} to every rating of the player you landed on (never his height, never past {ELITE_MAX}).</p></details>
     {s.ultra && !done && <UltraCheat s={s} onUse={cat => setS(ultraCheat(s, cat))} />}
-    {s.current?.[0]?.lucky && <p className="cv-lucky-note">LUCKY SPIN · a Star or a Great, guaranteed</p>}
+    {s.current?.[0]?.lucky && <p className="cv-lucky-note">LUCKY SPIN · Legendary or Mythic guaranteed</p>}
     {s.current ? <div className="cv-wheels">{s.current.map((w, i) => <Reel key={`${s.spinCount}-${i}`} h={h} wheel={w} onSettled={() => settle(s.spinCount)} />)}</div>
       : !done && <p className="empty-state">Spin to start. Ten categories to fill.</p>}
     <div className="cv-build-grid">

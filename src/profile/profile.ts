@@ -1,4 +1,5 @@
 import { readActivityScore, activityScore } from './activityScore';
+import { countsForCareerRewards } from '../career/modes';
 import { readPickemWins, PICKEM_XP } from './pickem';
 import { readDailyDraftWith, dailyDraftXp } from '../arcade/dailyDraft';
 import { seasonTier, seasonRule, seasonHow } from '../retention/season';
@@ -39,8 +40,7 @@ const CAREER_KEY = 'cv-profile-careers';
 type CareerLike = { mode?: string; retired?: { legacy: number; hallOfFame: string; rank?: number | null }; years?: { stats?: { points?: number }; awards?: { key: string }[] }[] };
 /** The career summary behind XP and the Career achievements (the server builds the same one from synced careers). */
 export function careerCacheOf(all: CareerLike[]): CareerXpCache {
-  // Create Anything careers are just for fun: no XP, achievements or Trophy Road.
-  const metas = all.filter(m => m.mode !== 'sandbox');
+  const metas = all.filter(countsForCareerRewards);
   const retired = metas.filter(m => m.retired);
   const awards = (m: CareerLike, key: string) => (m.years ?? []).reduce((n, y) => n + (y.awards ?? []).filter(a => a.key === key).length, 0);
   const points = (m: CareerLike) => (m.years ?? []).reduce((n, y) => n + (y.stats?.points ?? 0), 0);

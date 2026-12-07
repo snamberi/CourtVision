@@ -1,6 +1,6 @@
 import { plural } from '../lib/humanize';
 import { useEffect, useRef, useState } from 'react';
-import { createRestorePoint, createSave, getSave, listRestorePoints, listSaves, loadRestorePoint, recoverRestorePoint, restorePointInfo, type RestorePoint, type SaveSummary } from '../storage/saves';
+import { createRestorePoint, createSave, getSave, listRestorePoints, listSaves, loadRestorePoint, MAX_KEY_POINTS, MAX_RESTORE_POINTS, recoverRestorePoint, restorePointInfo, type RestorePoint, type SaveSummary } from '../storage/saves';
 import { downloadSnapshot, readUniverseFromFile } from '../storage/universeIO';
 
 export function SaveRecoveryPanel({ saveId, beforeAction, onOpen }: {
@@ -33,7 +33,7 @@ export function SaveRecoveryPanel({ saveId, beforeAction, onOpen }: {
   const visiblePoints = points.filter(p => p.saveId === current);
   return <section className="save-recovery" aria-label="Save backups and recovery">
     <h3>Backups &amp; recovery</h3>
-    <p>Keep up to five restore points per league. Automatic backups protect earlier progress as you play and before season or phase changes. Recovery opens a separate league; your current save stays intact.</p>
+    <p>Each league keeps up to {MAX_RESTORE_POINTS} regular backups and {MAX_KEY_POINTS} milestone backups. Restoring a backup opens a separate league.</p>
     <p className="hint-text">Local backups share this browser’s storage. Download a backup to protect against clearing browser data or changing devices.</p>
     {!saveId && <label>Saved league <select aria-label="Backup league" value={current} disabled={busy} onChange={e => setSelected(e.target.value)}>
       {!saves.length && <option value="">No saved leagues</option>}

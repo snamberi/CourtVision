@@ -4,7 +4,8 @@ import '../extrasRooms.css';
 import { PageJumps } from '../PageJumps';
 import { useEffect, useState } from 'react';
 import { listCareers } from '../../career/storage';
-import { careerShelf, careerResume, isSandboxCareer, type CareerMeta } from '../../career/career';
+import { careerShelf, careerResume, type CareerMeta } from '../../career/career';
+import { countsForCareerRewards } from '../../career/modes';
 import { loadRecords, loadAlbum, type HuntRecords } from '../../hunt/storage';
 import { readLegacy, legacyTotals, LEGACY_EVENT, type GmLegacy } from '../../storage/gmLegacy';
 import { ACHIEVEMENTS } from '../../simulation/frontOffice';
@@ -59,7 +60,7 @@ export function ProfileHub({ onExit, onCloset, initialTab = 'profile' }: { onExi
   }, []);
 
   // Create Anything careers are just for fun: not on your shelf or in your Hall of Fame.
-  const all = (careers ?? []).filter(m => !isSandboxCareer(m));
+  const all = (careers ?? []).filter(countsForCareerRewards);
   const shelf = all.flatMap(careerShelf);
   const count = (k: string) => shelf.filter(e => e.key === k).length;
   const best = [...all].filter(m => m.retired).sort((a, b) => b.retired!.legacy - a.retired!.legacy)[0];
