@@ -36,13 +36,13 @@ describe('pixel player identity and rendering', () => {
     expect(buildPlayerSprite(player)).toEqual(buildPlayerSprite({ ...player }));
   });
 
-  it('matches the original 96px reference artwork cell for cell', () => {
+  it('matches the native 96px guard artwork cell for cell', () => {
     const grid = outlineGrid(buildPlayerGrid({
       playerId: 'Reference guard', primary: '#096459', secondary: '#fbe1af', jerseyLabel: '07',
       appearance: { skinHex: '#a65b31', hairHex: '#21151a', hairStyle: 'twists', hatStyle: 'none', beardStyle: 'none', expression: 'neutral', eyeStyle: 'steady' },
     }));
     const fingerprint = createHash('sha256').update(JSON.stringify(grid)).digest('hex');
-    expect(fingerprint).toBe('3bfaf05202638b973ecba2326547e66a3669401bcc23aba82a90524cdffbd19e');
+    expect(fingerprint).toBe('f1cc1311e8e1c46c2a8900496615f2cd55f15869eb113ff8802d2eab1d9a37aa');
   });
 
   it('gives the bald cut a rounded scalp in the selected skin tone', () => {

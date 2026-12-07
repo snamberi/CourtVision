@@ -3,7 +3,7 @@ import { readAvatar, avatarItem, AVATAR_EVENT, type AvatarLook, type AvatarCateg
 import { readFavorites, FAVORITES_EVENT } from '../profile/favorites';
 import { teamColors } from '../simulation/teamColors';
 import { buildAvatarSprite, avatarPortraitViewBox, AVATAR_W, AVATAR_H } from '../visuals/avatarSprite';
-import { SPRITE_CELL } from '../visuals/spriteGrid';
+import { spriteFrameStyle } from './spriteDisplay';
 
 /** Your character as saved, kept current when you change it (or your favourite team) anywhere. */
 export function useAvatar(): { look: AvatarLook; team: { primary: string; secondary: string } | null } {
@@ -29,10 +29,9 @@ export const UserAvatar = memo(function UserAvatar({ look, team = null, size = 9
     ? `${FOOTWEAR_FRAME.x} ${FOOTWEAR_FRAME.y} ${FOOTWEAR_FRAME.width} ${FOOTWEAR_FRAME.height}`
     : `0 0 ${AVATAR_W} ${AVATAR_H}`;
   const [, , viewWidth, viewHeight] = viewBox.split(' ').map(Number);
-  const columns = viewWidth / SPRITE_CELL;
-  const width = snap && size >= columns ? Math.floor(size / columns) * columns : size;
-  const height = Math.round(width * viewHeight / viewWidth);
-  return <svg className={`user-avatar user-avatar--${mode}${className ? ` ${className}` : ''}`} width={width} height={height}
+  const height = size * viewHeight / viewWidth;
+  return <svg className={`user-avatar user-avatar--${mode}${snap ? ' pixel-frame' : ''}${className ? ` ${className}` : ''}`} width={size} height={height}
+    style={snap ? spriteFrameStyle(viewWidth, size) : undefined}
     viewBox={viewBox} shapeRendering="crispEdges" role="img" aria-label={title}>
     {sprite.aura.length > 0 && <g className={`avatar-aura aura-${sprite.auraKind}${animate ? ' animated' : ''}`}>{sprite.aura.map(p => <path key={p.fill} fill={p.fill} d={p.d} />)}</g>}
     {mode === 'full' && <path d="M33 99h42v3H33z" fill="#070d1a" opacity=".45" />}

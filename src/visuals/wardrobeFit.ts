@@ -158,10 +158,18 @@ export function drawArcadeShoes(r: WardrobeRect, style: ShoeStyle, skin: Wardrob
       shoe(-5, -1, 14, 2, sole);
       continue;
     }
-    if (!cut) shoe(-4, -9, 8, 2, dark);
+    if (!cut) {
+      shoe(-4, -10, 6, 3, trim);
+      shoe(-5, -8, 6, 3, dark);
+      shoe(0, -8, 3, 4, upper);
+    }
     shoe(-4, -7, 8, 5, upper); shoe(-5, -4, 12, 4, upper);
     shoe(6, -3, 3, 3, upper); shoe(-5, -1, 14, 1, dark);
     shoe(-5, 0, 14, 2, sole);
+    if (!cut) {
+      shoe(8, -2, 2, 2, dark); shoe(8, 0, 2, 1, sole);
+      shoe(-4, -4, 3, 3, mix(upper, sole, .22)); shoe(-1, -3, 3, 1, mix(upper, sole, .22));
+    }
     if (!cut || cut === 'boot') {
       shoe(0, -6, 4, 1, trim);
       shoe(2, -4, 4, 1, trim);

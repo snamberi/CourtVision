@@ -82,7 +82,7 @@ describe('your character', () => {
   it('keeps both pupils visible behind clear glasses and hides them behind tinted shades', () => {
     const samplePupils = (eyes: string) => {
       const { grid } = buildAvatarGrid({ look: { ...DEFAULT_AVATAR, eyes } });
-      return [50, 60].map(x => grid[32 + AVATAR_PAD][x + AVATAR_PAD]);
+      return [50, 62].map(x => grid[32 + AVATAR_PAD][x + AVATAR_PAD]);
     };
     const bare = samplePupils('none');
     expect(bare).toEqual(['#100b12', '#100b12']);

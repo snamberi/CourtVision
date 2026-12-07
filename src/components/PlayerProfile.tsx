@@ -13,6 +13,7 @@ import { FullPlayerEditor } from './FullPlayerEditor';
 import { AppearancePanel } from './AppearancePanel';
 import type { Appearance } from '../visuals/playerSprite';
 import { PlayerAvatar } from './PlayerAvatar';
+import { useSpriteDisplay } from './spriteDisplay';
 import { PixelBall } from './PixelIcon';
 import { calculateRatings } from '../simulation/engine/overall';
 import { PlayerFeats } from './PlayerFeats';
@@ -59,6 +60,7 @@ function topPosition(positions: PlayerSeason['positions']): string {
 }
 
 export function PlayerProfile({ season, teamName, onChange, sandboxMode, onLookChange, league, extras, onLeagueExtrasChange, controlledTeamId = null, activeTab, onTabChange }: Props) {
+  const displayStyle = useSpriteDisplay();
   const [localTab,setLocalTab] = useState<'overview'|'development'>('overview');
   const profileTab = activeTab ?? localTab;
   const [editMode, setEditMode] = useState(false);
@@ -74,9 +76,9 @@ export function PlayerProfile({ season, teamName, onChange, sandboxMode, onLookC
   return (
     <div className="player-profile">
       <div className="profile-header">
-        <div className="profile-avatar-block">
+        <div className="profile-avatar-block" style={displayStyle}>
           <span className="sprite-stage-label">PLAYER FILE / {season.jerseyNumber ?? 'FA'}</span>
-          <PlayerAvatar playerId={season.playerId} teamId={season.teamId} jerseyNumber={season.jerseyNumber} heightInches={season.attributes.physical.heightInches} age={season.age} mode="full" size={160} />
+          <PlayerAvatar snap playerId={season.playerId} teamId={season.teamId} jerseyNumber={season.jerseyNumber} heightInches={season.attributes.physical.heightInches} age={season.age} mode="full" size={192} />
           <PixelBall size={32} />
           <span className="sprite-stage-position">{topPosition(season.positions)} · {inchesToFeetInches(season.attributes.physical.heightInches)}</span>
         </div>

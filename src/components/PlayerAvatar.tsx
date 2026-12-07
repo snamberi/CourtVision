@@ -5,6 +5,7 @@ import type { Appearance } from '../visuals/playerSprite';
 import { memo, useMemo } from 'react';
 import { teamColors } from '../simulation/teamColors';
 import { buildPlayerSprite, SPRITE_WIDTH, SPRITE_HEIGHT, PORTRAIT_VIEWBOX } from '../visuals/playerSprite';
+import { spriteFrameStyle } from './spriteDisplay';
 
 export type AvatarMode = 'full' | 'portrait';
 
@@ -20,6 +21,7 @@ interface PlayerAvatarProps {
   age?: number;
   mode?: AvatarMode;
   size?: number;
+  snap?: boolean;
   className?: string;
   title?: string;
   /** Celebration pose: both arms raised. */
@@ -33,7 +35,7 @@ interface PlayerAvatarProps {
  */
 export const PlayerAvatar = memo(function PlayerAvatar({
   playerId, teamId, primaryColor, secondaryColor, jerseyNumber, heightInches, age, jerseyStyle,
-  mode = 'full', size = 48, className, title, pose, appearance,
+  mode = 'full', size = 48, snap = false, className, title, pose, appearance,
 }: PlayerAvatarProps) {
   const identity = useTeamIdentity(teamId);
   const saved = usePlayerLook(playerId);
@@ -53,8 +55,9 @@ export const PlayerAvatar = memo(function PlayerAvatar({
 
   return (
     <svg
-      className={`player-avatar player-avatar--${mode}${className ? ` ${className}` : ''}`}
+      className={`player-avatar player-avatar--${mode}${snap ? ' pixel-frame' : ''}${className ? ` ${className}` : ''}`}
       width={width} height={height}
+      style={snap ? spriteFrameStyle(mode === 'portrait' ? Number(PORTRAIT_VIEWBOX.split(' ')[2]) : SPRITE_WIDTH, width) : undefined}
       viewBox={mode === 'portrait' ? PORTRAIT_VIEWBOX : `0 0 ${SPRITE_WIDTH} ${SPRITE_HEIGHT}`}
       shapeRendering="crispEdges" role="img" aria-label={title ?? `${playerId} avatar`}
     >

@@ -32,9 +32,9 @@ describe('court animations', () => {
     // A raised hand clears the enlarged head instead of ending inside the hair.
     expect(top(rasterizePose(POSES.REACH, look))).toBeLessThanOrEqual(top(sprite) - 3);
     expect(actionSprite('S', POSES.STAND, look)).toBe(actionSprite('S', POSES.STAND, look)); // cached
-    // Inspect the actual 5×7 numeral cells on both versions of the uniform.
+    // The blue and orange kit uses cream lettering for contrast on both facings.
     const digits = (facing: number) => rasterizePoseGrid(POSES.STAND, look, facing)
-      .slice(96, 103).map(row => row.slice(facing < 0 ? 73 : 78, facing < 0 ? 84 : 89).map(c => c === look.secondary ? 1 : 0));
+      .slice(96, 103).map(row => row.slice(facing < 0 ? 73 : 78, facing < 0 ? 84 : 89).map(c => c === '#fbe1af' ? 1 : 0));
     expect(digits(-1)).toEqual(digits(1));
     expect(digits(1)).toEqual([
       '01110011110','11011000011','00011000011','00110001110',

@@ -1,5 +1,6 @@
-import type { BeardStyle, HairStyle } from './playerSprite';
+import { mix, type BeardStyle, type HairStyle } from './playerSprite';
 import type { WardrobeRect as Rect } from './wardrobeFit';
+import { pixelShape } from './pixelShapes';
 
 const SHORT_CUTS: Partial<Record<HairStyle, readonly [top: number, width: number, temple: number]>> = {
   buzzCut: [14, 28, 23], lowFade: [12, 30, 24], short: [10, 30, 25], shortWide: [10, 34, 25],
@@ -21,11 +22,13 @@ export function drawClassicHair(r: Rect, cut: HairStyle, hair: string, light: st
   if (silhouette) {
     const [top, width, temple] = silhouette;
     const left = 49 - Math.floor(width / 2), right = left + width;
-    r(left + 7, top, width - 14, 3, hair);
-    r(left + 3, top + 3, width - 6, 4, hair);
-    r(left, top + 6, width, Math.max(4, 21 - top), hair);
-    r(left, 19, 6, temple - 19, hair); r(right - 5, 19, 5, 5, hair);
-    r(left + 7, top + 4, 9, 2, light); r(left + 4, top + 6, 6, 2, light);
+    const fringe = cut.startsWith('crop') || cut.startsWith('medium');
+    pixelShape(r, hair, [[left,22],[left+1,top+8],[left+5,top+3],[left+12,top],
+      [right-8,top],[right-3,top+3],[right,top+8],[right,23],
+      [right-4,22],[right-5,20],[right-11,fringe?23:20],[right-12,20],
+      [left+11,fringe?22:20],[left+7,22],[left+5,temple],[left+2,temple+1]]);
+    pixelShape(r, light, [[left+4,top+8],[left+10,top+3],[left+16,top+2],
+      [left+15,top+4],[left+9,top+5],[left+6,top+8]]);
     if (cut === 'lowFade' || cut === 'undercut') r(left + 1, 22, 5, 3, fade);
     if (cut === 'sidePart' || cut === 'slickBack') {
       r(right - 10, top + 3, 2, 6, fade); r(right - 8, top + 6, 4, 2, light);
@@ -34,15 +37,23 @@ export function drawClassicHair(r: Rect, cut: HairStyle, hair: string, light: st
     return;
   }
 
-  const curls = CURL_CUTS[cut];
+  const curls = cut === 'twists' ? [5, 40, 30] as const : CURL_CUTS[cut];
   if (curls) {
     const [top, width, temple] = curls;
-    const left = 48 - Math.floor(width / 2);
-    r(left + 9, top, width - 18, 3, hair); r(left + 4, top + 3, width - 8, 4, hair);
-    r(left + 1, top + 6, width - 2, 6, hair); r(left, top + 10, width, 21 - top - 10, hair);
-    r(left + 2, 19, 9, temple - 19, hair); r(left + width - 8, 19, 6, 5, hair);
-    for (const [x, y] of [[left + 9, top + 5], [left + 18, top + 3], [left + width - 13, top + 7]] as const) {
-      r(x, y, 5, 2, light); r(x - 2, y + 2, 4, 2, light);
+    const left = 49 - Math.floor(width / 2), right = left + width;
+    pixelShape(r,hair,[[left,top+12],[left+3,top+9],[left+3,top+6],[left+8,top+5],
+      [left+10,top+2],[left+16,top+2],[left+19,top],[right-12,top],[right-10,top+2],
+      [right-6,top+2],[right-5,top+5],[right-2,top+6],[right-2,top+9],[right,top+11],
+      [right,20],[right-3,23],[right-7,22],[right-8,20],[right-14,21],[right-17,19],
+      [left+13,22],[left+10,21],[left+8,24],[left+7,temple],[left+3,temple+1],
+      [left+1,temple-1],[left+2,24],[left,23]]);
+    // Offset locks break the hairline and catch one band of light from the upper left.
+    pixelShape(r, light, [[left+3,top+12],[left+6,top+8],[left+11,top+7],[left+12,top+9],[left+7,top+10],[left+5,top+13]]);
+    pixelShape(r, light, [[left+12,top+6],[left+15,top+3],[left+21,top+3],[left+23,top+5],[left+17,top+5],[left+15,top+7]]);
+    if (cut === 'twists') {
+      pixelShape(r, hair, [[left+10,16],[left+16,15],[left+19,19],[left+16,24],[left+12,24],[left+13,21]]);
+      pixelShape(r, light, [[right-12,top+4],[right-7,top+5],[right-6,top+8],[right-10,top+7]]);
+      pixelShape(r, light, [[left+12,15],[left+16,15],[left+17,17],[left+14,19],[left+11,19]]);
     }
     if (cut === 'curlyFade') r(left + 5, 23, 4, 3, fade);
     return;
@@ -62,9 +73,22 @@ export function drawClassicHair(r: Rect, cut: HairStyle, hair: string, light: st
   }
 
   if (cut === 'cornrows') {
-    r(40, 12, 20, 3, hair); r(35, 15, 29, 5, hair); r(34, 20, 30, 4, fade);
-    for (const x of [36, 43, 50, 57]) {
-      r(x + 2, 14, 4, 3, light); r(x, 17, 4, 3, hair); r(x - 2, 20, 4, 5, hair);
+    pixelShape(r,fade,[[33,22],[35,17],[42,12],[52,10],[59,11],[64,15],[66,21],
+      [63,22],[58,20],[52,19],[45,20],[40,23],[37,29],[34,29]]);
+    // Individual braids travel over the crown. Their raised ends step down to the ear.
+    const root = mix(hair, '#080d19', .25);
+    const braids = [
+      [[30,27],[31,24],[31,21],[32,18],[34,15],[36,13],[38,11],[41,10]],
+      [[34,26],[35,23],[36,20],[38,17],[40,15],[42,13],[45,11],[48,10],[51,9]],
+      [[40,21],[42,18],[44,16],[47,14],[50,13],[53,12],[56,12]],
+      [[48,18],[51,16],[54,15],[57,15],[60,15],[62,16]],
+      [[56,18],[59,18],[62,19],[64,20]],
+    ] as const;
+    for (const braid of braids) {
+      for (const [x, y] of braid) r(x, y, 4, 4, root);
+      for (const [x, y] of braid) r(x, y, 3, 2, hair);
+      const [x, y] = braid[Math.floor(braid.length / 2)];
+      r(x, y, 2, 1, light);
     }
     return;
   }
