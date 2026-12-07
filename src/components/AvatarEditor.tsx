@@ -5,6 +5,7 @@ import { unlockContext, isOpen } from '../profile/cosmetics';
 import { totalXp, levelFor } from '../profile/profile';
 import { readAvatarPresets, writeAvatarPresets } from '../profile/avatarPresets';
 import { UserAvatar, useAvatar } from './UserAvatar';
+import { useSpriteDisplay } from './spriteDisplay';
 import { PixelIcon } from './PixelIcon';
 import { REAL_FRANCHISES } from '../profile/favorites';
 import { outfitKit } from '../visuals/avatarSprite';
@@ -25,6 +26,7 @@ const DESCRIPTIONS: Record<AvatarCategory, string> = {
 
 /** Auto-saving wardrobe with local undo, previews that respect unlocks, and three saved looks. */
 export function AvatarEditor() {
+  const displayStyle = useSpriteDisplay();
   const { look, team } = useAvatar();
   const [cat, setCat] = useState<AvatarCategory>('outfit');
   const [query, setQuery] = useState('');
@@ -48,6 +50,11 @@ export function AvatarEditor() {
   const all = AVATAR_CATEGORIES.reduce((n, c) => n + visible(c.items).length, 0);
   const shown = visible(category.items).filter(i => (!query.trim() || i.name.toLowerCase().includes(query.trim().toLowerCase())) && (filter === 'all' || (filter === 'open' ? open(i) : !open(i))));
   const display = preview ? { ...look, [preview.cat]: preview.item.id } : look;
+  const tileLook = { ...look };
+  if (cat === 'hair' || cat === 'hairColor' || cat === 'beard' || cat === 'eyes' || cat === 'outfit') tileLook.hat = 'none';
+  if (cat === 'hairColor' && look.hair === 'bald' && look.beard === 'none') tileLook.hair = 'twists';
+  const tileView = cat === 'shoes' ? 'footwear' : HEAD.includes(cat) ? 'portrait' : 'full';
+  const tileSize = tileView === 'full' ? 108 : 72;
   const commit = (next: AvatarLook, message: string) => {
     setPreview(null);
     if (JSON.stringify(next) !== JSON.stringify(look)) { setHistory(h => [...h.slice(-19), look]); saveAvatar(next); }
@@ -73,18 +80,18 @@ export function AvatarEditor() {
     commit(next, skipped ? 'Look loaded. Locked pieces kept their current choices.' : `${slot.name} equipped.`);
   };
 
-  return <section className="character-studio" aria-label="Your character">
+  return <section className="character-studio" aria-label="Your character" style={displayStyle}>
     <header className="studio-heading"><div><span className="pixel-eyebrow">MAKE IT YOURS</span><h2>Character studio</h2><p>Your style, down to the last pixel.</p></div>
       <div className="studio-collection"><strong>{allOpen}<span> / {all}</span></strong><small>PIECES UNLOCKED</small><meter min={0} max={all} value={allOpen} aria-label="Pieces unlocked" /></div>
     </header>
     <div className="studio-layout">
       <aside className="studio-preview-column">
         <div className="studio-stage" style={{ '--studio-kit': team?.primary ?? '#f47b20' } as CSSProperties}>
-          <div className="studio-stage-label"><span><i /> LIVE PREVIEW</span><span>CV / 01</span></div>
+          <div className="studio-stage-label"><span><i /> LIVE PREVIEW</span></div>
           <div className="studio-view" role="group" aria-label="Preview view">
             {(['full', 'portrait'] as const).map(v => <button type="button" key={v} aria-pressed={view === v} onClick={() => setView(v)}>{v === 'full' ? 'Full body' : 'Portrait'}</button>)}
           </div>
-          <div className={`studio-character studio-character--${view}`}><div className="studio-locker-lines" aria-hidden="true" /><UserAvatar look={display} team={team} size={view === 'full' ? 210 : 194} mode={view} title={preview ? `Trying ${preview.item.name}` : 'Your character'} /><div className="studio-platform" aria-hidden="true" /></div>
+          <div className={`studio-character studio-character--${view}`}><UserAvatar snap look={display} team={team} size={216} mode={view} title={preview ? `Trying ${preview.item.name}` : 'Your character'} /></div>
           <div className="studio-stage-caption"><small>{preview ? 'TRYING ON · NOT EQUIPPED' : 'CURRENT LOOK'}</small><strong>{preview?.item.name ?? avatarItem('outfit', look.outfit)?.name}</strong></div>
         </div>
         {preview && <div className="studio-tryon" role="status"><PixelIcon name="lock" size={16} /><span>Unlock at {avatarHow(preview.item).toLowerCase()}.</span><button type="button" onClick={() => setPreview(null)}>Close preview</button></div>}
@@ -108,11 +115,11 @@ export function AvatarEditor() {
         {cat === 'hair' && <p className="studio-hint">Hair previews show the cut without headwear.</p>}
         {cat === 'outfit' && outfitDef(look.outfit).kind === 'jersey' && <JerseyPanel key={look.outfit} look={look} ask={jerseyAsk} onChange={(next, msg) => commit(next, msg)} onDone={() => setJerseyAsk(false)} />}
         <div className="studio-results"><span>{shown.length} {shown.length === 1 ? 'piece' : 'pieces'}</span><span>Click a locked piece to try it on</span></div>
-        <div className="studio-grid" role="group" aria-label={`${category.label} choices`}>{shown.map(i => {
+        <div className="studio-grid" data-frame={tileView} role="group" aria-label={`${category.label} choices`}>{shown.map(i => {
           const unlocked = open(i), equipped = look[cat] === i.id, trying = preview?.cat === cat && preview.item.id === i.id;
           return <button type="button" key={i.id} aria-pressed={equipped} className={`studio-tile${equipped ? ' selected' : ''}${!unlocked ? ' locked' : ''}${trying ? ' trying' : ''}`} onClick={() => { if (!unlocked) { setPreview({ cat, item: i }); return; } commit({ ...look, [cat]: i.id }, `${i.name} equipped.`); if (cat === 'outfit' && outfitDef(i.id).kind === 'jersey') setJerseyAsk(true); }} aria-label={`${i.name}${unlocked ? equipped ? ', equipped' : '' : `, locked: ${avatarHow(i)}, preview`}`}>
             <span className="studio-tile-state">{equipped ? <PixelIcon name="check" size={13} /> : !unlocked ? <PixelIcon name="lock" size={13} /> : null}</span>
-            <span className="studio-tile-art">{i.hex && <span className={`studio-color-chip${PATTERNS.has(i.hex) ? ` ${i.hex}` : ''}`} style={!PATTERNS.has(i.hex) ? { background: i.hex } : undefined} />}<UserAvatar look={{ ...look, ...(cat === 'hair' ? { hat: 'none' } : {}), [cat]: i.id }} team={team} size={63} mode={HEAD.includes(cat) ? 'portrait' : 'full'} animate={false} title={i.name} /></span>
+            <span className="studio-tile-art">{i.hex && <span className={`studio-color-chip${PATTERNS.has(i.hex) ? ` ${i.hex}` : ''}`} style={!PATTERNS.has(i.hex) ? { background: i.hex } : undefined} />}<UserAvatar snap look={{ ...tileLook, [cat]: i.id }} team={team} size={tileSize} mode={tileView} animate={false} title={i.name} /></span>
             <b>{i.name}</b><small>{equipped ? 'Equipped' : unlocked ? 'Available' : avatarHow(i)}</small>
           </button>;
         })}</div>

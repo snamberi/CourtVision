@@ -18,7 +18,7 @@ alter default privileges in schema public grant select on tables to authenticate
 try{
  await db.exec(bootstrap);
  const sql=fs.readFileSync(new URL('../supabase/UPDATE_50_ALL_IN_ONE.sql',import.meta.url),'utf8');
- const giveawaysSql=fs.readFileSync(new URL('../supabase/migrations/20261207153849_account_giveaways.sql',import.meta.url),'utf8');
+ const giveawaysSql=fs.readFileSync(new URL('../supabase/migrations/20261207211022_account_giveaways.sql',import.meta.url),'utf8');
  await db.exec(sql);console.log('Fresh install PASS');
  await db.exec(sql);console.log('Rerun PASS');
  await db.exec(giveawaysSql);

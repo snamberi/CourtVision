@@ -2,7 +2,8 @@ import { memo, useEffect, useMemo, useState } from 'react';
 import { readAvatar, avatarItem, AVATAR_EVENT, type AvatarLook, type AvatarCategory } from '../profile/avatar';
 import { readFavorites, FAVORITES_EVENT } from '../profile/favorites';
 import { teamColors } from '../simulation/teamColors';
-import { buildAvatarSprite, AVATAR_W, AVATAR_H, AVATAR_PORTRAIT_VIEWBOX } from '../visuals/avatarSprite';
+import { buildAvatarSprite, avatarPortraitViewBox, AVATAR_W, AVATAR_H } from '../visuals/avatarSprite';
+import { spriteFrameStyle } from './spriteDisplay';
 
 /** Your character as saved, kept current when you change it (or your favourite team) anywhere. */
 export function useAvatar(): { look: AvatarLook; team: { primary: string; secondary: string } | null } {
@@ -15,19 +16,25 @@ export function useAvatar(): { look: AvatarLook; team: { primary: string; second
   return { look: state.look, team: state.fav ? teamColors(state.fav) : null };
 }
 
-interface Props { look: AvatarLook; team?: { primary: string; secondary: string } | null; size?: number; mode?: 'full' | 'portrait'; className?: string; title?: string; /** Aura animation (off for the small tiles). */ animate?: boolean }
+interface Props { look: AvatarLook; team?: { primary: string; secondary: string } | null; size?: number; mode?: 'full' | 'portrait' | 'footwear'; className?: string; title?: string; /** Aura animation (off for the small tiles). */ animate?: boolean; /** Use whole screen pixels per artwork cell in the Closet. */ snap?: boolean }
+const FOOTWEAR_FRAME = { x: 24, y: 75, width: 60, height: 33 };
 
 /** The profile character (see src/profile/avatar.ts). */
-export const UserAvatar = memo(function UserAvatar({ look, team = null, size = 96, mode = 'full', className, title = 'Your character', animate = true }: Props) {
+export const UserAvatar = memo(function UserAvatar({ look, team = null, size = 96, mode = 'full', className, title = 'Your character', animate = true, snap = false }: Props) {
   // By value: a new object with the same pieces doesn't redraw.
   const key = JSON.stringify({ look, team });
   const sprite = useMemo(() => buildAvatarSprite(JSON.parse(key) as { look: AvatarLook; team: Props['team'] }), [key]);
-  const portrait = mode === 'portrait';
-  const height = Math.round(size * (portrait ? 1 : AVATAR_H / AVATAR_W));
-  return <svg className={`user-avatar user-avatar--${mode}${className ? ` ${className}` : ''}`} width={size} height={height}
-    viewBox={portrait ? AVATAR_PORTRAIT_VIEWBOX : `0 0 ${AVATAR_W} ${AVATAR_H}`} shapeRendering="crispEdges" role="img" aria-label={title}>
+  const footwear = mode === 'footwear';
+  const viewBox = mode === 'portrait' ? avatarPortraitViewBox(look) : footwear
+    ? `${FOOTWEAR_FRAME.x} ${FOOTWEAR_FRAME.y} ${FOOTWEAR_FRAME.width} ${FOOTWEAR_FRAME.height}`
+    : `0 0 ${AVATAR_W} ${AVATAR_H}`;
+  const [, , viewWidth, viewHeight] = viewBox.split(' ').map(Number);
+  const height = size * viewHeight / viewWidth;
+  return <svg className={`user-avatar user-avatar--${mode}${snap ? ' pixel-frame' : ''}${className ? ` ${className}` : ''}`} width={size} height={height}
+    style={snap ? spriteFrameStyle(viewWidth, size) : undefined}
+    viewBox={viewBox} shapeRendering="crispEdges" role="img" aria-label={title}>
     {sprite.aura.length > 0 && <g className={`avatar-aura aura-${sprite.auraKind}${animate ? ' animated' : ''}`}>{sprite.aura.map(p => <path key={p.fill} fill={p.fill} d={p.d} />)}</g>}
-    {!portrait && <path d="M13 52h21v1h3v1H10v-1h3z" fill="#070d1a" opacity=".45" />}
+    {mode === 'full' && <path d="M33 99h42v3H33z" fill="#070d1a" opacity=".45" />}
     {sprite.paths.map(p => <path key={p.fill} fill={p.fill} d={p.d} />)}
   </svg>;
 });

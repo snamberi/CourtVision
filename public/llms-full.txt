@@ -1062,7 +1062,19 @@ URL: https://courtvisiongame.com/changelog.html
 
 The biggest recent additions to Court Vision, newest first.
 
-## Update 50 · Preview
+## Update 50.1 — A simpler CourtVision
+
+- **Simpler menus.** The main menu, Franchise, Career, Arcade, and community pages share a layout. Find league settings, team management, trades, and draft tools with fewer clicks. Dialogs and confirmations follow the same layout on phones and desktops.
+- **Redrawn players.** Players have new faces, hairstyles, uniforms, and shoes drawn on a native 96×96 grid. Closet previews show accessories on the updated player and use whole screen pixels for each art cell. Jersey numbers use lighter or darker lettering when team colors are hard to read.
+- **A shorter theme list.** Three starter themes are available right away. Seasonal and developer themes keep their existing access rules.
+- **Sign-in and GM names.** Sign in with Google or request an email link. New players can choose their GM name before entering the game.
+- **Feedback & Support and Community Polls.** Send a message or vote directly from the main menu. Messages and poll results go to the Dev Panel.
+- **Account giveaways.** The owner can send coins, gems, spins, relics, and cosmetics to accounts registered when a giveaway is published. Claim your rewards from Gifts after signing in.
+- **Seasonal event art and spins.** Events get their own artwork, decorations, and effects on the main menu and event pages. Relic spins get new reveal animations.
+- **Create Anything and Career controls.** The regular rating cap is 120. An optional unlock raises it to 500. God Mode tiers and the mode that multiplies stat averages by five each season are available in Create Anything. Career simulation lets you turn automatic retirement on or off.
+- **Dev Panel.** The glass-style dashboard makes player activity, playtime, and economy metrics easier to read.
+
+## Update 50
 
 - **Update 50:** a bigger Court Vision, with new player artwork, customizable awards, league stories, progression and quality-of-life improvements.
 - **64px player redesign:** native 64×64 pixel grids give players bigger heads, clearer eyes, stepped hair and beard silhouettes, compact jerseys, and detailed shoes. Portraits, cards, user characters and court players share the new art. Front, side, back and angled views retain saved appearances, jersey numbers and cosmetics. The same cartoon style is redrawn at 64px with finer eyes, hair clusters, 5×7 jersey numbers, seams and shoe laces. Every detail occupies a whole pixel; no smaller bitmap is enlarged and no smoothing or pixelation filters are applied. An optional 44px chibi style is available in Watch Game → Camera & display → Players; the 64px artwork remains the default.

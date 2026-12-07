@@ -1,13 +1,14 @@
-/** Code-native, 64 × 64 pixel characters on one integer pixel grid. No image requests or saved-data changes.
+/** Code-native characters drawn on a 96 × 96 pixel grid.
  * Keep the original ID hash and trait order: existing players retain their skin,
  * hair, beard and headwear choices while receiving the more detailed artwork.
  */
 import { likenessOf } from './likeness';
-import { buildPixelPlayer64, PLAYER_PIXELS, type PlayerView } from './pixelPlayer64';
+import { buildPixelPlayer, PLAYER_PIXELS, type PlayerView } from './pixelPlayer';
+import { SPRITE_CELL } from './spriteGrid';
 
 export const SPRITE_WIDTH = PLAYER_PIXELS;
 export const SPRITE_HEIGHT = PLAYER_PIXELS;
-export const PORTRAIT_VIEWBOX = '12 0 40 40';
+export const PORTRAIT_VIEWBOX = '21 0 54 54';
 
 export const HAIR_STYLES = [
   'bald', 'lowFade', 'buzzCut', 'short', 'shortWide', 'crop', 'cropWide',
@@ -122,21 +123,26 @@ export interface SpriteOptions {
   primary: string;
   secondary: string;
   jerseyNumber?: number | null;
+  /** Optional display text keeps a leading zero on reference and custom jerseys. */
+  jerseyLabel?: string;
   age?: number;
   /** 'raise': both arms up (celebrations, holding a trophy overhead); 'none': no arms (the court animations draw their own). */
   pose?: 'stand' | 'raise' | 'none';
   /** false: no legs or shoes (the court animations draw their own). */
   legs?: boolean;
+  /** false: expose the native arms and neck so the Closet can draw its own clothes. */
+  uniform?: boolean;
+  stance?: import('./wardrobeFit').ArcadeStance;
   appearance?: Appearance;
 }
 export interface SpritePath { fill: string; d: string }
 
 /** Rasterize the layers, then batch horizontal runs by color into a small SVG path set. */
 export function buildPlayerSprite(opts: SpriteOptions): SpritePath[] {
-  return detailedSpritePaths(outlineGrid(buildPlayerGrid(opts)));
+  return gridToPaths(outlineGrid(buildPlayerGrid(opts)), SPRITE_CELL);
 }
 
-export function buildPlayerGrid(opts: SpriteOptions): SpriteGrid { return buildPixelPlayer64(opts); }
+export function buildPlayerGrid(opts: SpriteOptions): SpriteGrid { return buildPixelPlayer(opts); }
 
 export type SpriteGrid = (string | null)[][];
 /** The avatar as a colour grid (no outline yet): the court animations reuse its head, face, hair and jersey. */
@@ -455,14 +461,14 @@ export function drawHat(rect: (x: number, y: number, w: number, h: number, color
 }
 
 /** A one-pixel outline follows the final silhouette, including fingers and hair. */
-export function outlineGrid(grid: SpriteGrid): SpriteGrid {
+export function outlineGrid(grid: SpriteGrid, ink = OUTLINE): SpriteGrid {
   const H = grid.length, W = grid[0]?.length ?? 0;
   const outlined = grid.map((row) => [...row]);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     if (!grid[y][x]) continue;
     for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
       const xx = x + dx, yy = y + dy;
-      if (xx >= 0 && xx < W && yy >= 0 && yy < H && !grid[yy][xx]) outlined[yy][xx] = OUTLINE;
+      if (xx >= 0 && xx < W && yy >= 0 && yy < H && !grid[yy][xx]) outlined[yy][xx] = ink;
     }
   }
   return outlined;

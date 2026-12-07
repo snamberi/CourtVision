@@ -23,7 +23,7 @@ describe('the Updates hub', () => {
       expect(items).toHaveLength(r.items.length);
       for (const it of items) { expect(it.head.length).toBeGreaterThan(0); expect(it.head.length).toBeLessThanOrEqual(80); expect(it.head).not.toContain('**'); }
     }
-    expect(updateNumber(RELEASES[0])).toBe(RELEASES.length);
+    expect(updateNumber(RELEASES[0])).toBe(50.1);
     expect(updateNumber(RELEASES[RELEASES.length - 1])).toBe(1);
   });
   it('reads the bold lead-in as the headline, and themes by title', () => {
@@ -38,12 +38,13 @@ describe('the Updates hub', () => {
 });
 
 describe('living Update 50 notes', () => {
-  it('keeps one entry numbered 50 and preserves older release numbers', () => {
-    expect(updateNumber(RELEASES[0])).toBe(50);
-    expect(RELEASES[0].title).toContain('Update 50');
-    expect(updateNumber(RELEASES[1])).toBe(49);
+  it('shows 50.1 as its own entry and preserves older release numbers', () => {
+    expect(RELEASES[0].title).toContain('Update 50.1');
+    expect(RELEASES[0].items.join(' ')).toContain('Account giveaways');
+    expect(updateNumber(RELEASES[1])).toBe(50);
+    expect(updateNumber(RELEASES[2])).toBe(49);
     expect(RELEASES.filter(r => r.title.startsWith('Update 50:'))).toHaveLength(1);
     expect(RELEASES[0].id > RELEASES[1].id).toBe(true);
-    expect(RELEASES[0].items.join(' ')).toContain('Layout fixes');
+    expect(RELEASES[1].items.join(' ')).toContain('Layout fixes');
   });
 });

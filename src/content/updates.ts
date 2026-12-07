@@ -45,8 +45,8 @@ export function itemsOf(r: Release): UpdateItem[] {
   });
 }
 
-/** Release number (the first one is Update 1). */
-export const updateNumber = (r: Release) => RELEASES.length - RELEASES.indexOf(r);
+/** Minor releases have explicit numbers and do not shift the major release sequence. */
+export const updateNumber = (r: Release) => r.number ?? RELEASES.slice(RELEASES.indexOf(r)).filter(release => release.number == null || Number.isInteger(release.number)).length;
 
 /** Releases matching a search (title or any item), newest first. */
 export function searchUpdates(q: string, list: Release[] = RELEASES): Release[] {

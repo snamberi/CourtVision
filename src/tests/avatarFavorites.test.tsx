@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { loadHistoryForTests } from './helpers/nbaHistoryFixture';
 import { AVATAR_CATEGORIES, AVATAR_TROPHY_ROAD, OUTFITS, DEFAULT_AVATAR, randomAvatar, cleanAvatar, avatarItem, type AvatarLook } from '../profile/avatar';
-import { buildAvatarGrid, outfitKit } from '../visuals/avatarSprite';
+import { AVATAR_PAD, buildAvatarGrid, outfitKit } from '../visuals/avatarSprite';
 import { teamColors } from '../simulation/teamColors';
 import { TROPHY_ROAD } from '../profile/trophyRoad';
 import { isOpen, unlockContext } from '../profile/cosmetics';
@@ -13,18 +13,23 @@ import { cardPool } from '../hunt/cards';
 import { UserAvatar } from '../components/UserAvatar';
 
 describe('your character', () => {
-  it('has fifty-plus outfits and ten categories, every piece drawn without stand-in colours', () => {
+  it('has fifty-plus outfits and ten categories, each piece with distinct art and no stand-in colours', () => {
     expect(OUTFITS.length).toBeGreaterThanOrEqual(50);
     expect(AVATAR_CATEGORIES).toHaveLength(10);
     for (const c of AVATAR_CATEGORIES) {
       expect(new Set(c.items.map(i => i.id)).size, c.id).toBe(c.items.length);
+      const renders = new Map<string, string>();
       for (const i of c.items) {
-        const look: AvatarLook = { ...DEFAULT_AVATAR, [c.id]: i.id };
-        const { grid } = buildAvatarGrid({ look });
-        expect(grid).toHaveLength(70); // 64 native pixels + the 3px aura margin
-        expect(grid.every(row=>row.length===70)).toBe(true);
+        const look: AvatarLook = { ...DEFAULT_AVATAR, hair: 'twists', [c.id]: i.id };
+        const { grid, aura } = buildAvatarGrid({ look });
+        expect(grid).toHaveLength(108); // 96 artwork cells plus a 6-cell margin on each side
+        expect(grid.every(row=>row.length===108)).toBe(true);
         const colours = new Set(grid.flat().filter(Boolean));
         expect([...colours].some(x => /fe01fe|01fefe/i.test(x!)), `${c.id}:${i.id}`).toBe(false);
+        const art = JSON.stringify(c.id === 'aura' ? aura : grid);
+        expect(renders.get(art), `${c.id}:${i.id} duplicates another piece`).toBeUndefined();
+        renders.set(art, i.id);
+        if (c.id === 'aura') expect(aura.every((row, y) => row.every((pixel, x) => !pixel || !grid[y][x])), i.id).toBe(true);
       }
     }
     // Rainbow body and hair come out in several colours, with nothing left of the stand-ins.
@@ -72,6 +77,29 @@ describe('your character', () => {
     expect(html).toContain('aura-fire');
     expect(html).toContain('#552583');
     expect(renderToStaticMarkup(<UserAvatar look={DEFAULT_AVATAR} mode="portrait" />)).toContain('user-avatar--portrait');
+  });
+
+  it('keeps both pupils visible behind clear glasses and hides them behind tinted shades', () => {
+    const samplePupils = (eyes: string) => {
+      const { grid } = buildAvatarGrid({ look: { ...DEFAULT_AVATAR, eyes } });
+      return [50, 62].map(x => grid[32 + AVATAR_PAD][x + AVATAR_PAD]);
+    };
+    const bare = samplePupils('none');
+    expect(bare).toEqual(['#100b12', '#100b12']);
+    expect(samplePupils('glasses')).toEqual(bare);
+    expect(samplePupils('shades').every((color, i) => color !== bare[i])).toBe(true);
+  });
+
+  it('layers full headwear over eyewear and tucks the top of long hair under a cap', () => {
+    const look = { ...DEFAULT_AVATAR, hair: 'dreadsLong' };
+    const cap = buildAvatarGrid({ look: { ...look, hat: 'cap' } }).grid;
+    const bare = buildAvatarGrid({ look }).grid;
+    expect(cap[10 + AVATAR_PAD]).not.toEqual(bare[10 + AVATAR_PAD]);
+    expect(cap[40 + AVATAR_PAD][31 + AVATAR_PAD]).toBe(bare[40 + AVATAR_PAD][31 + AVATAR_PAD]);
+    const mask = { ...look, hat: 'pumpkinHead' };
+    const helmet = buildAvatarGrid({ look: mask }).grid;
+    const helmetWithShades = buildAvatarGrid({ look: { ...mask, eyes: 'shades' } }).grid;
+    expect(helmetWithShades).toEqual(helmet);
   });
 });
 

@@ -27,14 +27,14 @@ describe('court animations', () => {
     const sprite = rasterizePose(POSES.STAND, look);
     const fills = sprite.map(p => p.fill);
     expect(fills).toContain('#1d428a');
-    expect(fills).toContain('#080d19');
-    const top = (paths: ReturnType<typeof rasterizePose>) => Math.min(...paths.flatMap(p => [...p.d.matchAll(/M\d+ (\d+)/g)].map(m => +m[1])));
+    expect(fills).toContain('#100b12');
+    const top = (paths: ReturnType<typeof rasterizePose>) => Math.min(...paths.flatMap(p => [...p.d.matchAll(/M\d+(?:\.\d+)? (\d+(?:\.\d+)?)/g)].map(m => +m[1])));
     // A raised hand clears the enlarged head instead of ending inside the hair.
     expect(top(rasterizePose(POSES.REACH, look))).toBeLessThanOrEqual(top(sprite) - 3);
     expect(actionSprite('S', POSES.STAND, look)).toBe(actionSprite('S', POSES.STAND, look)); // cached
-    // Inspect the actual 5×7 numeral cells, not just the presence of a trim color.
+    // The blue and orange kit uses cream lettering for contrast on both facings.
     const digits = (facing: number) => rasterizePoseGrid(POSES.STAND, look, facing)
-      .slice(61, 68).map(row => row.slice(42, 53).map(c => c === look.secondary ? 1 : 0));
+      .slice(96, 103).map(row => row.slice(facing < 0 ? 73 : 78, facing < 0 ? 84 : 89).map(c => c === '#fbe1af' ? 1 : 0));
     expect(digits(-1)).toEqual(digits(1));
     expect(digits(1)).toEqual([
       '01110011110','11011000011','00011000011','00110001110',
@@ -49,15 +49,15 @@ describe('court animations', () => {
         const paths = rasterizePose(f, look);
         expect(paths.length, name).toBeGreaterThan(3);
         expect(paths.map(p => p.fill)).toContain('#1d428a');
-        expect(paths.every(p => !/[.CQAL]/.test(p.d)), name).toBe(true);
+        expect(paths.every(p => (p.d.match(/\d+(?:\.\d+)?/g) ?? []).every(value => Number.isInteger(Number(value)))), name).toBe(true);
         expect(paths.every(p => /^#[\da-f]{6}$/i.test(p.fill)), name).toBe(true);
         // Padded native frames must contain the full silhouette, including falls
         // and raised hands; no outline may be cut by the frame's edge.
         for(const facing of [-1,1]){
           const grid=rasterizePoseGrid(f,look,facing);
-          expect(grid).toHaveLength(96);
-          expect(grid.every(row=>row.length===96),name).toBe(true);
-          expect([...grid[0],...grid[95],...grid.flatMap(row=>[row[0],row[95]])].every(c=>c===null),name).toBe(true);
+          expect(grid).toHaveLength(162);
+          expect(grid.every(row=>row.length===162),name).toBe(true);
+          expect([...grid[0],...grid[161],...grid.flatMap(row=>[row[0],row[161]])].every(c=>c===null),name).toBe(true);
         }
       }
     }

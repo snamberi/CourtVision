@@ -26,13 +26,8 @@
 .studio-view button { flex: 1; font-size: 11px; padding: 7px 5px; min-height: 33px; border: 1px solid var(--studio-border); background: var(--studio-bg); color: var(--studio-muted); box-shadow: none; }
 .studio-view button[aria-pressed="true"] { background: var(--studio-raised); border-color: var(--studio-accent); color: var(--studio-text); }
 .studio-character { position: relative; display: flex; align-items: center; justify-content: center; height: 310px; isolation: isolate; overflow: hidden; background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--studio-kit, var(--studio-accent)) 11%, transparent), transparent 70%); }
-.studio-character > svg { z-index: 2; position: relative; max-width: 90%; height: auto; filter: drop-shadow(3px 5px 0 var(--c-shadow-070d1966, #070d1966)); }
+.studio-character > svg { z-index: 2; position: relative; max-width: 90%; height: auto; }
 .studio-character--portrait > svg { border: 0; background: none; }
-.studio-locker-lines { position: absolute; inset: 28px 18px 48px; z-index: -1; border: 1px solid var(--studio-border); opacity: .65; background: repeating-linear-gradient(90deg, transparent 0, transparent calc(33.333% - 1px), var(--studio-border) calc(33.333% - 1px), var(--studio-border) 33.333%); }
-.studio-locker-lines::before, .studio-locker-lines::after { content: ''; position: absolute; left: 8px; right: 8px; top: 12px; height: 12px; border-top: 2px solid var(--studio-border); border-bottom: 2px solid var(--studio-border); }
-.studio-locker-lines::after { top: auto; bottom: 12px; }
-.studio-platform { position: absolute; width: 78%; height: 20px; bottom: 18px; border: 2px solid var(--studio-border); border-bottom: 5px solid var(--c-border-080d19, #080d19); background: var(--studio-raised); box-shadow: 0 3px 0 var(--studio-accent); transform: skewX(-18deg); z-index: 0; }
-.studio-character--portrait .studio-platform { display: none; }
 .studio-stage-caption { display: grid; gap: 9px; padding: 16px 12px; text-align: center; border-top: 1px solid var(--studio-border); background: var(--studio-bg); }
 .studio-stage-caption small { color: var(--studio-accent); font-size: 9px; letter-spacing: 1.5px; }
 .studio-stage-caption strong { font-size: 14px; overflow-wrap: anywhere; }
@@ -150,6 +145,19 @@
   .studio-tag { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .studio-tile { transition: none; } }
+
+.studio-grid[data-frame="full"] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 126px), 1fr)); }
+.studio-grid[data-frame="full"] .studio-tile-art { height: 108px; }
+.studio-character > .pixel-frame, .studio-tile-art > .pixel-frame, .profile-avatar-block > .pixel-frame {
+  --grid-step: calc(var(--art-columns) * var(--device-pixel, 1px));
+  width: min(100%, var(--art-width));
+  width: max(var(--grid-step), round(down, min(100%, var(--art-width)), var(--grid-step)));
+  max-width: none;
+  max-height: none;
+  height: auto;
+  flex: none;
+  image-rendering: pixelated;
+}
 
 /* A jersey's team and number (Character studio, Outfit). */
 .studio-jersey { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; margin: 0 0 12px; padding: 10px 12px; border: 2px solid var(--cv-border, var(--c-border-2a3546, #2a3546)); background: var(--cv-surface-raised, var(--c-bg-192333, #192333)); }

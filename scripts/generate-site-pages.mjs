@@ -2,6 +2,7 @@
 // Changelog): readable without JavaScript, for players, search engines and ad reviewers. Edit the JSON, not the pages.
 //   npm run generate:pages
 import { UPDATE_50 } from '../src/content/update50.ts';
+import { UPDATE_50_1 } from '../src/content/update501.ts';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -79,7 +80,12 @@ const STYLE = `
 
 const pages = content.pages;
 const changelog = pages.find(p => p.path === 'changelog.html');
-if (changelog) changelog.sections.unshift({ h2: 'Update 50 · Preview', blocks: [{ type: 'ul', items: UPDATE_50.items }] });
+if (changelog) {
+  changelog.sections.unshift(
+    { h2: UPDATE_50_1.title, blocks: [{ type: 'ul', items: UPDATE_50_1.items }] },
+    { h2: 'Update 50', blocks: [{ type: 'ul', items: UPDATE_50.items }] },
+  );
+}
 const guides = pages.filter((p) => p.path.startsWith('guides/'));
 const top = pages.filter((p) => !p.path.startsWith('guides/'));
 
