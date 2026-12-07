@@ -511,7 +511,7 @@ export function rasterizePoseGrid(input: Pose, look: ActionLook, facing = 1): Sp
   if (!input.lean && !input.lie && JOINTS.every(joint => input[joint] === STAND[joint])) {
     const still = buildPlayerGrid({ ...look, view: facing < 0 ? 'left' : 'right' });
     still.forEach((row, y) => row.forEach((cell, x) => { if (cell) put(x + PAD_X / SPRITE_CELL, y + PAD_TOP / SPRITE_CELL, cell); }));
-    return outlineGrid(grid, PLAYER_INK);
+    return outlineGrid(grid);
   }
   const rect = (x: number, y: number, w: number, h: number, color: string) => {
     paintSpriteRect(x + PAD_X, y + PAD_TOP, w, h, (column, row) => put(column, row, color));
@@ -559,7 +559,7 @@ export function rasterizePoseGrid(input: Pose, look: ActionLook, facing = 1): Sp
     put(Math.floor((px + PAD_X) / SPRITE_CELL), Math.floor((py + PAD_TOP) / SPRITE_CELL), cell);
   }));
   (leftNear?left:right)();
-  return outlineGrid(grid, PLAYER_INK);
+  return outlineGrid(grid);
 }
 
 // ---------------------------------------------------------------- cache

@@ -7,9 +7,9 @@ import { drawArcadeEyewear, PLAYER_INK } from './arcadeFace';
 import { paintSpriteRect, SPRITE_CELL } from './spriteGrid';
 
 /*
- * Draws the profile character from the saved cosmetic masks and the 64 × 64 player body:
+ * Draws the profile character from the saved cosmetic masks and the 96 × 96 player body:
  * outfit, shoes, new hair and beards, headwear, eyewear, neck and back pieces, and an aura around the outline. The
- * finished grid has a four-cell margin for the aura.
+ * finished grid has a six-cell margin for the aura.
  */
 
 export const AVATAR_PAD = 6;
@@ -627,6 +627,7 @@ function arcadeShoeStyle(id: string, outfit: Outfit): ShoeStyle {
 type StudioPose = { stance: ArcadeStance; eyes: Appearance['eyeStyle']; expression: Appearance['expression'] };
 function studioPose(outfit: Outfit): StudioPose {
   switch (outfit.kind) {
+    case 'jersey': return { stance: 'athletic', eyes: 'steady', expression: 'neutral' };
     case 'hoodie': case 'tee': case 'hawaiian': return { stance: 'relaxed', eyes: 'relaxed', expression: 'smile' };
     case 'varsity': case 'santa': case 'arcade80s': return { stance: 'relaxed', eyes: 'steady', expression: 'grin' };
     case 'suit': case 'tux': case 'royal': return { stance: 'formal', eyes: 'steady', expression: 'neutral' };
@@ -818,9 +819,10 @@ export function buildAvatarGrid({ look, team }: AvatarOptions): { grid: SpriteGr
   const classicHair = (HAIR_STYLES as readonly string[]).includes(look.hair), classicBeard = (BEARD_STYLES as readonly string[]).includes(look.beard);
   const kit = outfitKit(look, team);
   const jersey = o.kind === 'jersey';
+  const teamShoes = jersey && look.shoes === 'team';
   const { stance, eyes, expression } = studioPose(o);
   const native = nativePlayerGrid({
-    playerId: BODY_ID, primary: kit.primary, secondary: kit.secondary, jerseyNumber: kit.number, jerseyStyle: o.style, uniform: jersey, stance, legs: false,
+    playerId: BODY_ID, primary: kit.primary, secondary: kit.secondary, jerseyNumber: kit.number, jerseyStyle: o.style, uniform: jersey, stance, legs: teamShoes,
     appearance: { skinHex: skinBase, hairHex: hairBase, hairStyle: (classicHair ? look.hair : 'bald') as HairStyle,
       beardStyle: (classicBeard ? look.beard : 'none') as BeardStyle, hatStyle: 'none', eyeStyle: eyes, expression },
   });
@@ -834,17 +836,14 @@ export function buildAvatarGrid({ look, team }: AvatarOptions): { grid: SpriteGr
   const r = brush((x, y, color) => { grid[y][x] = color; });
   const skin = arcadeSkinShade(skinBase), hair: Shade = { c: hairBase, l: mix(hairBase, '#a8a0b4', .18), d: mix(hairBase, OUTLINE, .25) };
 
-  drawArcadeLowerLegs(brush((x, y, color) => { grid[y][x] ??= color; }), skin, stance);
+  if (!teamShoes) drawArcadeLowerLegs(brush((x, y, color) => { grid[y][x] ??= color; }), skin, stance);
   if (!jersey) {
     const coverage = new Uint8Array(GRID_SIZE * GRID_SIZE);
     const cut = arcadeGarmentCut(brush((x, y, color) => { coverage[y * GRID_SIZE + x] = 1; grid[y][x] = color; }), stance);
     const detail = brush((x, y, color) => { if (coverage[y * GRID_SIZE + x]) grid[y][x] = color; });
     drawStudioOutfit(detail, cut, o, skin);
   }
-  const shoes = jersey && look.shoes === 'team'
-    ? { upper: kit.primary, trim: kit.secondary, sole: WHITE }
-    : arcadeShoeStyle(look.shoes, o);
-  drawArcadeShoes(r, shoes, skin, stance);
+  if (!teamShoes) drawArcadeShoes(r, arcadeShoeStyle(look.shoes, o), skin, stance);
   if (!classicBeard) drawBeard(fitWardrobeRect(r, EYE_X, BEARD_Y), look.beard, hair);
   if (!classicHair) drawHair(fitWardrobeRect(r, HEAD_X, HAIR_Y), look.hair, hair);
   drawArcadeHeadwear(r, look.hat, kit.primary, hairBase);
@@ -865,11 +864,16 @@ export function buildAvatarGrid({ look, team }: AvatarOptions): { grid: SpriteGr
     if (patterned(skinHex)) {
       shades.set(SKIN_KEY, skinAt);
       add(SKIN_KEY, skinAt, PLAYER_INK, ARCADE_SKIN_SHADOW); add(SKIN_KEY, skinAt, PLAYER_INK, .69);
+      add(SKIN_KEY, skinAt, '#ffe2af', .23); add(SKIN_KEY, skinAt, '#442329', .39);
     }
     if (patterned(hairHex)) {
       shades.set(HAIR_KEY, hairAt);
-      add(HAIR_KEY, hairAt, '#a8a0b4', .18); add(HAIR_KEY, hairAt, OUTLINE, .25); add(HAIR_KEY, hairAt, '#77606b', .22);
-      add(HAIR_KEY, hairAt, PLAYER_INK, .25);
+      add(HAIR_KEY, hairAt, '#a8a0b4', .18); add(HAIR_KEY, hairAt, OUTLINE, .25); add(HAIR_KEY, hairAt, '#77606b', .34);
+      const curlKey = mix(mix(HAIR_KEY, '#77606b', .34), HAIR_KEY, .35);
+      shades.set(curlKey, (x, y) => {
+        const base = hairAt(x, y);
+        return mix(mix(base, '#77606b', .34), base, .35);
+      });
     }
     // Stubble and close fades blend skin and hair.
     for (const amount of [.32, .5, .56]) shades.set(mix(hairBase, skinBase, amount), (x, y) => mix(patterned(hairHex) ? hairAt(x, y) : hairBase, patterned(skinHex) ? skinAt(x, y) : skinBase, amount));
@@ -880,7 +884,7 @@ export function buildAvatarGrid({ look, team }: AvatarOptions): { grid: SpriteGr
     }
   }
 
-  const outlined = outlineGrid(grid, PLAYER_INK);
+  const outlined = outlineGrid(grid);
   return { grid: outlined, aura: auraCells(outlined, look.aura) };
 }
 export function buildAvatarSprite(opts: AvatarOptions): AvatarSprite {

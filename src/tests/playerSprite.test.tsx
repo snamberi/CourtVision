@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { buildPlayerSprite, buildPlayerGrid, playerTraits, detailedSpritePaths, HAIR_STYLES, BEARD_STYLES, HAT_STYLES } from '../visuals/playerSprite';
+import { buildPlayerSprite, buildPlayerGrid, outlineGrid, playerTraits, detailedSpritePaths, HAIR_STYLES, BEARD_STYLES, HAT_STYLES } from '../visuals/playerSprite';
 import { PlayerAvatar } from '../components/PlayerAvatar';
 
 const player = { playerId: 'Damon Cross', primary: '#552583', secondary: '#fdb927', jerseyNumber: 1 };
@@ -9,10 +10,10 @@ describe('pixel player identity and rendering', () => {
   it('keeps all character detail on whole pixel cells', () => {
     const paths = detailedSpritePaths([['#123456', '#123456'], ['#123456', '#123456']]);
     expect(paths).toEqual([{ fill: '#123456', d: 'M0 0h2v1h-2zM0 1h2v1h-2z' }]);
-    expect(buildPlayerSprite(player).every(path => (path.d.match(/\d+(?:\.\d+)?/g) ?? []).every(value => Number(value) % 1.5 === 0))).toBe(true);
+    expect(buildPlayerSprite(player).every(path => (path.d.match(/\d+(?:\.\d+)?/g) ?? []).every(value => Number.isInteger(Number(value))))).toBe(true);
   });
 
-  it('draws every saved hair, beard and headwear option into a native 64px bitmap', () => {
+  it('draws every saved hair, beard and headwear option into a native 96px bitmap', () => {
     const looks = [
       ...HAIR_STYLES.map(hairStyle => ({ hairStyle })),
       ...BEARD_STYLES.map(beardStyle => ({ beardStyle })),
@@ -20,10 +21,10 @@ describe('pixel player identity and rendering', () => {
     ];
     for (const appearance of looks) {
       const grid = buildPlayerGrid({ ...player, appearance });
-      expect(grid).toHaveLength(64);
-      expect(grid.every(row => row.length === 64)).toBe(true);
+      expect(grid).toHaveLength(96);
+      expect(grid.every(row => row.length === 96)).toBe(true);
       expect(grid.flat().every(c => c === null || /^#[\da-f]{6}$/i.test(c))).toBe(true);
-      expect(grid.flat().filter(Boolean).length).toBeGreaterThan(600);
+      expect(grid.flat().filter(Boolean).length).toBeGreaterThan(1400);
     }
   });
 
@@ -35,24 +36,33 @@ describe('pixel player identity and rendering', () => {
     expect(buildPlayerSprite(player)).toEqual(buildPlayerSprite({ ...player }));
   });
 
+  it('matches the original 96px reference artwork cell for cell', () => {
+    const grid = outlineGrid(buildPlayerGrid({
+      playerId: 'Reference guard', primary: '#096459', secondary: '#fbe1af', jerseyLabel: '07',
+      appearance: { skinHex: '#a65b31', hairHex: '#21151a', hairStyle: 'twists', hatStyle: 'none', beardStyle: 'none', expression: 'neutral', eyeStyle: 'steady' },
+    }));
+    const fingerprint = createHash('sha256').update(JSON.stringify(grid)).digest('hex');
+    expect(fingerprint).toBe('3bfaf05202638b973ecba2326547e66a3669401bcc23aba82a90524cdffbd19e');
+  });
+
   it('gives the bald cut a rounded scalp in the selected skin tone', () => {
     for (const skinHex of ['#f2c9a0', '#a86b3c', '#3d2616']) {
       const grid = buildPlayerGrid({ ...player, appearance: { skinHex, hairStyle: 'bald', hatStyle: 'none', beardStyle: 'none' } });
-      const crown = grid[8].flatMap((cell, x) => cell === skinHex ? [x] : []);
-      const temple = grid[14].flatMap((cell, x) => cell === skinHex ? [x] : []);
+      const crown = grid[12].flatMap((cell, x) => cell === skinHex ? [x] : []);
+      const temple = grid[21].flatMap((cell, x) => cell === skinHex ? [x] : []);
       expect(crown.length).toBeGreaterThan(0);
       expect(temple.at(-1)! - temple[0]).toBeGreaterThan(crown.at(-1)! - crown[0]);
-      expect(grid[10][20]).toBeNull();
+      expect(grid[16][32]).toBeNull();
     }
   });
 
   it('mirrors the hand-drawn face and keeps the uniform lettering readable', () => {
     const right = buildPlayerGrid({ ...player, jerseyLabel: '07', view: 'right' });
     const left = buildPlayerGrid({ ...player, jerseyLabel: '07', view: 'left' });
-    expect(left.slice(0, 30)).toEqual(right.slice(0, 30).map(row => row.toReversed()));
+    expect(left.slice(0, 46)).toEqual(right.slice(0, 46).map(row => row.toReversed()));
     const label = (grid: typeof left, x: number) =>
-      grid.slice(35, 42).map(row => row.slice(x, x + 9).map(cell => cell === player.secondary));
-    expect(label(left, 27)).toEqual(label(right, 28));
+      grid.slice(54, 61).map(row => row.slice(x, x + 11).map(cell => cell === player.secondary));
+    expect(label(left, 40)).toEqual(label(right, 45));
   });
 
   it('changes the kit after a trade while retaining identity colors', () => {
