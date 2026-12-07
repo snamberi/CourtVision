@@ -51,9 +51,9 @@ describe('court presentation',()=>{
    const b={x:a.x+12*facing,y:a.y-3,z:23,spin:0};
    const visual=presentAthlete(a,b,hoop,true);
    const grid=rasterizePoseGrid(visual.pose,{playerId:a.id,primary:'#1d428a',secondary:'#ffc72c'},visual.facing);
-   const x=Math.floor((ORIGIN_X+(b.x-a.x-visual.offsetX)/visual.scale)/3);
-   const y=Math.floor((ORIGIN_Y+(b.y-ballHeight(b.z)-a.y+visual.lift)/visual.scale)/3);
-   const near=grid.slice(y-1,y+2).flatMap(row=>row.slice(x-1,x+2));
+   const x=Math.floor((ORIGIN_X+(b.x-a.x-visual.offsetX)/visual.scale)/1.5);
+   const y=Math.floor((ORIGIN_Y+(b.y-ballHeight(b.z)-a.y+visual.lift)/visual.scale)/1.5);
+   const near=grid.slice(y-2,y+3).flatMap(row=>row.slice(x-2,x+3));
    expect(near).toContain(playerTraits(a.id).skin);
    // The higher source resolution retains the prior on-court footprint.
    expect(96*visual.scale).toBeGreaterThan(58);

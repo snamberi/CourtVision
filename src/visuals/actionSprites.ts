@@ -555,7 +555,7 @@ export function rasterizePoseGrid(input: Pose, look: ActionLook, facing = 1): Sp
   const up=upperBody(look,facing);
   up.forEach((row, y) => row.forEach((cell, x) => {
     if (!cell) return;
-    const [px, py] = place(x * SPRITE_CELL + 1, y * SPRITE_CELL + 1);
+    const [px, py] = place((x + .5) * SPRITE_CELL, (y + .5) * SPRITE_CELL);
     put(Math.floor((px + PAD_X) / SPRITE_CELL), Math.floor((py + PAD_TOP) / SPRITE_CELL), cell);
   }));
   (leftNear?left:right)();

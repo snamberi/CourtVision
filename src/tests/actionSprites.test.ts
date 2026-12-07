@@ -28,17 +28,17 @@ describe('court animations', () => {
     const fills = sprite.map(p => p.fill);
     expect(fills).toContain('#1d428a');
     expect(fills).toContain('#100b12');
-    const top = (paths: ReturnType<typeof rasterizePose>) => Math.min(...paths.flatMap(p => [...p.d.matchAll(/M\d+ (\d+)/g)].map(m => +m[1])));
+    const top = (paths: ReturnType<typeof rasterizePose>) => Math.min(...paths.flatMap(p => [...p.d.matchAll(/M\d+(?:\.\d+)? (\d+(?:\.\d+)?)/g)].map(m => +m[1])));
     // A raised hand clears the enlarged head instead of ending inside the hair.
     expect(top(rasterizePose(POSES.REACH, look))).toBeLessThanOrEqual(top(sprite) - 3);
     expect(actionSprite('S', POSES.STAND, look)).toBe(actionSprite('S', POSES.STAND, look)); // cached
-    // Inspect the actual 3×5 numeral cells on both versions of the uniform.
+    // Inspect the actual 4×7 numeral cells on both versions of the uniform.
     const digits = (facing: number) => rasterizePoseGrid(POSES.STAND, look, facing)
-      .slice(31, 36).map(row => row.slice(facing < 0 ? 23 : 24, facing < 0 ? 30 : 31).map(c => c === look.secondary ? 1 : 0));
+      .slice(63, 70).map(row => row.slice(facing < 0 ? 49 : 50, facing < 0 ? 58 : 59).map(c => c === look.secondary ? 1 : 0));
     expect(digits(-1)).toEqual(digits(1));
     expect(digits(1)).toEqual([
-      '1110111','0010001','1110111',
-      '1000001','1110111',
+      '111001110','000100001','000100001','011000110',
+      '100000001','100000001','111101110',
     ].map(row => [...row].map(Number)));
   });
   it('draws every action as whole pixel cells, from idle to celebrate', () => {
@@ -49,15 +49,15 @@ describe('court animations', () => {
         const paths = rasterizePose(f, look);
         expect(paths.length, name).toBeGreaterThan(3);
         expect(paths.map(p => p.fill)).toContain('#1d428a');
-        expect(paths.every(p => (p.d.match(/\d+/g) ?? []).every(value => Number(value) % 3 === 0)), name).toBe(true);
+        expect(paths.every(p => (p.d.match(/\d+(?:\.\d+)?/g) ?? []).every(value => Number(value) % 1.5 === 0)), name).toBe(true);
         expect(paths.every(p => /^#[\da-f]{6}$/i.test(p.fill)), name).toBe(true);
         // Padded native frames must contain the full silhouette, including falls
         // and raised hands; no outline may be cut by the frame's edge.
         for(const facing of [-1,1]){
           const grid=rasterizePoseGrid(f,look,facing);
-          expect(grid).toHaveLength(54);
-          expect(grid.every(row=>row.length===54),name).toBe(true);
-          expect([...grid[0],...grid[53],...grid.flatMap(row=>[row[0],row[53]])].every(c=>c===null),name).toBe(true);
+          expect(grid).toHaveLength(108);
+          expect(grid.every(row=>row.length===108),name).toBe(true);
+          expect([...grid[0],...grid[107],...grid.flatMap(row=>[row[0],row[107]])].every(c=>c===null),name).toBe(true);
         }
       }
     }

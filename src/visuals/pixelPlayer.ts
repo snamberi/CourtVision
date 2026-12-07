@@ -3,7 +3,7 @@ import { drawArcadeEyewear, PLAYER_INK as INK } from './arcadeFace';
 import { arcadeSkinShade, drawArcadeArms, drawArcadeLowerLegs, drawArcadeShoes, drawArcadeShorts } from './wardrobeFit';
 import { paintSpriteRect, SPRITE_CELL } from './spriteGrid';
 
-export const PLAYER_GRID_SIZE = 32;
+export const PLAYER_GRID_SIZE = 64;
 export const PLAYER_PIXELS = PLAYER_GRID_SIZE * SPRITE_CELL;
 export const PLAYER_CENTER_X = 48, PLAYER_FEET_Y = 92, PLAYER_NECK_Y = 46;
 export const PLAYER_SHOULDER_Y = 50, PLAYER_HIP_Y = 70;
@@ -15,57 +15,82 @@ type Stamp = (x: number, y: number, width: number, height: number, color: string
 const CREAM = '#fbe1af';
 
 const DIGITS = [
-  ['111', '101', '101', '101', '111'],
-  ['010', '110', '010', '010', '111'],
-  ['111', '001', '111', '100', '111'],
-  ['111', '001', '111', '001', '111'],
-  ['101', '101', '111', '001', '001'],
-  ['111', '100', '111', '001', '111'],
-  ['111', '100', '111', '101', '111'],
-  ['111', '001', '010', '010', '010'],
-  ['111', '101', '111', '101', '111'],
-  ['111', '101', '111', '001', '111'],
+  ['0110', '1001', '1001', '1001', '1001', '1001', '0110'],
+  ['0100', '1100', '0100', '0100', '0100', '0100', '1110'],
+  ['1110', '0001', '0001', '0110', '1000', '1000', '1111'],
+  ['1110', '0001', '0001', '0110', '0001', '0001', '1110'],
+  ['1001', '1001', '1001', '1111', '0001', '0001', '0001'],
+  ['1111', '1000', '1000', '1110', '0001', '0001', '1110'],
+  ['0111', '1000', '1000', '1110', '1001', '1001', '0110'],
+  ['1111', '0001', '0010', '0010', '0100', '0100', '0100'],
+  ['0110', '1001', '1001', '0110', '1001', '1001', '0110'],
+  ['0110', '1001', '1001', '0111', '0001', '0001', '1110'],
 ] as const;
 
-// Each character in these masks is one cell. The larger near eye and the ear
-// on the left turn the head three-quarters toward the viewer.
+// Each symbol is a cell on the 64-pixel canvas. The soft shadow follows the
+// far side of the head, and the near ear breaks up the cheek silhouette.
 const FACE = [
-  '....ssssss.....',
-  '..sssssssssd...',
-  '.sssssssssssd..',
-  '.ssssssssssssd.',
-  '.ssssssssssssd.',
-  'sssssssssssssd.',
-  'sdsssssssssssd.',
-  'sssssssssssssd.',
-  '..ssssssssssd..',
-  '...ssssssssd...',
-  '....ssssssd....',
+  '............sssssssssss......',
+  '.........ssssssssssssssss....',
+  '.......sssssssssssssssssssd..',
+  '......sssssssssssssssssssssd.',
+  '.....ssssssssssssssssssssssd.',
+  '....ssssssssssssssssssssssssd',
+  '....ssssssssssssssssssssssssd',
+  '....ssssssssssssssssssssssssd',
+  '....ssssssssssssssssssssssssd',
+  '....ssssssssssssssssssssssssd',
+  '....ssssssssssssssssssssssssd',
+  '..ssssssssssssssssssssssssssd',
+  '.sssssssssssssssssssssssssssd',
+  'ssddssssssssssssssssssssssssd',
+  'ssddsssssssssssssssssssssssd.',
+  '.ssssssssssssssssssssssssssd.',
+  '..ss.sssssssssssssssssssssd..',
+  '.....sssssssssssssssssssd....',
+  '......sssssssssssssssssd.....',
+  '........sssssssssssssd.......',
+  '..........sssssssss..........',
 ];
 const CURLS = [
-  '....hhh..hhh....',
-  '..hhhhhhhhhhhh..',
-  '.hhllhhllhhhhhh.',
-  'hhhhhhhhhhhhhhhh',
-  '.hhhhhhhhhhhhh..',
-  'hhhhhhh..hh..hh.',
-  '.hhhhh........h.',
-  '..hhh.........h.',
-  '..hh............',
+  '.................hhhh.........',
+  '............hhh.hhhhhh...hhh..',
+  '......hhhh.hhhhhhlllhhh.hhhhhh.',
+  '.....hhllhhhhhhhhlllhhhhhhhllhh',
+  '..hhhhlllhlhhhhhhhhhhhhhhlhlhhh',
+  '.hhlhhhhlhhllhhllhhhhhlhhhhhhhh',
+  'hhhhllllhhhllhhhhhhhhhhhlllhhhh',
+  'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.',
+  '.hhhhhhhllhhhhhhhhhhhhh...hhhh.',
+  'hhhhhhhhhhhhhhhhhhhhhhhhhhhhh..',
+  'hhhhhhlhhhhhhhh..hhhh...hhhhh..',
+  '.hhhhlhhhhh.......hh......hhhh.',
+  '.hhhhhhhhh.................hhh.',
+  '..hhhhhhh..................hhh.',
+  '...hhhhhh......................',
+  '....hhhh.......................',
 ];
 const SHORT = [
-  '...hhhhhh....',
-  '..hhllhhhhh..',
-  '.hhhhhhhhhhh.',
-  'hhhhhhhhhhhhh',
-  'hhh.......hh.',
-  'hh..........h',
+  '........hhhhhhhhhhh.........',
+  '......hhhhhhhhhhhhhhhh......',
+  '....hhhhlllhhhhhhhhhhhhhh...',
+  '...hhhllllhhllllhhhhhhhhhh..',
+  '..hhhhhhhhhhhhhhhhhhhhhhhh..',
+  '.hhhhhhhhhhhhhhhhhhhhhhhhhh.',
+  '.hhhhhhhhhhhhhhhhhhhhh.hhhh.',
+  'hhhhhhhhhhhhhh.......hh.hhh.',
+  'hhhhhhhhh................hhh',
+  '.hhhhhhh..................hh',
+  '.hhhhhh...................hh',
 ];
 const CLOSE = [
-  '...hhhhhh....',
-  '..hhhhhhhhh..',
-  '.hhhhhhhhhhh.',
-  'hh.........hh',
+  '........hhhhhhhhhhh.........',
+  '......hhhhhhhhhhhhhhhh......',
+  '....hhhhlllhhhhhhhhhhhhhh...',
+  '...hhhhhhhhhhhhhhhhhhhhhhh..',
+  '..hhhhhhhhhhhhhhhhhhhhhhhhh.',
+  '..hhhhh.................hhh.',
+  '..hhhh...................hh.',
 ];
 const color = (value: string, fallback: string) =>
   /^#[\da-f]{6}$/i.test(value) ? value : /^#[\da-f]{3}$/i.test(value) ? '#' + [...value.slice(1)].map(c => c + c).join('') : fallback;
@@ -109,15 +134,22 @@ export function buildPixelPlayer(opts: SpriteOptions): SpriteGrid {
   if (opts.pose !== 'none' && opts.pose !== 'raise') drawArcadeArms(rect, skinShade, stance);
   rect(42, 42, 15, 12, skinDark);
   if (uniform) {
-    rows(12, 15, [
-      '.jj..kk..',
-      '.tjjjtkk.',
-      '.jjjjjjk.',
-      'jjjjjjjk.',
-      'jjjjjjjk.',
-      'jjjjjjjk.',
-      '.jjjjjjk.',
-      '.jjjjjjk.',
+    rows(24, 30, [
+      '...jjj......kkk...',
+      '..tjjjj....jkkk...',
+      '..tjjjjjttjjkkkk..',
+      '..tjjjjjjjjjkkkk..',
+      '.tjjjjjjjjjjjkkk..',
+      '.tjjjjjjjjjjjkkk..',
+      'tjjjjjjjjjjjjjkkk.',
+      'jjjjjjjjjjjjjjkkk.',
+      'jjjjjjjjjjjjjjkkk.',
+      'jjjjjjjjjjjjjjkkk.',
+      'jjjjjjjjjjjjjjkkk.',
+      'jjjjjjjjjjjjjjkkk.',
+      '.jjjjjjjjjjjjjkkk.',
+      '.jjjjjjjjjjjjjkkk.',
+      '.jjjjjjjjjjjjjkkk.',
     ], { j: kit, k: kitDark, t: trim });
     if (opts.jerseyStyle === 'stripe') rect(39, 60, 21, 3, mix(kit, trim, .5));
     if (opts.jerseyStyle === 'split') rect(54, 51, 6, 15, mix(kit, trim, .28));
@@ -127,12 +159,12 @@ export function buildPixelPlayer(opts: SpriteOptions): SpriteGrid {
     const label = opts.jerseyLabel ?? (opts.jerseyNumber != null && Number.isFinite(opts.jerseyNumber)
       ? String(Math.max(0, Math.min(99, Math.round(opts.jerseyNumber)))) : '');
     if (/^\d{1,2}$/.test(label)) {
-      const width = label.length * 4 - 1;
-      const start = label.length === 1 ? 15 : 13;
+      const width = label.length * 5 - 1;
+      const start = label.length === 1 ? 31 : 28;
       const x = mirrored ? PLAYER_GRID_SIZE - start - width : start;
       [...label].forEach((digit, i) => DIGITS[Number(digit)].forEach((line, y) => {
         [...line].forEach((cell, dx) => {
-          if (cell === '1') grid[17 + y][x + i * 4 + dx] = trim;
+          if (cell === '1') grid[35 + y][x + i * 5 + dx] = trim;
         });
       }));
     }
@@ -147,47 +179,63 @@ export function buildPixelPlayer(opts: SpriteOptions): SpriteGrid {
     rect(30, 57, 9, 6, trim);
   }
 
-  rows(10, 4, FACE, { s: skin, d: skinDark });
+  rows(20, 8, FACE, { s: skin, d: skinDark });
   const cut = traits.hairStyle;
   const hairPalette = { h: hair, l: hairLight };
   if (/afro|curly|twists|dreads|braids|cornrows/i.test(cut)) {
-    rows(9, 2, CURLS, hairPalette);
-    if (/Long|Piled|boxBraids/.test(cut)) rect(30, 27, 6, 12, hair);
+    rows(18, /Large|Piled/.test(cut) ? 2 : 4, CURLS, hairPalette);
+    if (/Long|Piled|boxBraids/.test(cut)) {
+      rows(19, 15, ['hhh', 'hhh', 'hhl', 'hhl', '.hl', '.hh', '..h'], hairPalette);
+      rows(44, 14, ['hhh', 'hhh', '.hh', '.hl', '..h', '..h'], hairPalette);
+    }
   } else if (cut !== 'bald') {
-    if (/buzz|fade|waves/i.test(cut)) rows(11, 4, CLOSE, hairPalette);
-    else rows(11, 3, SHORT, hairPalette);
-    if (/flat|highTop|mohawk/i.test(cut)) rect(42, 6, 15, 9, hair);
-    if (opts.age != null && opts.age >= 36) put(12, 8, opts.age >= 43 ? '#c6bec4' : '#a79caa');
+    if (/buzz|fade|waves/i.test(cut)) rows(20, 8, CLOSE, hairPalette);
+    else rows(20, /medium/i.test(cut) ? 5 : 6, SHORT, hairPalette);
+    if (/flat|highTop/i.test(cut)) rect(42, 6, 15, 9, hair);
+    if (/mohawk/i.test(cut)) {
+      rect(45, 6, 10, 12, hair); rect(47, 6, 5, 4, hairLight);
+    }
+    if (opts.age != null && opts.age >= 36) rect(33, 23, 3, 3, opts.age >= 43 ? '#c6bec4' : '#a79caa');
   }
 
   const iris = mix(INK, traits.eyeColor, .62);
   const pupil = opts.appearance?.eyeColor == null ? INK : iris;
-  for (const x of [15, 19]) {
+  const eyeHeight = traits.eyeStyle === 'relaxed' ? 2 : traits.eyeStyle === 'wide' ? 4 : 3;
+  for (const [x, width] of [[29, 6], [39, 5]] as const) {
+    const left = x * SPRITE_CELL;
     if (traits.eyeStyle !== 'relaxed') {
-      put(x, 9, hair);
-      if (traits.eyeStyle === 'focused') put(x + 1, 9, hair);
+      rect(left, 24, (width - 1) * SPRITE_CELL, SPRITE_CELL, hair);
+      if (traits.eyeStyle === 'focused') put(x + width - 2, 17, hair);
     }
-    put(x, 10, CREAM); put(x + 1, 10, pupil);
-    if (traits.eyeStyle === 'wide') { put(x, 11, CREAM); put(x + 1, 11, iris); }
+    rect(left, 28.5, (width - 1) * SPRITE_CELL, SPRITE_CELL, INK);
+    rect(left + SPRITE_CELL, 30, (width - 2) * SPRITE_CELL, eyeHeight * SPRITE_CELL, CREAM);
+    rect((x + width - 3) * SPRITE_CELL, 30, 2 * SPRITE_CELL, eyeHeight * SPRITE_CELL, pupil);
   }
-  put(18, 11, skinDark);
+  put(37, 23, skinDark); put(36, 24, skinDark);
   const mouth = mix(skin, INK, .69);
-  put(17, 13, mouth); put(18, 13, mouth);
-  if (traits.expression === 'smile' || traits.expression === 'grin') put(19, 12, mouth);
-  if (traits.expression === 'grin') put(18, 13, CREAM);
-  if (traits.expression === 'determined') put(16, 13, mouth);
+  rect(51, 39, 7.5, 1.5, mouth);
+  if (traits.expression === 'smile' || traits.expression === 'grin') put(39, 25, mouth);
+  if (traits.expression === 'grin') rect(52.5, 39, 4.5, 1.5, CREAM);
+  if (traits.expression === 'determined') put(33, 27, mouth);
 
   const beard = traits.beardStyle;
   if (/full|boxed|round|long|lumberjack/i.test(beard)) {
-    rows(12, 12, ['h.......h', '.h.....hh', '..hhhhhh.'], hairPalette);
-    if (/long|lumberjack/i.test(beard)) rect(45, 45, 12, 6, hair);
+    rows(25, 24, [
+      'hh...............h',
+      'hh..............hh',
+      '.hh............hhh',
+      '..hhh.......hhhhh.',
+      '...hhhhhhhhhhhhh..',
+      '.....hhhhhhhhhh...',
+    ], hairPalette);
+    if (/long|lumberjack/i.test(beard)) rect(45, 43.5, 15, 6, hair);
   } else if (beard.startsWith('stubble') || /strap|mutton/i.test(beard)) {
     const stubble = mix(hair, skin, beard === 'stubbleLight' ? .5 : .32);
-    rows(12, 12, ['h.......h', '.h.......', '...h.hh..'], { h: stubble });
+    rows(25, 25, ['h..............h', '.h............hh', '..hh...........', '....hh..hhhh...'], { h: stubble });
   } else if (/goatee|vandyke|anchor|balboa|circleBeard|soulPatch/.test(beard)) {
-    put(17, 14, hair); put(18, 14, hair);
+    rect(51, 42, 7.5, 3, hair);
   } else if (/mustache|thinLine/.test(beard)) {
-    put(17, 12, hair); put(18, 12, hair);
+    rect(50, 36, 10, 1.5, hair);
   }
 
   if (traits.hatStyle) {

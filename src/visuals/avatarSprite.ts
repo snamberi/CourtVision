@@ -7,9 +7,9 @@ import { drawArcadeEyewear, PLAYER_INK } from './arcadeFace';
 import { paintSpriteRect, SPRITE_CELL } from './spriteGrid';
 
 /*
- * Draws the profile character from the saved cosmetic masks and the 32 × 32 player body:
+ * Draws the profile character from the saved cosmetic masks and the 64 × 64 player body:
  * outfit, shoes, new hair and beards, headwear, eyewear, neck and back pieces, and an aura around the outline. The
- * finished grid has a two-cell margin for the aura.
+ * finished grid has a four-cell margin for the aura.
  */
 
 export const AVATAR_PAD = 6;

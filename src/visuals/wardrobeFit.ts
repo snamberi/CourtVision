@@ -73,6 +73,7 @@ export function drawArcadeArms(r: WardrobeRect, skin: WardrobeShade, stance: Arc
   const { nearElbow, nearWrist, farElbow, farWrist } = STANCES[stance];
   r(35, 48, 8, 6, skin.c); r(33, 52, 9, 5, skin.c);
   r(nearElbow, 55, 9, 6, skin.c); r(nearElbow + 2, 60, 8, 4, skin.c);
+  r(nearElbow + 2, 61, 5, 1.5, skin.d);
   r(nearWrist, 63, 7, 4, skin.c); r(nearWrist + 1, 67, 5, 2, skin.d); r(nearWrist + 5, 62, 3, 3, skin.c);
   r(59, 48, 6, 8, skin.d); r(farElbow - 3, 53, 7, 8, skin.d);
   r(farWrist - 2, 60, 7, 6, skin.d); r(farWrist, 66, 4, 2, skin.d);
@@ -93,7 +94,7 @@ export function drawArcadeShorts(r: WardrobeRect, cloth: WardrobeShade, trim: st
   r(legX(near, 76) - 5, 76, 11, 1, trim);
 }
 
-/** Neck, bent elbows, inseam and cuffs are native 96-pixel paths shared by every outfit cut. */
+/** The same body landmarks anchor the neck, sleeves and cuffs of every outfit. */
 export function arcadeGarmentCut(r: WardrobeRect, stance: ArcadeStance): GarmentCut {
   const { nearElbow, nearWrist, farElbow, farWrist, near, far } = STANCES[stance];
   const top: GarmentCut['top'] = s => {
@@ -152,7 +153,10 @@ export function drawArcadeShoes(r: WardrobeRect, style: ShoeStyle, skin: Wardrob
     }
     shoe(-4, -7, 9, 5, upper); shoe(-5, -4, 13, 4, upper); shoe(7, -3, 2, 3, dark);
     shoe(-5, 0, 14, 2, sole);
-    if (!cut || cut === 'boot') shoe(-1, -6, 5, 2, trim);
+    if (!cut || cut === 'boot') {
+      shoe(-1, -6, 5, 1.5, trim);
+      shoe(2, -3, 3, 1.5, trim);
+    }
 
     if (effect === 'blade') {
       shoe(-3, 2, 2, 2, dark); shoe(6, 2, 2, 2, dark); shoe(-5, 4, 16, 1, '#cfecfb');

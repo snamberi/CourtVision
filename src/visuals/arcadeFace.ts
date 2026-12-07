@@ -14,10 +14,9 @@ function lens(r: Rect, x: number, w: number, y: number, h: number, rim: string, 
 export function drawArcadeEyewear(r: Rect, id: string) {
   switch (id) {
     case 'glasses':
-      r(39, 30, 6, 3, RIM);
-      r(45, 27, 9, 3, RIM); r(57, 27, 9, 3, RIM);
-      r(45, 33, 9, 3, RIM); r(57, 33, 9, 3, RIM);
-      r(51, 30, 6, 3, RIM); r(63, 30, 3, 3, RIM);
+      r(39, 30, 4.5, 1.5, RIM); r(54, 30, 3, 1.5, RIM);
+      lens(r, 42, 12, 27, 10.5, RIM);
+      lens(r, 57, 10.5, 27, 10.5, RIM);
       return;
     case 'shades': case 'threeD': {
       const stereo = id === 'threeD';

@@ -1,5 +1,5 @@
-/** One square artwork cell occupies three units in the existing court coordinate system. */
-export const SPRITE_CELL = 3;
+/** The 64-cell artwork occupies the same 96 court units as the previous sprites. */
+export const SPRITE_CELL = 1.5;
 
 export function paintSpriteRect(x: number, y: number, w: number, h: number, paint: (column: number, row: number) => void) {
   if (w <= 0 || h <= 0) return;

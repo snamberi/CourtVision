@@ -1,4 +1,4 @@
-/** Code-native characters drawn on a 32 × 32 pixel grid.
+/** Code-native characters drawn on a 64 × 64 pixel grid.
  * Keep the original ID hash and trait order: existing players retain their skin,
  * hair, beard and headwear choices while receiving the more detailed artwork.
  */
