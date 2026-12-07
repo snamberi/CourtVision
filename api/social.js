@@ -2606,6 +2606,7 @@ const EXPERIMENTAL_BADGES = [
 	}
 ];
 [...NORMAL_BADGES, ...EXPERIMENTAL_BADGES];
+Math.floor(Math.log(Number.MAX_VALUE / 0xde0b6b3a7640000) / Math.log(5));
 //#endregion
 //#region src/simulation/types.ts
 function emptySeasonStatTotals() {
@@ -5470,11 +5471,6 @@ const TROPHY_ROAD = [
 	],
 	[
 		5e4,
-		"look",
-		"royalcourt"
-	],
-	[
-		5e4,
 		"icon",
 		"crown-spin"
 	],
@@ -5496,11 +5492,6 @@ const TROPHY_ROAD = [
 	[
 		7e4,
 		"color",
-		"galaxy"
-	],
-	[
-		75e3,
-		"look",
 		"galaxy"
 	],
 	[
@@ -5565,11 +5556,6 @@ const TROPHY_ROAD = [
 	],
 	[
 		125e3,
-		"look",
-		"hallowed"
-	],
-	[
-		125e3,
 		"titleColor",
 		"platinum"
 	],
@@ -5627,11 +5613,6 @@ const TROPHY_ROAD = [
 		17e4,
 		"color",
 		"nebula"
-	],
-	[
-		175e3,
-		"look",
-		"eclipse"
 	],
 	[
 		175e3,
@@ -6200,7 +6181,7 @@ OWNER_REWARD.title, OWNER_REWARD.tycoon;
 const trophyHow = (r) => "trophies" in r ? `${r.trophies.toLocaleString()} trophies` : "";
 const ownerHow = (r) => "owner" in r ? `Owner legacy ${r.owner}` : "";
 const albumHow = (r) => "album" in r ? r.album === "sets" ? `Complete ${r.n} team card set${r.n === 1 ? "" : "s"}` : `Collect ${r.n} legendary cards` : "";
-/** Every 5 levels, one or two rewards (levels 5 to 250); every 25 levels also an app look (src/theme/themes.ts). */
+/** Regular profile rewards, with app looks at selected milestones. */
 const LEVEL_ROAD = [
 	[
 		5,
@@ -6251,11 +6232,6 @@ const LEVEL_ROAD = [
 		25,
 		"color",
 		"sky"
-	],
-	[
-		25,
-		"look",
-		"frontoffice"
 	],
 	[
 		30,
@@ -6423,11 +6399,6 @@ const LEVEL_ROAD = [
 		"Dynasty Builder"
 	],
 	[
-		100,
-		"look",
-		"playbook"
-	],
-	[
 		105,
 		"color",
 		"sand"
@@ -6476,11 +6447,6 @@ const LEVEL_ROAD = [
 		125,
 		"color",
 		"gold"
-	],
-	[
-		125,
-		"look",
-		"handheld"
 	],
 	[
 		130,
@@ -6633,11 +6599,6 @@ const LEVEL_ROAD = [
 		"crown-ruby"
 	],
 	[
-		200,
-		"look",
-		"arcade"
-	],
-	[
 		205,
 		"title",
 		"Kingmaker"
@@ -6661,11 +6622,6 @@ const LEVEL_ROAD = [
 		225,
 		"title",
 		"Living Legend"
-	],
-	[
-		225,
-		"look",
-		"comicpop"
 	],
 	[
 		230,
@@ -7790,7 +7746,7 @@ async function handleSocial(req, env, now = /* @__PURE__ */ new Date(), f = fetc
 	try {
 		if (body.action === "gifts") {
 			const [sent, waiting] = await Promise.all([rest(env, "GET", `gifts?sender=eq.${me}&day=eq.${day}&select=recipient`, void 0, void 0, f), rest(env, "GET", `gifts?recipient=eq.${me}&claimed=eq.false&select=id,sender,coins,lucky,created_at,message,spins,gems,items,cosmetics&order=created_at.desc&limit=50`, void 0, void 0, f)]);
-			const names = await usernames(env, waiting.map((g) => g.sender), f);
+			const names = await usernames(env, waiting.flatMap((g) => g.sender ? [g.sender] : []), f);
 			return json({
 				day,
 				sentTo: sent.map((s) => s.recipient),
@@ -7798,7 +7754,8 @@ async function handleSocial(req, env, now = /* @__PURE__ */ new Date(), f = fetc
 				perDay: 10,
 				waiting: waiting.map((g) => ({
 					id: g.id,
-					from: names.get(g.sender) ?? "A friend",
+					from: g.sender ? names.get(g.sender) ?? "A friend" : "CourtVision",
+					giveaway: g.sender === null,
 					coins: g.coins,
 					lucky: g.lucky,
 					message: g.message,
@@ -7810,11 +7767,12 @@ async function handleSocial(req, env, now = /* @__PURE__ */ new Date(), f = fetc
 				}))
 			});
 		}
-		if (body.action === "owner-send") {
+		if (body.action === "owner-send" || body.action === "owner-giveaway") {
+			const giveaway = body.action === "owner-giveaway";
 			const profiles = await rest(env, "GET", `profiles?id=eq.${me}&select=role,banned`, void 0, void 0, f);
-			if (profiles[0]?.role !== "owner" || profiles[0]?.banned) return json({ error: "Only the game owner can send custom gifts." }, 403);
+			if (profiles[0]?.role !== "owner" || profiles[0]?.banned) return json({ error: "Only the game owner can send these rewards." }, 403);
 			const to = String(body.to ?? "");
-			if (!UUID.test(to) || to === me) return json({ error: "Choose another account." }, 400);
+			if (!giveaway && (!UUID.test(to) || to === me)) return json({ error: "Choose another account." }, 400);
 			const number = (v, max) => v === void 0 ? 0 : typeof v === "number" && Number.isSafeInteger(v) && v >= 0 && v <= max ? v : null;
 			const coins = number(body.coins, 1e7), spins = number(body.spins, 1e4), lucky = number(body.lucky, 1e4), gems = number(body.gems, 1e5);
 			const list = (v) => v === void 0 ? [] : Array.isArray(v) && v.length <= 20 && v.every((x) => typeof x === "string") ? [...new Set(v)] : null;
@@ -7824,8 +7782,38 @@ async function handleSocial(req, env, now = /* @__PURE__ */ new Date(), f = fetc
 				spins,
 				lucky,
 				gems
-			].includes(null) || !items || !cosmetics || message.length > 300 || items.some((id) => !RELIC_BY_ID.has(id)) || cosmetics.some((id) => !SHOP_COSMETIC_BY_KEY.has(id) && !SECRET_COSMETIC_BY_KEY.has(id))) return json({ error: "Invalid gift amount or collectible." }, 400);
+			].includes(null) || !items || !cosmetics || message.length > (giveaway ? 237 : 300) || items.some((id) => !RELIC_BY_ID.has(id)) || cosmetics.some((id) => !SHOP_COSMETIC_BY_KEY.has(id) && !SECRET_COSMETIC_BY_KEY.has(id))) return json({ error: "Invalid gift amount, collectible, or message length." }, 400);
 			if (!coins && !spins && !lucky && !gems && !items.length && !cosmetics.length) return json({ error: "Add a reward to the gift." }, 400);
+			if (giveaway) {
+				const title = typeof body.title === "string" ? body.title.trim() : "";
+				if (title.length < 3 || title.length > 60) return json({ error: "Enter a giveaway title between 3 and 60 characters." }, 400);
+				try {
+					const result = await rest(env, "POST", "rpc/cv_publish_giveaway", {
+						p_owner: me,
+						p_title: title,
+						p_reward: {
+							coins,
+							spins,
+							lucky,
+							gems,
+							items: items.sort(),
+							cosmetics: cosmetics.sort(),
+							message
+						}
+					}, void 0, f);
+					if ("conflict" in result) return json({ error: "That giveaway title is already in use. Choose a new title for a different giveaway." }, 409);
+					return json({
+						ok: true,
+						...result
+					});
+				} catch (error) {
+					if (/PGRST202|42883/.test(String(error)) || notSetUp(error)) return json({
+						error: "Giveaways need the 50.1 database migration.",
+						setup: true
+					}, 503);
+					throw error;
+				}
+			}
 			try {
 				await rest(env, "POST", "gifts", [{
 					sender: me,

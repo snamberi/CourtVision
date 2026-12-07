@@ -33,4 +33,36 @@ export async function scenarios(db){
  await query('select finish_push_job($1,$2,false)',[jobs[0].id,jobs[0].lease]);assert((await query('select * from lease_push_jobs()')).length===0,'completed job retried');
  await db.exec('reset role;');
  console.log('Gift retry/RLS, clan deduplication, Career CAS/RLS, push authorization/leases PASS');
+
+ const guest='44444444-4444-4444-8444-444444444444',late='55555555-5555-4555-8555-555555555555';
+ await query("update profiles set role='owner' where id=$1",[a]);
+ await query('insert into auth.users(id,is_anonymous) values($1,true)',[guest]);
+ const reward={coins:123,spins:4,lucky:2,gems:9,items:['ring'],cosmetics:[],message:'Thanks for playing!'};
+ const publish=async(owner=a,title='Update 50.1 gift',pack=reward)=>
+  (await query('select public.cv_publish_giveaway($1,$2,$3) as result',[owner,title,pack]))[0].result;
+ await login(b);
+ await denied(()=>publish(),/permission denied/);
+ await db.exec('reset role;set role service_role;');
+ await denied(()=>publish(b),/Only the game owner/);
+ const first=await publish();
+ assert(first.recipients===3&&!first.alreadyPublished,'giveaway did not include every existing registered account');
+ await db.exec('reset role;');
+ await query('insert into auth.users(id) values($1)',[late]);
+ await db.exec('set role service_role;');
+ const retry=await publish(a,'update 50.1 gift');
+ assert(retry.recipients===3&&retry.alreadyPublished,'retry changed the original audience');
+ assert((await publish(a,'Update 50.1 gift',{...reward,coins:456})).conflict,'changed giveaway title reused');
+ const second=await publish(a,'Another giveaway');
+ assert(second.recipients===4&&!second.alreadyPublished,'same-day giveaway omitted players or missed a new registration');
+ await db.exec('reset role;');
+ assert((await query('select recipient from gifts where sender is null')).length===7,'giveaway retries created duplicates');
+ await login(late);
+ assert((await query('select * from claim_gifts_v2()')).length===1,'new accounts received retroactive giveaways');
+ await login(b);
+ const giveawayReceipts=await query("select * from claim_gifts_v2() where label='CourtVision giveaway'");
+ assert(giveawayReceipts.length===2&&giveawayReceipts.every(r=>r.coins===123&&r.spins===4&&r.lucky===2&&r.gems===9),'giveaway rewards changed on claim');
+ const repeated=await query("select * from claim_gifts_v2() where label='CourtVision giveaway'");
+ assert(repeated.map(r=>r.id).sort().join()===giveawayReceipts.map(r=>r.id).sort().join(),'giveaway claim retry issued new receipts');
+ await db.exec('reset role;');
+ console.log('Giveaway owner checks, registration snapshot, publish and claim retries PASS');
 }

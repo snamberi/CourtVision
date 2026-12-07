@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { LivePlayers } from './DevLivePlayers';
-import { accessToken, getAccount, supa } from '../cloud/account';
+import { getAccount, supa } from '../cloud/account';
+import { publishGiveaway, sendOwnerGift } from '../cloud/social';
 import { setOwnerLuck, setOwnerSpinBonus } from '../profile/ownerLuck';
 import { usernameProblem } from '../lib/names';
 import { RELICS } from '../relics/relics';
@@ -31,6 +32,7 @@ function PlayerTools({giftMode,changed}:{giftMode:boolean;changed:()=>void}){
  const [search,setSearch]=useState(''),[query,setQuery]=useState(''),[page,setPage]=useState(0),[rows,setRows]=useState<Player[]>([]),[total,setTotal]=useState(0),[selected,setSelected]=useState<Player|null>(null);
  const [loading,setLoading]=useState(true),[revision,setRevision]=useState(0),[status,setStatus]=useState(''),[busy,setBusy]=useState(false),[name,setName]=useState(''),[reason,setReason]=useState('');
  const [amounts,setAmounts]=useState({coins:'0',gems:'0',spins:'0',lucky:'0'}),[message,setMessage]=useState(''),[items,setItems]=useState<string[]>([]),[cosmetics,setCosmetics]=useState<string[]>([]),[item,setItem]=useState(''),[cosmetic,setCosmetic]=useState('');
+ const [giveaway,setGiveaway]=useState(false),[title,setTitle]=useState('');
  useEffect(()=>{let live=true;setLoading(true);void(async()=>{try{const c=await supa();const {data,error}=await c.rpc('cv_dev_players',{q:query,page_no:page});if(!live)return;if(error)throw error;setRows(data.rows as Player[]);setTotal(data.total);setSelected(old=>old?(data.rows as Player[]).find(p=>p.id===old.id)??old:null);}catch{if(live){setRows([]);setTotal(0);setStatus('Player directory unavailable.');}}finally{if(live)setLoading(false);}})();return()=>{live=false}},[query,page,revision]);
  function choose(p:Player){setSelected(p);setName(p.username??'');setReason('');setStatus('');setAmounts({coins:'0',gems:'0',spins:'0',lucky:'0'});setItems([]);setCosmetics([]);setMessage('');setItem('');setCosmetic('');}
  async function edit(operation:'rename'|'ban'|'unban'){
@@ -42,22 +44,94 @@ function PlayerTools({giftMode,changed}:{giftMode:boolean;changed:()=>void}){
   try{const c=await supa();const {error}=await c.rpc('cv_dev_edit_player',{target_id:selected.id,operation,new_name:operation==='rename'?name.trim():null,reason_text:reason.trim()});if(error)throw error;setStatus('Saved.');setSelected({...selected,...(operation==='rename'?{username:name.trim()}:{banned:operation==='ban'})});setRevision(n=>n+1);changed();}catch(e){setStatus('Change rejected: '+(typeof e==='object'&&e&&'message'in e?String(e.message):'Unknown error'));}finally{setBusy(false);}
  }
  async function send(){
-  if(!selected||selected.role==='owner'||selected.banned||busy)return;
+  if(busy||(!giveaway&&(!selected||selected.role==='owner'||selected.banned)))return;
   const values={coins:Number(amounts.coins),gems:Number(amounts.gems),spins:Number(amounts.spins),lucky:Number(amounts.lucky)};
   const caps={coins:10000000,gems:100000,spins:10000,lucky:10000};
   if((Object.keys(values) as (keyof typeof values)[]).some(k=>!Number.isSafeInteger(values[k])||values[k]<0||values[k]>caps[k])){setStatus('Invalid amounts.');return;}
   if(!Object.values(values).some(Boolean)&&!items.length&&!cosmetics.length){setStatus('Add at least one reward.');return;}
-  if(!window.confirm('Send gift to '+(selected.username??'unnamed GM')+'? '+JSON.stringify(values)+' · '+items.length+' relics · '+cosmetics.length+' cosmetics. Gifts cannot be undone here.'))return;
-  const token=accessToken();if(!token){setStatus('Sign in again.');return;}
+  const giveawayTitle=title.trim();
+  if(giveaway&&(giveawayTitle.length<3||giveawayTitle.length>60)){setStatus('Enter a giveaway title between 3 and 60 characters.');return;}
+  if(giveaway&&message.trim().length>237){setStatus('Keep the giveaway message to 237 characters.');return;}
+  const summary=`${num(values.coins)} coins · ${num(values.gems)} gems · ${num(values.spins)} spins · ${num(values.lucky)} Lucky Spins · ${items.length} relics · ${cosmetics.length} cosmetics`;
+  const question=giveaway
+    ? `Publish “${giveawayTitle}” to every currently registered account? Each receives ${summary}. This sends immediately.`
+    : `Send a gift to ${selected?.username??'unnamed GM'}? ${summary}. This sends immediately.`;
+  if(!window.confirm(question))return;
+  const reward={...values,items,cosmetics,message:message.trim()};
   setBusy(true);setStatus('');
-  try{const res=await fetch('/api/social',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action:'owner-send',to:selected.id,...values,items,cosmetics,message:message.trim()})});const data=await res.json();if(!res.ok||!data.ok)throw new Error(data.error??'Gift failed.');setStatus('Gift sent. The recipient can claim it in-game.');setAmounts({coins:'0',gems:'0',spins:'0',lucky:'0'});setItems([]);setCosmetics([]);setMessage('');changed();}catch(e){setStatus(e instanceof Error?e.message:'Gift failed.');}finally{setBusy(false);}
+  try{
+   if(giveaway){
+    const result=await publishGiveaway({...reward,title:giveawayTitle});
+    setStatus(result.alreadyPublished
+      ? `“${giveawayTitle}” was already sent to ${num(result.recipients)} accounts.`
+      : `“${giveawayTitle}” sent to ${num(result.recipients)} accounts. Players can claim it in their Gifts inbox.`);
+   }else if(selected){
+    await sendOwnerGift({...reward,to:selected.id});
+    setStatus('Gift sent. The recipient can claim it in-game.');
+   }
+   setAmounts({coins:'0',gems:'0',spins:'0',lucky:'0'});setItems([]);setCosmetics([]);setMessage('');setTitle('');changed();
+  }catch(e){setStatus(e instanceof Error?e.message:'Gift failed.');}finally{setBusy(false);}
  }
  const selectable=!!selected&&selected.role!=='owner';
  return <div className="cvd-tools">
- <section className="cvd-panel"><h2>{giftMode?'Choose gift recipient':'Player directory'}</h2><form className="cvd-formrow" onSubmit={e=>{e.preventDefault();setQuery(search.trim());setPage(0);setSelected(null);}}><input aria-label="Search username" placeholder="Search GM name" value={search} onChange={e=>setSearch(e.target.value)}/><button type="submit">Search</button></form>
- <p>{loading?'Loading…':num(total)+' matching profiles'}</p><div className="cvd-tablewrap"><table><thead><tr><th>GM</th><th>Level</th><th>Court Score</th><th>Status</th><th></th></tr></thead><tbody>{rows.map(p=><tr key={p.id} className={selected?.id===p.id?'cvd-selected':''}><td>{p.username??'Unnamed GM'}</td><td>{num(p.level)}</td><td>{num(p.xp)}</td><td>{p.role==='owner'?'Owner':p.banned?'Banned':'Player'}</td><td><button disabled={busy} onClick={()=>choose(p)}>Select</button></td></tr>)}</tbody></table></div><div className="cvd-formrow"><button disabled={page===0||loading||busy} onClick={()=>setPage(p=>p-1)}>Previous</button><span>Page {page+1} of {Math.max(1,Math.ceil(total/100))}</span><button disabled={(page+1)*100>=total||loading||busy} onClick={()=>setPage(p=>p+1)}>Next</button></div></section>
- <section className="cvd-panel"><h2>{selected?.username??(selected?'Unnamed GM':'Select a player')}</h2>{selected&&<><p>Joined {stamp(selected.created_at)} · Last seen {stamp(selected.last_seen)}</p><Metrics items={[['Level',selected.level],['Court Score',selected.xp],['Playtime (h)',selected.play_seconds==null?null:selected.play_seconds/3600],['Titles',selected.titles],['Wins',selected.wins],['Seasons',selected.seasons],['Careers',selected.careers],['Hunt wins',selected.hunt_wins],['Perfect titles',selected.perfect_titles]].map(([label,value])=>({label:String(label),value:value as Value,detail:''}))}/>
- {giftMode?<><p>Custom gifts use CourtVision's existing validated owner-gift system. One gift per recipient per UTC day.</p><fieldset disabled={!selectable||selected.banned||busy}><legend>Reward</legend><div className="cvd-fields">{(Object.keys(amounts) as (keyof typeof amounts)[]).map(k=><label key={k}>{k}<input type="number" min="0" step="1" max={k==='coins'?10000000:k==='gems'?100000:10000} value={amounts[k]} onChange={e=>setAmounts(a=>({...a,[k]:e.target.value}))}/></label>)}</div><label>Relics<select value={item} onChange={e=>setItem(e.target.value)}><option value="">Choose relic</option>{itemOptions.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label><button disabled={!item||items.includes(item)||items.length>=20} onClick={()=>{setItems(a=>[...a,item]);setItem('')}}>Add relic</button><div className="cvd-chips">{items.map(id=><button key={id} onClick={()=>setItems(a=>a.filter(x=>x!==id))}>{itemOptions.find(o=>o.id===id)?.name??id} ×</button>)}</div><label>Cosmetics<select value={cosmetic} onChange={e=>setCosmetic(e.target.value)}><option value="">Choose cosmetic</option>{cosmeticOptions.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label><button disabled={!cosmetic||cosmetics.includes(cosmetic)||cosmetics.length>=20} onClick={()=>{setCosmetics(a=>[...a,cosmetic]);setCosmetic('')}}>Add cosmetic</button><div className="cvd-chips">{cosmetics.map(id=><button key={id} onClick={()=>setCosmetics(a=>a.filter(x=>x!==id))}>{cosmeticOptions.find(o=>o.id===id)?.name??id} ×</button>)}</div><label>Gift message<textarea maxLength={300} value={message} onChange={e=>setMessage(e.target.value)}/></label><button className="cvd-primary" disabled={busy} onClick={()=>void send()}>Review & send gift</button></fieldset></>:<fieldset disabled={!selectable||busy}><legend>Moderation</legend><label>New username<input maxLength={18} value={name} onChange={e=>setName(e.target.value)}/></label><label>Reason (required)<textarea maxLength={300} value={reason} onChange={e=>setReason(e.target.value)}/></label><div className="cvd-formrow"><button onClick={()=>void edit('rename')}>Rename</button><button className="cvd-danger" onClick={()=>void edit(selected.banned?'unban':'ban')}>{selected.banned?'Unban':'Ban from leaderboard'}</button></div><p>Only name and leaderboard moderation status can be edited. Scores, entitlements and authentication are protected.</p></fieldset>}</>}<p role="status" aria-live="polite">{status}</p></section>
+  <section className="cvd-panel">
+   <h2>{giftMode?'Gift audience':'Player directory'}</h2>
+   {giftMode&&<div className="cvd-formrow" role="group" aria-label="Gift audience">
+    <button className={!giveaway?'cvd-primary':undefined} disabled={busy} aria-pressed={!giveaway} onClick={()=>{setGiveaway(false);setStatus('')}}>One player</button>
+    <button className={giveaway?'cvd-primary':undefined} disabled={busy} aria-pressed={giveaway} onClick={()=>{setGiveaway(true);setStatus('')}}>All registered players</button>
+   </div>}
+   {giveaway?<p>Everyone with a registered account when you publish gets one claim in their Gifts inbox. Offline players can claim it after signing in.</p>:<>
+    <form className="cvd-formrow" onSubmit={e=>{e.preventDefault();setQuery(search.trim());setPage(0);setSelected(null);}}>
+     <input aria-label="Search username" placeholder="Search GM name" value={search} onChange={e=>setSearch(e.target.value)}/><button type="submit">Search</button>
+    </form>
+    <p>{loading?'Loading…':num(total)+' matching profiles'}</p>
+    <div className="cvd-tablewrap"><table><thead><tr><th>GM</th><th>Level</th><th>Court Score</th><th>Status</th><th></th></tr></thead>
+     <tbody>{rows.map(p=><tr key={p.id} className={selected?.id===p.id?'cvd-selected':''}><td>{p.username??'Unnamed GM'}</td>
+      <td>{num(p.level)}</td><td>{num(p.xp)}</td><td>{p.role==='owner'?'Owner':p.banned?'Banned':'Player'}</td>
+      <td><button disabled={busy} onClick={()=>choose(p)}>Select</button></td></tr>)}</tbody>
+    </table></div>
+    <div className="cvd-formrow"><button disabled={page===0||loading||busy} onClick={()=>setPage(p=>p-1)}>Previous</button>
+     <span>Page {page+1} of {Math.max(1,Math.ceil(total/100))}</span>
+     <button disabled={(page+1)*100>=total||loading||busy} onClick={()=>setPage(p=>p+1)}>Next</button>
+    </div>
+   </>}
+  </section>
+  <section className="cvd-panel">
+   <h2>{giveaway?'New giveaway':selected?.username??(selected?'Unnamed GM':'Select a player')}</h2>
+   {!giveaway&&selected&&<>
+    <p>Joined {stamp(selected.created_at)} · Last seen {stamp(selected.last_seen)}</p>
+    <Metrics items={[['Level',selected.level],['Court Score',selected.xp],['Playtime (h)',selected.play_seconds==null?null:selected.play_seconds/3600],['Titles',selected.titles],['Wins',selected.wins],['Seasons',selected.seasons],['Careers',selected.careers],['Hunt wins',selected.hunt_wins],['Perfect titles',selected.perfect_titles]].map(([label,value])=>({label:String(label),value:value as Value,detail:''}))}/>
+   </>}
+   {giftMode&&(giveaway||selected)&&<fieldset disabled={busy||(!giveaway&&(!selectable||!!selected?.banned))}>
+    <legend>{giveaway?'Reward per account':'Reward'}</legend>
+    {giveaway&&<label>Giveaway title<input minLength={3} maxLength={60} value={title} onChange={e=>setTitle(e.target.value)}/></label>}
+    <div className="cvd-fields">{(Object.keys(amounts) as (keyof typeof amounts)[]).map(k=><label key={k}>
+     {{coins:'Coins',gems:'Gems',spins:'Spins',lucky:'Lucky Spins'}[k]}
+     <input type="number" min="0" step="1" max={k==='coins'?10000000:k==='gems'?100000:10000} value={amounts[k]} onChange={e=>setAmounts(a=>({...a,[k]:e.target.value}))}/>
+    </label>)}</div>
+    <label>Relics<select value={item} onChange={e=>setItem(e.target.value)}><option value="">Choose relic</option>
+     {itemOptions.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
+    </select></label>
+    <button disabled={!item||items.includes(item)||items.length>=20} onClick={()=>{setItems(a=>[...a,item]);setItem('')}}>Add relic</button>
+    <div className="cvd-chips">{items.map(id=><button key={id} onClick={()=>setItems(a=>a.filter(x=>x!==id))}>{itemOptions.find(o=>o.id===id)?.name??id} ×</button>)}</div>
+    <label>Cosmetics<select value={cosmetic} onChange={e=>setCosmetic(e.target.value)}><option value="">Choose cosmetic</option>
+     {cosmeticOptions.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
+    </select></label>
+    <button disabled={!cosmetic||cosmetics.includes(cosmetic)||cosmetics.length>=20} onClick={()=>{setCosmetics(a=>[...a,cosmetic]);setCosmetic('')}}>Add cosmetic</button>
+    <div className="cvd-chips">{cosmetics.map(id=><button key={id} onClick={()=>setCosmetics(a=>a.filter(x=>x!==id))}>{cosmeticOptions.find(o=>o.id===id)?.name??id} ×</button>)}</div>
+    <label>Gift message<textarea maxLength={giveaway?237:300} value={message} onChange={e=>setMessage(e.target.value)}/></label>
+    <button className="cvd-primary" onClick={()=>void send()}>{busy?'Sending…':giveaway?'Review & publish giveaway':'Review & send gift'}</button>
+   </fieldset>}
+   {!giftMode&&selected&&<fieldset disabled={!selectable||busy}>
+    <legend>Moderation</legend>
+    <label>New username<input maxLength={18} value={name} onChange={e=>setName(e.target.value)}/></label>
+    <label>Reason (required)<textarea maxLength={300} value={reason} onChange={e=>setReason(e.target.value)}/></label>
+    <div className="cvd-formrow"><button onClick={()=>void edit('rename')}>Rename</button>
+     <button className="cvd-danger" onClick={()=>void edit(selected.banned?'unban':'ban')}>{selected.banned?'Unban':'Ban from leaderboard'}</button></div>
+    <p>Only name and leaderboard moderation status can be edited. Scores, entitlements and authentication are protected.</p>
+   </fieldset>}
+   <p role="status" aria-live="polite">{status}</p>
+  </section>
  </div>;
 }
 function LuckTools(){

@@ -9,7 +9,7 @@ import { CodeAvatar } from '../AvatarFrame';
 import { cloudEnabled, useAccount } from '../../cloud/account';
 import { openSignIn } from '../../cloud/signIn';
 import { lastSeenLabel } from '../../cloud/lastSeen';
-import { claimGifts, loadFriends, loadGifts, loadVisitors, sendGift, type Friend, type GiftStatus } from '../../cloud/social';
+import { claimGifts, loadFriends, loadGifts, loadVisitors, sendGift, type Friend, type GiftStatus, type WaitingGift } from '../../cloud/social';
 import '../hunt/hunt.css';
 import '../locker/locker.css';
 
@@ -55,7 +55,7 @@ function FriendListContent({ onExit, onUser, onFind, acct }: FriendListProps & {
     try {
       const got = await claimGifts();
       setGifts(g => g && { ...g, waiting: [] });
-      setNote({ text: got.from.length ? `Collected ${got.coins.toLocaleString()} coins and ${got.lucky} Lucky Spin${got.lucky === 1 ? '' : 's'} from ${got.from.join(', ')}. They're in your Relic Vault.` : 'Nothing to collect right now.', ok: true });
+      setNote({ text: got.from.length ? `Collected ${giftContents(got)}. Your rewards are in the Relic Vault.` : 'Nothing to collect right now.', ok: true });
     } catch (e) { setNote({ text: e instanceof Error ? e.message : String(e), ok: false }); }
     setBusy(null);
   };
@@ -77,8 +77,11 @@ function FriendListContent({ onExit, onUser, onFind, acct }: FriendListProps & {
     </section> : <>
       {waiting.length > 0 && <section className="locker-bay gift-inbox" aria-label="Gifts for you">
         <h2><PixelIcon name="star" size={18} /> {waiting.length} gift{waiting.length === 1 ? '' : 's'} for you</h2>
-        <p className="hint-text">From {[...new Set(waiting.map(g => `@${g.from}`))].join(', ')}: {waiting.reduce((n, g) => n + g.coins, 0).toLocaleString()} coins and {waiting.reduce((n, g) => n + g.lucky, 0)} Lucky Spin{waiting.reduce((n, g) => n + g.lucky, 0) === 1 ? '' : 's'}.</p>
-        {waiting.map(g => <p key={g.id}>@{g.from}: {g.message || 'A gift for you'} · {g.spins ?? 0} spins · {g.gems ?? 0} gems · {(g.items?.length ?? 0) + (g.cosmetics?.length ?? 0)} collectibles</p>)}
+        {waiting.map(g => <div key={g.id}>
+          <strong>{g.giveaway ? 'CourtVision giveaway' : `@${g.from}`}</strong>
+          <p>{g.message || 'A gift for you'}</p>
+          <p className="hint-text">{giftContents(g)}</p>
+        </div>)}
         <button className="primary" onClick={() => void collect()} disabled={busy === 'claim'}>{busy === 'claim' ? 'Collecting…' : 'Collect all'}</button>
       </section>}
 
@@ -110,4 +113,11 @@ function FriendListContent({ onExit, onUser, onFind, acct }: FriendListProps & {
       </section>
     </>}
   </div>;
+}
+function giftContents(gift: Pick<WaitingGift, 'coins' | 'lucky' | 'spins' | 'gems' | 'items' | 'cosmetics'>) {
+  const amounts = [
+    [gift.coins, 'coin'], [gift.spins, 'spin'], [gift.lucky, 'Lucky Spin'], [gift.gems, 'gem'],
+    [gift.items?.length, 'relic'], [gift.cosmetics?.length, 'cosmetic'],
+  ] as const;
+  return amounts.flatMap(([count, label]) => count ? [`${count.toLocaleString()} ${label}${count === 1 ? '' : 's'}`] : []).join(' · ');
 }

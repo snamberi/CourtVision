@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {scenarios} from './sql/update50-scenarios.mjs';
 const db=new PGlite({extensions:{citext}});
 const bootstrap=`create role anon; create role authenticated; create role service_role bypassrls;
-create schema auth; create table auth.users(id uuid primary key,email text);
+create schema auth; create table auth.users(id uuid primary key,email text,is_anonymous boolean not null default false,created_at timestamptz not null default now());
 create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
 create schema storage;create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint);
 create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text);
@@ -18,10 +18,13 @@ alter default privileges in schema public grant select on tables to authenticate
 try{
  await db.exec(bootstrap);
  const sql=fs.readFileSync(new URL('../supabase/UPDATE_50_ALL_IN_ONE.sql',import.meta.url),'utf8');
+ const giveawaysSql=fs.readFileSync(new URL('../supabase/migrations/20261207153849_account_giveaways.sql',import.meta.url),'utf8');
  await db.exec(sql);console.log('Fresh install PASS');
  await db.exec(sql);console.log('Rerun PASS');
+ await db.exec(giveawaysSql);
  await scenarios(db);
  await db.exec(sql);console.log('Rerun with existing users/rewards/saves PASS');
+ await db.exec(giveawaysSql);console.log('Giveaways migration rerun PASS');
  const removed=await db.query("select to_regclass('public.entitlements') as table_name");
  if(removed.rows[0].table_name!==null)throw new Error('Update 50 restored the removed Support Shop table');
  console.log('Support Shop removal preserved PASS');

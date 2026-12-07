@@ -7,7 +7,7 @@ import { claimRewardRpc } from './deliveries';
 import { noteFeat } from '../profile/feats';
 
 export interface Friend { userId: string; username: string; level: number; icon?: string; color?: string; title?: string; avatar?: string; lastSeen?: string }
-export interface WaitingGift { message?: string; spins?: number; gems?: number; items?: string[]; cosmetics?: string[]; id: string; from: string; coins: number; lucky: number; at: string }
+export interface WaitingGift { message?: string; spins?: number; gems?: number; items?: string[]; cosmetics?: string[]; giveaway?: boolean; id: string; from: string; coins: number; lucky: number; at: string }
 export interface GiftStatus { day: string; sentTo: string[]; left: number; perDay: number; waiting: WaitingGift[] }
 
 async function call<T>(body: Record<string, unknown>): Promise<T> {
@@ -57,4 +57,7 @@ export function noteProfileView(target: string): void {
 }
 export const loadVisitors = () => call<{ today: number; week: number }>({ action: 'visitors' });
 
-export const sendOwnerGift = (gift: { to: string; message: string; coins: number; spins: number; lucky: number; gems: number; items: string[]; cosmetics: string[] }) => call<{ ok: true }>({ action: 'owner-send', ...gift });
+type OwnerReward = { message: string; coins: number; spins: number; lucky: number; gems: number; items: string[]; cosmetics: string[] };
+export const sendOwnerGift = (gift: OwnerReward & { to: string }) => call<{ ok: true }>({ action: 'owner-send', ...gift });
+export const publishGiveaway = (gift: OwnerReward & { title: string }) =>
+  call<{ ok: true; recipients: number; alreadyPublished: boolean }>({ action: 'owner-giveaway', ...gift });

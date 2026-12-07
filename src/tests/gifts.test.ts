@@ -6,8 +6,9 @@ const env = { url: 'https://db.test', serviceKey: 'svc', publicKey: 'pub' };
 const friend = (n: number) => `22222222-2222-4222-8222-${String(n).padStart(12, '0')}`;
 
 /** A tiny in-memory PostgREST for gifts, follows and profiles. */
-function fakeDb(follows: string[]) {
-  const gifts: { id: string; sender: string; recipient: string; day: string; coins: number; lucky: number; claimed: boolean; created_at: string }[] = [];
+function fakeDb(follows: string[], role = 'player') {
+  const gifts: { id: string; sender: string | null; recipient: string; day: string; coins: number; lucky: number; claimed: boolean; created_at: string }[] = [];
+  const published: { p_owner: string; p_title: string; p_reward: unknown }[] = [];
   let n = 0;
   const f = (async (url: string, init?: RequestInit) => {
     const u = new URL(url), path = u.pathname.replace('/rest/v1/', ''), q = u.searchParams, method = init?.method ?? 'GET';
@@ -15,7 +16,11 @@ function fakeDb(follows: string[]) {
     if (u.pathname === '/auth/v1/user') return ok({ id: ME });
     const eq = (k: string) => q.get(k)?.replace(/^eq\./, '');
     if (path === 'follows') return ok(follows.includes(eq('target_id') ?? '') ? [{ target_id: eq('target_id') }] : []);
-    if (path === 'profiles') return ok([{ id: ME, username: 'me' }]);
+    if (path === 'profiles') return ok([{ id: ME, username: 'me', role, banned: false }]);
+    if (path === 'rpc/cv_publish_giveaway') {
+      published.push(JSON.parse(String(init?.body)));
+      return ok({ recipients: 275, alreadyPublished: false });
+    }
     if (path === 'gifts' && method === 'GET') {
       let rows = gifts;
       if (q.get('sender')) rows = rows.filter(g => g.sender === eq('sender') && g.day === eq('day'));
@@ -35,7 +40,7 @@ function fakeDb(follows: string[]) {
     }
     return new Response('not found', { status: 404 });
   }) as typeof fetch;
-  return { f, gifts };
+  return { f, gifts, published };
 }
 const req = (body: unknown) => new Request('https://x/api/social', { method: 'POST', headers: { authorization: 'Bearer t' }, body: JSON.stringify(body) });
 const now = new Date('2026-10-12T10:00:00Z');
@@ -70,5 +75,36 @@ describe('friend gifts', () => {
     const res = await handleSocial(req({ action: 'gifts' }), env, now, f);
     expect(res.status).toBe(503);
     expect((await res.json()).setup).toBe(true);
+  });
+});
+
+describe('account giveaways', () => {
+  it('allows only owners and uses the authenticated owner ID for the registration snapshot', async () => {
+    const body = { action: 'owner-giveaway', title: ' Launch gifts ', coins: 250, p_owner: friend(1) };
+    const player = fakeDb([]);
+    expect((await handleSocial(req(body), env, now, player.f)).status).toBe(403);
+    expect(player.published).toHaveLength(0);
+    const owner = fakeDb([], 'owner');
+    const response = await handleSocial(req(body), env, now, owner.f);
+    expect(await response.json()).toEqual({ ok: true, recipients: 275, alreadyPublished: false });
+    expect(owner.published).toEqual([{ p_owner: ME, p_title: 'Launch gifts', p_reward: {
+      coins: 250, spins: 0, lucky: 0, gems: 0, items: [], cosmetics: [], message: '',
+    } }]);
+  });
+
+  it('rejects empty, invalid or untitled giveaways before delivery', async () => {
+    const owner = fakeDb([], 'owner');
+    for (const [title, coins] of [['Launch gift', 0], ['', 100], ['Launch gift', -50]]) {
+      const response = await handleSocial(req({ action: 'owner-giveaway', title, coins }), env, now, owner.f);
+      expect(response.status).toBe(400);
+    }
+    expect(owner.published).toHaveLength(0);
+  });
+
+  it('lists giveaways in the player inbox separately from friend sends', async () => {
+    const db = fakeDb([]);
+    db.gifts.push({ id: 'giveaway', sender: null, recipient: ME, day: '2026-10-12', coins: 250, lucky: 1, claimed: false, created_at: now.toISOString() });
+    const response = await handleSocial(req({ action: 'gifts' }), env, now, db.f);
+    expect(await response.json()).toMatchObject({ sentTo: [], left: GIFTS_PER_DAY, waiting: [{ id: 'giveaway', from: 'CourtVision', giveaway: true, coins: 250 }] });
   });
 });
