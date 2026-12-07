@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { draftResult, findPlayer, isUnrankedCareer, joinDraft, landSeason, newCareerMeta, removeFromLeague, retire } from '../career/career';
+import { chooseMoment, draftResult, findPlayer, isUnrankedCareer, joinDraft, landSeason, newCareerMeta, removeFromLeague, retire } from '../career/career';
 import { CATEGORIES, categoryValues } from '../career/categories';
 import { startProgress, type Prime } from '../career/create';
 import { deleteCareer, readCareerSnapshot, saveCareer, type CareerWorld } from '../career/storage';
@@ -42,16 +42,20 @@ it('drafts, plays and reloads a Universe rookie season with its league and box s
 
   const world: CareerWorld = { id, league: landed.league, extras: landed.extras, partial: next.partial, phase: 'atDraft', lastUniverseSeason: completed };
   try {
-    await saveCareer(landed.meta, world);
+    expect(await saveCareer(landed.meta, world)).toBe(true);
     const loaded = await readCareerSnapshot(id);
     expect(loaded?.world.lastUniverseSeason).toEqual(completed);
     expect(loaded?.world.league.franchiseHistory?.at(-1)?.season).toBe(completed?.season);
     const html = renderToStaticMarkup(<UniverseLeague world={loaded!.world} playerId={meta.playerId} />);
     expect(html).toContain('Completed season standings');
     expect(html).toContain(meta.playerId);
+    expect(loaded?.meta.pendingMoment).toBeDefined();
+    const decision = chooseMoment(loaded!.meta, loaded!.world.league, loaded!.world.extras, 0);
+    expect(await saveCareer(decision.meta, { ...world, league: decision.league, extras: decision.extras })).toBe(true);
+    expect((await readCareerSnapshot(id))?.meta.pendingMoment).toBeUndefined();
 
-    const retired = retire(landed.meta, history, next.league.season!, 20);
-    await saveCareer(retired, { ...world, ...removeFromLeague(world.league, world.extras, meta.playerId) });
+    const retired = retire(decision.meta, history, next.league.season!, 20);
+    expect(await saveCareer(retired, { ...world, ...removeFromLeague(decision.league, decision.extras, meta.playerId) })).toBe(true);
     const reopened = await readCareerSnapshot(id);
     expect(reopened?.meta.status).toBe('retired');
     expect(reopened?.world.lastUniverseSeason).toEqual(completed);

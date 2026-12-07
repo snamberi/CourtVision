@@ -93,12 +93,16 @@ export function CareerMode({ onExit }: { onExit: () => void }) {
   }, []);
 
   const refresh = () => listCareers().then(c => { noteCareers(c); setCareers(c); });
-  const persist = useCallback((meta: CareerMeta, world: CareerWorld | null) => {
-    setActive({ meta, world });
-    if (meta.status === 'retired' && isUniverseCareer(meta)) {
-      void saveCareer(meta, world ?? undefined).then(refresh);
-      return;
+  const persist = useCallback((meta: CareerMeta, world: CareerWorld | null): Promise<boolean> | undefined => {
+    if (isUniverseCareer(meta)) {
+      return saveCareer(meta, world ?? undefined).then(saved => {
+        if (!saved) return false;
+        setActive({ meta, world });
+        void refresh();
+        return true;
+      });
     }
+    setActive({ meta, world });
     if (meta.status === 'retired' && isSandboxCareer(meta)) {
       noteHolidayFinish(false, `career-${meta.id}`);
       trackOnce(`career-${meta.id}`, 'mode_finish', { mode: 'career', variant: 'sandbox', seasons: meta.years.length, legacy: meta.retired?.legacy ?? 0 });
@@ -182,7 +186,9 @@ export function CareerMode({ onExit }: { onExit: () => void }) {
       if (ticket !== operation.current) return;
       meta = { ...meta, draft: draftResult(r.league, meta, r.type === 'inSeason' ? r.draftPicks : []) };
       if (meta.draft?.pick == null) meta = { ...meta, notes: ['Undrafted: he signs wherever there is a spot.'] };
-      persist(meta, { id, league: r.league, extras: r.extras, phase: 'inSeason' });
+      if (await persist(meta, { id, league: r.league, extras: r.extras, phase: 'inSeason' }) === false) {
+        throw new Error('Could not save your Universe. Check browser storage and try again.');
+      }
       setView({ k: 'career' });
     } catch (e) {
       if (ticket === operation.current && (e as Error).message !== 'cancelled') setError((e as Error).message);
@@ -208,10 +214,12 @@ export function CareerMode({ onExit }: { onExit: () => void }) {
       if (r.type !== 'atDraft') return;
       const landed = landSeason(meta, r.league, r.extras, r.partial.season);
       setTradeAsked(null);
-      persist({ ...landed.meta, autopilot: autopilotEnabled.current, autoRetire: autoRetireEnabled.current }, {
+      if (await persist({ ...landed.meta, autopilot: autopilotEnabled.current, autoRetire: autoRetireEnabled.current }, {
         ...world, league: landed.league, extras: landed.extras, phase: 'atDraft', partial: r.partial,
         ...(r.universeSeason ? { lastUniverseSeason: r.universeSeason } : {}),
-      });
+      }) === false) {
+        throw new Error('Could not save the season. Your last Universe checkpoint is available.');
+      }
     } catch (e) {
       if (ticket === operation.current && (e as Error).message !== 'cancelled') setError((e as Error).message);
     } finally { if (ticket === operation.current) setBusy(null); }
@@ -351,23 +359,35 @@ export function CareerMode({ onExit }: { onExit: () => void }) {
             onNew={() => setView({ k: 'hub' })} />
         : null}
       {active?.meta.pendingMoment && active.world && !busy && view.k !== 'hub' && <MomentDialog moment={active.meta.pendingMoment} name={active.meta.identity.name}
-        onChoose={i => { const w = active.world!; const r = chooseMoment(active.meta, w.league, w.extras, i); persist(r.meta, { ...w, league: r.league, extras: r.extras }); }} />}
+        onChoose={i => { const w = active.world!; const r = chooseMoment(active.meta, w.league, w.extras, i); return persist(r.meta, { ...w, league: r.league, extras: r.extras }); }} />}
       </>}
     </main>
   </div>;
 }
 
 /** The season's big moment: two calls, each worth Legacy or a summer of work. */
-function MomentDialog({ moment, name, onChoose }: { moment: BigMoment; name: string; onChoose: (index: number) => void }) {
+function MomentDialog({ moment, name, onChoose }: { moment: BigMoment; name: string; onChoose: (index: number) => Promise<boolean> | undefined }) {
   const [picked, setPicked] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
   const c = picked != null ? moment.choices[picked] : null;
+  const confirm = async (index: number) => {
+    setSaving(true);
+    setFailed(false);
+    if (await onChoose(index) === false) {
+      setFailed(true);
+      setSaving(false);
+    }
+  };
   return <Modal label={moment.title} className="cv-moment">
       <span className="pixel-eyebrow">BIG MOMENT · {moment.season}</span>
       <h2 id="cv-moment-title">{moment.title}</h2>
       <p>{moment.text}</p>
       {!c ? <div className="cv-moment-choices">{moment.choices.map((ch, i) => <button key={i} onClick={() => setPicked(i)}>
         <b>{ch.label}</b><small>{[ch.legacy ? `+${ch.legacy} Legacy` : '', ch.train ? `Training: ${CATEGORY_BY_ID.get(ch.train.cat)?.name ?? ch.train.cat}` : ''].filter(Boolean).join(' · ')}</small></button>)}</div>
-        : <><p className="cv-moment-result"><b>{name}:</b> {c.result}</p><button className="primary" onClick={() => onChoose(picked!)}>Continue</button></>}
+        : <><p className="cv-moment-result"><b>{name}:</b> {c.result}</p>
+          {failed && <p role="alert">Could not save your choice. Try again.</p>}
+          <button className="primary" disabled={saving} onClick={() => void confirm(picked!)}>{saving ? 'Saving…' : 'Continue'}</button></>}
   </Modal>;
 }
 

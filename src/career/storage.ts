@@ -33,14 +33,17 @@ export async function listCareers(): Promise<CareerMeta[]> {
 export async function loadWorld(id: string): Promise<CareerWorld | undefined> {
   try { return await db.worlds.get(id); } catch { return undefined; }
 }
-export async function saveCareer(meta: CareerMeta, world?: CareerWorld): Promise<void> {
+export async function saveCareer(meta: CareerMeta, world?: CareerWorld): Promise<boolean> {
   try {
     await db.transaction('rw', db.metas, db.worlds, async () => {
       await db.metas.put({ ...meta, updatedAt: Date.now() });
       if (world) await db.worlds.put(world);
     });
     if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(CAREER_SAVED_EVENT, { detail: meta.id }));
-  } catch { /* storage blocked or full: the career lasts as long as the page is open */ }
+    return true;
+  } catch {
+    return false;
+  }
 }
 /** Update a running career's preference without rewriting its current season snapshot. */
 export async function setCareerAutoRetire(id: string, autoRetire: boolean): Promise<void> {
