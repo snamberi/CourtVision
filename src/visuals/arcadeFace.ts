@@ -1,4 +1,3 @@
-import type { Appearance } from './playerSprite';
 import type { WardrobeRect as Rect } from './wardrobeFit';
 
 export const PLAYER_INK = '#100b12';
