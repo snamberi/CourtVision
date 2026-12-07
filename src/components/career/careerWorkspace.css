@@ -96,6 +96,7 @@
   :root .career-workspace .cv-hero.cv-hero-card { align-items: flex-start; text-align: left; }
   :root .career-workspace .cv-hero-info { justify-items: start; }
 }
-.universe-league select { max-width: 100%; }
+.universe-league { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.universe-league select { display: block; max-width: 100%; }
 .universe-table { max-width: 100%; overflow-x: auto; }
 .universe-table .box-score { min-width: 32rem; }
