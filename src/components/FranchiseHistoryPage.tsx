@@ -4,6 +4,7 @@ import { TeamLink } from './TeamLink';
 import type { League } from '../simulation/league';
 import { formatSeasonYear } from '../simulation/calendar';
 import { GmCareerTable } from './FrontOfficePanels';
+import { UniverseLeague } from './career/UniverseLeague';
 
 interface Props {
   extras?: GMLeagueExtras; controlledTeamId?: string | null; onChange?: (l: League) => void;
@@ -18,6 +19,10 @@ export function FranchiseHistoryPage({ league, extras, controlledTeamId, onChang
   return (
     <div className="franchise-history-page">
       <h2>Franchise History</h2>
+      {league.universe?.lastSeason && <details>
+        <summary>{league.universe.playerId}’s final playing season</summary>
+        <UniverseLeague league={league} lastUniverseSeason={league.universe.lastSeason} playerId={league.universe.playerId} />
+      </details>}
       {extras && onChange && <LeagueStories50 league={league} extras={extras} controlledTeamId={controlledTeamId ?? null} onChange={onChange} onSelectPlayer={onSelectPlayer} />}
       <p className="hint-text">One entry is archived every time you advance past a season's playoffs into the draft.</p>
       {history.length === 0 ? (

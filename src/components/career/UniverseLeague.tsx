@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import type { CareerWorld } from '../../career/storage';
+import type { UniverseSeason } from '../../career/universe';
+import type { League } from '../../simulation/league';
 import { formatSeasonYear } from '../../simulation/calendar';
 import { BoxScoreTable } from '../BoxScoreTable';
 import { StandingsPage } from '../StandingsPage';
+import './universeLeague.css';
 
-export function UniverseLeague({ world, playerId }: { world: CareerWorld; playerId: string }) {
+export function UniverseLeague({ league, lastUniverseSeason, playerId }: { league: League; lastUniverseSeason?: UniverseSeason; playerId: string }) {
   const [gameId, setGameId] = useState('');
-  const { league, lastUniverseSeason } = world;
   const season = lastUniverseSeason?.season;
-  const record = season ? league.franchiseHistory?.find(entry => entry.season === season) : undefined;
+  const record = season ? league.franchiseHistory?.findLast(entry => entry.season === season && !entry.imported) : undefined;
   const standings = [...(record?.teamSeasons ?? [])].sort((a, b) =>
     b.wins / (b.wins + b.losses || 1) - a.wins / (a.wins + a.losses || 1) || a.teamName.localeCompare(b.teamName));
   const games = lastUniverseSeason?.games ?? [];

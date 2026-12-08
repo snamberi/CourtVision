@@ -1,0 +1,4 @@
+.universe-league { display: grid; gap: 8px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.universe-league select { display: block; max-width: 100%; }
+.universe-table { max-width: 100%; overflow-x: auto; }
+.universe-table .box-score { min-width: 32rem; }

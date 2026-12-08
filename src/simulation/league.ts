@@ -204,6 +204,8 @@ export interface ScheduledGame {
 export type SeasonPhase = 'regular_season' | 'all_star' | 'playoffs' | 'awards_recap' | 'draft' | 'resign_waive' | 'free_agency' | 'preseason';
 
 export interface League {
+  /** The player years this Franchise continued from. */
+  universe?: { careerId: string; playerId: string; lastSeason?: import('../career/universe').UniverseSeason };
   stories50?: import('./leagueStories50').Stories50;
   promises50?: import('./leagueStories50').Promise50[];
   /** Sandbox award definitions, embedded artwork and explicit season winner overrides. */

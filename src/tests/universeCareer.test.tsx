@@ -1,15 +1,19 @@
 import { expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { chooseMoment, draftResult, findPlayer, isUnrankedCareer, joinDraft, landSeason, newCareerMeta, removeFromLeague, retire } from '../career/career';
+import { chooseMoment, draftResult, findPlayer, isUnrankedCareer, joinDraft, landSeason, newCareerMeta, retire } from '../career/career';
 import { CATEGORIES, categoryValues } from '../career/categories';
 import { startProgress, type Prime } from '../career/create';
 import { deleteCareer, readCareerSnapshot, saveCareer, type CareerWorld } from '../career/storage';
 import { captureUniverseSeason, type UniverseSeason } from '../career/universe';
+import { continueUniverseAsGm, recordUniverseRetirement, universeFranchiseId, universeGmOffers } from '../career/universeHandoff';
 import { UniverseLeague } from '../components/career/UniverseLeague';
+import { FranchiseHistoryPage } from '../components/FranchiseHistoryPage';
 import { careerCacheOf } from '../profile/profile';
 import { DEFAULT_AWARD_SETTINGS } from '../simulation/awards';
 import { autoPlayFromDraft, autoPlayToDraft } from '../simulation/autoPlay';
+import { isOfficialLeague } from '../simulation/frontOffice';
 import { generateFullLeague } from '../simulation/leagueGenerator';
+import { deleteSave, getSave, listRestorePoints, updateSave } from '../storage/saves';
 import { loadHistoryForTests } from './helpers/nbaHistoryFixture';
 
 it('drafts, plays and reloads a Universe rookie season with its league and box scores intact', async () => {
@@ -46,7 +50,7 @@ it('drafts, plays and reloads a Universe rookie season with its league and box s
     const loaded = await readCareerSnapshot(id);
     expect(loaded?.world.lastUniverseSeason).toEqual(completed);
     expect(loaded?.world.league.franchiseHistory?.at(-1)?.season).toBe(completed?.season);
-    const html = renderToStaticMarkup(<UniverseLeague world={loaded!.world} playerId={meta.playerId} />);
+    const html = renderToStaticMarkup(<UniverseLeague league={loaded!.world.league} lastUniverseSeason={loaded!.world.lastUniverseSeason} playerId={meta.playerId} />);
     expect(html).toContain('Completed season standings');
     expect(html).toContain(meta.playerId);
     expect(loaded?.meta.pendingMoment).toBeDefined();
@@ -54,15 +58,39 @@ it('drafts, plays and reloads a Universe rookie season with its league and box s
     expect(await saveCareer(decision.meta, { ...world, league: decision.league, extras: decision.extras })).toBe(true);
     expect((await readCareerSnapshot(id))?.meta.pendingMoment).toBeUndefined();
 
+    await expect(continueUniverseAsGm(id, meta.draft!.teamId!)).rejects.toThrow(/retired Universe/);
     const retired = retire(decision.meta, history, next.league.season!, 20);
-    expect(await saveCareer(retired, { ...world, ...removeFromLeague(decision.league, decision.extras, meta.playerId) })).toBe(true);
+    const retiredWorld = recordUniverseRetirement({ ...world, league: decision.league, extras: decision.extras }, retired);
+    expect(await saveCareer(retired, retiredWorld)).toBe(true);
     const reopened = await readCareerSnapshot(id);
     expect(reopened?.meta.status).toBe('retired');
     expect(reopened?.world.lastUniverseSeason).toEqual(completed);
     expect(findPlayer(reopened!.world.league, reopened!.world.extras, meta.playerId)).toBeNull();
     expect(isUnrankedCareer(retired)).toBe(true);
     expect(careerCacheOf([retired]).retired).toBe(0);
+    expect(reopened?.world.league.retiredPlayers?.find(p => p.playerId === meta.playerId)?.finalSeasonData?.careerHistory).toBeDefined();
+    const offer = universeGmOffers(retired, retiredWorld.league)[0];
+    expect(offer.team.teamId).toBe(meta.draft?.teamId);
+    await expect(continueUniverseAsGm(id, 'not-a-team')).rejects.toThrow('available GM jobs');
+    const [first, retry] = await Promise.all([continueUniverseAsGm(id, offer.team.teamId), continueUniverseAsGm(id, offer.team.teamId)]);
+    expect(first).toBe(retry);
+    const franchise = (await getSave(first))!;
+    expect(franchise.controlledTeamId).toBe(offer.team.teamId);
+    expect(franchise.league.frontOffice?.status).toBe('employed');
+    expect(franchise.league.seasonPhase).toBe('draft');
+    expect(isOfficialLeague(franchise.league)).toBe(false);
+    expect(franchise.extras.draftClass).toEqual(retiredWorld.extras.draftClass);
+    expect(franchise.league.franchiseHistory).toEqual(retiredWorld.league.franchiseHistory);
+    expect(franchise.league.universe?.lastSeason).toEqual(completed);
+    expect(await listRestorePoints(first)).toHaveLength(1);
+    const franchiseHtml = renderToStaticMarkup(<FranchiseHistoryPage league={franchise.league} onSelectPlayer={() => {}} />);
+    expect(franchiseHtml).toContain('final playing season');
+    expect(franchiseHtml).toContain('Regular-season box scores');
+    await updateSave(first, { ...franchise.league, calendarDate: '2027-07-17' }, franchise.extras, franchise.controlledTeamId ?? null);
+    expect(await continueUniverseAsGm(id)).toBe(first);
+    expect((await getSave(first))?.league.calendarDate).toBe('2027-07-17');
   } finally {
     await deleteCareer(id);
+    await deleteSave(universeFranchiseId(id));
   }
 }, 120_000);

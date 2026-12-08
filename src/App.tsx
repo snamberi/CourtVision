@@ -749,6 +749,7 @@ function App() {
       const snap = await getSave(saveId);
       if (!snap) throw new Error('Missing saved league');
       enterApp(snap.league, snap.extras, snap.controlledTeamId ?? null, undefined, saveId);
+      if (snap.league.universe && snap.league.seasonPhase === 'draft') setTab('draft');
     } catch {
       pushToast('Could not open this league. Use Backups & recovery to restore an earlier point.', 'error');
     }
@@ -1767,7 +1768,7 @@ function App() {
     return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening Minigames…</main>}><Arcade tab={arcadeTab} onTab={setArcadeTab} onExit={() => { setMenuSection('minigames'); setScreen('menu'); }} /></Suspense></MenuScreen></>;
   }
   if (screen === 'career') {
-    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening Career Mode…</main>}><CareerMode onExit={() => setScreen('menu')} /></Suspense></>;
+    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening Career Mode…</main>}><CareerMode onExit={() => setScreen('menu')} onOpenUniverse={continueSavedUniverse} /></Suspense></>;
   }
   if (screen === 'survival') {
     return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening Survival…</main>}><Survival onExit={() => setScreen('menu')} /></Suspense></MenuScreen></>;

@@ -123,18 +123,28 @@ function makeId(): string {
   return `save_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
 }
 
-export async function createSave(name: string, league: League, extras: GMLeagueExtras, controlledTeamId: string | null): Promise<string> {
-  const id = makeId();
+export function createSave(name: string, league: League, extras: GMLeagueExtras, controlledTeamId: string | null): Promise<string> {
+  return openOrCreateSave(makeId(), name, league, extras, controlledTeamId);
+}
+
+export async function hasSave(id: string): Promise<boolean> {
+  return (await savesDb.saves.where('id').equals(id).primaryKeys()).length > 0;
+}
+
+/** Reuse an existing checkpoint when a career hands off to the same save again. */
+export async function openOrCreateSave(id: string, name: string, league: League, extras: GMLeagueExtras, controlledTeamId: string | null): Promise<string> {
   const now = Date.now();
-  const snapshot = { ...buildSnapshot(league, extras), controlledTeamId };
-  const row: SaveRow = { id, name: name.trim() || 'Untitled League', createdAt: now, updatedAt: now, snapshot };
-  await savesDb.transaction('rw', [savesDb.saves, savesDb.restorePoints, savesDb.saveMeta], async () => {
-    await savesDb.saves.put(row);
+  const created = await savesDb.transaction('rw', [savesDb.saves, savesDb.restorePoints, savesDb.saveMeta], async () => {
+    if (await hasSave(id)) return false;
+    const snapshot = { ...buildSnapshot(league, extras), controlledTeamId };
+    const row: SaveRow = { id, name: name.trim() || 'Untitled League', createdAt: now, updatedAt: now, snapshot };
+    await savesDb.saves.add(row);
     await savesDb.saveMeta.put(summarize(row));
     await addRestorePoint(id, snapshot, now, 'League created');
+    return true;
   });
   setLastActiveSaveId(id);
-  void packRestorePoints(id);
+  if (created) void packRestorePoints(id);
   return id;
 }
 
