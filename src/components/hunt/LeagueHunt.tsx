@@ -379,17 +379,17 @@ function HuntBase({ h, run, onRun, onPlay, onAbandon }: { h: NbaHistory; run: Hu
             return <button key={id} style={playerFinish(c.team)} className={`hunt-ware player-finish rarity-${c.rarity}`} disabled={sold || run.coins < price} onClick={() => onRun(buyCard(h, run, id))} title={`Replaces ${out.name} (${out.ovr})`}>
               <PlayerAvatar playerId={c.name} primaryColor={teamColors(c.team).primary} secondaryColor={teamColors(c.team).secondary} size={40} mode="portrait" />
               <span className="hunt-ware-name"><b>{c.name}</b><small>{c.ovr} OVR · {slotName(slot)} · for {out.name.split(' ').slice(-1)[0]} ({out.ovr})</small></span>
-              <span className="hunt-price">{sold ? 'SOLD' : price}</span></button>; })}</div>
+              <span className="hunt-price">{sold ? 'Sold' : run.coins < price ? `Need ${price - run.coins} coins` : price}</span></button>; })}</div>
           {shopCoach && <><h3 className="hunt-shop-shelf">Coach</h3>
             <button className="hunt-ware" disabled={shop.sold.includes(shopCoach.id) || run.coins < coachPrice(shopCoach)} onClick={() => onRun(buyCoach(run))}>
               <span className="hunt-ware-coach"><svg viewBox="-22 -50 44 54" aria-hidden="true"><CoachFigure look={coachLook(shopCoach.name, 60)} primary="#f47b20" secondary="#f4f0e6" /></svg></span>
               <span className="hunt-ware-name"><b>{shopCoach.name} ({shopCoach.bonus > 0 ? '+' : ''}{shopCoach.bonus})</b><small>{COACH_STYLE[shopCoach.style]}</small></span>
-              <span className="hunt-price">{shop.sold.includes(shopCoach.id) ? 'HIRED' : coachPrice(shopCoach)}</span></button></>}
+              <span className="hunt-price">{shop.sold.includes(shopCoach.id) ? 'Hired' : run.coins < coachPrice(shopCoach) ? `Need ${coachPrice(shopCoach) - run.coins} coins` : coachPrice(shopCoach)}</span></button></>}
           <h3 className="hunt-shop-shelf">Boosts <small>{shopItems(run).length}/{MAX_ITEMS}</small></h3>
           <div className="hunt-shop-items">{shop.items.map(i => { const it = ITEMS[i], sold = shop.sold.includes(i); return <button key={i} className="hunt-ware" disabled={sold || run.coins < it.price || shopItems(run).length >= MAX_ITEMS} onClick={() => onRun(buyItem(run, i))}>
-            <span className="hunt-ware-icon"><PixelIcon name="star" size={20} /></span><span className="hunt-ware-name"><b>{it.name}</b><small>{it.blurb}</small></span><span className="hunt-price">{sold ? 'SOLD' : it.price}</span></button>; })}
+            <span className="hunt-ware-icon"><PixelIcon name="star" size={20} /></span><span className="hunt-ware-name"><b>{it.name}</b><small>{it.blurb}</small></span><span className="hunt-price">{sold ? 'Sold' : shopItems(run).length >= MAX_ITEMS ? 'Inventory full' : run.coins < it.price ? `Need ${it.price - run.coins} coins` : it.price}</span></button>; })}
             {canBuyLife(run) && <button className="hunt-ware" disabled={!!shop.lifeBought || run.lives >= maxLives(run) || run.coins < LIFE_PRICE} onClick={() => onRun(buyLife(run))}>
-              <span className="hunt-ware-icon life"><PixelIcon name="heart" size={20} /></span><span className="hunt-ware-name"><b>A life</b><small>Get one lost life back.</small></span><span className="hunt-price">{shop.lifeBought ? 'SOLD' : LIFE_PRICE}</span></button>}</div>
+              <span className="hunt-ware-icon life"><PixelIcon name="heart" size={20} /></span><span className="hunt-ware-name"><b>A life</b><small>Get one lost life back.</small></span><span className="hunt-price">{shop.lifeBought ? 'One per shop' : run.lives >= maxLives(run) ? 'Lives full' : run.coins < LIFE_PRICE ? `Need ${LIFE_PRICE - run.coins} coins` : LIFE_PRICE}</span></button>}</div>
           <h3 className="hunt-shop-shelf">Training <small>+{TRAIN_STEP} each, up to +{MAX_TRAINING} · {TRAIN_PRICE} coins</small></h3>
           <div className="hunt-train">{run.squad.map((id, i) => { const c = pool.byId.get(id)!, t = run.training[id] ?? 0; return <button key={id} disabled={t >= MAX_TRAINING || run.coins < TRAIN_PRICE} onClick={() => onRun(train(h, run, id))}>
             <b>{slotName(i).toUpperCase()}</b><span>{c.name.split(' ').slice(-1)[0]}</span><small>{t ? `+${t}` : '+0'}</small></button>; })}</div>

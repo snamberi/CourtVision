@@ -4,15 +4,17 @@ import { TeamLink } from './TeamLink';
 import type { League } from '../simulation/league';
 import { formatSeasonYear } from '../simulation/calendar';
 import { GmCareerTable } from './FrontOfficePanels';
+import { FilmRoom } from './FilmRoom';
 import { UniverseLeague } from './career/UniverseLeague';
 
 interface Props {
   extras?: GMLeagueExtras; controlledTeamId?: string | null; onChange?: (l: League) => void;
   league: League;
+  onWatchFilm?: (gameId: string, possession: number) => void;
   onSelectPlayer: (playerId: string) => void;
 }
 
-export function FranchiseHistoryPage({ league, extras, controlledTeamId, onChange, onSelectPlayer }: Props) {
+export function FranchiseHistoryPage({ league, extras, controlledTeamId, onChange, onSelectPlayer, onWatchFilm }: Props) {
   const history = [...(league.franchiseHistory ?? [])].reverse();
   const gm = league.frontOffice?.reviews.length ? league.frontOffice.reviews : null;
 
@@ -21,7 +23,7 @@ export function FranchiseHistoryPage({ league, extras, controlledTeamId, onChang
       <h2>Franchise History</h2>
       {league.universe?.lastSeason && <details>
         <summary>{league.universe.playerId}’s final playing season</summary>
-        <UniverseLeague league={league} lastUniverseSeason={league.universe.lastSeason} playerId={league.universe.playerId} />
+        <UniverseLeague league={league} lastUniverseSeason={league.universe.lastSeason} earlierSeasons={league.universe.earlierSeasons} playerId={league.universe.playerId} />
       </details>}
       {extras && onChange && <LeagueStories50 league={league} extras={extras} controlledTeamId={controlledTeamId ?? null} onChange={onChange} onSelectPlayer={onSelectPlayer} />}
       <p className="hint-text">One entry is archived every time you advance past a season's playoffs into the draft.</p>
@@ -47,6 +49,8 @@ export function FranchiseHistoryPage({ league, extras, controlledTeamId, onChang
           </tbody>
         </table>
       )}
+      {onWatchFilm && onChange && <FilmRoom league={league} onWatch={onWatchFilm}
+        onRemove={id => onChange({ ...league, filmRoom: league.filmRoom?.filter(film => film.id !== id) })} />}
       {league.frontOffice && <section className="franchise-gm-career">
         <h3>Your GM career</h3>
         <GmCareerTable league={league} />

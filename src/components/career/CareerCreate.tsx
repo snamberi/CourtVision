@@ -20,6 +20,7 @@ import { PlayerAvatar } from '../PlayerAvatar';
 import { PixelIcon } from '../PixelIcon';
 import { PURE_SCORER_FROM } from '../../simulation/engine/superstar';
 import { RatingGroupsEditor, type RatingGroup } from '../RatingGroupsEditor';
+import { BuildLibrary } from './BuildLibrary';
 
 const SLICE = 132;
 /** Slices the strip travels before it stops, and slices kept after the stop (so the right side is never empty). */
@@ -278,6 +279,7 @@ export function SandboxBuilder({ draft, onDone, onBack }: {
             onClick={() => setB(current => ({ ...current, extendedRatings: true }))}>{overallBadge}</button>}
     </div>
     <p className="hint-text" aria-live="polite">Ratings {SANDBOX_MIN}–{cap}. Sandbox careers play for fun. Ranked play and rewards are disabled.</p>
+    <BuildLibrary build={b} locks={locked} onLoad={entry => { setB(entry.build); setLocked(new Set(entry.locks)); }} />
     {b.extendedRatings && <fieldset className="cv-god-mode">
       <label>
         <input type="checkbox" checked={godModeEnabled} aria-describedby="cv-god-mode-warning"
@@ -350,7 +352,7 @@ const LAST = ['Carter', 'Hayes', 'Brooks', 'Walker', 'Ellis', 'Grant', 'Mitchell
 
 export interface IdentityChoice { name: string; pos: Position; jersey: number; readiness: Readiness }
 
-export function IdentityView({ prime, seed, onDone, onBack, ready, pct, sandbox, h, locks }: { prime: Prime; seed: number; onDone: (c: IdentityChoice) => void; onBack: () => void; ready: boolean; pct: number | null; /** Create Anything: "Exactly as built" is offered (and picked). */ sandbox?: boolean; /** For his prototype (the real players he plays like). */ h?: NbaHistory; /** Create Anything's locked ratings. */ locks?: Record<string, number> }) {
+export function IdentityView({ prime, seed, onDone, onBack, ready, pct, rankedNotice, sandbox, h, locks }: { rankedNotice?: string; prime: Prime; seed: number; onDone: (c: IdentityChoice) => void; onBack: () => void; ready: boolean; pct: number | null; /** Create Anything: "Exactly as built" is offered (and picked). */ sandbox?: boolean; /** For his prototype (the real players he plays like). */ h?: NbaHistory; /** Create Anything's locked ratings. */ locks?: Record<string, number> }) {
   const [name, setName] = useState(() => `${FIRST[seed % FIRST.length]} ${LAST[Math.floor(seed / 7) % LAST.length]}`);
   const [pos, setPos] = useState<Position>(() => suggestPosition(prime));
   const [jersey, setJersey] = useState(() => (seed % 50) + 1);
@@ -374,6 +376,7 @@ export function IdentityView({ prime, seed, onDone, onBack, ready, pct, sandbox,
     <div className="hunt-choices">{(sandbox ? ['exact', ...NORMAL_READINESS] as Readiness[] : NORMAL_READINESS).map(r => <button key={r} className={`hunt-choice ${readiness === r ? 'on' : ''}`} aria-pressed={readiness === r} onClick={() => setReadiness(r)}><b>{READINESS[r].name}</b><span>{READINESS[r].blurb}</span></button>)}</div>
     <div className="hunt-versus"><div><small>ROOKIE</small><b className="hunt-rating">{rookie}</b></div><span>→</span><div><small>PRIME</small><b className="hunt-rating">{primeOvr}</b></div><span className="hint-text">{feetInches(height)} · {prime.body['physical.weightLbs']} lb · age {START_AGE}</span></div>
     {h && <PrototypeCard shape={shape} h={h} />}
+    {rankedNotice && <p className="hint-text">{rankedNotice}</p>}
     <div className="contest-actions">
       <button className="primary hunt-play" disabled={!name.trim()} onClick={() => onDone({ name: name.trim(), pos, jersey, readiness })}>{ready ? 'Enter the draft' : `Enter the draft (the season before is being played${pct != null ? `: ${pct}%` : ''})`}</button>
       <button className="link-button" onClick={onBack}>Back</button>

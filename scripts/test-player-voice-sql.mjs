@@ -77,6 +77,34 @@ try {
   await rows('update public.community_polls set closed_at=now() where id=$1', [id]);
   await assert.rejects(rows(vote, [id, 2]), { code: '42501' });
   console.log('Feedback privacy, owner allowlist, poll publishing, ballots, totals, and closing passed.');
+
+  await db.exec('reset role');
+  await db.exec(readFileSync(new URL('../supabase/migrations/20261208110000_support_replies_and_poll_deadlines.sql', import.meta.url), 'utf8'));
+  await as('authenticated', owner);
+  const [{ id: thread }] = await rows('select id from public.player_feedback');
+  await rows("update public.player_feedback set status = 'New' where id=$1", [thread]);
+  await rows("insert into public.player_feedback_replies(feedback_id,body) values ($1,'We found the issue.')", [thread]);
+  const [{ id: openPoll }] = await rows("insert into public.community_polls(question,options,scheduled_close_at,publish_results) values ('Which update?',array['One','Two'],now()+interval '1 hour',true) returning id");
+  await as('authenticated', player);
+  assert.deepEqual(await rows('select id from public.player_feedback'), [{ id: thread }]);
+  assert.deepEqual(await rows('select body,from_developer from public.player_feedback_replies'), [{ body: 'We found the issue.', from_developer: true }]);
+  await rows("insert into public.player_feedback_replies(feedback_id,body) values ($1,'Thank you')", [thread]);
+  await assert.rejects(rows("insert into public.player_feedback_replies(feedback_id,body,from_developer) values ($1,'Fake',true)", [thread]), { code: '42501' });
+  await rows(vote, [openPoll, 2]);
+  assert.deepEqual(await rows('select * from public.cv_community_poll_results(array[$1]::uuid[])', [openPoll]), []);
+  await as('authenticated', other);
+  assert.deepEqual(await rows('select * from public.player_feedback_replies'), []);
+  await assert.rejects(rows("insert into public.player_feedback_replies(feedback_id,body) values ($1,'Private thread')", [thread]), { code: '42501' });
+  await as('authenticated', owner);
+  await rows('update public.community_polls set closed_at=now() where id=$1', [openPoll]);
+  await as('authenticated', other);
+  assert.deepEqual(await rows('select option_number,vote_count::int from public.cv_community_poll_results(array[$1]::uuid[])', [openPoll]), [{ option_number: 2, vote_count: 1 }]);
+  assert.deepEqual(await rows('select * from public.cv_community_poll_results(array[$1]::uuid[])', [id]), []);
+  await db.exec('reset role');
+  const [{ id: expiredPoll }] = await rows("insert into public.community_polls(question,options,created_at,scheduled_close_at) values ('Time is up?',array['Yes','No'],now()-interval '2 hours',now()-interval '1 hour') returning id");
+  await as('authenticated', other);
+  await assert.rejects(rows(vote, [expiredPoll, 1]), { code: '42501' });
+  console.log('Support conversations, scheduled closes, and opt-in public totals passed.');
 } finally {
   await db.close();
 }

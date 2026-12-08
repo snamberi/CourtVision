@@ -5,6 +5,7 @@ import { capSpaceRemaining, hasRosterRoom, movePlayerToTeam, signFreeAgent, comp
 import type { CareerGodMode, PlayerSeason, SeasonStatTotals, SeasonMilestones } from '../simulation/types';
 import { calculateOverall } from '../simulation/engine/overall';
 import { RNG } from '../simulation/engine/rng';
+import { recordTrade50 } from '../simulation/leagueStories50';
 import { getPlayerAwardsHistory } from '../simulation/leagueAnalytics';
 import type { TrophyKey } from '../simulation/trophies';
 import { signingDecision } from '../simulation/freeAgentDecision';
@@ -14,7 +15,7 @@ import { buildPlayer, withLocks, tendenciesFor, valuesAt, primeOverall, MAX_PROG
 import { emptyResume, legacyScore, top100, top100Rank, type LegacyResume } from './legacy';
 import { seasonMoment, applyMomentChoice, storyLegacy, type BigMoment, type MomentPick } from './bigMoments';
 import type { NbaHistory } from '../history/nbaHistoryData';
-import { countsForCareerRewards, isSandboxCareer, type CareerMode } from './modes';
+import { careerRankReason, isSandboxCareer, type CareerMode } from './modes';
 
 /*
  * Career Mode: one player's whole career in a real league. The league plays every season with the main game's engine
@@ -27,7 +28,7 @@ export { isSandboxCareer, type CareerMode } from './modes';
 /** Your Player careers (your own player from the Closet, simmed): XP and rewards count, the leaderboards don't. */
 export const isYourPlayerCareer = (m: { mode?: string }) => m.mode === 'yourplayer';
 /** Careers that never go on a leaderboard. */
-export const isUnrankedCareer = (m: { mode?: string }) => !countsForCareerRewards(m) || isYourPlayerCareer(m);
+export const isUnrankedCareer = (m: { mode?: string; difficulty?: string }) => careerRankReason(m) !== null;
 export interface CareerAward { key: string; label: string }
 export interface CareerYear {
   season: string; age: number; teamId: string | null; teamName: string; overall: number;
@@ -54,6 +55,9 @@ export interface CareerMeta {
   /** Two categories the player works on this offseason. */
   training: CategoryId[];
   autopilot: boolean;
+  autopilotStop?: 'season' | 'free-agency' | 'trade' | 'points' | 'title';
+  autopilotSeason?: number;
+  autopilotPause?: string;
   /** Defaults to on for existing saves. Off lets Autopilot play past retirement age. */
   autoRetire?: boolean;
   /** Things that happened this offseason (signings, trades), shown with the next season. */
@@ -241,7 +245,7 @@ export function signOffer(league: League, extras: GMLeagueExtras, meta: Pick<Car
 
 export type TradeWish = 'contender' | 'role' | 'anywhere';
 /** He asks out: the chosen kind of team gets him for its player closest to his level. */
-export function requestTrade(league: League, extras: GMLeagueExtras, meta: Pick<CareerMeta, 'playerId' | 'seed' | 'years'>, wish: TradeWish): { league: League; extras: GMLeagueExtras; note: string } {
+export function requestTrade(league: League, extras: GMLeagueExtras, meta: Pick<CareerMeta, 'playerId' | 'seed' | 'years'> & { mode?: CareerMode }, wish: TradeWish): { league: League; extras: GMLeagueExtras; note: string } {
   const found = findPlayer(league, extras, meta.playerId);
   if (!found?.teamId) return { league, extras, note: 'He is a free agent: nothing to trade.' };
   const p = found.player, pos = primaryPosition(p), ovr = calculateOverall(p);
@@ -257,6 +261,11 @@ export function requestTrade(league: League, extras: GMLeagueExtras, meta: Pick<
   const fromTeam = league.teams.find(t => t.teamId === found.teamId)!;
   let r = movePlayerToTeam(league, extras, meta.playerId, target.teamId);
   if (back) r = movePlayerToTeam(r.league, r.extras, back.playerId, fromTeam.teamId);
+  if (meta.mode === 'universe') {
+    r = { ...r, league: recordTrade50(league, r.league, extras, {
+      teamAId: fromTeam.teamId, teamBId: target.teamId, playersFromA: [meta.playerId], playersFromB: back ? [back.playerId] : [],
+    }) };
+  }
   return { ...r, note: `Traded to ${target.name}${back ? ` for ${back.playerId}` : ''}.` };
 }
 
@@ -401,3 +410,14 @@ export function autopilotOffseason(meta: CareerMeta, league: League, extras: GML
 
 /** Every trophy of one career, for the pixel trophy shelf. */
 export const careerShelf = (m: CareerMeta): { key: string; season: string; who: string }[] => m.years.flatMap(y => y.awards.map(a => ({ key: a.key, season: y.season, who: m.playerId })));
+
+/** Check saved offseason state before Autopilot makes another decision. */
+export function careerStopReason(meta: CareerMeta, league: League, extras: GMLeagueExtras): string | undefined {
+  switch (meta.autopilotStop) {
+    case 'season': return meta.years.length >= (meta.autopilotSeason ?? 1) ? `Completed career season ${meta.autopilotSeason ?? 1}.` : undefined;
+    case 'free-agency': return freeAgentOffers(league, extras, meta).length ? 'Free agency is open for your player.' : undefined;
+    case 'trade': return findPlayer(league, extras, meta.playerId)?.teamId ? 'Your player can request an offseason trade.' : undefined;
+    case 'points': return careerResume(meta).pts >= 10_000 ? 'Your player reached 10,000 career points.' : undefined;
+    case 'title': return meta.years.some(year => year.awards.some(award => award.key === 'champion')) ? 'Your player won a championship.' : undefined;
+  }
+}

@@ -1,6 +1,6 @@
 import { savesDb, refreshSaveMeta, type SaveRow } from './saves';
 import { exportUniverse, importUniverse, type UniverseExport } from './db';
-import { dumpCareers, restoreCareers } from '../career/storage';
+import { dumpCareers, listCareers, restoreCareers } from '../career/storage';
 import type { CareerMeta } from '../career/career';
 import type { CareerWorld } from '../career/storage';
 import { dumpStoryWorlds, restoreStoryWorlds, type StoryWorld } from '../story/storyStorage';
@@ -66,14 +66,55 @@ export async function readBackup(file: Blob): Promise<Backup> {
   let data: Backup;
   try { data = JSON.parse(text) as Backup; } catch { throw new Error('That file is not a Court Vision backup.'); }
   if (data?.format !== BACKUP_FORMAT || data.version !== 1) throw new Error('That file is not a Court Vision backup (or it is from a newer version).');
+  if (!Array.isArray(data.saves) || !Array.isArray(data.careers?.metas) || !Array.isArray(data.careers?.worlds)) throw new Error('This backup is missing its save lists.');
   return data;
+}
+
+export async function previewBackup(b: Backup) {
+  const [saves, careers] = await Promise.all([savesDb.saves.toCollection().primaryKeys(), listCareers()]);
+  const saveIds = new Set(saves), careerIds = new Set(careers.map(career => career.id));
+  return {
+    leagues: b.saves.map(save => ({ id: save.id, name: save.name, conflict: saveIds.has(save.id) })),
+    careers: b.careers.metas.map(career => ({ id: career.id, name: career.identity.name, conflict: careerIds.has(career.id) })),
+  };
+}
+
+/** Keep the current slots and account-wide settings when recovering two versions of a league or career. */
+export async function restoreBackupCopies(b: Backup): Promise<void> {
+  const preview = await previewBackup(b);
+  const saveIds = new Map(preview.leagues.filter(row => row.conflict).map(row => [row.id, `save_recovered_${crypto.randomUUID()}`]));
+  const careerIds = new Map(preview.careers.filter(row => row.conflict).map(row => [row.id, `career_recovered_${crypto.randomUUID()}`]));
+  const saves = b.saves.map(save => {
+    const link = save.snapshot.league.universe;
+    const nextCareer = link ? careerIds.get(link.careerId) : undefined;
+    // Keep the deterministic Franchise link when its paired Career is restored as a second timeline.
+    const id = nextCareer && save.id === `save_gm_${link!.careerId}` ? `save_gm_${nextCareer}` : saveIds.get(save.id) ?? save.id;
+    return { ...save, id, name: id === save.id ? save.name : `${save.name} — recovered`, snapshot: {
+      ...save.snapshot, league: nextCareer ? { ...save.snapshot.league, universe: { ...link!, careerId: nextCareer } } : save.snapshot.league,
+    } };
+  });
+  const careers = {
+    metas: b.careers.metas.map(meta => ({ ...meta, id: careerIds.get(meta.id) ?? meta.id,
+      ...(careerIds.has(meta.id) ? { cloudOwner: undefined } : {}),
+      ...(meta.whatIf50 ? { whatIf50: { ...meta.whatIf50, parentId: careerIds.get(meta.whatIf50.parentId) ?? meta.whatIf50.parentId } } : {}) })),
+    worlds: b.careers.worlds.map(world => ({ ...world, id: careerIds.get(world.id) ?? world.id })),
+  };
+  const ids = saves.map(save => save.id);
+  await savesDb.transaction('rw', savesDb.saves, () => savesDb.saves.bulkAdd(saves));
+  try {
+    await restoreCareers(careers, true);
+  } catch (error) {
+    await savesDb.saves.bulkDelete(ids);
+    throw error;
+  }
+  await refreshSaveMeta(ids);
 }
 
 /** Puts a backup back: adds and replaces by id, keeps everything else. */
 export async function restoreBackup(b: Backup): Promise<void> {
-  try { for (const [k, v] of Object.entries(b.localStorage ?? {})) if (KEEP(k)) localStorage.setItem(k, v); } catch { /* storage blocked */ }
   if (b.saves?.length) { await savesDb.saves.bulkPut(b.saves); await refreshSaveMeta(b.saves.map(s => s.id)); }
   if (b.careers) await restoreCareers(b.careers);
   if (b.universe) await importUniverse(b.universe);
   if (b.story?.length) await restoreStoryWorlds(b.story);
+  try { for (const [k, v] of Object.entries(b.localStorage ?? {})) if (KEEP(k)) localStorage.setItem(k, v); } catch { /* storage blocked */ }
 }

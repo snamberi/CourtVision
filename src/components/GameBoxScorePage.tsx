@@ -9,10 +9,12 @@ import { formatPlayingTime } from '../simulation/boxscore';
 import { useMemo, useState } from 'react';
 import type { GameResult, PlayerStatLine, TeamBoxScore } from '../simulation/boxscore';
 
-import type { PlayerSeason } from '../simulation/types';
+import { TakeTheCourt } from './TakeTheCourt';
+import type { GameSettings, LeagueRulesSettings, PlayerSeason } from '../simulation/types';
 import { primaryPosition } from '../simulation/teamStatus';
 import { PossessionLogView } from './PossessionLogView';
 import type { CoachingProps } from './WatchPanels';
+import type { FilmMoment } from '../simulation/filmRoom';
 import { withGameLog } from '../simulation/logPacking';
 
 interface TeamMeta {
@@ -23,12 +25,16 @@ interface TeamMeta {
 
 interface Props {
   initialWatch?: boolean;
+  onBookmark?: (moment: FilmMoment) => void;
   /** Series reels (see WatchGame). */
   autoReel?: { maxPlays: number; label: string; onDone: () => void };
   /** Possession to start the replay at (news highlights). */
   watchStart?: number;
   coaching?: CoachingProps;
   game: GameResult;
+  settings?: GameSettings;
+  rules?: LeagueRulesSettings;
+  myTeamId?: string | null;
   home: TeamMeta;
   away: TeamMeta;
   homeRoster?: PlayerSeason[];
@@ -230,7 +236,7 @@ function teamLeaders(box: TeamBoxScore) {
 
 export function GameBoxScorePage({
   game: storedGame, home, away, homeRoster, awayRoster, onSelectPlayer, initialWatch = false, watchStart, coaching,
-  onPrev, onNext, canPrev, canNext, onSimNext, canSimNext, gamesLabel, rivalry, occasion, crowdFill, court, autoReel,
+  onPrev, onNext, canPrev, canNext, onSimNext, canSimNext, gamesLabel, rivalry, occasion, crowdFill, court, autoReel, myTeamId, onBookmark, settings, rules,
 }: Props) {
   // Older games keep their replay log compressed; expand it only when this game is opened.
   const game = useMemo(() => withGameLog(storedGame), [storedGame]);
@@ -246,11 +252,12 @@ export function GameBoxScorePage({
   const awayLeaders = teamLeaders(game.awayBox);
   const homeWon = game.homeScore > game.awayScore;
 
-  if (watching) return <WatchGame key={`${game.homeTeamId}-${game.awayTeamId}-${game.seed}`} game={game} home={home} away={away} homeRoster={homeRoster} awayRoster={awayRoster} onBoxScore={() => setWatching(false)} startAt={turnStart ?? watchStart} coaching={coaching} rivalry={rivalry} occasion={occasion} crowdFill={crowdFill} court={court} autoReel={autoReel} />;
+  if (watching) return <WatchGame key={`${game.homeTeamId}-${game.awayTeamId}-${game.seed}`} game={game} home={home} away={away} myTeamId={myTeamId} homeRoster={homeRoster} awayRoster={awayRoster} onBoxScore={() => setWatching(false)} startAt={turnStart ?? watchStart} coaching={coaching} rivalry={rivalry} occasion={occasion} crowdFill={crowdFill} court={court} autoReel={autoReel} onBookmark={onBookmark} />;
   return (
     <div className="game-box-score">
       {occasion && <OccasionBanner occasion={occasion} />}
-      <div className="gbs-watch-action"><button className="primary" onClick={() => setWatching(true)} disabled={!game.possessionLog.length}><PixelIcon name="play" /> Watch Game</button><span className="hint-text">Replay the action on the pixel court.</span></div>
+      <div className="gbs-watch-action"><button className="primary" onClick={() => setWatching(true)} disabled={!game.possessionLog.length}><PixelIcon name="play" /> Watch Game</button><span className="hint-text">{game.possessionLog.length ? 'Replay the action on the pixel court.' : 'This box score has no saved play-by-play to replay.'}</span></div>
+      {homeRoster && awayRoster && !!game.possessionLog.length && <TakeTheCourt game={game} home={home} away={away} homeRoster={homeRoster} awayRoster={awayRoster} settings={settings} rules={rules} />}
       {!!turns.length && <section><h3>Turning points</h3><div className="turning50">{turns.map(t => <button key={t.start} onClick={() => { setTurnStart(t.start); setWatching(true); }}><b>{t.teamId === home.teamId ? home.name : away.name}: {t.points}–{t.opponent} stretch</b><small>Q{t.quarter} · {Math.floor(t.clock / 60)}:{String(t.clock % 60).padStart(2, '0')} · {t.turnovers} opponent turnovers · {t.secondChances} second chances</small><small>Opening lineup: {t.lineup.join(', ')}</small><small>Watch this stretch →</small></button>)}</div></section>}
       <div className="gbs-scoreboard">
         <div className={`gbs-team ${homeWon ? 'winner' : ''}`}>

@@ -6,8 +6,8 @@ import { dailyDraft, runDraft, scoreDraft, readDailyDraft, saveDailyDraft, draft
 import '../../improvements.css';
 
 async function share(text: string) {
-  try { if (navigator.share) { await navigator.share({ text }); return; } } catch { /* cancelled: copy instead */ }
-  try { await navigator.clipboard.writeText(text); } catch { /* nothing to do */ }
+  try { if (navigator.share) { await navigator.share({ text }); return 'Shared'; } } catch { /* fall back to clipboard */ }
+  try { await navigator.clipboard.writeText(text); return 'Copied'; } catch { return 'Couldn’t copy'; }
 }
 
 /** Daily Draft: the same real draft class for everyone today, five picks, scored by real career Win Shares. */
@@ -20,7 +20,7 @@ export function DailyDraftGame({ h }: { h: NbaHistory }) {
   const state = useMemo(() => runDraft(d, mine), [d, mine]);
   const finished = mine.length >= d.slots.length;
   const result = finished ? scoreDraft(d, mine) : null;
-  const [shared, setShared] = useState(false);
+  const [shareStatus, setShareStatus] = useState('');
 
   const pick = (realPick: number) => {
     if (finished || done) return;
@@ -56,7 +56,7 @@ export function DailyDraftGame({ h }: { h: NbaHistory }) {
           <tfoot><tr><td /><td className="col-name"><b>Total</b></td><td className="num"><b>{result.score}</b></td><td className="col-name">Real GMs</td><td className="num">{result.realScore}</td></tr></tfoot>
         </table></div>
         <p className="hint-text">{result.score > result.realScore ? 'You out-drafted the real front offices.' : result.score === result.realScore ? 'Dead even with the real draft.' : 'The real GMs did better this time.'} The best possible five in this class: {result.best} Win Shares.</p>
-        <button onClick={() => { void share(shareText); setShared(true); }}>{shared ? 'Copied!' : 'Share result'}</button>
+        <button onClick={() => void share(shareText).then(setShareStatus)}>Share result</button>{shareStatus && <p role="status">{shareStatus}</p>}
       </section>}
 
       <div className="stat-table-scroll"><table className="db-table draft-board">

@@ -1,4 +1,5 @@
 import { midseasonCarousel } from './coachingCarousel';
+import { queuedDraftProspect } from './draftQueue';
 import { enforceSticky } from './sticky';
 import { applyHistoricalDeadline } from '../history/realRollover';
 import type { PlayerSeason } from './types';
@@ -515,7 +516,7 @@ function bestAvailableProspect(league: League, extras: GMLeagueExtras, team?: Le
 }
 
 /** Drafts the single best remaining prospect for whichever team is currently on the clock, regardless of who controls them. Used by "Sim One Pick" in the draft UI. Auto-finalizes the draft (undrafted prospects -> free agency) once every real pick has been made. */
-export function draftOnePick(league: League, extras: GMLeagueExtras): { league: League; extras: GMLeagueExtras; pick: DraftAIPick | null } {
+export function draftOnePick(league: League, extras: GMLeagueExtras, controlledTeamId: string | null = null): { league: League; extras: GMLeagueExtras; pick: DraftAIPick | null } {
   if (!extras.draftDayOpen) return { league, extras, pick: null };
   const order = currentDraftOrder(league, extras);
   if (extras.draftPickIndex >= order.length) {
@@ -524,7 +525,7 @@ export function draftOnePick(league: League, extras: GMLeagueExtras): { league: 
   }
   const onClock = teamOnTheClock(league, extras);
   const onClockTeam = onClock ? league.teams.find((t) => t.teamId === onClock) : null;
-  const prospect = bestAvailableProspect(league, extras, onClockTeam);
+  const prospect = queuedDraftProspect(league, extras, controlledTeamId, onClock) ?? bestAvailableProspect(league, extras, onClockTeam);
   if (!onClock || !prospect) return { league, extras, pick: null };
   const team = onClockTeam!;
   const { league: nextLeague, extras: nextExtras } = draftProspect(league, extras, prospect.playerId, onClock);
@@ -532,12 +533,12 @@ export function draftOnePick(league: League, extras: GMLeagueExtras): { league: 
 }
 
 /** Drafts every remaining pick in the class, best-available each time, regardless of who controls each team. Used by "To End of Draft". */
-export function simEntireDraft(league: League, extras: GMLeagueExtras): { league: League; extras: GMLeagueExtras; picks: DraftAIPick[] } {
+export function simEntireDraft(league: League, extras: GMLeagueExtras, controlledTeamId: string | null = null): { league: League; extras: GMLeagueExtras; picks: DraftAIPick[] } {
   let currentLeague = league;
   let currentExtras = extras;
   const picks: DraftAIPick[] = [];
   while (currentExtras.draftDayOpen && currentExtras.draftClass.length > 0) {
-    const step = draftOnePick(currentLeague, currentExtras);
+    const step = draftOnePick(currentLeague, currentExtras, controlledTeamId);
     currentLeague = step.league;
     currentExtras = step.extras;
     if (!step.pick) break; // either nothing to draft, or the draft just finalized (leftover class -> free agency)

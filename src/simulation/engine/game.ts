@@ -107,7 +107,7 @@ function buildOnCourtPlayer(season: PlayerSeason, fatigueMap: Record<PlayerId, F
   cache?.set(season.playerId, built);
   return { ...built, fatigue: fatigueMap[season.playerId] ?? freshFatigue() };
 }
-function buildStaticOnCourt(season: PlayerSeason, customBadges: Badge[], sandboxMode: boolean, chemistryModifier: number): StaticOnCourt {
+export function buildStaticOnCourt(season: PlayerSeason, customBadges: Badge[], sandboxMode: boolean, chemistryModifier: number): StaticOnCourt {
   const eff = resolveEffectivePlayer(season, customBadges, sandboxMode);
   const cap = sandboxMode ? Math.max(200, onCourtRatingCap(season)) : onCourtRatingCap(season);
   const clamp = (v: number) => Math.max(0, Math.min(cap, v));

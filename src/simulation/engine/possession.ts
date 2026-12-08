@@ -56,7 +56,7 @@ export interface PossessionInput {
 
 export type PlayKind = 'pnr' | 'iso' | 'post' | 'threes' | 'lastShot';
 export type LastShotType = 'three' | 'drive' | 'mid' | 'post';
-export interface PlayCall { kind: PlayKind; focusId?: PlayerId; shot?: LastShotType }
+export interface PlayCall { kind: PlayKind; focusId?: PlayerId; shot?: LastShotType; passToId?: PlayerId }
 
 /** Which shot types each call looks for, and how much harder. A last-shot call only allows its shot. */
 const CALL_SHOTS: Record<Exclude<PlayKind, 'lastShot'>, [ShotType[], number]> = {
@@ -216,7 +216,8 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
   passFrequency = Math.max(12, Math.min(90, passFrequency) - 51 * scoringPower(bh));
   // A called isolation, post-up or last shot stays with the man it was drawn up for (unless he's doubled).
   const keepIt = !!focus && focus === bh && !doubleTeamed && (call!.kind === 'iso' || call!.kind === 'post' || call!.kind === 'lastShot');
-  const willPass = !keepIt && rng.chance(passFrequency / 100) && offense.length > 1;
+  const calledReceiver = call?.passToId ? offense.find(p => p !== bh && p.playerId === call.passToId) : undefined;
+  const willPass = !!calledReceiver || (!keepIt && rng.chance(passFrequency / 100) && offense.length > 1);
 
   const turnoverCtx: TurnoverContext = {
     action: action === 'pnr' ? 'pnrHandle' : action === 'postUp' ? 'postUp' : action === 'catchAndShoot' ? 'catchAndShoot' : action === 'transition' ? 'transition' : willPass ? 'pass' : 'drive',
@@ -288,12 +289,12 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
       const weight = 1 + p.role.spotUpShooter * 0.35 + p.role.catchAndShoot * 0.35 + p.role.cutter * 0.15 + openness * 0.5 + Math.max(0, p.ballDominance - 50) * 0.7;
       return weight * (1 + 4 * scoringPower(p));
     });
-    shooter = teammates[rng.weightedPick(weights)];
+    shooter = calledReceiver ?? teammates[rng.weightedPick(weights)];
     assistCandidate = bh;
     // The ball swings before the shot: about a third of the time the last pass comes from a teammate, not the man who
     // brought it up, so assists spread around and the lead guard lands near the NBA's 10-12 a game rather than 15-20.
     const swingers = teammates.filter(p => p !== shooter);
-    if (swingers.length && rng.chance(ASSIST_SWING * (1 - passingPower(bh)))) assistCandidate = swingers[rng.weightedPick(swingers.map(p => 1 + p.attributes.offense.passingIQ / 20 + p.role.secondaryBallHandler / 40))];
+    if (!calledReceiver && swingers.length && rng.chance(ASSIST_SWING * (1 - passingPower(bh)))) assistCandidate = swingers[rng.weightedPick(swingers.map(p => 1 + p.attributes.offense.passingIQ / 20 + p.role.secondaryBallHandler / 40))];
     events.push(`Pass to ${shooter.playerId}`);
   }
   const shooterDefender = defense[input.matchups[offense.indexOf(shooter)]] ?? primaryDefender;

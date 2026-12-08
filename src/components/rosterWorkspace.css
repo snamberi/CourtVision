@@ -26,3 +26,11 @@
 .roster-workspace :is(.roster-page,.player-database){width:100%;max-width:none}
 .roster-workspace :is(.roster-heading,.draft-night-header,.scouting-head){justify-content:flex-start}
 .roster-workspace .scouting-head> :last-child:not(:nth-child(2)){margin-inline-start:auto}
+@media (max-width: 680px) {
+  .roster-table :is(th, td):first-child {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+    background: var(--cv-surface-raised, #192333);
+  }
+}

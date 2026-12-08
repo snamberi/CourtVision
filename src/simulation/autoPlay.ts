@@ -393,7 +393,7 @@ function seasonFromDraft(
   let currentExtras = extras;
 
   // 4. Draft - every team, including yours, drafts best-player-available.
-  const draftResult = simEntireDraft(currentLeague, currentExtras);
+  const draftResult = simEntireDraft(currentLeague, currentExtras, currentLeague.settings.coachOnly ? null : controlledTeamId);
   currentLeague = draftResult.league;
   currentExtras = draftResult.extras;
   const controlledTeamDraftPicks = controlledTeamId

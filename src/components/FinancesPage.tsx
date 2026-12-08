@@ -7,6 +7,7 @@ import { computeTeamFinances } from '../simulation/finances';
 import type { GMLeagueExtras } from '../simulation/gm';
 import { teamPayroll, capSpaceRemaining } from '../simulation/gm';
 import { ExpenseLevelsPanel } from './ExpenseLevelsPanel';
+import { CapPlanner } from './CapPlanner';
 import { BusinessPanel } from './BusinessPanel';
 import { gate } from '../simulation/business';
 import { hashRating } from './gmShared';
@@ -31,6 +32,7 @@ export function FinancesPage({ league, extras, controlledTeamId, onChange, sandb
         ['Cap space', capSpaceRemaining(extras.contracts, myTeam, extras.capSettings)],
       ]} />}
       {sandboxMode && <label>Manage finances for<select value={selectedTeamId} onChange={e => setSelectedTeamId(e.target.value)}>{league.teams.map(t => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}</select></label>}
+      {myTeam && <CapPlanner contracts={Object.values(extras.contracts).filter(deal => deal.teamId === myTeam.teamId)} cap={extras.capSettings} />}
       {myTeam && <BusinessPanel key={myTeam.teamId} league={league} team={myTeam} onChange={team => onChange({ ...league, teams: league.teams.map(t => t.teamId === team.teamId ? team : t) }, extras)} />}
       {myTeam && (
         <ExpenseLevelsPanel

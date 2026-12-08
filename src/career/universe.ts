@@ -4,6 +4,7 @@ import type { League } from '../simulation/league';
 export interface UniverseGame {
   id: string;
   round: number;
+  stage?: string;
   home: TeamBoxScore;
   away: TeamBoxScore;
 }
@@ -23,5 +24,20 @@ export function captureUniverseSeason(league: League, playerId: string): Univers
       games.push({ id: game.id, round: game.round, home, away });
     }
   }
-  return { season: league.season, games: games.sort((a, b) => a.round - b.round) };
+  games.sort((a, b) => a.round - b.round);
+  for (const series of league.playoffBracket?.rounds.flat() ?? []) {
+    series.games.forEach((result, index) => {
+      const { homeBox: home, awayBox: away } = result;
+      if ((home.players[playerId]?.minutes ?? 0) > 0 || (away.players[playerId]?.minutes ?? 0) > 0) {
+        games.push({ id: `${series.id}-${index}`, stage: `Playoffs · Round ${series.round + 1}`, round: index + 1, home, away });
+      }
+    });
+  }
+  return { season: league.season, games };
+}
+
+export function universeSeasonList(last: UniverseSeason | undefined, earlier?: UniverseSeason[]): UniverseSeason[] {
+  const bySeason = new Map((earlier ?? []).map(entry => [entry.season, entry]));
+  if (last) bySeason.set(last.season, last);
+  return [...bySeason.values()].reverse();
 }

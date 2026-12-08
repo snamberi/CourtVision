@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { closePoll, loadFeedback, loadPollResults, loadPolls, PAGE_SIZE, publishPoll, reviewFeedback, type Feedback, type FeedbackStatus, type Poll } from '../cloud/playerVoice';
+import { closePoll, FEEDBACK_CATEGORIES, loadFeedback, loadPollResults, loadPolls, PAGE_SIZE, pollClosed, publishPoll, reviewFeedback, type Feedback, type FeedbackCategory, type FeedbackStatus, type Poll } from '../cloud/playerVoice';
 import { useConfirmation } from './useConfirmation';
+import { FeedbackConversation } from './FeedbackConversation';
 
 function Pages({ page, count, busy, onPage }: { page: number; count: number; busy: boolean; onPage: (page: number) => void }) {
   return <div className="cvd-formrow">
@@ -16,20 +17,21 @@ export function DevFeedback({ refresh }: { refresh: number }) {
   const [result, setResult] = useState<{ rows: Feedback[]; count: number } | null>(null);
   const [page, setPage] = useState(0);
   const [unread, setUnread] = useState(false);
+  const [category, setCategory] = useState<FeedbackCategory | ''>('');
   const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
     let live = true;
-    void loadFeedback(page, unread).then(data => {
+    void loadFeedback(page, unread, { category: category || undefined }).then(data => {
       if (!live) return;
       setError('');
       setResult(data);
       if (!data.rows.length && page > 0) setPage(page - 1);
     }, () => { if (live) setError('Could not load player feedback. Check the database setup or refresh.'); });
     return () => { live = false; };
-  }, [page, unread, revision, refresh]);
+  }, [page, unread, revision, refresh, category]);
 
   async function mark(id: string, status: FeedbackStatus) {
     if (busy) return;
@@ -48,6 +50,9 @@ export function DevFeedback({ refresh }: { refresh: number }) {
   return <section className="cvd-panel">
     <h2>Player inbox</h2>
     <div className="cvd-formrow"><label><input type="checkbox" checked={unread} onChange={e => { setUnread(e.target.checked); setPage(0); setResult(null); }} /> New messages only</label>
+      <label>Category <select value={category} onChange={event => { setCategory(event.target.value as FeedbackCategory | ''); setPage(0); setResult(null); }}>
+        <option value="">All categories</option>{FEEDBACK_CATEGORIES.map(value => <option key={value}>{value}</option>)}
+      </select></label>
       {result && <span>{result.count} {result.count === 1 ? 'message' : 'messages'}</span>}</div>
     {error && <p role="alert">{error}</p>}
     {!result && !error && <p role="status">Loading messages…</p>}
@@ -56,6 +61,7 @@ export function DevFeedback({ refresh }: { refresh: number }) {
       <h3>{item.subject}</h3>
       <p>{item.category} · {item.status} · {item.player?.username ? `@${item.player.username}` : 'Former player'} · <time dateTime={item.created_at}>{date(item.created_at)}</time></p>
       <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{item.message}</p>
+      <FeedbackConversation item={item} />
       <button disabled={busy} onClick={() => void mark(item.id, item.status === 'New' ? 'Resolved' : 'New')}>{item.status === 'New' ? 'Mark resolved' : 'Reopen'}</button>
     </article>)}
     {result && <Pages page={page} count={result.count} busy={busy} onPage={next => { setResult(null); setPage(next); }} />}
@@ -67,6 +73,9 @@ export function DevPolls({ refresh }: { refresh: number }) {
   const [tallies, setTallies] = useState<Record<string, Record<number, number>>>({});
   const [question, setQuestion] = useState('');
   const [options, setOptions] = useState(['', '']);
+  const [closeAt, setCloseAt] = useState('');
+  const [showResults, setShowResults] = useState(false);
+  const [preview, setPreview] = useState(false);
   const [page, setPage] = useState(0);
   const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -89,16 +98,18 @@ export function DevPolls({ refresh }: { refresh: number }) {
   }, [page, refresh, revision]);
 
   const cleaned = options.map(option => option.trim());
-  const valid = question.trim().length >= 5 && cleaned.every(Boolean) && new Set(cleaned.map(option => option.toLowerCase())).size === cleaned.length;
+  const valid = question.trim().length >= 5 && cleaned.every(Boolean) && new Set(cleaned.map(option => option.toLowerCase())).size === cleaned.length
+    && (!closeAt || Date.parse(closeAt) > Date.now());
   async function publish() {
     if (busy || !valid) return;
     setBusy(true);
     setError('');
     setNotice('');
     try {
-      await publishPoll(question.trim(), cleaned);
+      await publishPoll(question.trim(), cleaned, closeAt ? new Date(closeAt).toISOString() : null, showResults);
       setQuestion('');
       setOptions(['', '']);
+      setCloseAt(''); setShowResults(false); setPreview(false);
       setPage(0);
       setRevision(value => value + 1);
       setNotice('Poll published to the main menu.');
@@ -117,13 +128,20 @@ export function DevPolls({ refresh }: { refresh: number }) {
           <label>Question<input required minLength={5} maxLength={160} value={question} onChange={e => setQuestion(e.target.value)} /></label>
           {options.map((option, index) => <label key={index}>Option {index + 1}<input required maxLength={60} value={option}
             onChange={e => setOptions(values => values.map((value, at) => at === index ? e.target.value : value))} /></label>)}
+          <label>Close voting at (local time)<input type="datetime-local" value={closeAt} onChange={event => setCloseAt(event.target.value)} /></label>
+          <label><input type="checkbox" checked={showResults} onChange={event => setShowResults(event.target.checked)} /> Publish totals when voting closes</label>
           <div className="cvd-formrow">
             <button type="button" disabled={options.length >= 6} onClick={() => setOptions(values => [...values, ''])}>Add option</button>
             {options.length > 2 && <button type="button" onClick={() => setOptions(values => values.slice(0, -1))}>Remove last option</button>}
             <button className="cvd-primary" disabled={!valid}>Publish poll</button>
+            <button type="button" disabled={!valid} onClick={() => setPreview(open => !open)}>{preview ? 'Hide preview' : 'Preview ballot'}</button>
           </div>
         </fieldset>
       </form>
+      {preview && valid && <fieldset className="player-voice-poll"><legend>{question}</legend>{cleaned.map(option =>
+        <label key={option}><input type="radio" name="ballot-preview" disabled /> {option}</label>)}
+        {closeAt && <p>Closes {new Date(closeAt).toLocaleString()}</p>}
+      </fieldset>}
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
     </section>
@@ -136,9 +154,10 @@ export function DevPolls({ refresh }: { refresh: number }) {
         const total = counts.reduce((sum, count) => sum + count, 0);
         return <article className="cvd-panel" key={poll.id}>
           <h3>{poll.question}</h3>
-          <p>{total} {total === 1 ? 'vote' : 'votes'} · {poll.closed_at ? `Closed ${date(poll.closed_at)}` : 'Open'} · Published {date(poll.created_at)}</p>
-          <ul>{poll.options.map((option, index) => <li key={index}>{option} · <strong>{counts[index]}</strong> ({total ? Math.round(counts[index] / total * 100) : 0}%)</li>)}</ul>
-          {!poll.closed_at && <button type="button" onClick={() => ask({
+          <p>{total ? `${total} ${total === 1 ? 'vote' : 'votes'}` : 'No votes yet'} · {pollClosed(poll) ? 'Closed' : 'Open'} · Published {date(poll.created_at)}</p>
+          {poll.scheduled_close_at && <p>Scheduled close {new Date(poll.scheduled_close_at).toLocaleString()}</p>}
+          {total > 0 && <ul>{poll.options.map((option, index) => <li key={index}>{option} · <strong>{counts[index]}</strong> ({Math.round(counts[index] / total * 100)}%)</li>)}</ul>}
+          {!pollClosed(poll) && <button type="button" onClick={() => ask({
             title: 'Close this poll?', description: 'Players will stop seeing this poll on the main menu. The results stay here.',
             confirmLabel: 'Close poll', onConfirm: async () => { await closePoll(poll.id); setRevision(value => value + 1); },
           })}>Close poll</button>}

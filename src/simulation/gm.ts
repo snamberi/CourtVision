@@ -129,6 +129,8 @@ export interface GMLeagueExtras {
   lottery?: import('./draftNight').LotteryResult;
   /** The consensus big board at the start of the draft: prospect id -> rank (0 = best). */
   draftBoard?: Record<string, number>;
+  draftQueue?: Record<TeamId, { season: string; ids: PlayerId[]; useOnSim: boolean }>;
+  draftScoutNeeds?: Record<TeamId, { need: 'rim' | 'shooting' | 'passing' | 'rebounding'; fromPick: number }>;
   watchList?: PlayerId[]; // players the user is tracking (trade targets, prospects, rivals), independent of roster
   futurePicks?: FutureDraftPick[]; // tradeable draft-pick futures ledger (this year + several years out), see below
   picksOnBlock?: string[]; // FutureDraftPick ids any team has marked as available for trade discussion

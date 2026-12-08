@@ -1,6 +1,6 @@
 import { TeamText } from './TeamLink';
 import { shortMoney } from '../lib/humanize';
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useLayoutEffect, useMemo, useState } from 'react';
 import type { PlayerSeason } from '../simulation/types';
 import type { LeagueTeam } from '../simulation/league';
 import type { Contract, SalaryCapSettings } from '../simulation/gm';
@@ -16,9 +16,11 @@ import { NegotiationPanel } from './NegotiationPanel';
 import { openNegotiation, retryNegotiation } from '../simulation/agents';
 import { stat1 } from './statFormat';
 import { supermaxSalary } from '../simulation/maxContracts';
+import { CapPlanner } from './CapPlanner';
 
 interface Props {
   title: string;
+  viewKey?: string;
   players: PlayerSeason[];
   team: LeagueTeam | null;
   contracts: Record<string, Contract>;
@@ -42,11 +44,17 @@ function moodFor(playerId: string): string {
 }
 
 const fmtMoney = shortMoney;
+const agentViews = new Map<string, { query: string; affordableOnly: boolean; perPage: number; scroll: number }>();
 
-export function FreeAgentTable({ title, players, team, contracts, capSettings, canSign, disabledReason, onSign, onSelectPlayer, quote, talks }: Props) {
-  const [query, setQuery] = useState('');
-  const [affordableOnly, setAffordableOnly] = useState(false);
-  const [perPage, setPerPage] = useState(50);
+export function FreeAgentTable({ title, viewKey, players, team, contracts, capSettings, canSign, disabledReason, onSign, onSelectPlayer, quote, talks }: Props) {
+  const previous = viewKey ? agentViews.get(viewKey) : undefined;
+  const [query, setQuery] = useState(previous?.query ?? '');
+  const [affordableOnly, setAffordableOnly] = useState(previous?.affordableOnly ?? false);
+  const [perPage, setPerPage] = useState(previous?.perPage ?? 50);
+  useLayoutEffect(() => {
+    const scroll = viewKey ? agentViews.get(viewKey)?.scroll : undefined;
+    if (scroll !== undefined && scroll > 0) window.scrollTo(0, scroll);
+  }, [viewKey]);
   const [negotiatingId, setNegotiatingId] = useState<string | null>(null);
   const [offerSalary, setOfferSalary] = useState(capSettings.minSalary);
   const [offerYears, setOfferYears] = useState(1);
@@ -55,6 +63,7 @@ export function FreeAgentTable({ title, players, team, contracts, capSettings, c
   const capSpace = capSettings.salaryCap - payroll;
   const openRosterSpots = team ? Math.max(0, capSettings.maxRosterSize - team.seasons.length) : 0;
   const maxSalary = capSettings.salaryCap * capSettings.maxSalaryPctOfCap;
+  const teamContracts = Object.values(contracts).filter(contract => contract.teamId === team?.teamId);
 
   const rows = useMemo(() => {
     const asks = new Map<string, { salary: number; years: number; playerOption: boolean } | null>();
@@ -106,6 +115,8 @@ export function FreeAgentTable({ title, players, team, contracts, capSettings, c
 
   return (
     <div className="free-agent-page">
+      {team && <CapPlanner contracts={teamContracts} cap={capSettings} proposed={negotiatingId && !talks
+        ? [...teamContracts, { annualSalary: offerSalary, yearsRemaining: offerYears, playerOption: false, teamOption: false }] : undefined} />}
       <div className="fa-header">
         <h4><TeamText text={title} /></h4>
         {team && (
@@ -145,8 +156,11 @@ export function FreeAgentTable({ title, players, team, contracts, capSettings, c
             {rows.map((r) => (
               <Fragment key={r.season.playerId}>
                 <tr>
-                  <td className="col-name" onClick={() => onSelectPlayer(r.season.playerId)} style={{ cursor: 'pointer' }}>
-                    <PlayerNameTag season={r.season} playerId={r.season.playerId} teamId={r.season.teamId} jerseyNumber={r.season.jerseyNumber} size={24} />
+                  <td className="col-name"><button className="prospect-name" type="button" onClick={() => {
+                    if (viewKey) agentViews.set(viewKey, { query, affordableOnly, perPage, scroll: window.scrollY });
+                    onSelectPlayer(r.season.playerId);
+                  }}>
+                    <PlayerNameTag season={r.season} playerId={r.season.playerId} teamId={r.season.teamId} jerseyNumber={r.season.jerseyNumber} size={24} /></button>
                   </td>
                   <td>{primaryPosition(r.season)}</td>
                   <td>{r.season.age}</td>
@@ -158,7 +172,7 @@ export function FreeAgentTable({ title, players, team, contracts, capSettings, c
                   <td>{stat1(r.avg.apg)}</td>
                   <td>{stat1(r.avg.efficiency)}</td>
                   <td className={r.verdict?.refuses ? 'fa-refuses' : ''} title={r.verdict?.reason}>{r.mood}</td>
-                  <td title={r.ask ? `${r.ask.years} years${r.ask.playerOption ? ', player option' : ''}` : undefined}>{fmtMoney(r.asking)}{r.ask && <small className="fa-ask-years"> · {r.ask.years}y{r.ask.playerOption ? ' PO' : ''}</small>}</td>
+                  <td><details><summary>{fmtMoney(r.asking)}</summary><small>{r.ask?.years ?? 2} years · {r.ask?.playerOption ? 'Player option' : 'No option'}</small></details></td>
                   <td>{Math.max(0, r.season.age - 19)}</td>
                   <td className="fa-actions">
                     {talks && r.verdict?.refuses && retryNegotiation(talks.league, talks.extras, r.season, talks.teamId) && <button disabled={!canSign} onClick={() => { const next = retryNegotiation(talks.league, talks.extras, r.season, talks.teamId); if (next) { talks.onUpdate(next); setNegotiatingId(r.season.playerId); } }}>Loyalty Pays · retry</button>}

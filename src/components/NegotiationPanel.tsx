@@ -6,6 +6,7 @@ import { retryNegotiation, AGENTS, STYLE_BLURB, makeOffer, openNegotiation, stor
 import { signingDecision } from '../simulation/freeAgentDecision';
 import { personalityOf } from '../simulation/personality';
 import { maxFor } from '../simulation/maxContracts';
+import { CapPlanner } from './CapPlanner';
 import { priorTeamId } from '../simulation/gm';
 
 interface Props {
@@ -34,6 +35,11 @@ export function NegotiationPanel({ league, extras, player, teamId, onUpdate, onA
   // His own team can go to the supermax for a franchise player (maxContracts.ts).
   const max = maxFor(player, league.teams.find(t => t.teamId === teamId), priorTeamId(player) === teamId, extras.capSettings);
   const open = talks.status === 'open';
+  const commitments = Object.values(extras.contracts).filter(contract => contract.teamId === teamId);
+  const afterOffer = [
+    ...commitments.filter(contract => contract.playerId !== player.playerId),
+    { annualSalary: salary, yearsRemaining: years, playerOption: option, teamOption: false },
+  ];
 
   const submit = () => {
     const required = signingDecision(league, extras, player, teamId).required;
@@ -70,6 +76,7 @@ export function NegotiationPanel({ league, extras, player, teamId, onUpdate, onA
         <small>{open ? `${talks.patience} round${talks.patience === 1 ? '' : 's'} left` : talks.status === 'agreed' ? 'Deal done' : 'Walked away'}</small>
       </div>
     </div>
+    {open && <CapPlanner contracts={commitments} cap={extras.capSettings} proposed={afterOffer} />}
     <ol className="negotiation-log">
       {talks.log.map((line, i) => <li key={i} className={`from-${line.from}`}><span>{line.from === 'agent' ? agent.name.split(' ')[0] : 'You'}</span>{line.text}</li>)}
     </ol>

@@ -13,6 +13,7 @@ import { FreeAgentTable } from './FreeAgentTable';
 import { WaivePanel } from './WaivePanel';
 
 interface Props {
+  saveId?: string | null;
   sandboxMode?: boolean;
   league: League;
   extras: GMLeagueExtras;
@@ -21,7 +22,7 @@ interface Props {
   onSelectPlayer: (id: string) => void;
 }
 
-export function FreeAgencyPage({ league, extras, controlledTeamId, onChange, onSelectPlayer, sandboxMode = false }: Props) {
+export function FreeAgencyPage({ league, extras, controlledTeamId, onChange, onSelectPlayer, sandboxMode = false, saveId }: Props) {
   const [selectedTeamId, setSignTeamId] = useState(controlledTeamId ?? league.teams[0]?.teamId ?? '');
   const signTeamId = sandboxMode ? selectedTeamId : controlledTeamId ?? ''; 
   const [aiMessage, setAiMessage] = useState<string | null>(null);
@@ -116,6 +117,7 @@ export function FreeAgencyPage({ league, extras, controlledTeamId, onChange, onS
         <p className="empty-state">No free agents currently available.</p>
       ) : (
         <FreeAgentTable
+          viewKey={saveId ? `${saveId}:${signTeamId}` : undefined}
           title="Free Agents"
           players={extras.freeAgents}
           team={signTeam ?? null}

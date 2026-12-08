@@ -1,9 +1,17 @@
 import { daysLeft, type HolidayId } from '../../retention/holiday';
 import { HolidayScene, holidayColors, useHolidaySchedule } from './HolidayScene';
+import { upcomingEvents } from '../../qol/calendar';
 
 export function HolidayMenu({ onOpen }: { onOpen: (id: HolidayId) => void }) {
   const { events, now } = useHolidaySchedule();
-  if (!events.length) return null;
+  if (!events.length) {
+    const next = upcomingEvents(now)[0];
+    return next ? <section className="holiday-menu" aria-label="Upcoming event">
+      <button type="button" className="arena-row" onClick={() => onOpen(next.holiday.id)}>
+        <span className="arena-row-copy"><strong>Next event · {next.holiday.name}</strong><small>{next.start.toLocaleString()}</small></span>
+      </button>
+    </section> : null;
+  }
 
   return <section className="holiday-menu" aria-label="Live events">
     {events.map(run => {

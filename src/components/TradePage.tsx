@@ -14,6 +14,7 @@ import { tradeVerdict, TradePlayerCompareTable, ImprovementMeter } from './gmSha
 import { PlayerNameTag } from './PlayerAvatar';
 import { TradeScale } from './trade/TradeScale';
 import { counterOffer, aiAccepts, recordTalkRound, talksClosed, talkState, PATIENCE, type Counter } from '../simulation/tradeTalks';
+import { CapPlanner } from './CapPlanner';
 import { rivalOf, rivalRefuses } from '../simulation/gmRivals';
 
 interface Props {
@@ -45,6 +46,8 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
   const [picksFromB, setPicksFromB] = useState<string[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [counter, setCounter] = useState<Counter | null>(null);
+  const [review, setReview] = useState(false);
+  const [suggestion, setSuggestion] = useState<{ forPackage: string; label: string; reasons: string[] } | null>(null);
 
   const teamA = league.teams.find((t) => t.teamId === teamAId)!;
   const teamB = league.teams.find((t) => t.teamId === teamBId)!;
@@ -79,6 +82,41 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
   // When the other side is an AI-controlled team, the rejection reads as their front office's response
   // rather than a generic validation error — same underlying reasons (see validateTrade), different voice.
   const respondingTeam = controlledTeamId && teamAId === controlledTeamId ? teamB : controlledTeamId && teamBId === controlledTeamId ? teamA : null;
+  const packageDraft = { teamAId, teamBId, playersFromA: fromA, playersFromB: fromB, picksFromA, picksFromB };
+  const friendTrade = !!(respondingTeam && league.online?.humans.includes(respondingTeam.teamId));
+  const packageReview = review ? (friendTrade ? validateTradeAssets : validateTrade)(league, extras, packageDraft) : null;
+  const reasons = packageReview?.reasons ?? [];
+  const reasonGroup = (reason: string) => /salary|hard cap|cap space/i.test(reason) ? 'Salary matching'
+    : /lose too much value|refus|veto/i.test(reason) ? 'Willingness to deal'
+    : /pick|owns|asset|include something/i.test(reason) ? 'Players and draft picks' : 'League rules';
+  const packageKey = JSON.stringify(packageDraft);
+  const fix = suggestion?.forPackage === packageKey ? suggestion : null;
+
+  const suggestChange = () => {
+    const candidates = [];
+    for (const [team, playerField, pickField, legalPicks] of [
+      [teamA, 'playersFromA', 'picksFromA', teamAPicks], [teamB, 'playersFromB', 'picksFromB', teamBPicks],
+    ] as const) {
+      for (const player of team.seasons) {
+        const ids = packageDraft[playerField], included = ids.includes(player.playerId);
+        candidates.push({ label: `${team.name}: ${included ? 'remove' : 'add'} ${player.playerId}`,
+          proposal: { ...packageDraft, [playerField]: included ? ids.filter(id => id !== player.playerId) : [...ids, player.playerId] } });
+      }
+      for (const pick of legalPicks) {
+        const ids = packageDraft[pickField], included = ids.includes(pick.id);
+        candidates.push({ label: `${team.name}: ${included ? 'remove' : 'add'} ${pickLabel(pick)}`,
+          proposal: { ...packageDraft, [pickField]: included ? ids.filter(id => id !== pick.id) : [...ids, pick.id] } });
+      }
+    }
+    let best: typeof suggestion = null;
+    for (const candidate of candidates) {
+      const result = (friendTrade ? validateTradeAssets : validateTrade)(league, extras, candidate.proposal);
+      if (result.reasons.length >= (best?.reasons.length ?? reasons.length)) continue;
+      best = { forPackage: packageKey, label: candidate.label, reasons: result.reasons };
+      if (result.valid) break;
+    }
+    setSuggestion(best ?? { forPackage: packageKey, label: 'A single player or pick change did not resolve any of these objections.', reasons });
+  };
 
   const propose = () => {
     if (!canManageA) { setMessage('You can only propose trades involving your own team.'); return; }
@@ -236,12 +274,21 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
       </div>
 
       <div className="trade-comparison improvement-meters">
+        <p>{teamA.name} roster {teamA.seasons.length} → {projectedRoster(teamA, fromA, incomingForA).seasons.length}</p>
+        <p>{teamB.name} roster {teamB.seasons.length} → {projectedRoster(teamB, fromB, incomingForB).seasons.length}</p>
         <ImprovementMeter label={`${teamA.name} avg overall`} before={avgBeforeA} after={avgAfterA} />
         <ImprovementMeter label={`${teamB.name} avg overall`} before={avgBeforeB} after={avgAfterB} />
       </div>
+      {[{ team: teamA, outgoing: fromA, incoming: fromB }, { team: teamB, outgoing: fromB, incoming: fromA }].map(({ team, outgoing, incoming }) => {
+        const current = Object.values(extras.contracts).filter(contract => contract.teamId === team.teamId);
+        const next = [...current.filter(contract => !outgoing.includes(contract.playerId)), ...incoming.flatMap(id => extras.contracts[id] ? [extras.contracts[id]] : [])];
+        return <section key={team.teamId}><h4>{team.name}</h4><CapPlanner contracts={current} proposed={next} cap={extras.capSettings} /></section>;
+      })}
       </details>
 
       <div className="trade-actions">
+        <button type="button" disabled={!fromA.length && !fromB.length && !picksFromA.length && !picksFromB.length} onClick={() => { resetSelection(); setCounter(null); setMessage(''); }}>Clear package</button>
+        <button type="button" aria-expanded={review} onClick={() => setReview(open => !open)}>Check trade</button>
         <button
           className="primary"
           disabled={tradingBlocked || (fromA.length === 0 && fromB.length === 0 && picksFromA.length === 0 && picksFromB.length === 0)}
@@ -258,6 +305,17 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
           Force Through (Sandbox)
         </button>}
       </div>
+      {packageReview && <section className="trade-counter" aria-label="Trade checks">
+        <p>{packageReview.valid ? friendTrade ? 'The package passes the asset checks. The other GM still has to accept it.' : 'This package passes the current trade checks.' : 'This package has issues to resolve.'}</p>
+        {reasons.length > 0 && <ul>{reasons.map(reason => <li key={reason}><b>{reasonGroup(reason)}</b> · {reason}</li>)}</ul>}
+        {!!reasons.some(reason => reasonGroup(reason) === 'Salary matching') && <p>Try sending out more salary from the team taking on money, or remove an incoming contract. Resolve any separate value or pick objections too.</p>}
+        {!packageReview.valid && !tradingBlocked && <button type="button" onClick={suggestChange}>Check one change</button>}
+        {fix && <div role="status"><strong>{fix.label}</strong>
+          {fix.reasons.length ? <ul>{fix.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul> : <p>This version passes the same trade checks.</p>}
+        </div>}
+        <p>Roster counts · {teamA.name} {teamA.seasons.length} → {teamA.seasons.length - fromA.length + fromB.length} · {teamB.name} {teamB.seasons.length} → {teamB.seasons.length - fromB.length + fromA.length}.</p>
+        <p className="hint-text">League roster range {extras.capSettings.minRosterSize}–{extras.capSettings.maxRosterSize}. Coaches adjust rosters after trades.</p>
+      </section>}
       {message && <p className="hint-text"><TeamText text={message} /></p>}
       {counter && respondingTeam && <div className="trade-counter" role="group" aria-label="Counter-offer">
         <span className="pixel-eyebrow">COUNTER-OFFER · {(extras.teamPersonalities?.[respondingTeam.teamId] ?? 'balanced').toUpperCase()} FRONT OFFICE</span>

@@ -18,7 +18,7 @@ import { SYNC_KEYS, type ProgressBlob, type CodeResult } from '../src/cloud/merg
 import { seasonOf, dailyLegendPoints, weeklyRebuildPoints, weeklyCareerPoints, dailyGoalPoints, tierFor } from '../src/cloud/ranked';
 import type { CareerMeta } from '../src/career/career';
 import { careerResume } from '../src/career/career';
-import { countsForCareerRewards } from '../src/career/modes';
+import { careerRankReason, countsForCareerRewards } from '../src/career/modes';
 import { loadMyRatings } from '../src/profile/myRatings';
 import { AVATAR_CATEGORIES, DEFAULT_AVATAR, cleanAvatar, type AvatarLook } from '../src/profile/avatar';
 import { avatarFrameDef } from '../src/profile/avatarFrames';
@@ -87,7 +87,7 @@ export function derive(blob: ProgressBlob, now = new Date()): Derived {
     if (!countsForCareerRewards(m)) continue;
     // Rookie careers (the easy setting) and Your Player careers (your own player, simmed) count for your XP but stay
     // off the Legacy board.
-    if (m.difficulty === 'rookie' || m.mode === 'yourplayer') { counted.push(m); continue; }
+    if (careerRankReason(m)) { counted.push(m); continue; }
     const res = careerResume(m), legacy = Math.round(r.legacy), g = Math.max(1, res.games);
     if (res.titles > m.years.length || res.mvp > m.years.length || res.games > 30 * 110) continue;
     const hall = ['yes', 'first-ballot'].includes(r.hallOfFame) ? r.hallOfFame : 'no';

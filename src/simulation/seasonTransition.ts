@@ -455,6 +455,7 @@ export function beginNewSeasonRoster(
     draftClass,
     draftWorkouts: keepWorkouts ? extras.draftWorkouts ?? {} : {},
     draftOrder,
+    draftQueue: keepWorkouts && extras.draftQueue ? Object.fromEntries(Object.entries(extras.draftQueue).map(([team, queue]) => [team, { ...queue, season: newSeason }])) : undefined,
     draftAssetIds: Object.fromEntries(standingsDraftOrder.map((originalTeam, slot) => [slot, `${draftYear}-R${slot < teams.length ? 1 : 2}-${originalTeam}`])),
     futurePicks,
     draftDayOpen: true,

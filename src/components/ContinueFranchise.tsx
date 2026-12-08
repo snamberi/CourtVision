@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { SaveSummary } from '../storage/saves';
 import { formatSeasonYear } from '../simulation/calendar';
+import { ScenarioCodeImport } from './ScenarioChallenge';
 import { PixelIcon } from './PixelIcon';
 import { menuArt } from '../menu/art';
 import { readMenuDesign } from '../menu/design';
@@ -13,10 +14,12 @@ interface Props {
   onRenameSave: (id: string, name: string) => void | Promise<void>;
   onBack: () => void;
   onCreate: () => void;
+  onOpenScenario?: (code: string) => void | Promise<void>;
 }
 
-export function ContinueFranchise({ saves, onContinue, onDeleteSave, onRenameSave, onBack, onCreate }: Props) {
+export function ContinueFranchise({ saves, onContinue, onDeleteSave, onRenameSave, onBack, onCreate, onOpenScenario }: Props) {
   const [search, setSearch] = useState('');
+  const [sort, setSort] = useState('last');
   const [renaming, setRenaming] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -25,7 +28,12 @@ export function ContinueFranchise({ saves, onContinue, onDeleteSave, onRenameSav
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [bulk, setBulk] = useState<'selected' | 'all' | null>(null);
-  const sorted = [...saves].sort((a, b) => b.updatedAt - a.updatedAt);
+  const lastPlayed = saves.reduce<SaveSummary | undefined>((last, save) => !last || save.updatedAt > last.updatedAt ? save : last, undefined)?.id;
+  const sorted = [...saves].sort((a, b) => {
+    if (sort === 'name') return a.name.localeCompare(b.name) || b.updatedAt - a.updatedAt;
+    if (sort === 'season') return (b.season ?? '').localeCompare(a.season ?? '', undefined, { numeric: true }) || b.updatedAt - a.updatedAt;
+    return b.updatedAt - a.updatedAt;
+  });
   const visible = sorted.filter(s => `${s.name} ${s.controlledTeamName ?? ''}`.toLowerCase().includes(search.trim().toLowerCase()));
   const act = async (id: string, action: () => void | Promise<void>) => {
     if (pending) return;
@@ -40,7 +48,10 @@ export function ContinueFranchise({ saves, onContinue, onDeleteSave, onRenameSav
   const bulkIds = bulk === 'all' ? saves.map(s => s.id) : [...picked];
   return <main className="continue-franchise create-page franchise-desk" data-environment="franchise">
     <header className="create-top"><button className="hunt-exit" onClick={onBack}><PixelIcon name="exit" size={16} /> Main Menu</button><h1>Saved leagues</h1>{saves.length > 0 && <button onClick={onCreate}>New franchise</button>}</header>
-    {saves.length > 0 && <div className="continue-heading"><label className="continue-search">Find a league<input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="League or team name" /></label></div>}
+    {onOpenScenario && <ScenarioCodeImport onOpen={onOpenScenario} />}
+    {saves.length > 0 && <div className="continue-heading"><label className="continue-search">Find a league<input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="League or team name" /></label>
+      <label>Sort by <select value={sort} onChange={event => setSort(event.target.value)}><option value="last">Last played</option><option value="name">League name</option><option value="season">Newest season</option></select></label>
+    </div>}
     {saves.length > 1 && <div className="continue-bulk" role="toolbar" aria-label="Manage several leagues">
       {selecting ? <>
         <span>{picked.size} selected</span>
@@ -52,6 +63,7 @@ export function ContinueFranchise({ saves, onContinue, onDeleteSave, onRenameSav
     </div>}
     {bulk && <div className="continue-delete continue-bulk-confirm" role="alertdialog" aria-label="Confirm deleting leagues">
       <p>{bulk === 'all' ? `Delete all ${saves.length} saved leagues? This can't be undone.` : `Delete ${bulkIds.length} selected league${bulkIds.length === 1 ? '' : 's'}? This can't be undone.`}</p>
+      <ul>{saves.filter(save => bulkIds.includes(save.id)).map(save => <li key={save.id}>{save.name}</li>)}</ul>
       <button className="danger" disabled={!!pending || !bulkIds.length} onClick={() => void deleteMany(bulkIds)}>{pending === 'bulk' ? 'Deleting…' : 'Yes, delete'}</button>
       <button disabled={!!pending} onClick={() => setBulk(null)}>Cancel</button>
     </div>}
@@ -62,7 +74,7 @@ export function ContinueFranchise({ saves, onContinue, onDeleteSave, onRenameSav
           {selecting ? <label className="continue-pick"><input type="checkbox" checked={picked.has(s.id)} onChange={() => toggle(s.id)} aria-label={`Select ${s.name}`} /></label>
             : <div className="continue-save-icon" aria-hidden="true"><PixelIcon name="trophy" size={32} /></div>}
           <div className="continue-save-info">
-            <span className="pixel-eyebrow">{s.id === sorted[0]?.id ? 'LAST PLAYED' : 'FRANCHISE'} · {s.season ? formatSeasonYear(s.season) : 'PRESEASON'}</span>
+            <span className="pixel-eyebrow">{s.id === lastPlayed ? 'LAST PLAYED' : 'FRANCHISE'} · {s.season ? formatSeasonYear(s.season) : 'PRESEASON'}</span>
             {renaming === s.id ? <form onSubmit={e => { e.preventDefault(); if (name.trim()) void act(s.id, () => onRenameSave(s.id, name.trim())); }}><label>League name<input autoFocus value={name} maxLength={100} onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setRenaming(null); }} /></label><button className="primary" disabled={!name.trim() || !!pending}>Save name</button><button type="button" onClick={() => setRenaming(null)}>Cancel</button></form>
               : <h3>{s.name}</h3>}
             <p>{s.controlledTeamName || 'League commissioner'} · {s.teamCount} teams</p>

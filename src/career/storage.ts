@@ -15,6 +15,7 @@ export type CareerPhase = 'atDraft' | 'inSeason' | 'over';
 export interface CareerWorld {
   id: string; league: League; extras: GMLeagueExtras; phase: CareerPhase; partial?: AutoPlayHalfSeason;
   lastUniverseSeason?: UniverseSeason;
+  earlierUniverseSeasons?: UniverseSeason[];
 }
 
 class CareerDatabase extends Dexie {
@@ -63,10 +64,15 @@ export async function dumpCareers(): Promise<{ metas: CareerMeta[]; worlds: Care
   return { metas: await db.metas.toArray(), worlds: await db.worlds.toArray() };
 }
 /** Puts careers back from a backup: adds or replaces by id, never deletes. */
-export async function restoreCareers(data: { metas: CareerMeta[]; worlds: CareerWorld[] }): Promise<void> {
+export async function restoreCareers(data: { metas: CareerMeta[]; worlds: CareerWorld[] }, addOnly = false): Promise<void> {
   await db.transaction('rw', db.metas, db.worlds, async () => {
-    if (data.metas.length) await db.metas.bulkPut(data.metas);
-    if (data.worlds.length) await db.worlds.bulkPut(data.worlds);
+    if (addOnly) {
+      if (data.metas.length) await db.metas.bulkAdd(data.metas);
+      if (data.worlds.length) await db.worlds.bulkAdd(data.worlds);
+    } else {
+      if (data.metas.length) await db.metas.bulkPut(data.metas);
+      if (data.worlds.length) await db.worlds.bulkPut(data.worlds);
+    }
   });
 }
 
@@ -89,7 +95,7 @@ export async function branchCareer50(meta: CareerMeta, world: CareerWorld, label
   const copy = structuredClone({ meta, world });
   copy.meta = { ...copy.meta, id, mode: 'sandbox', weekly: undefined, cloudOwner: undefined, createdAt: now, updatedAt: now, autopilot: false,
     whatIf50: { parentId: meta.id, label: label.trim().slice(0, 80) || 'Alternate timeline', season: world.league.season ?? '' }, notes: [...meta.notes, `What-if: ${label.trim() || 'Alternate timeline'}. Unranked Sandbox career.`] };
-  copy.world = { ...copy.world, id, lastUniverseSeason: undefined, league: { ...copy.world.league, online: undefined, settings: { ...copy.world.league.settings, sandboxMode: true },
+  copy.world = { ...copy.world, id, lastUniverseSeason: undefined, earlierUniverseSeasons: undefined, league: { ...copy.world.league, online: undefined, settings: { ...copy.world.league.settings, sandboxMode: true },
     ...(copy.world.league.frontOffice ? { frontOffice: { ...copy.world.league.frontOffice, sandboxUsed: true } } : {}) } };
   await db.transaction('rw', db.metas, db.worlds, async () => { await db.metas.put(copy.meta); await db.worlds.put(copy.world); });
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(CAREER_SAVED_EVENT, { detail: id }));

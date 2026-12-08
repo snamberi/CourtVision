@@ -3,20 +3,39 @@ import { Modal } from './Modal';
 import { PixelIcon } from './PixelIcon';
 import { NAV_ICONS } from '../navigation/menu';
 import { matchJump, SHORTCUTS, type JumpItem } from '../navigation/quickJump';
+const RECENT = 'courtvision:recentDestinations';
+const identity = (item: JumpItem) => JSON.stringify([item.tab, item.sub, item.kind, item.id]);
+const readRecent = (): string[] => {
+  try {
+    const value: unknown = JSON.parse(sessionStorage.getItem(RECENT) ?? '[]');
+    return Array.isArray(value) ? value.filter((key): key is string => typeof key === 'string').slice(0, 8) : [];
+  } catch { return []; }
+};
 
 /** Ctrl+K (or /): type part of a page's name and press Enter to go there. Arrow keys move the highlight. */
 export function QuickJump({ items, onPick, onClose }: { items: JumpItem[]; onPick: (item: JumpItem) => void; onClose: () => void }) {
   const [query, setQuery] = useState('');
   const [at, setAt] = useState(0);
-  const found = useMemo(() => matchJump(items, query).slice(0, 12), [items, query]);
-  const pick = (item?: JumpItem) => { if (item) { onPick(item); onClose(); } };
+  const [recent] = useState(readRecent);
+  const found = useMemo(() => {
+    if (query.trim()) return matchJump(items, query).slice(0, 12);
+    const byKey = new Map(items.map(item => [identity(item), item]));
+    const latest = recent.flatMap(key => byKey.has(key) ? [byKey.get(key)!] : []);
+    return [...latest, ...matchJump(items, '').filter(item => !recent.includes(identity(item)))].slice(0, 12);
+  }, [items, query, recent]);
+  const pick = (item?: JumpItem) => {
+    if (!item) return;
+    const key = identity(item);
+    try { sessionStorage.setItem(RECENT, JSON.stringify([key, ...recent.filter(id => id !== key)].slice(0, 8))); } catch { /* storage blocked */ }
+    onPick(item); onClose();
+  };
   return <Modal label="Go to a page" onClose={onClose} className="quick-jump">
     <label className="quick-jump-search"><PixelIcon name="search" size={16} />
       <input data-dialog-focus value={query} placeholder="Go to… (roster, trade, standings)" aria-label="Page name" aria-controls="quick-jump-list"
         aria-activedescendant={found[at] ? `qj-${at}` : undefined}
         onChange={e => { setQuery(e.target.value); setAt(0); }}
         onKeyDown={e => {
-          if (e.key === 'ArrowDown') { e.preventDefault(); setAt(i => Math.min(found.length - 1, i + 1)); }
+          if (e.key === 'ArrowDown') { e.preventDefault(); setAt(i => Math.max(0, Math.min(found.length - 1, i + 1))); }
           else if (e.key === 'ArrowUp') { e.preventDefault(); setAt(i => Math.max(0, i - 1)); }
           else if (e.key === 'Enter') { e.preventDefault(); pick(found[at]); }
         }} />

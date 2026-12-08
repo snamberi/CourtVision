@@ -12,6 +12,8 @@ import { CoachOnlyCard, CoachOnlyNotice } from './components/CoachOnlyCard';
 import { HistoryTour, historyTourDone } from './components/HistoryTour';
 import { RewindPage } from './components/RewindPage';
 import { prepareRewind } from './storage/saves';
+import { canStartUniverseDraft, prepareUniverseDraft } from './career/universeHandoff';
+import type { CareerWorld } from './career/storage';
 import { appendInbox, loadInbox, unreadCount } from './inbox';
 import { InboxPage } from './components/InboxPage';
 import { SeasonPreviewPage } from './components/SeasonPreviewPage';
@@ -150,6 +152,9 @@ import { canAdvance, type OnlineLeague } from './cloud/onlineLeague';
 import { OnlineBar, progressMark, type OnlineSession } from './components/cloud/OnlineBar';
 import { track, trackOnce } from './analytics/track';
 const ChallengeBanner = lazy(() => import('./components/ChallengeBanner').then(m => ({ default: m.ChallengeBanner })));
+import { ScenarioChallengeProgress, ScenarioCodeCreator } from './components/ScenarioChallenge';
+import { readScenarioCode } from './retention/scenarioCode';
+import { saveFilmMoment } from './simulation/filmRoom';
 import { rebuildSnapshot } from './simulation/rebuildSnapshot';
 import { DailyGoalsCard } from './components/DailyGoalsCard';
 import { LeagueCodeBox } from './components/LeagueCodeBox';
@@ -353,6 +358,7 @@ const debouncedSave = createDebouncedSave();
 
 function App() {
   const [screen, setScreen] = useState<Screen>('menu');
+  const [universeDraft, setUniverseDraft] = useState<CareerWorld | null>(null);
   const [menuSection, setMenuSection] = useState<MenuSection>('play');
   // The profile tab the menu phone asked for (Achievements, Season Pass); Profile opens on its first tab.
   const [profileTab, setProfileTab] = useState<'profile' | 'achievements'>('profile');
@@ -479,6 +485,11 @@ function App() {
       // A clan invite link: keep the code for the Clans page, then open it.
       const clanJoin = hash.match(/^#\/clans\/join\/([0-9a-f]{12})$/);
       if (clanJoin) { try { sessionStorage.setItem(CLAN_JOIN_KEY, clanJoin[1]); } catch { /* storage blocked */ } location.replace('#/clubs'); return; }
+      const onlineJoin = hash.match(/^#\/online\/join\/([a-z0-9]{6})$/i);
+      if (onlineJoin) {
+        try { sessionStorage.setItem('courtvision:onlineInvite', onlineJoin[1].toUpperCase()); } catch { /* storage blocked */ }
+        location.replace('#/online'); return;
+      }
       if (hash === '#/clans') { location.replace('#/clubs'); return; }
       const profileMatch = hash.match(/^#\/u\/(.+)$/);
       setCommunityUser(profileMatch ? decodeURIComponent(profileMatch[1]) : null);
@@ -755,6 +766,19 @@ function App() {
     }
   };
 
+  const startUniverseFromDraft = async () => {
+    try {
+      const checkpoint = prepareUniverseDraft(league, extras);
+      await debouncedSave.flush();
+      if (activeSaveId) await updateSave(activeSaveId, league, extras, controlledTeamId);
+      jobs.resetAll();
+      setUniverseDraft(checkpoint);
+      setScreen('career');
+    } catch (e) {
+      pushToast(e instanceof Error ? e.message : 'Could not prepare the Universe draft.', 'error');
+    }
+  };
+
   const handleDeleteSave = async (saveId: string) => {
     await deleteSave(saveId);
     if (activeSaveId === saveId) setActiveSaveId(null);
@@ -981,7 +1005,7 @@ function App() {
     });
     // A title for your team earns a Relic Spin (not in leagues where Sandbox was used).
     const last = league.franchiseHistory?.at(-1);
-    if (last && controlledTeamId && last.championTeamId === controlledTeamId && !league.frontOffice?.sandboxUsed && !sandboxMode) {
+    if (last && controlledTeamId && last.championTeamId === controlledTeamId && isOfficialLeague(league) && !sandboxMode) {
       if (rewardRun(`gm-title:${activeSaveId}:${last.season}`, FRANCHISE_TITLE_SPINS)) pushToast('Champions! A Relic Spin is waiting in the Relic Vault (main menu).', 'success');
     }
   }, [archivedSeasons, activeSaveId, screen]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1247,7 +1271,7 @@ function App() {
   // Auto-drafts every remaining pick (including the controlled team's) and moves straight on to
   // Resign/Waive — the "I don't want to make picks by hand" fast path.
   const simEntireDraftAndContinue = () => {
-    const result = simEntireDraft(league, extras);
+    const result = simEntireDraft(league, extras, league.settings.coachOnly ? null : controlledTeamId);
     beginResignWaivePhase({ league: result.league, extras: result.extras });
     pushToast(`Draft complete — ${plural(result.picks.length, 'pick')} made.`, 'success');
   };
@@ -1768,7 +1792,10 @@ function App() {
     return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening Minigames…</main>}><Arcade tab={arcadeTab} onTab={setArcadeTab} onExit={() => { setMenuSection('minigames'); setScreen('menu'); }} /></Suspense></MenuScreen></>;
   }
   if (screen === 'career') {
-    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening Career Mode…</main>}><CareerMode onExit={() => setScreen('menu')} onOpenUniverse={continueSavedUniverse} /></Suspense></>;
+    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening Career Mode…</main>}><CareerMode initialDraft={universeDraft} onExit={() => {
+      setUniverseDraft(null);
+      setScreen(universeDraft ? 'app' : 'menu');
+    }} onOpenUniverse={async id => { setUniverseDraft(null); await continueSavedUniverse(id); }} /></Suspense></>;
   }
   if (screen === 'survival') {
     return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening Survival…</main>}><Survival onExit={() => setScreen('menu')} /></Suspense></MenuScreen></>;
@@ -1796,7 +1823,11 @@ function App() {
   }
 
   if (screen === 'continue') {
-    return <div className="cv-franchise franchise-entry"><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening your leagues…</main>}><ContinueFranchise saves={saveSummaries} onContinue={continueSavedUniverse} onDeleteSave={handleDeleteSave} onRenameSave={handleRenameSave} onBack={() => setScreen('menu')} onCreate={() => { setCreateChallenge('free'); setScreen('create'); }} /></Suspense></div>;
+    return <div className="cv-franchise franchise-entry"><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening your leagues…</main>}><ContinueFranchise saves={saveSummaries} onContinue={continueSavedUniverse} onOpenScenario={code => {
+      const scenario = readScenarioCode(code);
+      enterApp(scenario.league, scenario.extras, scenario.controlledTeamId, scenario.league.scenarioChallenge.name);
+      setTab('dashboard');
+    }} onDeleteSave={handleDeleteSave} onRenameSave={handleRenameSave} onBack={() => setScreen('menu')} onCreate={() => { setCreateChallenge('free'); setScreen('create'); }} /></Suspense></div>;
   }
 
   if (screen === 'menu') {
@@ -2177,6 +2208,7 @@ function App() {
           league.teams.length === 0
             ? <p className="empty-state">No teams yet.</p>
             : <><FreeAgencyPage sandboxMode={sandboxMode}
+                saveId={activeSaveId}
                 league={league} extras={extras} controlledTeamId={managerId}
                 onChange={(l, e) => { setLeague(l); setExtras(e); }} onSelectPlayer={selectPlayer}
               />
@@ -2186,11 +2218,15 @@ function App() {
         {tab === 'draft' && (
           league.teams.length === 0
             ? <p className="empty-state">No teams yet.</p>
-            : <DraftPage
+            : <>{canStartUniverseDraft(league, extras) && <details className="career-options">
+                <summary>Enter this draft as a player</summary>
+                <p>Start a solo, unranked Universe timeline from this draft. The original Franchise remains available in Saved leagues.</p>
+                <button type="button" onClick={() => void startUniverseFromDraft()}>Create Universe prospect</button>
+              </details>}<DraftPage
                 league={league} extras={extras} controlledTeamId={league.settings.coachOnly && managerId ? '__spectator__' : managerId}
                 onChange={(l, e) => { setLeague(l); setExtras(e); }} onSelectPlayer={selectPlayer}
                 summerLeagueReady={canPlaySummerLeague(league, extras)} onOpenSummerLeague={() => setTab('summerLeague')}
-              />
+              /></>
         )}
         {tab === 'summerLeague' && <SummerLeaguePage league={league} controlledTeamId={controlledTeamId} canPlay={canPlaySummerLeague(league, extras)} busy={summerBusy}
           onPlay={playSummerLeague} onSelectPlayer={selectPlayer}
@@ -2251,7 +2287,13 @@ function App() {
         )}
 
         {tab === 'history' && (
-          <FranchiseHistoryPage league={league} extras={extras} controlledTeamId={controlledTeamId} onChange={setLeague} onSelectPlayer={selectPlayer} />
+          <FranchiseHistoryPage league={league} extras={extras} controlledTeamId={controlledTeamId} onChange={setLeague} onSelectPlayer={selectPlayer} onWatchFilm={online ? undefined : (id, possession) => {
+            setViewedGameId(id);
+            setBoxscoreSource('league');
+            setWatchStart(possession);
+            setWatchNextResult(true);
+            setTab('boxscore');
+          }} />
         )}
         {tab === 'teamHistory' && <TeamHistoryPage key={viewedTeamId || controlledTeamId || 'team'} league={league} extras={extras} initialTeamId={viewedTeamId || controlledTeamId} onSelectPlayer={selectPlayer} onOpenArchive={league.historical ? () => setTab('nbaArchive') : undefined} />}
         {tab === 'records' && <RecordsPage league={league} extras={extras} onSelectPlayer={selectPlayer} />}
@@ -2357,6 +2399,7 @@ function App() {
                     onChange={(e) => { const f = e.target.files?.[0]; if (f) handleImportFile(f); e.target.value = ''; }}
                   />
                 </div>
+                {!online && <ScenarioCodeCreator league={league} extras={extras} teamId={controlledTeamId} />}
                 <SaveRecoveryPanel saveId={activeSaveId} beforeAction={async () => { await debouncedSave.flush(); }} onOpen={async id => { jobs.resetAll(); await debouncedSave.flush(); await continueSavedUniverse(id); }} />
               </section>
             </div>
@@ -2449,6 +2492,7 @@ function App() {
           const idx = boxscoreSource === 'league' ? (viewedIndex >= 0 ? viewedIndex : playedGames.length - 1) : -1;
           return (
             <GameBoxScorePage
+              myTeamId={boxscoreSource === 'league' ? controlledTeamId : null}
               key={`${scheduled?.id ?? activeResult.seed}-${watchNextResult}-${watchStart ?? ''}`}
               crowdFill={homeTeam ? crowdFill(league, homeTeam.teamId) : undefined}
               court={boxscoreSource === 'league' ? (() => {
@@ -2470,6 +2514,9 @@ function App() {
                 commands: coachSession.commands,
                 onCommand: coachCommand,
               } : undefined}
+              settings={league.settings}
+              rules={league.rulesSettings}
+              onBookmark={scheduled && !online ? moment => setLeague(current => saveFilmMoment(current, scheduled.id, moment)) : undefined}
               game={activeResult}
               home={{ teamId: activeResult.homeTeamId, name: homeTeam?.name ?? activeResult.homeTeamId, record: boxscoreSource === 'league' ? recordFor(activeResult.homeTeamId) : undefined }}
               away={{ teamId: activeResult.awayTeamId, name: awayTeam?.name ?? activeResult.awayTeamId, record: boxscoreSource === 'league' ? recordFor(activeResult.awayTeamId) : undefined }}
@@ -2488,6 +2535,7 @@ function App() {
           );
         })()}
 
+        {tab === 'dashboard' && <ScenarioChallengeProgress league={league} />}
         {tab === 'dashboard' && controlledTeamId && league.frontOffice?.demand?.status === 'active' && league.frontOffice.demand.season === league.season && (() => { const d = league.frontOffice!.demand!, pr = demandProgress(league, d, controlledTeamId); return <div className="tm-banner demand-banner" role="note"><PixelIcon name="warning" size={16} /> <b>Owner's demand</b> Win {d.need} of {d.games}: {pr.won}-{pr.played - pr.won} so far, {d.games - pr.played} to play. <small>{d.text}</small></div>; })()}
         {tab === 'dashboard' && league.historical && !tourClosed && !historyTourDone() && <HistoryTour league={league} onClose={() => setTourClosed(true)}
           onNavigate={(t, sub) => { if (sub) setLeagueSettingsSub(sub); navigateFromMenu(t); }} />}

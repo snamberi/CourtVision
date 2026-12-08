@@ -123,7 +123,7 @@ function gamesPerTeam(league: League): number {
 }
 
 /** Sandbox mode is on now or was ever on: the league's GM record no longer counts. */
-export const isOfficialLeague = (league: League) => !league.settings.sandboxMode && !league.frontOffice?.sandboxUsed;
+export const isOfficialLeague = (league: League) => !league.scenarioChallenge && !league.settings.sandboxMode && !league.frontOffice?.sandboxUsed;
 
 /** Permanently records that Sandbox (God Mode) has been used in this league. Idempotent. */
 export function markSandboxUse(league: League): League {
@@ -459,7 +459,7 @@ export function acceptJobOffer(league: League, teamId: string): League {
   const name = teamName(league, teamId);
   const firstJob = !fo.reviews.length;
   const changedTeams = fo.reviews.some(r => r.teamId !== teamId);
-  const events = [...fo.events, { season: league.season ?? '', kind: 'hired' as const, teamId, teamName: name, headline: `${name} hire a new general manager — you.`,
+  const events = [...fo.events, { season: league.season ?? '', kind: 'hired' as const, teamId, teamName: name, headline: `${name} hire a new ${league.settings.coachOnly ? 'head coach' : 'general manager'} — you.`,
     detail: `${fo.owners[teamId]?.name ?? 'Ownership'} hands you the keys.`, order: fo.events.length }].slice(-MAX_EVENTS);
   const achievements = { ...fo.achievements };
   if (!firstJob && changedTeams && !achievements.second_chance && isOfficialLeague(league)) achievements.second_chance = { season: league.season ?? '', teamName: name };

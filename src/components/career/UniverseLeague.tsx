@@ -1,24 +1,35 @@
 import { useState } from 'react';
-import type { UniverseSeason } from '../../career/universe';
+import { universeSeasonList, type UniverseSeason } from '../../career/universe';
 import type { League } from '../../simulation/league';
+import { stories50 } from '../../simulation/leagueStories50';
 import { formatSeasonYear } from '../../simulation/calendar';
 import { BoxScoreTable } from '../BoxScoreTable';
 import { StandingsPage } from '../StandingsPage';
 import './universeLeague.css';
 
-export function UniverseLeague({ league, lastUniverseSeason, playerId }: { league: League; lastUniverseSeason?: UniverseSeason; playerId: string }) {
+export function UniverseLeague({ league, lastUniverseSeason, earlierSeasons, playerId }: {
+  league: League; lastUniverseSeason?: UniverseSeason; earlierSeasons?: UniverseSeason[]; playerId: string;
+}) {
   const [gameId, setGameId] = useState('');
-  const season = lastUniverseSeason?.season;
+  const seasons = universeSeasonList(lastUniverseSeason, earlierSeasons);
+  const [seasonChoice, setSeasonChoice] = useState('');
+  const selected = seasons.find(entry => entry.season === seasonChoice) ?? seasons[0];
+  const season = selected?.season;
   const record = season ? league.franchiseHistory?.findLast(entry => entry.season === season && !entry.imported) : undefined;
   const standings = [...(record?.teamSeasons ?? [])].sort((a, b) =>
     b.wins / (b.wins + b.losses || 1) - a.wins / (a.wins + a.losses || 1) || a.teamName.localeCompare(b.teamName));
-  const games = lastUniverseSeason?.games ?? [];
+  const games = selected?.games ?? [];
   const game = games.find(entry => entry.id === gameId) ?? games.at(-1);
   const names = new Map((record?.teamSeasons ?? league.teams).map(team =>
     [team.teamId, 'teamName' in team ? team.teamName : team.name]));
-  const teamName = (id: string) => names.get(id) ?? id;
+  const teamName = (id: string) => names.get(id) ?? league.teams.find(t => t.teamId === id)?.name ?? id;
+  const trades = stories50(league).trades.filter(trade =>
+    [...trade.fromA, ...trade.fromB].some(asset => asset.kind === 'player' && asset.id === playerId));
 
   return <section className="cv-panel universe-league" aria-label="Universe league">
+    {seasons.length > 1 && <label>Playing season <select value={season ?? ''} onChange={e => { setSeasonChoice(e.target.value); setGameId(''); }}>
+      {seasons.map(entry => <option key={entry.season} value={entry.season}>{entry.season ? formatSeasonYear(entry.season) : 'Playing season'}</option>)}
+    </select></label>}
     {season && <h3 className="hunt-subhead">{formatSeasonYear(season)} league results</h3>}
     {record?.championTeamName && <p>Champions · <b>{record.championTeamName}</b></p>}
     {standings.length > 0 ? <div className="universe-table">
@@ -30,15 +41,21 @@ export function UniverseLeague({ league, lastUniverseSeason, playerId }: { leagu
         </tr>)}</tbody>
       </table>
     </div> : <div className="universe-table"><StandingsPage league={league} /></div>}
-    <h3 className="hunt-subhead">Regular-season box scores</h3>
+    <h3 className="hunt-subhead">Playing career trades</h3>
+    {trades.length ? <ul>{trades.map(trade => <li key={trade.id}>
+      <strong>{formatSeasonYear(trade.season)} · {teamName(trade.teamA)} and {teamName(trade.teamB)}</strong>
+      <div>{teamName(trade.teamA)} sent {trade.fromA.map(asset => asset.label).join(', ') || 'no players or picks'}.</div>
+      <div>{teamName(trade.teamB)} sent {trade.fromB.map(asset => asset.label).join(', ') || 'no players or picks'}.</div>
+    </li>)}</ul> : <p>No trades involving {playerId} have been recorded.</p>}
+    <h3 className="hunt-subhead">Playing career box scores</h3>
     {game ? <>
       <label>Game <select value={game.id} onChange={event => setGameId(event.target.value)}>
         {games.map(entry => <option key={entry.id} value={entry.id}>
-          {teamName(entry.away.teamId)} {entry.away.points} at {teamName(entry.home.teamId)} {entry.home.points} · Round {entry.round}
+          {teamName(entry.away.teamId)} {entry.away.points} at {teamName(entry.home.teamId)} {entry.home.points} · {entry.stage ? `${entry.stage} · Game ${entry.round}` : `Regular season · Round ${entry.round}`}
         </option>)}
       </select></label>
       <div className="universe-table"><BoxScoreTable box={game.away} title={teamName(game.away.teamId)} /></div>
       <div className="universe-table"><BoxScoreTable box={game.home} title={teamName(game.home.teamId)} /></div>
-    </> : <p>{lastUniverseSeason ? `${playerId} did not appear in a regular-season box score this season.` : 'Play your first season to see your game-by-game results.'}</p>}
+    </> : <p>{selected ? `${playerId} did not appear in a saved box score this season.` : 'Play your first season to see your game-by-game results.'}</p>}
   </section>;
 }

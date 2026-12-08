@@ -18,8 +18,12 @@ export interface Poll {
   options: string[];
   created_at: string;
   closed_at: string | null;
+  scheduled_close_at: string | null;
+  publish_results: boolean;
 }
+export interface FeedbackReply { id: string; body: string; from_developer: boolean; created_at: string }
 export const PAGE_SIZE = 20;
+export const pollClosed = (poll: Poll, now = Date.now()) => !!poll.closed_at || (!!poll.scheduled_close_at && Date.parse(poll.scheduled_close_at) <= now);
 
 export async function submitFeedback(category: FeedbackCategory, subject: string, message: string) {
   const client = await supa();
@@ -27,14 +31,30 @@ export async function submitFeedback(category: FeedbackCategory, subject: string
   if (error) throw new Error(error.code === '23505' ? 'Please wait a minute before sending another message.' : 'Could not send your message. Try again.');
 }
 
-export async function loadFeedback(page: number, unreadOnly: boolean) {
+export async function loadFeedback(page: number, unreadOnly: boolean, filters: { category?: FeedbackCategory; userId?: string } = {}) {
   const client = await supa();
   const query = client.from('player_feedback').select('id,category,subject,message,status,created_at,player:profiles(username)', { count: 'exact' })
     .order('created_at', { ascending: false }).order('id').range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
   if (unreadOnly) query.eq('status', 'New');
+  if (filters.category) query.eq('category', filters.category);
+  if (filters.userId) query.eq('user_id', filters.userId);
   const { data, error, count } = await query;
   if (error) throw error;
   return { rows: data as unknown as Feedback[], count: count ?? 0 };
+}
+
+export async function loadFeedbackReplies(id: string) {
+  const client = await supa();
+  const { data, error } = await client.from('player_feedback_replies').select('id,body,from_developer,created_at')
+    .eq('feedback_id', id).order('created_at').order('id').limit(100);
+  if (error) throw error;
+  return data as FeedbackReply[];
+}
+
+export async function sendFeedbackReply(id: string, body: string) {
+  const client = await supa();
+  const { error } = await client.from('player_feedback_replies').insert({ feedback_id: id, body: body.trim() });
+  if (error) throw error;
 }
 
 export async function reviewFeedback(id: string, status: FeedbackStatus) {
@@ -45,9 +65,9 @@ export async function reviewFeedback(id: string, status: FeedbackStatus) {
 
 export async function loadPolls(page: number, openOnly = false) {
   const client = await supa();
-  const query = client.from('community_polls').select('id,question,options,created_at,closed_at', { count: 'exact' })
+  const query = client.from('community_polls').select('id,question,options,created_at,closed_at,scheduled_close_at,publish_results', { count: 'exact' })
     .order('created_at', { ascending: false }).order('id').range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
-  if (openOnly) query.is('closed_at', null);
+  if (openOnly) query.or(`publish_results.eq.true,and(closed_at.is.null,or(scheduled_close_at.is.null,scheduled_close_at.gt.${new Date().toISOString()}))`);
   const { data, error, count } = await query;
   if (error) throw error;
   return { rows: data as Poll[], count: count ?? 0 };
@@ -67,9 +87,9 @@ export async function castVote(pollId: string, option: number) {
   if (error) throw new Error(error.code === '23505' ? 'A vote is already recorded for this poll.' : 'Could not save your vote. The poll may have closed.');
 }
 
-export async function publishPoll(question: string, options: string[]) {
+export async function publishPoll(question: string, options: string[], scheduledClose: string | null = null, publishResults = false) {
   const client = await supa();
-  const { error } = await client.from('community_polls').insert({ question, options });
+  const { error } = await client.from('community_polls').insert({ question, options, scheduled_close_at: scheduledClose, publish_results: publishResults });
   if (error) throw error;
 }
 

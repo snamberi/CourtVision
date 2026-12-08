@@ -79,6 +79,7 @@ export function defaultCoachTendencies(): CoachTendencies {
 }
 
 export interface LeagueTeam {
+  savedRotations?: { name: string; policy: import('./coachingModel').RotationPolicy; minutes: Record<string, PlayerSeason['minutes']> }[];
   /** Ticket price, arena upgrades and their loans (see business.ts); set once the team's business is managed. */
   business?: import('./business').BusinessPlan;
   /** Chemistry web: bond strength (0-100) between two teammates, keyed "a|b" with the ids sorted (see chemistryWeb.ts). */
@@ -205,7 +206,7 @@ export type SeasonPhase = 'regular_season' | 'all_star' | 'playoffs' | 'awards_r
 
 export interface League {
   /** The player years this Franchise continued from. */
-  universe?: { careerId: string; playerId: string; lastSeason?: import('../career/universe').UniverseSeason };
+  universe?: { careerId: string; playerId: string; lastSeason?: import('../career/universe').UniverseSeason; earlierSeasons?: import('../career/universe').UniverseSeason[] };
   stories50?: import('./leagueStories50').Stories50;
   promises50?: import('./leagueStories50').Promise50[];
   /** Sandbox award definitions, embedded artwork and explicit season winner overrides. */
@@ -282,6 +283,8 @@ export interface League {
   campReport?: import('./summerCamp').CampReport;
   /** Single-game bests, updated after every game (see simulation/records.ts). */
   recordBook?: import('./records').RecordBook;
+  scenarioChallenge?: import('../retention/scenarioCode').ScenarioChallenge;
+  filmRoom?: import('./filmRoom').FilmBookmark[];
   franchiseHistory?: FranchiseHistoryRecord[]; // one entry per completed season, most recent last
   seasonPhase?: SeasonPhase; // where the league sits in the season lifecycle; absent/undefined means 'regular_season'
   calendarDate?: string; // in-universe ISO date (YYYY-MM-DD); absent on older saves until the next game simulated

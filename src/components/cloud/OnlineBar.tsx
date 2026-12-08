@@ -30,6 +30,7 @@ export function OnlineBar({ session, league, extras, teamId, onSession, onReload
   const [busy, setBusy] = useState(false);
   const [trades, setTrades] = useState<OnlineTrade[]>([]);
   const [newer, setNewer] = useState(false);
+  const [recap, setRecap] = useState<string[]>([]);
   const { meta, members } = session;
   const mine = members.find(m => m.userId === me);
   const adv = canAdvance(meta, members);
@@ -53,6 +54,18 @@ export function OnlineBar({ session, league, extras, teamId, onSession, onReload
     try {
       const fresh = await loadOnlineLeague(meta.id), mem = await onlineMembers(meta.id);
       const snap = await downloadOnlineState(fresh);
+      if (fresh.version !== meta.version) {
+        const played = new Set(league.schedule.filter(game => game.played).map(game => game.id));
+        const name = (id: string) => snap.league.teams.find(team => team.teamId === id)?.name ?? id;
+        const scores = snap.league.schedule.filter(game => game.result && (league.season !== snap.league.season || !played.has(game.id)))
+          .slice(-8).map(game => `${name(game.awayTeamId)} ${game.result!.awayScore} · ${name(game.homeTeamId)} ${game.result!.homeScore}`);
+        const previousTeam = new Map(league.teams.flatMap(team => team.seasons.map(player => [player.playerId, team.teamId] as const)));
+        const players = snap.league.teams.flatMap(team => team.seasons.filter(player => previousTeam.get(player.playerId) !== team.teamId)
+          .map(player => `${player.playerId} joined ${team.name}.`)).slice(0, 12);
+        const phase = snap.league.seasonPhase ?? 'regular_season';
+        const due = phase === 'draft' ? 'Draft picks are due.' : phase === 'free_agency' ? 'Free-agent offers are open.' : phase === 'resign_waive' ? 'Re-signing decisions are due.' : 'Review your roster and ready up for the next games.';
+        setRecap([`Loaded league version ${fresh.version}. ${due}`, ...scores, ...players]);
+      }
       const s: OnlineSession = { meta: fresh, members: mem, base: progressMark(snap.league) };
       onReload({ ...snap, league: withHumans(snap.league, fresh, mem) }, s);
       setNewer(false); setMsg('Loaded the latest version.');
@@ -96,15 +109,21 @@ export function OnlineBar({ session, league, extras, teamId, onSession, onReload
   return <section className="online-bar" aria-label="Online league">
     <div className="online-bar-head">
       <span className="pixel-eyebrow"><PixelIcon name="team" size={12} /> ONLINE · {meta.name} · CODE {meta.code}</span>
+      <button type="button" onClick={() => void Promise.resolve().then(() => navigator.clipboard.writeText(`${location.origin}${location.pathname}#/online/join/${meta.code}`))
+        .then(() => setMsg('Invite link copied.'), () => setMsg('Could not copy the invite link.'))}>Copy invite link</button>
       <ul className="online-ready">{members.map(m => <li key={m.userId} className={m.ready ? 'ready' : ''} title={`${teamName(m.teamId)}${m.ready ? ' · ready' : ' · not ready'}`}>
         {m.ready ? <PixelIcon name="check" size={10} /> : <i aria-hidden="true">·</i>} @{m.username}</li>)}</ul>
     </div>
     <div className="online-bar-actions">
+      <span>Version {meta.version}</span>
       {mine && <button className={mine.ready ? '' : 'primary'} disabled={busy} onClick={() => void toggleReady()}>{mine.ready ? 'Not ready' : 'Save and ready up'}</button>}
       <button disabled={busy} className={moved ? 'primary' : ''} onClick={() => void save()}>{moved ? 'Save the new games to the league' : 'Save my moves'}</button>
       <button disabled={busy} className={newer ? 'primary' : ''} onClick={() => void reload()}>{newer ? 'A friend saved: load the latest' : 'Load the latest'}</button>
       <span className="hint-text">{adv.ok ? `${adv.why} Anyone can play the next games, then save.` : adv.why}</span>
     </div>
+    {recap.length > 0 && <details open className="online-recap"><summary>Since your last visit</summary>
+      <ul>{recap.map((line, index) => <li key={index}>{line}</li>)}</ul>
+    </details>}
     {incoming.length > 0 && <ul className="online-trades">{incoming.map(t => <li key={t.id}><span><b>@{nameOf(t.fromUser)}</b> offers: {describe(t)}.</span>
       <button className="primary" onClick={() => void accept(t)}>Accept</button><button onClick={() => void answerOnlineTrade(t.id, 'declined').then(poll)}>Decline</button></li>)}</ul>}
     {outgoing.length > 0 && <ul className="online-trades">{outgoing.map(t => <li key={t.id}><span>Waiting on <b>@{nameOf(t.toUser)}</b>: {describe(t)}.</span><button onClick={() => void answerOnlineTrade(t.id, 'cancelled').then(poll)}>Cancel</button></li>)}</ul>}

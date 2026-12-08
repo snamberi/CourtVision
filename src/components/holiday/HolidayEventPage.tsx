@@ -8,7 +8,7 @@ import { FramedAvatar } from '../AvatarFrame';
 import { ProfileIcon } from '../ProfileIcon';
 import { daysLeft, eventCoins, loadHoliday, HOLIDAY_EVENT, FINISH_COINS, WIN_COINS, type HolidayId, type HolidayRun } from '../../retention/holiday';
 import { piecesFor, type EventPiece } from '../../retention/holidayShop';
-import { buyEventPiece, buyEventKey } from '../../retention/holidayBuy';
+import { buyEventPiece, buyEventKey, EVENT_KEY_COST } from '../../retention/holidayBuy';
 import { loadRelics, saveRelics, spinEventRelic, eventKeysLeft, SECRET_BY_ID, RELIC_BY_ID, RELIC_RARITY, RELICS_EVENT, type SpinResult } from '../../relics/relics';
 import { RelicArt } from '../relics/RelicArt';
 import { THEME_BY_ID } from '../../theme/themes';
@@ -55,6 +55,7 @@ function LiveHoliday({ run, left, onCloset }: { run: HolidayRun; left: number; o
   const [owned, setOwned] = useState(() => loadRelics().cosmetics ?? []);
   const [keys, setKeys] = useState(() => eventKeysLeft(loadRelics(), run.key));
   const [note, setNote] = useState<string | null>(null);
+  const [shopFilter, setShopFilter] = useState('all');
   useEffect(() => {
     const sync = () => {
       const relics = loadRelics();
@@ -71,6 +72,7 @@ function LiveHoliday({ run, left, onCloset }: { run: HolidayRun; left: number; o
     };
   }, [run.key]);
   const h = run.holiday, pieces = piecesFor(h.id);
+  const shownPieces = pieces.filter(piece => shopFilter === 'all' || owned.includes(piece.key) === (shopFilter === 'owned'));
   const buy = (p: EventPiece, el: HTMLElement) => {
     const r = buyEventPiece(p.key);
     if (r === 'ok') { setNote(`${p.name} is yours. Wear it from the Closet.`); burst(el, { colors: [h.colors.accent, h.colors.glow, '#ffffff'], count: 24, power: 4 }); }
@@ -82,6 +84,7 @@ function LiveHoliday({ run, left, onCloset }: { run: HolidayRun; left: number; o
       <div className="holiday-hero-copy">
         <span className="holiday-tag"><i />Live event · {left} {left === 1 ? 'day' : 'days'} left</span>
         <h1>{h.name}</h1>
+        <p>Ends <time dateTime={run.end.toISOString()}>{run.end.toLocaleString()}</time></p>
         <p>{h.blurb}</p>
         <div className="holiday-coins"><b>{coins.toLocaleString()}</b> {h.coins}</div>
       </div>
@@ -103,7 +106,11 @@ function LiveHoliday({ run, left, onCloset }: { run: HolidayRun; left: number; o
       <h2 id="holiday-shop-heading">{h.id === 'halloween' ? 'Spooky Shop' : 'Holiday Shop'}</h2>
       <p>Shop while the event is live. Every cosmetic you unlock stays in your Closet.</p>
       {note && <p className="relic-note" role="status">{note}</p>}
-      <div className="holiday-grid">{pieces.map(p => { const have = owned.includes(p.key); return <article key={p.key} className={`holiday-item ${have ? 'owned' : ''}`}>
+      <label>Items <select value={shopFilter} onChange={event => setShopFilter(event.target.value)}>
+        <option value="all">All</option><option value="owned">Owned</option><option value="unowned">Unowned</option>
+      </select></label>
+      {!shownPieces.length && <p>No items match this filter.</p>}
+      <div className="holiday-grid">{shownPieces.map(p => { const have = owned.includes(p.key); return <article key={p.key} className={`holiday-item ${have ? 'owned' : ''}`}>
         <div className="holiday-preview"><Preview piece={p} /></div>
         <b>{p.name}</b><small>{p.label}</small>
         {have ? <button onClick={onCloset}><PixelIcon name="check" size={12} /> Owned · wear it</button>
@@ -160,8 +167,9 @@ function EventSpin({ run, coins, keys }: { run: HolidayRun; coins: number; keys:
         ? `${rewardName} · ${reward.rarity === 'secret' ? 'Secret' : RELIC_RARITY[reward.rarity].name}${reward.duplicate ? ` · Duplicate (+${reward.coins} Relic Coins)` : ''}` : '')}</p>
       <div className="holiday-spin-actions">
         <button type="button" className="primary" disabled={spinning || keys === 0} onClick={spin}>Use {h.keyName}</button>
-        <button type="button" disabled={spinning || coins < 10} onClick={() => setNotice(buyEventKey(h.id) === 'ok'
-          ? `${h.keyName} added.` : 'Unable to buy. Check your currency or the event dates.')}>Buy key · 10 {h.coins}</button>
+        <button type="button" disabled={spinning || coins < EVENT_KEY_COST} onClick={() => setNotice(buyEventKey(h.id) === 'ok'
+          ? `${h.keyName} added.` : 'Unable to buy. Check your currency or the event dates.')}>Buy key · {EVENT_KEY_COST} {h.coins}</button>
+        {coins < EVENT_KEY_COST && <small>{EVENT_KEY_COST - coins} more {h.coins} needed for a key.</small>}
       </div>
       <details><summary>Spin odds and carryover</summary>
         <p>Twice the normal chance for each non-common rarity and Secret unlock. Common fills the remaining odds. Mission relics cannot drop. Pity guarantees still apply.</p>
