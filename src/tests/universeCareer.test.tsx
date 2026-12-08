@@ -14,7 +14,8 @@ import { autoPlayFromDraft, autoPlayToDraft } from '../simulation/autoPlay';
 import { isOfficialLeague } from '../simulation/frontOffice';
 import { stories50 } from '../simulation/leagueStories50';
 import { generateFullLeague } from '../simulation/leagueGenerator';
-import { deleteSave, getSave, listRestorePoints, updateSave } from '../storage/saves';
+import { buildBackup, previewBackup, restoreBackupCopies } from '../storage/backup';
+import { deleteSave, getSave, listRestorePoints, listSaves, updateSave } from '../storage/saves';
 import { loadHistoryForTests } from './helpers/nbaHistoryFixture';
 
 it('drafts, plays and reloads a Universe rookie season with its league and box scores intact', async () => {
@@ -51,6 +52,8 @@ it('drafts, plays and reloads a Universe rookie season with its league and box s
     (game.home.players[meta.playerId]?.points ?? 0) + (game.away.players[meta.playerId]?.points ?? 0), 0)).toBe(landed.year?.stats.points);
 
   const world: CareerWorld = { id, league: landed.league, extras: landed.extras, partial: next.partial, phase: 'atDraft', lastUniverseSeason: completed };
+  let recoveredId: string | undefined;
+  let recoveredCareer: string | undefined;
   try {
     expect(await saveCareer(landed.meta, world)).toBe(true);
     const loaded = await readCareerSnapshot(id);
@@ -104,7 +107,22 @@ it('drafts, plays and reloads a Universe rookie season with its league and box s
     await deleteSave(first);
     const coachSave = await continueUniverseAfterRetirement(id, { ...gmJob, role: 'coach' });
     expect((await getSave(coachSave))?.league.settings.coachOnly).toBe(true);
+    const backup = await buildBackup();
+    const preview = await previewBackup(backup);
+    expect(preview.leagues.find(s => s.id === coachSave)?.conflict).toBe(true);
+    expect(preview.careers.find(c => c.id === id)?.conflict).toBe(true);
+    await restoreBackupCopies(backup);
+    recoveredId = (await listSaves()).find(s => s.name.endsWith('— recovered'))?.id;
+    expect(recoveredId).toBeDefined();
+    const recovered = await getSave(recoveredId!);
+    recoveredCareer = recovered?.league.universe?.careerId;
+    expect(recoveredCareer).toBeDefined();
+    expect(recoveredId).toBe(universeFranchiseId(recoveredCareer!));
+    expect((await readCareerSnapshot(recoveredCareer!))?.world.lastUniverseSeason).toEqual(completed);
+    expect((await getSave(coachSave))?.league.universe?.careerId).toBe(id);
   } finally {
+    if (recoveredId) await deleteSave(recoveredId);
+    if (recoveredCareer) await deleteCareer(recoveredCareer);
     await deleteCareer(id);
     await deleteSave(universeFranchiseId(id));
   }

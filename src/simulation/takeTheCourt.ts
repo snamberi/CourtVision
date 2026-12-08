@@ -5,6 +5,7 @@ import { computeMatchups } from './engine/matchups';
 import { simulatePossession } from './engine/possession';
 import { RNG } from './engine/rng';
 import { computeRuleMods } from './engine/ruleMods';
+import { applyEraRules } from './eraRules';
 import type { LeagueRulesSettings } from './leagueRules';
 import { DEFAULT_GAME_SETTINGS, type GameSettings, type PlayerSeason } from './types';
 
@@ -49,7 +50,7 @@ export function runClutchPossession(game: GameResult, moment: CourtMoment, handl
     foulFrequencyMultiplier: settings.foulFrequency, doubleTeamProbability: 0,
     offenseTeamId: moment.entry.offenseTeamId,
     rng: new RNG(game.seed + (moment.index + 1) * 65537),
-    ruleMods: computeRuleMods(rules),
+    ruleMods: applyEraRules(computeRuleMods(rules), settings),
     playCall: { kind: 'lastShot', focusId: handler, shot: action === 'drive' ? 'drive' : 'three', ...(action === 'pass' ? { passToId: receiver } : {}) },
   });
 }

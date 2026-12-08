@@ -44,7 +44,7 @@ function PlayPossession({ game, home, away, moment, settings, rules }: Props & {
     <p><strong>{away.name} {awayScore} · {home.name} {homeScore}</strong> · {formatGameClock(moment.entry.quarter, moment.entry.clockSeconds, game.regulationPeriods)}</p>
     <p>{handler.playerId} has the ball for {homeBall ? home.name : away.name}.</p>
     <div className="coach-row">
-      <button onClick={() => setOutcome(runClutchPossession(game, moment, handler.playerId, 'shoot', receiver, settings, rules))}>{rules?.threePointLineDistance === 0 ? 'Shoot a jumper' : 'Shoot a three'}</button>
+      <button onClick={() => setOutcome(runClutchPossession(game, moment, handler.playerId, 'shoot', receiver, settings, rules))}>{settings?.era.threePointLineDistance === 0 ? 'Shoot a jumper' : 'Shoot a three'}</button>
       <button onClick={() => setOutcome(runClutchPossession(game, moment, handler.playerId, 'drive', receiver, settings, rules))}>Drive to the rim</button>
       <label>Pass target <select aria-label="Pass target" value={receiver} onChange={e => chooseReceiver(e.target.value)}>{teammates.map(p => <option key={p.playerId}>{p.playerId}</option>)}</select></label>
       <button onClick={() => setOutcome(runClutchPossession(game, moment, handler.playerId, 'pass', receiver, settings, rules))}>Pass to teammate</button>
