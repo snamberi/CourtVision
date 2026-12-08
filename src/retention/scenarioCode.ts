@@ -21,7 +21,7 @@ export const SCENARIO_GOALS: Record<ScenarioGoal, string> = { playoffs: 'Make th
 
 export function canShareScenario(league: League, teamId: string | null): boolean {
   const phase = league.seasonPhase ?? 'regular_season';
-  return !!league.season && !league.scenarioChallenge && !league.rebuildChallenge && !league.universe && !league.owner
+  return !!league.season && !league.scenarioChallenge && !league.rebuildChallenge && !league.universe && !league.owner && !league.online
     && (phase === 'regular_season' || phase === 'preseason')
     && league.teams.some(team => team.teamId === teamId)
     && !league.schedule.some(game => game.played);

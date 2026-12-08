@@ -120,6 +120,16 @@ it('drafts, plays and reloads a Universe rookie season with its league and box s
     expect(recoveredId).toBe(universeFranchiseId(recoveredCareer!));
     expect((await readCareerSnapshot(recoveredCareer!))?.world.lastUniverseSeason).toEqual(completed);
     expect((await getSave(coachSave))?.league.universe?.careerId).toBe(id);
+    await deleteSave(recoveredId!);
+    await deleteCareer(recoveredCareer!);
+    await deleteCareer(id);
+    await restoreBackupCopies(backup);
+    recoveredId = (await listSaves()).find(s => s.name.endsWith('— recovered'))?.id;
+    const paired = await getSave(recoveredId!);
+    recoveredCareer = paired?.league.universe?.careerId;
+    expect(recoveredId).toBe(universeFranchiseId(recoveredCareer!));
+    expect(recoveredCareer).not.toBe(id);
+    expect((await readCareerSnapshot(recoveredCareer!))?.world.lastUniverseSeason).toEqual(completed);
   } finally {
     if (recoveredId) await deleteSave(recoveredId);
     if (recoveredCareer) await deleteCareer(recoveredCareer);

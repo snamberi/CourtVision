@@ -83,7 +83,11 @@ export async function previewBackup(b: Backup) {
 export async function restoreBackupCopies(b: Backup): Promise<void> {
   const preview = await previewBackup(b);
   const saveIds = new Map(preview.leagues.filter(row => row.conflict).map(row => [row.id, `save_recovered_${crypto.randomUUID()}`]));
-  const careerIds = new Map(preview.careers.filter(row => row.conflict).map(row => [row.id, `career_recovered_${crypto.randomUUID()}`]));
+  const pairedCareers = new Set(b.saves.flatMap(save => {
+    const link = save.snapshot.league.universe;
+    return link && saveIds.has(save.id) && save.id === `save_gm_${link.careerId}` ? [link.careerId] : [];
+  }));
+  const careerIds = new Map(preview.careers.filter(row => row.conflict || pairedCareers.has(row.id)).map(row => [row.id, `career_recovered_${crypto.randomUUID()}`]));
   const saves = b.saves.map(save => {
     const link = save.snapshot.league.universe;
     const nextCareer = link ? careerIds.get(link.careerId) : undefined;
