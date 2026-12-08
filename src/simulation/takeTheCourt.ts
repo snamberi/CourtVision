@@ -5,7 +5,8 @@ import { computeMatchups } from './engine/matchups';
 import { simulatePossession } from './engine/possession';
 import { RNG } from './engine/rng';
 import { computeRuleMods } from './engine/ruleMods';
-import { DEFAULT_GAME_SETTINGS, type GameSettings, type LeagueRulesSettings, type PlayerSeason } from './types';
+import type { LeagueRulesSettings } from './leagueRules';
+import { DEFAULT_GAME_SETTINGS, type GameSettings, type PlayerSeason } from './types';
 
 export interface CourtMoment {
   index: number;

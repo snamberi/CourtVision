@@ -22,16 +22,16 @@ export function ScenarioCodeCreator({ league, extras, teamId }: { league: League
         catch (error) { setMessage(error instanceof Error ? error.message : 'Could not create the challenge.'); }
       }}>
         <label>Scenario name <input value={name} required maxLength={70} onChange={e => { setName(e.target.value); setCode(''); setMessage(''); }} /></label>
-        <label>Goal <select value={goal} onChange={e => { setGoal(e.target.value as ScenarioGoal); setCode(''); setMessage(''); }}>
+        <label>Goal <select aria-label="Goal" value={goal} onChange={e => { setGoal(e.target.value as ScenarioGoal); setCode(''); setMessage(''); }}>
           <option value="playoffs">{SCENARIO_GOALS.playoffs}</option><option value="title">{SCENARIO_GOALS.title}</option>
         </select></label>
-        <label>Season limit <select value={seasons} onChange={e => { setSeasons(Number(e.target.value)); setCode(''); setMessage(''); }}>
+        <label>Season limit <select aria-label="Season limit" value={seasons} onChange={e => { setSeasons(Number(e.target.value)); setCode(''); setMessage(''); }}>
           {[1, 2, 3, 4, 5].map(n => <option key={n}>{n}</option>)}
         </select></label>
         <button disabled={!name.trim()}>Create scenario code</button>
       </form>
       {code && <div className="coach-row">
-        <label>Scenario code <textarea rows={3} readOnly value={code} onFocus={e => e.target.select()} /></label>
+        <label>Scenario code <textarea aria-label="Scenario code" rows={3} readOnly value={code} onFocus={e => e.target.select()} /></label>
         <button type="button" onClick={async () => {
           try { await navigator.clipboard.writeText(code); setMessage('Scenario code copied.'); }
           catch { setMessage('Select the scenario code and copy it manually.'); }
@@ -56,7 +56,7 @@ export function ScenarioCodeImport({ onOpen }: { onOpen: (code: string) => void 
       catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not open the challenge.'); }
       finally { setPending(false); }
     }}>
-      <label>Paste a scenario code <textarea rows={3} required value={code} onChange={e => setCode(e.target.value)} /></label>
+      <label>Paste a scenario code <textarea aria-label="Paste a scenario code" rows={3} required value={code} onChange={e => setCode(e.target.value)} /></label>
       <button className="primary" disabled={pending || !code.trim()}>Start challenge</button>
     </form>
     {error && <p role="alert">{error}</p>}

@@ -31,6 +31,6 @@
     position: sticky;
     inset-inline-start: 0;
     z-index: 1;
-    background: var(--cv-surface-raised, #192333);
+    background: var(--c-bg-192333, #192333);
   }
 }

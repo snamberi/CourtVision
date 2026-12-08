@@ -115,7 +115,7 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft }: { onExit: (
     }
     if (meta.status === 'retired') {
       const xpBefore = totalXp();
-      if (meta.weekly && meta.retired) recordWeekly('career', meta.weekly, { best: meta.retired.legacy, label: meta.playerId });
+      if (meta.weekly && meta.retired && !careerRankReason(meta)) recordWeekly('career', meta.weekly, { best: meta.retired.legacy, label: meta.playerId });
       if (meta.retired) rewardRun(careerRewardKey(meta), careerSpins(meta.retired.hallOfFame), { secret: careerSecret(meta.retired.hallOfFame), why: 'Career Mode' });
       if (meta.retired) noteWeekRun('career', { score: meta.retired.legacy, line: `${meta.playerId}, Legacy ${meta.retired.legacy.toFixed(1)}` }, `career-${meta.id}`);
       if (meta.retired) setPendingReward({ rewardKey: careerRewardKey(meta), xpBefore, mode: 'Career', result: 'retired' });

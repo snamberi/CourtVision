@@ -10,7 +10,8 @@ import { useMemo, useState } from 'react';
 import type { GameResult, PlayerStatLine, TeamBoxScore } from '../simulation/boxscore';
 
 import { TakeTheCourt } from './TakeTheCourt';
-import type { GameSettings, LeagueRulesSettings, PlayerSeason } from '../simulation/types';
+import type { LeagueRulesSettings } from '../simulation/leagueRules';
+import type { GameSettings, PlayerSeason } from '../simulation/types';
 import { primaryPosition } from '../simulation/teamStatus';
 import { PossessionLogView } from './PossessionLogView';
 import type { CoachingProps } from './WatchPanels';
