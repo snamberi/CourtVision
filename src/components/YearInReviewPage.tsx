@@ -8,6 +8,7 @@ import { computeSeasonAwards, type SeasonAwardsOptions } from '../simulation/awa
 import { TeamLogo } from './TeamLogo';
 import { TeamText } from './TeamLink';
 import { buildReel } from '../recap/reel';
+import { TradeOutcomeReview } from './DynastyDesk';
 import { SeasonReel } from './SeasonReel';
 
 interface Props {
@@ -74,6 +75,7 @@ export function YearInReviewPage({ league, extras, controlledTeamId, awardOption
       </div>}
       {chapter === 3 && <div className="yir-grade">
         <h2>GM report card</h2>
+        <TradeOutcomeReview league={league} extras={extras} teamId={controlledTeamId} />
         <div className="yir-grade-row">
           <div className={`yir-letter grade-${review.grade.letter[0].toLowerCase()}`} aria-label={`Grade ${review.grade.letter}`}>{review.grade.letter}</div>
           <ul>{review.grade.parts.map(p => <li key={p.label}>

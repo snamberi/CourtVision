@@ -243,16 +243,23 @@ export function createDebouncedSave(delayMs = 1500) {
   let revision = 0;
   let savedRevision = 0;
   let inFlight: Promise<void> = Promise.resolve();
+  const jobInfo = new WeakMap<() => Promise<void>, { saveId: string }>();
   const run = () => {
     timer = null;
     const job = pending;
     pending = null;
     const writingRevision = revision;
-    if (job) inFlight = inFlight.then(job).then(() => { savedRevision = writingRevision; }).catch((err) => {
+    if (job) inFlight = inFlight.then(job).then(() => {
+      savedRevision = writingRevision;
+      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('courtvision:save-status', { detail: { ...jobInfo.get(job), state: revision === writingRevision ? 'saved' : 'pending', at: Date.now() } }));
+    }).catch((err) => {
       // Keep the failed snapshot available for a retry unless a newer one is queued.
       if (!pending && revision === writingRevision) pending = job;
       console.warn('Save failed:', err);
-      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('courtvision:save-error'));
+      if (typeof window !== 'undefined') {
+        if (revision === writingRevision) window.dispatchEvent(new CustomEvent('courtvision:save-status', { detail: { ...jobInfo.get(job), state: 'failed' } }));
+        window.dispatchEvent(new CustomEvent('courtvision:save-error'));
+      }
     });
     return inFlight;
   };
@@ -262,6 +269,8 @@ export function createDebouncedSave(delayMs = 1500) {
     if (timer) clearTimeout(timer);
     revision += 1;
     pending = () => updateSave(saveId, league, extras, controlledTeamId);
+    jobInfo.set(pending, { saveId });
+    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('courtvision:save-status', { detail: { saveId, state: 'pending' } }));
     timer = setTimeout(run, delayMs);
   };
   schedule.isDirty = () => savedRevision < revision;

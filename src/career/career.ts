@@ -58,6 +58,7 @@ export interface CareerMeta {
   autopilotStop?: 'season' | 'free-agency' | 'trade' | 'points' | 'title';
   autopilotSeason?: number;
   autopilotPause?: string;
+  roleConversation?: string;
   /** Defaults to on for existing saves. Off lets Autopilot play past retirement age. */
   autoRetire?: boolean;
   /** Things that happened this offseason (signings, trades), shown with the next season. */
@@ -243,9 +244,28 @@ export function signOffer(league: League, extras: GMLeagueExtras, meta: Pick<Car
   return { ...r, note: `Signed with ${offer.teamName}: ${offer.years} years, $${(offer.salary / 1_000_000).toFixed(1)}M a year.` };
 }
 
+export type CareerContractTerms = { priority: 'salary' | 'security' | 'minutes' };
+
+export function negotiateCareerOffer(league: League, extras: GMLeagueExtras, meta: CareerMeta, offer: Offer, terms: CareerContractTerms) {
+  const team = league.teams.find(t => t.teamId === offer.teamId);
+  if (!team || findPlayer(league, extras, meta.playerId)?.teamId) return { league, extras, note: 'That offer is no longer available.' };
+  const cap = extras.capSettings;
+  const room = capSpaceRemaining(extras.contracts, team, cap);
+  const years = terms.priority === 'security' ? Math.min(5, offer.years + 1) : terms.priority === 'minutes' ? 1 : offer.years;
+  const salary = terms.priority === 'salary' ? Math.max(offer.salary, Math.min(Math.round(offer.salary * 1.08 / 50_000) * 50_000, Math.max(room, cap.minSalary), cap.salaryCap * cap.maxSalaryPctOfCap))
+    : Math.max(cap.minSalary, Math.round(offer.salary * (terms.priority === 'security' ? .94 : .86) / 50_000) * 50_000);
+  const result = signFreeAgent(league, extras, meta.playerId, team.teamId, {
+    annualSalary: salary, yearsRemaining: years, playerOption: terms.priority === 'security', teamOption: false,
+  });
+  if (result.league === league) return { ...result, note: `${team.name} could not agree to those terms. Review their original offer.` };
+  const agreed = terms.priority === 'minutes' ? { ...result.league, teams: result.league.teams.map(t => t.teamId !== team.teamId ? t :
+    { ...t, seasons: t.seasons.map(p => p.playerId !== meta.playerId ? p : { ...p, minutes: { ...p.minutes, mode: 'TARGET' as const, target: Math.max(22, p.minutes.target) } }) }) } : result.league;
+  return { ...result, league: agreed, note: `Signed with ${team.name} for ${years} yr at $${(salary / 1_000_000).toFixed(2)}M/yr${terms.priority === 'security' ? ' with a player option' : terms.priority === 'minutes' ? ' with a 22+ minute rotation target' : ''}.` };
+}
+
 export type TradeWish = 'contender' | 'role' | 'anywhere';
 /** He asks out: the chosen kind of team gets him for its player closest to his level. */
-export function requestTrade(league: League, extras: GMLeagueExtras, meta: Pick<CareerMeta, 'playerId' | 'seed' | 'years'> & { mode?: CareerMode }, wish: TradeWish): { league: League; extras: GMLeagueExtras; note: string } {
+export function requestTrade(league: League, extras: GMLeagueExtras, meta: Pick<CareerMeta, 'playerId' | 'seed' | 'years'> & { mode?: CareerMode }, wish: TradeWish, destination?: string): { league: League; extras: GMLeagueExtras; note: string } {
   const found = findPlayer(league, extras, meta.playerId);
   if (!found?.teamId) return { league, extras, note: 'He is a free agent: nothing to trade.' };
   const p = found.player, pos = primaryPosition(p), ovr = calculateOverall(p);
@@ -253,7 +273,7 @@ export function requestTrade(league: League, extras: GMLeagueExtras, meta: Pick<
   const winsOf = (id: string) => last.find(t => t.teamId === id)?.wins ?? 41;
   const others = league.teams.filter(t => t.teamId !== found.teamId && t.seasons.some(s => !s.careerPlayer));
   const rng = new RNG(meta.seed + meta.years.length * 131);
-  const target = wish === 'contender' ? [...others].sort((a, b) => winsOf(b.teamId) - winsOf(a.teamId))[0]
+  const target = destination ? others.find(team => team.teamId === destination) : wish === 'contender' ? [...others].sort((a, b) => winsOf(b.teamId) - winsOf(a.teamId))[0]
     : wish === 'role' ? [...others].sort((a, b) => a.seasons.filter(s => primaryPosition(s) === pos && calculateOverall(s) >= ovr - 2).length - b.seasons.filter(s => primaryPosition(s) === pos && calculateOverall(s) >= ovr - 2).length)[0]
     : others[rng.nextInt(others.length)];
   if (!target) return { league, extras, note: 'Nobody was interested.' };

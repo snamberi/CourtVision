@@ -105,6 +105,43 @@ try {
   await as('authenticated', other);
   await assert.rejects(rows(vote, [expiredPoll, 1]), { code: '42501' });
   console.log('Support conversations, scheduled closes, and opt-in public totals passed.');
+
+  await db.exec(`
+    reset role;
+    create table auth.users(id uuid primary key, created_at timestamptz not null default now(), is_anonymous boolean);
+    insert into auth.users(id,is_anonymous) select id,false from public.profiles;
+    create table public.gifts(recipient uuid, sender uuid, claimed boolean, created_at timestamptz not null);
+    create table cv_dev_private.giveaways(owner_id uuid, title_key text, recipient_count integer, created_at timestamptz);
+    insert into cv_dev_private.giveaways values ('${owner}','season launch',2,timestamptz '2026-12-08 12:00:00+00');
+    insert into public.gifts values
+      ('${player}',null,false,timestamptz '2026-12-08 12:00:00+00'),
+      ('${other}',null,true,timestamptz '2026-12-08 12:00:00+00');
+  `);
+  await db.exec(readFileSync(new URL('../supabase/migrations/20261208131005_update51_dev_tools.sql', import.meta.url), 'utf8'));
+  await as('authenticated', owner);
+  await rows("select public.cv_dev_feedback_desk(action_id=>$1,action_priority=>'high',action_tags=>array['UI',' ui ','Roster'])", [thread]);
+  const [{ info: found }] = await rows("select public.cv_dev_feedback_desk(search_text=>'We found the issue') info");
+  assert.equal(found.count, 1);
+  assert.equal(found.rows[0].priority, 'high');
+  assert.deepEqual(found.rows[0].tags, ['roster', 'ui']);
+  const [{ id: chartPoll }] = await rows(poll);
+  await as('authenticated', player);
+  await rows(vote, [chartPoll, 1]);
+  await rows("select public.cv_note_mode_milestone('career','start'),public.cv_note_mode_milestone('career','first_result')");
+  await rows("select public.cv_note_gift_claim_error(),public.cv_note_gift_claim_error()");
+  for (const fn of ['cv_dev_feedback_desk()', 'cv_dev_giveaway_desk()', 'cv_dev_mode_snapshot()', "cv_dev_poll_insights('{}')"]) {
+    await assert.rejects(rows('select public.' + fn), { code: '42501' });
+  }
+  await as('authenticated', owner);
+  const [{ data: gifts }] = await rows('select public.cv_dev_giveaway_desk() as data');
+  assert.deepEqual(gifts.campaigns.map(c => [c.sent, c.claimed]), [[2,1]]);
+  assert.deepEqual(gifts.failures.map(c => c.username), ['Player']);
+  const [{ data: modeStats }] = await rows('select public.cv_dev_mode_snapshot() as data');
+  assert.deepEqual(modeStats.map(m => [m.mode, m.step, m.hits]), [['career','first_result',1],['career','start',1]]);
+  const [{ data: pollStats }] = await rows('select public.cv_dev_poll_insights(array[$1]::uuid[]) as data', [chartPoll]);
+  assert.equal(pollStats[chartPoll].days[0].votes, 1);
+  assert.equal(pollStats[chartPoll].eligible, 4);
+  console.log('Dev-only inbox search and triage, giveaway claims, mode milestones and vote history passed.');
 } finally {
   await db.close();
 }

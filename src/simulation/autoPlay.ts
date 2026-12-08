@@ -284,6 +284,7 @@ export interface StretchStop {
   teamId: string;
   /** Stop once the team has played this many games (Infinity: play to the All-Star break or the end of the season). */
   games: number;
+  untilDate?: string;
   /** At the All-Star break: play the weekend, then stop. */
   allStar?: boolean;
 }
@@ -300,7 +301,8 @@ export async function autoPlayStretch(league: League, extras: GMLeagueExtras, st
   const weekend: AllStarOutcome = { allStarGameMVPPlayerId: null, threePointChampionId: null, dunkChampionId: null };
   if (isAllStarBreakPending(currentLeague) && !stop.allStar) currentLeague = playAllStarBreak(currentLeague, awardSettings, seed, 0, weekend);
   let sincePass = 0;
-  while (currentLeague.schedule.some((g) => !g.played) && teamGamesPlayed(currentLeague, stop.teamId) < stop.games) {
+  while (currentLeague.schedule.some((g) => !g.played) && teamGamesPlayed(currentLeague, stop.teamId) < stop.games
+      && (!stop.untilDate || !currentLeague.calendarDate || currentLeague.calendarDate < stop.untilDate)) {
     const next = await simulateRound(withoutDeadlineStop(currentLeague), seed);
     if (next === currentLeague || !isProgress(currentLeague, next)) {
       if (!isAllStarBreakPending(currentLeague)) break;

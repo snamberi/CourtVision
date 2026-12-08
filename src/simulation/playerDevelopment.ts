@@ -157,9 +157,11 @@ function advanceProject(p:PlayerSeason,tr:PlayerTraining,team:LeagueTeam,quality
 }
 function trainDay(team:LeagueTeam,league:League,date:string,gameToday:boolean):LeagueTeam{
  const control=copyControl(team.coachingControl??newControl());
- const session=practiceForDate(team,date,gameToday,league.seasonPhase==='playoffs');
+ const teamSession=practiceForDate(team,date,gameToday,league.seasonPhase==='playoffs');
  const settings={...DEFAULT_COACHING_SETTINGS,...league.coachingSettings};
  const seasons=team.seasons.map(original=>{
+  const individual=league.careerTraining?.playerId===original.playerId&&date<=league.careerTraining.until?league.careerTraining.plan:null;
+  const session: PracticeSession=individual==='skills'?{type:'skills',intensity:'hard'}:individual==='film'?{type:'film',intensity:'light'}:individual==='recovery'?{type:'recovery',intensity:'light'}:teamSession;
   const p={...original,positions:original.deferredPositions??original.positions,attributes:copyAttributes(original.deferredTraining??original.attributes)},tr=cloneTrainingLight(original,team);p.training=tr;
   if(tr.teamId!==team.teamId){for(const key of Object.keys(tr.familiarity))tr.familiarity[key]*=.7;tr.teamId=team.teamId;tr.plan.mentorId=undefined;tr.plan.coachId=undefined;tr.roleFamiliarity*=.75;}
   if(tr.plan.mentorId&&!team.seasons.some(s=>s.playerId===tr.plan.mentorId))tr.plan.mentorId=undefined;
@@ -196,7 +198,7 @@ function trainDay(team:LeagueTeam,league:League,date:string,gameToday:boolean):L
   advanceProject(p,tr,team,quality,date,injured,ratingsLocked);
   return {...p,deferredTraining:p.attributes,deferredPositions:p.positions,positions:original.positions,attributes:original.attributes};
  });
- control.practiceDays++;control.lastPracticeDate=date;control.practiceLog=[...(control.practiceLog??[]),{date,...session}].slice(-28);
+ control.practiceDays++;control.lastPracticeDate=date;control.practiceLog=[...(control.practiceLog??[]),{date,...teamSession}].slice(-28);
  const reportKind=control.practiceDays%28===0?'monthly':control.practiceDays%7===0?'weekly':null;
  if(reportKind&&(settings.reportFrequency==='weekly'||settings.reportFrequency==='monthly'&&reportKind==='monthly')){
   const completed=control.practiceLog.slice(reportKind==='weekly'?-7:-28);
@@ -206,7 +208,7 @@ function trainDay(team:LeagueTeam,league:League,date:string,gameToday:boolean):L
   })];
   if(reportKind==='monthly')for(const p of seasons){const tr=p.training!;tr.history.push({date,season:p.season,kind:'training',text:`Monthly training: ${tr.plan.primary}; workload ${Math.round(tr.workload)}/100; ${planOpportunity(p)}`,changes:{...tr.pendingChanges}});tr.pendingChanges={};trimTraining(tr);}
   if(reportKind==='monthly'&&team.rotationReview)items.push(...team.rotationReview.changes.map(c=>`${c.playerId}: ${c.reason}`));
-  control.reports=[{date,season:league.season??'',kind:reportKind as 'weekly'|'monthly',summary:`${reportKind==='weekly'?'Weekly workload and training':'Monthly development and rotation'} report. Last practice: ${session.type}, ${session.intensity}. Temporary workload is separate from permanent ratings.`,items},...control.reports].slice(0,104);
+  control.reports=[{date,season:league.season??'',kind:reportKind as 'weekly'|'monthly',summary:`${reportKind==='weekly'?'Weekly workload and training':'Monthly development and rotation'} report. Last practice: ${teamSession.type}, ${teamSession.intensity}. Temporary workload is separate from permanent ratings.`,items},...control.reports].slice(0,104);
   if(reportKind==='monthly')for(const p of seasons)control.reportBaseline[p.playerId]=calculateOverall(p);
  }
  return {...team,seasons,coachingControl:control};

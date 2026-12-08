@@ -45,7 +45,8 @@ export interface PlayButtonProps {
   deadlineClockLabel?: string | null;
   onOpenDeadline?: () => void;
   onOpenYearInReview?: () => void;
-  seasonSimJob: { running: boolean; progress: ProgressStore<SeasonSimProgress>; start: () => void; cancel: () => void };
+  onSimulateToDecision?: () => void;
+  seasonSimJob: { running: boolean; progress: ProgressStore<SeasonSimProgress>; start: () => void; cancel: () => void; pause?: () => void };
   autoPlayJob: { running: boolean; progress: AutoPlayProgress | null; start: (years: number) => void; cancel: () => void };
 
   // --- phase transitions: each is a single automated step, replacing the old "Continue to X" buttons ---
@@ -148,6 +149,8 @@ export function PlayButton(props: PlayButtonProps) {
               {seasonSimJob.running && (
                 <>
                   <p>Simulating the season in the background{simProgress ? ` — ${simProgress.played}/${simProgress.total} games (${simProgress.pct}%)` : '…'}</p>
+                  {simProgress && <progress aria-label="Season simulation progress" max={simProgress.total} value={simProgress.played} />}
+                  {seasonSimJob.pause && <button onClick={seasonSimJob.pause}>Pause and save</button>}
                   <button onClick={seasonSimJob.cancel}>Cancel</button>
                 </>
               )}
@@ -181,6 +184,7 @@ export function PlayButton(props: PlayButtonProps) {
                     {p.label}
                   </button>
                 ))}
+                {props.onSimulateToDecision && <button onClick={() => doAndClose(props.onSimulateToDecision!)}>Sim to next decision</button>}
                 {!tradeDeadlinePassed && (
                   <button disabled={leagueUnplayedCount === 0} onClick={() => doAndClose(onSimulateToDeadline)}>To Trade Deadline</button>
                 )}

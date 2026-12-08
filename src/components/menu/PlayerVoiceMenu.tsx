@@ -4,6 +4,7 @@ import { openSignIn } from '../../cloud/signIn';
 import { castVote, FEEDBACK_CATEGORIES, loadBallots, loadFeedback, loadPollResults, loadPolls, PAGE_SIZE, pollClosed, submitFeedback, type Feedback, type FeedbackCategory, type Poll } from '../../cloud/playerVoice';
 import { Modal } from '../Modal';
 import { PixelIcon } from '../PixelIcon';
+import { PollBallot } from '../PollBallot';
 import { FeedbackConversation } from '../FeedbackConversation';
 import './playerVoice.css';
 
@@ -160,17 +161,9 @@ function Polls({ userId }: { userId: string | null }) {
     {polls?.rows.map(poll => pollClosed(poll) ? poll.publish_results && <div key={poll.id} className="player-voice-poll">
       <h3>{poll.question}</h3><p>Voting closed.</p>
       {userId ? <ul>{poll.options.map((option, index) => <li key={index}>{option} · {totals[poll.id]?.[index + 1] ?? 0} votes</li>)}</ul> : <SignInNote text="Sign in to see the final results." />}
-    </div> : <fieldset key={poll.id} className="player-voice-poll" disabled={!userId || !!votes[poll.id] || !!busy}>
-      <legend>{poll.question}</legend>
-      {poll.scheduled_close_at && <p>Voting closes <time dateTime={poll.scheduled_close_at}>{new Date(poll.scheduled_close_at).toLocaleString()}</time></p>}
-      {poll.options.map((option, index) => <label key={index}>
-        <input type="radio" name={poll.id} checked={(votes[poll.id] ?? choices[poll.id]) === index + 1}
-          onChange={() => setChoices(previous => ({ ...previous, [poll.id]: index + 1 }))} />
-        {option}
-      </label>)}
-      {votes[poll.id] ? <p role="status">Vote recorded.</p>
-        : userId && <button className="primary" disabled={!choices[poll.id]} onClick={() => void vote(poll.id, choices[poll.id])}>{busy === poll.id ? 'Saving vote…' : 'Vote'}</button>}
-    </fieldset>)}
+    </div> : <PollBallot key={poll.id} poll={poll} picked={choices[poll.id]} recorded={votes[poll.id]} disabled={!userId || !!busy}
+      busy={busy === poll.id} onChoose={option => setChoices(previous => ({ ...previous, [poll.id]: option }))}
+      onVote={userId ? () => void vote(poll.id, choices[poll.id]) : undefined} />)}
     {polls && (page > 0 || polls.count > PAGE_SIZE) && <div className="dialog-actions">
       <button disabled={page === 0 || !!busy} onClick={() => loadPage(page - 1)}>Previous</button>
       <button disabled={(page + 1) * PAGE_SIZE >= polls.count || !!busy} onClick={() => loadPage(page + 1)}>Next</button>

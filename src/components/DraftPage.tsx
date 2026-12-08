@@ -23,6 +23,7 @@ interface Props {
   league: League;
   extras: GMLeagueExtras;
   controlledTeamId: string | null;
+  recallKey?: string;
   onChange: (league: League, extras: GMLeagueExtras) => void;
   onSelectPlayer: (id: string) => void;
   /** The draft is done and Summer League hasn't been played yet this offseason. */
@@ -30,7 +31,7 @@ interface Props {
   onOpenSummerLeague?: () => void;
 }
 
-export function DraftPage({ league, extras, controlledTeamId, onChange, onSelectPlayer, summerLeagueReady, onOpenSummerLeague }: Props) {
+export function DraftPage({ league, extras, controlledTeamId, onChange, onSelectPlayer, recallKey, summerLeagueReady, onOpenSummerLeague }: Props) {
   const scale = rookieScale(league, extras.capSettings);
   const order = currentDraftOrder(league, extras);
   const [message, setMessage] = useState<string | null>(null);
@@ -59,11 +60,15 @@ export function DraftPage({ league, extras, controlledTeamId, onChange, onSelect
   const [clockState, setClockState] = useState({ pick: extras.draftPickIndex, left: PICK_CLOCK });
   const clock = clockState.pick === extras.draftPickIndex ? clockState.left : PICK_CLOCK;
   const [clockOn, setClockOn] = useState(true);
+  const clockContract = rookieContract(extras.draftPickIndex, n, extras.capSettings, league.rulesSettings?.rookieContractLengthYears);
   const warRoom = myTurn && extras.draftDayOpen && !!controlledTeamId && onClock === controlledTeamId;
   const calls = useMemo(() => warRoom ? tradeDownOffers(league, extras, controlledTeamId!) : [], [warRoom, league, extras, controlledTeamId]);
   // Draft-day trades the other way: while others are on the clock, call around to move up.
   const [moveUpOpen, setMoveUpOpen] = useState(false);
-  const moveUps = useMemo(() => moveUpOpen && !warRoom && controlledTeamId ? tradeUpOffers(league, extras, controlledTeamId) : [], [moveUpOpen, warRoom, league, extras, controlledTeamId]);
+  const moveUps = useMemo(() => moveUpOpen && !warRoom && controlledTeamId ? tradeUpOffers(league, extras, controlledTeamId).filter(offer => {
+      const budget = extras.draftMoveBudget?.[controlledTeamId] ?? 0;
+      return !budget || (offer.currentPicksFromB?.length ?? 0) + (offer.picksFromB?.length ?? 0) <= budget;
+    }) : [], [moveUpOpen, warRoom, league, extras, controlledTeamId]);
   useEffect(() => {
     if (!warRoom || !clockOn || confirmingPick) return;
     const t = setTimeout(() => {
@@ -147,6 +152,10 @@ export function DraftPage({ league, extras, controlledTeamId, onChange, onSelect
     {warRoom && <section className="war-room" aria-label="War room">
       <div className="war-room-clock"><span className="pixel-eyebrow">YOU'RE ON THE CLOCK</span><b className={clock <= 10 ? 'urgent' : ''}>0:{String(Math.max(0, clock)).padStart(2, '0')}</b>
         <button onClick={() => setClockOn(o => !o)}>{clockOn ? 'Pause clock' : 'Resume clock'}</button></div>
+      <div className="war-room-calls"><h4>Available at this pick</h4>
+        <p className="hint-text">Rookie deal · {clockContract.yearsRemaining} years · ${(clockContract.annualSalary / 1_000_000).toFixed(2)}M per year</p>
+        <ul>{shortlist.map(p => <li key={p.playerId}>{p.playerId} · projected potential {Math.round(perceivedPotential(p, league, extras, controlledTeamId))}</li>)}</ul>
+      </div>
       <div className="war-room-calls"><h4><PixelIcon name="phone" size={14} /> Calls</h4>{calls.length ? calls.map((c, i) => <div key={i} className="war-room-call"><span><TeamText text={c.note} /></span><button onClick={() => takeCall(c)}>Accept</button></div>)
         : <p className="hint-text">Nobody's calling to move up right now. You can still call around: use "Propose trade" on any pick below.</p>}</div>
       <p className="hint-text">Make your pick from the board below before the clock hits zero, or the war room takes the best player on your board.</p>
@@ -179,7 +188,7 @@ export function DraftPage({ league, extras, controlledTeamId, onChange, onSelect
       </>}<button onClick={() => setTarget(null)}>Cancel</button>
     </section>}
 
-    <ScoutingBoard league={league} extras={extras} controlledTeamId={controlledTeamId} myTurn={myTurn} onChange={onChange} onSelectPlayer={onSelectPlayer}
+    <ScoutingBoard recallKey={recallKey} league={league} extras={extras} controlledTeamId={controlledTeamId} myTurn={myTurn} onChange={onChange} onSelectPlayer={onSelectPlayer}
       onDraft={id => {
         if (!onClock) return;
         const contract = rookieContract(extras.draftPickIndex, n, extras.capSettings, league.rulesSettings?.rookieContractLengthYears);

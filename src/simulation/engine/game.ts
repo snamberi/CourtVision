@@ -26,6 +26,7 @@ import type { ShotType } from './shot';
 export interface TeamInput {
   teamId: string;
   rotationOrder?: string[];
+  doubleTargetId?: string;
   /** 1st/2nd/3rd scoring options (scoringOptions.ts). */
   scoringOptions?: import('../scoringOptions').ScoringOptions;
   seasons: PlayerSeason[];
@@ -185,7 +186,7 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
   const livePace: Record<string, LivePace> = {};
   let homeDefenseCoach = homeCoach, awayDefenseCoach = awayCoach;
   const livePlay: Record<string, PlayCall | undefined> = {};
-  const liveDouble: Record<string, 'none' | 'hot' | PlayerId> = {};
+  const liveDouble: Record<string, 'none' | 'hot' | PlayerId | undefined> = { [home.teamId]: home.doubleTargetId, [away.teamId]: away.doubleTargetId };
   const lastShot: Record<string, PlayCall | undefined> = {};
   const timeoutsUsed: Record<string, number> = { [home.teamId]: 0, [away.teamId]: 0 };
   // A team a person is coaching gets no automatic timeouts from its first decision on (its earlier ones replay as they were).

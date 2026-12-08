@@ -4,8 +4,9 @@ import { TeamLink } from './TeamLink';
 import type { League } from '../simulation/league';
 import { formatSeasonYear } from '../simulation/calendar';
 import { GmCareerTable } from './FrontOfficePanels';
+import { removeFilmMoment } from '../simulation/filmRoom';
 import { FilmRoom } from './FilmRoom';
-import { UniverseLeague } from './career/UniverseLeague';
+import { UniverseArchive } from './career/UniverseArchive';
 
 interface Props {
   extras?: GMLeagueExtras; controlledTeamId?: string | null; onChange?: (l: League) => void;
@@ -21,10 +22,7 @@ export function FranchiseHistoryPage({ league, extras, controlledTeamId, onChang
   return (
     <div className="franchise-history-page">
       <h2>Franchise History</h2>
-      {league.universe?.lastSeason && <details>
-        <summary>{league.universe.playerId}’s final playing season</summary>
-        <UniverseLeague league={league} lastUniverseSeason={league.universe.lastSeason} earlierSeasons={league.universe.earlierSeasons} playerId={league.universe.playerId} />
-      </details>}
+      {league.universe && <UniverseArchive league={league} />}
       {extras && onChange && <LeagueStories50 league={league} extras={extras} controlledTeamId={controlledTeamId ?? null} onChange={onChange} onSelectPlayer={onSelectPlayer} />}
       <p className="hint-text">One entry is archived every time you advance past a season's playoffs into the draft.</p>
       {history.length === 0 ? (
@@ -50,7 +48,7 @@ export function FranchiseHistoryPage({ league, extras, controlledTeamId, onChang
         </table>
       )}
       {onWatchFilm && onChange && <FilmRoom league={league} onWatch={onWatchFilm}
-        onRemove={id => onChange({ ...league, filmRoom: league.filmRoom?.filter(film => film.id !== id) })} />}
+        onRemove={id => onChange(removeFilmMoment(league, id))} />}
       {league.frontOffice && <section className="franchise-gm-career">
         <h3>Your GM career</h3>
         <GmCareerTable league={league} />

@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
 import { loadFeedbackReplies, sendFeedbackReply, type Feedback, type FeedbackReply } from '../cloud/playerVoice';
 
-export function FeedbackConversation({ item }: { item: Feedback }) {
+export function FeedbackConversation({ item, developer = false }: { item: Feedback; developer?: boolean }) {
   const [open, setOpen] = useState(false);
   const [replies, setReplies] = useState<FeedbackReply[] | null>(null);
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
   const [revision, setRevision] = useState(0);
+  const [template, setTemplate] = useState(() => {
+    try { return developer ? localStorage.getItem('cv-dev-reply-template') ?? '' : ''; } catch { return ''; }
+  });
   useEffect(() => {
     if (!open) return;
     let live = true;
@@ -33,6 +36,13 @@ export function FeedbackConversation({ item }: { item: Feedback }) {
       </li>)}</ol> : null}
       {item.status === 'New' && <form onSubmit={event => { event.preventDefault(); void send(); }}>
         <label>Reply<textarea value={body} onChange={event => setBody(event.target.value)} maxLength={2000} rows={2} required /></label>
+        {developer && <div className="cvd-formrow">
+          <button type="button" onClick={() => setBody(template)} disabled={!template}>Use saved reply</button>
+          <button type="button" disabled={!body.trim()} onClick={() => {
+            try { localStorage.setItem('cv-dev-reply-template', body); setTemplate(body); }
+            catch { setFailure('Browser storage is unavailable.'); }
+          }}>Save reply as template</button>
+        </div>}
         <button type="submit" disabled={busy || !body.trim()}>Send reply</button>
       </form>}
     </>}

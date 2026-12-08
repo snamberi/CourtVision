@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { careerRankReason } from '../career/modes';
 import { makeScenarioCode, readScenarioCode, scenarioProgress } from '../retention/scenarioCode';
-import { canWatchFilm, saveFilmMoment } from '../simulation/filmRoom';
+import { canWatchFilm, removeFilmMoment, saveFilmMoment } from '../simulation/filmRoom';
 import { generateFullLeague } from '../simulation/leagueGenerator';
+import { discussCareerRole } from '../career/careerOffice';
+import type { CareerMeta } from '../career/career';
+import { playoffGamePlan, playoffPlanKey } from '../simulation/playoffPlans';
 import { simulateGame } from '../simulation/engine/game';
 import { clutchPossessions, runClutchPossession } from '../simulation/takeTheCourt';
 import { isOfficialLeague } from '../simulation/frontOffice';
@@ -55,7 +58,33 @@ describe('Update 51 sharing and replay', () => {
     expect(renamed.filmRoom).toHaveLength(1);
     expect(renamed.filmRoom?.[0].title).toBe('Winning possession');
     expect(canWatchFilm(renamed, renamed.filmRoom![0])).toBe(true);
-    expect(canWatchFilm({ ...renamed, season: '2027-28' }, renamed.filmRoom![0])).toBe(false);
+    expect(canWatchFilm({ ...renamed, season: '2027-28', schedule: [] }, renamed.filmRoom![0])).toBe(true);
+    const full = saveFilmMoment(renamed, scheduled.id, { ...film, wholeGame: true, index: 0 });
+    expect(full.filmRoom).toHaveLength(2);
+    expect(Object.keys(full.filmGames ?? {})).toHaveLength(1);
+    const one = removeFilmMoment(full, full.filmRoom![0].id);
+    const none = removeFilmMoment(one, one.filmRoom![0].id);
+    expect(none.filmGames).toEqual({});
+  });
+
+  it('applies coach requests and playoff plans against the real roster', () => {
+    const { league, extras } = start();
+    const [home, away] = league.teams;
+    const player = home.seasons[0];
+    const meta = { playerId: player.playerId } as CareerMeta;
+    const role = discussCareerRole({ id: 'test', league, extras, phase: 'inSeason' }, meta, 'starter');
+    expect(role?.text).toContain('Coach wants');
+    const starters = home.seasons.slice(0, 5).map(row => row.playerId);
+    const closing = home.seasons.slice(-5).map(row => row.playerId);
+    const original = { coach: home.coach, rotationOrder: home.rotationOrder };
+    const plan = playoffGamePlan({ ...league, playoffPlans: { [playoffPlanKey(home.teamId, away.teamId)]: {
+      teamId: home.teamId, opponentId: away.teamId, season: league.season!, starters, closing, scheme: 'switch', double: away.seasons[0].playerId,
+    } } }, home, away.teamId, home.seasons);
+    expect(plan.rotationOrder).toEqual(expect.arrayContaining(starters));
+    expect(plan.coach?.rotationPolicy?.closing).toEqual(closing);
+    expect(plan.coach?.defensiveScheme).toBe('switch');
+    expect(plan.doubleTargetId).toBe(away.seasons[0].playerId);
+    expect(playoffGamePlan(league, home, away.teamId, home.seasons)).toEqual(original);
   });
 
   it('keeps eligibility consistent for Rookie, Universe, and Create Anything', () => {

@@ -1,3 +1,4 @@
+import { playoffGamePlan } from './playoffPlans';
 import { recordTargets50 } from './replayStories50';
 import { prepareCoachingForGame, finishCoachingGame } from './playerDevelopment';
 import { gameStaffCoach } from './staffManagement';
@@ -178,7 +179,7 @@ function playPostseasonGame(league: League, teamAId: string, teamBId: string, te
   const availableB = teamB.seasons.filter((s) => !isOut(s.playerId) && !s.twoWay);
   const seasonsA = availableA.length >= 5 ? availableA : teamA.seasons;
   const seasonsB = availableB.length >= 5 ? availableB : teamB.seasons;
-  const side = (t: typeof teamA, seasons: typeof seasonsA, home: boolean) => ({ teamId: t.teamId, seasons, coach: t.coach, chemistry: t.chemistry, coachIdentity: gameStaffCoach(t), rotationOrder: t.rotationOrder, scoringOptions: t.scoringOptions, ...gameBoost(league, t, seasons.map(s => s.playerId), home) });
+  const side = (t: typeof teamA, seasons: typeof seasonsA, home: boolean) => ({ teamId: t.teamId, seasons, chemistry: t.chemistry, coachIdentity: gameStaffCoach(t), ...playoffGamePlan(league, t, t === teamA ? teamBId : teamAId, seasons), scoringOptions: t.scoringOptions, ...gameBoost(league, t, seasons.map(s => s.playerId), home) });
   const result = simulateGame({
     recordTargets50: recordTargets50(league, [teamA.teamId, teamB.teamId], true),
     home: teamAHosts ? side(teamA, seasonsA, true) : side(teamB, seasonsB, true),

@@ -1,4 +1,5 @@
 import { OfficeArt } from './OfficeDisplay';
+import { useScreenRecall } from '../navigation/screenRecall';
 import { Fragment, useMemo, useState } from 'react';
 import type { League } from '../simulation/league';
 import type { DraftProspect, GMLeagueExtras } from '../simulation/gm';
@@ -26,14 +27,17 @@ const COMBINE_COLS: { key: CombineKey; label: string; fmt: (v: number) => string
 
 interface Props {
   league: League; extras: GMLeagueExtras; controlledTeamId: string | null; myTurn: boolean;
+  recallKey?: string;
   onDraft: (prospectId: string) => void; onChange: (league: League, extras: GMLeagueExtras) => void; onSelectPlayer: (id: string) => void;
 }
 
 /** The draft board as the user's front office sees it: fogged potential ranges, combine numbers and workouts. */
-export function ScoutingBoard({ league, extras, controlledTeamId, myTurn, onDraft, onChange, onSelectPlayer }: Props) {
-  const [view, setView] = useState<View>('board');
-  const [open, setOpen] = useState<string | null>(null);
-  const [sort, setSort] = useState<{ key: CombineKey; dir: 1 | -1 }>({ key: 'maxVertical', dir: -1 });
+export function ScoutingBoard({ league, extras, controlledTeamId, myTurn, onDraft, onChange, onSelectPlayer: openProfile, recallKey }: Props) {
+  const recall = useScreenRecall<{ view: View; open: string | null; sort: { key: CombineKey; dir: 1 | -1 } }>(recallKey);
+  const [view, setView] = useState<View>(recall.previous?.view ?? 'board');
+  const [open, setOpen] = useState<string | null>(recall.previous?.open ?? null);
+  const [sort, setSort] = useState<{ key: CombineKey; dir: 1 | -1 }>(recall.previous?.sort ?? { key: 'maxVertical', dir: -1 });
+  const onSelectPlayer = (id: string) => { recall.remember({ view, open, sort }); openProfile(id); };
   const [note, setNote] = useState<string | null>(null);
   const team = controlledTeamId;
   const queue = team && league.teams.some(t => t.teamId === team) ? draftQueueFor(league, extras, team) : null;

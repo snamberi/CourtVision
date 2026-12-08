@@ -3,10 +3,11 @@ import { IS_DESKTOP_BUILD } from '../appMode';
 /*
  * Anonymous gameplay events for Umami (web only): which modes get started and finished, which features get used.
  * Only fixed event names and short, whitelisted values are sent: never names, save contents, ids or free text.
+ * Signed-in milestone events also increment a server aggregate by day and mode.
  * Nothing is sent in the Windows edition, or when the browser sends a Global Privacy Control or Do Not Track signal.
  */
 
-export type EventName = 'account' | 'pvp' | 'daily_goal' | 'clip' | 'league_code' | 'leaderboard' | 'mode_start' | 'mode_finish' | 'weekly_start' | 'share_card' | 'backup' | 'whats_new' | 'app_install' | 'claim_rank';
+export type EventName = 'account' | 'pvp' | 'daily_goal' | 'clip' | 'league_code' | 'leaderboard' | 'mode_start' | 'mode_finish' | 'mode_first_result' | 'weekly_start' | 'share_card' | 'backup' | 'whats_new' | 'app_install' | 'claim_rank';
 type Value = string | number | boolean;
 type Umami = { track: (event: string, data?: Record<string, Value>) => void };
 
@@ -39,6 +40,17 @@ function flush() {
 
 export function track(event: EventName, data: Record<string, Value> = {}): void {
   if (!trackingAllowed()) return;
+  if ((event === 'mode_start' || event === 'mode_finish' || event === 'mode_first_result') && typeof data.mode === 'string') {
+    const mode = ['real', 'random', 'world'].includes(data.mode) ? 'franchise' : data.mode;
+    if (['career', 'franchise', 'draft', 'hunt', 'survival', 'perfect', 'story', 'worldgames', 'rebuild', 'yourCareer', 'category'].includes(mode)) {
+      const step = event === 'mode_first_result' ? 'first_result' : event === 'mode_start' ? 'start' : 'finish';
+      void import('../cloud/account').then(async ({ getAccount, supa }) => {
+        if (!getAccount().userId) return;
+        const client = await supa();
+        await client.rpc('cv_note_mode_milestone', { game_mode: mode, game_step: step });
+      }).catch(() => {});
+    }
+  }
   if (queue.length < 20) queue.push([event, clean(data)]);
   if (!listening) { listening = true; window.addEventListener('courtvision:umami-ready', flush); }
   flush();

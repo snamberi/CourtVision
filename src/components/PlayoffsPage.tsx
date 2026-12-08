@@ -1,3 +1,4 @@
+import { PlayoffGamePlan } from './PlayoffGamePlan';
 import { SeasonHeading } from './SeasonHeading';
 import { rivalryBadge } from '../simulation/rivalry';
 import { TeamLink } from './TeamLink';
@@ -66,6 +67,7 @@ export function PlayoffsPage({ league, onChange, bracket, onBracketChange, onCel
   };
   const mySeries = bracket && controlledTeamId ? [...bracket.rounds.flat()].reverse().find(s => s.teamAId === controlledTeamId || s.teamBId === controlledTeamId) ?? null : null;
   const myAlive = !!mySeries && (!mySeries.winnerTeamId || (mySeries.winnerTeamId === controlledTeamId && !bracket?.championTeamId));
+  const opponentId = mySeries && (mySeries.teamAId === controlledTeamId ? mySeries.teamBId : mySeries.teamAId);
   const simRound = () => {
     if (!bracket) return;
     const step = simulateCurrentPlayoffRound(bracket, league, 1000);
@@ -131,6 +133,7 @@ export function PlayoffsPage({ league, onChange, bracket, onBracketChange, onCel
   return (
     <div className="playoffs-page">
       <SeasonHeading title="Playoffs" art="legends" />
+      {myAlive && controlledTeamId && opponentId && <PlayoffGamePlan league={league} teamId={controlledTeamId} opponentId={opponentId} onChange={onChange} />}
       {mySeries && <section className={`my-series${mySeries.winnerTeamId && mySeries.winnerTeamId !== controlledTeamId ? ' out' : ''}`} aria-label="Your series">
         <span className="pixel-eyebrow">YOUR SERIES · {roundName(bracket!, mySeries.round).toUpperCase()}</span>
         <div className="my-series-score">

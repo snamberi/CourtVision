@@ -10,6 +10,8 @@ import { deadlineNews } from './deadlineDay';
 import { negotiationStories } from './agents';
 import { carouselNews } from './coachingCarousel';
 import { rivalryWeekNews } from './rivalryWeek';
+import { universeChapterList } from '../career/universe';
+import { stories50, tradeTree50 } from './leagueStories50';
 import { rivalNews } from './gmRivals';
 
 /** Game days that get a "Play of the Night" story; older nights roll off like any other news. */
@@ -45,6 +47,51 @@ export function generateNewsFeed(league: League, extras: GMLeagueExtras, maxItem
   const items: NewsItem[] = [];
   const add = (item: NewsItem) => items.push({ season, ...item, id: `${item.season ?? season}:${item.id}` });
   const players = [...league.teams.flatMap(t => t.seasons), ...extras.freeAgents];
+  for (const [index, chapter] of universeChapterList(league.universe).entries()) {
+    const draft = chapter.draft;
+    const job = chapter.job;
+    if (draft) add({ id: `universe-draft:${chapter.careerId}`, category: 'Draft', season: draft.season,
+      teamId: draft.teamId, teamName: draft.teamName, playerId: chapter.playerId, order: 250_000,
+      headline: draft.pick == null ? `${chapter.playerId} enters the league as an undrafted prospect.` :
+        `${name(draft.teamId!)} select ${chapter.playerId} at No. ${draft.pick}.`,
+      detail: `The league opens generation ${index + 1} of this Universe.` });
+    if (!job) continue;
+    const oldRival = [...(league.franchiseHistory ?? [])].reverse().find(record => chapter.seasons?.some(year =>
+      year.season === record.season && year.teamId === job.teamId) && record.bracket?.rounds.flat().some(series =>
+        series.winnerTeamId && (series.teamAId === job.teamId || series.teamBId === job.teamId)));
+    const oldSeries = oldRival?.bracket?.rounds.flat().find(series =>
+      series.winnerTeamId && (series.teamAId === job.teamId || series.teamBId === job.teamId));
+    const rival = oldSeries && (oldSeries.teamAId === job.teamId ? oldSeries.teamBId : oldSeries.teamAId);
+    const rematch = rival && league.schedule.find(game => game.played &&
+      ((game.homeTeamId === job.teamId && game.awayTeamId === rival) || (game.awayTeamId === job.teamId && game.homeTeamId === rival)));
+    if (oldRival && rival && rematch) add({ id: `universe-rematch:${chapter.careerId}:${rival}`, category: 'Rivalries',
+      teamId: job.teamId, teamName: name(job.teamId), gameId: rematch.id, order: 220_000,
+      headline: `${chapter.playerId} meets an old playoff opponent from the front office.`,
+      detail: `${name(job.teamId)} faced ${name(rival)} in the ${formatSeasonYear(oldRival.season)} playoffs during ${chapter.playerId}’s playing career.` });
+    const playedSeasons = new Set(chapter.seasons?.map(year => year.season) ?? []);
+    const staff = league.teams.filter(t => t.coachIdentity?.formerPlayerId && t.coachIdentity.formerPlayerId !== chapter.playerId);
+    for (const club of staff) {
+      const former = club.coachIdentity!.formerPlayerId!;
+      const together = league.franchiseHistory?.find(record => playedSeasons.has(record.season) && record.teamSeasons?.some(team =>
+        team.roster.some(p => p.playerId === chapter.playerId) && team.roster.some(p => p.playerId === former)));
+      if (together) add({ id: `universe-teammate:${chapter.careerId}:${former}`, category: 'Teams',
+        teamId: club.teamId, teamName: club.name, playerId: former, order: 220_000,
+        headline: `${chapter.playerId}’s former teammate is now coaching ${club.name}.`,
+        detail: `${former} played alongside ${chapter.playerId} in ${formatSeasonYear(together.season)}. They are both in the league again.` });
+    }
+    const trade = stories50(league).trades.find(t => [...t.fromA, ...t.fromB].some(asset => asset.id === chapter.playerId));
+    if (trade) {
+      const receiver = trade.fromA.some(asset => asset.id === chapter.playerId) ? trade.teamA : trade.teamB;
+      for (const pick of tradeTree50(league, trade, receiver).filter(node => node.drafted)) {
+        const player = pick.drafted!.playerId;
+        const awards = league.franchiseHistory?.find(row => row.mvpPlayerId === player || row.fmvpPlayerId === player);
+        if (awards) add({ id: `universe-trade:${chapter.careerId}:${player}`, category: 'Transactions', season: awards.season,
+          teamId: receiver, teamName: name(receiver), playerId: player, order: 220_000,
+          headline: `The ${chapter.playerId} trade helped launch ${player}’s career.`,
+          detail: `The deal sent a pick to ${name(receiver)}, which used it on the future ${awards.mvpPlayerId === player ? 'league' : 'Finals'} MVP.` });
+      }
+    }
+  }
   // The latest World Games, while it is this summer's news.
   const wg = league.worldGames?.history.at(-1);
   if (wg && !activeSeasonPhase(league)) {

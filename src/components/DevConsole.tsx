@@ -7,6 +7,7 @@ import { usernameProblem } from '../lib/names';
 import { RELICS } from '../relics/relics';
 import { SHOP_COSMETICS, SECRET_COSMETICS } from '../relics/shopCosmetics';
 import { calculatedBreakdown, type DevMetric } from '../analytics/devDashboardMetrics';
+import { GiveawayDashboard, ModeProgressDashboard, ReleaseWorkspace } from './DevExpansion';
 import { DevFeedback, DevPolls } from './DevPlayerVoice';
 
 type Value = number|string|null;
@@ -18,7 +19,7 @@ type Audit = {gm:string;action:string;reason:string;before_value:unknown;after_v
 type Details = {community:Metric[];simulation:Metric[];modes:Metric[];social:Metric[];careers:Career[];careerRecords:({label:string;name:string;gm:string;value:Value}|null)[];giftHistory:Gift[];audit:Audit[];inventory:{table_name:string;columns:number}[]};
 const navigation = [
   { label: 'Analytics', tabs: ['Overview','Live players','Community','Simulation','Game modes','In-game records','Social & economy'] },
-  { label: 'Manage', tabs: ['Players','Gifts','Database','Luck override','Audit log'] },
+  { label: 'Manage', tabs: ['Players','Gifts','Release workspace','Database','Luck override','Audit log'] },
   { label: 'Player input', tabs: ['Feedback & Support', 'Community Polls'] },
 ] as const;
 type Tab=typeof navigation[number]['tabs'][number];
@@ -30,6 +31,15 @@ function Metrics({items}:{items:Metric[]}){return <div className="cvd-grid cvd-m
 function DataTable({headers,rows}:{headers:string[];rows:ReactNode[][]}){return <div className="cvd-tablewrap"><table><thead><tr>{headers.map((h,i)=><th key={i}>{h}</th>)}</tr></thead><tbody>{rows.length?rows.map((row,i)=><tr key={i}>{row.map((v,j)=><td key={j}>{v}</td>)}</tr>):<tr><td colSpan={headers.length}>No records.</td></tr>}</tbody></table></div>}
 function PlayerTools({giftMode,changed}:{giftMode:boolean;changed:()=>void}){
  const [search,setSearch]=useState(''),[query,setQuery]=useState(''),[page,setPage]=useState(0),[rows,setRows]=useState<Player[]>([]),[total,setTotal]=useState(0),[selected,setSelected]=useState<Player|null>(null);
+ const [eligible,setEligible]=useState<number|null>(null);
+ useEffect(() => {
+   if (!giftMode) return;
+   let live = true;
+   void import('../cloud/devExpansion').then(m => m.loadGiveaways()).then(data => {
+     if (live) setEligible(data.eligible);
+   }, () => {});
+   return () => { live = false; };
+ }, [giftMode]);
  const [loading,setLoading]=useState(true),[revision,setRevision]=useState(0),[status,setStatus]=useState(''),[busy,setBusy]=useState(false),[name,setName]=useState(''),[reason,setReason]=useState('');
  const [amounts,setAmounts]=useState({coins:'0',gems:'0',spins:'0',lucky:'0'}),[message,setMessage]=useState(''),[items,setItems]=useState<string[]>([]),[cosmetics,setCosmetics]=useState<string[]>([]),[item,setItem]=useState(''),[cosmetic,setCosmetic]=useState('');
  const [giveaway,setGiveaway]=useState(false),[title,setTitle]=useState('');
@@ -104,6 +114,7 @@ function PlayerTools({giftMode,changed}:{giftMode:boolean;changed:()=>void}){
    </>}
    {giftMode&&(giveaway||selected)&&<fieldset disabled={busy||(!giveaway&&(!selectable||!!selected?.banned))}>
     <legend>{giveaway?'Reward per account':'Reward'}</legend>
+    {giveaway && <p className="cvd-note">{eligible == null ? 'Checking eligible accounts…' : `${eligible.toLocaleString()} registered accounts eligible right now.`}</p>}
     {giveaway&&<label>Giveaway title<input minLength={3} maxLength={60} value={title} onChange={e=>setTitle(e.target.value)}/></label>}
     <div className="cvd-fields">{(Object.keys(amounts) as (keyof typeof amounts)[]).map(k=><label key={k}>
      {{coins:'Coins',gems:'Gems',spins:'Spins',lucky:'Lucky Spins'}[k]}
@@ -186,10 +197,13 @@ export function DevConsole({children}:{children:(showLivePlayers:()=>void)=>Reac
  {tab==='Simulation'&&<p className="cvd-note">Career averages are unweighted across stored career records; PvP averages use recorded score pairs. These are not league-wide engine benchmarks. Local franchise possession data, shooting percentages and pace are not uploaded.</p>}
  {tab==='In-game records'&&details&&<><section className="cvd-panel"><h2>Career record holders</h2><DataTable headers={['Record','Player','GM','Value']} rows={details.careerRecords.filter(r=>r!==null).map(r=>[r.label,r.name,r.gm,num(r.value)])}/></section><section className="cvd-panel"><h2>Top 100 stored careers by legacy</h2><DataTable headers={['Player','GM','Legacy','Seasons','Titles','MVP','AS','PPG','RPG','APG','Points']} rows={details.careers.map(r=>[r.name,r.gm,num(r.legacy),num(r.seasons),num(r.titles),num(r.mvps),num(r.all_stars),num(r.ppg),num(r.rpg),num(r.apg),num(r.points)])}/></section></>}
  {tab==='Live players'&&<LivePlayers/>}
+ {tab==='Game modes'&&<ModeProgressDashboard revision={revision}/>}
+ {tab==='Release workspace'&&<ReleaseWorkspace/>}
  {tab==='Feedback & Support'&&<DevFeedback refresh={revision}/>}
  {tab==='Community Polls'&&<DevPolls refresh={revision}/>}
  {tab==='Luck override'&&<><LuckTools/><SpinBonusTools/></>}
  {(tab==='Players'||tab==='Gifts')&&<PlayerTools key={tab} giftMode={tab==='Gifts'} changed={refresh}/>}
+ {tab==='Gifts'&&<GiveawayDashboard revision={revision}/>}
  {tab==='Gifts'&&details&&<section className="cvd-panel"><h2>Recent gift history (up to 100)</h2><DataTable headers={['Sender','Recipient','Coins','Gems','Spins','Lucky','Relics','Cosmetics','Status','Date']} rows={details.giftHistory.map(g=>[g.sender,g.recipient,num(g.coins),num(g.gems),num(g.spins),num(g.lucky),g.items?.join(', ')||'—',g.cosmetics?.join(', ')||'—',g.claimed?'Claimed':'Pending',stamp(g.created_at)])}/></section>}
  {tab==='Database'&&details&&<section className="cvd-panel"><h2>Public schema inventory</h2><p>Metadata only. Private saves, emails, credentials, chat contents and payment data are intentionally excluded.</p><DataTable headers={['Table / view','Columns']} rows={details.inventory.map(r=>[r.table_name,num(r.columns)])}/></section>}
  {tab==='Audit log'&&details&&<section className="cvd-panel"><h2>Recent owner actions</h2><DataTable headers={['GM','Action','Reason','Before','After','Date']} rows={details.audit.map(a=>[a.gm,a.action,a.reason,JSON.stringify(a.before_value),JSON.stringify(a.after_value),stamp(a.created_at)])}/></section>}

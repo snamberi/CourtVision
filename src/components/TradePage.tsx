@@ -1,6 +1,7 @@
 import { RosterHeading } from './RosterHeading';
 import { TeamLink, TeamText } from './TeamLink';
 import { shortMoney } from '../lib/humanize';
+import { useScreenRecall } from '../navigation/screenRecall';
 import { useState } from 'react';
 import type { League, LeagueTeam } from '../simulation/league';
 import type { GMLeagueExtras, FutureDraftPick, TradeProposal } from '../simulation/gm';
@@ -19,6 +20,8 @@ import { rivalOf, rivalRefuses } from '../simulation/gmRivals';
 
 interface Props {
   sandboxMode?: boolean;
+  recallKey?: string;
+  onSelectPlayer?: (id: string) => void;
   league: League;
   extras: GMLeagueExtras;
   controlledTeamId: string | null;
@@ -32,18 +35,19 @@ function pickLabel(pick: FutureDraftPick): string {
   return `${pick.year} Round ${pick.round}${pick.protection ? ` (${pick.protection.label})` : ''}${pick.rolledFrom ? ` · rolled over from ${pick.rolledFrom}` : ''}`;
 }
 
-export function TradePage({ league, extras, controlledTeamId, onChange, onToast, onOnlineOffer, sandboxMode = false }: Props) {
+export function TradePage({ league, extras, controlledTeamId, onChange, onToast, onOnlineOffer, recallKey, onSelectPlayer, sandboxMode = false }: Props) {
   const deadlinePassed = isTradeDeadlinePassed(league);
   const showValues = extras.tradeSettings.showValues === true;
   const tradingBlocked = deadlinePassed;
   const currentYear = parseInt((league.season ?? '2026').slice(0, 4), 10);
-  const [selectedAId, setTeamAId] = useState(controlledTeamId ?? league.teams[0].teamId);
+  const recall = useScreenRecall<{ teamAId: string; teamBId: string; fromA: string[]; fromB: string[]; picksFromA: string[]; picksFromB: string[] }>(recallKey);
+  const [selectedAId, setTeamAId] = useState(recall.previous?.teamAId ?? controlledTeamId ?? league.teams[0].teamId);
   const teamAId = sandboxMode ? selectedAId : controlledTeamId ?? ''; 
-  const [teamBId, setTeamBId] = useState(league.teams.find((t) => t.teamId !== teamAId)?.teamId ?? league.teams[0].teamId);
-  const [fromA, setFromA] = useState<string[]>([]);
-  const [fromB, setFromB] = useState<string[]>([]);
-  const [picksFromA, setPicksFromA] = useState<string[]>([]);
-  const [picksFromB, setPicksFromB] = useState<string[]>([]);
+  const [teamBId, setTeamBId] = useState(recall.previous?.teamBId ?? league.teams.find((t) => t.teamId !== teamAId)?.teamId ?? league.teams[0].teamId);
+  const [fromA, setFromA] = useState(recall.previous?.fromA ?? []);
+  const [fromB, setFromB] = useState(recall.previous?.fromB ?? []);
+  const [picksFromA, setPicksFromA] = useState(recall.previous?.picksFromA ?? []);
+  const [picksFromB, setPicksFromB] = useState(recall.previous?.picksFromB ?? []);
   const [message, setMessage] = useState<string | null>(null);
   const [counter, setCounter] = useState<Counter | null>(null);
   const [review, setReview] = useState(false);
@@ -216,14 +220,18 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
     <div className="trade-roster" role="group" aria-label={`${team.name} players`}>
       <div className="trade-roster-head" aria-hidden="true"><span /><span>Player</span><span>Pos</span><span>OVR</span><span>Salary</span>{showValues && <span>Value</span>}</div>
       {[...team.seasons].sort((a, b) => calculateOverall(b) - calculateOverall(a)).map((s) => (
-        <label key={s.playerId} className={`trade-roster-row ${selected.includes(s.playerId) ? 'on' : ''}`}>
-          <input type="checkbox" checked={selected.includes(s.playerId)} onChange={() => toggle(selected, setSelected, s.playerId)} />
-          <PlayerNameTag season={s} playerId={s.playerId} teamId={s.teamId} jerseyNumber={s.jerseyNumber} size={22} />
+        <div key={s.playerId} className={`trade-roster-row ${selected.includes(s.playerId) ? 'on' : ''}`}>
+          <input aria-label={`Include ${s.playerId} in trade`} type="checkbox" checked={selected.includes(s.playerId)} onChange={() => toggle(selected, setSelected, s.playerId)} />
+          {onSelectPlayer ? <button type="button" className="link-button" onClick={() => {
+            recall.remember({ teamAId, teamBId, fromA, fromB, picksFromA, picksFromB });
+            onSelectPlayer(s.playerId);
+          }}><PlayerNameTag season={s} playerId={s.playerId} teamId={s.teamId} jerseyNumber={s.jerseyNumber} size={22} /></button>
+          : <PlayerNameTag season={s} playerId={s.playerId} teamId={s.teamId} jerseyNumber={s.jerseyNumber} size={22} />}
           <span className="trade-roster-pos">{primaryPosition(s)}</span>
           <b className="trade-roster-ovr">{calculateOverall(s)}</b>
           <span className="trade-roster-money">{shortMoney(extras.contracts[s.playerId]?.annualSalary ?? 0)}</span>
           {showValues && <span className="trade-roster-money">{computeTradeValue(s).toFixed(0)}</span>}
-        </label>
+        </div>
       ))}
     </div>
   );

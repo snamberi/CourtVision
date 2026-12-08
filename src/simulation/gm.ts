@@ -130,6 +130,7 @@ export interface GMLeagueExtras {
   /** The consensus big board at the start of the draft: prospect id -> rank (0 = best). */
   draftBoard?: Record<string, number>;
   draftQueue?: Record<TeamId, { season: string; ids: PlayerId[]; useOnSim: boolean }>;
+  draftMoveBudget?: Record<TeamId, number>;
   draftScoutNeeds?: Record<TeamId, { need: 'rim' | 'shooting' | 'passing' | 'rebounding'; fromPick: number }>;
   watchList?: PlayerId[]; // players the user is tracking (trade targets, prospects, rivals), independent of roster
   futurePicks?: FutureDraftPick[]; // tradeable draft-pick futures ledger (this year + several years out), see below
@@ -299,6 +300,7 @@ export function capSpaceRemaining(contracts: Record<PlayerId, Contract>, team: L
 
 // ---- Trades ----
 export interface TradeProposal {
+  deadlineExpiresHour?: number;
   teamAId: TeamId;
   teamBId: TeamId;
   playersFromA: PlayerId[];

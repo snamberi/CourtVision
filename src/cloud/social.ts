@@ -42,7 +42,10 @@ export async function sendGift(to: string): Promise<{ ok: true; left: number }> 
 
 /** Collects every waiting gift into the Relic Vault. Returns what came in. */
 export async function claimGifts(): Promise<{ coins: number; lucky: number; from: string[]; spins?: number; gems?: number; items?: string[]; cosmetics?: string[] }> {
-  const rewards = await claimRewardRpc('claim_gifts_v2');
+  const rewards = await claimRewardRpc('claim_gifts_v2').catch(error => {
+    void import('./devExpansion').then(m => m.noteGiftClaimError()).catch(() => {});
+    throw error;
+  });
   const got = { coins: rewards.reduce((n, r) => n + r.coins, 0), lucky: rewards.reduce((n, r) => n + r.lucky, 0),
     spins: rewards.reduce((n, r) => n + r.spins, 0), gems: rewards.reduce((n, r) => n + r.gems, 0),
     items: rewards.flatMap(r => r.items), cosmetics: rewards.flatMap(r => r.cosmetics), from: rewards.map(r => r.label) };

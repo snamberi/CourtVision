@@ -240,7 +240,8 @@ function withDeadline(league: League, patch: Partial<DeadlineDayState>): League 
 
 /** Calls that no longer work (a player in them has moved, or the money no longer fits) drop off your phone. */
 export function pruneOffers(league: League, extras: GMLeagueExtras): GMLeagueExtras {
-  const live = extras.pendingTradeOffers.filter(o => validateTrade(league, extras, o).valid);
+  const day = thisSeason(league);
+  const live = extras.pendingTradeOffers.filter(o => (!day || o.deadlineExpiresHour == null || day.hour < o.deadlineExpiresHour) && validateTrade(league, extras, o).valid);
   return live.length === extras.pendingTradeOffers.length ? extras : { ...extras, pendingTradeOffers: live };
 }
 
@@ -260,7 +261,7 @@ function phoneCall(league: League, extras: GMLeagueExtras, controlledTeamId: str
   const partner = offer.teamAId === controlledTeamId ? offer.teamBId : offer.teamAId;
   return {
     league: withDeadline(league, { calls: [...d.calls, { hour, teamId: partner }] }),
-    extras: { ...extras, pendingTradeOffers: [...extras.pendingTradeOffers, offer] },
+    extras: { ...extras, pendingTradeOffers: [...extras.pendingTradeOffers, { ...offer, deadlineExpiresHour: Math.min(DEADLINE_HOURS, hour + 2) }] },
     trades: [], call: partner,
   };
 }

@@ -12,6 +12,7 @@ import { CoachOnlyCard, CoachOnlyNotice } from './components/CoachOnlyCard';
 import { HistoryTour, historyTourDone } from './components/HistoryTour';
 import { RewindPage } from './components/RewindPage';
 import { prepareRewind } from './storage/saves';
+import { DynastyDesk } from './components/DynastyDesk';
 import { canStartUniverseDraft, prepareUniverseDraft } from './career/universeHandoff';
 import type { CareerWorld } from './career/storage';
 import { appendInbox, loadInbox, unreadCount } from './inbox';
@@ -358,10 +359,22 @@ const debouncedSave = createDebouncedSave();
 
 function App() {
   const [screen, setScreen] = useState<Screen>('menu');
+  const [careerDecisionId, setCareerDecisionId] = useState<string | null>(null);
+  const openCareerDecision = useCallback((id: string) => { setCareerDecisionId(id); setScreen('career'); }, []);
+  const [profileReturn, setProfileReturn] = useState<{ saveId: string | null; tab: Tab } | null>(null);
   const [universeDraft, setUniverseDraft] = useState<CareerWorld | null>(null);
   const [menuSection, setMenuSection] = useState<MenuSection>('play');
   // The profile tab the menu phone asked for (Achievements, Season Pass); Profile opens on its first tab.
   const [profileTab, setProfileTab] = useState<'profile' | 'achievements'>('profile');
+  const [saveStatus, setSaveStatus] = useState<{ saveId: string; state: 'saved' | 'pending' | 'failed'; at?: number } | null>(null);
+  useEffect(() => {
+    const listen = (event: Event) => setSaveStatus(old => {
+      const incoming = (event as CustomEvent<{ saveId: string; state: 'saved' | 'pending' | 'failed'; at?: number }>).detail;
+      return { ...incoming, at: incoming.at ?? (old?.saveId === incoming.saveId ? old.at : undefined) };
+    });
+    window.addEventListener('courtvision:save-status', listen);
+    return () => window.removeEventListener('courtvision:save-status', listen);
+  }, []);
   const [saveSummaries, setSaveSummaries] = useState<SaveSummary[]>([]);
   const [activeSaveId, setActiveSaveId] = useState<string | null>(null);
   const [inboxUnread, setInboxUnread] = useState(0);
@@ -549,7 +562,11 @@ function App() {
     };
   }, []);
 
-  const selectPlayer = (id: string) => { setSelectedPlayerId(id); setTab('editor'); };
+  const selectPlayer = (id: string) => {
+    if (tab !== 'editor' && tab !== 'playerDevelopment') setProfileReturn({ saveId: activeSaveId, tab });
+    setSelectedPlayerId(id);
+    setTab('editor');
+  };
   const [archiveQuery, setArchiveQuery] = useState('');
 
   const enterApp = (rawLeague: League, rawExtras: GMLeagueExtras, teamId: string | null, saveName?: string, existingSaveId?: string) => {
@@ -889,6 +906,7 @@ function App() {
   const toggleAutoDeadline = (on: boolean) => { setAutoDeadline(on); try { localStorage.setItem('cv-auto-deadline', on ? 'on' : 'off'); } catch { /* keep the in-memory choice */ } };
   const toggleAutoAllStar = (on: boolean) => { setAutoAllStar(on); try { localStorage.setItem('cv-auto-allstar', on ? 'on' : 'off'); } catch { /* keep the in-memory choice */ } };
   /** What the current multi-day simulation was asked to reach, so it can resume after an automatic All-Star Weekend. */
+  const decisionSim = useRef(false);
   const simTargetRef = useRef<{ round: number; seedBase: number } | null>(null);
   const continueSimRef = useRef<((rounds: number, seedBase: number, from: League) => void) | null>(null);
   /**
@@ -902,7 +920,7 @@ function App() {
     let nextLeague = compactLeagueLogs(simulated);
     let resume: { rounds: number; seedBase: number } | null = null;
     // Auto All-Star: play the whole weekend at the break and keep the requested simulation going.
-    if (autoAllStarRef.current && nextLeague.rulesSettings?.allStarEnabled !== false && isAllStarBreakPending(nextLeague)) {
+    if (!decisionSim.current && autoAllStarRef.current && nextLeague.rulesSettings?.allStarEnabled !== false && isAllStarBreakPending(nextLeague)) {
       const weekend = autoRunAllStarWeekend(nextLeague, awardSettings, seed + 90_000 + nextLeague.schedule.filter(g => g.played).length);
       nextLeague = weekend.league;
       if (!silent) pushToast(`All-Star Weekend played automatically. MVP: ${weekend.mvpPlayerId ?? '—'} · 3PT: ${weekend.threePointChampionId ?? '—'} · Dunk: ${weekend.dunkChampionId ?? '—'}.`, 'success');
@@ -927,7 +945,7 @@ function App() {
     let deadline = !silent && isDeadlineDayDue(aiResult.league) ? openDeadlineDay(aiResult.league, aiResult.extras, controlledTeamId, deadlineSeed(aiResult.league)) : null;
     // Auto Deadline Day: the whole day runs to 3 PM at once (like the automatic All-Star Weekend) and the sim goes on.
     let passedDeadline: League | null = null;
-    if (deadline && autoDeadlineRef.current) {
+    if (deadline && !decisionSim.current && autoDeadlineRef.current) {
       const closed = runToDeadline(deadline.league, deadline.extras, controlledTeamId, deadlineSeed(deadline.league));
       passedDeadline = closed.league;
       deadline = null;
@@ -936,6 +954,10 @@ function App() {
       if (target && next != null && next < target.round) resume = { rounds: target.round - next, seedBase: target.seedBase };
     }
     const finalLeague = deadline?.league ?? aiResult.league;
+    if (activeSaveId && finalLeague.schedule.some(game => game.played && game.result)) {
+      trackOnce(`franchise-first-${activeSaveId}`, 'mode_first_result', { mode: 'franchise' });
+      if (!finalLeague.schedule.some(game => !game.played)) trackOnce(`franchise-season-${activeSaveId}-${finalLeague.season}`, 'mode_finish', { mode: 'franchise' });
+    }
     setLeague(withCurrentTutorial(finalLeague));
     setExtras(deadline?.extras ?? aiResult.extras);
     if (passedDeadline) pushToast(`Deadline Day simmed automatically. ${deadlineRecap(passedDeadline)}`, 'success');
@@ -960,7 +982,20 @@ function App() {
   // the hook refreshes every render.
   const jobs = useBackgroundJobs({
     onAutoPlayLeague: (l, e) => { setLeague(withCurrentTutorial(l)); setExtras(e); },
-    onSeasonSimLeague: (l) => applyLeagueAIPass(l, extras),
+    onSeasonSimLeague: (l, paused) => {
+      if (paused) {
+        simTargetRef.current = null;
+        setLeague(withCurrentTutorial(l));
+        debouncedSave(activeSaveId, l, extras, controlledTeamId);
+        void debouncedSave.flush().then(() => {
+          if (!debouncedSave.isDirty()) pushToast('Paused after the last completed game day. Progress saved.', 'success');
+        });
+      } else {
+        applyLeagueAIPass(l, extras);
+        if (decisionSim.current && !l.schedule.some(game => !game.played)) setTab('inbox');
+      }
+      decisionSim.current = false;
+    },
     onToast: pushToast,
     // Historical leagues: load the real draft classes the run will reach before handing the league to the worker.
     prepareAutoPlay: async (args) => {
@@ -1792,9 +1827,10 @@ function App() {
     return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening Minigames…</main>}><Arcade tab={arcadeTab} onTab={setArcadeTab} onExit={() => { setMenuSection('minigames'); setScreen('menu'); }} /></Suspense></MenuScreen></>;
   }
   if (screen === 'career') {
-    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening Career Mode…</main>}><CareerMode initialDraft={universeDraft} onExit={() => {
+    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening Career Mode…</main>}><CareerMode requestedCareerId={careerDecisionId} initialDraft={universeDraft} onExit={() => {
       setUniverseDraft(null);
-      setScreen(universeDraft ? 'app' : 'menu');
+      setCareerDecisionId(null);
+      setScreen(universeDraft || careerDecisionId ? 'app' : 'menu');
     }} onOpenUniverse={async id => { setUniverseDraft(null); await continueSavedUniverse(id); }} /></Suspense></>;
   }
   if (screen === 'survival') {
@@ -1929,6 +1965,14 @@ function App() {
         onSkipDeadline={skipDeadline}
         onSimulateGames={simulateGamesCount}
         onSimulateDays={simulateDaysCount}
+        onSimulateToDecision={() => {
+          if (extras.pendingTradeOffers.length) { setTab('tradeOffers'); return; }
+          const ready = prepareRegularSeason();
+          if (!ready) return;
+          simTargetRef.current = null;
+          decisionSim.current = true;
+          jobs.seasonSim.start(ready.league, seed + 500);
+        }}
         onSimulateToDeadline={simulateToTradeDeadline}
         deadlineClockLabel={isDeadlineDayOpen(league) ? deadlineClock(league.deadlineDay!.hour) : null}
         onOpenDeadline={() => setTab('deadline')}
@@ -1937,7 +1981,8 @@ function App() {
           running: jobs.seasonSim.running,
           progress: jobs.seasonSim.progress,
           start: () => { const ready = prepareRegularSeason(); if (ready) { simTargetRef.current = { round: Infinity, seedBase: seed + 500 }; jobs.seasonSim.start(ready.league, seed + 500); } },
-          cancel: jobs.seasonSim.cancel,
+          cancel: () => { decisionSim.current = false; jobs.seasonSim.cancel(); },
+          pause: jobs.seasonSim.pause,
         }}
         autoPlayJob={{
           running: jobs.autoPlay.running,
@@ -1976,6 +2021,14 @@ function App() {
         onSkipFreeAgencyAndContinue={skipFreeAgencyAndContinue}
         onStartRegularSeason={startRegularSeason}
       />}
+      {activeSaveId && <div className="franchise-save-status" role="status">
+        {saveStatus?.saveId === activeSaveId && saveStatus.state === 'failed' ? <>
+          <span>Autosave failed.</span> <button onClick={() => void debouncedSave.flush()}>Retry save</button>
+        </> : saveStatus?.saveId === activeSaveId && saveStatus.state === 'pending' ? <span>Saving…</span> : (() => {
+          const at = (saveStatus?.saveId === activeSaveId ? saveStatus.at : undefined) ?? saveSummaries.find(save => save.id === activeSaveId)?.updatedAt;
+          return at ? <span>Saved {new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span> : <span>Local save</span>;
+        })()}
+      </div>}
       {importMessage && <div className="import-toast">{importMessage} <button onClick={() => setImportMessage(null)} aria-label="Dismiss">×</button></div>}
       {seasonSummary && (
         <div className="import-toast">
@@ -2055,6 +2108,8 @@ function App() {
             : <PlayerDatabase teams={league.teams} selectedPlayerId={selectedPlayerId} onSelect={selectPlayer} />
         )}
 
+        {(tab === 'editor' || tab === 'playerDevelopment') && profileReturn && profileReturn.saveId === activeSaveId &&
+          <button type="button" onClick={() => { setTab(profileReturn.tab); setProfileReturn(null); }}>Back to {profileReturn.tab === 'draft' ? 'scouting' : profileReturn.tab === 'freeAgency' ? 'free agency' : profileReturn.tab === 'trade' ? 'trade builder' : profileReturn.tab === 'roster' ? 'roster' : 'previous page'}</button>}
         {(tab === 'editor' || tab === 'playerDevelopment') && (
           selectedSeason
             ? <PlayerProfile key={selectedPlayerId} onLookChange={updatePlayerLook} controlledTeamId={controlledTeamId} activeTab={tab === 'playerDevelopment' ? 'development' : 'overview'} onTabChange={view => setTab(view === 'development' ? 'playerDevelopment' : 'editor')}
@@ -2079,7 +2134,7 @@ function App() {
         {tab === 'roster' && (
           league.teams.length === 0
             ? <p className="empty-state">No teams yet.</p>
-            : <TeamRosterPage initialTeamId={controlledTeamId} schedule={league.schedule}
+            : <TeamRosterPage key={activeSaveId} recallKey={activeSaveId ? `${activeSaveId}:roster` : undefined} initialTeamId={controlledTeamId} schedule={league.schedule}
               showTradeValues={extras.tradeSettings.showValues === true}
                 franchiseHistory={league.franchiseHistory} currentChampion={playoffBracket?.championTeamId} currentSeason={league.season}
                 canEditIdentity={teamId => sandboxMode || teamId === controlledTeamId}
@@ -2173,7 +2228,7 @@ function App() {
         {tab === 'trade' && !coachLocked && (
           league.teams.length === 0
             ? <p className="empty-state">No teams yet.</p>
-            : <TradePage
+            : <TradePage key={activeSaveId} recallKey={activeSaveId ? `${activeSaveId}:trade` : undefined} onSelectPlayer={selectPlayer}
               sandboxMode={sandboxMode}
                 league={league} extras={extras} controlledTeamId={managerId}
                 onChange={(l, e) => { setLeague(l); setExtras(e); }} onToast={pushToast}
@@ -2219,10 +2274,12 @@ function App() {
           league.teams.length === 0
             ? <p className="empty-state">No teams yet.</p>
             : <>{canStartUniverseDraft(league, extras) && <details className="career-options">
-                <summary>Enter this draft as a player</summary>
-                <p>Start a solo, unranked Universe timeline from this draft. The original Franchise remains available in Saved leagues.</p>
-                <button type="button" onClick={() => void startUniverseFromDraft()}>Create Universe prospect</button>
-              </details>}<DraftPage
+                <summary>{league.universe ? 'Start the next Universe generation' : 'Enter this draft as a player'}</summary>
+                <p>{league.universe
+                  ? 'Enter this draft with a new prospect. The same league, transactions, and past careers carry forward. You can still open this front-office chapter from Saved leagues.'
+                  : 'Start a solo, unranked Universe timeline from this draft. The original Franchise remains available in Saved leagues.'}</p>
+                <button type="button" onClick={() => void startUniverseFromDraft()}>{league.universe ? 'Create the next prospect' : 'Create Universe prospect'}</button>
+              </details>}<DraftPage key={activeSaveId} recallKey={activeSaveId ? `${activeSaveId}:scouting` : undefined}
                 league={league} extras={extras} controlledTeamId={league.settings.coachOnly && managerId ? '__spectator__' : managerId}
                 onChange={(l, e) => { setLeague(l); setExtras(e); }} onSelectPlayer={selectPlayer}
                 summerLeagueReady={canPlaySummerLeague(league, extras)} onOpenSummerLeague={() => setTab('summerLeague')}
@@ -2475,10 +2532,11 @@ function App() {
         {tab === 'boxscore' && (() => {
           const playedGames = league.schedule.filter((g) => g.played && g.result);
           const viewedIndex = playedGames.findIndex((g) => g.id === viewedGameId);
-          const scheduled = boxscoreSource === 'league'
+          const scheduled = boxscoreSource === 'league' && !viewedGameId?.startsWith('film:')
             ? (viewedIndex >= 0 ? playedGames[viewedIndex] : playedGames[playedGames.length - 1])
             : null;
-          const activeResult = boxscoreSource === 'exhibition' ? gameResult : scheduled?.result ?? null;
+          const archivedFilm = boxscoreSource === 'league' && viewedGameId ? league.filmGames?.[viewedGameId] : undefined;
+          const activeResult = boxscoreSource === 'exhibition' ? gameResult : archivedFilm?.result ?? scheduled?.result ?? null;
           if (!activeResult) {
             return <p className="empty-state">No game to show yet. Play a game from the header, or simulate an Exhibition Game in Settings.</p>;
           }
@@ -2489,11 +2547,11 @@ function App() {
             const r = standings.find((s) => s.teamId === teamId);
             return r ? `${r.wins}-${r.losses}` : undefined;
           };
-          const idx = boxscoreSource === 'league' ? (viewedIndex >= 0 ? viewedIndex : playedGames.length - 1) : -1;
+          const idx = boxscoreSource === 'league' && !archivedFilm ? (viewedIndex >= 0 ? viewedIndex : playedGames.length - 1) : -1;
           return (
             <GameBoxScorePage
               myTeamId={boxscoreSource === 'league' ? controlledTeamId : null}
-              key={`${scheduled?.id ?? activeResult.seed}-${watchNextResult}-${watchStart ?? ''}`}
+              key={`${archivedFilm ? viewedGameId : scheduled?.id ?? activeResult.seed}-${watchNextResult}-${watchStart ?? ''}`}
               crowdFill={homeTeam ? crowdFill(league, homeTeam.teamId) : undefined}
               court={boxscoreSource === 'league' ? (() => {
                 const rw = scheduled && controlledTeamId ? rivalryWeekGame(league, scheduled.id) : null;
@@ -2524,17 +2582,23 @@ function App() {
               awayRoster={awayTeam?.seasons}
               rivalry={boxscoreSource === 'league' ? rivalryBadge(league, activeResult.homeTeamId, activeResult.awayTeamId) : null}
               onSelectPlayer={selectPlayer}
-              gamesLabel={boxscoreSource === 'league' && playedGames.length > 0 ? `Game ${idx + 1} of ${playedGames.length} played` : 'Exhibition game'}
+              gamesLabel={archivedFilm ? `Film Room · ${formatSeasonYear(archivedFilm.season)}` : boxscoreSource === 'league' && playedGames.length > 0 ? `Game ${idx + 1} of ${playedGames.length} played` : 'Exhibition game'}
               canPrev={boxscoreSource === 'league' && idx > 0}
               onPrev={() => setViewedGameId(playedGames[idx - 1]?.id ?? null)}
               canNext={boxscoreSource === 'league' && idx >= 0 && idx < playedGames.length - 1}
               onNext={() => setViewedGameId(playedGames[idx + 1]?.id ?? null)}
               onSimNext={boxscoreSource === 'league' ? () => playNextGame() : undefined}
-              canSimNext={boxscoreSource === 'league' && unplayedCount > 0}
+              canSimNext={boxscoreSource === 'league' && !archivedFilm && unplayedCount > 0}
             />
           );
         })()}
 
+        {tab === 'dashboard' && league.universe && <section className="tm-banner" aria-label="Universe Generations">
+          <div><strong>Universe Generations</strong><br /><small>{league.universe.playerId} · {league.universe.job?.role === 'coach' ? 'Head coach chapter' : 'Front office chapter'}</small></div>
+          <button onClick={() => setTab('history')}>Open career archive</button>
+          <button disabled={!canStartUniverseDraft(league, extras)} onClick={() => setTab('draft')}>Enter the next draft as a prospect</button>
+        </section>}
+        {tab === 'dashboard' && controlledTeamId && !coachLocked && <DynastyDesk league={league} extras={extras} teamId={controlledTeamId} onExtras={setExtras} onGo={navigateFromMenu} />}
         {tab === 'dashboard' && <ScenarioChallengeProgress league={league} />}
         {tab === 'dashboard' && controlledTeamId && league.frontOffice?.demand?.status === 'active' && league.frontOffice.demand.season === league.season && (() => { const d = league.frontOffice!.demand!, pr = demandProgress(league, d, controlledTeamId); return <div className="tm-banner demand-banner" role="note"><PixelIcon name="warning" size={16} /> <b>Owner's demand</b> Win {d.need} of {d.games}: {pr.won}-{pr.played - pr.won} so far, {d.games - pr.played} to play. <small>{d.text}</small></div>; })()}
         {tab === 'dashboard' && league.historical && !tourClosed && !historyTourDone() && <HistoryTour league={league} onClose={() => setTourClosed(true)}
@@ -2602,7 +2666,7 @@ function App() {
             pushToast(`Rewound to "${label}". Where you were is saved in Rewind as "Before rewind".`, 'success');
           } catch (err) { pushToast(`Could not rewind: ${err instanceof Error ? err.message : String(err)}`, 'error'); }
         }} />}
-        {tab === 'inbox' && <InboxPage league={league} extras={extras} saveId={activeSaveId} teamId={controlledTeamId} onNavigate={navigateFromMenu} onSelectPlayer={selectPlayer} />}
+        {tab === 'inbox' && <InboxPage league={league} extras={extras} saveId={activeSaveId} teamId={controlledTeamId} onNavigate={navigateFromMenu} onSelectPlayer={selectPlayer} onOpenCareer={openCareerDecision} />}
         {tab === 'seasonPreview' && <SeasonPreviewPage league={league} onChange={setLeague} onSelectPlayer={selectPlayer} />}
 
         {tab === 'cup' && <CupPage league={league} controlledTeamId={controlledTeamId} onSelectPlayer={selectPlayer} />}

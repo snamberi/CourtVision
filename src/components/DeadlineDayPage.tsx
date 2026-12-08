@@ -1,3 +1,4 @@
+import { classifyBuyerSeller } from '../simulation/aiGM';
 import { useState } from 'react';
 import { ARCHETYPE, rivalAgenda, relationLabel } from '../simulation/gmRivals';
 import type { League } from '../simulation/league';
@@ -88,6 +89,16 @@ export function DeadlineDayPage({ league, extras, controlledTeamId, onChange, on
       <h5><PixelIcon name="trade" size={16} /> Your GM rivals are working the phones</h5>
       <ul>{league.gmRivals!.rivals.map(r => <li key={r.teamId}><b>{r.name}</b> <small>({ARCHETYPE[r.archetype].label}, {league.teams.find(t => t.teamId === r.teamId)?.name})</small>: {rivalAgenda(league, extras, r).text} <em className={r.relation <= -15 ? 'bad' : r.relation >= 15 ? 'good' : ''}>{relationLabel(r.relation)}</em></li>)}</ul>
     </section>}
+    <details className="dashboard-panel"><summary>Deadline market board</summary>
+      <div className="finances-table-wrap"><table className="db-table"><thead><tr><th>Team</th><th>Market</th><th>Available players</th></tr></thead><tbody>
+        {league.teams.filter(team => team.teamId !== controlledTeamId).map(team => {
+          const market = classifyBuyerSeller(league, extras, team.teamId);
+          const listed = team.seasons.filter(p => extras.tradeBlock.includes(p.playerId) || day.rumors.some(r => r.playerId === p.playerId && r.kind !== 'buying'));
+          return <tr key={team.teamId}><th scope="row">{team.name}</th><td>{market === 'buyer' ? 'Buyer' : market === 'seller' ? 'Seller' : 'Listening'}</td>
+            <td>{listed.map(p => p.playerId).join(', ') || '—'}</td></tr>;
+        })}
+      </tbody></table></div>
+    </details>
     <div className="deadline-grid">
       <section className="dashboard-panel deadline-ticker" aria-label="Breaking deals">
         <h5>Breaking</h5>
@@ -155,6 +166,7 @@ function Phone({ league, extras, controlledTeamId, offers, day, name, onChange, 
       const verdict = tradeVerdict(mine.give, mine.receive);
       return <div key={i} className="deadline-offer">
         <p className="deadline-offer-from"><TeamLink name={name(partner)} /> on the line <span className={`trade-verdict ${verdict.className}`}>{verdict.label}</span></p>
+        {offer.deadlineExpiresHour != null && <small>Expires at {deadlineClock(offer.deadlineExpiresHour)}</small>}
         <p><span className="hint-text">You give</span> {give.join(', ') || 'nobody'}{givePicks ? ` + ${givePicks} pick${givePicks === 1 ? '' : 's'}` : ''}</p>
         <p><span className="hint-text">You get</span> {get.join(', ') || 'nobody'}{getPicks ? ` + ${getPicks} pick${getPicks === 1 ? '' : 's'}` : ''}</p>
         <div className="trade-actions">

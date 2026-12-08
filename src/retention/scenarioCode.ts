@@ -33,7 +33,7 @@ export function makeScenarioCode(league: League, extras: GMLeagueExtras, teamId:
     ...form, name: form.name.trim(), teamId, startSeason: league.season!,
     historyCount: (league.franchiseHistory ?? []).filter(r => !r.imported).length,
   };
-  const snapshot = buildSnapshot({ ...league, origin: undefined, filmRoom: undefined, scenarioChallenge }, extras);
+  const snapshot = buildSnapshot({ ...league, origin: undefined, filmRoom: undefined, filmGames: undefined, scenarioChallenge }, extras);
   const bytes = strToU8(JSON.stringify(snapshot));
   if (bytes.length > MAX_BYTES) throw new Error('This league is too large to share as a scenario code.');
   const compressed = gzipSync(bytes);

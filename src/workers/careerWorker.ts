@@ -2,6 +2,7 @@
 import { autoPlayToDraftAsync, autoPlayToDraft, autoPlayFromDraft, autoPlayStretch, autoPlayPlayoffStep, type AutoPlayHalfSeason, type StretchStop } from '../simulation/autoPlay';
 import { simulateRoundPhased, simulateFullRound, type League } from '../simulation/league';
 import { EnginePool } from './enginePool';
+import { daysBetween } from '../simulation/calendar';
 import { compactLeagueLogs } from '../simulation/logPacking';
 import type { GMLeagueExtras } from '../simulation/gm';
 import type { AwardSettings } from '../components/LeagueSettingsPage';
@@ -48,7 +49,10 @@ self.onmessage = async (e: MessageEvent<CareerWorkerIn>) => {
       let last = -1;
       const round = async (l: League, seed: number) => {
         const next = pool ? await simulateRoundPhased(l, seed, (inputs) => pool.run(inputs, false)) : simulateFullRound(l, seed);
-        const pct = Math.round((next.schedule.filter(g => g.played).length - before) / Math.max(1, games - before) * 100);
+        const start = msg.league.calendarDate, target = msg.stop?.untilDate, now = next.calendarDate;
+        const pct = start && target && now
+          ? Math.max(0, Math.min(100, Math.round(daysBetween(start, now) / Math.max(1, daysBetween(start, target)) * 100)))
+          : Math.round((next.schedule.filter(g => g.played).length - before) / Math.max(1, games - before) * 100);
         if (pct !== last) { last = pct; post({ type: 'progress', pct }); }
         return next;
       };

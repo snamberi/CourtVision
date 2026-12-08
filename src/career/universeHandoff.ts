@@ -2,14 +2,17 @@ import { calculateOverall } from '../simulation/engine/overall';
 import { acceptJobOffer, becomeSpectator, ensureFrontOffice } from '../simulation/frontOffice';
 import type { GMLeagueExtras } from '../simulation/gm';
 import type { League } from '../simulation/league';
+import { hireCoach } from '../simulation/coaching';
+import { retiredCoach50 } from '../simulation/leagueStories50';
 import { retiredData } from '../simulation/playerDevelopment';
 import { hasSave, openOrCreateSave } from '../storage/saves';
 import { findPlayer, removeFromLeague, type CareerMeta } from './career';
 import { isUniverseCareer } from './modes';
+import { universeChapterList } from './universe';
 import { readCareerSnapshot, type CareerWorld } from './storage';
 
 export function canStartUniverseDraft(league: League, extras: GMLeagueExtras): boolean {
-  return !league.online && !league.rebuildChallenge && !league.universe && !league.scenarioChallenge && !league.worldLeague && league.seasonPhase === 'draft'
+  return !league.online && !league.rebuildChallenge && !league.scenarioChallenge && !league.worldLeague && league.seasonPhase === 'draft'
     && extras.draftPickIndex === 0 && !extras.draftPicksMade?.length && extras.draftClass.length > 0;
 }
 
@@ -79,9 +82,18 @@ export async function continueUniverseAfterRetirement(careerId: string, job?: Un
     settings: { ...office.settings, coachOnly },
     frontOffice: { ...office.frontOffice!, sandboxUsed: true },
   }, offer.team.teamId);
+  const record = coachOnly ? hired.retiredPlayers?.find(player => player.playerId === meta.playerId) : undefined;
+  const coach = record && retiredCoach50(record, hired.season ?? '');
   const league = {
     ...hired,
-    universe: { careerId, playerId: meta.playerId, lastSeason: world.lastUniverseSeason, earlierSeasons: world.earlierUniverseSeasons },
+    teams: coach ? hired.teams.map(team => team.teamId === job.teamId ? hireCoach(team, coach, hired.season ?? '') : team) : hired.teams,
+    careerTraining: undefined,
+    universe: {
+      careerId, playerId: meta.playerId, draft: meta.draft, retired: meta.retired, job,
+      seasons: meta.years.map(({ season, teamId, teamName, finish, awards }) => ({ season, teamId, teamName, finish, awards })),
+      lastSeason: world.lastUniverseSeason, earlierSeasons: world.earlierUniverseSeasons,
+      past: universeChapterList(world.league.universe).filter(chapter => chapter.careerId !== careerId),
+    },
   };
   return openOrCreateSave(id, `${meta.identity.name} — Universe`, league, world.extras, offer.team.teamId);
 }

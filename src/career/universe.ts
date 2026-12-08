@@ -1,5 +1,6 @@
 import type { TeamBoxScore } from '../simulation/boxscore';
 import type { League } from '../simulation/league';
+import type { CareerMeta, CareerYear } from './career';
 
 export interface UniverseGame {
   id: string;
@@ -12,6 +13,27 @@ export interface UniverseGame {
 export interface UniverseSeason {
   season?: string;
   games: UniverseGame[];
+}
+
+export interface UniverseChapter {
+  careerId: string;
+  playerId: string;
+  lastSeason?: UniverseSeason;
+  earlierSeasons?: UniverseSeason[];
+  draft?: CareerMeta['draft'];
+  seasons?: Pick<CareerYear, 'season' | 'teamId' | 'teamName' | 'finish' | 'awards'>[];
+  retired?: Pick<NonNullable<CareerMeta['retired']>, 'season' | 'hallOfFame' | 'legacy'>;
+  job?: { teamId: string; role: 'gm' | 'coach' };
+}
+
+export interface UniverseLineage extends UniverseChapter {
+  past?: UniverseChapter[];
+}
+
+export function universeChapterList(lineage?: UniverseLineage): UniverseChapter[] {
+  if (!lineage) return [];
+  const { past, ...current } = lineage;
+  return [...(past ?? []), current];
 }
 
 /** Keep the player's box scores before rollover clears the schedule. */

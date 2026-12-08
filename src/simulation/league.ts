@@ -206,7 +206,7 @@ export type SeasonPhase = 'regular_season' | 'all_star' | 'playoffs' | 'awards_r
 
 export interface League {
   /** The player years this Franchise continued from. */
-  universe?: { careerId: string; playerId: string; lastSeason?: import('../career/universe').UniverseSeason; earlierSeasons?: import('../career/universe').UniverseSeason[] };
+  universe?: import('../career/universe').UniverseLineage;
   stories50?: import('./leagueStories50').Stories50;
   promises50?: import('./leagueStories50').Promise50[];
   /** Sandbox award definitions, embedded artwork and explicit season winner overrides. */
@@ -285,6 +285,9 @@ export interface League {
   recordBook?: import('./records').RecordBook;
   scenarioChallenge?: import('../retention/scenarioCode').ScenarioChallenge;
   filmRoom?: import('./filmRoom').FilmBookmark[];
+  playoffPlans?: Record<string, import('./playoffPlans').PlayoffMatchupPlan>;
+  careerTraining?: { playerId: string; plan: 'skills' | 'film' | 'recovery'; until: string };
+  filmGames?: Record<string, import('./filmRoom').FilmGame>;
   franchiseHistory?: FranchiseHistoryRecord[]; // one entry per completed season, most recent last
   seasonPhase?: SeasonPhase; // where the league sits in the season lifecycle; absent/undefined means 'regular_season'
   calendarDate?: string; // in-universe ISO date (YYYY-MM-DD); absent on older saves until the next game simulated

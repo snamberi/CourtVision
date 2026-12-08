@@ -52,6 +52,7 @@ it('drafts, plays and reloads a Universe rookie season with its league and box s
     (game.home.players[meta.playerId]?.points ?? 0) + (game.away.players[meta.playerId]?.points ?? 0), 0)).toBe(landed.year?.stats.points);
 
   const world: CareerWorld = { id, league: landed.league, extras: landed.extras, partial: next.partial, phase: 'atDraft', lastUniverseSeason: completed };
+  const successorId = 'universe-successor-test';
   let recoveredId: string | undefined;
   let recoveredCareer: string | undefined;
   try {
@@ -106,7 +107,37 @@ it('drafts, plays and reloads a Universe rookie season with its league and box s
     expect((await getSave(first))?.league.calendarDate).toBe('2027-07-17');
     await deleteSave(first);
     const coachSave = await continueUniverseAfterRetirement(id, { ...gmJob, role: 'coach' });
-    expect((await getSave(coachSave))?.league.settings.coachOnly).toBe(true);
+    const coached = (await getSave(coachSave))!;
+    expect(coached.league.settings.coachOnly).toBe(true);
+    expect(coached.league.teams.find(t => t.teamId === gmJob.teamId)?.coachIdentity?.formerPlayerId).toBe(meta.playerId);
+    const officeSeason = autoPlayFromDraft(coached.league, coached.extras, gmJob.teamId, 501, next.partial);
+    const laterDraft = autoPlayToDraft(officeSeason.league, officeSeason.extras, gmJob.teamId, DEFAULT_AWARD_SETTINGS, 502);
+    expect(canStartUniverseDraft(laterDraft.league, laterDraft.extras)).toBe(true);
+    const nextGeneration = prepareUniverseDraft(laterDraft.league, laterDraft.extras);
+    expect(nextGeneration.league.universe?.careerId).toBe(id);
+    expect(nextGeneration.league.franchiseHistory!.length).toBeGreaterThan(coached.league.franchiseHistory!.length);
+    expect(nextGeneration.league.retiredPlayers?.some(p => p.playerId === meta.playerId)).toBe(true);
+    const successorName = 'Universe Successor';
+    const nextMeta = newCareerMeta(successorId, 50, 'universe', { ...identity, name: successorName }, prime, 'ready', successorName, nextGeneration.league.season!, startProgress());
+    const secondJoined = joinDraft(nextGeneration.league, nextGeneration.extras, nextMeta);
+    const secondDrafted = autoPlayFromDraft(secondJoined.league, secondJoined.extras, null, 510, nextGeneration.partial!);
+    const second = { ...nextMeta, draft: draftResult(secondDrafted.league, nextMeta, secondDrafted.draftPicks) };
+    expect(second.draft?.pick).toBeGreaterThan(0);
+    const secondNextDraft = autoPlayToDraft(secondDrafted.league, secondDrafted.extras, null, DEFAULT_AWARD_SETTINGS, 511);
+    const played = landSeason(second, secondNextDraft.league, secondNextDraft.extras, secondNextDraft.partial.season);
+    const successor = retire(played.meta, history, secondNextDraft.league.season!, 20);
+    const successorWorld = recordUniverseRetirement({ id: successorId, league: played.league, extras: played.extras, phase: 'atDraft', partial: secondNextDraft.partial }, successor);
+    expect(await saveCareer(successor, successorWorld)).toBe(true);
+    const offerToSuccessor = universeGmOffers(successor, successorWorld.league)[0];
+    const successorSave = await continueUniverseAfterRetirement(successorId, { teamId: offerToSuccessor.team.teamId, role: 'gm' });
+    const successorLeague = (await getSave(successorSave))!.league;
+    expect(successorLeague.universe?.past?.map(p => p.careerId)).toEqual([id]);
+    expect(successorLeague.universe?.past?.[0].lastSeason).toEqual(completed);
+    expect(successorLeague.universe?.playerId).toBe(successorName);
+    expect(renderToStaticMarkup(<FranchiseHistoryPage league={successorLeague} onSelectPlayer={() => {}} />)).toContain('Universe Generations');
+    await deleteSave(successorSave);
+    await deleteCareer(successorId);
+
     const backup = await buildBackup();
     const preview = await previewBackup(backup);
     expect(preview.leagues.find(s => s.id === coachSave)?.conflict).toBe(true);
@@ -135,5 +166,7 @@ it('drafts, plays and reloads a Universe rookie season with its league and box s
     if (recoveredCareer) await deleteCareer(recoveredCareer);
     await deleteCareer(id);
     await deleteSave(universeFranchiseId(id));
+    await deleteCareer(successorId);
+    await deleteSave(universeFranchiseId(successorId));
   }
 }, 120_000);

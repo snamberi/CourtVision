@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { universeSeasonList, type UniverseSeason } from '../../career/universe';
+import { universeSeasonList, type UniverseChapter, type UniverseSeason } from '../../career/universe';
 import type { League } from '../../simulation/league';
 import { stories50 } from '../../simulation/leagueStories50';
 import { formatSeasonYear } from '../../simulation/calendar';
@@ -7,7 +7,9 @@ import { BoxScoreTable } from '../BoxScoreTable';
 import { StandingsPage } from '../StandingsPage';
 import './universeLeague.css';
 
-export function UniverseLeague({ league, lastUniverseSeason, earlierSeasons, playerId }: {
+export function UniverseLeague({ league, lastUniverseSeason, earlierSeasons, playerId, draft, timeline }:  {
+  draft?: UniverseChapter['draft'];
+  timeline?: UniverseChapter['seasons'];
   league: League; lastUniverseSeason?: UniverseSeason; earlierSeasons?: UniverseSeason[]; playerId: string;
 }) {
   const [gameId, setGameId] = useState('');
@@ -27,6 +29,16 @@ export function UniverseLeague({ league, lastUniverseSeason, earlierSeasons, pla
     [...trade.fromA, ...trade.fromB].some(asset => asset.kind === 'player' && asset.id === playerId));
 
   return <section className="cv-panel universe-league" aria-label="Universe league">
+    {(draft || timeline?.length) && <details className="franchise-disclosure">
+      <summary>Career timeline</summary>
+      {draft && <p>{formatSeasonYear(draft.season)} · {draft.pick == null ? 'Undrafted' : `Drafted #${draft.pick} by ${draft.teamName}`}</p>}
+      <ol>{timeline?.map(year => <li key={year.season}>
+        <b>{formatSeasonYear(year.season)} · {year.teamName}</b>
+        {year.finish && ` · ${year.finish}`}{year.awards.length > 0 && ` · ${year.awards.map(award => award.label).join(', ')}`}
+        {seasons.some(row => row.season === year.season && row.games.length > 0) &&
+          <button className="link-button" onClick={() => { setSeasonChoice(year.season); setGameId(''); }}>Show box scores</button>}
+      </li>)}</ol>
+    </details>}
     {seasons.length > 1 && <label>Playing season <select value={season ?? ''} onChange={e => { setSeasonChoice(e.target.value); setGameId(''); }}>
       {seasons.map(entry => <option key={entry.season} value={entry.season}>{entry.season ? formatSeasonYear(entry.season) : 'Playing season'}</option>)}
     </select></label>}
