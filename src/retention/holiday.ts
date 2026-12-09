@@ -28,6 +28,9 @@ export const HOLIDAYS: Holiday[] = [
   { id: 'anniversary', name: 'CourtVision Anniversary', coin: 'Founder Token', coins: 'Founder Tokens', month: 8, day: 27, endMonth: 9, endDay: 1, keyName: 'Founder Key', blurb: 'Celebrate CourtVision every September 27.', colors: { bg: '#0b1018', panel: '#182437', accent: '#b9a0ff', text: '#f4f0e6', glow: '#b9a0ff' } },
 ];
 export const HOLIDAY_BY_ID = new Map(HOLIDAYS.map(h => [h.id, h]));
+export function eventNameForKey(key: string): string {
+  return HOLIDAY_BY_ID.get(key.replace(/-\d{4}$/, '') as HolidayId)?.name ?? key;
+}
 
 export interface HolidayRun { holiday: Holiday; year: number; key: string; start: Date; end: Date }
 export function holidayRun(id: HolidayId, year: number): HolidayRun {

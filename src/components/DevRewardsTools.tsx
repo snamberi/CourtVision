@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { supa } from '../cloud/account';
+import { DevRewardSchedule } from './DevRewardSchedule';
 import { devRewardsCommand, getDeveloperTitle, type BoostKind, type PlayerBoost } from '../cloud/devRewards';
 
 interface Target { id: string; username: string | null }
@@ -202,6 +203,7 @@ export function DeveloperBoostTools({ changed }: { changed: () => void }) {
       </select></label>}
       {!community && target && <p>Selected <strong>@{target.username}</strong> <button type="button" onClick={() => setTarget(null)}>Clear</button></p>}
     </fieldset>
+    <DevRewardSchedule target={targetId} recipient={recipient} changed={changed} />
     <form onSubmit={event => {
       event.preventDefault();
       const label = describeBoost({ kind, amount: quantity });

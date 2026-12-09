@@ -54,7 +54,7 @@ export function BoardTable({ spec, scoreLabel, onUser, empty = 'No one on this b
   // and is missing until your first sync after changing it.
   const mineCode = myAvatarCode(equipped().avatarFrame);
   const look = (r: BoardRow) => (r.you ? mineCode ?? r.avatar : r.avatar);
-  const tag = (r: BoardRow) => <><CodeAvatar code={look(r)} size={26} /><NameTag name={r.username} icon={r.icon} color={r.color} title={r.title} /></>;
+  const tag = (r: BoardRow) => <><CodeAvatar code={look(r)} size={26} /><NameTag name={r.username} accountId={r.userId} icon={r.icon} color={r.color} title={r.title} /></>;
   const name = (r: BoardRow) => onUser && r.username ? <button className="link-button name-link" onClick={() => onUser(r.username)}>{tag(r)}</button> : <span className="name-link">{tag(r)}</span>;
   const podium = d.rows.filter(r => r.rank <= 3).slice(0, 3);
   const rest = d.rows.filter(r => !podium.includes(r));

@@ -125,6 +125,7 @@
 .name-tag-titled { align-items: center; }
 .name-tag-lines { display: inline-flex; flex-direction: column; min-width: 0; line-height: 1.15; }
 .name-tag-lines > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name-tag .name-tag-dev-title { color: var(--menu-accent); font-size: .77em; font-weight: 750; }
 .name-tag .name-tag-title { font-size: .72em; font-weight: 600; letter-spacing: .02em; }
 .profile-chip-title .name-tag-title { font-size: 1em; }
 .icon-anim { overflow: visible; }

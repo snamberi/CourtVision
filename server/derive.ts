@@ -71,7 +71,7 @@ export function sanitizeBlob(raw: unknown): ProgressBlob | null {
   return { version: 1, updatedAt: Number(b.updatedAt) || Date.now(), storage, careers: b.careers.filter(c => c && typeof c === 'object').slice(0, 500) };
 }
 
-export function derive(blob: ProgressBlob, now = new Date()): Derived {
+export function derive(blob: ProgressBlob, now = new Date(), boostedXp = 0): Derived {
   const read = objectRead(blob.storage);
   const today = now.toISOString().slice(0, 10), thisWeek = weekKey(now);
 
@@ -192,7 +192,7 @@ export function derive(blob: ProgressBlob, now = new Date()): Derived {
   } catch { /* none */ }
 
   // Profile.
-  const parts = xpParts(readWithCareers), xp = totalXp(parts);
+  const parts = xpParts(readWithCareers, boostedXp), xp = totalXp(parts);
   const legacy = readLegacy(read), gm = legacyTotals(legacy);
   const bySeason: Record<string, number> = {};
   for (const e of ranked) bySeason[e.season] = (bySeason[e.season] ?? 0) + e.points;

@@ -14,7 +14,7 @@ export const UPDATE_50_1: Release = {
     '**Feedback & Support and Community Polls.** Send a message or vote directly from the main menu. Messages and poll results go to the Dev Panel.',
     '**Account giveaways.** The owner can send coins, gems, spins, relics, and cosmetics to accounts registered when a giveaway is published. Claim your rewards from Gifts after signing in.',
     '**Seasonal event art and spins.** Events get their own artwork, decorations, and effects on the main menu and event pages. Relic spins get new reveal animations.',
-    '**Create Anything and Career controls.** The regular rating cap is 120. An optional unlock raises it to 500. God Mode tiers and the mode that multiplies stat averages by five each season are available in Create Anything. Career simulation lets you turn automatic retirement on or off.',
-    '**Dev Panel.** The glass-style dashboard makes player activity, playtime, and economy metrics easier to read.',
+    '**Create Anything and Career controls.** Start a new career in **Career → Create Anything** and tap the **Prime Overall** rating at the top of the builder. This reveals the **500** preset and raises the cap on individual rating sliders from 120 to 500. God Mode tiers and the mode that multiplies stat averages by five each season are available in Create Anything. Career simulation lets you turn automatic retirement on or off.',
+    '**Dev Panel.** The glass-style dashboard makes player activity, playtime, and economy metrics easier to read. Developer titles appear next to player names across the community. The owner can schedule stacking Luck, XP, Gem, and Coin boosts for individual players or the whole community, including during seasonal events.',
   ],
 };

@@ -6,6 +6,7 @@ import type { GMLeagueExtras } from '../../simulation/gm';
 import { executeTrade, validateTradeAssets } from '../../simulation/gm';
 import type { UniverseSnapshot } from '../../storage/universeIO';
 import { PixelIcon } from '../PixelIcon';
+import { NameTag } from '../ProfileIcon';
 
 export interface OnlineSession { meta: OnlineLeague; members: OnlineMember[]; base: { played: number; phase: string; season: string } }
 export const progressMark = (l: League) => ({ played: l.schedule.filter(g => g.played).length, phase: l.seasonPhase ?? 'regular_season', season: l.season ?? '' });
@@ -97,7 +98,7 @@ export function OnlineBar({ session, league, extras, teamId, onSession, onReload
     <div className="online-bar-head">
       <span className="pixel-eyebrow"><PixelIcon name="team" size={12} /> ONLINE · {meta.name} · CODE {meta.code}</span>
       <ul className="online-ready">{members.map(m => <li key={m.userId} className={m.ready ? 'ready' : ''} title={`${teamName(m.teamId)}${m.ready ? ' · ready' : ' · not ready'}`}>
-        {m.ready ? <PixelIcon name="check" size={10} /> : <i aria-hidden="true">·</i>} @{m.username}</li>)}</ul>
+        {m.ready ? <PixelIcon name="check" size={10} /> : <i aria-hidden="true">·</i>} <NameTag name={`@${m.username}`} accountId={m.userId} icon={null} /></li>)}</ul>
     </div>
     <div className="online-bar-actions">
       {mine && <button className={mine.ready ? '' : 'primary'} disabled={busy} onClick={() => void toggleReady()}>{mine.ready ? 'Not ready' : 'Save and ready up'}</button>}

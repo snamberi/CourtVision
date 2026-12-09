@@ -16,7 +16,7 @@ const publishedTitle = async id => (await rows('select public.cv_player_dev_titl
 
 try {
   await db.exec(`
-    create role anon; create role authenticated;
+    create role anon; create role authenticated; create role service_role bypassrls;
     create schema auth; create schema cv_dev_private;
     create function auth.uid() returns uuid language sql stable as
       $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
@@ -117,7 +117,64 @@ try {
   assert.equal((await rows('select * from public.reward_receipts')).length, 1);
   assert.equal((await rows("select * from cv_dev_private.owner_audit where action='delete_pending_gifts'")).length, 1);
 
-  console.log('Developer titles, owner permissions, temporary and permanent boosts, gift alerts and safe gift cleanup passed.');
+  await db.exec(readFileSync(new URL('../supabase/migrations/20261209212156_scheduled_reward_boosts.sql', import.meta.url), 'utf8'));
+  const schedule = async (operation, payload = {}) => (await rows(
+    'select public.cv_dev_reward_schedule($1,$2) result', [operation, JSON.stringify(payload)]))[0].result;
+  const rewardSchedule = async () => (await rows('select public.cv_my_reward_schedule() result'))[0].result;
+  const syncXp = async (id, earned, previous = null) =>
+    Number((await rows('select public.cv_sync_reward_xp($1,$2,$3) bonus', [id, earned, previous]))[0].bonus);
+  const xpPersonal = randomUUID(), xpCommunity = randomUUID(), eventId = randomUUID();
+  const year = new Date().getUTCFullYear() + 1;
+  const eventKey = `newyear-${year}`;
+
+  await as('authenticated', player);
+  await assert.rejects(() => schedule('list'), { code: '42501' });
+  await assert.rejects(() => syncXp(player, 999999), { code: '42501' });
+  await as('authenticated', owner);
+  await command('title', { target: player, title });
+  const personalMultiplier = { id: xpPersonal, target: player, kind: 'xp', factor: 2 };
+  await schedule('schedule', personalMultiplier);
+  await schedule('schedule', personalMultiplier);
+  await schedule('schedule', { id: xpCommunity, target: null, kind: 'xp', factor: 3 });
+  await schedule('schedule', { id: eventId, target: null, kind: 'luck', factor: 4.5, event_key: eventKey });
+  await assert.rejects(() => schedule('schedule', { id: randomUUID(), factor: 2, kind: 'coins', event_key: eventKey,
+    expires_at: `${year + 1}-01-09T00:00:00Z` }), { code: '22023' });
+  await assert.rejects(() => schedule('schedule', { id: randomUUID(), factor: 2, kind: 'gems', starts_at: `${year}-12-30T00:00:00Z`,
+    expires_at: `${year}-12-29T00:00:00Z` }), { code: '22023' });
+  const scheduled = await schedule('list');
+  assert.equal(scheduled.length, 3);
+  const linked = scheduled.find(boost => boost.id === eventId);
+  assert.equal(linked.event_key, eventKey);
+  assert.equal(Date.parse(linked.starts_at), Date.UTC(year, 11, 26));
+  assert.equal(Date.parse(linked.expires_at), Date.UTC(year + 1, 0, 8));
+
+  await as('anon');
+  const [{ titles }] = await rows('select public.cv_player_dev_titles($1,$2) titles', [[player, other], ['player']]);
+  assert.deepEqual(titles, { [`id:${player}`]: title, 'name:player': title });
+  await assert.rejects(rewardSchedule, { code: '42501' });
+  await as('authenticated', other);
+  assert.ok((await rewardSchedule()).boosts.every(boost => boost.id !== xpPersonal));
+  await as('service_role');
+  assert.equal(await syncXp(player, 100), 0);
+  assert.equal(await syncXp(player, 120), 100);
+  assert.equal(await syncXp(player, 120), 100);
+  assert.equal(await syncXp(player, 105), 100);
+  assert.equal(await syncXp(other, 110, 100), 20);
+  await as('authenticated', owner);
+  await schedule('end', { id: xpPersonal });
+  await as('service_role');
+  assert.equal(await syncXp(player, 130), 120);
+  await db.exec('reset role');
+  await rows("update cv_dev_private.reward_multipliers set starts_at=now()-interval '1 day',expires_at=now()-interval '1 second' where id=$1", [xpCommunity]);
+  await as('service_role');
+  assert.equal(await syncXp(player, 145), 120);
+  await as('authenticated', player);
+  const mineAfter = await rewardSchedule();
+  assert.equal(mineAfter.xp, 120);
+  assert.deepEqual(mineAfter.boosts.map(boost => boost.id), [eventId]);
+  await as('authenticated', banned);
+  assert.deepEqual(await rewardSchedule(), { boosts: [], xp: 0 });
+  console.log('Developer titles, gift cleanup, scheduled/event multipliers and exactly-once XP passed.');
 } finally {
   await db.close();
 }

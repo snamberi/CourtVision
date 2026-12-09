@@ -1,3 +1,4 @@
+import { rewardBonusXp } from './rewardMultipliers';
 import { readActivityScore, activityScore } from './activityScore';
 import { readPickemWins, PICKEM_XP } from './pickem';
 import { readDailyDraftWith, dailyDraftXp } from '../arcade/dailyDraft';
@@ -75,7 +76,7 @@ export const XP = {
 export const perfectRunXp = (r: { champion: boolean; perfectSeason: boolean; perfect98: boolean; daily: boolean }) =>
   XP.perfectRun + (r.daily ? XP.perfectDaily : 0) + (r.champion ? XP.perfectTitle : 0) + (r.perfectSeason ? XP.perfectSeason : 0) + (r.perfect98 ? XP.perfect98 : 0);
 
-export function xpParts(read: Read = localRead): XpPart[] {
+export function xpParts(read: Read = localRead, boosted = read === localRead ? rewardBonusXp() : 0): XpPart[] {
   const gm = legacyTotals(readLegacy(read));
   const hunt = loadRecords(read);
   const daily = Object.keys(hunt.daily ?? {}).length;
@@ -101,6 +102,7 @@ export function xpParts(read: Read = localRead): XpPart[] {
     { id: 'weekly', label: 'Weekly challenges', xp: weeks * XP.weekly, detail: `${weeks} weekly result${weeks === 1 ? '' : 's'}` },
     { id: 'daily', label: 'Daily goals', xp: goals.xp, detail: `${goals.done} goal${goals.done === 1 ? '' : 's'} done` },
     { id: 'bonus', label: 'Mode of the Week', xp: bonus.xp, detail: `Double XP on ${bonus.runs} run${bonus.runs === 1 ? '' : 's'}` },
+    ...(boosted > 0 ? [{ id: 'developerBoost', label: 'XP boosts', xp: boosted, detail: 'Bonus XP earned during developer boosts' }] : []),
     { id: 'quests', label: 'Tutorial quests', xp: questsXp(quests), detail: `${quests.length} first-season lesson${quests.length === 1 ? '' : 's'} done` },
     { id: 'missions', label: 'Weekly missions', xp: missionsXp(missions), detail: `${done} mission${done === 1 ? '' : 's'} done` },
     { id: 'pickem', label: "Playoff pick'em", xp: pickem * PICKEM_XP, detail: `${pickem} right call${pickem === 1 ? '' : 's'}` },

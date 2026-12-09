@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useAccount } from '../../cloud/account';
 import { currentDevRewards, DEV_REWARDS_EVENT, loadDevRewards, type DevNotice } from '../../cloud/devRewards';
 import { markInboxRead } from '../../cloud/notifications';
+import { MULTIPLIER_LABELS, multiplierIsActive } from '../../profile/rewardMultipliers';
 import { Modal } from '../Modal';
 import { PixelIcon } from '../PixelIcon';
 import './developerRewards.css';
@@ -13,6 +14,19 @@ function subscribe(listener: () => void) {
 
 export function useOwnDeveloperTitle(userId: string | null) {
   return useSyncExternalStore(subscribe, () => currentDevRewards(userId)?.title ?? null);
+}
+
+export function ActiveRewardMultipliers({ eventKey }: { eventKey?: string }) {
+  const { userId } = useAccount();
+  const snapshot = useSyncExternalStore(subscribe, () => currentDevRewards(userId));
+  const boosts = snapshot?.multipliers?.filter(boost =>
+    (eventKey === undefined || boost.event_key === eventKey) && multiplierIsActive(boost));
+  if (!boosts?.length) return null;
+  return <ul className="active-reward-multipliers" aria-label={eventKey ? 'Active event multipliers' : 'Your active reward multipliers'}>
+    {boosts.map(boost => <li key={boost.id} title={boost.expires_at ? `Ends ${new Date(boost.expires_at).toLocaleString()}` : undefined}>
+      {boost.factor}× {MULTIPLIER_LABELS[boost.kind]}
+    </li>)}
+  </ul>;
 }
 
 export function DeveloperTitle({ title }: { title: string | null }) {

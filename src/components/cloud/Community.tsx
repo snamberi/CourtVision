@@ -194,7 +194,7 @@ function Me({ onUser }: { onUser: (u: string) => void }) {
     setMsg(e ? { text: e, ok: false } : { text: 'Name changed.', ok: true });
   };
   return <section className="locker-bay">
-    <h2><PixelIcon name="star" size={18} /> @{p?.username}</h2>
+    <h2><PixelIcon name="star" size={18} /> <NameTag name={`@${p?.username ?? ''}`} accountId={p?.id} icon={null} /></h2>
     <p className="hint-text">Signed in{acct.email ? ` as ${acct.email}` : ''}{acct.provider ? ` with ${acct.provider[0].toUpperCase()}${acct.provider.slice(1)}` : ''}. Level {p?.level ?? 1} · {(p?.xp ?? 0).toLocaleString()} Court Score online.</p>
     <div className="contest-actions">
       {p?.username && <button className="primary" onClick={() => onUser(p.username!)}>Your public profile</button>}
@@ -291,7 +291,7 @@ function ProfileView({ username, onUser }: { username: string; onUser: (u: strin
       <div className="profile-head">
         <ProfileIcon id={d.profile.icon} size={56} title={`${d.profile.username}'s icon`} />
         <div className="profile-level"><small>LEVEL</small><b>{d.profile.level}</b></div>
-        <div className="profile-progress"><strong><NameTag name={`@${d.profile.username}`} icon={null} color={d.profile.color} title={d.profile.title} /></strong>{honorTitles(s).length > 0 && <span className="profile-honors">{honorTitles(s).map(t => <em key={t}>{t}</em>)}</span>}<small>{d.profile.xp.toLocaleString()} Court Score · {followerCount} follower{followerCount === 1 ? '' : 's'} · ranked {season.name} this month</small></div>
+        <div className="profile-progress"><strong><NameTag name={`@${d.profile.username}`} accountId={d.profile.id} icon={null} color={d.profile.color} title={d.profile.title} /></strong>{honorTitles(s).length > 0 && <span className="profile-honors">{honorTitles(s).map(t => <em key={t}>{t}</em>)}</span>}<small>{d.profile.xp.toLocaleString()} Court Score · {followerCount} follower{followerCount === 1 ? '' : 's'} · ranked {season.name} this month</small></div>
       </div>
       <div className="hunt-over-stats locker-totals">
         <div><small>GM TITLES</small><b>{Number(s.titles ?? 0)}</b></div><div><small>SEASONS</small><b>{Number(s.seasons ?? 0)}</b></div><div><small>HALL OF FAMERS</small><b>{Number(s.hallOfFame ?? 0)}</b></div>

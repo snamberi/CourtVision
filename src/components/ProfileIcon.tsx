@@ -4,6 +4,7 @@ import { titleColorDef, unpackColors } from '../profile/trophyRoad';
 import { gridToPaths, type SpriteGrid, type SpritePath } from '../visuals/playerSprite';
 import { profileIconPaths } from '../visuals/profileIconArt';
 import { iconFx } from '../visuals/iconFx';
+import { usePublicDeveloperTitle } from '../cloud/publicTitles';
 
 /** A profile icon: a 10 x 10 pixel sprite on a dark tile (runs of one colour drawn as one rect). */
 export const ProfileIcon = memo(function ProfileIcon({ id, size = 28, title }: { id: string | null | undefined; size?: number; title?: string }) {
@@ -45,12 +46,17 @@ export function Tinted({ css, anim, className, children }: { css: string; anim?:
  * A GM's name in their chosen colour, with their icon (`icon={null}` leaves the icon out) and, when given, their title
  * underneath in its own colour. `color` may carry the title colour too ("gold|fire", as the boards store it).
  */
-export function NameTag({ name, icon, color, title, titleColor, size = 18, className }: { name: string; icon?: string | null; color?: string | null; title?: string | null; titleColor?: string | null; size?: number; className?: string }) {
+export function NameTag({ name, icon, color, title, titleColor, size = 18, className, accountId, accountUsername }: { name: string; accountId?: string | null; accountUsername?: string | null; icon?: string | null; color?: string | null; title?: string | null; titleColor?: string | null; size?: number; className?: string }) {
+  const developerTitle = usePublicDeveloperTitle(accountId, accountUsername);
+  const titled = title || developerTitle;
   const packed = unpackColors(color);
   const c = colorDef(packed.color), tc = titleColorDef(titleColor ?? packed.titleColor);
-  return <span className={`name-tag${title ? ' name-tag-titled' : ''}${className ? ` ${className}` : ''}`}>
-    {icon !== null && <ProfileIcon id={icon} size={title ? Math.round(size * 1.35) : size} title="" />}
-    {title ? <span className="name-tag-lines"><Tinted css={c.css} anim={c.anim}>{name}</Tinted><Tinted className="name-tag-title" css={tc.css} anim={tc.anim}>{title}</Tinted></span>
+  return <span className={`name-tag${titled ? ' name-tag-titled' : ''}${className ? ` ${className}` : ''}`}>
+    {icon !== null && <ProfileIcon id={icon} size={titled ? Math.round(size * 1.35) : size} title="" />}
+    {titled ? <span className="name-tag-lines"><Tinted css={c.css} anim={c.anim}>{name}</Tinted>
+      {developerTitle && <span className="name-tag-dev-title" title={developerTitle}>{developerTitle}</span>}
+      {title && <Tinted className="name-tag-title" css={tc.css} anim={tc.anim}>{title}</Tinted>}
+    </span>
       : <Tinted css={c.css} anim={c.anim}>{name}</Tinted>}
   </span>;
 }

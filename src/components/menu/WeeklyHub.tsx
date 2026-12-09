@@ -13,6 +13,7 @@ import { activeHoliday, daysLeft, eventCoins, loadHoliday } from '../../retentio
 import { WeeklyBoardDialog } from '../WeeklyBoard';
 import { WeeklyRecap } from '../WeeklyRecap';
 import { CodeAvatar } from '../AvatarFrame';
+import { NameTag } from '../ProfileIcon';
 import { PixelIcon } from '../PixelIcon';
 import { menuArt } from '../../menu/art';
 import type { MenuDesign } from '../../menu/design';
@@ -35,7 +36,7 @@ function WeeklyLeaders({ week, onBoards }: { week: string; onBoards: () => void 
     <h2>Weekly leaderboard</h2>
     <small>Rebuild of the Week · Top 3</small>
     {board && board !== 'error' && board.rows.length ? <ol>{board.rows.map(row =>
-      <li key={row.userId}><b>{row.rank}</b><CodeAvatar code={row.avatar} size={24} /><span>{row.username}</span><strong>{row.score.toLocaleString()} pts</strong></li>)}</ol>
+      <li key={row.userId}><b>{row.rank}</b><CodeAvatar code={row.avatar} size={24} /><NameTag name={row.username} accountId={row.userId} icon={null} /><strong>{row.score.toLocaleString()} pts</strong></li>)}</ol>
       : <p role="status">{!cloudEnabled ? 'Online rankings are unavailable in this edition.' : board === 'error' ? 'The board is unavailable right now.' : !board ? 'Loading this week’s scores…' : 'The first finish this week takes the lead.'}</p>}
     {cloudEnabled && <button className="arena-text-link" onClick={() => setOpen(true)}>View weekly boards</button>}
   </article>

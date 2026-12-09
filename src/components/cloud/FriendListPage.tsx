@@ -78,7 +78,7 @@ function FriendListContent({ onExit, onUser, onFind, acct }: FriendListProps & {
       {waiting.length > 0 && <section className="locker-bay gift-inbox" aria-label="Gifts for you">
         <h2><PixelIcon name="star" size={18} /> {waiting.length} gift{waiting.length === 1 ? '' : 's'} for you</h2>
         {waiting.map(g => <div key={g.id}>
-          <strong>{g.giveaway ? 'CourtVision giveaway' : `@${g.from}`}</strong>
+          <strong>{g.giveaway ? 'CourtVision giveaway' : <NameTag name={`@${g.from}`} accountUsername={g.from} icon={null} />}</strong>
           <p>{g.message || 'A gift for you'}</p>
           <p className="hint-text">{giftContents(g)}</p>
         </div>)}
@@ -100,7 +100,7 @@ function FriendListContent({ onExit, onUser, onFind, acct }: FriendListProps & {
             return <li key={f.userId} className="friend-row">
               <span className="friend-avatar"><CodeAvatar code={f.avatar} size={40} /></span>
               <button className="link-button friend-name" onClick={() => onUser(f.username)}>
-                <NameTag name={f.username} icon={f.icon} color={f.color} title={f.title} />
+                <NameTag name={f.username} accountId={f.userId} icon={f.icon} color={f.color} title={f.title} />
                 <small>Level {f.level}{seen ? ` · ${seen === 'Online now' ? 'online now' : `seen ${seen}`}` : ''}</small>
               </button>
               <button className={sent ? '' : 'primary'} onClick={() => void gift(f)} disabled={sent || busy === f.userId || !gifts || gifts.left <= 0}

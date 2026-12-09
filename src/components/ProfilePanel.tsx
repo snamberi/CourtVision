@@ -6,7 +6,8 @@ import { readLegacy } from '../storage/gmLegacy';
 import { ACHIEVEMENT_BY_ID } from '../simulation/frontOffice';
 import { earnedModeAchievements, MODE_ACHIEVEMENT_BY_ID } from '../profile/modeAchievements';
 import { PlayTimeBar } from './cloud/ProfileExtras';
-import { DeveloperTitle, useOwnDeveloperTitle } from './cloud/DeveloperRewards';
+import { ActiveRewardMultipliers, DeveloperTitle, useOwnDeveloperTitle } from './cloud/DeveloperRewards';
+import { REWARD_XP_EVENT } from '../profile/rewardMultipliers';
 import { readPlayTime, formatPlayTime, topArea, AREA_LABEL, type PlayArea } from '../retention/playTime';
 import { eventPieceHidden } from '../retention/holiday';
 import { PLAY_TIME_EVENT } from '../retention/usePlayClock';
@@ -37,7 +38,7 @@ function useProfile() {
   const [tick, setTick] = useState(0);
   useEffect(() => {
     const bump = () => setTick(t => t + 1);
-    const events = [PROFILE_EVENT, DAILY_EVENT, LEGACY_EVENT, 'courtvision:progress', 'storage'];
+    const events = [PROFILE_EVENT, DAILY_EVENT, LEGACY_EVENT, 'courtvision:progress', REWARD_XP_EVENT, 'storage'];
     for (const e of events) window.addEventListener(e, bump);
     return () => { for (const e of events) window.removeEventListener(e, bump); };
   }, []);
@@ -242,6 +243,7 @@ export function ProfilePanel({ extras, onCloset }: { /** Shown right under your 
       {signedIn && <SyncChip />}
       {!signedIn && <label className="profile-name-edit"><span>Profile name</span><input className="year-input" value={localName() === 'You' ? '' : localName()} placeholder="You" maxLength={18} onChange={e => setLocalName(e.target.value)} /><small>Sign in to claim a GM name on the boards.</small></label>}
     </div>
+    <ActiveRewardMultipliers />
     <PublicProfileEditor ctx={ctx} level={p.level} signedIn={signedIn} />
     {extras}
     {onCloset && <p className="profile-closet-link"><button className="primary" onClick={onCloset}><PixelIcon name="star" size={14} /> Open your Closet</button> <small>Your character, picture frame, icon, colours, titles, card frame, court, phone and app look all live in the Closet.</small></p>}

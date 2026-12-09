@@ -1,5 +1,7 @@
 import { getAccount, supa } from './account';
 import { setDevBoosts } from '../profile/devBoosts';
+import { MULTIPLIER_LABELS, multiplierIsActive, setRewardSchedule, type RewardMultiplier } from '../profile/rewardMultipliers';
+import { eventNameForKey } from '../retention/holiday';
 
 export type BoostKind = 'luck' | 'ovr' | 'respin' | 'comeback' | 'extra_pick' | 'shield';
 export interface PlayerBoost {
@@ -14,10 +16,12 @@ export interface DevNotice {
   body: string;
   at: string;
 }
+interface RewardSchedule { boosts: (RewardMultiplier & { announced_at: string; notify: boolean })[]; xp: number }
 export interface DevSnapshot {
   title: string | null;
   boosts: PlayerBoost[];
   updates: DevNotice[];
+  multipliers?: RewardMultiplier[];
 }
 
 export const DEV_REWARDS_EVENT = 'courtvision:developer-updates';
@@ -35,18 +39,38 @@ export function loadDevRewards(userId = getAccount().userId): Promise<DevSnapsho
   const request = (async () => {
     const client = await supa();
     if (getAccount().userId !== userId) throw new Error('The signed-in account changed.');
-    const { data, error } = await client.rpc('cv_my_dev_rewards');
-    if (error) throw new Error(error.message);
+    const [rewards, schedule] = await Promise.all([client.rpc('cv_my_dev_rewards'), client.rpc('cv_my_reward_schedule')]);
+    if (rewards.error) throw new Error(rewards.error.message);
+    const snapshot = rewards.data as DevSnapshot;
     if (getAccount().userId === userId) {
-      const snapshot = data as DevSnapshot;
+      if (!schedule.error) {
+        const data = schedule.data as RewardSchedule;
+        snapshot.multipliers = data.boosts;
+        setRewardSchedule(data.boosts, data.xp);
+        const notices: DevNotice[] = data.boosts.filter(boost => boost.notify && multiplierIsActive(boost)).map(boost => {
+          const event = boost.event_key ? eventNameForKey(boost.event_key) : '';
+          const expiry = boost.expires_at ? ` Ends ${new Date(boost.expires_at).toLocaleString()}.` : '';
+          return { id: `multiplier:${boost.id}`, kind: 'boost', at: boost.announced_at,
+            title: `${boost.factor}× ${MULTIPLIER_LABELS[boost.kind]} is live`,
+            body: `Your ${MULTIPLIER_LABELS[boost.kind].toLowerCase()} multiplier is active${event ? ` for ${event}` : ''}.${expiry}` };
+        });
+        snapshot.updates = [...snapshot.updates, ...notices].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+      }
       cache = { userId, data: snapshot };
       setDevBoosts(snapshot.boosts);
       window.dispatchEvent(new Event(DEV_REWARDS_EVENT));
     }
-    return data as DevSnapshot;
+    return snapshot;
   })().finally(() => requests.delete(userId));
   requests.set(userId, request);
   return request;
+}
+
+export async function devScheduleCommand<T>(operation: 'list' | 'schedule' | 'end', payload: Record<string, unknown> = {}): Promise<T> {
+  const client = await supa();
+  const { data, error } = await client.rpc('cv_dev_reward_schedule', { operation, payload });
+  if (error) throw new Error(error.message);
+  return data as T;
 }
 
 export async function devRewardsCommand<T>(operation: string, payload: Record<string, unknown> = {}): Promise<T> {
