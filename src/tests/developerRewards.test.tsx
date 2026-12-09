@@ -1,38 +1,41 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { DevNotice } from '../cloud/devRewards';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type { DevNotice, DevSnapshot } from '../cloud/devRewards';
+import type { RewardMultiplier } from '../profile/rewardMultipliers';
 
 const state = vi.hoisted(() => ({
   account: { status: 'signedIn', userId: 'one', profile: { username: 'player' } },
   updates: [] as DevNotice[],
+  multipliers: [] as RewardMultiplier[],
 }));
 vi.mock('../cloud/account', () => ({ useAccount: () => state.account }));
 vi.mock('../cloud/notifications', () => ({ markInboxRead: vi.fn() }));
 vi.mock('../cloud/devRewards', () => {
-  let current: { title: null; boosts: []; updates: DevNotice[] } | undefined;
+  let current: DevSnapshot | undefined;
   return {
     DEV_REWARDS_EVENT: 'dev-reward-test',
     currentDevRewards: () => current,
     loadDevRewards: async (userId: string) => {
-      current = { title: null, boosts: [], updates: userId === 'one' ? state.updates : [] };
+      current = { title: null, boosts: [], updates: userId === 'one' ? state.updates : [], multipliers: userId === 'one' ? state.multipliers : [] };
       window.dispatchEvent(new Event('dev-reward-test'));
     },
   };
 });
 
 import { markInboxRead } from '../cloud/notifications';
-import { DeveloperRewards } from '../components/cloud/DeveloperRewards';
+import { DeveloperRewards, MainMenuRewardBoosts } from '../components/cloud/DeveloperRewards';
 import { Modal } from '../components/Modal';
 
 beforeEach(() => {
   localStorage.clear();
   window.location.hash = '';
+  state.multipliers = [];
   state.account = { status: 'signedIn', userId: 'one', profile: { username: 'player' } };
   state.updates = [{ id: 'gift:1', kind: 'gift', title: 'A developer sent you a gift', body: '150 coins', at: '2026-12-01T00:00:00Z' }];
   vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
 it('waits for another dialog to close, then opens the gift screen once', async () => {
   const view = render(<><Modal label="Choose your GM name">Choose your GM name</Modal><DeveloperRewards /></>);
@@ -58,4 +61,50 @@ it('queues developer announcements and titles as individual alerts', async () =>
   expect(await screen.findByRole('dialog', { name: 'You received a custom title' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
   expect(await screen.findByRole('dialog', { name: 'Event Weekend' })).toBeTruthy();
+});
+
+it('counts down in the main menu and popup and removes expired boosts from the stack', () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-10T00:00:00Z'));
+  const short: RewardMultiplier = {
+    id: 'holiday-boost', kind: 'xp', factor: 2, starts_at: '2026-12-10T00:00:00Z',
+    expires_at: '2026-12-10T00:00:02Z', event_key: 'christmas-2026',
+  };
+  const permanent: RewardMultiplier = { ...short, id: 'permanent', factor: 3, expires_at: null, event_key: null };
+  state.multipliers = [short, permanent];
+  state.updates = [{ id: 'multiplier:holiday-boost', kind: 'boost', title: '2× XP is live', body: '', at: short.starts_at, multiplier: short }];
+
+  render(<><MainMenuRewardBoosts /><DeveloperRewards /></>);
+  const menu = within(screen.getByRole('region', { name: 'Active boosts' }));
+  const popup = within(screen.getByRole('dialog', { name: '2× XP is live' }));
+  expect(menu.getByText('6× XP')).toBeTruthy();
+  expect(menu.getByText('Permanent')).toBeTruthy();
+  expect(popup.getByText('Winter Wonderland')).toBeTruthy();
+  expect(popup.getByText('More XP on new progress synced while the boost is active.')).toBeTruthy();
+  expect(popup.getByText('6× total XP with your other boosts')).toBeTruthy();
+  expect(popup.getByText('00:00:02')).toBeTruthy();
+  act(() => vi.advanceTimersByTime(1000));
+  expect(menu.getByText('00:00:01')).toBeTruthy();
+  expect(popup.getByText('00:00:01')).toBeTruthy();
+  act(() => vi.advanceTimersByTime(1000));
+  expect(menu.getByText('3× XP')).toBeTruthy();
+  expect(menu.queryByRole('timer')).toBeNull();
+  expect(popup.getByText('Expired')).toBeTruthy();
+  expect(popup.queryByText('6× total XP with your other boosts')).toBeNull();
+});
+
+it('shows a future boost when its start time arrives', () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-10T00:00:00Z'));
+  state.updates = [];
+  state.multipliers = [{
+    id: 'future-coins', kind: 'coins', factor: 4, starts_at: '2026-12-10T00:00:02Z',
+    expires_at: '2026-12-11T01:05:02Z', event_key: null,
+  }];
+  render(<><MainMenuRewardBoosts /><DeveloperRewards /></>);
+  expect(screen.queryByRole('region', { name: 'Active boosts' })).toBeNull();
+  act(() => vi.advanceTimersByTime(2000));
+  const menu = within(screen.getByRole('region', { name: 'Active boosts' }));
+  expect(menu.getByText('4× Coin')).toBeTruthy();
+  expect(menu.getByText('1d 01:05:00')).toBeTruthy();
 });

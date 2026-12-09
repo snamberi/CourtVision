@@ -15,6 +15,7 @@ export interface DevNotice {
   title: string;
   body: string;
   at: string;
+  multiplier?: RewardMultiplier;
 }
 interface RewardSchedule { boosts: (RewardMultiplier & { announced_at: string; notify: boolean })[]; xp: number }
 export interface DevSnapshot {
@@ -51,9 +52,14 @@ export function loadDevRewards(userId = getAccount().userId): Promise<DevSnapsho
           const event = boost.event_key ? eventNameForKey(boost.event_key) : '';
           const expiry = boost.expires_at ? ` Ends ${new Date(boost.expires_at).toLocaleString()}.` : '';
           return { id: `multiplier:${boost.id}`, kind: 'boost', at: boost.announced_at,
-            title: `${boost.factor}× ${MULTIPLIER_LABELS[boost.kind]} is live`,
+            title: `${boost.factor}× ${MULTIPLIER_LABELS[boost.kind]} is live`, multiplier: boost,
             body: `Your ${MULTIPLIER_LABELS[boost.kind].toLowerCase()} multiplier is active${event ? ` for ${event}` : ''}.${expiry}` };
         });
+        snapshot.updates = [...snapshot.updates, ...notices].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+      } else {
+        const previous = currentDevRewards(userId);
+        snapshot.multipliers = previous?.multipliers;
+        const notices = previous?.updates.filter(notice => notice.multiplier && multiplierIsActive(notice.multiplier)) ?? [];
         snapshot.updates = [...snapshot.updates, ...notices].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
       }
       cache = { userId, data: snapshot };

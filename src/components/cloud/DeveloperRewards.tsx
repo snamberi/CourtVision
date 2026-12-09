@@ -4,6 +4,7 @@ import { currentDevRewards, DEV_REWARDS_EVENT, loadDevRewards, type DevNotice } 
 import { markInboxRead } from '../../cloud/notifications';
 import { MULTIPLIER_LABELS, multiplierIsActive } from '../../profile/rewardMultipliers';
 import { Modal } from '../Modal';
+import { REWARD_EFFECTS, RewardBoostPopupDetails, RewardBoostStrip } from './RewardBoostDisplay';
 import { PixelIcon } from '../PixelIcon';
 import './developerRewards.css';
 
@@ -14,6 +15,13 @@ function subscribe(listener: () => void) {
 
 export function useOwnDeveloperTitle(userId: string | null) {
   return useSyncExternalStore(subscribe, () => currentDevRewards(userId)?.title ?? null);
+}
+
+export function MainMenuRewardBoosts() {
+  const account = useAccount();
+  const snapshot = useSyncExternalStore(subscribe, () => currentDevRewards(account.userId));
+  if (account.status !== 'signedIn' || !snapshot?.multipliers?.length) return null;
+  return <RewardBoostStrip key={account.userId} boosts={snapshot.multipliers} />;
 }
 
 export function ActiveRewardMultipliers({ eventKey }: { eventKey?: string }) {
@@ -79,6 +87,18 @@ function SignedInRewards({ userId, canShow }: { userId: string; canShow: boolean
     return () => window.removeEventListener('storage', sync);
   }, [userId]);
 
+  const now = Date.now();
+  const nextStart = snapshot?.multipliers?.reduce((earliest, boost) => {
+    const starts = Date.parse(boost.starts_at);
+    return starts > now ? Math.min(starts, earliest) : earliest;
+  }, Infinity) ?? Infinity;
+  useEffect(() => {
+    const delay = nextStart - Date.now();
+    if (!Number.isFinite(delay) || delay > 2_147_483_647) return;
+    const timer = window.setTimeout(() => { if (!document.hidden) void loadDevRewards(userId).catch(() => {}); }, Math.max(0, delay));
+    return () => window.clearTimeout(timer);
+  }, [nextStart, userId]);
+
   const noticeId = notice?.id;
   useEffect(() => {
     if (!noticeId || !canShow) return;
@@ -104,10 +124,11 @@ function SignedInRewards({ userId, canShow }: { userId: string; canShow: boolean
   const { label, icon } = labels[notice.kind];
   return <Modal key={notice.id} className="dev-reward-modal" panelClassName={`dev-reward-panel dev-reward-${notice.kind}`}
     label={notice.title} onClose={() => dismiss(notice)} dismissOnBackdrop={false}>
-    <div className="dev-reward-emblem"><PixelIcon name={icon} size={58} /></div>
+    <div className="dev-reward-emblem"><PixelIcon name={notice.multiplier ? REWARD_EFFECTS[notice.multiplier.kind].icon : icon} size={58} /></div>
     <p className="dev-reward-source">{label}</p>
     <h2>{notice.title}</h2>
-    <p className="dev-reward-message">{notice.body}</p>
+    {notice.multiplier ? <RewardBoostPopupDetails boost={notice.multiplier} boosts={snapshot?.multipliers ?? []} />
+      : <p className="dev-reward-message">{notice.body}</p>}
     <div className="dialog-actions">
       {notice.kind === 'gift' && <button className="primary" data-dialog-focus onClick={() => {
         dismiss(notice);

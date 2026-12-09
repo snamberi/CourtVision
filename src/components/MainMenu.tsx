@@ -17,6 +17,8 @@ import type { HolidayId } from '../retention/holiday';
 import type { TradeDifficulty } from '../simulation/gm';
 import type { SaveSummary } from '../storage/saves';
 import { RivalAlerts } from './cloud/RivalAlerts';
+import { MainMenuRewardBoosts } from './cloud/DeveloperRewards';
+import { REWARD_XP_EVENT } from '../profile/rewardMultipliers';
 import { SaveSafetyNudge } from './cloud/SaveSafetyNudge';
 import { WelcomeSignIn, needsSignInWelcome } from './cloud/WelcomeSignIn';
 import { useSignInOpen } from '../cloud/signIn';
@@ -90,6 +92,7 @@ export function MainMenu({ section, onSection, onStart, saves, onOpenContinue, o
     const refreshXp = () => setXp(totalXp());
     window.addEventListener(RELICS_EVENT, refresh);
     window.addEventListener(PROFILE_EVENT, refreshXp);
+    window.addEventListener(REWARD_XP_EVENT, refreshXp);
     window.addEventListener('courtvision:progress', refreshXp);
     // All four landing pages pay the existing daily rewards on arrival.
     if (claimChallenge(today())) saveRelics(grantLuckySpins(loadRelics(), 1));
@@ -99,6 +102,7 @@ export function MainMenu({ section, onSection, onStart, saves, onOpenContinue, o
     return () => {
       window.removeEventListener(RELICS_EVENT, refresh);
       window.removeEventListener(PROFILE_EVENT, refreshXp);
+      window.removeEventListener(REWARD_XP_EVENT, refreshXp);
       window.removeEventListener('courtvision:progress', refreshXp);
     };
   }, []);
@@ -119,6 +123,7 @@ export function MainMenu({ section, onSection, onStart, saves, onOpenContinue, o
     {IS_DESKTOP_BUILD && <UpdateBanner />}
     <SaveSafetyNudge /><RivalAlerts />
       <main className={`arena-content arena-view-${section}`}>
+        <MainMenuRewardBoosts />
         {section === 'play' && <PlayHub design={design} onOpen={openMode} onContinue={onOpenContinue} onResume={onResume} saves={saves} busy={busy}
           playerTools={<><HolidayMenu onOpen={onOpenHoliday} /><PlayerVoiceMenu /></>} />}
         {section === 'minigames' && <MinigamesHub onOpen={openMode} busy={busy} />}

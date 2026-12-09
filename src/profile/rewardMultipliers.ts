@@ -39,12 +39,15 @@ export function multiplierIsActive(boost: RewardMultiplier, now = Date.now()): b
   return Date.parse(boost.starts_at) <= now && (boost.expires_at === null || now < Date.parse(boost.expires_at));
 }
 
-export function rewardMultiplier(kind: MultiplierKind, now = Date.now()): number {
+export function combinedRewardMultiplier(boosts: readonly RewardMultiplier[], kind: MultiplierKind, now = Date.now()): number {
   let factor = 1;
-  for (const boost of grants) {
+  for (const boost of boosts) {
     if (boost.kind === kind && multiplierIsActive(boost, now)) {
       factor = Math.min(MAX_COMBINED_MULTIPLIER, factor * boost.factor);
     }
   }
   return Math.round(factor * 1e8) / 1e8;
+}
+export function rewardMultiplier(kind: MultiplierKind, now = Date.now()): number {
+  return combinedRewardMultiplier(grants, kind, now);
 }
