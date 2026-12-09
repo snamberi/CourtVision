@@ -1,14 +1,8 @@
 import { getAccount, supa } from './account';
-import { setDevBoosts } from '../profile/devBoosts';
+import { setDevBoosts, type PlayerBoost } from '../profile/devBoosts';
 import { MULTIPLIER_LABELS, multiplierIsActive, setRewardSchedule, type RewardMultiplier } from '../profile/rewardMultipliers';
 import { eventNameForKey } from '../retention/holiday';
 
-export type BoostKind = 'luck' | 'ovr' | 'respin' | 'comeback' | 'extra_pick' | 'shield';
-export interface PlayerBoost {
-  kind: BoostKind;
-  amount: number;
-  expires_at: string | null;
-}
 export interface DevNotice {
   id: string;
   kind: 'gift' | 'title' | 'boost' | 'announcement';
@@ -16,6 +10,7 @@ export interface DevNotice {
   body: string;
   at: string;
   multiplier?: RewardMultiplier;
+  ability?: PlayerBoost | null;
 }
 interface RewardSchedule { boosts: (RewardMultiplier & { announced_at: string; notify: boolean })[]; xp: number }
 export interface DevSnapshot {

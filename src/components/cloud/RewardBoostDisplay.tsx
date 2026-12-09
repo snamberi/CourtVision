@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { combinedRewardMultiplier, MULTIPLIER_LABELS, multiplierIsActive, type MultiplierKind, type RewardMultiplier } from '../../profile/rewardMultipliers';
+import { ABILITY_BOOSTS, abilityBoostIsActive, describeAbilityBoost, type BoostKind, type PlayerBoost } from '../../profile/devBoosts';
 import { eventNameForKey } from '../../retention/holiday';
 import { PixelIcon } from '../PixelIcon';
 
@@ -11,6 +12,7 @@ export const REWARD_EFFECTS: Record<MultiplierKind, { icon: string; effect: stri
 };
 
 const kinds = Object.keys(MULTIPLIER_LABELS) as MultiplierKind[];
+const abilities = Object.keys(ABILITY_BOOSTS) as BoostKind[];
 const formatFactor = new Intl.NumberFormat(undefined, { maximumFractionDigits: 8 });
 const padTime = (n: number) => String(n).padStart(2, '0');
 
@@ -34,18 +36,19 @@ function useBoostTime() {
   return now;
 }
 
-function BoostTimer({ boost, now }: { boost: RewardMultiplier; now: number }) {
-  const time = formatBoostTime(boost.expires_at, now);
-  if (!boost.expires_at || time === 'Expired') return <span className="reward-boost-timer">{time}</span>;
+function BoostTimer({ expiresAt, now }: { expiresAt: string | null; now: number }) {
+  const time = formatBoostTime(expiresAt, now);
+  if (!expiresAt || time === 'Expired') return <span className="reward-boost-timer">{time}</span>;
   return <span className="reward-boost-timer" role="timer" aria-label="Boost time remaining">
-    <PixelIcon name="clock" size={13} /> <time dateTime={boost.expires_at} title={new Date(boost.expires_at).toLocaleString()}>{time}</time>
+    <PixelIcon name="clock" size={13} /> <time dateTime={expiresAt} title={new Date(expiresAt).toLocaleString()}>{time}</time>
   </span>;
 }
 
-export function RewardBoostStrip({ boosts }: { boosts: readonly RewardMultiplier[] }) {
+export function RewardBoostStrip({ boosts, grants }: { boosts: readonly RewardMultiplier[]; grants: readonly PlayerBoost[] }) {
   const now = useBoostTime();
   const active = boosts.filter(boost => multiplierIsActive(boost, now));
-  if (!active.length) return null;
+  const activeGrants = grants.filter(grant => abilityBoostIsActive(grant, now));
+  if (!active.length && !activeGrants.length) return null;
   return <section className="arena-boosts" aria-labelledby="arena-boosts-heading">
     <h2 id="arena-boosts-heading"><PixelIcon name="lightning" size={18} /> Active boosts</h2>
     <ul className="arena-boost-grid">
@@ -59,7 +62,23 @@ export function RewardBoostStrip({ boosts }: { boosts: readonly RewardMultiplier
           <ul className="arena-boost-timers" aria-label={`${MULTIPLIER_LABELS[kind]} boost timers`}>
             {group.map(boost => <li key={boost.id}>
               {(group.length > 1 || boost.event_key) && <span>{group.length > 1 && `${boost.factor}×`}{group.length > 1 && boost.event_key && ' · '}{boost.event_key && eventNameForKey(boost.event_key)}</span>}
-              <BoostTimer boost={boost} now={now} />
+              <BoostTimer expiresAt={boost.expires_at} now={now} />
+            </li>)}
+          </ul>
+        </li>;
+      })}
+      {abilities.map(kind => {
+        const group = activeGrants.filter(grant => grant.kind === kind);
+        if (!group.length) return null;
+        const ability = ABILITY_BOOSTS[kind];
+        const strongest = group.reduce((best, grant) => grant.amount > best.amount ? grant : best);
+        return <li key={`ability:${kind}`} className="arena-boost-card">
+          <div className="arena-boost-name"><PixelIcon name={ability.icon} size={22} /><strong>{describeAbilityBoost(strongest)}</strong></div>
+          <p>{ability.description}</p>
+          <ul className="arena-boost-timers" aria-label={`${ability.name} timers`}>
+            {group.map((grant, index) => <li key={grant.id ?? index}>
+              {group.length > 1 && (kind === 'luck' || kind === 'ovr') && <span>{describeAbilityBoost(grant)}</span>}
+              <BoostTimer expiresAt={grant.expires_at} now={now} />
             </li>)}
           </ul>
         </li>;
@@ -75,7 +94,15 @@ export function RewardBoostPopupDetails({ boost, boosts }: { boost: RewardMultip
   return <div className="dev-boost-details">
     {boost.event_key && <p className="dev-boost-event">{eventNameForKey(boost.event_key)}</p>}
     <p>{REWARD_EFFECTS[boost.kind].effect}</p>
-    <BoostTimer boost={boost} now={now} />
+    <BoostTimer expiresAt={boost.expires_at} now={now} />
     {stacked && <p className="dev-boost-stack">{formatFactor.format(combined)}× total {MULTIPLIER_LABELS[boost.kind]} with your other boosts</p>}
+  </div>;
+}
+
+export function AbilityBoostPopupDetails({ grant }: { grant: PlayerBoost }) {
+  const now = useBoostTime();
+  return <div className="dev-boost-details">
+    <p>{ABILITY_BOOSTS[grant.kind].description}</p>
+    <BoostTimer expiresAt={grant.expires_at} now={now} />
   </div>;
 }

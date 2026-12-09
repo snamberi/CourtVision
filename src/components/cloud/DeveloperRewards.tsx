@@ -2,9 +2,10 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useAccount } from '../../cloud/account';
 import { currentDevRewards, DEV_REWARDS_EVENT, loadDevRewards, type DevNotice } from '../../cloud/devRewards';
 import { markInboxRead } from '../../cloud/notifications';
+import { ABILITY_BOOSTS, abilityBoostIsActive, describeAbilityBoost } from '../../profile/devBoosts';
 import { MULTIPLIER_LABELS, multiplierIsActive } from '../../profile/rewardMultipliers';
 import { Modal } from '../Modal';
-import { REWARD_EFFECTS, RewardBoostPopupDetails, RewardBoostStrip } from './RewardBoostDisplay';
+import { AbilityBoostPopupDetails, REWARD_EFFECTS, RewardBoostPopupDetails, RewardBoostStrip } from './RewardBoostDisplay';
 import { PixelIcon } from '../PixelIcon';
 import './developerRewards.css';
 
@@ -20,8 +21,8 @@ export function useOwnDeveloperTitle(userId: string | null) {
 export function MainMenuRewardBoosts() {
   const account = useAccount();
   const snapshot = useSyncExternalStore(subscribe, () => currentDevRewards(account.userId));
-  if (account.status !== 'signedIn' || !snapshot?.multipliers?.length) return null;
-  return <RewardBoostStrip key={account.userId} boosts={snapshot.multipliers} />;
+  if (account.status !== 'signedIn' || !snapshot || (!snapshot.multipliers?.length && !snapshot.boosts.length)) return null;
+  return <RewardBoostStrip key={account.userId} boosts={snapshot.multipliers ?? []} grants={snapshot.boosts} />;
 }
 
 export function ActiveRewardMultipliers({ eventKey }: { eventKey?: string }) {
@@ -66,7 +67,8 @@ function SignedInRewards({ userId, canShow }: { userId: string; canShow: boolean
   const snapshot = useSyncExternalStore(subscribe, () => currentDevRewards(userId));
   const [seen, setSeen] = useState(() => readSeen(userId));
   const [clearToShow, setClearToShow] = useState(false);
-  const notice = snapshot?.updates.findLast(item => !seen.has(item.id));
+  const now = Date.now();
+  const notice = snapshot?.updates.findLast(item => !seen.has(item.id) && (!item.ability || abilityBoostIsActive(item.ability, now)));
 
   useEffect(() => {
     const refresh = () => { if (!document.hidden) void loadDevRewards(userId).catch(() => {}); };
@@ -87,7 +89,6 @@ function SignedInRewards({ userId, canShow }: { userId: string; canShow: boolean
     return () => window.removeEventListener('storage', sync);
   }, [userId]);
 
-  const now = Date.now();
   const nextStart = snapshot?.multipliers?.reduce((earliest, boost) => {
     const starts = Date.parse(boost.starts_at);
     return starts > now ? Math.min(starts, earliest) : earliest;
@@ -122,12 +123,15 @@ function SignedInRewards({ userId, canShow }: { userId: string; canShow: boolean
 
   if (!canShow || !notice || !clearToShow) return null;
   const { label, icon } = labels[notice.kind];
+  const title = notice.ability ? describeAbilityBoost(notice.ability) : notice.title;
+  const emblem = notice.ability ? ABILITY_BOOSTS[notice.ability.kind].icon : notice.multiplier ? REWARD_EFFECTS[notice.multiplier.kind].icon : icon;
   return <Modal key={notice.id} className="dev-reward-modal" panelClassName={`dev-reward-panel dev-reward-${notice.kind}`}
-    label={notice.title} onClose={() => dismiss(notice)} dismissOnBackdrop={false}>
-    <div className="dev-reward-emblem"><PixelIcon name={notice.multiplier ? REWARD_EFFECTS[notice.multiplier.kind].icon : icon} size={58} /></div>
+    label={title} onClose={() => dismiss(notice)} dismissOnBackdrop={false}>
+    <div className="dev-reward-emblem"><PixelIcon name={emblem} size={58} /></div>
     <p className="dev-reward-source">{label}</p>
-    <h2>{notice.title}</h2>
-    {notice.multiplier ? <RewardBoostPopupDetails boost={notice.multiplier} boosts={snapshot?.multipliers ?? []} />
+    <h2>{title}</h2>
+    {notice.ability ? <AbilityBoostPopupDetails grant={notice.ability} />
+      : notice.multiplier ? <RewardBoostPopupDetails boost={notice.multiplier} boosts={snapshot?.multipliers ?? []} />
       : <p className="dev-reward-message">{notice.body}</p>}
     <div className="dialog-actions">
       {notice.kind === 'gift' && <button className="primary" data-dialog-focus onClick={() => {

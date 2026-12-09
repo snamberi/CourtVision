@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { supa } from '../cloud/account';
 import { DevRewardSchedule } from './DevRewardSchedule';
-import { devRewardsCommand, getDeveloperTitle, type BoostKind, type PlayerBoost } from '../cloud/devRewards';
+import { devRewardsCommand, getDeveloperTitle } from '../cloud/devRewards';
+import { ABILITY_BOOSTS, describeAbilityBoost, type BoostKind, type PlayerBoost } from '../profile/devBoosts';
 
 interface Target { id: string; username: string | null }
 const message = (error: unknown) => error instanceof Error ? error.message : 'The request failed. Try again.';
@@ -96,26 +97,12 @@ export function PendingGiftCleanup({ changed }: { changed: () => void }) {
   </section>;
 }
 
-const boostOptions: Record<BoostKind, { name: string; description: string }> = {
-  luck: { name: 'Lucky Streak', description: 'Extra luck on eligible solo runs and Career wheel rolls.' },
-  ovr: { name: 'Spin Power', description: 'Add OVR to players pulled in solo modes and boost Career wheel rolls.' },
-  respin: { name: 'Eternal Spin', description: 'Start a new Career wheel run with an extra respin.' },
-  comeback: { name: 'Second Wind', description: 'Start a new solo League Hunt with an extra life.' },
-  extra_pick: { name: 'Extra Pick', description: 'Get another draft reroll in solo 82–0.' },
-  shield: { name: 'Iron Will', description: 'Start a new solo Survival run with an extra shield.' },
-};
 const presets: { name: string; kind: BoostKind; amount: number; minutes: string }[] = [
   { name: 'Lucky Hour', kind: 'luck', amount: 500, minutes: '60' },
   { name: 'Overtime Power', kind: 'ovr', amount: 25, minutes: '15' },
   { name: 'Second Chance Weekend', kind: 'comeback', amount: 1, minutes: '2880' },
 ];
 type ActiveBoost = PlayerBoost & { id: string; target: string | null; username: string | null };
-function describeBoost(grant: Pick<PlayerBoost, 'kind' | 'amount'>) {
-  const name = boostOptions[grant.kind].name;
-  if (grant.kind === 'luck') return `${name} +${grant.amount.toLocaleString()}%`;
-  if (grant.kind === 'ovr') return `${name} +${grant.amount} OVR`;
-  return name;
-}
 
 export function DeveloperBoostTools({ changed }: { changed: () => void }) {
   const [community, setCommunity] = useState(false);
@@ -206,7 +193,7 @@ export function DeveloperBoostTools({ changed }: { changed: () => void }) {
     <DevRewardSchedule target={targetId} recipient={recipient} changed={changed} />
     <form onSubmit={event => {
       event.preventDefault();
-      const label = describeBoost({ kind, amount: quantity });
+      const label = describeAbilityBoost({ kind, amount: quantity });
       if (recipient && validDuration && window.confirm(`Grant ${label} to ${recipient}${minutes === null ? ' permanently' : ` for ${minutes.toLocaleString()} minutes`}? Players will receive an alert.`)) {
         void send('boost', { target: targetId, kind, amount: quantity, minutes }, `${label} granted to ${recipient}.`);
       }
@@ -222,8 +209,8 @@ export function DeveloperBoostTools({ changed }: { changed: () => void }) {
         <label>Ability<select value={kind} onChange={event => {
           const next = event.target.value as BoostKind;
           setKind(next); setAmount(next === 'ovr' ? '15' : '500');
-        }}>{Object.entries(boostOptions).map(([id, ability]) => <option key={id} value={id}>{ability.name}</option>)}</select></label>
-        <p>{boostOptions[kind].description}</p>
+        }}>{Object.entries(ABILITY_BOOSTS).map(([id, ability]) => <option key={id} value={id}>{ability.name}</option>)}</select></label>
+        <p>{ABILITY_BOOSTS[kind].description}</p>
         {numeric && <label>{kind === 'luck' ? 'Extra luck (%)' : 'Extra OVR'}<input type="number" min={1} max={max} step={1} required value={amount} onChange={event => setAmount(event.target.value)} /></label>}
         <label>Duration<select value={duration} onChange={event => setDuration(event.target.value)}>
           <option value="15">15 minutes</option><option value="60">1 hour</option>
@@ -254,10 +241,10 @@ export function DeveloperBoostTools({ changed }: { changed: () => void }) {
     {!boosts.length && !listError && <p>No active boosts.</p>}
     {boosts.length > 0 && <div className="cvd-tablewrap"><table><thead><tr><th>Ability</th><th>Audience</th><th>Expires</th><th>Action</th></tr></thead>
       <tbody>{boosts.map(boost => <tr key={boost.id}>
-        <td>{describeBoost(boost)}</td><td>{boost.target ? boost.username ? `@${boost.username}` : 'One account' : 'Whole community'}</td>
+        <td>{describeAbilityBoost(boost)}</td><td>{boost.target ? boost.username ? `@${boost.username}` : 'One account' : 'Whole community'}</td>
         <td>{boost.expires_at ? new Date(boost.expires_at).toLocaleString() : 'Permanent'}</td>
         <td><button type="button" className="cvd-danger" disabled={busy} onClick={() => {
-          if (window.confirm(`End ${describeBoost(boost)}?`)) void send('revoke_boost', { id: boost.id }, 'Boost ended.');
+          if (window.confirm(`End ${describeAbilityBoost(boost)}?`)) void send('revoke_boost', { id: boost.id }, 'Boost ended.');
         }}>End boost</button></td>
       </tr>)}</tbody></table></div>}
   </section>;

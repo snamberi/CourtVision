@@ -174,7 +174,30 @@ try {
   assert.deepEqual(mineAfter.boosts.map(boost => boost.id), [eventId]);
   await as('authenticated', banned);
   assert.deepEqual(await rewardSchedule(), { boosts: [], xp: 0 });
-  console.log('Developer titles, gift cleanup, scheduled/event multipliers and exactly-once XP passed.');
+  await db.exec('reset role');
+  await db.exec(readFileSync(new URL('../supabase/migrations/20261209232115_display_ability_boost_details.sql', import.meta.url), 'utf8'));
+  const streakId = randomUUID(), ironId = randomUUID();
+  await as('authenticated', owner);
+  await command('boost', { id: streakId, target: player, kind: 'luck', amount: 500, minutes: 45 });
+  await command('boost', { id: ironId, kind: 'shield', amount: 1, minutes: null });
+  await as('authenticated', player);
+  const displayed = await mine();
+  const streak = displayed.boosts.find(boost => boost.id === streakId);
+  assert.equal(streak.amount, 500);
+  assert.ok(Date.parse(streak.expires_at) > Date.now());
+  assert.deepEqual(displayed.updates.find(update => update.id === `dev:${streakId}`).ability,
+    { ...streak, revoked_at: null });
+  assert.equal(displayed.boosts.find(boost => boost.id === ironId).expires_at, null);
+  await as('authenticated', other);
+  assert.ok((await mine()).boosts.every(boost => boost.id !== streakId));
+  assert.ok((await mine()).updates.every(update => update.id !== `dev:${streakId}`));
+  await as('authenticated', owner);
+  await command('revoke_boost', { id: streakId });
+  await as('authenticated', player);
+  const ended = await mine();
+  assert.ok(ended.boosts.every(boost => boost.id !== streakId));
+  assert.ok(ended.updates.find(update => update.id === `dev:${streakId}`).ability.revoked_at);
+  console.log('Developer titles, gift cleanup, scheduled multipliers, exactly-once XP and scoped ability notices passed.');
 } finally {
   await db.close();
 }
