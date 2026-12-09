@@ -8,6 +8,7 @@ import { RELICS } from '../relics/relics';
 import { SHOP_COSMETICS, SECRET_COSMETICS } from '../relics/shopCosmetics';
 import { calculatedBreakdown, type DevMetric } from '../analytics/devDashboardMetrics';
 import { DevFeedback, DevPolls } from './DevPlayerVoice';
+import { DeveloperBoostTools, DeveloperTitleEditor, PendingGiftCleanup } from './DevRewardsTools';
 
 type Value = number|string|null;
 type Metric = DevMetric;
@@ -122,6 +123,7 @@ function PlayerTools({giftMode,changed}:{giftMode:boolean;changed:()=>void}){
     <label>Gift message<textarea maxLength={giveaway?237:300} value={message} onChange={e=>setMessage(e.target.value)}/></label>
     <button className="cvd-primary" onClick={()=>void send()}>{busy?'Sending…':giveaway?'Review & publish giveaway':'Review & send gift'}</button>
    </fieldset>}
+   {!giftMode&&selected&&!selected.banned&&<DeveloperTitleEditor key={selected.id} player={selected} />}
    {!giftMode&&selected&&<fieldset disabled={!selectable||busy}>
     <legend>Moderation</legend>
     <label>New username<input maxLength={18} value={name} onChange={e=>setName(e.target.value)}/></label>
@@ -188,8 +190,9 @@ export function DevConsole({children}:{children:(showLivePlayers:()=>void)=>Reac
  {tab==='Live players'&&<LivePlayers/>}
  {tab==='Feedback & Support'&&<DevFeedback refresh={revision}/>}
  {tab==='Community Polls'&&<DevPolls refresh={revision}/>}
- {tab==='Luck override'&&<><LuckTools/><SpinBonusTools/></>}
+ {tab==='Luck override'&&<><DeveloperBoostTools changed={refresh}/><LuckTools/><SpinBonusTools/></>}
  {(tab==='Players'||tab==='Gifts')&&<PlayerTools key={tab} giftMode={tab==='Gifts'} changed={refresh}/>}
+ {tab==='Gifts'&&<PendingGiftCleanup changed={refresh}/>}
  {tab==='Gifts'&&details&&<section className="cvd-panel"><h2>Recent gift history (up to 100)</h2><DataTable headers={['Sender','Recipient','Coins','Gems','Spins','Lucky','Relics','Cosmetics','Status','Date']} rows={details.giftHistory.map(g=>[g.sender,g.recipient,num(g.coins),num(g.gems),num(g.spins),num(g.lucky),g.items?.join(', ')||'—',g.cosmetics?.join(', ')||'—',g.claimed?'Claimed':'Pending',stamp(g.created_at)])}/></section>}
  {tab==='Database'&&details&&<section className="cvd-panel"><h2>Public schema inventory</h2><p>Metadata only. Private saves, emails, credentials, chat contents and payment data are intentionally excluded.</p><DataTable headers={['Table / view','Columns']} rows={details.inventory.map(r=>[r.table_name,num(r.columns)])}/></section>}
  {tab==='Audit log'&&details&&<section className="cvd-panel"><h2>Recent owner actions</h2><DataTable headers={['GM','Action','Reason','Before','After','Date']} rows={details.audit.map(a=>[a.gm,a.action,a.reason,JSON.stringify(a.before_value),JSON.stringify(a.after_value),stamp(a.created_at)])}/></section>}

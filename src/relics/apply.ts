@@ -1,4 +1,5 @@
 import { getOwnerLuck, getOwnerSpinBonus } from '../profile/ownerLuck';
+import { getDevBoosts } from '../profile/devBoosts';
 import { localRead, type Read } from '../lib/kv';
 import { loadRelics, totalLuck, type SecretId } from './relics';
 import { activePet, type PetId } from '../profile/pets';
@@ -25,13 +26,16 @@ export function relicRunOpts(read: Read = localRead): RelicRunOpts {
   const has = (id: SecretId) => s.secrets.includes(id);
   let pet: PetId | null = null;
   try { pet = activePet(levelFor(totalXp(xpParts(read))).level, read); } catch { /* no profile yet */ }
+  const grants = getDevBoosts();
+  const ownerOvr = Math.max(getOwnerSpinBonus(), grants.ovr);
   return {
     pet, secrets: s.secrets,
-    ...(getOwnerSpinBonus() ? { ownerOvr: getOwnerSpinBonus() } : {}),
-    ...(getOwnerLuck() !== null ? { ownerLuck: true } : {}),
-    luck: totalLuck(s) / 100 + (pet === 'bunny' ? BUNNY_LUCK : 0),
-    secondWind: has('secondWind'), goldenTouch: has('goldenTouch'), ironWill: has('ironWill'), extraPick: has('extraPick'),
-    clutchGene: has('clutchGene'), eternalSpin: has('eternalSpin'), lastLook: has('lastLook'), ownersFavorite: has('ownersFavorite'),
+    ...(ownerOvr ? { ownerOvr } : {}),
+    ...(getOwnerLuck() !== null || grants.luck > 0 ? { ownerLuck: true } : {}),
+    luck: (totalLuck(s) + grants.luck) / 100 + (pet === 'bunny' ? BUNNY_LUCK : 0),
+    secondWind: has('secondWind') || !!grants.comeback, goldenTouch: has('goldenTouch'),
+    ironWill: has('ironWill') || !!grants.shield, extraPick: has('extraPick') || !!grants.extra_pick,
+    clutchGene: has('clutchGene'), eternalSpin: has('eternalSpin') || !!grants.respin, lastLook: has('lastLook'), ownersFavorite: has('ownersFavorite'),
     luckyCharm: has('luckyCharm'), sixthSense: has('sixthSense'), filmRoom: has('filmRoom'), phoneTree: has('phoneTree'), ultraCheat: has('ultraCheat'),
   };
 }

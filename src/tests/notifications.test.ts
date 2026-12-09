@@ -2,12 +2,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../cloud/boards', () => ({ friendActivity: vi.fn() }));
 vi.mock('../cloud/social', () => ({ loadGifts: vi.fn() }));
+vi.mock('../cloud/devRewards', async original => ({ ...await original<object>(), loadDevRewards: vi.fn() }));
+import { loadDevRewards } from '../cloud/devRewards';
 import { friendActivity } from '../cloud/boards';
 import { loadGifts } from '../cloud/social';
 import { inboxItems, loadInbox, markInboxRead, readInboxIds } from '../cloud/notifications';
 const activity = { username: 'friend', at: '2026-11-01T12:00:00Z', text: 'won a game' };
 const gift = { id: 'g1', from: 'owner', at: '2026-11-02T12:00:00Z', coins: 150, lucky: 1, message: 'Thanks for playing!' };
-beforeEach(() => { localStorage.clear(); vi.resetAllMocks(); });
+beforeEach(() => {
+  localStorage.clear();
+  vi.resetAllMocks();
+  vi.mocked(loadDevRewards).mockResolvedValue({ title: null, boosts: [], updates: [] });
+});
 describe('notification inbox', () => {
   it('deduplicates stable results, orders newest first and includes custom gift messages', () => {
     const items = inboxItems([activity, activity], [gift]);
@@ -15,6 +21,18 @@ describe('notification inbox', () => {
     expect(items[0]).toMatchObject({ id: 'gift:g1', body: gift.message });
     expect(items[1].id).toBe(inboxItems([activity], [])[0].id);
     expect(inboxItems([{ ...activity, text: 'won another game' }], [])[0].id).not.toBe(items[1].id);
+  });
+  it('merges a developer gift with the matching pending gift and shows announcements', async () => {
+    vi.mocked(friendActivity).mockResolvedValue([]);
+    vi.mocked(loadGifts).mockResolvedValue({ day: '', left: 10, perDay: 10, sentTo: [], waiting: [gift] });
+    vi.mocked(loadDevRewards).mockResolvedValue({ title: null, boosts: [], updates: [
+      { id: 'gift:g1', kind: 'gift', title: 'Developer gift', body: '150 coins', at: gift.at },
+      { id: 'dev:b1', kind: 'announcement', title: 'Hello', body: 'Welcome!', at: gift.at },
+    ] });
+    const inbox = await loadInbox();
+    expect(inbox.items).toHaveLength(2);
+    expect(inbox.items.find(item => item.id === 'gift:g1')).toMatchObject({ kind: 'gift', title: 'Developer gift', developer: true });
+    expect(inbox.items.find(item => item.id === 'dev:b1')).toMatchObject({ kind: 'developer', title: 'Hello' });
   });
   it('keeps read history separate for different signed-in accounts', () => {
     expect(markInboxRead('a', ['gift:g1'])).toBe(true);

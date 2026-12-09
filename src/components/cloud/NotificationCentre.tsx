@@ -2,8 +2,9 @@ import { PushSettings } from './PushSettings';
 import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cloudEnabled, useAccount } from '../../cloud/account';
-import { INBOX_EVENT, loadInbox, markInboxRead, readInboxIds, type InboxSnapshot } from '../../cloud/notifications';
+import { INBOX_EVENT, inboxDeveloperItems, loadInbox, markInboxRead, readInboxIds, type InboxSnapshot } from '../../cloud/notifications';
 import { openSignIn } from '../../cloud/signIn';
+import { currentDevRewards, DEV_REWARDS_EVENT } from '../../cloud/devRewards';
 import { Modal } from '../Modal';
 import { PixelIcon } from '../PixelIcon';
 
@@ -37,6 +38,22 @@ function AccountInbox({ userId, onFriends, onFriendList }: { userId: string | nu
     return () => { live.current = false; clearInterval(timer); document.removeEventListener('visibilitychange', visible); };
   }, [refresh]);
   useEffect(() => {
+    if (!userId) return;
+    const syncDeveloper = () => {
+      const rewards = currentDevRewards(userId);
+      if (!rewards) return;
+      const additions = inboxDeveloperItems(rewards.updates);
+      const ids = new Set(additions.map(item => item.id));
+      const items = [...previous.current.filter(item => !item.developer && !ids.has(item.id)), ...additions]
+        .sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 100);
+      previous.current = items;
+      setSnapshot(current => ({ ...current, items }));
+    };
+    syncDeveloper();
+    window.addEventListener(DEV_REWARDS_EVENT, syncDeveloper);
+    return () => window.removeEventListener(DEV_REWARDS_EVENT, syncDeveloper);
+  }, [userId]);
+  useEffect(() => {
     const sync = () => setRead(readInboxIds(userId ?? ''));
     window.addEventListener(INBOX_EVENT, sync); window.addEventListener('storage', sync);
     return () => { window.removeEventListener(INBOX_EVENT, sync); window.removeEventListener('storage', sync); };
@@ -58,9 +75,9 @@ function AccountInbox({ userId, onFriends, onFriendList }: { userId: string | nu
         <p className="hint-text">Updates while the menu is open. Read status is saved on this device. Enable push below to receive alerts while the game is closed.</p>
         {snapshot.errors.map(error => <p role="alert" key={error}>{error} Try Refresh.</p>)}
         {storageError && <p role="alert">{storageError}</p>}
-        {!loaded && busy ? <p role="status">Loading notifications…</p> : !snapshot.items.length && !snapshot.errors.length ? <p>No notifications yet. Friend results and waiting gifts will appear here.</p> : null}
+        {!loaded && busy ? <p role="status">Loading notifications…</p> : !snapshot.items.length && !snapshot.errors.length ? <p>No notifications yet. Gifts, developer updates, and friend activity appear here.</p> : null}
         <ul className="notification-list">{snapshot.items.map(item => {
-          const destination = item.kind === 'gift' ? onFriendList : onFriends;
+          const destination = item.kind === 'gift' ? onFriendList : item.kind === 'activity' ? onFriends : undefined;
           return <li key={item.id} className={read.has(item.id) ? 'read' : 'unread'}>
             <strong>{!read.has(item.id) && <span className="notification-unread">Unread · </span>}{item.title}</strong>
             <p>{item.body}</p>{Number.isFinite(Date.parse(item.at)) && <time dateTime={item.at}>{new Date(item.at).toLocaleString()}</time>}

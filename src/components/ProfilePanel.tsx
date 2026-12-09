@@ -6,6 +6,7 @@ import { readLegacy } from '../storage/gmLegacy';
 import { ACHIEVEMENT_BY_ID } from '../simulation/frontOffice';
 import { earnedModeAchievements, MODE_ACHIEVEMENT_BY_ID } from '../profile/modeAchievements';
 import { PlayTimeBar } from './cloud/ProfileExtras';
+import { DeveloperTitle, useOwnDeveloperTitle } from './cloud/DeveloperRewards';
 import { readPlayTime, formatPlayTime, topArea, AREA_LABEL, type PlayArea } from '../retention/playTime';
 import { eventPieceHidden } from '../retention/holiday';
 import { PLAY_TIME_EVENT } from '../retention/usePlayClock';
@@ -219,6 +220,7 @@ function PublicProfileEditor({ ctx, level, signedIn }: { ctx: UnlockContext; lev
 export function ProfilePanel({ extras, onCloset }: { /** Shown right under your card (the GM legacy and favourites). */ extras?: ReactNode; /** Opens the Closet (your character and every cosmetic). */ onCloset?: () => void } = {}) {
   const p = useProfile();
   const account = useAccount();
+  const developerTitle = useOwnDeveloperTitle(account.userId);
   const eq = equipped(p.level);
   const ctx = unlockContext(p.level);
   const signedIn = account.status === 'signedIn' && !!account.profile?.username;
@@ -232,6 +234,7 @@ export function ProfilePanel({ extras, onCloset }: { /** Shown right under your 
       <ProfileIcon id={eq.icon} size={40} title={`${name}'s icon`} />
       <div className="profile-card-id">
         <NameTag name={signedIn ? `@${name}` : name} icon={null} color={eq.color} title={eq.title} titleColor={eq.titleColor} className="profile-card-name" />
+        <DeveloperTitle title={developerTitle} />
         <div className="hunt-cap-bar"><i style={{ width: `${p.need ? p.into / p.need * 100 : 100}%` }} /></div>
         <small>Level {p.level} · {p.xp.toLocaleString()} XP{p.need ? ` · ${(p.need - p.into).toLocaleString()} to level ${p.level + 1}` : ' · max level'}{specials ? ` · ${specials} special title${specials === 1 ? '' : 's'}` : ''}</small>
         <PlayTimeLine />

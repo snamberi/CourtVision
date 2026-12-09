@@ -6,6 +6,8 @@ import { newPerfectRun, quickSpinCard } from '../perfect/run';
 import { newSurvivalRun } from '../survival/run';
 import { newWheel, spin, landed, wheelCategories, takenValues } from '../career/wheel';
 import { calculateOverall } from '../simulation/engine/overall';
+import { getDevBoosts, setDevBoosts } from '../profile/devBoosts';
+import { relicRunOpts } from '../relics/apply';
 import { getOwnerLuck, setOwnerLuck, getOwnerSpinBonus, setOwnerSpinBonus } from '../profile/ownerLuck';
 
 describe('owner spin controls',()=>{
@@ -43,6 +45,36 @@ describe('owner spin controls',()=>{
    expect(newSurvivalRun(h,42,'pro',undefined,options).ownerOvr).toBe(25);
    expect(newSurvivalRun(h,42,'pro','2026-12-05',options).ownerOvr).toBeUndefined();
  },120000);
+ it('uses the strongest unexpired boost in each solo mode', async () => {
+   const expires = Date.now() + 60_000;
+   const expires_at = new Date(expires).toISOString();
+   setDevBoosts([
+     { kind: 'luck', amount: 100, expires_at: null },
+     { kind: 'luck', amount: 500, expires_at },
+     { kind: 'ovr', amount: 20, expires_at: null },
+     { kind: 'respin', amount: 1, expires_at: null },
+     { kind: 'comeback', amount: 1, expires_at: null },
+     { kind: 'extra_pick', amount: 1, expires_at: null },
+     { kind: 'shield', amount: 1, expires_at: null },
+   ]);
+   try {
+     expect(getDevBoosts(expires - 1).luck).toBe(500);
+     expect(getDevBoosts(expires).luck).toBe(100);
+     const h = await loadHistoryForTests();
+     const opts = relicRunOpts(() => null);
+     expect(opts).toMatchObject({ luck: 5, ownerOvr: 20, ownerLuck: true, eternalSpin: true });
+     expect(newWheel(42, undefined, opts).respins).toBe(newWheel(42).respins + 1);
+     expect(newRun(h, 42, opts).lives).toBe(newRun(h, 42).lives + 1);
+     expect(newPerfectRun(h, 'quick', 42, undefined, opts).rerolls.spin)
+       .toBe((newPerfectRun(h, 'quick', 42).rerolls.spin ?? 0) + 1);
+     expect(newSurvivalRun(h, 42, 'pro', undefined, opts).shields)
+       .toBe(newSurvivalRun(h, 42).shields + 1);
+     const daily = '2026-12-05';
+     expect(newRun(h, 42, { ...opts, daily })).toEqual(newRun(h, 42, { daily }));
+     expect(newPerfectRun(h, 'quick', 42, daily, opts)).toEqual(newPerfectRun(h, 'quick', 42, daily));
+     expect(newSurvivalRun(h, 42, 'pro', daily, opts)).toEqual(newSurvivalRun(h, 42, 'pro', daily));
+   } finally { setDevBoosts([]); }
+ }, 120_000);
  it('boosts Career wheel skills without changing body measurements',async()=>{
    const h=await loadHistoryForTests();
    const w=spin(h,newWheel(42,undefined,{ownerOvr:25})).current![0];

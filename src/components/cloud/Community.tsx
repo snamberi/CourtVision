@@ -22,6 +22,7 @@ import { openSignIn } from '../../cloud/signIn';
 import { PixelIcon } from '../PixelIcon';
 import { PlayerAvatar } from '../PlayerAvatar';
 import { ProfileIcon, NameTag } from '../ProfileIcon';
+import { DeveloperTitle } from './DeveloperRewards';
 import { HONORS } from '../../profile/cosmetics';
 import { CodeAvatar } from '../AvatarFrame';
 import { FlagArt } from './ClanFlag';
@@ -258,6 +259,7 @@ function ProfileView({ username, onUser }: { username: string; onUser: (u: strin
         <span className="pixel-eyebrow">SHOWCASE</span>
         <ProfileBanner banner={typeof s.banner === 'string' ? s.banner : undefined} flag={d.clan?.flag ? <FlagArt flag={decodeFlag(d.clan.flag)} width={150} /> : undefined}>
           <h2><NameTag name={`@${d.profile.username}`} icon={d.profile.icon} color={d.profile.color} title={d.profile.title} /></h2>
+          <DeveloperTitle title={d.developerTitle} />
           {typeof s.bio === 'string' && s.bio && <p className="profile-bio">{s.bio}</p>}
         </ProfileBanner>
         <FeaturedTrophy featured={s.featured as Featured | null} />
