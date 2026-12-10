@@ -11883,7 +11883,7 @@ function derive(blob, now = /* @__PURE__ */ new Date(), boostedXp = 0, rank) {
 			detail: won ? `Beat the boss · ${w.wins}-${w.losses} in games` : `Reached series ${w.stop + 1} · ${w.wins}-${w.losses}`
 		});
 	}
-	if (rank?.confirmedHunt) ranked.push(...rank.confirmedHunt);
+	if (rank?.confirmedRanked) ranked.push(...rank.confirmedRanked);
 	else for (const [week, result] of Object.entries(hunt.ranked ?? {})) {
 		const season = rankedHuntSeason(week);
 		if (!season || week < FIRST_WEEK || week > thisWeek || !result || rank && result.accountId !== void 0 && result.accountId !== rank.accountId || !int(result.stop, 0, 9) || !int(result.wins, 0, 10) || !int(result.losses, 0, 12)) continue;
@@ -12339,19 +12339,19 @@ async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch)
 		const owner = current?.role === "owner";
 		const hunt = base.ranked.filter((row) => row.event.startsWith("rh:"));
 		let rankedHuntFailed = false;
-		let confirmedHunt;
-		if (hunt.length) try {
-			if (!owner) await rest(env, "POST", "ranked_events?on_conflict=user_id,event", own(hunt), "resolution=ignore-duplicates,return=minimal", f);
-			confirmedHunt = owner ? [] : await rest(env, "GET", `ranked_events?${eq}&select=event,season,points&event=like.rh:*`, void 0, void 0, f);
-			if (!Array.isArray(confirmedHunt)) throw new Error("Ranked receipt was unavailable.");
+		let confirmedRanked = [];
+		if (!owner) try {
+			if (hunt.length) await rest(env, "POST", "ranked_events?on_conflict=user_id,event", own(hunt), "resolution=ignore-duplicates,return=minimal", f);
+			const rows = await rest(env, "GET", `ranked_events?${eq}&select=event,season,points&or=(event.like.rh:*,event.like.cc:*)`, void 0, void 0, f);
+			if (!Array.isArray(rows)) throw new Error("Ranked receipts were unavailable.");
+			confirmedRanked = rows;
 		} catch (error) {
-			console.error("sync: ranked Hunt receipt unavailable", error);
+			console.error("sync: ranked receipts unavailable", error);
 			rankedHuntFailed = true;
-			confirmedHunt = [];
 		}
-		const d = bonus > 0 || confirmedHunt ? derive(blob, now, bonus, {
+		const d = bonus > 0 || hunt.length || confirmedRanked.length ? derive(blob, now, bonus, {
 			accountId: id,
-			confirmedHunt
+			confirmedRanked
 		}) : base;
 		const previous = Array.isArray(current?.stats?.honors) ? current.stats.honors.filter((h) => typeof h === "string") : [];
 		let honors = previous;
@@ -12392,7 +12392,7 @@ async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch)
 				...c,
 				updated_at: stamp
 			}))), "code,user_id", f)],
-			["ranked_events", upsert(env, "ranked_events", own(d.ranked.filter((row) => !row.event.startsWith("rh:"))), "user_id,event", f)]
+			["ranked_events", upsert(env, "ranked_events", own(d.ranked.filter((row) => !row.event.startsWith("rh:") && !row.event.startsWith("cc:"))), "user_id,event", f)]
 		];
 		const settled = await Promise.allSettled(writes.map(([, w]) => w));
 		const skipped = writes.map(([name], i) => settled[i].status === "rejected" ? name : null).filter((n) => !!n);

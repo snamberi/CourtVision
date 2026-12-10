@@ -158,7 +158,7 @@ export function Ranked({ onUser, refreshKey, currentPlace }: { onUser: (u: strin
         <small>{t.next ? `${(t.next.min - mine).toLocaleString()} to ${t.next.name}` : 'Top tier'} · season ends in {days} day{days === 1 ? '' : 's'}</small></div>
     </div>}
     <ol className="tier-ladder">{TIERS.map(x => <li key={x.id} style={{ borderColor: x.color }} className={acct.status === 'signedIn' && x.id === t.tier.id ? 'current' : ''}><b style={{ color: x.color }}>{x.name}</b><small>{x.min.toLocaleString()}+</small></li>)}</ol>
-    <p className="hint-text">Earn rank points all month in Ranked Hunt (up to 120 per week), Daily Legend (a win is 40), Rebuild of the Week (25 per star, 25 more for a title), Career of the Week (half the Legacy Score), and daily goals (5 each). Your best result per event counts. Reach Gold, Platinum, Diamond or Legend to unlock that GM title for good. A new season starts on the 1st.</p>
+    <p className="hint-text">Earn rank points all month in Ranked Hunt (up to 120 per week), Daily Legend (a win is 40), Rebuild of the Week (25 per star, 25 more for a title), Career of the Week (half the Legacy Score), and daily goals (5 each). Each Clutch Calls win adds 5 points, with unlimited rounds. Reach Gold, Platinum, Diamond or Legend to unlock that GM title for good. A new season starts on the 1st.</p>
 <div className="board-options"><label>Standings season <select value={selected} onChange={event => { setSelected(event.target.value); setNearby(false); }}>
       {[...new Set([season, prev, ...Object.keys(bySeason).sort().reverse()])].map(value => <option key={value} value={value}>{seasonLabel(value)}{value === season ? ' (current)' : ''}</option>)}
     </select></label>

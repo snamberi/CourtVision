@@ -34,6 +34,7 @@ const SEEN_EVERY = 15 * 60_000;
 /** The site answered 503 (its Supabase settings are missing): stop posting until the page reloads. */
 let serverOff = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
+let forceNextPush = false;
 
 function readLocal(): Record<string, string> {
   const out: Record<string, string> = {};
@@ -71,8 +72,8 @@ export async function gzip(text: string): Promise<Uint8Array<ArrayBuffer> | null
   try { return new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); } catch { return null; }
 }
 
-export function syncNow(): Promise<void> {
-  if (running) return running;
+export function syncNow(force = false): Promise<void> {
+  if (running) return force ? running.then(() => syncNow(true)) : running;
   running = (async () => {
     const token = accessToken(), userId = getAccount().userId;
     if (!token || !userId) return;
@@ -99,7 +100,7 @@ export function syncNow(): Promise<void> {
       const blob: ProgressBlob = { version: 1, updatedAt: Date.now(), storage, careers };
       const body = JSON.stringify(blob);
       const fingerprint = JSON.stringify({ userId, storage, careers: careers.map(c => [c.id, c.updatedAt]) });
-      if ((fingerprint !== lastPushed || Date.now() - lastPushAt > SEEN_EVERY) && !serverOff) {
+      if ((force || fingerprint !== lastPushed || Date.now() - lastPushAt > SEEN_EVERY) && !serverOff) {
         // Gzip on the way up (game data shrinks about ten times); browsers without it send plain JSON.
         const packed = await gzip(body);
         if (getAccount().userId !== userId) return;
@@ -107,7 +108,7 @@ export function syncNow(): Promise<void> {
         const out = await res.json().catch(() => null) as { error?: string; vault?: string; rewardXp?: number; skipped?: string[] } | null;
         if (getAccount().userId !== userId) return;
         // Another sync (this device or another) just landed: try again shortly with the merged result.
-        if (res.status === 429) { setAccount({ sync: { ...getAccount().sync, state: 'ok' } }); syncSoon(5_000); return; }
+        if (res.status === 429) { setAccount({ sync: { ...getAccount().sync, state: 'ok' } }); syncSoon(5_000, force); return; }
         if (res.status === 503) serverOff = true;
         if (!res.ok) throw new Error(out?.error ?? `Sync failed (${res.status}).`);
         if (getAccount().userId !== userId) return;
@@ -138,10 +139,16 @@ export function syncNow(): Promise<void> {
 }
 
 /** Syncs a little after progress changes (many changes in a row make one sync). */
-export function syncSoon(delayMs = rewardMultiplier('xp') > 1 ? 3_500 : 15_000): void {
+export function syncSoon(delayMs = rewardMultiplier('xp') > 1 ? 3_500 : 15_000, force = false): void {
   if (getAccount().status !== 'signedIn') return;
+  forceNextPush ||= force;
   if (timer) clearTimeout(timer);
-  timer = setTimeout(() => { timer = null; void syncNow(); }, delayMs);
+  timer = setTimeout(() => {
+    timer = null;
+    const pendingForce = forceNextPush;
+    forceNextPush = false;
+    void syncNow(pendingForce);
+  }, delayMs);
 }
 
 let started = false;

@@ -6,19 +6,24 @@ import { includeLocalRankedResults, loadRankedRun, localRankedResult, rankedHunt
 import { rankedHuntSeason } from '../cloud/ranked';
 import { weekKey } from '../retention/week';
 import type { HuntRun } from '../hunt/run';
+import type { ClutchRound, RankedPassState } from '../cloud/rankedChallenges';
 import type { RankedEvent } from '../cloud/ranked';
 
 const cloud = vi.hoisted(() => ({
   ledger: vi.fn<() => Promise<RankedEvent[]>>(),
   place: vi.fn(),
   syncNow: vi.fn().mockResolvedValue(undefined),
+  syncSoon: vi.fn(),
+  clutch: vi.fn(),
+  pass: vi.fn(),
 }));
 vi.mock('../cloud/rankedLedger', () => ({ loadRankedLedger: cloud.ledger, loadSeasonPlace: cloud.place }));
 vi.mock('../cloud/account', () => ({
   cloudEnabled: true,
   useAccount: () => ({ status: 'signedIn', userId: 'my-account', sync: { state: 'ok', at: null } }),
 }));
-vi.mock('../cloud/sync', () => ({ syncNow: cloud.syncNow }));
+vi.mock('../cloud/sync', () => ({ syncNow: cloud.syncNow, syncSoon: cloud.syncSoon }));
+vi.mock('../cloud/rankedChallenges', () => ({ callClutch: cloud.clutch, rankedPass: cloud.pass }));
 vi.mock('../components/cloud/Community', () => ({
   Ranked: ({ currentPlace }: { currentPlace?: number }) => <h2>Standings for #{currentPlace}</h2>,
 }));
@@ -65,6 +70,36 @@ describe('Ranked Hunt', () => {
     const storage: Record<string, string> = {};
     includeLocalRankedResults(accountId, storage);
     expect(JSON.parse(storage['cv-hunt-records']).ranked[week]).toMatchObject({ accountId, wins: 2 });
+  });
+
+  it('plays a Clutch round from Ranked and shows the confirmed score', async () => {
+    const question: ClutchRound = { id: 'round-one', step: 4, correct: 3, points: 0,
+      question: { situation: 'Down one with a clear lane.', choices: ['Go to the rim', 'Hold', 'Force a three'] }, last: null };
+    cloud.clutch.mockResolvedValueOnce(question).mockResolvedValueOnce({ id: question.id, step: 5, correct: 4, points: 5,
+      question: null, last: { correct: true, answer: 'Go to the rim', explanation: 'Two points take the lead.' } });
+    render(<RankedMode {...props()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Clutch Calls' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Go to the rim' }));
+    expect(await screen.findByText('+5 Ranked points confirmed')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Play again' }) as HTMLButtonElement).disabled).toBe(false);
+    expect(cloud.clutch).toHaveBeenLastCalledWith('answer', { round: 'round-one', step: 4, pick: 0 });
+  });
+
+  it('claims unlocked Ranked Pass rewards and leaves the next milestone locked', async () => {
+    const pass: RankedPassState = { points: 25, receipts: [], rewards: [
+      { points: 25, coins: 100, spins: 0, lucky: 0, gems: 0, claimed: false },
+      { points: 75, coins: 0, spins: 1, lucky: 0, gems: 0, claimed: false },
+    ] };
+    cloud.pass.mockResolvedValueOnce(pass).mockResolvedValueOnce({ ...pass, rewards: [
+      { ...pass.rewards[0], claimed: true }, pass.rewards[1],
+    ] });
+    render(<RankedMode {...props()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ranked Pass' }));
+    expect(await screen.findByText('100 coins')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Claim available rewards' }));
+    expect(await screen.findByText('Rewards collected in your vault.')).toBeTruthy();
+    expect(screen.getByText('Locked')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Claim available rewards' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('checks the server before opening a scored attempt, even on the direct route', async () => {

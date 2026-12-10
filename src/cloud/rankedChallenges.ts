@@ -1,0 +1,62 @@
+import { getAccount, supa } from './account';
+import { persistDeliveries } from './deliveries';
+import type { Delivery } from '../relics/deliveries';
+
+export interface ClutchRound {
+  id: string;
+  step: number;
+  correct: number;
+  points: number;
+  question: { situation: string; choices: string[] } | null;
+  last: { correct: boolean; answer: string; explanation: string } | null;
+}
+
+export interface RankedPassReward {
+  points: number;
+  coins: number;
+  spins: number;
+  lucky: number;
+  gems: number;
+  claimed: boolean;
+}
+
+export interface RankedPassState {
+  points: number;
+  rewards: RankedPassReward[];
+  receipts: Delivery[];
+}
+
+function rpcError(error: { code?: string; message: string }) {
+  return new Error(error.code === 'PGRST202' || error.code === '42883'
+    ? 'This Ranked feature is waiting for the server update.'
+    : error.message);
+}
+
+export async function callClutch(action: 'status' | 'start' | 'answer', answer?: { round: string; step: number; pick: number }) {
+  const client = await supa();
+  const { data, error } = await client.rpc('cv_clutch_calls', {
+    p_action: action, ...(answer ? { p_round: answer.round, p_step: answer.step, p_pick: answer.pick } : {}),
+  });
+  if (error) throw rpcError(error);
+  return data as ClutchRound | null;
+}
+
+export async function rankedPass(season: string, claim = false): Promise<RankedPassState> {
+  const userId = getAccount().userId;
+  if (!userId) throw new Error('Sign in to check your Ranked Pass.');
+  const client = await supa();
+  const { data, error } = await client.rpc('cv_ranked_pass', { p_season: season, p_claim: claim });
+  if (error) throw rpcError(error);
+  const pass = data as RankedPassState;
+  if (pass.receipts.length) {
+    const owner = localStorage.getItem('cv-cloud-owner');
+    if (owner && owner !== userId) {
+      const { syncNow } = await import('./sync');
+      await syncNow();
+    }
+    if (!localStorage.getItem('cv-cloud-owner') || localStorage.getItem('cv-cloud-owner') === userId) {
+      persistDeliveries(pass.receipts, userId);
+    } else if (claim) throw new Error('Your rewards are saved to your account. Sync this device to see them in your vault.');
+  }
+  return pass;
+}

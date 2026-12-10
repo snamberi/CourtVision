@@ -72,7 +72,7 @@ export function sanitizeBlob(raw: unknown): ProgressBlob | null {
   return { version: 1, updatedAt: Number(b.updatedAt) || Date.now(), storage, careers: b.careers.filter(c => c && typeof c === 'object').slice(0, 500) };
 }
 
-export function derive(blob: ProgressBlob, now = new Date(), boostedXp = 0, rank?: { accountId: string; confirmedHunt?: RankedEvent[] }): Derived {
+export function derive(blob: ProgressBlob, now = new Date(), boostedXp = 0, rank?: { accountId: string; confirmedRanked?: RankedEvent[] }): Derived {
   const read = objectRead(blob.storage);
   const today = now.toISOString().slice(0, 10), thisWeek = weekKey(now);
 
@@ -134,7 +134,7 @@ export function derive(blob: ProgressBlob, now = new Date(), boostedXp = 0, rank
     const won = !!w.won && w.wins >= 40;
     weekly.push({ board: 'hunt', week, score: huntScore({ ...w, won }), detail: won ? `Beat the boss · ${w.wins}-${w.losses} in games` : `Reached series ${w.stop + 1} · ${w.wins}-${w.losses}` });
   }
-  if (rank?.confirmedHunt) ranked.push(...rank.confirmedHunt);
+  if (rank?.confirmedRanked) ranked.push(...rank.confirmedRanked);
   else for (const [week, result] of Object.entries(hunt.ranked ?? {})) {
     const season = rankedHuntSeason(week);
     if (!season || week < FIRST_WEEK || week > thisWeek || !result

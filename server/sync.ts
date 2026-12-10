@@ -85,20 +85,19 @@ export async function handleSync(req: Request, env: SupaEnv | null, now = new Da
     const owner = current?.role === 'owner';
     const hunt = base.ranked.filter(row => row.event.startsWith('rh:'));
     let rankedHuntFailed = false;
-    let confirmedHunt: RankedEvent[] | undefined;
-    if (hunt.length) {
+    let confirmedRanked: RankedEvent[] = [];
+    if (!owner) {
       try {
-        if (!owner) await rest(env, 'POST', 'ranked_events?on_conflict=user_id,event', own(hunt), 'resolution=ignore-duplicates,return=minimal', f);
-        confirmedHunt = owner ? [] : (await rest(env, 'GET',
-          `ranked_events?${eq}&select=event,season,points&event=like.rh:*`, undefined, undefined, f)) as RankedEvent[];
-        if (!Array.isArray(confirmedHunt)) throw new Error('Ranked receipt was unavailable.');
+        if (hunt.length) await rest(env, 'POST', 'ranked_events?on_conflict=user_id,event', own(hunt), 'resolution=ignore-duplicates,return=minimal', f);
+        const rows = await rest(env, 'GET', `ranked_events?${eq}&select=event,season,points&or=(event.like.rh:*,event.like.cc:*)`, undefined, undefined, f);
+        if (!Array.isArray(rows)) throw new Error('Ranked receipts were unavailable.');
+        confirmedRanked = rows as RankedEvent[];
       } catch (error) {
-        console.error('sync: ranked Hunt receipt unavailable', error);
+        console.error('sync: ranked receipts unavailable', error);
         rankedHuntFailed = true;
-        confirmedHunt = [];
       }
     }
-    const d = bonus > 0 || confirmedHunt ? derive(blob, now, bonus, { accountId: id, confirmedHunt }) : base;
+    const d = bonus > 0 || hunt.length || confirmedRanked.length ? derive(blob, now, bonus, { accountId: id, confirmedRanked }) : base;
     const previous = Array.isArray(current?.stats?.honors) ? (current!.stats!.honors as unknown[]).filter((h): h is string => typeof h === 'string') : [];
     let honors = previous;
     try {
@@ -128,7 +127,7 @@ export async function handleSync(req: Request, env: SupaEnv | null, now = new Da
       ['daily_legend', upsert(env, 'daily_legend', own(d.daily), 'day,user_id', f)],
       ['rebuild_records', upsert(env, 'rebuild_records', own(d.rebuild), 'scenario,user_id', f)],
       ['code_results', upsert(env, 'code_results', own(d.codes.map(c => ({ ...c, updated_at: stamp }))), 'code,user_id', f)],
-      ['ranked_events', upsert(env, 'ranked_events', own(d.ranked.filter(row => !row.event.startsWith('rh:'))), 'user_id,event', f)],
+      ['ranked_events', upsert(env, 'ranked_events', own(d.ranked.filter(row => !row.event.startsWith('rh:') && !row.event.startsWith('cc:'))), 'user_id,event', f)],
     ];
     const settled = await Promise.allSettled(writes.map(([, w]) => w));
     const skipped = writes.map(([name], i) => (settled[i].status === 'rejected' ? name : null)).filter((n): n is string => !!n);

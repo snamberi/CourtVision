@@ -44,6 +44,7 @@ export const seasonLabel = (season: string) => new Date(`${season}-01T00:00:00Z`
 
 export const RANKED_SOURCES = [
   { prefix: 'rh', label: 'Ranked Hunt' },
+  { prefix: 'cc', label: 'Clutch Calls' },
   { prefix: 'dl', label: 'Daily Legend' },
   { prefix: 'wr', label: 'Weekly Rebuild' },
   { prefix: 'wc', label: 'Career of the Week' },

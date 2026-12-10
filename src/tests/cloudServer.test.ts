@@ -72,6 +72,7 @@ describe('cloud endpoints', () => {
     const base = fakeFetch({ ranked_events: [
       { event: 'rh:2026-W48', season: '2026-11', points: 60 },
       { event: 'rh:2026-W46', season: '2026-11', points: 48 },
+      { event: 'cc:2026-11', season: '2026-11', points: 50 },
     ] });
     const rankWrites: { body: { event: string; points: number }[]; prefer: string | undefined }[] = [];
     let profile: unknown;
@@ -96,7 +97,8 @@ describe('cloud endpoints', () => {
       { event: 'rh:2026-W48', points: 120 }, { event: 'rh:2026-W46', points: 48 },
     ]);
     expect(rankWrites.find(entry => entry.body.some(row => row.event.startsWith('rh:')))?.prefer).toContain('resolution=ignore-duplicates');
-    expect(profile).toMatchObject({ stats: { ranked: { '2026-11': 108 }, rankedBest: 'bronze' } });
+    expect(written.some(row => row.event.startsWith('cc:'))).toBe(false);
+    expect(profile).toMatchObject({ stats: { ranked: { '2026-11': 158 }, rankedBest: 'silver' } });
   });
 
   it('pvp: needs a team, rejects results that do not add up', async () => {
