@@ -67,12 +67,21 @@ export async function handleSync(req: Request, env: SupaEnv | null, now = new Da
     blob = { ...blob, storage: await addServerDeliveries(blob.storage, id, env, f) };
     const size = JSON.stringify(blob).length;
     if (size > MAX_RAW_BYTES) return tooLarge(size);
-    const d = derive(blob, now);
+    const base = derive(blob, now);
     const own = <T extends object>(rows: T[]) => rows.map(r => ({ ...r, user_id: id }));
     await upsert(env, 'progress', [{ user_id: id, data: blob, size, updated_at: now.toISOString() }], 'user_id', f);
     // Leaderboard honors: compared with everyone else now; once earned they stay. A failure keeps what was there.
     // A database without the role column yet reads without it.
-    const current = ((await rest(env, 'GET', `profiles?id=eq.${id}&select=stats,role`, undefined, undefined, f).catch(() => rest(env, 'GET', `profiles?id=eq.${id}&select=stats`, undefined, undefined, f))) as { stats?: { honors?: unknown }; role?: string | null }[] | null)?.[0];
+    const current = ((await rest(env, 'GET', `profiles?id=eq.${id}&select=stats,role`, undefined, undefined, f).catch(() => rest(env, 'GET', `profiles?id=eq.${id}&select=stats`, undefined, undefined, f))) as { stats?: { honors?: unknown; xpParts?: Record<string, number> }; role?: string | null }[] | null)?.[0];
+    const previousParts = current?.stats?.xpParts;
+    const previousBonus = Math.max(0, Number(previousParts?.developerBoost) || 0);
+    const previousBase = previousParts && Object.values(previousParts).every(Number.isSafeInteger)
+      ? Object.entries(previousParts).reduce((sum, [key, value]) => sum + (key === 'developerBoost' ? 0 : value), 0)
+      : null;
+    const bonusResult = await rest(env, 'POST', 'rpc/cv_sync_reward_xp',
+      { player_id: id, base_xp: base.profile.xp, previous_base: previousBase }, undefined, f).catch(() => null);
+    const bonus = typeof bonusResult === 'number' && Number.isSafeInteger(bonusResult) ? bonusResult : previousBonus;
+    const d = bonus > 0 ? derive(blob, now, bonus) : base;
     const owner = current?.role === 'owner';
     const previous = Array.isArray(current?.stats?.honors) ? (current!.stats!.honors as unknown[]).filter((h): h is string => typeof h === 'string') : [];
     let honors = previous;
@@ -103,7 +112,7 @@ export async function handleSync(req: Request, env: SupaEnv | null, now = new Da
     const settled = await Promise.allSettled(writes.map(([, w]) => w));
     const skipped = writes.map(([name], i) => (settled[i].status === 'rejected' ? name : null)).filter((n): n is string => !!n);
     if (skipped.length) console.error('sync: skipped', skipped.join(', '), settled.filter(r => r.status === 'rejected').map(r => String((r as PromiseRejectedResult).reason)).join(' | '));
-    return json({ ok: true, vault: blob.storage['cv-relics'], level: d.profile.level, xp: d.profile.xp, honors, avatar, owner, ...(skipped.length ? { skipped } : {}) });
+    return json({ ok: true, vault: blob.storage['cv-relics'], level: d.profile.level, xp: d.profile.xp, rewardXp: bonus, honors, avatar, owner, ...(skipped.length ? { skipped } : {}) });
   } catch (e) {
     console.error('sync: failed', e instanceof Error ? e.message : String(e));
     return json({ error: 'Cloud sync is having trouble. Your progress is safe on this device; it will sync later.' }, 502);

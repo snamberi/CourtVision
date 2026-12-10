@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { NameTag } from '../ProfileIcon';
 import type { NbaHistory } from '../../history/nbaHistoryData';
 import { useAccount, supa } from '../../cloud/account';
 import { noteFeat } from '../../profile/feats';
@@ -12,7 +13,7 @@ import { openSignIn } from '../../cloud/signIn';
 import { PixelIcon } from '../PixelIcon';
 import { track } from '../../analytics/track';
 
-function Squad({ h, g, title }: { h: NbaHistory; g: Ghost; title: string }) {
+function Squad({ h, g, title }: { h: NbaHistory; g: Ghost; title: ReactNode }) {
   const pool = cardPool(h);
   const coach = g.coach ? COACH_BY_ID.get(g.coach) : undefined;
   return <div className="pvp-squad"><h4>{title}</h4>
@@ -83,7 +84,7 @@ export function PvpArena({ onUser }: { onUser: (u: string) => void }) {
       {newer && <div className="signin-strip"><span>Your last hunt squad is {mine ? 'newer than your PvP team' : 'ready'}.</span><button className="primary" disabled={!!busy} onClick={() => void publish()}>{mine ? 'Use it as your PvP team' : 'Publish it'}</button></div>}
       {mine && <div className="pvp-grid">
         <Squad h={h} g={mine.squad} title="Your team" />
-        {match && <Squad h={h} g={match.opponent.squad} title={`@${match.opponent.username} · ${match.opponent.rating}`} />}
+        {match && <Squad h={h} g={match.opponent.squad} title={<><NameTag name={`@${match.opponent.username}`} accountId={match.opponent.user_id} icon={null} /> · {match.opponent.rating}</>} />}
       </div>}
       {match && <p className="hint-text">Era: <b>{pvpEra(match.match.era).label}</b> · {pvpEra(match.match.era).blurb}</p>}
       <div className="contest-actions">

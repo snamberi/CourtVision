@@ -6,6 +6,8 @@ import { noteFeat } from '../profile/feats';
 import { noteHonors } from '../profile/cosmetics';
 import { noteOwnerAccess } from '../profile/ownerAccess';
 import { setOwnerLuck, setOwnerSpinBonus } from '../profile/ownerLuck';
+import { setDevBoosts } from '../profile/devBoosts';
+import { clearRewardSchedule } from '../profile/rewardMultipliers';
 import { TIERS } from './ranked';
 import { IS_DESKTOP_BUILD } from '../appMode';
 
@@ -63,7 +65,7 @@ export function supa(): Promise<SupabaseClient> {
 async function applySession(client: SupabaseClient, s: Session | null) {
   const before = session?.user.id;
   session = s;
-  if (!s || before !== s.user.id) { setOwnerLuck(null); setOwnerSpinBonus(0); }
+  if (!s || before !== s.user.id) { setOwnerLuck(null); setOwnerSpinBonus(0); setDevBoosts([]); clearRewardSchedule(); }
   void import('./push').then(m => m.clearForeignPush(s?.user.id ?? null)).catch(() => {});
   // Passes belong to the account: signed out, this browser forgets them (they come back on sign-in).
   if (!s) { setAccount({ status: 'signedOut', userId: null, email: null, provider: null, profile: null }); if (before) noteOwnerAccess(false); return; }

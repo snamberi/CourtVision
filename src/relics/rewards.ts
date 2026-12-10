@@ -82,7 +82,7 @@ export async function claimAchievementSpins(): Promise<number> {
   const fresh = ids.filter(id => !s.granted.includes(`ach:${id}`));
   if (!fresh.length && s.achSeeded) return 0;
   const keys = fresh.map(id => `ach:${id}`);
-  if (!s.achSeeded) s = { ...earn(s, fresh.length * OLD_ACHIEVEMENT_COINS, `${fresh.length} earlier achievement${fresh.length === 1 ? '' : 's'}`), achSeeded: true };
+  if (!s.achSeeded) s = { ...earn(s, fresh.length * OLD_ACHIEVEMENT_COINS, `${fresh.length} earlier achievement${fresh.length === 1 ? '' : 's'}`, 1), achSeeded: true };
   else s = { ...s, spins: s.spins + fresh.length };
   s = { ...s, granted: [...s.granted, ...keys].slice(-2000) };
   saveRelics(s);

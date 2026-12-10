@@ -1,4 +1,5 @@
 import { getOwnerLuck } from '../profile/ownerLuck';
+import { rewardMultiplier } from '../profile/rewardMultipliers';
 import { mergeFeats50, noteRelicFeat50, type RelicFeat50 } from './mastery50';
 import { applyDeliveries, cleanDeliveries, type Delivery } from './deliveries';
 import { annualEventBalance } from '../retention/holiday';
@@ -374,7 +375,7 @@ export function grantReward(state: RelicState, key: string, r: { spins: number; 
   let s: RelicState = { ...state, spins: state.spins + Math.max(0, r.spins), granted: [...state.granted, key].slice(-2000) };
   s = earn(s, r.coins, r.why ?? 'Run reward');
   if (secret) s = { ...s, secrets: [...s.secrets, secret] };
-  return { ...s, rewards: [...s.rewards, { key, spins: Math.max(0, r.spins), coins: r.coins, ...(secret ? { secret } : {}) }].slice(-20) };
+  return { ...s, rewards: [...s.rewards, { key, spins: Math.max(0, r.spins), coins: s.coins - state.coins, ...(secret ? { secret } : {}) }].slice(-20) };
 }
 /** What a run paid (for its end screen). */
 export const rewardOf = (s: RelicState, key: string) => s.rewards.find(r => r.key === key);
@@ -405,9 +406,9 @@ export function relicCoinBoost(s: RelicState): number {
     return sum + base * (1 + upgradeLevel(s, id) * 0.5) * relicPower(s, id);
   }, 0);
 }
-export const earn = (s: RelicState, amount: number, why: string): RelicState => {
+export const earn = (s: RelicState, amount: number, why: string, multiplier = rewardMultiplier('coins')): RelicState => {
   if (!Number.isFinite(amount) || amount <= 0) return s;
-  const paid = Math.round(amount * (1 + relicCoinBoost(s) / 100));
+  const paid = Math.round(amount * (1 + relicCoinBoost(s) / 100) * multiplier);
   return { ...s, coins: s.coins + paid, ledger: [...s.ledger, { at: Date.now(), amount: paid, why }].slice(-LEDGER_MAX) };
 };
 const spend = (s: RelicState, amount: number, why: string): RelicState => ({ ...s, coins: s.coins - amount, ledger: [...s.ledger, { at: Date.now(), amount: -amount, why }].slice(-LEDGER_MAX) });
@@ -664,15 +665,16 @@ export function ultraLuckySpin(s: RelicState, rand: () => number = Math.random):
 export function claimDailyChest(s: RelicState, now = new Date(), rand: () => number = Math.random): { state: RelicState; gems: number; results: SpinResult[] } | null {
   const day = now.toISOString().slice(0, 10);
   if (s.chestDay && s.chestDay >= day) return null;
-  const gems = 12 + Math.floor(rand() * 19), count = 2 + Math.floor(rand() * 4);
-  let state = earn({ ...changeGems(s, gems, `chest:${day}`), chestDay: day, spins: s.spins + 2 }, 200, 'Daily chest');
+  const gems = Math.round((12 + Math.floor(rand() * 19)) * rewardMultiplier('gems', now.getTime())), count = 2 + Math.floor(rand() * 4);
+  const coinFactor = rewardMultiplier('coins', now.getTime());
+  let state = earn({ ...changeGems(s, gems, `chest:${day}`), chestDay: day, spins: s.spins + 2 }, 200, 'Daily chest', coinFactor);
   const results: SpinResult[] = [];
   for (let i = 0; i < count; i++) {
     // Chest contents are relics; secret drops belong to spins and mission rewards.
     const rarity = rarityFor(rand()), pool = RELICS.filter(r => r.rarity === rarity);
     const relic = pool[Math.floor(rand() * pool.length)];
     const duplicate = !canGain(state, relic), coins = duplicate ? RELIC_RARITY[rarity].coins : 0;
-    state = fillSlot({ ...earn(state, coins, `Duplicate ${relic.name}`), owned: { ...state.owned, [relic.id]: (state.owned[relic.id] ?? 0) + 1 } }, relic.id);
+    state = fillSlot({ ...earn(state, coins, `Duplicate ${relic.name}`, coinFactor), owned: { ...state.owned, [relic.id]: (state.owned[relic.id] ?? 0) + 1 } }, relic.id);
     results.push({ kind: 'relic', id: relic.id, rarity, duplicate, coins });
   }
   return { state: withEarnedSecrets(state), gems, results };

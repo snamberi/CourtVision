@@ -13,10 +13,10 @@ const rich = (t: string) => t.split(/(\*\*[^*]+\*\*)/).map((part, i) => part.sta
  * The Updates hub (#/updates): every update, newest first, each in its own colours. A release shows a short line per
  * thing it added; tap one for the full description.
  */
-export function UpdatesHub({ onExit }: { onExit: () => void }) {
+export function UpdatesHub({ onExit, release }: { onExit: () => void; release?: string }) {
   const [q, setQ] = useState('');
   const [shown, setShown] = useState(6);
-  const list = useMemo(() => searchUpdates(q), [q]);
+  const list = useMemo(() => release ? RELEASES.filter(item => String(updateNumber(item)) === release) : searchUpdates(q), [q, release]);
   // Opening the hub counts as reading the latest update (the phone app's dot goes away).
   useEffect(() => { markReleasesSeen(); }, []);
   return <div className="hunt extras-room updates-hub">
@@ -24,18 +24,18 @@ export function UpdatesHub({ onExit }: { onExit: () => void }) {
       <button className="hunt-exit" onClick={onExit}><PixelIcon name="exit" size={16} /> Main Menu</button>
       <OfficeArt name="credits" /><div className="hunt-title"><span className="pixel-eyebrow">{RELEASES.length} UPDATES SO FAR</span><h1>Updates</h1></div>
     </header>
-    <div className="updates-search">
+    {release ? <p><a href="#/updates">View all updates</a></p> : <div className="updates-search">
       <label htmlFor="updates-q" className="sr-only">Search the updates</label>
       <input id="updates-q" className="year-input" value={q} onChange={e => setQ(e.target.value)} placeholder="Search: clans, relics, career…" autoComplete="off" />
       {q && <small>{list.length} update{list.length === 1 ? '' : 's'} mention "{q.trim()}"</small>}
-    </div>
+    </div>}
     <ol className="updates-list">{list.slice(0, q ? list.length : shown).map((r, idx) => {
       const t = themeOf(r), items = itemsOf(r);
       return <li key={r.id}>
         <article className="update-card" style={{ '--upd-accent': t.accent, '--upd-bg': t.bg } as CSSProperties}>
           <header>
             <span className="update-icon"><PixelIcon name={t.icon} size={22} /></span>
-            <div><span className="pixel-eyebrow">UPDATE {updateNumber(r)} · {t.name.toUpperCase()}{idx === 0 && !q ? ' · LATEST' : ''}</span><h2>{r.title}</h2></div>
+            <div><span className="pixel-eyebrow">UPDATE {updateNumber(r)} · {t.name.toUpperCase()}{idx === 0 && !q && !release ? ' · LATEST' : ''}</span><h2>{r.title}</h2></div>
           </header>
           <ul className="update-items">{items.map((it, i) => <li key={i}>
             <details>
@@ -47,6 +47,7 @@ export function UpdatesHub({ onExit }: { onExit: () => void }) {
       </li>;
     })}</ol>
     {!q && shown < list.length && <button className="updates-more" onClick={() => setShown(n => n + 10)}>Show older updates ({list.length - shown} more)</button>}
+    {release && !list.length && <p className="empty-state">Update {release} notes are unavailable.</p>}
     {q && !list.length && <p className="empty-state">No update mentions that yet.</p>}
   </div>;
 }

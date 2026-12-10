@@ -80,7 +80,7 @@ function WeeklyRivalCard({ onUser }: { onUser: (username: string) => void }) {
       {(friends ?? []).map(f => <option key={f.userId} value={f.userId}>@{f.username}</option>)}
     </select>
     {rival && h2h && <>
-      <p className="rival-score"><b>You {h2h.wins}</b> – <b>{h2h.losses} <button className="link-button" onClick={() => onUser(rival.username)}>@{rival.username}</button></b> {h2h.wins > h2h.losses ? '· you lead the week' : h2h.wins < h2h.losses ? '· they lead the week' : '· all square'}</p>
+      <p className="rival-score"><b>You {h2h.wins}</b> – <b>{h2h.losses} <button className="link-button" onClick={() => onUser(rival.username)}><NameTag name={`@${rival.username}`} accountId={rival.userId} icon={null} /></button></b> {h2h.wins > h2h.losses ? '· you lead the week' : h2h.wins < h2h.losses ? '· they lead the week' : '· all square'}</p>
       <table className="db-table rival-table"><thead><tr><th>Board</th><th>You</th><th>@{rival.username}</th></tr></thead>
         <tbody>{h2h.boards.map(b => <tr key={b.board} className={(b.mine ?? -1) > (b.theirs ?? -1) ? 'won' : (b.theirs ?? -1) > (b.mine ?? -1) ? 'lost' : ''}>
           <td>{H2H_LABEL[b.board]}</td><td>{b.mine?.toLocaleString() ?? '—'}</td><td>{b.theirs?.toLocaleString() ?? '—'}</td></tr>)}</tbody></table>
@@ -130,7 +130,7 @@ export function FindGm({ onUser }: { onUser: (username: string) => void }) {
     </form>
     {failed && <p className="empty-state">Couldn't reach the server. Check your connection and search again.</p>}
     {hits && (hits.length
-      ? <ul className="cv-saved">{hits.map(h => <li key={h.id}><div><b><NameTag name={`@${h.username}`} icon={h.icon} color={h.color} title={h.title} /></b><small>LV {h.level}</small></div><button onClick={() => onUser(h.username)}>Profile</button></li>)}</ul>
+      ? <ul className="cv-saved">{hits.map(h => <li key={h.id}><div><b><NameTag name={`@${h.username}`} accountId={h.id} icon={h.icon} color={h.color} title={h.title} /></b><small>LV {h.level}</small></div><button onClick={() => onUser(h.username)}>Profile</button></li>)}</ul>
       : <p className="empty-state">No GM by that name.</p>)}
   </section>;
 }
@@ -147,6 +147,6 @@ function ActivityFeed({ onUser }: { onUser: (username: string) => void }) {
     <button disabled={items == null} onClick={() => { setItems(null); setError(''); setRefresh(n => n + 1); }}>Refresh activity</button>
     {error && <p role="alert">{error}</p>}
     {items == null ? <p className="hint-text">Loading…</p> : !items.length && !error ? <p className="hint-text">Nothing yet. Follow some GMs and their results show up here.</p>
-      : <ul className="activity-feed">{items.map((a, i) => <li key={i}><button className="link-button" onClick={() => onUser(a.username)}><NameTag name={`@${a.username}`} icon={a.icon} color={a.color} /></button> <span>{a.text}</span><small>{ago(a.at)}</small></li>)}</ul>}
+      : <ul className="activity-feed">{items.map((a, i) => <li key={i}><button className="link-button" onClick={() => onUser(a.username)}><NameTag name={`@${a.username}`} accountUsername={a.username} icon={a.icon} color={a.color} /></button> <span>{a.text}</span><small>{ago(a.at)}</small></li>)}</ul>}
   </section>;
 }

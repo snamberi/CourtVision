@@ -18,3 +18,14 @@
 .player-voice-poll label { display: flex; align-items: center; gap: 7px; min-height: 32px; overflow-wrap: anywhere; }
 .player-voice-signin { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .player-voice-modal .arena-dialog-head h2 { margin: 0; color: var(--menu-text); font: 750 23px/1.2 var(--menu-font); }
+
+.community-view-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 8px; }
+.community-entry { display: grid; gap: 6px; border: 1px solid var(--menu-line); border-radius: var(--menu-control-radius); padding: 10px 12px; }
+.community-entry :is(h3,h4) { margin: 0; overflow-wrap: anywhere; }
+.community-entry small { color: var(--menu-muted); }
+.community-copy { white-space: pre-wrap; overflow-wrap: anywhere; }
+.community-thread-reply { padding: 8px 0; border-top: 1px solid var(--menu-line); }
+.community-entry > button { width: fit-content; }
+.community-report-modal .player-voice-form { display: grid; gap: 8px; }
+.community-report-modal textarea { width: 100%; min-height: 7rem; resize: vertical; }
+.courtchat-message { margin-block: 8px; font: 12px/1.5 system-ui; }

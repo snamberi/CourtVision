@@ -8,7 +8,8 @@ import { RELICS } from '../relics/relics';
 import { SHOP_COSMETICS, SECRET_COSMETICS } from '../relics/shopCosmetics';
 import { calculatedBreakdown, type DevMetric } from '../analytics/devDashboardMetrics';
 import { GiveawayDashboard, ModeProgressDashboard, ReleaseWorkspace } from './DevExpansion';
-import { DevFeedback, DevPolls } from './DevPlayerVoice';
+import { CommunityDesk } from './devCommunity/CommunityDesk';
+import { DeveloperBoostTools, DeveloperTitleEditor, PendingGiftCleanup } from './DevRewardsTools';
 
 type Value = number|string|null;
 type Metric = DevMetric;
@@ -20,7 +21,7 @@ type Details = {community:Metric[];simulation:Metric[];modes:Metric[];social:Met
 const navigation = [
   { label: 'Analytics', tabs: ['Overview','Live players','Community','Simulation','Game modes','In-game records','Social & economy'] },
   { label: 'Manage', tabs: ['Players','Gifts','Release workspace','Database','Luck override','Audit log'] },
-  { label: 'Player input', tabs: ['Feedback & Support', 'Community Polls'] },
+  { label: 'Player input', tabs: ['Community Desk'] },
 ] as const;
 type Tab=typeof navigation[number]['tabs'][number];
 const num=(v:Value|undefined)=>v==null||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('en-US',{maximumFractionDigits:2});
@@ -133,6 +134,7 @@ function PlayerTools({giftMode,changed}:{giftMode:boolean;changed:()=>void}){
     <label>Gift message<textarea maxLength={giveaway?237:300} value={message} onChange={e=>setMessage(e.target.value)}/></label>
     <button className="cvd-primary" onClick={()=>void send()}>{busy?'Sending…':giveaway?'Review & publish giveaway':'Review & send gift'}</button>
    </fieldset>}
+   {!giftMode&&selected&&!selected.banned&&<DeveloperTitleEditor key={selected.id} player={selected} />}
    {!giftMode&&selected&&<fieldset disabled={!selectable||busy}>
     <legend>Moderation</legend>
     <label>New username<input maxLength={18} value={name} onChange={e=>setName(e.target.value)}/></label>
@@ -199,10 +201,10 @@ export function DevConsole({children}:{children:(showLivePlayers:()=>void)=>Reac
  {tab==='Live players'&&<LivePlayers/>}
  {tab==='Game modes'&&<ModeProgressDashboard revision={revision}/>}
  {tab==='Release workspace'&&<ReleaseWorkspace/>}
- {tab==='Feedback & Support'&&<DevFeedback refresh={revision}/>}
- {tab==='Community Polls'&&<DevPolls refresh={revision}/>}
- {tab==='Luck override'&&<><LuckTools/><SpinBonusTools/></>}
+ {tab==='Community Desk'&&<CommunityDesk refresh={revision} openTool={selectTab}/>}
+ {tab==='Luck override'&&<><DeveloperBoostTools changed={refresh}/><LuckTools/><SpinBonusTools/></>}
  {(tab==='Players'||tab==='Gifts')&&<PlayerTools key={tab} giftMode={tab==='Gifts'} changed={refresh}/>}
+ {tab==='Gifts'&&<PendingGiftCleanup changed={refresh}/>}
  {tab==='Gifts'&&<GiveawayDashboard revision={revision}/>}
  {tab==='Gifts'&&details&&<section className="cvd-panel"><h2>Recent gift history (up to 100)</h2><DataTable headers={['Sender','Recipient','Coins','Gems','Spins','Lucky','Relics','Cosmetics','Status','Date']} rows={details.giftHistory.map(g=>[g.sender,g.recipient,num(g.coins),num(g.gems),num(g.spins),num(g.lucky),g.items?.join(', ')||'—',g.cosmetics?.join(', ')||'—',g.claimed?'Claimed':'Pending',stamp(g.created_at)])}/></section>}
  {tab==='Database'&&details&&<section className="cvd-panel"><h2>Public schema inventory</h2><p>Metadata only. Private saves, emails, credentials, chat contents and payment data are intentionally excluded.</p><DataTable headers={['Table / view','Columns']} rows={details.inventory.map(r=>[r.table_name,num(r.columns)])}/></section>}

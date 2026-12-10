@@ -1,20 +1,23 @@
 import { useEffect, useState } from 'react';
 import { cloudEnabled, useAccount } from '../../cloud/account';
 import { openSignIn } from '../../cloud/signIn';
-import { castVote, FEEDBACK_CATEGORIES, loadBallots, loadFeedback, loadPollResults, loadPolls, PAGE_SIZE, pollClosed, submitFeedback, type Feedback, type FeedbackCategory, type Poll } from '../../cloud/playerVoice';
+import { castVote, FEEDBACK_CATEGORIES, loadBallots, loadPollResults, loadPolls, PAGE_SIZE, pollClosed, submitFeedback, type FeedbackCategory, type Poll } from '../../cloud/playerVoice';
 import { Modal } from '../Modal';
+import { CommunityPanel, MySupportRequests, useCommunityFeed } from './CommunityPanel';
 import { PixelIcon } from '../PixelIcon';
 import { PollBallot } from '../PollBallot';
-import { FeedbackConversation } from '../FeedbackConversation';
 import './playerVoice.css';
 
 export function PlayerVoiceMenu() {
-  const [panel, setPanel] = useState<'feedback' | 'polls' | null>(null);
+  const [panel, setPanel] = useState<'feedback' | 'polls' | 'community' | null>(null);
+  const [support, setSupport] = useState<'new' | 'mine'>('new');
+  const community = useCommunityFeed(panel === 'community');
+  const featured = community.feed?.spotlights[0];
   const { userId } = useAccount();
-  const title = panel === 'feedback' ? 'Feedback & Support' : 'Community Polls';
+  const title = panel === 'feedback' ? 'Feedback & Support' : panel === 'polls' ? 'Community Polls' : 'Community';
   return <>
     <div className="arena-mode-grid player-voice-links">
-      <button className="arena-row" type="button" aria-label="Feedback & Support" onClick={() => setPanel('feedback')}>
+      <button className="arena-row" type="button" aria-label="Feedback & Support" onClick={() => { setSupport('new'); setPanel('feedback'); }}>
         <span className="arena-mode-icon"><PixelIcon name="phone" size={19} /></span>
         <span className="arena-row-copy"><strong>Feedback & Support</strong><small>Send an idea, bug report, or support request.</small></span>
       </button>
@@ -22,12 +25,24 @@ export function PlayerVoiceMenu() {
         <span className="arena-mode-icon"><PixelIcon name="chart" size={19} /></span>
         <span className="arena-row-copy"><strong>Community Polls</strong><small>Vote on questions from the CourtVision team.</small></span>
       </button>
+      <button className="arena-row" type="button" aria-label="Community" onClick={() => setPanel('community')}>
+        <span className="arena-mode-icon"><PixelIcon name="trophy" size={19} /></span>
+        <span className="arena-row-copy"><strong>{featured ? featured.title : 'Community'}</strong>
+          <small>{featured ? `Community spotlight · @${featured.username}` : 'Poll follow-ups, spotlights, and moderation.'}</small></span>
+      </button>
     </div>
     {panel && <Modal label={title} onClose={() => setPanel(null)} className="player-voice-modal">
       <div className="arena-dialog-head"><h2>{title}</h2><button type="button" onClick={() => setPanel(null)}>Close</button></div>
       {!cloudEnabled ? <p>Open CourtVision on the web with accounts enabled to use this feature.</p>
-        : panel === 'feedback' ? userId ? <FeedbackForm key={userId} userId={userId} /> : <SignInNote text="Sign in to send a private message to the CourtVision developer." />
-        : <Polls key={userId ?? 'guest'} userId={userId} />}
+        : panel === 'feedback' ? userId ? <>
+          <div className="community-view-buttons">
+            <button aria-pressed={support === 'new'} className={support === 'new' ? 'primary' : undefined} onClick={() => setSupport('new')}>New request</button>
+            <button aria-pressed={support === 'mine'} className={support === 'mine' ? 'primary' : undefined} onClick={() => setSupport('mine')}>My requests</button>
+          </div>
+          {support === 'new' ? <FeedbackForm key={userId} userId={userId} /> : <MySupportRequests key={userId} />}
+        </> : <SignInNote text="Sign in to send a private message to the CourtVision developer." />
+        : panel === 'polls' ? <Polls key={userId ?? 'guest'} userId={userId} />
+        : <CommunityPanel key={userId ?? 'guest'} userId={userId} feed={community.feed} error={community.error} onRetry={community.retry} initialView={featured ? 'Spotlights' : 'Roadmap'} onClose={() => setPanel(null)} />}
     </Modal>}
   </>;
 }
@@ -53,19 +68,7 @@ function FeedbackForm({ userId }: { userId: string }) {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
-  const [messages, setMessages] = useState<Feedback[]>([]);
-  const [historyError, setHistoryError] = useState('');
-  const [page, setPage] = useState(0);
-  const [count, setCount] = useState(0);
-  const [showHistory, setShowHistory] = useState(false);
-  useEffect(() => {
-    if (!showHistory) return;
-    let live = true;
-    void loadFeedback(page, false, { userId }).then(result => {
-      if (live) { setMessages(result.rows); setCount(result.count); setHistoryError(''); }
-    }, () => { if (live) setHistoryError('Could not load your messages.'); });
-    return () => { live = false; };
-  }, [userId, showHistory, page, sent]);
+
 
   async function send() {
     if (busy || subject.trim().length < 3 || message.trim().length < 10) return;
@@ -90,18 +93,7 @@ function FeedbackForm({ userId }: { userId: string }) {
     <label>Message<textarea value={message} onChange={e => updateDraft({ ...draft, message: e.target.value })} required minLength={10} maxLength={2000} rows={5} /></label>
     {error && <p role="alert">{error}</p>}
     <div className="dialog-actions"><button className="primary" disabled={busy || subject.trim().length < 3 || message.trim().length < 10}>{busy ? 'Sending…' : 'Send message'}</button></div>
-  </form>}
-  <details onToggle={event => setShowHistory(event.currentTarget.open)}>
-    <summary>My support messages</summary>
-    {historyError && <p role="alert">{historyError}</p>}
-    {messages.map(item => <article className="player-voice-poll" key={item.id}>
-      <h3>{item.subject}</h3><p>{item.category} · {item.status}</p><p>{item.message}</p><FeedbackConversation item={item} />
-    </article>)}
-    {count > PAGE_SIZE && <div className="dialog-actions">
-      <button disabled={page === 0} onClick={() => setPage(current => current - 1)}>Previous</button>
-      <button disabled={(page + 1) * PAGE_SIZE >= count} onClick={() => setPage(current => current + 1)}>Next</button>
-    </div>}
-  </details></>;
+  </form>}</>;
 }
 
 function Polls({ userId }: { userId: string | null }) {

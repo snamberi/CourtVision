@@ -1,0 +1,127 @@
+.developer-title {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  justify-self: start;
+  align-self: start;
+  max-width: 100%;
+  margin-block: .35rem;
+  padding: .28rem .6rem;
+  border: 1px solid color-mix(in srgb, var(--menu-accent) 48%, var(--menu-line));
+  border-radius: var(--menu-control-radius);
+  background: var(--menu-raised);
+  color: var(--menu-text);
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+.active-reward-multipliers { display: flex; flex-wrap: wrap; gap: .4rem; margin-block: .6rem; padding: 0; list-style: none; }
+.active-reward-multipliers > li { padding: .16rem .55rem; border: 1px solid var(--menu-line); border-radius: var(--menu-control-radius); background: var(--menu-raised); color: var(--menu-text); font-weight: 700; }
+.menu-developer-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--menu-accent); }
+.developer-title svg { flex: none; color: var(--menu-accent); }
+:root .dev-reward-modal > .dev-reward-panel {
+  width: min(720px, 100%);
+  padding: clamp(28px, 7vw, 64px) clamp(18px, 6vw, 54px);
+  border: 1px solid color-mix(in srgb, var(--menu-accent) 60%, var(--menu-line));
+  border-radius: clamp(16px, 4vw, 32px);
+  background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--menu-accent) 21%, transparent), transparent 62%), var(--menu-surface);
+  box-shadow: 0 18px 80px color-mix(in srgb, var(--menu-accent) 18%, transparent);
+  text-align: center;
+  animation: dev-reward-enter .3s cubic-bezier(.2, .75, .3, 1) both;
+}
+.dev-reward-modal::backdrop { backdrop-filter: blur(9px); }
+.dev-reward-emblem {
+  width: clamp(72px, 16vw, 112px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  margin-inline: auto;
+  border: 1px solid color-mix(in srgb, var(--menu-accent) 45%, var(--menu-line));
+  border-radius: 26%;
+  color: var(--menu-accent);
+  background: color-mix(in srgb, var(--menu-accent) 13%, var(--menu-surface));
+  transform: rotate(-6deg);
+}
+:root .dev-reward-modal .dev-reward-panel > h2 { font-size: clamp(30px, 7vw, 60px); line-height: 1.02; }
+.dev-reward-source { margin-block: 18px 10px; color: var(--menu-accent); font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
+.dev-reward-message { max-width: 54ch; margin: 18px auto 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: clamp(16px, 3vw, 20px); }
+:root .dev-reward-modal .dialog-actions { justify-content: center; margin-top: 30px; }
+:root .dev-reward-modal .dialog-actions button { min-height: 44px; padding-inline: 22px; }
+@keyframes dev-reward-enter {
+  from { opacity: 0; transform: translateY(14px) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root .dev-reward-modal > .dev-reward-panel { animation: none; }
+}
+
+.arena-boosts {
+  margin-block-end: clamp(18px, 4vw, 30px);
+  padding: clamp(12px, 3vw, 18px);
+  border: 1px solid color-mix(in srgb, var(--menu-accent) 45%, var(--menu-line));
+  border-radius: var(--menu-card-radius);
+  background: radial-gradient(ellipse at 0 0, color-mix(in srgb, var(--menu-accent) 14%, transparent), transparent 65%), var(--menu-surface);
+}
+.cv-arena .arena-boosts h2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 10px;
+  font-size: 15px;
+  color: var(--menu-text);
+}
+.arena-boosts h2 > svg, .arena-boost-name > svg { color: var(--menu-accent); flex: none; }
+.arena-boost-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 8px;
+}
+.arena-boost-grid, .arena-boost-timers { list-style: none; padding: 0; margin: 0; }
+.arena-boost-card {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--menu-line);
+  border-inline-start: 2px solid var(--menu-accent);
+  border-radius: var(--menu-control-radius);
+  background: var(--menu-raised);
+  animation: dev-reward-enter .24s ease-out both;
+}
+.arena-boost-name { display: flex; align-items: center; gap: 7px; color: var(--menu-text); }
+.arena-boost-name strong { font-size: clamp(14px, 2.5vw, 17px); }
+.arena-boost-card p { margin: 4px 0 8px; color: var(--menu-muted); font-size: 12px; line-height: 1.4; }
+.arena-boost-timers { display: grid; gap: 4px; }
+.arena-boost-timers li { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; font-size: 12px; color: var(--menu-muted); }
+.reward-boost-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: .4em;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--menu-accent);
+}
+.dev-boost-details {
+  max-width: 52ch;
+  margin: 14px auto 0;
+  color: var(--menu-text);
+}
+.dev-boost-details p { margin: 8px 0; }
+.dev-boost-event { color: var(--menu-accent); font-weight: 700; }
+.dev-boost-details .reward-boost-timer {
+  margin-block: 10px 4px;
+  padding: 9px 16px;
+  border: 1px solid color-mix(in srgb, var(--menu-accent) 50%, var(--menu-line));
+  border-radius: var(--menu-control-radius);
+  background: var(--menu-raised);
+  font-size: clamp(18px, 5vw, 28px);
+}
+.dev-boost-details .reward-boost-timer svg { width: .8em; height: .8em; }
+.dev-boost-stack { color: var(--menu-muted); font-weight: 650; }
+.dev-reward-boost .dev-reward-emblem { animation: dev-boost-flash .55s ease-out both; }
+@keyframes dev-boost-flash {
+  0% { transform: rotate(-14deg) scale(.75); opacity: .25; }
+  65% { transform: rotate(-4deg) scale(1.08); }
+  100% { transform: rotate(-6deg) scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arena-boost-card, .dev-reward-boost .dev-reward-emblem { animation: none; }
+}

@@ -6,6 +6,7 @@ import type { GMLeagueExtras } from '../../simulation/gm';
 import { executeTrade, validateTradeAssets } from '../../simulation/gm';
 import type { UniverseSnapshot } from '../../storage/universeIO';
 import { PixelIcon } from '../PixelIcon';
+import { NameTag } from '../ProfileIcon';
 
 export interface OnlineSession { meta: OnlineLeague; members: OnlineMember[]; base: { played: number; phase: string; season: string } }
 export const progressMark = (l: League) => ({ played: l.schedule.filter(g => g.played).length, phase: l.seasonPhase ?? 'regular_season', season: l.season ?? '' });
@@ -112,7 +113,7 @@ export function OnlineBar({ session, league, extras, teamId, onSession, onReload
       <button type="button" onClick={() => void Promise.resolve().then(() => navigator.clipboard.writeText(`${location.origin}${location.pathname}#/online/join/${meta.code}`))
         .then(() => setMsg('Invite link copied.'), () => setMsg('Could not copy the invite link.'))}>Copy invite link</button>
       <ul className="online-ready">{members.map(m => <li key={m.userId} className={m.ready ? 'ready' : ''} title={`${teamName(m.teamId)}${m.ready ? ' · ready' : ' · not ready'}`}>
-        {m.ready ? <PixelIcon name="check" size={10} /> : <i aria-hidden="true">·</i>} @{m.username}</li>)}</ul>
+        {m.ready ? <PixelIcon name="check" size={10} /> : <i aria-hidden="true">·</i>} <NameTag name={`@${m.username}`} accountId={m.userId} icon={null} /></li>)}</ul>
     </div>
     <div className="online-bar-actions">
       <span>Version {meta.version}</span>

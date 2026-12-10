@@ -99,7 +99,7 @@ export function DevFeedback({ refresh }: { refresh: number }) {
   </section>;
 }
 
-export function DevPolls({ refresh }: { refresh: number }) {
+export function DevPolls({ refresh, changed }: { refresh: number; changed?: () => void }) {
   const [result, setResult] = useState<{ rows: Poll[]; count: number } | null>(null);
   const [insights, setInsights] = useState<Record<string, PollInsight>>({});
   const [tallies, setTallies] = useState<Record<string, Record<number, number>>>({});
@@ -146,6 +146,7 @@ export function DevPolls({ refresh }: { refresh: number }) {
       setPage(0);
       setRevision(value => value + 1);
       setNotice('Poll published to the main menu.');
+      changed?.();
     } catch {
       setError('Could not publish this poll.');
     } finally {
@@ -197,7 +198,7 @@ export function DevPolls({ refresh }: { refresh: number }) {
           {total > 0 && <ul>{poll.options.map((option, index) => <li key={index}>{option} · <strong>{counts[index]}</strong> ({Math.round(counts[index] / total * 100)}%)</li>)}</ul>}
           {!pollClosed(poll) && <button type="button" onClick={() => ask({
             title: 'Close this poll?', description: 'Players will stop seeing this poll on the main menu. The results stay here.',
-            confirmLabel: 'Close poll', onConfirm: async () => { await closePoll(poll.id); setRevision(value => value + 1); },
+            confirmLabel: 'Close poll', onConfirm: async () => { await closePoll(poll.id); setRevision(value => value + 1); changed?.(); },
           })}>Close poll</button>}
         </article>;
       })}

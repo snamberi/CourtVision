@@ -14,6 +14,7 @@ import { weekKey, weekEndsAt } from '../../retention/week';
 import { noteFeat } from '../../profile/feats';
 import { ICONS, NAME_COLORS } from '../../profile/cosmetics';
 import { ProfileIcon, NameTag, Tinted } from '../ProfileIcon';
+import { ReportCommunityButton } from './ReportCommunityButton';
 import { PixelIcon } from '../PixelIcon';
 import '../hunt/hunt.css';
 import { clubPass, CLUB_BANNERS, CLUB_PASS_TIERS } from '../../cloud/clubs';
@@ -166,7 +167,7 @@ function MyClub({ club, onUser, onChange }: { club: Club; onUser: (u: string) =>
     <WeekendShowdown club={club} />
     <h3 className="hunt-subhead">Members</h3>
     {members == null ? <p className="hint-text">Loading the members…</p> : <ol className="club-members">{members.map(m => <li key={m.userId} className={m.userId === me ? 'you' : ''}>
-      <button className="link-button" onClick={() => onUser(m.username)}><NameTag name={`@${m.username}`} icon={m.icon} color={m.color} title={m.title} /></button>
+      <button className="link-button" onClick={() => onUser(m.username)}><NameTag name={`@${m.username}`} accountId={m.userId} icon={m.icon} color={m.color} title={m.title} /></button>
       <small>LV {m.level}{m.owner ? ' · leader' : ''}</small><b>{m.points}</b>
       {owner && !m.owner && <button className="link-button" onClick={() => void kick(m)} aria-label={`Remove @${m.username}`}>Remove</button>}
     </li>)}</ol>}
@@ -202,7 +203,7 @@ function LeaderTools({ club, onEdit }: { club: Club; onEdit: () => void }) {
       <label htmlFor="clan-invite">Invite a GM by name</label>
       <div><input id="clan-invite" className="year-input" value={name} onChange={e => setName(e.target.value)} placeholder="@username" autoComplete="off" /><button type="submit" disabled={name.replace(/^@/, '').trim().length < 3}>Invite</button></div>
     </form>
-    {sent && sent.length > 0 && <ul className="clan-sent">{sent.map(u => <li key={u.userId}><span>@{u.username}</span><small>invited</small>
+    {sent && sent.length > 0 && <ul className="clan-sent">{sent.map(u => <li key={u.userId}><NameTag name={`@${u.username}`} accountId={u.userId} icon={null} /><small>invited</small>
       <button className="link-button" onClick={() => { dropInvite(club.id, u.userId).then(() => setSent(l => (l ?? []).filter(x => x.userId !== u.userId)), (e: Error) => setMsg(e.message)); }}>Take back</button></li>)}</ul>}
     <div className="clan-link">
       <span>Invite link{club.open ? '' : ' (the only way into a closed clan, besides an invite)'}</span>
@@ -290,6 +291,7 @@ function ClubBoard({ mine, onJoined, canJoin }: { mine: Club | null; onJoined: (
       : <ol className="club-rank">{rows.map((r, i) => <li key={r.clubId} className={r.clubId === mine?.id ? 'you' : ''}>
         <span className="club-rank-n">{i + 1}</span><ClubBadge club={r} size={22} /><b>{r.name}</b><small>{r.players} playing</small><strong>{r.points}</strong>
         {owner && r.clubId !== mine?.id && <button onClick={() => void challenge(r.clubId, r.name)}>Clash</button>}
+        {acct.userId && r.clubId !== mine?.id && <ReportCommunityButton kind="clan" object={r.clubId} label={`Report clan ${r.name}`} />}
       </li>)}</ol>}
     <h3 className="hunt-subhead">Find a clan</h3>
     <form className="signin-email" onSubmit={e => { e.preventDefault(); void search(); }}>
@@ -300,6 +302,7 @@ function ClubBoard({ mine, onJoined, canJoin }: { mine: Club | null; onJoined: (
       <ClubBadge club={c} size={22} /><div><b>{c.name}</b><small>{c.members}/{CLUB_MAX} GMs · {c.open ? 'open' : 'closed'}{c.motto ? ` · "${c.motto}"` : ''}</small></div>
       {canJoin && (c.open ? <button className="primary" disabled={c.members >= CLUB_MAX} onClick={() => void join(c.id)}>{c.members >= CLUB_MAX ? 'Full' : 'Join'}</button> : <small className="clan-closed"><PixelIcon name="lock" size={12} /> Invite only</small>)}
       {owner && c.id !== mine?.id && <button onClick={() => void challenge(c.id, c.name)}>Clash</button>}
+      {acct.userId && c.owner !== acct.userId && <ReportCommunityButton kind="clan" object={c.id} label={`Report clan ${c.name}`} />}
     </li>)}</ul> : <p className="empty-state">No clan by that name.</p>)}
     {msg && <p className="hint-text" role="status">{msg}</p>}
   </section>;

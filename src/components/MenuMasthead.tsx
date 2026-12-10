@@ -2,6 +2,7 @@ import { useAccount } from '../cloud/account';
 import { localName, levelFor } from '../profile/profile';
 import { gemBalance, type RelicState } from '../relics/relics';
 import { AccountButton } from './cloud/AccountButton';
+import { useOwnDeveloperTitle } from './cloud/DeveloperRewards';
 import { NotificationApp } from './cloud/NotificationCentre';
 import { MyAvatar } from './UserAvatar';
 import { PixelIcon } from './PixelIcon';
@@ -23,6 +24,7 @@ interface Props {
 
 export function MenuMasthead({ design, xp, wallet, onProfile, onBoards, onShop, onSettings, onFriends, onFriendList }: Props) {
   const account = useAccount();
+  const developerTitle = useOwnDeveloperTitle(account.userId);
   const level = levelFor(xp);
   const name = account.profile?.username || localName();
   const install = useInstallState();
@@ -41,7 +43,7 @@ export function MenuMasthead({ design, xp, wallet, onProfile, onBoards, onShop, 
       </span>
       <button type="button" className="arena-account" onClick={onProfile} aria-label={`Profile for ${name}, level ${level.level}`} title={`${xp.toLocaleString()} XP`}>
         <span className="arena-portrait"><MyAvatar mode="portrait" size={29} animate={false} title="" /></span>
-        <span className="arena-player"><b>{name}</b><small>Level {level.level}</small></span>
+        <span className="arena-player"><b>{name}</b>{developerTitle && <small className="menu-developer-title" title={developerTitle}>{developerTitle}</small>}<small>Level {level.level}</small></span>
       </button>
     </div>
   </header>;

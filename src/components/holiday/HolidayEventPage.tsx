@@ -1,6 +1,7 @@
 import '../extrasRooms.css';
 import { HolidayScene, holidayColors, useHolidaySchedule } from './HolidayScene';
 import { EventCalendar } from '../qol/EventCalendar';
+import { ActiveRewardMultipliers } from '../cloud/DeveloperRewards';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { PixelIcon } from '../PixelIcon';
 import { UserAvatar, useAvatar } from '../UserAvatar';
@@ -86,6 +87,7 @@ function LiveHoliday({ run, left, onCloset }: { run: HolidayRun; left: number; o
         <h1>{h.name}</h1>
         <p>Ends <time dateTime={run.end.toISOString()}>{run.end.toLocaleString()}</time></p>
         <p>{h.blurb}</p>
+        <ActiveRewardMultipliers eventKey={run.key} />
         <div className="holiday-coins"><b>{coins.toLocaleString()}</b> {h.coins}</div>
       </div>
     </section>
