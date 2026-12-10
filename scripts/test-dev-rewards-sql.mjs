@@ -197,7 +197,124 @@ try {
   const ended = await mine();
   assert.ok(ended.boosts.every(boost => boost.id !== streakId));
   assert.ok(ended.updates.find(update => update.id === `dev:${streakId}`).ability.revoked_at);
-  console.log('Developer titles, gift cleanup, scheduled multipliers, exactly-once XP and scoped ability notices passed.');
+  await db.exec('reset role');
+  await db.exec(`
+    alter table public.profiles add column created_at timestamptz not null default now(),
+      add column stats jsonb not null default '{}';
+    alter table public.reward_receipts add column created_at timestamptz not null default now();
+    grant select on public.profiles to authenticated;
+    create table public.clubs(id uuid primary key,owner uuid,name text,motto text,description text);
+    create table cv_dev_private.giveaways(owner_id uuid,title_key text,created_at timestamptz,recipient_count integer);
+    create function public.cv_dev_players(q text,page_no integer) returns jsonb language sql as $$
+      select jsonb_build_object('rows',(select jsonb_agg(to_jsonb(p)) from public.profiles p where lower(p.username) like '%' || lower(q) || '%'));
+    $$;
+  `);
+  for (const path of ['20261206105022_player_feedback_and_polls.sql','2026-11-01-courtchat.sql','20261210113808_community_desk.sql']) {
+    await db.exec(readFileSync(new URL(`../supabase/migrations/${path}`, import.meta.url), 'utf8'));
+  }
+  const desk = async (who, operation, data = {}) => (await rows(
+    `select public.cv_desk_${who}($1,$2) result`, [operation, JSON.stringify(data)]))[0].result;
+  const publicDesk = async () => (await rows('select public.cv_desk_public() result'))[0].result;
+  await as('anon');
+  assert.deepEqual(await publicDesk(), { roadmap: [], spotlights: [] });
+  await assert.rejects(() => desk('player', 'my_cases'), { code: '42501' });
+  await as('authenticated', player);
+  await assert.rejects(() => desk('owner', 'overview'), { code: '42501' });
+  await assert.rejects(() => rows('select * from cv_dev_private.desk_reports'), { code: '42501' });
+  await rows("insert into public.player_feedback(category,subject,message) values('Bug','Sync failure','My Career did not sync.')");
+  const [ticket] = await desk('player','my_cases');
+  assert.equal(ticket.status,'Open');
+  await as('authenticated', other);
+  assert.deepEqual(await desk('player','my_cases'), []);
+  await assert.rejects(() => desk('player','case_thread',{id:ticket.id}), { code: '42501' });
+  await rows("insert into public.player_feedback(category,subject,message) values('Bug','Same issue','I also could not sync.')");
+  const [otherCase] = await desk('player','my_cases');
+
+  await as('authenticated',owner);
+  assert.equal((await desk('owner','overview')).cases,2);
+  await desk('owner','case_update',{id:ticket.id,status:'Investigating',priority:'High',tags:'sync'});
+  await desk('owner','case_update',{id:otherCase.id,status:'Open',priority:'Normal',tags:'sync',duplicate_of:ticket.id});
+  await assert.rejects(() => desk('owner','case_update',{id:ticket.id,status:'Open',priority:'High',duplicate_of:otherCase.id}));
+  await desk('owner','reply_save',{label:'Sync',body:'Please send the time it occurred.'});
+  await desk('owner','case_reply',{id:ticket.id,body:'Please send the time it occurred.'});
+  const inbox = await desk('owner','cases',{q:'occurred',status:'Investigating'});
+  assert.equal(inbox.cases[0].priority,'High');
+  assert.equal(inbox.replies.length,1);
+  assert.equal((await desk('owner','cases',{q:'same issue'})).cases[0].duplicate_of,ticket.id);
+  const history = await desk('owner','history',{id:player});
+  assert.ok(history.entries.some(e=>e.actor==='owner'));
+  await as('authenticated',player);
+  assert.equal((await desk('player','my_cases'))[0].status,'Investigating');
+  await desk('player','case_reply',{id:ticket.id,body:'It happened just now.'});
+  const conversation = await desk('player','case_thread',{id:ticket.id});
+  assert.deepEqual(conversation.map(r=>r.staff),[true,false]);
+  assert.equal(conversation[0].username,undefined);
+
+  await as('authenticated',owner);
+  const [{id:poll}] = await rows("insert into public.community_polls(question,options) values('Which mode next?',array['Career','Franchise']) returning id");
+  await as('authenticated',player);
+  await rows('insert into public.community_poll_votes(poll_id,option_number) values($1,1)',[poll]);
+  await as('authenticated',owner);
+  assert.equal((await desk('owner','roadmap_list'))[0].votes['1'],1);
+  await desk('owner','roadmap_save',{id:poll,option_number:1,status:'Shipped',release:'50.1',note:'New Career features.'});
+  const draft = randomUUID();
+  await desk('owner','plan_save',{id:draft,kind:'Giveaway',title:'Future gift',starts_at:new Date(Date.now()+86_400_000).toISOString()});
+  assert.ok((await desk('owner','calendar')).some(entry=>entry.id===draft && entry.state==='Draft'));
+  await as('anon');
+  assert.equal((await publicDesk()).roadmap[0].release,'50.1');
+
+  await db.exec('reset role');
+  const [{id:message}] = await rows('insert into public.courtchat_messages(user_id,body) values($1,$2) returning id',[other,'This message was reported.']);
+  const clan = randomUUID();
+  await rows('insert into public.clubs values($1,$2,$3,$4,$5)',[clan,other,'Fast Break','Team motto','Clan description']);
+  await as('authenticated',player);
+  await desk('player','report',{kind:'chat',object:String(message),reason:'Personal attack'});
+  await desk('player','report',{kind:'clan',object:clan,reason:'Please review this clan'});
+  await assert.rejects(() => desk('player','nominate',{username:'other',category:'Career',title:'Playoff miracle',body:'He won following a difficult rebuild.',link:'https://example.invalid/'}), {code:'23514'});
+  await desk('player','nominate',{username:'other',category:'Career',title:'Playoff miracle',body:'He won following a difficult rebuild.',link:'#/u/other'});
+  await as('authenticated',owner);
+  const moderation = await desk('owner','moderation');
+  assert.equal(moderation.reports.length,2);
+  assert.equal(moderation.reports.find(r=>r.kind==='clan').context_title,'Fast Break');
+  await desk('owner','moderate',{id:moderation.reports.find(r=>r.kind==='chat').id,action:'Chat mute',minutes:15,reason:'Personal attack confirmed.'});
+  const [nomination] = await desk('owner','nominations');
+  await desk('owner','spotlight',{id:nomination.id,status:'Featured',title_reward:'Comeback King'});
+  assert.equal((await publicDesk()).spotlights[0].username,'other');
+  assert.equal(await publishedTitle(other),'Comeback King');
+  await as('authenticated',other);
+  await assert.rejects(() => rows('select public.courtchat_send($1)',['This is blocked']), /muted until/);
+  const [mute] = await desk('player','my_actions');
+  await desk('player','appeal',{id:mute.id,body:'Please review the context.'});
+  await as('authenticated',owner);
+  assert.equal((await desk('owner','moderation')).appeals[0].id,mute.id);
+  await desk('owner','appeal_decision',{id:mute.id,status:'Overturned',note:'Appeal accepted.'});
+  await as('authenticated',other);
+  assert.equal((await desk('player','my_actions'))[0].decision,'Overturned');
+  await rows('select public.courtchat_send($1)',['I can send again']);
+
+  await db.exec('reset role');
+  const gift = randomUUID(), at = new Date().toISOString();
+  await rows("insert into cv_dev_private.giveaways values($1,'holiday gift',$2,1)",[owner,at]);
+  await rows('insert into public.gifts(id,recipient,day,created_at) values($1,$2,current_date,$3)',[gift,player,at]);
+  await as('authenticated',player);
+  await desk('player','claim_issue',{stage:'Claim'});
+  await as('authenticated',owner);
+  assert.equal((await desk('owner','giveaways')).runs[0].failed,1);
+  assert.equal((await desk('owner','claim_issues',{at}))[0].username,'player');
+  assert.ok((await desk('owner','eligible',{q:'player'})).length>0);
+  await db.exec('reset role');
+  await rows('update public.gifts set claimed=true where id=$1',[gift]);
+  await rows('update public.profiles set stats=$2 where id=$1',[player,JSON.stringify({playSeconds:200,lastSeen:'first'})]);
+  await rows('update public.profiles set stats=$2 where id=$1',[player,JSON.stringify({playSeconds:900,lastSeen:'next'})]);
+  await as('authenticated',player);
+  await desk('player','claim_ok',{ids:[`gift:${gift}`]});
+  await as('authenticated',owner);
+  assert.equal((await desk('owner','giveaways')).runs[0].failed,0);
+  const today = new Date().toISOString().slice(0,10), tomorrow = new Date(Date.now()+86_400_000).toISOString().slice(0,10);
+  const activity = await desk('owner','event_activity',{start:today,end:tomorrow});
+  assert.equal(activity.players,1);
+  assert.equal(activity.seconds,700);
+  console.log('Developer rewards and all seven Community Desk flows passed, including player privacy and mute enforcement.');
 } finally {
   await db.close();
 }
