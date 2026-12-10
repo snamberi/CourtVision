@@ -1,0 +1,96 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RankedMode } from '../components/RankedMode';
+import { includeLocalRankedResults, loadRankedRun, localRankedResult, rankedHunt, recordRun, saveRankedRun, weeklyHunt } from '../hunt/storage';
+import { rankedHuntSeason } from '../cloud/ranked';
+import { weekKey } from '../retention/week';
+import type { HuntRun } from '../hunt/run';
+import type { RankedEvent } from '../cloud/ranked';
+
+const cloud = vi.hoisted(() => ({
+  ledger: vi.fn<() => Promise<RankedEvent[]>>(),
+  place: vi.fn(),
+  syncNow: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock('../cloud/rankedLedger', () => ({ loadRankedLedger: cloud.ledger, loadSeasonPlace: cloud.place }));
+vi.mock('../cloud/account', () => ({
+  cloudEnabled: true,
+  useAccount: () => ({ status: 'signedIn', userId: 'my-account', sync: { state: 'ok', at: null } }),
+}));
+vi.mock('../cloud/sync', () => ({ syncNow: cloud.syncNow }));
+vi.mock('../components/cloud/Community', () => ({
+  Ranked: ({ currentPlace }: { currentPlace?: number }) => <h2>Standings for #{currentPlace}</h2>,
+}));
+vi.mock('../components/hunt/LeagueHunt', () => ({
+  LeagueHunt: () => <h2>Official run opened</h2>,
+}));
+
+const now = new Date();
+const week = weekKey(now);
+const accountId = 'my-account';
+const run = {
+  version: 3, ranked: true, weekly: week, seed: 51, stage: 'lost', seriesIndex: 2,
+  series: Array.from({ length: 10 }), squad: [], results: [{ won: true }, { won: true }, { won: false }],
+} as unknown as HuntRun;
+const props = () => ({ inHunt: false, onBack: vi.fn(), onHunt: vi.fn(), onLeaveHunt: vi.fn(),
+  onDaily: vi.fn(), onRebuild: vi.fn(), onCareer: vi.fn(), onUser: vi.fn() });
+beforeEach(() => {
+  localStorage.clear();
+  vi.clearAllMocks();
+  cloud.ledger.mockResolvedValue([]);
+  cloud.place.mockResolvedValue(null);
+});
+afterEach(cleanup);
+
+describe('Ranked Hunt', () => {
+  it('separates the seeded road and uses the month of Monday for cross-month weeks', () => {
+    expect(rankedHunt(week)).toEqual(rankedHunt(week));
+    expect(rankedHunt(week).seed).not.toBe(weeklyHunt(week).seed);
+    expect(rankedHuntSeason('2027-W13')).toBe('2027-03');
+    expect(rankedHuntSeason('2027-W54')).toBeNull();
+  });
+
+  it('isolates the checkpoint and result across accounts and never replaces a finished local score', () => {
+    saveRankedRun(accountId, run);
+    recordRun(run, accountId);
+    recordRun({ ...run, stage: 'won' }, accountId);
+    expect(loadRankedRun(accountId, week)?.seed).toBe(51);
+    expect(loadRankedRun('other', week)).toBeNull();
+    expect(localRankedResult(accountId, week)).toMatchObject({ won: false, wins: 2 });
+    expect(localRankedResult('other', week)).toBeUndefined();
+
+    recordRun({ ...run, seriesIndex: 0, results: [{ won: false }] } as HuntRun, 'other');
+    expect(localRankedResult(accountId, week)).toMatchObject({ wins: 2 });
+    const storage: Record<string, string> = {};
+    includeLocalRankedResults(accountId, storage);
+    expect(JSON.parse(storage['cv-hunt-records']).ranked[week]).toMatchObject({ accountId, wins: 2 });
+  });
+
+  it('checks the server before opening a scored attempt, even on the direct route', async () => {
+    let resolve!: (events: RankedEvent[]) => void;
+    cloud.ledger.mockReturnValueOnce(new Promise(done => { resolve = done; }));
+    render(<RankedMode {...props()} inHunt />);
+    expect(screen.getByText('Checking this week’s attempt…')).toBeTruthy();
+    expect(screen.queryByText('Official run opened')).toBeNull();
+    await act(async () => { resolve([{ event: `rh:${week}`, season: rankedHuntSeason(week)!, points: 72 }]); });
+    expect(screen.getByText('72 rank points confirmed')).toBeTruthy();
+    expect(screen.queryByText('Official run opened')).toBeNull();
+  });
+
+  it('syncs a local result and displays the confirmed score and personal place', async () => {
+    recordRun(run, accountId);
+    cloud.ledger.mockResolvedValueOnce([]).mockResolvedValue([{
+      event: `rh:${week}`, season: rankedHuntSeason(week)!, points: 36,
+    }]);
+    cloud.place.mockResolvedValue({ rank: 106, total: 350 });
+    render(<RankedMode {...props()} />);
+    expect(await screen.findByText('24 points saved on this device')).toBeTruthy();
+    await screen.findByText('#106');
+    fireEvent.click(screen.getByRole('button', { name: 'Sync result' }));
+    expect(await screen.findByText('36 rank points confirmed')).toBeTruthy();
+    expect(cloud.syncNow).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Standings' }));
+    expect(await screen.findByRole('heading', { name: 'Standings for #106' })).toBeTruthy();
+  });
+});

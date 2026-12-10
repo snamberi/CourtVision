@@ -69,19 +69,25 @@ describe('cloud endpoints', () => {
 
   it('records a first Ranked Hunt result separately from weekly and rejects inconsistent results', async () => {
     const now = new Date('2026-11-26T12:00:00Z');
-    const base = fakeFetch();
+    const base = fakeFetch({ ranked_events: [
+      { event: 'rh:2026-W48', season: '2026-11', points: 60 },
+      { event: 'rh:2026-W46', season: '2026-11', points: 48 },
+    ] });
     const rankWrites: { body: { event: string; points: number }[]; prefer: string | undefined }[] = [];
+    let profile: unknown;
     const f = (async (url: string, init?: RequestInit) => {
       if (init?.method === 'POST' && url.includes('/ranked_events?')) {
         rankWrites.push({ body: JSON.parse(String(init.body)), prefer: (init.headers as Record<string, string>).Prefer });
       }
+      if (init?.method === 'PATCH' && url.includes('/profiles?') && String(init.body).includes('"stats"')) profile = JSON.parse(String(init.body));
       return base.f(url, init);
     }) as unknown as typeof fetch;
     const result = await handleSync(req('POST', { version: 1, updatedAt: 2, storage: { 'cv-hunt-records': JSON.stringify({
       runs: 0, wins: 0, bestStop: 0, ranked: {
         '2026-W48': { won: true, wins: 10, losses: 0, stop: 9 },
         '2026-W47': { won: true, wins: 5, losses: 0, stop: 9 },
-        '2026-W46': { won: false, wins: 4, losses: 2, stop: 4 },
+        '2026-W46': { accountId: 'u1', won: false, wins: 4, losses: 2, stop: 4 },
+        '2026-W45': { accountId: 'different-player', won: true, wins: 10, losses: 0, stop: 9 },
       },
     }) }, careers: [] }), env, now, f);
     expect(result.status).toBe(200);
@@ -90,6 +96,7 @@ describe('cloud endpoints', () => {
       { event: 'rh:2026-W48', points: 120 }, { event: 'rh:2026-W46', points: 48 },
     ]);
     expect(rankWrites.find(entry => entry.body.some(row => row.event.startsWith('rh:')))?.prefer).toContain('resolution=ignore-duplicates');
+    expect(profile).toMatchObject({ stats: { ranked: { '2026-11': 108 }, rankedBest: 'bronze' } });
   });
 
   it('pvp: needs a team, rejects results that do not add up', async () => {

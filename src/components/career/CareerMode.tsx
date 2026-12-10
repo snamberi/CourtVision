@@ -69,7 +69,7 @@ interface Active { meta: CareerMeta; world: CareerWorld | null }
 const newSeed = () => Math.floor(Math.random() * 1_000_000_000);
 
 /** Career Mode: create one player and live his career in today's league, season by season. */
-export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCareerId }: { requestedCareerId?: string | null; onExit: () => void; onOpenUniverse: (id: string) => Promise<void>; initialDraft?: CareerWorld | null }) {
+export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCareerId, weeklyFirst = false }: { weeklyFirst?: boolean; requestedCareerId?: string | null; onExit: () => void; onOpenUniverse: (id: string) => Promise<void>; initialDraft?: CareerWorld | null }) {
   const [h, setH] = useState<NbaHistory | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [linkedSeed] = useState(() => newSeed());
@@ -396,7 +396,7 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
       {busy && <div className="cv-busy" role="status"><span>{busy.label}</span><button className="arena-secondary" onClick={() => { stopRun(); if (!active) setView({ k: 'hub' }); }}>Stop simulation</button>{busy.pct != null && <div className="hunt-cap-bar"><i style={{ width: `${busy.pct}%` }} /></div>}
         {active?.meta.autopilot && <button className="link-button" onClick={() => { autopilotEnabled.current = false; setActive(a => (a ? { ...a, meta: { ...a.meta, autopilot: false } } : a)); }}>Stop autopilot after this season</button>}</div>}
       {view.k === 'career' && active?.meta.whatIf50 && <p className="hint-text">What-if career · {active.meta.whatIf50.label} · Sandbox</p>}
-      {view.k === 'hub' ? <Hub careers={careers} onNew={startNew} onOpen={open} onDelete={id => deleteCareer(id).then(refresh)} />
+      {view.k === 'hub' ? <Hub weeklyFirst={weeklyFirst} careers={careers} onNew={startNew} onOpen={open} onDelete={id => deleteCareer(id).then(refresh)} />
         : view.k === 'wheel' ? <WheelBuilder h={h} seed={view.seed} fav={weekly ? undefined : readFavorites().player} relics={weekly ? undefined : relicRunOpts()} onBack={() => setView({ k: 'hub' })} onDone={prime => setView({ k: 'identity', seed: view.seed, prime, mode: 'wheel' })} />
         : view.k === 'myplayer' || view.k === 'universe' ? <MyPlayerBuilder seed={view.seed} onBack={() => setView({ k: 'hub' })} onDone={prime => setView({ k: 'identity', seed: view.seed, prime, mode: view.k })} />
         : view.k === 'sandbox' ? <SandboxBuilder draft={view.draft} onBack={() => setView({ k: 'hub' })}
@@ -566,7 +566,7 @@ function careerSummary(career: CareerMeta) {
   return seasons;
 }
 
-function Hub({ careers, onNew, onOpen, onDelete }: { careers: CareerMeta[]; onNew: (m: Mode, draftYear: number | null, weekly?: WeeklyCareer | null) => void; onOpen: (m: CareerMeta) => void; onDelete: (id: string) => void }) {
+function Hub({ weeklyFirst, careers, onNew, onOpen, onDelete }: { weeklyFirst: boolean; careers: CareerMeta[]; onNew: (m: Mode, draftYear: number | null, weekly?: WeeklyCareer | null) => void; onOpen: (m: CareerMeta) => void; onDelete: (id: string) => void }) {
   const [confirm, setConfirm] = useState<string | null>(null);
   const [allRetired, setAllRetired] = useState(false);
   const [era, setEra] = useState<number | null>(null);
@@ -594,6 +594,7 @@ function Hub({ careers, onNew, onOpen, onDelete }: { careers: CareerMeta[]; onNe
       { id: 'start', label: 'New career' }, { id: 'saved', label: 'Saved careers' }, { id: 'hof', label: 'Hall of Fame' },
     ]} current={tab} onSelect={next => { setConfirm(null); setTab(next); }} />
     {tab === 'start' && <>
+      {weeklyFirst && <WeeklyCareerCard careers={careers} onPlay={w => onNew('wheel', w.draftYear, w)} />}
       {latest && <button className="arena-resume" type="button" onClick={() => onOpen(latest)}>
         <span className="arena-mode-icon"><PixelIcon name="play" size={16} /></span>
         <span><strong>Resume career</strong><small>{latest.identity.name} · {careerSummary(latest)}</small></span>
@@ -622,7 +623,7 @@ function Hub({ careers, onNew, onOpen, onDelete }: { careers: CareerMeta[]; onNe
           </div>
         </details>
       </section>
-      <WeeklyCareerCard careers={careers} onPlay={w => onNew('wheel', w.draftYear, w)} />
+      {!weeklyFirst && <WeeklyCareerCard careers={careers} onPlay={w => onNew('wheel', w.draftYear, w)} />}
     </>}
     {tab === 'saved' && <>
       {careers.length === 0 && <p className="empty-state">No saved careers yet.</p>}

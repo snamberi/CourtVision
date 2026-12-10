@@ -103,7 +103,7 @@ const KEY = 'cv-dev-release-draft';
 const INITIAL: ReleaseDraft = {
   version: '51', title: 'Universe Generations', build: false, migration: false, preview: false,
   notes: [
-    '- Ranked has its own spot on the Play screen. Enter one scored Ranked Hunt each week under shared rules.',
+    '- Ranked has its own spot on the Play screen. Enter one scored Ranked Hunt each week under shared rules, check your confirmed points by event, and follow your season place and division.',
     '- Franchise Front Office gives you three roles. Pick Coach, GM, or Coach + GM to manage the roster and coach the team.',
     '- Career Office brings training, coach meetings, injury return plans, and agent offers together. Retired Universe players can interview for a Franchise job in the same league.',
     '- Saved leagues support folders, notes, archiving, and links to pending decisions. Backups show both save times when a conflict is found.',

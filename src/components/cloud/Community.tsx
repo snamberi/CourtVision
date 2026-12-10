@@ -136,11 +136,13 @@ function Boards({ onUser }: { onUser: (u: string) => void }) {
 
 // ---------------------------------------------------------------- ranked
 
-export function Ranked({ onUser }: { onUser: (u: string) => void }) {
+export function Ranked({ onUser, refreshKey, currentPlace }: { onUser: (u: string) => void; refreshKey?: string; currentPlace?: number }) {
   const acct = useAccount();
   const [season] = useState(() => currentSeason());
   const [prev] = useState(() => currentSeason(new Date(Date.parse(`${currentSeason()}-01T00:00:00Z`) - 86_400_000)));
-  const [showPrev, setShowPrev] = useState(false);
+  const [selected, setSelected] = useState(season);
+  const [nearby, setNearby] = useState(false);
+  const aroundMe = nearby && !!currentPlace && selected === season;
   const bySeason = (acct.profile?.stats?.ranked ?? {}) as Record<string, number>;
   const mine = bySeason[season] ?? 0;
   const t = tierFor(mine);
@@ -157,8 +159,16 @@ export function Ranked({ onUser }: { onUser: (u: string) => void }) {
     </div>}
     <ol className="tier-ladder">{TIERS.map(x => <li key={x.id} style={{ borderColor: x.color }} className={acct.status === 'signedIn' && x.id === t.tier.id ? 'current' : ''}><b style={{ color: x.color }}>{x.name}</b><small>{x.min.toLocaleString()}+</small></li>)}</ol>
     <p className="hint-text">Earn rank points all month in Ranked Hunt (up to 120 per week), Daily Legend (a win is 40), Rebuild of the Week (25 per star, 25 more for a title), Career of the Week (half the Legacy Score), and daily goals (5 each). Your best result per event counts. Reach Gold, Platinum, Diamond or Legend to unlock that GM title for good. A new season starts on the 1st.</p>
-    <div className="board-options"><button aria-pressed={showPrev} onClick={() => setShowPrev(v => !v)}>{showPrev ? `Last season (${seasonLabel(prev)})` : `This season (${seasonLabel(season)})`}</button></div>
-    <BoardTable spec={{ kind: 'ranked', season: showPrev ? prev : season }} scoreLabel="Points" onUser={onUser} empty="No ranked results yet this season." />
+<div className="board-options"><label>Standings season <select value={selected} onChange={event => { setSelected(event.target.value); setNearby(false); }}>
+      {[...new Set([season, prev, ...Object.keys(bySeason).sort().reverse()])].map(value => <option key={value} value={value}>{seasonLabel(value)}{value === season ? ' (current)' : ''}</option>)}
+    </select></label>
+      {currentPlace && selected === season && <div role="group" aria-label="Ranked standings range">
+        <button type="button" aria-pressed={!aroundMe} onClick={() => setNearby(false)}>Top players</button>
+        <button type="button" aria-pressed={aroundMe} onClick={() => setNearby(true)}>Near me</button>
+      </div>}
+    </div>
+    <BoardTable spec={{ kind: 'ranked', season: selected }} scoreLabel="Points" onUser={onUser} empty="No ranked results yet this season." refreshKey={refreshKey}
+      limit={aroundMe ? 11 : 100} offset={aroundMe ? Math.max(0, currentPlace - 6) : 0} showPodium={!aroundMe} />
     {Object.keys(bySeason).length > 0 && <><h3 className="hunt-subhead">Your seasons</h3>
       <ul className="ranked-history">{Object.entries(bySeason).sort((a, b) => b[0].localeCompare(a[0])).map(([s, p]) => { const tt = tierFor(p).tier; return <li key={s}><span>{seasonLabel(s)}</span><b style={{ color: tt.color }}>{tt.name}</b><small>{p.toLocaleString()} pts</small></li>; })}</ul></>}
   </section>;

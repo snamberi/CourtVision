@@ -35,14 +35,14 @@ function Move({ change, since }: { change: number | 'new' | null; since: string 
 const MEDAL = ['GOLD', 'SILVER', 'BRONZE'];
 
 /** One online leaderboard: the top three on a podium, the rest in a table, and your own rank pinned at the bottom. */
-export function BoardTable({ spec, scoreLabel, onUser, empty = 'No one on this board yet.', limit = 100 }: { spec: BoardSpec; scoreLabel: string; onUser?: (username: string) => void; empty?: string; limit?: number }) {
-  const key = JSON.stringify(spec);
+export function BoardTable({ spec, scoreLabel, onUser, empty = 'No one on this board yet.', limit = 100, offset = 0, showPodium = true, refreshKey = '' }: { spec: BoardSpec; scoreLabel: string; onUser?: (username: string) => void; empty?: string; limit?: number; offset?: number; showPodium?: boolean; refreshKey?: string }) {
+  const key = JSON.stringify([spec, offset, showPodium]);
   const [res, setRes] = useState<{ key: string; data?: BoardResult; base?: RankSnapshot | null; since?: string; error?: string } | null>(null);
   useEffect(() => {
     let live = true;
-    loadBoard(spec, limit).then(d => { if (live) setRes({ key, data: d, ...trackRanks(spec, d) }); }, e => { if (live) setRes({ key, error: e instanceof Error ? e.message : String(e) }); });
+    loadBoard(spec, limit, offset).then(d => { if (live) setRes({ key, data: d, ...(showPodium ? trackRanks(spec, d) : {}) }); }, e => { if (live) setRes({ key, error: e instanceof Error ? e.message : String(e) }); });
     return () => { live = false; };
-  }, [key, limit]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, limit, offset, showPodium, refreshKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const cur = res?.key === key ? res : null;
   if (!cur) return <p className="hint-text" role="status">Loading the board…</p>;
   if (cur.error) return <p className="empty-state">The leaderboard is not available right now. {cur.error.includes('fetch') ? 'Check your connection.' : ''}</p>;
@@ -56,7 +56,7 @@ export function BoardTable({ spec, scoreLabel, onUser, empty = 'No one on this b
   const look = (r: BoardRow) => (r.you ? mineCode ?? r.avatar : r.avatar);
   const tag = (r: BoardRow) => <><CodeAvatar code={look(r)} size={26} /><NameTag name={r.username} accountId={r.userId} icon={r.icon} color={r.color} title={r.title} /></>;
   const name = (r: BoardRow) => onUser && r.username ? <button className="link-button name-link" onClick={() => onUser(r.username)}>{tag(r)}</button> : <span className="name-link">{tag(r)}</span>;
-  const podium = d.rows.filter(r => r.rank <= 3).slice(0, 3);
+  const podium = showPodium ? d.rows.filter(r => r.rank <= 3).slice(0, 3) : [];
   const rest = d.rows.filter(r => !podium.includes(r));
   const mine = d.rows.find(r => r.you);
   const you = d.you ?? (mine ? { rank: mine.rank, score: mine.score } : null);

@@ -147,7 +147,6 @@ import { usePlayClock } from './retention/usePlayClock';
 import { noteWeekRun } from './retention/weekLog';
 import { duelFromHash, savePendingDuel } from './retention/duel';
 import { challengeProgress, recordRebuild, scenarioById } from './simulation/rebuildChallenge';
-import { weekKey } from './retention/week';
 import { weeklyRebuild, recordWeekly, TWISTS, type WeeklyRebuild } from './retention/weekly';
 import { decodeLeagueCode, encodeLeagueCode, type LeagueOrigin } from './retention/leagueCode';
 import { recordCodeResult } from './retention/codeResults';
@@ -365,9 +364,10 @@ const debouncedSave = createDebouncedSave();
 function App() {
   const [screen, setScreen] = useState<Screen>('menu');
   const [rankedRun, setRankedRun] = useState(false);
+  const [careerWeeklyEntry, setCareerWeeklyEntry] = useState(false);
   const [huntDailyEntry, setHuntDailyEntry] = useState(false);
   const [careerDecisionId, setCareerDecisionId] = useState<string | null>(null);
-  const openCareerDecision = useCallback((id: string) => { setCareerDecisionId(id); setScreen('career'); }, []);
+  const openCareerDecision = useCallback((id: string) => { setCareerDecisionId(id); setCareerWeeklyEntry(false); setScreen('career'); }, []);
   const [profileReturn, setProfileReturn] = useState<{ saveId: string | null; tab: Tab } | null>(null);
   const [universeDraft, setUniverseDraft] = useState<CareerWorld | null>(null);
   const [updateRelease, setUpdateRelease] = useState<string>();
@@ -1807,13 +1807,12 @@ function App() {
     return <div className="cv-franchise franchise-entry"><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening the draft room…</main>}><AllTimeDraft onExit={() => setScreen('menu')} onStart={(l, e, teamId, name) => { enterApp(l, e, teamId, name); setTab('dashboard'); }} /></Suspense></div>;
   }
   if (screen === 'ranked') {
-    const week = weekKey();
     return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening Ranked…</main>}>
-      {rankedRun ? <LeagueHunt key={`ranked-${week}`} rankedWeek={week} onExit={() => setRankedRun(false)} /> : <RankedMode week={week}
+      <RankedMode inHunt={rankedRun} onLeaveHunt={() => setRankedRun(false)}
         onBack={() => setScreen('menu')} onHunt={() => setRankedRun(true)}
-        onDaily={() => { setHuntDailyEntry(true); setScreen('hunt'); }} onCareer={() => setScreen('career')}
+        onDaily={() => { setRankedRun(false); setHuntDailyEntry(true); setScreen('hunt'); }} onCareer={() => { setCareerWeeklyEntry(true); setRankedRun(false); setScreen('career'); }}
         onRebuild={() => startGameMode('rebuild', 'normal', '', '', undefined, 'weekly')}
-        onUser={u => { setCommunityUser(u); setCommunityTab('boards'); setScreen('community'); }} />}
+        onUser={u => { setCommunityUser(u); setCommunityTab('boards'); setScreen('community'); }} />
     </Suspense></MenuScreen></>;
   }
   if (screen === 'community') {
@@ -1860,10 +1859,11 @@ function App() {
     return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening Minigames…</main>}><Arcade tab={arcadeTab} onTab={setArcadeTab} onExit={() => { setMenuSection('minigames'); setScreen('menu'); }} /></Suspense></MenuScreen></>;
   }
   if (screen === 'career') {
-    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening Career Mode…</main>}><CareerMode requestedCareerId={careerDecisionId} initialDraft={universeDraft} onExit={() => {
+    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening Career Mode…</main>}><CareerMode weeklyFirst={careerWeeklyEntry} requestedCareerId={careerDecisionId} initialDraft={universeDraft} onExit={() => {
       setUniverseDraft(null);
       setCareerDecisionId(null);
-      setScreen(universeDraft || careerDecisionId ? 'app' : 'menu');
+      setScreen(universeDraft || careerDecisionId ? 'app' : careerWeeklyEntry ? 'ranked' : 'menu');
+      setCareerWeeklyEntry(false);
     }} onOpenUniverse={async id => { setUniverseDraft(null); await continueSavedUniverse(id); }} /></Suspense></>;
   }
   if (screen === 'survival') {

@@ -4713,6 +4713,33 @@ function legacyTotals(legacy) {
 		achievements: Object.keys(legacy.achievements).length
 	};
 }
+//#endregion
+//#region src/retention/week.ts
+/** ISO week in UTC, e.g. "2026-W39". Weeks start on Monday. */
+function weekKey(now = /* @__PURE__ */ new Date()) {
+	const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+	const day = d.getUTCDay() || 7;
+	d.setUTCDate(d.getUTCDate() + 4 - day);
+	const yearStart = Date.UTC(d.getUTCFullYear(), 0, 1);
+	const week = Math.ceil(((d.getTime() - yearStart) / 864e5 + 1) / 7);
+	return `${d.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
+}
+function weeklySeed(kind, week) {
+	let h = 2166136261;
+	for (const ch of `courtvision-weekly|${kind}|${week}`) {
+		h ^= ch.charCodeAt(0);
+		h = Math.imul(h, 16777619);
+	}
+	return (h >>> 0) % 1e9;
+}
+/** Monday of an ISO week. Invalid week numbers do not roll into a neighboring year. */
+function weekStart(week) {
+	if (!/^\d{4}-W\d{2}$/.test(week)) return null;
+	const [year, number] = week.split("-W").map(Number);
+	const monday = new Date(Date.UTC(year, 0, 4));
+	monday.setUTCDate(4 - (monday.getUTCDay() + 6) % 7 + (number - 1) * 7);
+	return weekKey(monday) === week ? monday : null;
+}
 function readFeats(read = localRead) {
 	try {
 		const raw = JSON.parse(read("cv-feats") ?? "{}");
@@ -5053,25 +5080,6 @@ Object.keys(DECKS);
 Object.keys(DIFFICULTIES);
 /** How a Daily Legend or Weekly Hunt result ranks: winning beats everything, then how far you got. */
 const huntScore = (d) => d.won ? 1e3 + (d.wins - d.losses) * 10 : d.stop * 100 + d.wins * 2;
-//#endregion
-//#region src/retention/week.ts
-/** ISO week in UTC, e.g. "2026-W39". Weeks start on Monday. */
-function weekKey(now = /* @__PURE__ */ new Date()) {
-	const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-	const day = d.getUTCDay() || 7;
-	d.setUTCDate(d.getUTCDate() + 4 - day);
-	const yearStart = Date.UTC(d.getUTCFullYear(), 0, 1);
-	const week = Math.ceil(((d.getTime() - yearStart) / 864e5 + 1) / 7);
-	return `${d.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
-}
-function weeklySeed(kind, week) {
-	let h = 2166136261;
-	for (const ch of `courtvision-weekly|${kind}|${week}`) {
-		h ^= ch.charCodeAt(0);
-		h = Math.imul(h, 16777619);
-	}
-	return (h >>> 0) % 1e9;
-}
 /** The most bonus XP one week can give. */
 const WEEKLY_BONUS_CAP = 3e3;
 function readBonusLog(read = localRead) {
@@ -10888,6 +10896,12 @@ function earnedModeAchievements(read = localRead, extra = {}) {
 //#endregion
 //#region src/cloud/ranked.ts
 const seasonOf = (isoDay) => isoDay.slice(0, 7);
+const currentSeason = (now = /* @__PURE__ */ new Date()) => now.toISOString().slice(0, 7);
+const rankedHuntEvent = (week) => `rh:${week}`;
+function rankedHuntSeason(week) {
+	const start = weekStart(week);
+	return start ? currentSeason(start) : null;
+}
 const rankedHuntPoints = (won, stop) => won ? 120 : Math.min(108, Math.max(0, stop) * 12);
 const dailyLegendPoints = (won, stop) => won ? 40 : Math.min(27, Math.max(0, stop) * 3);
 const weeklyRebuildPoints = (stars, title) => Math.min(100, Math.max(0, stars) * 25 + (title ? 25 : 0));
@@ -11763,7 +11777,7 @@ function sanitizeBlob(raw) {
 		careers: b.careers.filter((c) => c && typeof c === "object").slice(0, 500)
 	};
 }
-function derive(blob, now = /* @__PURE__ */ new Date(), boostedXp = 0) {
+function derive(blob, now = /* @__PURE__ */ new Date(), boostedXp = 0, rank) {
 	const read = objectRead(blob.storage);
 	const today = now.toISOString().slice(0, 10), thisWeek = weekKey(now);
 	const players = [];
@@ -11869,13 +11883,15 @@ function derive(blob, now = /* @__PURE__ */ new Date(), boostedXp = 0) {
 			detail: won ? `Beat the boss · ${w.wins}-${w.losses} in games` : `Reached series ${w.stop + 1} · ${w.wins}-${w.losses}`
 		});
 	}
-	for (const [week, result] of Object.entries(hunt.ranked ?? {})) {
-		if (!/^\d{4}-W\d{2}$/.test(week) || week < FIRST_WEEK || week > thisWeek || !result || !int(result.stop, 0, 9) || !int(result.wins, 0, 10) || !int(result.losses, 0, 12)) continue;
+	if (rank?.confirmedHunt) ranked.push(...rank.confirmedHunt);
+	else for (const [week, result] of Object.entries(hunt.ranked ?? {})) {
+		const season = rankedHuntSeason(week);
+		if (!season || week < FIRST_WEEK || week > thisWeek || !result || rank && result.accountId !== void 0 && result.accountId !== rank.accountId || !int(result.stop, 0, 9) || !int(result.wins, 0, 10) || !int(result.losses, 0, 12)) continue;
 		const won = result.won === true;
 		if (won ? result.wins !== 10 || result.stop !== 9 : result.wins !== result.stop || result.losses < 1) continue;
 		ranked.push({
-			event: `rh:${week}`,
-			season: seasonOf(mondayOf(week)),
+			event: rankedHuntEvent(week),
+			season,
 			points: rankedHuntPoints(won, result.stop)
 		});
 	}
@@ -12299,7 +12315,7 @@ async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch)
 		};
 		const size = JSON.stringify(blob).length;
 		if (size > 6e6) return tooLarge(size);
-		const base = derive(blob, now);
+		const base = derive(blob, now, 0, { accountId: id });
 		const own = (rows) => rows.map((r) => ({
 			...r,
 			user_id: id
@@ -12320,19 +12336,42 @@ async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch)
 			previous_base: previousBase
 		}, void 0, f).catch(() => null);
 		const bonus = typeof bonusResult === "number" && Number.isSafeInteger(bonusResult) ? bonusResult : previousBonus;
-		const d = bonus > 0 ? derive(blob, now, bonus) : base;
 		const owner = current?.role === "owner";
+		const hunt = base.ranked.filter((row) => row.event.startsWith("rh:"));
+		let rankedHuntFailed = false;
+		let confirmedHunt;
+		if (hunt.length) try {
+			if (!owner) await rest(env, "POST", "ranked_events?on_conflict=user_id,event", own(hunt), "resolution=ignore-duplicates,return=minimal", f);
+			confirmedHunt = owner ? [] : await rest(env, "GET", `ranked_events?${eq}&select=event,season,points&event=like.rh:*`, void 0, void 0, f);
+			if (!Array.isArray(confirmedHunt)) throw new Error("Ranked receipt was unavailable.");
+		} catch (error) {
+			console.error("sync: ranked Hunt receipt unavailable", error);
+			rankedHuntFailed = true;
+			confirmedHunt = [];
+		}
+		const d = bonus > 0 || confirmedHunt ? derive(blob, now, bonus, {
+			accountId: id,
+			confirmedHunt
+		}) : base;
 		const previous = Array.isArray(current?.stats?.honors) ? current.stats.honors.filter((h) => typeof h === "string") : [];
 		let honors = previous;
 		try {
-			if (!owner) honors = await computeHonors(env, id, d, now, previous, f);
+			if (!owner && !rankedHuntFailed) honors = await computeHonors(env, id, d, now, previous, f);
 			const ghost = (await rest(env, "GET", `hunt_ghosts?${eq}&select=rating`, void 0, void 0, f))?.[0];
 			if (ghost && !owner && !honors.includes("pvp-10") && await pvpHonor(env, id, ghost.rating, f)) honors = [...honors, "pvp-10"].sort();
 		} catch {}
 		const avatar = publicAvatar(blob, d.profile.level, honors, owner);
 		if (avatar) await rest(env, "PATCH", `profiles?id=eq.${id}`, { avatar }, "return=minimal", f).catch(() => null);
 		const stamp = now.toISOString();
-		const rankedHunt = d.ranked.filter((row) => row.event.startsWith("rh:"));
+		const stats = {
+			...d.profile.stats,
+			...rankedHuntFailed ? {
+				ranked: current?.stats?.ranked ?? {},
+				rankedBest: current?.stats?.rankedBest ?? "bronze"
+			} : {},
+			honors,
+			lastSeen: stamp
+		};
 		const weeklyRow = (w) => ({
 			...w,
 			updated_at: stamp
@@ -12341,14 +12380,10 @@ async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch)
 			["profile", rest(env, "PATCH", `profiles?id=eq.${id}`, {
 				level: d.profile.level,
 				xp: d.profile.xp,
-				stats: {
-					...d.profile.stats,
-					honors,
-					lastSeen: stamp
-				},
+				stats,
 				updated_at: stamp
 			}, "return=minimal", f)],
-			["achievements", rest(env, "DELETE", `user_achievements?${eq}`, void 0, "return=minimal", f).then(() => upsert(env, "user_achievements", own(d.achievements.map((a) => ({ achievement_id: a }))), "user_id,achievement_id", f))],
+			["achievements", rankedHuntFailed ? Promise.resolve(null) : rest(env, "DELETE", `user_achievements?${eq}`, void 0, "return=minimal", f).then(() => upsert(env, "user_achievements", own(d.achievements.map((a) => ({ achievement_id: a }))), "user_id,achievement_id", f))],
 			["created_players", upsert(env, "created_players", own(d.players), "user_id,career_id", f)],
 			...[...new Set(d.weekly.map((w) => w.board))].map((board) => [`weekly:${board}`, upsert(env, "weekly_scores", own(d.weekly.filter((w) => w.board === board).map(weeklyRow)), "board,week,user_id", f)]),
 			["daily_legend", upsert(env, "daily_legend", own(d.daily), "day,user_id", f)],
@@ -12357,12 +12392,12 @@ async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch)
 				...c,
 				updated_at: stamp
 			}))), "code,user_id", f)],
-			["ranked_events", upsert(env, "ranked_events", own(d.ranked.filter((row) => !row.event.startsWith("rh:"))), "user_id,event", f)],
-			...rankedHunt.length ? [["ranked_hunt", rest(env, "POST", "ranked_events?on_conflict=user_id,event", own(rankedHunt), "resolution=ignore-duplicates,return=minimal", f)]] : []
+			["ranked_events", upsert(env, "ranked_events", own(d.ranked.filter((row) => !row.event.startsWith("rh:"))), "user_id,event", f)]
 		];
 		const settled = await Promise.allSettled(writes.map(([, w]) => w));
 		const skipped = writes.map(([name], i) => settled[i].status === "rejected" ? name : null).filter((n) => !!n);
 		if (skipped.length) console.error("sync: skipped", skipped.join(", "), settled.filter((r) => r.status === "rejected").map((r) => String(r.reason)).join(" | "));
+		if (rankedHuntFailed) skipped.push("ranked_hunt");
 		return json$3({
 			ok: true,
 			vault: blob.storage["cv-relics"],

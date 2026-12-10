@@ -49,7 +49,7 @@ function query(spec: BoardSpec): Q {
 }
 const idColumn = (view: string) => (view === 'lb_users' || view === 'lb_gms' || view === 'lb_progress' ? 'id' : 'user_id');
 
-export async function loadBoard(spec: BoardSpec, limit = 100): Promise<BoardResult> {
+export async function loadBoard(spec: BoardSpec, limit = 100, offset = 0): Promise<BoardResult> {
   const client = await supa();
   const q = query(spec);
   const me = getAccount().userId;
@@ -61,10 +61,10 @@ export async function loadBoard(spec: BoardSpec, limit = 100): Promise<BoardResu
     const { data: f } = await client.from('follows').select('target_id').eq('user_id', me);
     sel = sel.in('id', [me, ...((f ?? []) as { target_id: string }[]).map(x => x.target_id)]);
   }
-  const { data, count, error } = await sel.order(q.score, { ascending: false }).order(idCol, { ascending: true }).limit(limit);
+  const { data, count, error } = await sel.order(q.score, { ascending: false }).order(idCol, { ascending: true }).range(offset, offset + limit - 1);
   if (error) throw new Error(error.message);
   const rows = ((data ?? []) as Record<string, unknown>[]).map((r, i) => ({
-    rank: i + 1, userId: String(r[idCol]), username: String(r.username ?? ''), title: r.title as string | undefined, icon: r.icon as string | undefined, color: r.color as string | undefined, avatar: r.avatar as string | undefined, score: Number(r[q.score]), detail: q.detail(r), you: r[idCol] === me, extra: r,
+    rank: offset + i + 1, userId: String(r[idCol]), username: String(r.username ?? ''), title: r.title as string | undefined, icon: r.icon as string | undefined, color: r.color as string | undefined, avatar: r.avatar as string | undefined, score: Number(r[q.score]), detail: q.detail(r), you: r[idCol] === me, extra: r,
   }));
   let you: BoardResult['you'] = null;
   if (me) {
@@ -74,12 +74,12 @@ export async function loadBoard(spec: BoardSpec, limit = 100): Promise<BoardResu
       let own = client.from(q.view).select(q.score);
       for (const [col, v] of q.filters) own = own.eq(col, v);
       const { data: m } = await own.eq(idCol, me).order(q.score, { ascending: false }).limit(1);
-      const score = (m?.[0] as Record<string, number> | undefined)?.[q.score];
+      const score = (m?.[0] as unknown as Record<string, number> | undefined)?.[q.score];
       if (score != null) {
         let above = client.from(q.view).select('*', { count: 'exact', head: true });
         for (const [col, v] of q.filters) above = above.eq(col, v);
         const { count: c } = await above.or(`${q.score}.gt.${score},and(${q.score}.eq.${score},${idCol}.lt.${me})`);
-        you = { rank: (c ?? 0) + 1, score };
+        if (c !== null) you = { rank: c + 1, score };
       }
     }
   }

@@ -1,3 +1,4 @@
+import { includeLocalRankedResults } from '../hunt/storage';
 import { SYNC_KEYS, mergeStorage, mergeCareers, type ProgressBlob } from './merge';
 import { packColors } from '../profile/trophyRoad';
 import { noteRewardXp, rewardMultiplier } from '../profile/rewardMultipliers';
@@ -85,6 +86,7 @@ export function syncNow(): Promise<void> {
       const owner = readOwner(), foreign = !!owner && owner !== userId;
       const storage = mergeStorage(foreign ? {} : readLocal(), cloud?.storage ?? {});
       if (foreign) for (const k of SYNC_KEYS) if (!(k in storage)) { try { localStorage.removeItem(k); } catch { /* storage blocked */ } }
+      includeLocalRankedResults(userId, storage);
       writeLocal(storage);
       // Careers: yours, plus careers made on this device before any account claimed it.
       const mine = (await localCareers()).filter(c => c.cloudOwner === userId || (!c.cloudOwner && !foreign));
@@ -102,7 +104,7 @@ export function syncNow(): Promise<void> {
         const packed = await gzip(body);
         if (getAccount().userId !== userId) return;
         const res = await fetch('/api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken() ?? token}`, ...(packed ? { 'X-Sync-Encoding': 'gzip' } : {}) }, body: packed ?? body });
-        const out = await res.json().catch(() => null) as { error?: string; vault?: string; rewardXp?: number } | null;
+        const out = await res.json().catch(() => null) as { error?: string; vault?: string; rewardXp?: number; skipped?: string[] } | null;
         if (getAccount().userId !== userId) return;
         // Another sync (this device or another) just landed: try again shortly with the merged result.
         if (res.status === 429) { setAccount({ sync: { ...getAccount().sync, state: 'ok' } }); syncSoon(5_000); return; }
@@ -111,6 +113,7 @@ export function syncNow(): Promise<void> {
         if (getAccount().userId !== userId) return;
         if (typeof out?.rewardXp === 'number') noteRewardXp(out.rewardXp);
         if (out?.vault) writeLocal(mergeStorage(readLocal(), { 'cv-relics': out.vault }));
+        if (out?.skipped?.includes('ranked_hunt')) throw new Error('Ranked is still waiting for a server receipt.');
         lastPushed = fingerprint;
         lastPushAt = Date.now();
         lastSize = { raw: body.length, wire: packed?.byteLength ?? body.length, careers: JSON.stringify(careers).length };

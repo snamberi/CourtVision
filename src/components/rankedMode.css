@@ -1,0 +1,108 @@
+.ranked-mode {
+  display: grid;
+  gap: 14px;
+}
+
+.ranked-tabs, .ranked-heading, .ranked-receipt, .ranked-season-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.ranked-tabs [aria-pressed="true"] {
+  border-color: var(--menu-accent);
+  color: var(--menu-accent);
+}
+
+.ranked-grid, .ranked-events {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ranked-events {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ranked-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.ranked-mode .ranked-heading h2 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 0;
+}
+
+.ranked-series {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.ranked-series li {
+  display: grid;
+  min-height: 30px;
+  place-items: center;
+  border: 1px solid var(--menu-line);
+  border-radius: 4px;
+  color: var(--menu-muted);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+
+.ranked-series li.is-cleared {
+  border-color: var(--menu-accent);
+  color: var(--menu-accent);
+  background: var(--menu-raised);
+}
+
+.ranked-event details {
+  margin-top: 12px;
+}
+
+.ranked-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+}
+
+.ranked-totals dt, .ranked-totals small {
+  color: var(--menu-muted);
+  font-size: 12px;
+}
+
+.ranked-totals dd {
+  margin: 1px 0 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.ranked-season progress {
+  display: block;
+  width: 100%;
+  accent-color: var(--menu-accent);
+}
+
+.ranked-breakdown div {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--menu-line);
+}
+
+.ranked-breakdown dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 730px) {
+  .ranked-grid, .ranked-events {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

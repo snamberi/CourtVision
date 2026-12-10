@@ -22,3 +22,12 @@ export function weeklySeed(kind: string, week: string): number {
   for (const ch of `courtvision-weekly|${kind}|${week}`) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
   return (h >>> 0) % 1_000_000_000;
 }
+
+/** Monday of an ISO week. Invalid week numbers do not roll into a neighboring year. */
+export function weekStart(week: string): Date | null {
+  if (!/^\d{4}-W\d{2}$/.test(week)) return null;
+  const [year, number] = week.split('-W').map(Number);
+  const monday = new Date(Date.UTC(year, 0, 4));
+  monday.setUTCDate(4 - ((monday.getUTCDay() + 6) % 7) + (number - 1) * 7);
+  return weekKey(monday) === week ? monday : null;
+}
