@@ -110,7 +110,7 @@ try {
     reset role;
     create table auth.users(id uuid primary key, created_at timestamptz not null default now(), is_anonymous boolean);
     insert into auth.users(id,is_anonymous) select id,false from public.profiles;
-    create table public.gifts(recipient uuid, sender uuid, claimed boolean, created_at timestamptz not null);
+    create table public.gifts(recipient uuid, sender uuid, claimed boolean, created_at timestamptz not null, id uuid default gen_random_uuid());
     create table cv_dev_private.giveaways(owner_id uuid, title_key text, recipient_count integer, created_at timestamptz);
     insert into cv_dev_private.giveaways values ('${owner}','season launch',2,timestamptz '2026-12-08 12:00:00+00');
     insert into public.gifts values
@@ -142,6 +142,24 @@ try {
   assert.equal(pollStats[chartPoll].days[0].votes, 1);
   assert.equal(pollStats[chartPoll].eligible, 4);
   console.log('Dev-only inbox search and triage, giveaway claims, mode milestones and vote history passed.');
+
+  await db.exec('reset role');
+  await db.exec(readFileSync(new URL('../supabase/migrations/20261210132416_update51_operational_metrics.sql', import.meta.url), 'utf8'));
+  await as('authenticated', player);
+  await rows("select public.cv_note_mode_milestone('ranked','start')");
+  await rows("select public.cv_note_operation('franchise','completed',30,1400), public.cv_note_operation('franchise','completed',30,2600)");
+  await rows("select public.cv_note_operation('save','failed',0,0), public.cv_note_operation('save','retry',0,0), public.cv_note_operation('save','recovered',0,0)");
+  await assert.rejects(rows('select public.cv_dev_operation_report()'), { code: '42501' });
+  await assert.rejects(rows("select public.cv_dev_giveaway_receipts('2026-12-08 12:00:00+00')"), { code: '42501' });
+  await as('authenticated', owner);
+  const [{ data: operations }] = await rows('select public.cv_dev_operation_report() as data');
+  assert.deepEqual(operations.saves, { failed: 1, retry: 1, recovered: 1 });
+  assert.deepEqual(operations.simulations, [{ runs: 2, section: 'franchise', league_size: 30, median_ms: 2000, p95_ms: 2540 }]);
+  assert.equal(operations.cohorts.find(row => row.mode === 'ranked')?.players, 1);
+  assert.equal(operations.funnels.find(row => row.mode === 'ranked')?.stopped_before_decision, 1);
+  const [{ data: receipts }] = await rows("select public.cv_dev_giveaway_receipts('2026-12-08 12:00:00+00') as data");
+  assert.deepEqual(receipts.map(row => [row.username, row.claimed]), [['Other', true], ['Player', false]]);
+  console.log('Owner operations, ranked funnels, and giveaway receipts passed.');
 } finally {
   await db.close();
 }

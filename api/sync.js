@@ -74,6 +74,10 @@ const json$3 = (body, status = 200) => new Response(JSON.stringify(body), {
 });
 const bearer = (req) => req.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1] ?? null;
 //#endregion
+//#region src/profile/rewardMultipliers.ts
+let bonusXp$1 = 0;
+const rewardBonusXp = () => bonusXp$1;
+//#endregion
 //#region src/relics/mastery50.ts
 const masteryNeed50 = (rarity) => ({
 	common: 3,
@@ -1650,6 +1654,18 @@ function mergeActivityScore(a, b) {
 	return cleanActivityScore(Object.fromEntries([.../* @__PURE__ */ new Set([...Object.keys(a), ...Object.keys(b)])].map((day) => [day, [...a[day] ?? [], ...b[day] ?? []]])));
 }
 const activityScore = (s) => Object.values(s).reduce((n, ids) => n + ids.length * 20, 0);
+//#endregion
+//#region src/career/modes.ts
+const isUniverseCareer = (career) => career.mode === "universe";
+const isSandboxCareer = (career) => career.mode === "sandbox";
+const countsForCareerRewards = (career) => !isSandboxCareer(career) && !isUniverseCareer(career);
+function careerRankReason(career) {
+	if (isUniverseCareer(career)) return "Universe careers stay off the Legacy leaderboard.";
+	if (isSandboxCareer(career)) return "Create Anything stays off the Legacy leaderboard and earns no Career XP or rewards.";
+	if (career.mode === "yourplayer") return "Your Player careers earn XP and rewards and stay off the Legacy leaderboard.";
+	if (career.difficulty === "rookie") return "Rookie careers earn XP and rewards and stay off the Legacy leaderboard.";
+	return null;
+}
 function readPickemWins(read = localRead) {
 	try {
 		const v = JSON.parse(read("cv-pickem") ?? "[]");
@@ -2282,6 +2298,7 @@ const EXPERIMENTAL_BADGES = [
 	}
 ];
 [...NORMAL_BADGES, ...EXPERIMENTAL_BADGES];
+Math.floor(Math.log(Number.MAX_VALUE / 0xde0b6b3a7640000) / Math.log(5));
 //#endregion
 //#region src/simulation/types.ts
 function emptySeasonStatTotals() {
@@ -6822,11 +6839,6 @@ const TROPHY_ROAD = [
 	],
 	[
 		5e4,
-		"look",
-		"royalcourt"
-	],
-	[
-		5e4,
 		"icon",
 		"crown-spin"
 	],
@@ -6848,11 +6860,6 @@ const TROPHY_ROAD = [
 	[
 		7e4,
 		"color",
-		"galaxy"
-	],
-	[
-		75e3,
-		"look",
 		"galaxy"
 	],
 	[
@@ -6917,11 +6924,6 @@ const TROPHY_ROAD = [
 	],
 	[
 		125e3,
-		"look",
-		"hallowed"
-	],
-	[
-		125e3,
 		"titleColor",
 		"platinum"
 	],
@@ -6979,11 +6981,6 @@ const TROPHY_ROAD = [
 		17e4,
 		"color",
 		"nebula"
-	],
-	[
-		175e3,
-		"look",
-		"eclipse"
 	],
 	[
 		175e3,
@@ -8006,7 +8003,7 @@ const OWNER_TITLES = [{
 const trophyHow = (r) => "trophies" in r ? `${r.trophies.toLocaleString()} trophies` : "";
 const ownerHow = (r) => "owner" in r ? `Owner legacy ${r.owner}` : "";
 const albumHow = (r) => "album" in r ? r.album === "sets" ? `Complete ${r.n} team card set${r.n === 1 ? "" : "s"}` : `Collect ${r.n} legendary cards` : "";
-/** Every 5 levels, one or two rewards (levels 5 to 250); every 25 levels also an app look (src/theme/themes.ts). */
+/** Regular profile rewards, with app looks at selected milestones. */
 const LEVEL_ROAD = [
 	[
 		5,
@@ -8057,11 +8054,6 @@ const LEVEL_ROAD = [
 		25,
 		"color",
 		"sky"
-	],
-	[
-		25,
-		"look",
-		"frontoffice"
 	],
 	[
 		30,
@@ -8229,11 +8221,6 @@ const LEVEL_ROAD = [
 		"Dynasty Builder"
 	],
 	[
-		100,
-		"look",
-		"playbook"
-	],
-	[
 		105,
 		"color",
 		"sand"
@@ -8282,11 +8269,6 @@ const LEVEL_ROAD = [
 		125,
 		"color",
 		"gold"
-	],
-	[
-		125,
-		"look",
-		"handheld"
 	],
 	[
 		130,
@@ -8439,11 +8421,6 @@ const LEVEL_ROAD = [
 		"crown-ruby"
 	],
 	[
-		200,
-		"look",
-		"arcade"
-	],
-	[
 		205,
 		"title",
 		"Kingmaker"
@@ -8467,11 +8444,6 @@ const LEVEL_ROAD = [
 		225,
 		"title",
 		"Living Legend"
-	],
-	[
-		225,
-		"look",
-		"comicpop"
 	],
 	[
 		230,
@@ -9627,7 +9599,7 @@ const avatarFrameDef = (id) => AVATAR_FRAMES.find((f) => f.id === id) ?? AVATAR_
 const CAREER_KEY = "cv-profile-careers";
 /** The career summary behind XP and the Career achievements (the server builds the same one from synced careers). */
 function careerCacheOf(all) {
-	const metas = all.filter((m) => m.mode !== "sandbox");
+	const metas = all.filter(countsForCareerRewards);
 	const retired = metas.filter((m) => m.retired);
 	const awards = (m, key) => (m.years ?? []).reduce((n, y) => n + (y.awards ?? []).filter((a) => a.key === key).length, 0);
 	const points = (m) => (m.years ?? []).reduce((n, y) => n + (y.stats?.points ?? 0), 0);
@@ -9681,7 +9653,7 @@ const XP = {
 	perfectSeason: 1e3,
 	perfect98: 1500
 };
-function xpParts(read = localRead) {
+function xpParts(read = localRead, boosted = read === localRead ? rewardBonusXp() : 0) {
 	const gm = legacyTotals(readLegacy(read));
 	const hunt = loadRecords(read);
 	const daily = Object.keys(hunt.daily ?? {}).length;
@@ -9752,6 +9724,12 @@ function xpParts(read = localRead) {
 			xp: bonus.xp,
 			detail: `Double XP on ${bonus.runs} run${bonus.runs === 1 ? "" : "s"}`
 		},
+		...boosted > 0 ? [{
+			id: "developerBoost",
+			label: "XP boosts",
+			xp: boosted,
+			detail: "Bonus XP earned during developer boosts"
+		}] : [],
 		{
 			id: "quests",
 			label: "Tutorial quests",
@@ -10910,6 +10888,7 @@ function earnedModeAchievements(read = localRead, extra = {}) {
 //#endregion
 //#region src/cloud/ranked.ts
 const seasonOf = (isoDay) => isoDay.slice(0, 7);
+const rankedHuntPoints = (won, stop) => won ? 120 : Math.min(108, Math.max(0, stop) * 12);
 const dailyLegendPoints = (won, stop) => won ? 40 : Math.min(27, Math.max(0, stop) * 3);
 const weeklyRebuildPoints = (stars, title) => Math.min(100, Math.max(0, stars) * 25 + (title ? 25 : 0));
 const weeklyCareerPoints = (legacy) => Math.min(100, Math.max(0, Math.round(legacy / 2)));
@@ -11238,7 +11217,12 @@ function mergeHunt(a, b) {
 			tries: max(r.tries, o.tries)
 		};
 	}
+	const ranked = {
+		...a.ranked ?? {},
+		...b.ranked ?? {}
+	};
 	return {
+		...Object.keys(ranked).length ? { ranked } : {},
 		runs: max(a.runs, b.runs),
 		wins: max(a.wins, b.wins),
 		bestStop: max(a.bestStop, b.bestStop),
@@ -11779,7 +11763,7 @@ function sanitizeBlob(raw) {
 		careers: b.careers.filter((c) => c && typeof c === "object").slice(0, 500)
 	};
 }
-function derive(blob, now = /* @__PURE__ */ new Date()) {
+function derive(blob, now = /* @__PURE__ */ new Date(), boostedXp = 0) {
 	const read = objectRead(blob.storage);
 	const today = now.toISOString().slice(0, 10), thisWeek = weekKey(now);
 	const players = [];
@@ -11788,8 +11772,8 @@ function derive(blob, now = /* @__PURE__ */ new Date()) {
 	for (const m of blob.careers) {
 		const r = m.retired, name = cleanName(m.playerId);
 		if (m.status !== "retired" || !r || !name || !int(Math.round(r.legacy), 0, 400) || !Array.isArray(m.years) || !int(m.years.length, 1, 25)) continue;
-		if (m.mode === "sandbox") continue;
-		if (m.difficulty === "rookie" || m.mode === "yourplayer") {
+		if (!countsForCareerRewards(m)) continue;
+		if (careerRankReason(m)) {
 			counted.push(m);
 			continue;
 		}
@@ -11824,7 +11808,7 @@ function derive(blob, now = /* @__PURE__ */ new Date()) {
 	}
 	const careerCache = {
 		...careerCacheOf(counted),
-		careers: blob.careers.filter((c) => c && c.mode !== "sandbox").length,
+		careers: blob.careers.filter((c) => c && countsForCareerRewards(c)).length,
 		retired: players.length,
 		legacy: legacySum,
 		hallOfFame: hof
@@ -11883,6 +11867,16 @@ function derive(blob, now = /* @__PURE__ */ new Date()) {
 				won
 			}),
 			detail: won ? `Beat the boss · ${w.wins}-${w.losses} in games` : `Reached series ${w.stop + 1} · ${w.wins}-${w.losses}`
+		});
+	}
+	for (const [week, result] of Object.entries(hunt.ranked ?? {})) {
+		if (!/^\d{4}-W\d{2}$/.test(week) || week < FIRST_WEEK || week > thisWeek || !result || !int(result.stop, 0, 9) || !int(result.wins, 0, 10) || !int(result.losses, 0, 12)) continue;
+		const won = result.won === true;
+		if (won ? result.wins !== 10 || result.stop !== 9 : result.wins !== result.stop || result.losses < 1) continue;
+		ranked.push({
+			event: `rh:${week}`,
+			season: seasonOf(mondayOf(week)),
+			points: rankedHuntPoints(won, result.stop)
 		});
 	}
 	const p82 = loadPerfectRecords(read);
@@ -11992,7 +11986,7 @@ function derive(blob, now = /* @__PURE__ */ new Date()) {
 			});
 		}
 	} catch {}
-	const parts = xpParts(readWithCareers), xp = totalXp(parts);
+	const parts = xpParts(readWithCareers, boostedXp), xp = totalXp(parts);
 	const legacy = readLegacy(read), gm = legacyTotals(legacy);
 	const bySeason = {};
 	for (const e of ranked) bySeason[e.season] = (bySeason[e.season] ?? 0) + e.points;
@@ -12305,7 +12299,7 @@ async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch)
 		};
 		const size = JSON.stringify(blob).length;
 		if (size > 6e6) return tooLarge(size);
-		const d = derive(blob, now);
+		const base = derive(blob, now);
 		const own = (rows) => rows.map((r) => ({
 			...r,
 			user_id: id
@@ -12317,6 +12311,16 @@ async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch)
 			updated_at: now.toISOString()
 		}], "user_id", f);
 		const current = (await rest(env, "GET", `profiles?id=eq.${id}&select=stats,role`, void 0, void 0, f).catch(() => rest(env, "GET", `profiles?id=eq.${id}&select=stats`, void 0, void 0, f)))?.[0];
+		const previousParts = current?.stats?.xpParts;
+		const previousBonus = Math.max(0, Number(previousParts?.developerBoost) || 0);
+		const previousBase = previousParts && Object.values(previousParts).every(Number.isSafeInteger) ? Object.entries(previousParts).reduce((sum, [key, value]) => sum + (key === "developerBoost" ? 0 : value), 0) : null;
+		const bonusResult = await rest(env, "POST", "rpc/cv_sync_reward_xp", {
+			player_id: id,
+			base_xp: base.profile.xp,
+			previous_base: previousBase
+		}, void 0, f).catch(() => null);
+		const bonus = typeof bonusResult === "number" && Number.isSafeInteger(bonusResult) ? bonusResult : previousBonus;
+		const d = bonus > 0 ? derive(blob, now, bonus) : base;
 		const owner = current?.role === "owner";
 		const previous = Array.isArray(current?.stats?.honors) ? current.stats.honors.filter((h) => typeof h === "string") : [];
 		let honors = previous;
@@ -12328,6 +12332,7 @@ async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch)
 		const avatar = publicAvatar(blob, d.profile.level, honors, owner);
 		if (avatar) await rest(env, "PATCH", `profiles?id=eq.${id}`, { avatar }, "return=minimal", f).catch(() => null);
 		const stamp = now.toISOString();
+		const rankedHunt = d.ranked.filter((row) => row.event.startsWith("rh:"));
 		const weeklyRow = (w) => ({
 			...w,
 			updated_at: stamp
@@ -12352,7 +12357,8 @@ async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch)
 				...c,
 				updated_at: stamp
 			}))), "code,user_id", f)],
-			["ranked_events", upsert(env, "ranked_events", own(d.ranked), "user_id,event", f)]
+			["ranked_events", upsert(env, "ranked_events", own(d.ranked.filter((row) => !row.event.startsWith("rh:"))), "user_id,event", f)],
+			...rankedHunt.length ? [["ranked_hunt", rest(env, "POST", "ranked_events?on_conflict=user_id,event", own(rankedHunt), "resolution=ignore-duplicates,return=minimal", f)]] : []
 		];
 		const settled = await Promise.allSettled(writes.map(([, w]) => w));
 		const skipped = writes.map(([name], i) => settled[i].status === "rejected" ? name : null).filter((n) => !!n);
@@ -12362,6 +12368,7 @@ async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch)
 			vault: blob.storage["cv-relics"],
 			level: d.profile.level,
 			xp: d.profile.xp,
+			rewardXp: bonus,
 			honors,
 			avatar,
 			owner,

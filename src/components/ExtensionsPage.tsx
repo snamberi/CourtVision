@@ -1,3 +1,4 @@
+import { CapPlanner } from './CapPlanner';
 import { useState } from 'react';
 import { plural } from '../lib/humanize';
 import type { League } from '../simulation/league';
@@ -60,6 +61,18 @@ export function ExtensionsPage({ league, extras, controlledTeamId, onChange, onS
     </tbody></table></div>
 
     {player && talks && <section className="negotiation-panel">
+      <h3>Extension impact</h3>
+      <p>Currently #{[...team.seasons].sort((a, b) => calculateOverall(b) - calculateOverall(a)).findIndex(p => p.playerId === player.playerId) + 1} on the team by overall. The extension begins after the current contract.</p>
+      <p>{(() => {
+        const startsIn = extras.contracts[player.playerId]?.yearsRemaining ?? 0;
+        const retained = team.seasons.filter(p => p.playerId !== player.playerId && (
+          (extras.contracts[p.playerId]?.yearsRemaining ?? 0) + (extras.contracts[p.playerId]?.extension?.years ?? 0) > startsIn
+        ));
+        const ahead = retained.filter(p => calculateOverall(p) > calculateOverall(player)).length;
+        return `If this extension starts in ${startsIn} year${startsIn === 1 ? '' : 's'}, the projected roster keeps ${retained.length} other contracted players and places ${player.playerId} #${ahead + 1} by current overall.`;
+      })()}</p>
+      <CapPlanner cap={extras.capSettings} contracts={Object.values(extras.contracts).filter(deal => deal.teamId === team.teamId)}
+        proposed={Object.values(extras.contracts).filter(deal => deal.teamId === team.teamId).map(deal => deal.playerId === player.playerId ? { ...deal, extension: { annualSalary: salary, years, agreedSeason: league.season ?? '' } } : deal)} />
       {(() => { const agent = AGENTS.find(a => a.id === talks.agentId)!; return <p className="hint-text"><b>{agent.name}</b>, {agent.agency} · {agent.style}: {STYLE_BLURB[agent.style]}</p>; })()}
       <ol className="negotiation-log">{talks.log.map((l, i) => <li key={i} className={`from-${l.from}`}>{l.text}</li>)}</ol>
       {talks.status === 'open' ? <div className="negotiation-offer">

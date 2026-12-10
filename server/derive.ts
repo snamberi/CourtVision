@@ -15,7 +15,7 @@ import { weekKey } from '../src/retention/week';
 import { decodeLeagueCode } from '../src/retention/leagueCode';
 import { codeScore } from '../src/retention/codeResults';
 import { SYNC_KEYS, type ProgressBlob, type CodeResult } from '../src/cloud/merge';
-import { seasonOf, dailyLegendPoints, weeklyRebuildPoints, weeklyCareerPoints, dailyGoalPoints, tierFor } from '../src/cloud/ranked';
+import { seasonOf, dailyLegendPoints, weeklyRebuildPoints, weeklyCareerPoints, dailyGoalPoints, rankedHuntPoints, tierFor } from '../src/cloud/ranked';
 import type { CareerMeta } from '../src/career/career';
 import { careerResume } from '../src/career/career';
 import { careerRankReason, countsForCareerRewards } from '../src/career/modes';
@@ -133,6 +133,13 @@ export function derive(blob: ProgressBlob, now = new Date(), boostedXp = 0): Der
     if (!/^\d{4}-W\d{2}$/.test(week) || week < FIRST_WEEK || week > thisWeek || !w || !int(w.stop, 0, 10) || !int(w.wins, 0, 70) || !int(w.losses, 0, 70)) continue;
     const won = !!w.won && w.wins >= 40;
     weekly.push({ board: 'hunt', week, score: huntScore({ ...w, won }), detail: won ? `Beat the boss · ${w.wins}-${w.losses} in games` : `Reached series ${w.stop + 1} · ${w.wins}-${w.losses}` });
+  }
+  for (const [week, result] of Object.entries(hunt.ranked ?? {})) {
+    if (!/^\d{4}-W\d{2}$/.test(week) || week < FIRST_WEEK || week > thisWeek || !result
+      || !int(result.stop, 0, 9) || !int(result.wins, 0, 10) || !int(result.losses, 0, 12)) continue;
+    const won = result.won === true;
+    if (won ? result.wins !== 10 || result.stop !== 9 : result.wins !== result.stop || result.losses < 1) continue;
+    ranked.push({ event: `rh:${week}`, season: seasonOf(mondayOf(week)), points: rankedHuntPoints(won, result.stop) });
   }
   // The Daily 82-0: your best day of each week.
   const p82 = loadPerfectRecords(read);

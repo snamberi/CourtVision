@@ -85,6 +85,10 @@ export function ScoutingBoard({ league, extras, controlledTeamId, myTurn, onDraf
         {team && <span>Workouts <b>{workouts.length}/{slots}</b></span>}
       </div>
     </header>
+    <details className="franchise-disclosure"><summary>Scouting coverage</summary>
+      <p>{board.length} prospects on the board · {workouts.length} private workouts</p>
+      <ul>{[...new Set(board.map(row => row.report.confidence))].map(confidence => <li key={confidence}>{confidence} · {board.filter(row => row.report.confidence === confidence).length} prospects</li>)}</ul>
+    </details>
     <p className="hint-text">Potential shows as your scouts' range. A bigger scouting budget narrows it and adds workout slots; a workout nearly removes the guesswork and reveals character. Other front offices draft from their own reads.</p>
     <div className="stats-view-toggle" role="tablist" aria-label="Scouting views">
       {(['board', ...(team ? ['scouts' as View] : []), 'college', 'mock', 'rumors', 'combine', ...(team ? ['drills' as View] : []), 'workouts'] as View[]).map(v => <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'active' : ''} onClick={() => setView(v)}>{v === 'board' ? 'Big Board' : v === 'scouts' ? 'Scouts' : v === 'college' ? 'College Stats' : v === 'mock' ? 'Mock Draft' : v === 'rumors' ? 'Rumour Mill' : v === 'combine' ? 'Draft Combine' : v === 'drills' ? `Combine Drills (${Object.keys(drillsFor(extras, team)).length}/${COMBINE_TESTS})` : `Workouts (${workouts.length})`}</button>)}

@@ -136,7 +136,7 @@ function Boards({ onUser }: { onUser: (u: string) => void }) {
 
 // ---------------------------------------------------------------- ranked
 
-function Ranked({ onUser }: { onUser: (u: string) => void }) {
+export function Ranked({ onUser }: { onUser: (u: string) => void }) {
   const acct = useAccount();
   const [season] = useState(() => currentSeason());
   const [prev] = useState(() => currentSeason(new Date(Date.parse(`${currentSeason()}-01T00:00:00Z`) - 86_400_000)));
@@ -156,7 +156,7 @@ function Ranked({ onUser }: { onUser: (u: string) => void }) {
         <small>{t.next ? `${(t.next.min - mine).toLocaleString()} to ${t.next.name}` : 'Top tier'} · season ends in {days} day{days === 1 ? '' : 's'}</small></div>
     </div>}
     <ol className="tier-ladder">{TIERS.map(x => <li key={x.id} style={{ borderColor: x.color }} className={acct.status === 'signedIn' && x.id === t.tier.id ? 'current' : ''}><b style={{ color: x.color }}>{x.name}</b><small>{x.min.toLocaleString()}+</small></li>)}</ol>
-    <p className="hint-text">Earn rank points all month: Daily Legend (a win is 40), Rebuild of the Week (25 per star, 25 more for a title), Career of the Week (half the Legacy Score), and daily goals (5 each). Your best result per event counts. Reach Gold, Platinum, Diamond or Legend to unlock that GM title for good. A new season starts on the 1st.</p>
+    <p className="hint-text">Earn rank points all month in Ranked Hunt (up to 120 per week), Daily Legend (a win is 40), Rebuild of the Week (25 per star, 25 more for a title), Career of the Week (half the Legacy Score), and daily goals (5 each). Your best result per event counts. Reach Gold, Platinum, Diamond or Legend to unlock that GM title for good. A new season starts on the 1st.</p>
     <div className="board-options"><button aria-pressed={showPrev} onClick={() => setShowPrev(v => !v)}>{showPrev ? `Last season (${seasonLabel(prev)})` : `This season (${seasonLabel(season)})`}</button></div>
     <BoardTable spec={{ kind: 'ranked', season: showPrev ? prev : season }} scoreLabel="Points" onUser={onUser} empty="No ranked results yet this season." />
     {Object.keys(bySeason).length > 0 && <><h3 className="hunt-subhead">Your seasons</h3>

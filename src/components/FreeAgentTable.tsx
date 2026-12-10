@@ -29,6 +29,7 @@ interface Props {
   disabledReason?: string;
   onSign: (playerId: string, contract: Omit<Contract, 'playerId' | 'teamId'>) => void;
   onSelectPlayer: (playerId: string) => void;
+  onStage?: Props['onSign'];
   /** Team-specific terms: what each player needs from the signing team, or that he refuses it. */
   quote?: (season: PlayerSeason) => FreeAgentVerdict | null;
   /** Contract talks through the player's agent (see agents.ts); without it, Negotiate is a plain offer form. */
@@ -46,7 +47,7 @@ function moodFor(playerId: string): string {
 const fmtMoney = shortMoney;
 const agentViews = new Map<string, { query: string; affordableOnly: boolean; perPage: number; scroll: number }>();
 
-export function FreeAgentTable({ title, viewKey, players, team, contracts, capSettings, canSign, disabledReason, onSign, onSelectPlayer, quote, talks }: Props) {
+export function FreeAgentTable({ title, viewKey, players, team, contracts, capSettings, canSign, disabledReason, onSign, onStage, onSelectPlayer, quote, talks }: Props) {
   const previous = viewKey ? agentViews.get(viewKey) : undefined;
   const [query, setQuery] = useState(previous?.query ?? '');
   const [affordableOnly, setAffordableOnly] = useState(previous?.affordableOnly ?? false);
@@ -185,6 +186,7 @@ export function FreeAgentTable({ title, viewKey, players, team, contracts, capSe
                     >
                       Sign
                     </button>
+                    {onStage && <button type="button" disabled={!canSign || !!r.verdict?.refuses} onClick={() => onStage(r.season.playerId, { annualSalary: r.asking, yearsRemaining: r.ask?.years ?? 2, playerOption: r.ask?.playerOption ?? false, teamOption: false })}>Stage offer</button>}
                   </td>
                 </tr>
                 {negotiatingId === r.season.playerId && talks && (

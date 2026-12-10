@@ -101,6 +101,11 @@ export function tradeAssetValue(p: PlayerSeason, league: League, extras: GMLeagu
   let value = assetCurve(base + Math.max(-12, adj));
   // True stars are rare: every point past 84 adds 3%, so a 91 is worth well over two good starters.
   if (base > 84) value *= 1 + (base - 84) * 0.03;
+  if (league.deadlineDay?.status === 'open' && !league.settings.sandboxMode) {
+    const fromElsewhere = p.teamId !== perspectiveTeamId;
+    if (fromElsewhere && dir === 'contender' && base >= 72) value *= 1.12;
+    if (!fromElsewhere && dir === 'rebuilding' && p.age >= 29) value *= 0.9;
+  }
   // A player who asked out is worth less to the team stuck with him: everyone knows they have to move him.
   if (p.morale?.tradeRequest && p.morale.teamId === perspectiveTeamId) return value * 0.85;
   // A team's leader is worth more to it than to anyone else (and so is the star who would take his place).
@@ -116,7 +121,8 @@ export function tradeAssetValue(p: PlayerSeason, league: League, extras: GMLeagu
 export const pickScoreToOverall = (pickScore: number) => 45 + Math.max(0, Math.min(125, pickScore)) * 0.26;
 export function pickAssetValue(pickScore: number, league: League, perspectiveTeamId: string): number {
   const dir = teamDirection(league, perspectiveTeamId);
-  return assetCurve(pickScoreToOverall(pickScore)) * (dir === 'rebuilding' ? 1.3 : dir === 'contender' ? 0.75 : 1);
+  const deadline = league.deadlineDay?.status === 'open' && !league.settings.sandboxMode;
+  return assetCurve(pickScoreToOverall(pickScore)) * (dir === 'rebuilding' ? (deadline ? 1.45 : 1.3) : dir === 'contender' ? (deadline ? 0.68 : 0.75) : 1);
 }
 
 /**

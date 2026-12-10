@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import type { SaveSummary } from '../storage/saves';
+import type { ReactNode } from 'react';
+import { organizeSave, type SaveSummary } from '../storage/saves';
 import { formatSeasonYear } from '../simulation/calendar';
 import { ScenarioCodeImport } from './ScenarioChallenge';
 import { PixelIcon } from './PixelIcon';
@@ -9,16 +10,22 @@ import './franchiseDesk.css';
 
 interface Props {
   saves: SaveSummary[];
-  onContinue: (id: string) => void | Promise<void>;
+  onContinue: (id: string, decision?: boolean) => void | Promise<void>;
   onDeleteSave: (id: string) => void | Promise<void>;
   onRenameSave: (id: string, name: string) => void | Promise<void>;
   onBack: () => void;
   onCreate: () => void;
+  onOrganize?: () => void;
+  recovery?: ReactNode;
   onOpenScenario?: (code: string) => void | Promise<void>;
 }
 
-export function ContinueFranchise({ saves, onContinue, onDeleteSave, onRenameSave, onBack, onCreate, onOpenScenario }: Props) {
+export function ContinueFranchise({ saves, onContinue, onDeleteSave, onRenameSave, onBack, onCreate, onOrganize, recovery, onOpenScenario }: Props) {
   const [search, setSearch] = useState('');
+  const [shelf, setShelf] = useState<'active' | 'archive'>('active');
+  const [folder, setFolder] = useState('');
+  const [organizing, setOrganizing] = useState('');
+  const [draft, setDraft] = useState({ folder: '', notes: '' });
   const [sort, setSort] = useState('last');
   const [renaming, setRenaming] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -28,13 +35,15 @@ export function ContinueFranchise({ saves, onContinue, onDeleteSave, onRenameSav
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [bulk, setBulk] = useState<'selected' | 'all' | null>(null);
-  const lastPlayed = saves.reduce<SaveSummary | undefined>((last, save) => !last || save.updatedAt > last.updatedAt ? save : last, undefined)?.id;
+  const lastPlayed = saves.filter(save => !!save.archived === (shelf === 'archive')).reduce<SaveSummary | undefined>((last, save) => !last || save.updatedAt > last.updatedAt ? save : last, undefined)?.id;
   const sorted = [...saves].sort((a, b) => {
     if (sort === 'name') return a.name.localeCompare(b.name) || b.updatedAt - a.updatedAt;
     if (sort === 'season') return (b.season ?? '').localeCompare(a.season ?? '', undefined, { numeric: true }) || b.updatedAt - a.updatedAt;
     return b.updatedAt - a.updatedAt;
   });
-  const visible = sorted.filter(s => `${s.name} ${s.controlledTeamName ?? ''}`.toLowerCase().includes(search.trim().toLowerCase()));
+  const folders = [...new Set(saves.map(save => save.folder).filter((name): name is string => !!name))].sort();
+  const visible = sorted.filter(save => !!save.archived === (shelf === 'archive') && (!folder || folder === save.folder)
+    && `${save.name} ${save.controlledTeamName ?? ''} ${save.notes ?? ''}`.toLowerCase().includes(search.trim().toLowerCase()));
   const act = async (id: string, action: () => void | Promise<void>) => {
     if (pending) return;
     setPending(id); setError('');
@@ -48,6 +57,12 @@ export function ContinueFranchise({ saves, onContinue, onDeleteSave, onRenameSav
   const bulkIds = bulk === 'all' ? saves.map(s => s.id) : [...picked];
   return <main className="continue-franchise create-page franchise-desk" data-environment="franchise">
     <header className="create-top"><button className="hunt-exit" onClick={onBack}><PixelIcon name="exit" size={16} /> Main Menu</button><h1>Saved leagues</h1>{saves.length > 0 && <button onClick={onCreate}>New franchise</button>}</header>
+    {recovery && <details className="franchise-disclosure"><summary>Backups &amp; recovery</summary>{recovery}</details>}
+    {saves.length > 0 && <div className="continue-heading">
+      <div role="group" aria-label="Save library"><button aria-pressed={shelf === 'active'} onClick={() => { setShelf('active'); stopSelecting(); }}>Active</button>
+      <button aria-pressed={shelf === 'archive'} onClick={() => { setShelf('archive'); stopSelecting(); }}>Archived</button></div>
+      <label>Folder <select value={folders.includes(folder) ? folder : ''} onChange={event => { setFolder(event.target.value); stopSelecting(); }}><option value="">All folders</option>{folders.map(name => <option key={name}>{name}</option>)}</select></label>
+    </div>}
     {onOpenScenario && <ScenarioCodeImport onOpen={onOpenScenario} />}
     {saves.length > 0 && <div className="continue-heading"><label className="continue-search">Find a league<input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="League or team name" /></label>
       <label>Sort by <select value={sort} onChange={event => setSort(event.target.value)}><option value="last">Last played</option><option value="name">League name</option><option value="season">Newest season</option></select></label>
@@ -80,11 +95,20 @@ export function ContinueFranchise({ saves, onContinue, onDeleteSave, onRenameSav
             <p>{s.controlledTeamName || 'League commissioner'} · {s.teamCount} teams</p>
             <small>Saved {new Date(s.updatedAt).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</small>
           </div>
-          {!selecting && <div className="continue-save-actions"><button className="primary" disabled={!!pending} onClick={() => void act(s.id, () => onContinue(s.id))}><PixelIcon name="play" size={14} /> {pending === s.id ? 'Please wait…' : 'Continue'}</button>
-            <button disabled={!!pending} onClick={() => { setRenaming(s.id); setName(s.name); setDeleting(null); }}>Rename</button><button disabled={!!pending} onClick={() => { setDeleting(s.id); setRenaming(null); }}>Delete</button></div>}
+          {!selecting && <div className="continue-save-actions">
+            {s.decision && <button disabled={!!pending} onClick={() => void act(s.id, () => onContinue(s.id, true))}>Resume · {s.decision.label}</button>}<button className="primary" disabled={!!pending} onClick={() => void act(s.id, () => onContinue(s.id))}><PixelIcon name="play" size={14} /> {pending === s.id ? 'Please wait…' : 'Continue'}</button>
+            <button disabled={!!pending} onClick={() => { setRenaming(s.id); setName(s.name); setDeleting(null); }}>Rename</button>
+            <button disabled={!!pending} onClick={() => { setOrganizing(s.id); setDraft({ folder: s.folder ?? '', notes: s.notes ?? '' }); }}>Folder &amp; notes</button>
+            <button disabled={!!pending} onClick={() => void act(s.id, async () => { await organizeSave(s.id, { archived: !s.archived }); onOrganize?.(); })}>{s.archived ? 'Move to active' : 'Archive'}</button><button disabled={!!pending} onClick={() => { setDeleting(s.id); setRenaming(null); }}>Delete</button></div>}
+          {s.notes && organizing !== s.id && <p>{s.notes}</p>}
+          {organizing === s.id && <form onSubmit={event => { event.preventDefault(); void act(s.id, async () => { await organizeSave(s.id, draft); setOrganizing(''); onOrganize?.(); }); }}>
+            <label>Folder <input value={draft.folder} maxLength={48} onChange={e => setDraft({ ...draft, folder: e.target.value })} /></label>
+            <label>Save notes <textarea value={draft.notes} maxLength={2000} onChange={e => setDraft({ ...draft, notes: e.target.value })} /></label>
+            <button disabled={!!pending}>Save details</button><button type="button" onClick={() => setOrganizing('')}>Cancel</button>
+          </form>}
           {deleting === s.id && <div className="continue-delete" role="group" aria-label={`Delete ${s.name}`}><p>Delete “{s.name}”?</p><button className="danger" disabled={!!pending} onClick={() => void act(s.id, () => onDeleteSave(s.id))}>Confirm delete</button><button onClick={() => setDeleting(null)}>Cancel</button></div>}
         </article>)}
-        {visible.length === 0 && <p className="empty-state">No leagues match “{search}”. <button onClick={() => setSearch('')}>Clear search</button></p>}
+        {visible.length === 0 && <p className="empty-state">No leagues match these filters. <button onClick={() => setSearch('')}>Clear search</button></p>}
       </section>}
   </main>;
 }

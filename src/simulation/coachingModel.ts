@@ -65,6 +65,7 @@ export type ProjectKey = keyof typeof PROJECTS;
 export interface PlayerProject {key:ProjectKey; progress:number; started:string; days:number; status:'active'|'stalled'|'partial'|'completed'; obstacle:string}
 export interface DevelopmentEntry { date:string; season:string; kind:'training'|'project'|'badge'|'conversation'|'offseason'|'rotation'; text:string; changes?:Record<string,number> }
 export interface PlayerTraining {
+  manualCareerMentor?: boolean;
   plan:DevelopmentPlan; pattern:'early contributor'|'steady improver'|'late bloomer'|'raw project'|'specialist'|'early physical peak';
   mentorBond?:number; pendingChanges?:Record<string,number>;
   workload:number; practiceDays:number; injuredDays:number; roleFamiliarity:number;

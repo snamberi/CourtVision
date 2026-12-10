@@ -1,3 +1,4 @@
+import { franchiseRoleOf } from './coachOnly';
 import { recordTargets50 } from './replayStories50';
 import { planExplosions, explosionRoster } from './rivalryExplosion';
 import { isHoldingOut } from './holdouts';
@@ -98,6 +99,8 @@ export interface LeagueTeam {
   offseasonStartRosterIds?: string[]; // roster snapshot taken right as the offseason begins (post-retirement, pre-draft/FA), used to measure continuity for chemistry drift
   /** The coach's shot pecking order (1st/2nd/3rd option), set on the Roster page; see scoringOptions.ts. */
   scoringOptions?: import('./scoringOptions').ScoringOptions;
+  lineupPresets?: { name: string; rotation: import('./lineupTest50').Rotation50 }[];
+  rotationUndo?: { at: string; rotation: import('./lineupTest50').Rotation50 };
   rotationOrder?: string[]; // explicit depth-chart order (drag-and-drop reorderable); first 5 are starters. Missing/new players are appended by minutes.target.
   conferenceId?: 'east' | 'west'; // absent on older saves / small sandbox leagues that predate conference support
   divisionId?: string; // e.g. "Atlantic" — always paired with a conferenceId when present
@@ -686,11 +689,25 @@ function gameBlocked(league: League, idx: number): boolean {
 
 /** A team as it would take the floor today: healthy players, its coach, chemistry and rotation. Used for games
  * outside the schedule (Cup knockouts). */
+export function delegatesTeamCoaching(league: League, teamId: string): boolean {
+  return franchiseRoleOf(league) === 'gm' && teamId === (league.frontOffice?.teamId ?? league.coachingUserTeamId);
+}
+
+export function gameRotationInput(league: League, team: LeagueTeam, seasons: PlayerSeason[]) {
+  if (delegatesTeamCoaching(league, team.teamId)) {
+    return {
+      seasons: seasons.map(p => ({ ...p, rotationRole: undefined, minutes: { ...p.minutes, mode: 'AI' as const } })),
+      coach: defaultCoachTendencies(), rotationOrder: undefined, scoringOptions: undefined,
+    };
+  }
+  return { seasons, coach: team.coach, rotationOrder: team.rotationOrder, scoringOptions: team.scoringOptions };
+}
+
 export function teamGameInput(league: League, teamId: string): PreparedGame['input']['home'] {
   const team = league.teams.find((t) => t.teamId === teamId)!;
   const injuries = league.injuries ?? {};
   const available = ensureMinimumAvailable(team.seasons, team.seasons.filter((s) => !((injuries[s.playerId]?.gamesRemaining ?? 0) > 0)), injuries);
-  return { teamId, seasons: available, coach: team.coach, chemistry: team.chemistry, coachIdentity: gameStaffCoach(team), rotationOrder: team.rotationOrder, scoringOptions: team.scoringOptions };
+  return { teamId, ...gameRotationInput(league, team, available), chemistry: team.chemistry, coachIdentity: gameStaffCoach(team) };
 }
 
 /** Tonight's extra edge for a team: a strong duo whose partner dressed, and (at home) the arena's upgrades. */
@@ -723,12 +740,12 @@ function prepareGame(league: League, idx: number, seedBase: number, injuries: Re
   awayAvailable = ensureMinimumAvailable(away.seasons, awayAvailable, injuries);
 
   const explosion = league.scoringShowcases?.games.includes(g.id) ?? false;
-  homeAvailable = explosionRoster(homeAvailable, explosion, home.scoringOptions?.[1]);
-  awayAvailable = explosionRoster(awayAvailable, explosion, away.scoringOptions?.[1]);
+  homeAvailable = explosionRoster(homeAvailable, explosion, delegatesTeamCoaching(league, home.teamId) ? undefined : home.scoringOptions?.[1]);
+  awayAvailable = explosionRoster(awayAvailable, explosion, delegatesTeamCoaching(league, away.teamId) ? undefined : away.scoringOptions?.[1]);
   const input: PreparedGame['input'] = {
     recordTargets50: recordTargets50(league, [home.teamId, away.teamId]),
-    home: { teamId: home.teamId, seasons: homeAvailable, coach: home.coach, chemistry: home.chemistry, coachIdentity: gameStaffCoach(home), rotationOrder: home.rotationOrder, scoringOptions: home.scoringOptions, ...gameBoost(league, home, homeAvailable.map(s => s.playerId), true, g.id) },
-    away: { teamId: away.teamId, seasons: awayAvailable, coach: away.coach, chemistry: away.chemistry, coachIdentity: gameStaffCoach(away), rotationOrder: away.rotationOrder, scoringOptions: away.scoringOptions, ...gameBoost(league, away, awayAvailable.map(s => s.playerId), false, g.id) },
+    home: { teamId: home.teamId, ...gameRotationInput(league, home, homeAvailable), chemistry: home.chemistry, coachIdentity: gameStaffCoach(home), ...gameBoost(league, home, homeAvailable.map(s => s.playerId), true, g.id) },
+    away: { teamId: away.teamId, ...gameRotationInput(league, away, awayAvailable), chemistry: away.chemistry, coachIdentity: gameStaffCoach(away), ...gameBoost(league, away, awayAvailable.map(s => s.playerId), false, g.id) },
     settings: { ...league.settings, seed: seedBase + idx },
     rules: league.rulesSettings, moraleImpact: league.coachingSettings?.moraleImpact,
     liveCoaching,

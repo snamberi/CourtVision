@@ -76,7 +76,8 @@ export function BackupPanel({ compact = false }: { compact?: boolean }) {
         <option value="both">Keep both saves</option><option value="replace">Restore everything and replace matching saves</option>
       </select></label>
       <p className="hint-text">{keepBoth ? 'Imports league and Career saves. Account-wide progress and settings stay as they are.' : 'Downloads a backup of this device before restoring the selected file.'}</p>
-      <ul>{Object.entries(pending.entries).flatMap(([kind, rows]) => rows.map(row => <li key={`${kind}:${row.id}`}>{row.name} · {kind === 'leagues' ? 'League' : 'Career'} · {row.conflict ? keepBoth ? 'Add a copy' : 'Replace' : 'Add'}</li>))}</ul>
+      <ul>{Object.entries(pending.entries).flatMap(([kind, rows]) => rows.map(row => <li key={`${kind}:${row.id}`}>{row.name} · {kind === 'leagues' ? 'League' : 'Career'} · {row.conflict ? keepBoth ? 'Add a copy' : 'Replace' : 'Add'}<br />
+        <small>Backup {new Date(row.incoming).toLocaleString()}{row.local != null ? ` · On this device ${new Date(row.local).toLocaleString()}` : ''}</small></li>))}</ul>
       <div className="contest-actions"><button className="primary" onClick={restore}>Restore</button><button onClick={() => setPending(null)}>Cancel</button></div>
     </div>}
     {msg && <p className={`backup-msg ${msg.tone}`} role="status">{msg.text}</p>}

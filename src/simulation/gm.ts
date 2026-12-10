@@ -129,6 +129,7 @@ export interface GMLeagueExtras {
   lottery?: import('./draftNight').LotteryResult;
   /** The consensus big board at the start of the draft: prospect id -> rank (0 = best). */
   draftBoard?: Record<string, number>;
+  freeAgentOffers?: Record<TeamId, { season: string; offers: { playerId: string; terms: Omit<Contract, 'playerId' | 'teamId'> }[] }>;
   draftQueue?: Record<TeamId, { season: string; ids: PlayerId[]; useOnSim: boolean }>;
   draftMoveBudget?: Record<TeamId, number>;
   draftScoutNeeds?: Record<TeamId, { need: 'rim' | 'shooting' | 'passing' | 'rebounding'; fromPick: number }>;
@@ -213,13 +214,18 @@ export function togglePickOnBlock(extras: GMLeagueExtras, pickId: string): GMLea
  * discounted further out (more uncertainty), with protection reducing the receiving team's expected return.
  */
 export function computeFutureDraftPickValue(pick: FutureDraftPick, league: League, currentYear: number): number {
-  const winPct = computeStandings(league).find((r) => r.teamId === pick.originalTeamId)?.winPct ?? 0.5;
-  const situationalMultiplier = 1.3 - winPct * 0.6; // worst team now -> 1.3x, best team now -> 0.7x
-  const base = pick.round === 1 ? 65 : 22; // treat as a roughly-average slot in its round since the exact position is still unknown
+  const record = computeStandings(league).find(row => row.teamId === pick.originalTeamId);
+  const games = record ? record.wins + record.losses : 0;
   const yearsOut = Math.max(0, pick.year - currentYear);
-  const uncertaintyDiscount = Math.max(0.4, 1 - yearsOut * 0.12); // further out = worth less, floors at 40%
-  const protectionPremium = pick.protection ? Math.max(0.45, 1 - pick.protection.topN * 0.035) : 1;
-  return Math.round(base * situationalMultiplier * uncertaintyDiscount * protectionPremium);
+  // Small samples and distant picks both regress toward an average team.
+  const confidence = Math.min(1, games / 30) / (1 + yearsOut * 0.55);
+  const projectedWinRate = 0.5 + ((record?.winPct ?? 0.5) - 0.5) * confidence;
+  const base = pick.round === 1 ? 65 : 22;
+  const timing = Math.max(0.4, 1 - yearsOut * 0.12);
+  const chanceOfProtection = pick.protection
+    ? Math.min(0.95, pick.protection.topN / Math.max(1, league.teams.length) * (1.5 - projectedWinRate))
+    : 0;
+  return Math.round(base * (1.35 - projectedWinRate * 0.7) * timing * (1 - chanceOfProtection * 0.55));
 }
 
 /**

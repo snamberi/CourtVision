@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { careerRankReason } from '../career/modes';
 import { makeScenarioCode, readScenarioCode, scenarioProgress } from '../retention/scenarioCode';
 import { canWatchFilm, removeFilmMoment, saveFilmMoment } from '../simulation/filmRoom';
+import { changeFranchiseRole, franchiseRoleOf } from '../simulation/coachOnly';
+import { teamGameInput } from '../simulation/league';
 import { generateFullLeague } from '../simulation/leagueGenerator';
 import { discussCareerRole } from '../career/careerOffice';
 import type { CareerMeta } from '../career/career';
@@ -85,6 +87,25 @@ describe('Update 51 sharing and replay', () => {
     expect(plan.coach?.defensiveScheme).toBe('switch');
     expect(plan.doubleTargetId).toBe(away.seasons[0].playerId);
     expect(playoffGamePlan(league, home, away.teamId, home.seasons)).toEqual(original);
+  });
+
+  it('preserves manual coaching for Coach + GM and delegates game inputs for GM-only saves', () => {
+    const { league } = start();
+    const [team, other] = league.teams;
+    const player = team.seasons[0];
+    const rotation = [player.playerId];
+    const placed = { ...league, coachingUserTeamId: team.teamId, teams: [
+      { ...team, rotationOrder: rotation, seasons: [{ ...player, minutes: { mode: 'EXACT' as const, target: 36 } }, ...team.seasons.slice(1)] },
+      ...league.teams.slice(1),
+    ] };
+    const gm = changeFranchiseRole(placed, 'gm');
+    expect(teamGameInput(gm, team.teamId).seasons[0].minutes.mode).toBe('AI');
+    expect(teamGameInput(gm, team.teamId).rotationOrder).toBeUndefined();
+    expect(teamGameInput(gm, other.teamId).rotationOrder).toBe(other.rotationOrder);
+    const combined = changeFranchiseRole(gm, 'combined');
+    expect(teamGameInput(combined, team.teamId).rotationOrder).toEqual(rotation);
+    expect(teamGameInput(combined, team.teamId).seasons[0].minutes).toEqual({ mode: 'EXACT', target: 36 });
+    expect(franchiseRoleOf({ ...league, settings: { ...league.settings, coachOnly: true } })).toBe('coach');
   });
 
   it('keeps eligibility consistent for Rookie, Universe, and Create Anything', () => {

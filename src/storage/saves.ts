@@ -3,6 +3,8 @@ import type { UniverseSnapshot } from './universeIO';
 import { buildSnapshot } from './universeIO';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
+import { trackOperation } from '../analytics/track';
+import { nextFranchiseDecision } from '../navigation/franchiseDecision';
 import { packJson, unpackJson } from './packSnapshot';
 
 export interface SaveRow {
@@ -10,6 +12,9 @@ export interface SaveRow {
   name: string;
   createdAt: number;
   updatedAt: number;
+  folder?: string;
+  archived?: boolean;
+  notes?: string;
   snapshot: UniverseSnapshot & { controlledTeamId?: string | null };
 }
 
@@ -57,6 +62,11 @@ export interface SaveSummary {
   season?: string;
   teamCount: number;
   controlledTeamName?: string;
+  folder?: string;
+  archived?: boolean;
+  notes?: string;
+  summaryVersion?: 2;
+  decision?: ReturnType<typeof nextFranchiseDecision>;
 }
 
 class SavesDatabase extends Dexie {
@@ -97,6 +107,8 @@ function summarize(row: SaveRow): SaveSummary {
   return {
     id: row.id, name: row.name, createdAt: row.createdAt, updatedAt: row.updatedAt,
     season: league?.season, teamCount: teams.length, controlledTeamName: controlledTeam?.name,
+    summaryVersion: 2, folder: row.folder, archived: row.archived, notes: row.notes,
+    decision: league?.settings && row.snapshot.extras && Array.isArray(league.schedule) ? nextFranchiseDecision(league, row.snapshot.extras, controlledTeamId) : undefined,
   };
 }
 
@@ -104,7 +116,7 @@ export async function listSaves(): Promise<SaveSummary[]> {
   const [ids, metas] = await Promise.all([savesDb.saves.toCollection().primaryKeys(), savesDb.saveMeta.toArray()]);
   const live = new Set(ids), known = new Map(metas.filter(m => live.has(m.id)).map(m => [m.id, m]));
   // Saves written before summaries existed (or put back from a backup) are read once and summarized.
-  const missing = ids.filter(id => !known.has(id));
+  const missing = ids.filter(id => known.get(id)?.summaryVersion !== 2);
   if (missing.length) {
     const fresh = (await savesDb.saves.bulkGet(missing)).filter((r): r is SaveRow => !!r).map(summarize);
     for (const m of fresh) known.set(m.id, m);
@@ -191,6 +203,18 @@ export async function renameSave(id: string, name: string): Promise<void> {
   });
 }
 
+export async function organizeSave(id: string, patch: Partial<Pick<SaveRow, 'folder' | 'archived' | 'notes'>>): Promise<void> {
+  await savesDb.transaction('rw', savesDb.saves, savesDb.saveMeta, async () => {
+    const row = await savesDb.saves.get(id);
+    if (!row) throw new Error('That save no longer exists.');
+    const next = { ...patch };
+    if (next.folder != null) next.folder = next.folder.trim().slice(0, 48);
+    if (next.notes != null) next.notes = next.notes.trim().slice(0, 2000);
+    await savesDb.saves.update(id, next);
+    await savesDb.saveMeta.put(summarize({ ...row, ...next }));
+  });
+}
+
 export async function deleteSave(id: string): Promise<void> {
   await savesDb.transaction('rw', [savesDb.saves, savesDb.restorePoints, savesDb.saveMeta], async () => {
     await savesDb.saves.delete(id);
@@ -243,18 +267,24 @@ export function createDebouncedSave(delayMs = 1500) {
   let revision = 0;
   let savedRevision = 0;
   let inFlight: Promise<void> = Promise.resolve();
+  const failed = new WeakSet<() => Promise<void>>();
   const jobInfo = new WeakMap<() => Promise<void>, { saveId: string }>();
   const run = () => {
     timer = null;
     const job = pending;
     pending = null;
     const writingRevision = revision;
+    const retry = job !== null && failed.has(job);
+    if (retry) trackOperation('save', 'retry');
     if (job) inFlight = inFlight.then(job).then(() => {
+      if (retry) { failed.delete(job); trackOperation('save', 'recovered'); }
       savedRevision = writingRevision;
       if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('courtvision:save-status', { detail: { ...jobInfo.get(job), state: revision === writingRevision ? 'saved' : 'pending', at: Date.now() } }));
     }).catch((err) => {
       // Keep the failed snapshot available for a retry unless a newer one is queued.
       if (!pending && revision === writingRevision) pending = job;
+      failed.add(job);
+      trackOperation('save', 'failed');
       console.warn('Save failed:', err);
       if (typeof window !== 'undefined') {
         if (revision === writingRevision) window.dispatchEvent(new CustomEvent('courtvision:save-status', { detail: { ...jobInfo.get(job), state: 'failed' } }));

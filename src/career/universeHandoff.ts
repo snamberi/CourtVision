@@ -1,3 +1,4 @@
+import { changeFranchiseRole, type FranchiseRole } from '../simulation/coachOnly';
 import { calculateOverall } from '../simulation/engine/overall';
 import { acceptJobOffer, becomeSpectator, ensureFrontOffice } from '../simulation/frontOffice';
 import type { GMLeagueExtras } from '../simulation/gm';
@@ -63,7 +64,7 @@ export const universeFranchiseId = (careerId: string) => `save_gm_${careerId}`;
 
 export const hasUniverseFranchise = (careerId: string) => hasSave(universeFranchiseId(careerId));
 
-export type UniverseJob = { teamId: string; role: 'gm' | 'coach' };
+export type UniverseJob = { teamId: string; role: FranchiseRole };
 
 export async function continueUniverseAfterRetirement(careerId: string, job?: UniverseJob): Promise<string> {
   const id = universeFranchiseId(careerId);
@@ -75,14 +76,13 @@ export async function continueUniverseAfterRetirement(careerId: string, job?: Un
   const { meta, world } = snapshot;
   const offer = universeGmOffers(meta, world.league).find(candidate => candidate.team.teamId === job?.teamId);
   if (!offer || !job) throw new Error('Choose one of the available front-office jobs.');
-  const coachOnly = job.role === 'coach';
+  const coaches = job.role === 'coach' || job.role === 'combined';
   const office = ensureFrontOffice(world.league, null);
   const hired = acceptJobOffer({
-    ...office,
-    settings: { ...office.settings, coachOnly },
+    ...changeFranchiseRole(office, job.role),
     frontOffice: { ...office.frontOffice!, sandboxUsed: true },
   }, offer.team.teamId);
-  const record = coachOnly ? hired.retiredPlayers?.find(player => player.playerId === meta.playerId) : undefined;
+  const record = coaches ? hired.retiredPlayers?.find(player => player.playerId === meta.playerId) : undefined;
   const coach = record && retiredCoach50(record, hired.season ?? '');
   const league = {
     ...hired,

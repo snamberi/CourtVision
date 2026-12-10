@@ -3,6 +3,7 @@ import { findPlayer } from './career';
 import type { CareerWorld } from './storage';
 import { calculateOverall } from '../simulation/engine/overall';
 import { defaultCoachTendencies } from '../simulation/league';
+import { primaryPosition } from '../simulation/teamStatus';
 import { setScoringOption } from '../simulation/scoringOptions';
 
 export type CareerRoleGoal = 'minutes' | 'starter' | 'closing' | 'shots';
@@ -30,9 +31,17 @@ export function discussCareerRole(world: CareerWorld, meta: CareerMeta, goal: Ca
   const current = careerRole(world, meta);
   if (!current) return null;
   const ask = GOALS[goal];
-  const accepted = current.overall >= ask.overall && current.trust >= ask.trust;
-  const text = accepted ? `Coach agreed to ${ask.label.toLowerCase()}.`
-    : `Coach wants at least ${ask.overall} overall and ${ask.trust} trust for ${ask.label.toLowerCase()}. You have ${current.overall} overall and ${current.trust} trust.`;
+  const player = current.player;
+  const competition = current.team.seasons.filter(p => p.playerId !== player.playerId
+    && primaryPosition(p) === primaryPosition(player) && calculateOverall(p) > current.overall + 2).length;
+  const stats = player.seasonStats;
+  const production = stats && stats.gamesPlayed >= 5 ? (stats.points + stats.ast * 1.5 + (stats.oreb + stats.dreb) * 0.6) / stats.gamesPlayed : 0;
+  const trustNeeded = Math.max(30, ask.trust + (goal === 'starter' || goal === 'shots' ? Math.min(12, competition * 4) : 0) - Math.min(8, Math.floor(production / 4)));
+  const ready = current.workload < (goal === 'closing' ? 75 : 90) && !(world.league.injuries?.[player.playerId]?.gamesRemaining);
+  const accepted = current.overall >= ask.overall && current.trust >= trustNeeded && ready;
+  const text = accepted ? `Coach agreed to ${ask.label.toLowerCase()} after reviewing your performance and the rotation.`
+    : !ready ? 'Coach wants you healthy and rested before adding responsibility.'
+    : `Coach wants at least ${ask.overall} overall and ${trustNeeded} trust. You have ${current.overall} overall and ${current.trust} trust.${competition ? ` ${competition} higher-rated player(s) compete at your position.` : ''}`;
   if (!accepted) return { world, text };
   const id = meta.playerId;
   const team = current.team;
@@ -46,4 +55,8 @@ export function discussCareerRole(world: CareerWorld, meta: CareerMeta, goal: Ca
     : { ...team, seasons: team.seasons.map(p => p.playerId !== id ? p :
       { ...p, minutes: { ...p.minutes, mode: 'TARGET' as const, target: Math.max(p.minutes.target, 22) } }) };
   return { world: { ...world, league: { ...world.league, teams: world.league.teams.map(t => t === team ? updated : t) } }, text };
+}
+
+export function careerDecisionCheckpoint(world: CareerWorld, meta: CareerMeta): string {
+  return `${world.phase}:${world.league.season}:${world.league.calendarDate}:${meta.years.length}:${world.league.schedule.filter(game => game.played).length}`;
 }

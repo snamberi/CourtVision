@@ -4,7 +4,7 @@ import { prepareCoachingForGame, finishCoachingGame } from './playerDevelopment'
 import { gameStaffCoach } from './staffManagement';
 import { recordCoachResult, driftRelationships } from './coaching';
 import type { League, InjuryRecord } from './league';
-import { computeStandings, computeConferenceStandings, hasConferenceStructure, tickInjuriesForTeam, gameBoost } from './league';
+import { computeStandings, computeConferenceStandings, hasConferenceStructure, tickInjuriesForTeam, gameBoost, delegatesTeamCoaching, gameRotationInput } from './league';
 import { applyGameBonds } from './chemistryWeb';
 import type { GameResult } from './boxscore';
 import { simulateGame } from './engine/game';
@@ -179,7 +179,12 @@ function playPostseasonGame(league: League, teamAId: string, teamBId: string, te
   const availableB = teamB.seasons.filter((s) => !isOut(s.playerId) && !s.twoWay);
   const seasonsA = availableA.length >= 5 ? availableA : teamA.seasons;
   const seasonsB = availableB.length >= 5 ? availableB : teamB.seasons;
-  const side = (t: typeof teamA, seasons: typeof seasonsA, home: boolean) => ({ teamId: t.teamId, seasons, chemistry: t.chemistry, coachIdentity: gameStaffCoach(t), ...playoffGamePlan(league, t, t === teamA ? teamBId : teamAId, seasons), scoringOptions: t.scoringOptions, ...gameBoost(league, t, seasons.map(s => s.playerId), home) });
+  const side = (team: typeof teamA, seasons: typeof seasonsA, home: boolean) => {
+    const rotation = gameRotationInput(league, team, seasons);
+    const delegated = delegatesTeamCoaching(league, team.teamId);
+    const plan = playoffGamePlan(league, team, team === teamA ? teamBId : teamAId, rotation.seasons, delegated);
+    return { teamId: team.teamId, ...rotation, ...plan, chemistry: team.chemistry, coachIdentity: gameStaffCoach(team), ...gameBoost(league, team, seasons.map(s => s.playerId), home) };
+  };
   const result = simulateGame({
     recordTargets50: recordTargets50(league, [teamA.teamId, teamB.teamId], true),
     home: teamAHosts ? side(teamA, seasonsA, true) : side(teamB, seasonsB, true),

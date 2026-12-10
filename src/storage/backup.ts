@@ -1,4 +1,4 @@
-import { savesDb, refreshSaveMeta, type SaveRow } from './saves';
+import { listSaves, savesDb, refreshSaveMeta, type SaveRow } from './saves';
 import { exportUniverse, importUniverse, type UniverseExport } from './db';
 import { dumpCareers, listCareers, restoreCareers } from '../career/storage';
 import type { CareerMeta } from '../career/career';
@@ -71,11 +71,15 @@ export async function readBackup(file: Blob): Promise<Backup> {
 }
 
 export async function previewBackup(b: Backup) {
-  const [saves, careers] = await Promise.all([savesDb.saves.toCollection().primaryKeys(), listCareers()]);
-  const saveIds = new Set(saves), careerIds = new Set(careers.map(career => career.id));
+  const [saves, careers] = await Promise.all([listSaves(), listCareers()]);
+  const localLeagues = new Map(saves.map(save => [save.id, save.updatedAt]));
+  const localCareers = new Map(careers.map(career => [career.id, career.updatedAt]));
+  const describe = (id: string, name: string, incoming: number, local: Map<string, number>) => ({
+    id, name, incoming, local: local.get(id), conflict: local.has(id),
+  });
   return {
-    leagues: b.saves.map(save => ({ id: save.id, name: save.name, conflict: saveIds.has(save.id) })),
-    careers: b.careers.metas.map(career => ({ id: career.id, name: career.identity.name, conflict: careerIds.has(career.id) })),
+    leagues: b.saves.map(save => describe(save.id, save.name, save.updatedAt, localLeagues)),
+    careers: b.careers.metas.map(career => describe(career.id, career.identity.name, career.updatedAt, localCareers)),
   };
 }
 

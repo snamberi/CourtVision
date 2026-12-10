@@ -7,7 +7,7 @@ import { usernameProblem } from '../lib/names';
 import { RELICS } from '../relics/relics';
 import { SHOP_COSMETICS, SECRET_COSMETICS } from '../relics/shopCosmetics';
 import { calculatedBreakdown, type DevMetric } from '../analytics/devDashboardMetrics';
-import { GiveawayDashboard, ModeProgressDashboard, ReleaseWorkspace } from './DevExpansion';
+import { BalancePresets, GiveawayDashboard, ModeProgressDashboard, OperationalDashboard, ReleaseWorkspace } from './DevExpansion';
 import { CommunityDesk } from './devCommunity/CommunityDesk';
 import { DeveloperBoostTools, DeveloperTitleEditor, PendingGiftCleanup } from './DevRewardsTools';
 
@@ -199,7 +199,7 @@ export function DevConsole({children}:{children:(showLivePlayers:()=>void)=>Reac
  {tab==='Simulation'&&<p className="cvd-note">Career averages are unweighted across stored career records; PvP averages use recorded score pairs. These are not league-wide engine benchmarks. Local franchise possession data, shooting percentages and pace are not uploaded.</p>}
  {tab==='In-game records'&&details&&<><section className="cvd-panel"><h2>Career record holders</h2><DataTable headers={['Record','Player','GM','Value']} rows={details.careerRecords.filter(r=>r!==null).map(r=>[r.label,r.name,r.gm,num(r.value)])}/></section><section className="cvd-panel"><h2>Top 100 stored careers by legacy</h2><DataTable headers={['Player','GM','Legacy','Seasons','Titles','MVP','AS','PPG','RPG','APG','Points']} rows={details.careers.map(r=>[r.name,r.gm,num(r.legacy),num(r.seasons),num(r.titles),num(r.mvps),num(r.all_stars),num(r.ppg),num(r.rpg),num(r.apg),num(r.points)])}/></section></>}
  {tab==='Live players'&&<LivePlayers/>}
- {tab==='Game modes'&&<ModeProgressDashboard revision={revision}/>}
+ {tab==='Game modes'&&<><ModeProgressDashboard revision={revision}/><OperationalDashboard revision={revision}/><BalancePresets/></>}
  {tab==='Release workspace'&&<ReleaseWorkspace/>}
  {tab==='Community Desk'&&<CommunityDesk refresh={revision} openTool={selectTab}/>}
  {tab==='Luck override'&&<><DeveloperBoostTools changed={refresh}/><LuckTools/><SpinBonusTools/></>}

@@ -6,26 +6,27 @@ import { DECKS, DIFFICULTIES, draftGrade, migrateDraft, type HuntRun, type DeckI
  * be blocked in a private window; everything then lasts as long as the page is open. */
 
 const RUN_KEY = 'cv-hunt-run';
+const RANKED_RUN_KEY = 'cv-ranked-hunt-run';
 const RECORDS_KEY = 'cv-hunt-records';
 const ALBUM_KEY = 'cv-hunt-album';
 
 export interface DailyResult { won: boolean; stop: number; wins: number; losses: number }
-export interface HuntRecords { runs: number; wins: number; bestStop: number; lastSeed?: number; daily?: Record<string, DailyResult>; /** The Weekly Hunt: your best attempt each week. */ weekly?: Record<string, DailyResult & { tries?: number }>; bestGrade?: DraftGrade }
+export interface HuntRecords { runs: number; wins: number; bestStop: number; lastSeed?: number; daily?: Record<string, DailyResult>; /** The Weekly Hunt: your best attempt each week. */ weekly?: Record<string, DailyResult & { tries?: number }>; ranked?: Record<string, DailyResult>; bestGrade?: DraftGrade }
 const GRADE_ORDER: DraftGrade[] = ['A+', 'A', 'B', 'C', 'D', 'F'];
 const EMPTY: HuntRecords = { runs: 0, wins: 0, bestStop: 0 };
 
-export function loadRun(): HuntRun | null {
+export function loadRun(ranked = false): HuntRun | null {
   try {
     // Hunts from before the series rework (versions 1 and 2) can't continue under the new rules; they are dropped.
-    const r = JSON.parse(localStorage.getItem(RUN_KEY) ?? 'null') as { version?: number } | null;
+    const r = JSON.parse(localStorage.getItem(ranked ? RANKED_RUN_KEY : RUN_KEY) ?? 'null') as { version?: number } | null;
     return r && r.version === 3 ? migrateDraft(r as HuntRun) : null;
   } catch { return null; }
 }
 export function saveRun(run: HuntRun): void {
-  try { localStorage.setItem(RUN_KEY, JSON.stringify(run)); } catch { /* storage blocked */ }
-  addToAlbum(run.squad.filter(Boolean));
+  try { localStorage.setItem(run.ranked ? RANKED_RUN_KEY : RUN_KEY, JSON.stringify(run)); } catch { /* storage blocked */ }
+  if (!run.ranked) addToAlbum(run.squad.filter(Boolean));
 }
-export function clearRun(): void { try { localStorage.removeItem(RUN_KEY); } catch { /* storage blocked */ } }
+export function clearRun(ranked = false): void { try { localStorage.removeItem(ranked ? RANKED_RUN_KEY : RUN_KEY); } catch { /* storage blocked */ } }
 
 export function loadRecords(read: Read = localRead): HuntRecords {
   try { return { ...EMPTY, ...(JSON.parse(read(RECORDS_KEY) ?? '{}') as Partial<HuntRecords>) }; } catch { return { ...EMPTY }; }
@@ -34,6 +35,14 @@ export function loadRecords(read: Read = localRead): HuntRecords {
 /** Counts a finished run once (by its seed); a Daily Legend also records the day's result. */
 export function recordRun(run: HuntRun): HuntRecords {
   const r = loadRecords();
+  if (run.ranked && run.weekly) {
+    if (r.ranked?.[run.weekly]) return r;
+    const result = { won: run.stage === 'won', stop: run.stage === 'won' ? run.series.length - 1 : run.seriesIndex,
+      wins: run.results.filter(x => x.won).length, losses: run.results.filter(x => !x.won).length };
+    const next = { ...r, ranked: { ...r.ranked, [run.weekly]: result } };
+    try { localStorage.setItem(RECORDS_KEY, JSON.stringify(next)); } catch { /* storage blocked */ }
+    return next;
+  }
   if (r.lastSeed === run.seed) return r;
   const wins = run.results.filter(x => x.won).length;
   const g = draftGrade(run)?.grade;

@@ -35,8 +35,8 @@ describe('relic economy', () => {
 
   it('pays 15% fewer coins', () => {
     expect(DAILY_COINS).toBe(21);
-    expect(runCoins(0)).toBe(21);
-    expect(runCoins(2)).toBe(106);
+    expect(runCoins(0)).toBe(14);
+    expect(runCoins(2)).toBe(100);
     expect(RELIC_RARITY.common.coins).toBe(43);
   });
 

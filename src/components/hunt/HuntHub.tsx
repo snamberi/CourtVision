@@ -20,8 +20,8 @@ import { LegendChallenges } from './LegendChallenges';
 type HubTab = 'hunt' | 'weekly' | 'daily' | 'legend' | 'album' | 'dream';
 
 /** The League Hunt home: big tiles for each mode, then the chosen one in a centred panel. */
-export function HuntHub({ h, records, onStart }: { h: NbaHistory; records: HuntRecords; onStart: (seed: number, opts: NewRunOptions) => void }) {
-  const [tab, setTab] = useState<HubTab>('hunt');
+export function HuntHub({ h, records, onStart, initialTab = 'hunt' }: { h: NbaHistory; records: HuntRecords; initialTab?: HubTab; onStart: (seed: number, opts: NewRunOptions) => void }) {
+  const [tab, setTab] = useState<HubTab>(initialTab);
   const today = todayUtc(), week = weekKey();
   const weekBest = records.weekly?.[week], dayDone = records.daily?.[today];
   const tiles: { id: HubTab; icon: string; name: string; sub: string; badge?: string }[] = [

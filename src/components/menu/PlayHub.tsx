@@ -37,7 +37,7 @@ export function PlayHub({ design = 'fieldhouse', onOpen, onContinue, onResume, s
     }, () => {});
     return () => { live = false; };
   }, []);
-  const latest = [...saves].sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  const latest = saves.filter(save => !save.archived).sort((a, b) => b.updatedAt - a.updatedAt)[0];
   const featured = modeOfWeek();
   const modeInfo: Partial<Record<string, string>> = { ...records, ...progress };
   const status = (entry: ModeEntry) => {
@@ -56,6 +56,11 @@ export function PlayHub({ design = 'fieldhouse', onOpen, onContinue, onResume, s
       <span><strong id="resume-label">Resume league</strong><small id="resume-league">{[latest.name, latest.controlledTeamName, latest.season && formatSeasonYear(latest.season)].filter(Boolean).join(' · ')}</small></span>
       <span className="arena-chevron" aria-hidden="true">›</span>
     </button>}
+    <button className="arena-row" type="button" disabled={!!busy} onClick={() => onOpen(modeById('ranked')!)}>
+      <span className="arena-mode-icon"><PixelIcon name="podium" size={20} /></span>
+      <span className="arena-row-copy"><strong>Ranked</strong><small>Enter this week’s Ranked Hunt and climb the season standings.</small></span>
+      <span className="arena-chevron" aria-hidden="true">›</span>
+    </button>
     {playerTools}
     <div className="arena-primary-modes">
       {primaryModes.map(entry => <button key={entry.id} className={`arena-primary-mode arena-primary-${entry.id}`} type="button"

@@ -16,7 +16,7 @@ if (typeof globalThis.localStorage === 'undefined') {
 
 import {
   createDebouncedSave, createSave, updateSave, deleteSave, renameSave, getSave, listSaves,
-  getLastActiveSaveId, savesDb,
+  getLastActiveSaveId, organizeSave, savesDb,
 } from '../storage/saves';
 import { buildDemoTeam } from '../simulation/presets/samplePlayers';
 import { generateRoundRobinSchedule, type League } from '../simulation/league';
@@ -36,6 +36,18 @@ function fixture() {
 describe('multi-slot saves', () => {
   beforeEach(async () => {
     await savesDb.saves.clear();
+  });
+
+  it('keeps folder, archive and notes through autosave while refreshing the exact decision', async () => {
+    const { league, extras } = fixture();
+    const id = await createSave('My Dynasty', league, extras, 'A');
+    await organizeSave(id, { folder: '  Projects  ', archived: true, notes: '  Look up the rookie  ' });
+    await updateSave(id, { ...league, seasonPhase: 'resign_waive' }, extras, 'A');
+    expect((await listSaves()).find(row => row.id === id)).toMatchObject({
+      folder: 'Projects', archived: true, notes: 'Look up the rookie', decision: { tab: 'resignWaive' },
+    });
+    await organizeSave(id, { archived: false });
+    expect((await listSaves()).find(row => row.id === id)).toMatchObject({ archived: false, folder: 'Projects' });
   });
 
   it('creates a save and can list it back with correct summary info', async () => {

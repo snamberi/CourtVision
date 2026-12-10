@@ -279,7 +279,7 @@ export function RelicVault({ onExit, view = 'vault', onSwitch }: { onExit: () =>
         <li><b>Career Mode</b>: retire (+1 for the Hall of Fame).</li>
         <li><b>Franchise</b>: win a title with your team (not in Sandbox).</li>
         <li><b>Achievements</b>: one spin for every mode achievement.</li>
-        <li><b>Coins</b>: every finished run pays {runCoins(0)} coins, plus {runCoins(1) - runCoins(0)} for each spin it earned. {DAILY_COINS} coins a day for visiting. Duplicates pay by rarity.</li>
+        <li><b>Coins</b>: every finished run pays {runCoins(0)} coins at minimum. Runs that earn spins pay more, with an extra bonus from the second spin onward. {DAILY_COINS} coins a day for visiting. Duplicates pay by rarity.</li>
         <li><b>The shop</b>: {spinPrice} coins a spin, {luckyPrice} for a Lucky Spin{off ? ` (your pet takes ${off}% off)` : ''}.</li>
         <li><b>Season Pass</b>: a free Lucky Spin for every tier you reach.</li>
       </ul>

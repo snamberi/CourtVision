@@ -62,6 +62,19 @@ export function FreeAgencyPage({ league, extras, controlledTeamId, onChange, onS
     setAiMessage(`Skipped to the end of free agency - ${totalSignings} AI signings happened around the league.`);
   };
 
+  const offerQueue = signTeam && extras.freeAgentOffers?.[signTeam.teamId]?.season === league.season ? extras.freeAgentOffers?.[signTeam.teamId]?.offers ?? [] : [];
+  const storeQueue = (offers: typeof offerQueue, base = extras) => ({
+    ...base, freeAgentOffers: { ...base.freeAgentOffers, [signTeamId]: { season: league.season ?? '', offers } },
+  });
+  const stageOffer = (playerId: string, terms: Omit<Contract, 'playerId' | 'teamId'>, base = extras) => {
+    if (!signTeam || !extras.freeAgencyOpen) return;
+    const player = base.freeAgents.find(candidate => candidate.playerId === playerId);
+    if (!player) return;
+    const decision = signingDecision(league, base, player, signTeamId, terms, { ranking });
+    if (!decision.accepted) { setAiMessage(decision.reason); return; }
+    onChange(league, storeQueue([...offerQueue.filter(offer => offer.playerId !== playerId), { playerId, terms }], base));
+    setAiMessage(`Staged ${playerId}'s offer. Send it from Offer priority when ready.`);
+  };
   const signPlayer = (playerId: string, contract: Omit<Contract, 'playerId' | 'teamId'>, base: GMLeagueExtras = extras) => {
     if (!signTeam || (!sandboxMode && signTeamId !== controlledTeamId)) return;
     // Players decide for themselves outside sandbox mode (the same rules AI teams, Auto Play and re-signing use).
@@ -72,7 +85,7 @@ export function FreeAgencyPage({ league, extras, controlledTeamId, onChange, onS
       setAiMessage("That signing didn't go through — check that free agency is open, the roster has room, and the player is still a free agent.");
       return;
     }
-    onChange(result.league, result.extras);
+    onChange(result.league, offerQueue.some(offer => offer.playerId === playerId) ? storeQueue(offerQueue.filter(offer => offer.playerId !== playerId), result.extras) : result.extras);
     setAiMessage(`Signed ${playerId} to ${signTeam?.name}.`);
   };
   return (
@@ -113,6 +126,20 @@ export function FreeAgencyPage({ league, extras, controlledTeamId, onChange, onS
           <TeamLink name={signTeam?.name} /> has {signTeam?.seasons.length} players, at or past the usual {extras.capSettings.maxRosterSize}. You can still sign more; games play either way.
         </p>
       )}
+      {signTeam && !sandboxMode && extras.freeAgencyOpen && <details className="franchise-disclosure">
+        <summary>Offer priority ({offerQueue.length})</summary>
+        <p>Stage offers from the free-agent table, then send them in priority order. A player can sign elsewhere before you send the offer.</p>
+        <ol>{offerQueue.map((offer, index) => {
+          const available = extras.freeAgents.some(player => player.playerId === offer.playerId);
+          return <li key={offer.playerId}>{offer.playerId} · {offer.terms.yearsRemaining} years · ${(offer.terms.annualSalary / 1e6).toFixed(2)}M per year{!available && ' · Signed elsewhere'}
+            {index > 0 && <button type="button" onClick={() => {
+              const next = [...offerQueue]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; onChange(league, storeQueue(next));
+            }}>Move up</button>}
+            <button type="button" disabled={!available || index !== 0} onClick={() => signPlayer(offer.playerId, offer.terms)}>Send first offer</button>
+            <button type="button" onClick={() => onChange(league, storeQueue(offerQueue.filter(item => item.playerId !== offer.playerId)))}>Withdraw</button>
+          </li>;
+        })}</ol>
+      </details>}
       {extras.freeAgents.length === 0 ? (
         <p className="empty-state">No free agents currently available.</p>
       ) : (
@@ -129,6 +156,7 @@ export function FreeAgencyPage({ league, extras, controlledTeamId, onChange, onS
               : undefined
           }
           onSign={signPlayer}
+          onStage={sandboxMode ? undefined : stageOffer}
           talks={signTeam && !sandboxMode ? { league, extras, teamId: signTeam.teamId, onUpdate: e => onChange(league, e), onAgree: signPlayer } : undefined}
           onSelectPlayer={onSelectPlayer}
           quote={sandboxMode || !signTeam ? undefined : (p) => signingDecision(league, extras, p, signTeamId, undefined, { ranking })}

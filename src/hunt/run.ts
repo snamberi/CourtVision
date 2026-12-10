@@ -110,6 +110,7 @@ export interface HuntRun {
   daily?: string;
   /** The Weekly Hunt's week ("2026-W40"): the same hunt for everyone that week, best attempt counts. */
   weekly?: string;
+  ranked?: boolean;
   lines?: Record<string, RunLine>;
   /** The best single games of the run (the record book). */
   highs?: GameHighs;
@@ -191,7 +192,7 @@ export const opponentRating = (h: NbaHistory, run: HuntRun, s: HuntSeries) => ro
 
 // ---------------------------------------------------------------- a new run
 
-export interface NewRunOptions { ownerOvr?: number; secrets?: readonly string[]; /** Relic luck (0-0.3), secret relics and your pet (the Cat's extra life, the Goldfish's coins); ignored by the Daily and the Weekly Hunt. */ luck?: number; secondWind?: boolean; goldenTouch?: boolean; pet?: string | null; deck?: DeckId; difficulty?: Difficulty; daily?: string; weekly?: string; /** Your favourite player (Profile); ignored in the Daily Legend. */ fav?: string; /** Ratings / rarity colours on the spins (the Daily and the Weekly Hunt always use the standard view). */ view?: RunView }
+export interface NewRunOptions { ownerOvr?: number; secrets?: readonly string[]; /** Relic luck (0-0.3), secret relics and your pet (the Cat's extra life, the Goldfish's coins); ignored by the Daily and the Weekly Hunt. */ luck?: number; secondWind?: boolean; goldenTouch?: boolean; pet?: string | null; deck?: DeckId; difficulty?: Difficulty; daily?: string; weekly?: string; ranked?: boolean; soloRecovery?: boolean; /** Your favourite player (Profile); ignored in the Daily Legend. */ fav?: string; /** Ratings / rarity colours on the spins (the Daily and the Weekly Hunt always use the standard view). */ view?: RunView }
 
 function pickTeam(h: NbaHistory, teams: HuntTeam[], era: HuntEra, target: number, rng: RNG, used: Set<string>): HuntTeam {
   const free = teams.filter(t => !used.has(t.id));
@@ -232,8 +233,8 @@ export function newRun(h: NbaHistory, seed: number, opts: NewRunOptions = {}): H
   series.push({ teamId: bossTeam.id, eraId: eraOf(bossTeam.end).id, kind: 'boss', buffs: buffPool(3), lift: 0 });
   let run: HuntRun = { version: 3, seed, stage: 'draft', squad: SLOTS.map(() => ''), spin: 0, offer: [], reels: null, guarantees: { star: 0, great: 1 },
     forbiddenPlaybook: !shared && opts.secrets?.includes('forbiddenPlaybook'),
-    lives: diff.lives + (shared ? 0 : (opts.secondWind ? 1 : 0) + (opts.pet === 'cat' ? 1 : 0)), coins: START_COINS + diff.coinShift + deck.coins + (shared ? 0 : (opts.goldenTouch ? 30 : 0) + (opts.secrets?.includes('stockingStuffer') ? 20 : 0) + (opts.secrets?.includes('goldenEgg') ? 15 : 0) + (opts.pet === 'goldfish' ? 25 : 0)), ...(!shared && opts.luck ? { luck: opts.luck } : {}), ...(!shared && opts.ownerOvr ? { ownerOvr: opts.ownerOvr } : {}), items: [...deck.items], boosts: [], growth: { star: 0, sixth: 0, chemistry: 0, coach: 0 }, training: {},
-    series, seriesIndex: 0, attempts: 0, results: [], deck: deck.id, difficulty: diff.id, ...(opts.daily ? { daily: opts.daily } : opts.weekly ? { weekly: opts.weekly } : opts.fav ? { fav: opts.fav } : {}),
+    lives: diff.lives + (shared ? 0 : (opts.secondWind ? 1 : 0) + (opts.pet === 'cat' ? 1 : 0)), coins: START_COINS + diff.coinShift + deck.coins + (!shared && opts.soloRecovery && diff.id !== 'legend' ? 20 : 0) + (shared ? 0 : (opts.goldenTouch ? 30 : 0) + (opts.secrets?.includes('stockingStuffer') ? 20 : 0) + (opts.secrets?.includes('goldenEgg') ? 15 : 0) + (opts.pet === 'goldfish' ? 25 : 0)), ...(!shared && opts.luck ? { luck: opts.luck } : {}), ...(!shared && opts.ownerOvr ? { ownerOvr: opts.ownerOvr } : {}), items: [...deck.items], boosts: [], growth: { star: 0, sixth: 0, chemistry: 0, coach: 0 }, training: {},
+    series, seriesIndex: 0, attempts: 0, results: [], deck: deck.id, difficulty: diff.id, ...(opts.daily ? { daily: opts.daily } : opts.weekly ? { weekly: opts.weekly, ...(opts.ranked ? { ranked: true } : {}) } : opts.fav ? { fav: opts.fav } : {}),
     ...(!opts.daily && !opts.weekly && opts.view && (opts.view.numbers !== STANDARD_VIEW.numbers || opts.view.colors !== STANDARD_VIEW.colors) ? { view: opts.view } : {}) };
   // Lift every team that falls short of its series' rating (buffs count, so the lift is what is left).
   run = { ...run, series: run.series.map((s, i) => {
@@ -597,7 +598,7 @@ export function playSeries(h: NbaHistory, run: HuntRun): { run: HuntRun; play: S
       const flawless = results.every(r => r.won);
       // Relic luck (never in a Daily or Weekly, which carry no luck): one lost series can still find the door, at a luck-sized chance.
       const luckyDoor = !flawless && results.filter(r => !r.won).length === 1 && !!run.luck && new RNG(run.seed * 13 + 777).next() < run.luck;
-      const secret = (flawless || luckyDoor) && !run.series.some(x => x.secret) ? secretSeries(h, run) : null;
+      const secret = !run.ranked && (flawless || luckyDoor) && !run.series.some(x => x.secret) ? secretSeries(h, run) : null;
       if (secret) return { run: { ...next, growth, series: [...run.series, secret], seriesIndex: run.seriesIndex + 1, attempts: 0, stage: 'series', note: flawless
         ? 'A flawless hunt. A door you didn\'t know about opens: one more series, against the greatest team ever assembled. Win or lose, your hunt is already won.'
         : 'Your relics found a door you didn\'t know about: one more series, against the greatest team ever assembled. Win or lose, your hunt is already won.' }, play };

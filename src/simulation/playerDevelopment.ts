@@ -89,6 +89,7 @@ export function setDevelopmentPlan(league:League,playerId:string,patch:Partial<D
   if(team.seasons.filter(s=>s.playerId!==playerId&&s.training?.plan.mentorId===plan.mentorId).length>=2)return {league,message:'Each mentor can effectively guide at most two players.'};}
  if(training.plan.mentorId!==plan.mentorId)training.mentorBond=50;
  training.plan=plan;
+ if(p.careerPlayer&&'mentorId' in patch)training.manualCareerMentor=true;
  return {league:{...league,teams:league.teams.map(t=>t.teamId===team.teamId?{...t,seasons:t.seasons.map(s=>s.playerId===playerId?{...s,training}:s)}:t)},message:'Development plan saved. Focusing here leaves less practice time for other skills.'};
 }
 export function setPlayerProject(league:League,playerId:string,key:ProjectKey|null,actor:string|null,sandbox=false):League{
@@ -163,19 +164,22 @@ function trainDay(team:LeagueTeam,league:League,date:string,gameToday:boolean):L
   const individual=league.careerTraining?.playerId===original.playerId&&date<=league.careerTraining.until?league.careerTraining.plan:null;
   const session: PracticeSession=individual==='skills'?{type:'skills',intensity:'hard'}:individual==='film'?{type:'film',intensity:'light'}:individual==='recovery'?{type:'recovery',intensity:'light'}:teamSession;
   const p={...original,positions:original.deferredPositions??original.positions,attributes:copyAttributes(original.deferredTraining??original.attributes)},tr=cloneTrainingLight(original,team);p.training=tr;
-  if(tr.teamId!==team.teamId){for(const key of Object.keys(tr.familiarity))tr.familiarity[key]*=.7;tr.teamId=team.teamId;tr.plan.mentorId=undefined;tr.plan.coachId=undefined;tr.roleFamiliarity*=.75;}
+  if(tr.teamId!==team.teamId){for(const key of Object.keys(tr.familiarity))tr.familiarity[key]*=.7;tr.teamId=team.teamId;tr.plan.mentorId=undefined;tr.manualCareerMentor=undefined;tr.plan.coachId=undefined;tr.roleFamiliarity*=.75;}
   if(tr.plan.mentorId&&!team.seasons.some(s=>s.playerId===tr.plan.mentorId))tr.plan.mentorId=undefined;
   if(tr.plan.coachId&&!staffMembers(team).some(s=>s.coach.coachId===tr.plan.coachId))tr.plan.coachId=undefined;
   const injured=(league.injuries?.[p.playerId]?.gamesRemaining??0)>0;
   tr.practiceDays++;if(injured)tr.injuredDays++;
   const intensity=(session.intensity==='hard'?1.3:session.intensity==='light'?.65:1)*(tr.plan.intensity==='hard'?1.15:tr.plan.intensity==='light'?.8:1);
   const trainer=team.staff?.trainer?.profile?.attributes.playerDevelopment??0;
-  const load=session.type==='recovery'||injured?-18-trainer/20:session.type==='film'?-10: intensity*10-8;
+  const balanced = !league.settings.sandboxMode && !p.careerGodMode;
+  const load = session.type === 'recovery' || injured ? (balanced ? -23 : -18) - trainer / 20
+    : session.type === 'film' ? -10 : intensity * 10 - 8;
   tr.workload=settings.trainingFatigue===0?0:clamp(tr.workload+load*(settings.trainingFatigue/100));
   if(tr.plan.mentorId)tr.mentorBond=clamp((tr.mentorBond??50)+.12*(settings.mentorshipImpact/100));
   const mentor=mentorshipQuality(p,team)*(settings.mentorshipImpact/100);
   const teach=1+(teachingQuality(team,tr.plan.coachId)-1)*(league.rulesSettings?.coachingImpact??100)/100;
-  const quality=teach*(.55+p.development.workEthic/180)*(1-tr.workload/140)*(1+mentor*.15)*(injured?.25:1);
+  const overtraining = balanced ? Math.max(0.45, 1 - Math.max(0, tr.workload - 65) / 60) : 1;
+  const quality=teach*(.55+p.development.workEthic/180)*(1-tr.workload/140)*overtraining*(1+mentor*.15)*(injured?.25:1);
   const familiarGain=(session.type==='offense'||session.type==='defense'?1.1:session.type==='film'?.65:.2)*settings.familiaritySpeed/100*(.7+(team.coachIdentity?.profile?.attributes.adaptability??50)/100);
   for(const [side,system] of [['offense',team.coach?.offensiveSystem??'balanced'],['defense',team.coach?.defensiveScheme??'man']] as const){const key=side+':'+system;if(tr.familiarity[key]==null){const relatives=Object.entries(tr.familiarity).filter(([k])=>k.startsWith(side+':')).map(([,v])=>v);tr.familiarity[key]=Math.max(12,...relatives.map(v=>v*.45));}tr.familiarity[key]=clamp(tr.familiarity[key]+familiarGain*(session.type===side?1.5:1));}
   tr.roleFamiliarity=clamp(tr.roleFamiliarity+.12*(1+mentor));
@@ -219,13 +223,13 @@ export function prepareCoachingForGame(raw:League,teamIds:string[],date:string):
  league=autoManageStaff(league,teamIds);
  const teams=league.teams.map(original=>{
   if(!teamIds.includes(original.teamId))return original;
-  let t={...original,coachingControl:copyControl(original.coachingControl??newControl()),seasons:original.seasons.map(p=>{if(!p.training)return {...p,training:initialTraining(p,original)};if(p.training.teamId===original.teamId)return p;const tr=cloneTrainingLight(p,original);for(const key of Object.keys(tr.familiarity))tr.familiarity[key]*=.7;tr.teamId=original.teamId;tr.plan.mentorId=undefined;tr.plan.coachId=undefined;tr.roleFamiliarity*=.75;return {...p,training:tr};})};
+  let t={...original,coachingControl:copyControl(original.coachingControl??newControl()),seasons:original.seasons.map(p=>{if(!p.training)return {...p,training:initialTraining(p,original)};if(p.training.teamId===original.teamId)return p;const tr=cloneTrainingLight(p,original);for(const key of Object.keys(tr.familiarity))tr.familiarity[key]*=.7;tr.teamId=original.teamId;tr.plan.mentorId=undefined;tr.manualCareerMentor=undefined;tr.plan.coachId=undefined;tr.roleFamiliarity*=.75;return {...p,training:tr};})};
   const roster=t.seasons.map(p=>p.playerId).sort().join('|');
   const c=t.coachingControl;
   if(c.developmentAuto&&(c.lastRoster!==roster||c.practiceDays-(c.lastAIReview??-28)>=28)){
    t={...t,seasons:t.seasons.map(p=>{const tr=cloneTrainingLight(p,t);tr.plan={...recommendedPlan(p,t.coachIdentity?.profile?.attributes.talentEvaluation??50),mentorId:tr.plan.mentorId};if(p.age>=31&&tr.workload>55)tr.plan.intensity='light';return {...p,training:tr}})};
    const mentorLoads=new Map<string,number>();
-   t={...t,seasons:t.seasons.map(p=>{const tr=cloneTrainingLight(p,t);if(p.age<=24){const mentors=t.seasons.filter(m=>m.age>=27&&m.age>=p.age+4&&(mentorLoads.get(m.playerId)??0)<2).sort((a,b)=>(b.attributes.mental.leadership+b.development.workEthic)-(a.attributes.mental.leadership+a.development.workEthic));const mentor=mentors[0];tr.plan.mentorId=mentor?.playerId;if(mentor)mentorLoads.set(mentor.playerId,(mentorLoads.get(mentor.playerId)??0)+1);
+   t={...t,seasons:t.seasons.map(p=>{const tr=cloneTrainingLight(p,t);if(p.age<=24&&!tr.manualCareerMentor){const mentors=t.seasons.filter(m=>m.age>=27&&m.age>=p.age+4&&(mentorLoads.get(m.playerId)??0)<2).sort((a,b)=>(b.attributes.mental.leadership+b.development.workEthic)-(a.attributes.mental.leadership+a.development.workEthic));const mentor=mentors[0];tr.plan.mentorId=mentor?.playerId;if(mentor)mentorLoads.set(mentor.playerId,(mentorLoads.get(mentor.playerId)??0)+1);
     if(!tr.project){const key:ProjectKey=tr.plan.targetRole==='movement shooter'?'corner-three':tr.plan.targetRole==='interior anchor'?'interior-strength':tr.plan.targetRole==='lead guard'?'secure-handle':'secondary-playmaker';tr.project={key,progress:0,started:date,days:0,status:'active',obstacle:''};}
    }return {...p,training:tr};})};
    if(t.teamId!==league.coachingUserTeamId){const avgAge=t.seasons.reduce((n,p)=>n+p.age,0)/Math.max(1,t.seasons.length);c.direction=avgAge<26?'rebuild':'contend';t={...t,coach:{...defaultCoachTendencies(),...t.coach,rotationPolicy:{starters:[],closing:[],smallBall:[],defensive:[],allowStarterChanges:true,allowOverrides:true,...t.coach?.rotationPolicy,mode:c.direction==='rebuild'?'development':'playoff'}}};}

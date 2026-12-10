@@ -424,6 +424,7 @@ const EXPERIMENTAL_BADGES = [
 	}
 ];
 [...NORMAL_BADGES, ...EXPERIMENTAL_BADGES];
+Math.floor(Math.log(Number.MAX_VALUE / 0xde0b6b3a7640000) / Math.log(5));
 //#endregion
 //#region src/simulation/types.ts
 function emptySeasonStatTotals() {

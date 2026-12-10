@@ -1,4 +1,5 @@
 import type { TeamBoxScore } from '../simulation/boxscore';
+import type { FranchiseRole } from '../simulation/coachOnly';
 import type { League } from '../simulation/league';
 import type { CareerMeta, CareerYear } from './career';
 
@@ -23,7 +24,7 @@ export interface UniverseChapter {
   draft?: CareerMeta['draft'];
   seasons?: Pick<CareerYear, 'season' | 'teamId' | 'teamName' | 'finish' | 'awards'>[];
   retired?: Pick<NonNullable<CareerMeta['retired']>, 'season' | 'hallOfFame' | 'legacy'>;
-  job?: { teamId: string; role: 'gm' | 'coach' };
+  job?: { teamId: string; role: FranchiseRole };
 }
 
 export interface UniverseLineage extends UniverseChapter {

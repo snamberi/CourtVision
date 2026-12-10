@@ -31,7 +31,8 @@ import type { ChemistryBond } from '../../hunt/chemistry';
 import { track, trackOnce } from '../../analytics/track';
 import { ghostFromRun } from '../../hunt/pvp';
 import { publishGhost, saveLocalGhost } from '../../cloud/pvp';
-import { loadRun, saveRun, clearRun, loadRecords, recordRun, huntScore, type HuntRecords } from '../../hunt/storage';
+import { rankedHuntPoints } from '../../cloud/ranked';
+import { loadRun, saveRun, clearRun, loadRecords, recordRun, huntScore, weeklyHunt, type HuntRecords } from '../../hunt/storage';
 import { ClaimRankCard } from '../cloud/ClaimRankCard';
 import { DuelPanel, DuelBanner } from './DuelPanel';
 import { takePendingDuel, encodeDuel } from '../../retention/duel';
@@ -43,6 +44,8 @@ import { PixelIcon } from '../PixelIcon';
 import { HuntHub } from './HuntHub';
 import { HuntMap } from './HuntMap';
 import { CoachFigure } from '../CoachFigure';
+import { cloudEnabled, useAccount } from '../../cloud/account';
+import { openSignIn } from '../../cloud/signIn';
 import { coachLook } from '../../visuals/coachLook';
 import { ShareCardButton } from '../ShareCardButton';
 import { noteFeaturedXp } from '../../retention/modeOfWeek';
@@ -58,10 +61,14 @@ import './hunt.css';
 import { burst, celebrate } from '../../fx/effects';
 
 /** League Hunt: spin a six-man squad and a coach from all of basketball history, then win ten best-of-seven series. */
-export function LeagueHunt({ onExit }: { onExit: () => void }) {
+export function LeagueHunt({ onExit, rankedWeek, openDaily }: { onExit: () => void; rankedWeek?: string; openDaily?: boolean }) {
+  const account = useAccount();
   const [h, setH] = useState<NbaHistory | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [run, setRunState] = useState<HuntRun | null>(() => loadRun());
+  const [run, setRunState] = useState<HuntRun | null>(() => {
+    const saved = loadRun(!!rankedWeek);
+    return !rankedWeek || saved?.weekly === rankedWeek ? saved : null;
+  });
   const [records, setRecords] = useState<HuntRecords>(() => loadRecords());
   const [intro, setIntro] = useState(false);
   const [pendingReward, setPendingReward] = useState<PostGameRewardData | null>(null);
@@ -74,11 +81,16 @@ export function LeagueHunt({ onExit }: { onExit: () => void }) {
   }, []);
   const setRun = (r: HuntRun | null) => {
     setRunState(r);
-    if (!r) clearRun();
+    if (!r) clearRun(!!rankedWeek);
     else saveRun(r);
     if (r && (r.stage === 'won' || r.stage === 'lost') && run?.stage !== r.stage) {
       const xpBefore = totalXp();
       setRecords(recordRun(r));
+      if (r.ranked) {
+        trackOnce(`ranked-hunt-finish-${r.weekly}`, 'mode_finish', { mode: 'ranked', result: r.stage });
+        window.dispatchEvent(new Event('courtvision:progress'));
+        return;
+      }
       rewardRun(huntRewardKey(r), huntSpins(r), { secret: huntSecret(r), why: 'League Hunt' });
       noteWeekRecords(noteRunHighs('hunt', r.highs).length);
       { const gw = r.results.reduce((n, x) => n + x.games.filter(g => g.won).length, 0), gp = r.results.reduce((n, x) => n + x.games.length, 0);
@@ -91,7 +103,10 @@ export function LeagueHunt({ onExit }: { onExit: () => void }) {
       trackOnce(`hunt-${r.seed}`, 'mode_finish', { mode: 'hunt', result: r.stage, reached: r.seriesIndex + 1, difficulty: r.difficulty ?? 'pro', deck: r.deck ?? 'classic', daily: !!r.daily });
       setPendingReward({ rewardKey: huntRewardKey(r), xpBefore, mode: 'League Hunt', result: r.stage });
     }
-    if (r && r.stage === 'draft' && r.seed !== run?.seed) track('mode_start', { mode: 'hunt', variant: r.daily ? 'daily' : r.weekly ? 'weekly' : 'run', difficulty: r.difficulty ?? 'pro', deck: r.deck ?? 'classic' });
+    if (r && run?.stage === 'focus' && r.stage !== 'focus') {
+      trackOnce(`hunt-decision-${r.ranked ? 'ranked-' : ''}${r.seed}`, 'mode_first_decision', { mode: r.ranked ? 'ranked' : 'hunt' });
+    }
+    if (r && r.stage === 'draft' && r.seed !== run?.seed) track('mode_start', { mode: r.ranked ? 'ranked' : 'hunt', variant: r.daily ? 'daily' : r.weekly ? 'weekly' : 'run', difficulty: r.difficulty ?? 'pro', deck: r.deck ?? 'classic' });
   };
 
   /** PLAY: out of the shop (if it is open) and straight into the series. */
@@ -100,6 +115,7 @@ export function LeagueHunt({ onExit }: { onExit: () => void }) {
     setIntro(false);
     const ready = run.stage === 'shop' ? leaveShop(run) : run;
     const r = playSeries(h, ready); if (!r) return;
+    if (!run.results.length) trackOnce(`hunt-first-${run.ranked ? 'ranked-' : ''}${run.seed}`, 'mode_first_result', { mode: run.ranked ? 'ranked' : 'hunt' });
     setPlay({ play: r.play, series: ready.series[ready.seriesIndex], index: ready.seriesIndex, before: ready, revealed: false }); setRun(r.run);
   };
   const prepareSeries = () => {
@@ -110,7 +126,7 @@ export function LeagueHunt({ onExit }: { onExit: () => void }) {
   const shown = play && !play.revealed ? play.before : run;
   // A duel link: start the challenger's exact run (asking first if a run is going).
   useEffect(() => {
-    if (!h) return;
+    if (!h || rankedWeek) return;
     const d = takePendingDuel('hunt');
     if (!d) return;
     if (run && run.stage !== 'won' && run.stage !== 'lost' && !window.confirm(`${d.n} challenged you to a League Hunt duel. Start it? Your hunt in progress will be replaced.`)) return;
@@ -118,7 +134,7 @@ export function LeagueHunt({ onExit }: { onExit: () => void }) {
     const deck = d.deck && d.deck in DECKS ? d.deck as DeckId : undefined, difficulty = d.diff && d.diff in DIFFICULTIES ? d.diff as Difficulty : undefined;
     setRun({ ...newRun(h, d.s, { deck, difficulty, view: d.vw }), duel: encodeDuel(d) });
   }, [h]); // eslint-disable-line react-hooks/exhaustive-deps
-  const header = <MenuHeading title="League Hunt" onBack={onExit} status={shown && shown.stage !== 'won' && shown.stage !== 'lost' ? <>
+  const header = <MenuHeading title={rankedWeek ? 'Ranked Hunt' : 'League Hunt'} onBack={onExit} status={shown && shown.stage !== 'won' && shown.stage !== 'lost' ? <>
     {shown.stage !== 'draft' && <div className="hunt-purse"><span className="hunt-coins" title="Coins">{shown.coins} coins</span>
       {shown.items.map(i => <span key={i} className="hunt-item-chip" title={ITEMS[i].blurb}>{ITEMS[i].name}</span>)}</div>}
     <div className="hunt-lives" aria-label={`${shown.lives} lives left`}>{Array.from({ length: maxLives(shown) }, (_, i) => <span key={i} className={i < shown.lives ? 'on' : ''}><PixelIcon name="heart" size={18} /></span>)}</div>
@@ -127,19 +143,33 @@ export function LeagueHunt({ onExit }: { onExit: () => void }) {
   if (error) return <div className="hunt mode-suite">{header}<p className="empty-state">Could not load the NBA history data: {error}</p></div>;
   if (!h) return <div className="hunt mode-suite">{header}<p className="empty-state">Loading 80 years of basketball…</p></div>;
 
+  if (rankedWeek && (!cloudEnabled || account.status !== 'signedIn')) return <section className="locker-bay">
+    <h2>Ranked Hunt</h2>{cloudEnabled ? <button type="button" onClick={openSignIn}>Sign in to compete</button> : <p>Ranked is available in the web edition.</p>}
+    <button type="button" onClick={onExit}>Back to Ranked</button>
+  </section>;
   return <div data-environment="legends" className={`hunt mode-suite mode-environment ${play ? `era-${play.play.era.id}` : ''} ${run?.view?.colors === false && run.stage !== 'won' && run.stage !== 'lost' ? 'no-rarity' : ''}`}>
     {pendingReward && <PostGameRewardPopup data={pendingReward} onClose={() => setPendingReward(null)} />}
     {header}
     {run && run.stage !== 'won' && run.stage !== 'lost' && <DuelBanner duel={run.duel} />}
-    {!run ? <HuntHub h={h} records={records} onStart={(seed, opts) => { setPlay(null); setRun(newRun(h, seed, { ...opts, ...relicRunOpts(), fav: readFavorites().player })); }} />
+    {!run && rankedWeek ? <section className="locker-bay"><h2>Ranked Hunt · {rankedWeek}</h2>
+      {records.ranked?.[rankedWeek] ? <p>Your scored attempt is complete.</p> : <>
+        <p>One scored attempt. Everyone gets the same deck, seed, and opponents.</p>
+        <button className="primary" onClick={() => { const weekly = weeklyHunt(rankedWeek); setRun(newRun(h, weekly.seed, { ...weekly, weekly: rankedWeek, ranked: true })); }}>Start ranked attempt</button>
+      </>}</section>
+      : !run ? <HuntHub h={h} records={records} initialTab={openDaily ? 'daily' : 'hunt'} onStart={(seed, opts) => { setPlay(null); setRun(newRun(h, seed, { ...opts, ...relicRunOpts(), soloRecovery: true, fav: readFavorites().player })); }} />
       : play ? <SeriesView h={h} run={run} play={play.play} series={play.series} index={play.index} onReveal={() => setPlay(p => (p && !p.revealed ? { ...p, revealed: true } : p))} onContinue={() => setPlay(null)} />
       : intro && (run.stage === 'series' || run.stage === 'shop') ? <BossIntro key={`${run.seed}-${run.seriesIndex}`} h={h} run={run} onPlay={startSeries} onBack={() => setIntro(false)} />
-      : run.stage === 'draft' ? <SlotMachine key={run.seed} h={h} run={run} onRun={setRun} onAbandon={() => setRun(null)} />
+      : run.stage === 'draft' ? <SlotMachine key={run.seed} h={h} run={run} onRun={setRun} onAbandon={() => (rankedWeek ? onExit() : setRun(null))} />
       : run.stage === 'focus' ? <FocusView run={run} onChoose={f => setRun(chooseFocus(h, run, f))} />
-      : run.stage === 'shop' ? <HuntBase h={h} run={run} onRun={setRun} onPlay={prepareSeries} onAbandon={() => setRun(null)} />
+      : run.stage === 'shop' ? <HuntBase h={h} run={run} onRun={setRun} onPlay={prepareSeries} onAbandon={() => (rankedWeek ? onExit() : setRun(null))} />
       : run.stage === 'boost' ? <BoostPick h={h} run={run} onTake={b => setRun(takeBoost(h, run, b))} />
-      : run.stage === 'won' || run.stage === 'lost' ? <RunOver h={h} run={run} records={records} onNew={() => { setPlay(null); setRun(newRun(h, Math.floor(Math.random() * 1_000_000_000), { deck: run.deck, difficulty: run.difficulty, ...relicRunOpts(), fav: readFavorites().player })); }} onExit={() => { setRun(null); onExit(); }} />
-      : <HuntBase h={h} run={run} onRun={setRun} onPlay={prepareSeries} onAbandon={() => setRun(null)} />}
+      : run.ranked && (run.stage === 'won' || run.stage === 'lost') ? <section className="locker-bay">
+        <h2>{run.stage === 'won' ? 'Ranked Hunt won' : 'Ranked Hunt complete'}</h2>
+        <p>{rankedHuntPoints(run.stage === 'won', run.seriesIndex)} rank points. Sign in and sync to show your result on the standings.</p>
+        <button className="primary" onClick={onExit}>Ranked standings</button>
+      </section>
+      : run.stage === 'won' || run.stage === 'lost' ? <RunOver h={h} run={run} records={records} onNew={() => { if (rankedWeek) { onExit(); return; } setPlay(null); setRun(newRun(h, Math.floor(Math.random() * 1_000_000_000), { deck: run.deck, difficulty: run.difficulty, ...relicRunOpts(), soloRecovery: true, fav: readFavorites().player })); }} onExit={() => { setRun(null); onExit(); }} />
+      : <HuntBase h={h} run={run} onRun={setRun} onPlay={prepareSeries} onAbandon={() => (rankedWeek ? onExit() : setRun(null))} />}
   </div>;
 }
 

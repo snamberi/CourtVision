@@ -7,7 +7,8 @@ import { finishDevelopment } from './simulation/developmentCheckpoint';
 import { noteCurryHigh } from './profile/curryAchievement';
 import { useEventPlaytime } from './retention/useEventPlaytime';
 import { PickemCard } from './components/PickemCard';
-import { COACH_ONLY_HIDDEN } from './simulation/coachOnly';
+import { COACH_ONLY_HIDDEN, franchiseRoleOf, GM_ONLY_HIDDEN } from './simulation/coachOnly';
+import { FranchiseOffice } from './components/FranchiseOffice';
 import { CoachOnlyCard, CoachOnlyNotice } from './components/CoachOnlyCard';
 import { HistoryTour, historyTourDone } from './components/HistoryTour';
 import { RewindPage } from './components/RewindPage';
@@ -16,6 +17,7 @@ import { DynastyDesk } from './components/DynastyDesk';
 import { canStartUniverseDraft, prepareUniverseDraft } from './career/universeHandoff';
 import type { CareerWorld } from './career/storage';
 import { appendInbox, loadInbox, unreadCount } from './inbox';
+import { nextFranchiseDecision } from './navigation/franchiseDecision';
 import { InboxPage } from './components/InboxPage';
 import { SeasonPreviewPage } from './components/SeasonPreviewPage';
 import { withSeasonPreview } from './simulation/seasonPreview';
@@ -35,6 +37,7 @@ import { TeamLinksProvider } from './components/TeamLink';
 import { ConfirmationDialog } from './components/ConfirmationDialog';
 import { SANDBOX_TABS, canEditTeam } from './navigation/permissions';
 import { TeamIdentityProvider } from './visuals/TeamIdentityContext';
+import { SeasonSimulationStatus } from './components/SeasonSimulationStatus';
 import { SaveRecoveryPanel } from './components/SaveRecoveryPanel';
 import { parseRoute, routeHash, type Tab } from './navigation/routes';
 import { CLAN_JOIN_KEY } from './cloud/clubs';
@@ -144,6 +147,7 @@ import { usePlayClock } from './retention/usePlayClock';
 import { noteWeekRun } from './retention/weekLog';
 import { duelFromHash, savePendingDuel } from './retention/duel';
 import { challengeProgress, recordRebuild, scenarioById } from './simulation/rebuildChallenge';
+import { weekKey } from './retention/week';
 import { weeklyRebuild, recordWeekly, TWISTS, type WeeklyRebuild } from './retention/weekly';
 import { decodeLeagueCode, encodeLeagueCode, type LeagueOrigin } from './retention/leagueCode';
 import { recordCodeResult } from './retention/codeResults';
@@ -239,6 +243,7 @@ const Community = lazy(() => import('./components/cloud/Community').then(m => ({
 const OnlineLeaguesPage = lazy(() => import('./components/cloud/OnlineLeaguesPage').then(m => ({ default: m.OnlineLeaguesPage })));
 const ClubsPage = lazy(() => import('./components/cloud/ClubsPage').then(m => ({ default: m.ClubsPage })));
 const FriendsPage = lazy(() => import('./components/cloud/FriendsPage').then(m => ({ default: m.FriendsPage })));
+const RankedMode = lazy(() => import('./components/RankedMode').then(m => ({ default: m.RankedMode })));
 const CareerMode = lazy(() => import('./components/career/CareerMode').then(m => ({ default: m.CareerMode })));
 const SummerCampPage = lazy(() => import('./components/SummerCampPage').then(m => ({ default: m.SummerCampPage })));
 const MedicalRoomPage = lazy(() => import('./components/MedicalRoomPage').then(m => ({ default: m.MedicalRoomPage })));
@@ -351,7 +356,7 @@ const LEAGUE_SETTINGS_SECTIONS = [
 ] as const;
 type FranchiseSettingsSection = (typeof FRANCHISE_SETTINGS_SECTIONS)[number]['id'];
 const rosterTabs = new Set(['roster', 'yourTeam', 'database', 'editor', 'playerDevelopment', 'compare', 'lineupLab', 'development', 'coaching', 'watchList', 'medical', 'injuries', 'draft', 'trade', 'tradeOffers', 'tradeBlock', 'threeTeam', 'deadline', 'freeAgency', 'extensions', 'resignWaive', 'summerCamp', 'summerLeague']);
-type Screen = 'continue' | 'menu' | 'chooseTeam' | 'app' | 'hunt' | 'perfect' | 'survival' | 'story' | 'relics' | 'shop' | 'levelRoad' | 'trophyRoad' | 'seasonPass' | 'career' | 'locker' | 'profile' | 'community' | 'draft' | 'settings' | 'arcade' | 'create' | 'worldGamesMode' | 'friends' | 'clubs' | 'online' | 'friendList' | 'closet' | 'holiday' | 'updates' | 'yourCareer';
+type Screen = 'continue' | 'menu' | 'chooseTeam' | 'app' | 'hunt' | 'perfect' | 'survival' | 'story' | 'relics' | 'shop' | 'levelRoad' | 'trophyRoad' | 'seasonPass' | 'career' | 'locker' | 'profile' | 'community' | 'draft' | 'settings' | 'arcade' | 'create' | 'worldGamesMode' | 'friends' | 'clubs' | 'online' | 'friendList' | 'closet' | 'holiday' | 'updates' | 'yourCareer' | 'ranked';
 const ARCADE_HASH: Record<ArcadeTab, string> = { grid: '#/grid', guess: '#/guess', categorize: '#/categorize', guessTeam: '#/guess-the-team', hilo: '#/higher-lower', bracket: '#/bracket', quiz: '#/quiz', legends: '#/legends', street: '#/street', oneOnOne: '#/1v1', tour: '#/tournament', dailyDraft: '#/daily-draft' };
 const arcadeTabOf = (hash: string) => (Object.entries(ARCADE_HASH).find(([, h]) => h === hash)?.[0] as ArcadeTab | undefined);
 
@@ -359,6 +364,8 @@ const debouncedSave = createDebouncedSave();
 
 function App() {
   const [screen, setScreen] = useState<Screen>('menu');
+  const [rankedRun, setRankedRun] = useState(false);
+  const [huntDailyEntry, setHuntDailyEntry] = useState(false);
   const [careerDecisionId, setCareerDecisionId] = useState<string | null>(null);
   const openCareerDecision = useCallback((id: string) => { setCareerDecisionId(id); setScreen('career'); }, []);
   const [profileReturn, setProfileReturn] = useState<{ saveId: string | null; tab: Tab } | null>(null);
@@ -474,7 +481,7 @@ function App() {
   useEventPlaytime(['app','yourCareer','story','career','hunt','perfect','survival','arcade','draft','worldGamesMode'].includes(screen), ['app','yourCareer','story'].includes(screen));
   useEffect(() => { if (screen === 'app') noteCurryHigh(league); }, [league, screen]);
 
-  const currentRoute = screen === 'continue' ? '#/continue' : screen === 'menu' ? menuHash(menuSection) : screen === 'chooseTeam' ? '#/choose-team' : screen === 'hunt' ? '#/hunt' : screen === 'perfect' ? '#/82-0' : screen === 'survival' ? '#/survival' : screen === 'story' ? '#/story' : screen === 'yourCareer' ? '#/your-career' : screen === 'relics' ? '#/relics' : screen === 'shop' ? '#/shop' : screen === 'levelRoad' ? '#/level-road' : screen === 'trophyRoad' ? '#/trophy-road' : screen === 'seasonPass' ? '#/season-pass' : screen === 'career' ? '#/career' : screen === 'locker' ? '#/locker' : screen === 'profile' ? '#/profile' : screen === 'settings' ? '#/settings' : screen === 'create' ? '#/new-league' : screen === 'worldGamesMode' ? '#/world-games' : screen === 'friends' ? '#/friends' : screen === 'friendList' ? '#/friend-list' : screen === 'closet' ? '#/closet' : screen === 'holiday' ? (holidayEvent ? '#/event/' + holidayEvent : '#/event') : screen === 'updates' ? (updateRelease ? `#/updates/${updateRelease}` : '#/updates') : screen === 'clubs' ? '#/clubs' : screen === 'online' ? '#/online' : screen === 'draft' ? '#/draft' : screen === 'arcade' ? ARCADE_HASH[arcadeTab] : screen === 'community' ? (communityUser ? `#/u/${encodeURIComponent(communityUser)}` : '#/community')
+  const currentRoute = screen === 'ranked' ? (rankedRun ? '#/ranked/hunt' : '#/ranked') : screen === 'continue' ? '#/continue' : screen === 'menu' ? menuHash(menuSection) : screen === 'chooseTeam' ? '#/choose-team' : screen === 'hunt' ? (huntDailyEntry ? '#/hunt/daily' : '#/hunt') : screen === 'perfect' ? '#/82-0' : screen === 'survival' ? '#/survival' : screen === 'story' ? '#/story' : screen === 'yourCareer' ? '#/your-career' : screen === 'relics' ? '#/relics' : screen === 'shop' ? '#/shop' : screen === 'levelRoad' ? '#/level-road' : screen === 'trophyRoad' ? '#/trophy-road' : screen === 'seasonPass' ? '#/season-pass' : screen === 'career' ? '#/career' : screen === 'locker' ? '#/locker' : screen === 'profile' ? '#/profile' : screen === 'settings' ? '#/settings' : screen === 'create' ? '#/new-league' : screen === 'worldGamesMode' ? '#/world-games' : screen === 'friends' ? '#/friends' : screen === 'friendList' ? '#/friend-list' : screen === 'closet' ? '#/closet' : screen === 'holiday' ? (holidayEvent ? '#/event/' + holidayEvent : '#/event') : screen === 'updates' ? (updateRelease ? `#/updates/${updateRelease}` : '#/updates') : screen === 'clubs' ? '#/clubs' : screen === 'online' ? '#/online' : screen === 'draft' ? '#/draft' : screen === 'arcade' ? ARCADE_HASH[arcadeTab] : screen === 'community' ? (communityUser ? `#/u/${encodeURIComponent(communityUser)}` : '#/community')
     : activeSaveId ? routeHash({ saveId: activeSaveId, tab, player: selectedPlayerId,
       team: viewedTeamId, game: viewedGameId ?? undefined, source: boxscoreSource, sub: leagueSettingsSub }) : null;
   const { restoring, showPrivacy, closePrivacy } = useGameHistory(currentRoute, async (hash, isCurrent) => {
@@ -496,6 +503,10 @@ function App() {
         setScreen('holiday');
         return;
       }
+      if (hash === '#/ranked' || hash === '#/ranked/hunt') {
+        setRankedRun(hash === '#/ranked/hunt'); setScreen('ranked'); return;
+      }
+      setHuntDailyEntry(hash === '#/hunt/daily');
       const updateLink = hash.match(/^#\/updates(?:\/(\d{1,3}(?:\.\d{1,2})?))?$/);
       if (updateLink) { setUpdateRelease(updateLink[1]); setScreen('updates'); return; }
       // A clan invite link: keep the code for the Clans page, then open it.
@@ -512,7 +523,7 @@ function App() {
       if (hash.startsWith('#/menu')) setMenuSection(menuSectionOf(hash) ?? 'play');
       const arcade = arcadeTabOf(hash);
       if (arcade) setArcadeTab(arcade);
-      setScreen(arcade ? 'arcade' : hash === '#/choose-team' && pendingLeague ? 'chooseTeam' : hash === '#/hunt' ? 'hunt' : hash === '#/82-0' ? 'perfect' : hash === '#/survival' ? 'survival' : hash === '#/story' ? 'story' : hash === '#/your-career' ? 'yourCareer' : hash === '#/relics' ? 'relics' : hash === '#/shop' ? 'shop' : hash === '#/level-road' ? 'levelRoad' : hash === '#/trophy-road' ? 'trophyRoad' : hash === '#/season-pass' ? 'seasonPass' : hash === '#/career' ? 'career' : hash === '#/locker' ? 'locker' : hash === '#/profile' ? 'profile' : hash === '#/settings' ? 'settings' : hash === '#/continue' ? 'continue' : hash === '#/new-league' ? 'create' : hash === '#/world-games' && worldGamesRun ? 'worldGamesMode' : hash === '#/friends' ? 'friends' : hash === '#/friend-list' ? 'friendList' : hash === '#/closet' ? 'closet' : hash === '#/clubs' ? 'clubs' : hash === '#/online' ? 'online' : hash === '#/community' || profileMatch ? 'community' : hash === '#/draft' ? 'draft' : 'menu');
+      setScreen(arcade ? 'arcade' : hash === '#/choose-team' && pendingLeague ? 'chooseTeam' : (hash === '#/hunt' || hash === '#/hunt/daily') ? 'hunt' : hash === '#/82-0' ? 'perfect' : hash === '#/survival' ? 'survival' : hash === '#/story' ? 'story' : hash === '#/your-career' ? 'yourCareer' : hash === '#/relics' ? 'relics' : hash === '#/shop' ? 'shop' : hash === '#/level-road' ? 'levelRoad' : hash === '#/trophy-road' ? 'trophyRoad' : hash === '#/season-pass' ? 'seasonPass' : hash === '#/career' ? 'career' : hash === '#/locker' ? 'locker' : hash === '#/profile' ? 'profile' : hash === '#/settings' ? 'settings' : hash === '#/continue' ? 'continue' : hash === '#/new-league' ? 'create' : hash === '#/world-games' && worldGamesRun ? 'worldGamesMode' : hash === '#/friends' ? 'friends' : hash === '#/friend-list' ? 'friendList' : hash === '#/closet' ? 'closet' : hash === '#/clubs' ? 'clubs' : hash === '#/online' ? 'online' : hash === '#/community' || profileMatch ? 'community' : hash === '#/draft' ? 'draft' : 'menu');
       refreshSaves();
       return;
     }
@@ -608,7 +619,10 @@ function App() {
     setTab(navModeOf(l) === 'simple' ? 'dashboard' : 'database');
     setScreen('app');
     if (saveName) {
-      createSave(saveName, l, e, teamId).then((id) => { setActiveSaveId(id); refreshSaves(); }).catch(() => pushToast('Could not create a local save. Export your universe to keep a backup.', 'error'));
+      createSave(saveName, l, e, teamId).then((id) => {
+        setActiveSaveId(id); refreshSaves();
+        if (teamId) trackOnce(`franchise-first-decision-${id}`, 'mode_first_decision', { mode: l.rebuildChallenge ? 'rebuild' : 'franchise' });
+      }).catch(() => pushToast('Could not create a local save. Export your universe to keep a backup.', 'error'));
     }
   };
 
@@ -775,12 +789,14 @@ function App() {
     }
   };
 
-  const continueSavedUniverse = async (saveId: string) => {
+  const continueSavedUniverse = async (saveId: string, decision = false) => {
     try {
       const snap = await getSave(saveId);
       if (!snap) throw new Error('Missing saved league');
       enterApp(snap.league, snap.extras, snap.controlledTeamId ?? null, undefined, saveId);
-      if (snap.league.universe && snap.league.seasonPhase === 'draft') setTab('draft');
+      const next = decision ? nextFranchiseDecision(snap.league, snap.extras, snap.controlledTeamId) : undefined;
+      if (next) setTab(next.tab);
+      else if (snap.league.universe && snap.league.seasonPhase === 'draft') setTab('draft');
     } catch {
       pushToast('Could not open this league. Use Backups & recovery to restore an earlier point.', 'error');
     }
@@ -1220,7 +1236,7 @@ function App() {
     }
     const committed = applyLeagueAIPass(played, ready.extras);
     // Watching your own team's game always lets you take over coaching; "Coach" just opens on the clipboard.
-    if ((coach || watch) && myGame && controlledTeamId) {
+    if ((coach || watch) && myGame && controlledTeamId && franchiseRoleOf(league) !== 'gm') {
       setCoachSession({ base: ready.league, baseExtras: ready.extras, gameId, teamId: controlledTeamId, commands: [], committed, openCoach: coach });
     } else {
       setCoachSession(null);
@@ -1653,14 +1669,17 @@ function App() {
   const unlockCtx = { league, controlledTeamId, pendingTradeOffers: extras.pendingTradeOffers.length };
   const locked = lockedFeatures(unlockCtx);
   // Coach-only leagues: the front-office pages stay closed even when opened from a link or a button.
-  const coachLocked = !!league.settings.coachOnly && COACH_ONLY_HIDDEN.includes(tab);
-  const lockedTabSet = new Set([...locked.flatMap((s) => s.feature.tabs), ...(league.gmCareer ? ROLE_LOCKED[gmRole(league)] : []), ...(league.settings.coachOnly ? COACH_ONLY_HIDDEN : [])]);
+  const franchiseRole = franchiseRoleOf(league);
+  const franchiseHidden = franchiseRole === 'coach' ? COACH_ONLY_HIDDEN : franchiseRole === 'gm' ? GM_ONLY_HIDDEN : [];
+  const coachLocked = franchiseRole === 'coach' && COACH_ONLY_HIDDEN.includes(tab);
+  const gmLocked = franchiseRole === 'gm' && GM_ONLY_HIDDEN.includes(tab);
+  const lockedTabSet = new Set([...locked.flatMap((s) => s.feature.tabs), ...(league.gmCareer ? ROLE_LOCKED[gmRole(league)] : []), ...franchiseHidden]);
   const freshTabs = newFeatureTabs(unlockCtx);
   const menuContext = {
     hasControlledTeam: !!controlledTeam,
     historical: !!league.historical,
     seasonPhase,
-    hiddenTabs: league.settings.coachOnly ? COACH_ONLY_HIDDEN : undefined,
+    hiddenTabs: franchiseHidden,
   };
   // Every page you can open right now, for the Ctrl+K quick jump (same rules as the sidebar, locked pages left out).
   const jumpItems: JumpItem[] = [
@@ -1776,8 +1795,9 @@ function App() {
   const openMode = (e: ModeEntry) => {
     const a = e.action;
     if (a.kind === 'create') { setCreateChallenge(a.challenge); setScreen('create'); }
-    else if (a.kind === 'start') startGameMode(a.mode, 'normal', '', '');
+    else if (a.kind === 'start') { setHuntDailyEntry(false); startGameMode(a.mode, 'normal', '', ''); }
     else if (a.kind === 'arcade') { setArcadeTab(a.tab); setScreen('arcade'); }
+    else if (a.screen === 'ranked') { setRankedRun(false); setScreen('ranked'); }
     else if (a.screen === 'community') { setCommunityUser(null); setCommunityTab('boards'); setScreen('community'); }
     else setScreen(a.screen);
   };
@@ -1785,6 +1805,16 @@ function App() {
 
   if (screen === 'draft') {
     return <div className="cv-franchise franchise-entry"><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening the draft room…</main>}><AllTimeDraft onExit={() => setScreen('menu')} onStart={(l, e, teamId, name) => { enterApp(l, e, teamId, name); setTab('dashboard'); }} /></Suspense></div>;
+  }
+  if (screen === 'ranked') {
+    const week = weekKey();
+    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening Ranked…</main>}>
+      {rankedRun ? <LeagueHunt key={`ranked-${week}`} rankedWeek={week} onExit={() => setRankedRun(false)} /> : <RankedMode week={week}
+        onBack={() => setScreen('menu')} onHunt={() => setRankedRun(true)}
+        onDaily={() => { setHuntDailyEntry(true); setScreen('hunt'); }} onCareer={() => setScreen('career')}
+        onRebuild={() => startGameMode('rebuild', 'normal', '', '', undefined, 'weekly')}
+        onUser={u => { setCommunityUser(u); setCommunityTab('boards'); setScreen('community'); }} />}
+    </Suspense></MenuScreen></>;
   }
   if (screen === 'community') {
     return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening Community…</main>}><Community key={communityTab} initialTab={communityTab} onExit={() => { setCommunityUser(null); setScreen('menu'); }} user={communityUser} onUser={u => setCommunityUser(u || null)} /></Suspense></MenuScreen></>;
@@ -1858,11 +1888,12 @@ function App() {
     return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening the 82-0 Challenge…</main>}><PerfectChallenge onExit={() => setScreen('menu')} /></Suspense></MenuScreen></>;
   }
   if (screen === 'hunt') {
-    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening League Hunt…</main>}><LeagueHunt onExit={() => setScreen('menu')} /></Suspense></MenuScreen></>;
+    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening League Hunt…</main>}><LeagueHunt openDaily={huntDailyEntry} onExit={() => { setScreen(huntDailyEntry ? 'ranked' : 'menu'); setHuntDailyEntry(false); }} /></Suspense></MenuScreen></>;
   }
 
   if (screen === 'continue') {
-    return <div className="cv-franchise franchise-entry"><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening your leagues…</main>}><ContinueFranchise saves={saveSummaries} onContinue={continueSavedUniverse} onOpenScenario={code => {
+    return <div className="cv-franchise franchise-entry"><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening your leagues…</main>}><ContinueFranchise saves={saveSummaries} onContinue={continueSavedUniverse} onOrganize={refreshSaves}
+      recovery={<SaveRecoveryPanel beforeAction={() => debouncedSave.flush()} onOpen={continueSavedUniverse} />} onOpenScenario={code => {
       const scenario = readScenarioCode(code);
       enterApp(scenario.league, scenario.extras, scenario.controlledTeamId, scenario.league.scenarioChallenge.name);
       setTab('dashboard');
@@ -1956,7 +1987,7 @@ function App() {
         teamUnplayedCount={teamUnplayedCount}
         tradeDeadlinePassed={tradeDeadlinePassed || !tradeDeadlineEnabled(league) || isDeadlineDayOpen(league)}
         onWatchNext={() => playNextGame(true)}
-        onCoachNext={controlledTeamId ? () => playNextGame(true, true) : undefined}
+        onCoachNext={controlledTeamId && franchiseRole !== 'gm' ? () => playNextGame(true, true) : undefined}
         onPlayAllStar={playAllStarWeekend}
         onOpenAllStar={() => setTab('allStarWeekend')}
         autoAllStar={autoAllStar}
@@ -2024,6 +2055,7 @@ function App() {
         onSkipFreeAgencyAndContinue={skipFreeAgencyAndContinue}
         onStartRegularSeason={startRegularSeason}
       />}
+      {jobs.seasonSim.running && <SeasonSimulationStatus store={jobs.seasonSim.progress} date={league.calendarDate} />}
       {activeSaveId && <div className="franchise-save-status" role="status">
         {saveStatus?.saveId === activeSaveId && saveStatus.state === 'failed' ? <>
           <span>Autosave failed.</span> <button onClick={() => void debouncedSave.flush()}>Retry save</button>
@@ -2096,6 +2128,7 @@ function App() {
           return section && <SectionLinks label={section.label} options={section.options} current={tab} onSelect={navigateFromMenu} />;
         })()}
         <Suspense fallback={<p className="empty-state page-loading" role="status">Loading…</p>}>
+        {gmLocked && <section className="locker-bay"><h2>AI coaching</h2><p>Your staff handles this screen while you’re the GM.</p><button onClick={() => setTab('gmOffice')}>Open Front Office</button></section>}
         {coachLocked && <CoachOnlyNotice onOpenSettings={() => { setLeagueSettingsSub('rules'); setTab('leagueSettings'); }} />}
         {tab === 'teamProfile' && <TeamProfilePage league={league} extras={extras} teamId={viewedTeamId} onSelectPlayer={selectPlayer} />}
         {tab === 'sandbox' && <SandboxPage enabled={sandboxMode} league={league} extras={extras} onChange={(l, e) => { setLeague(l); setExtras(e); }} onToast={pushToast} onToggle={() => { if (sandboxMode) { setSandboxMode(false); setTab('sandbox'); } else setConfirmation('sandbox'); }} />}
@@ -2129,7 +2162,7 @@ function App() {
               : <p className="empty-state">No player selected. Pick one from the Database tab.</p>
         )}
 
-        {tab === 'yourTeam' && controlledTeamId && (
+        {tab === 'yourTeam' && !gmLocked && controlledTeamId && (
           <><YourTeamPage currentChampion={playoffBracket?.championTeamId} league={league} controlledTeamId={controlledTeamId} onSelectPlayer={selectPlayer} onChange={setLeague} />
           <TwoWayCard league={league} teamId={controlledTeamId} onChange={setLeague} onSelectPlayer={selectPlayer} /></>
         )}
@@ -2142,15 +2175,15 @@ function App() {
                 franchiseHistory={league.franchiseHistory} currentChampion={playoffBracket?.championTeamId} currentSeason={league.season}
                 canEditIdentity={teamId => sandboxMode || teamId === controlledTeamId}
                 gameMinutes={league.settings.era.numberOfQuarters * league.settings.era.quarterLengthMinutes}
-                onScoringOption={(teamId, playerId, option) => canEditTeam(sandboxMode, controlledTeamId, teamId) && setLeague(l => ({ ...l, teams: l.teams.map(t => t.teamId === teamId ? { ...t, scoringOptions: setScoringOption(t.scoringOptions, playerId, option) } : t) }))}
-                onPlaytime={(teamId, playerId, minutes) => canEditTeam(sandboxMode, controlledTeamId, teamId) && setLeague(l => ({ ...l, teams: l.teams.map(t => t.teamId !== teamId ? t : { ...t, seasons: t.seasons.map(p => p.playerId !== playerId ? p
+                onScoringOption={franchiseRole === 'gm' ? undefined : (teamId, playerId, option) => canEditTeam(sandboxMode, controlledTeamId, teamId) && setLeague(l => ({ ...l, teams: l.teams.map(t => t.teamId === teamId ? { ...t, scoringOptions: setScoringOption(t.scoringOptions, playerId, option) } : t) }))}
+                onPlaytime={franchiseRole === 'gm' ? undefined : (teamId, playerId, minutes) => canEditTeam(sandboxMode, controlledTeamId, teamId) && setLeague(l => ({ ...l, teams: l.teams.map(t => t.teamId !== teamId ? t : { ...t, seasons: t.seasons.map(p => p.playerId !== playerId ? p
                   // A set playtime is EXACT minutes every game; Auto hands the player back to the coach's rotation.
                   : { ...p, minutes: minutes == null ? { ...p.minutes, mode: 'AI' as const } : { ...p.minutes, mode: 'EXACT' as const, target: minutes, baselineTarget: undefined } }) }) }))}
                 onIdentityChange={(teamId, identity) => canEditTeam(sandboxMode, controlledTeamId, teamId) && setLeague(l => ({ ...l, teams: l.teams.map(t => t.teamId === teamId ? { ...t, identity } : t) }))}
                 teams={league.teams} onRunDevelopmentPass={sandboxMode ? runDevelopmentPass : undefined} onSelectPlayer={selectPlayer} injuries={league.injuries}
                 contracts={extras.contracts} capSettings={extras.capSettings} standings={computeStandings(league)}
                 onRelease={(teamId, playerId) => {
-                  if (!canEditTeam(sandboxMode, controlledTeamId, teamId)) return;
+                  if (franchiseRole === 'coach' || !canEditTeam(sandboxMode, controlledTeamId, teamId)) return;
                   const result = waiveToFreeAgency(league, extras, playerId, teamId, managerId);
                   if (result.league === league && result.extras === extras) {
                     pushToast(`Can't release ${playerId} right now (a player stuck to the team can't be waived).`, 'error');
@@ -2194,7 +2227,7 @@ function App() {
             : <FastEditPage teams={league.teams} sandboxMode={sandboxMode} onUpdatePlayer={updatePlayerOnTeam} onSelectPlayer={selectPlayer} />
         )}
 
-        {tab === 'lineupLab' && <LineupLabPage league={league} controlledTeamId={controlledTeamId} onSelectPlayer={selectPlayer} />}
+        {tab === 'lineupLab' && !gmLocked && <LineupLabPage league={league} controlledTeamId={controlledTeamId} onSelectPlayer={selectPlayer} />}
         {tab === 'compare' && (
           league.teams.length === 0
             ? <p className="empty-state">No teams yet.</p>
@@ -2294,7 +2327,7 @@ function App() {
 
         {tab === 'staff' && <StaffPage league={league} controlledTeamId={controlledTeamId} sandboxMode={sandboxMode} onChange={setLeague} />}
         {tab === 'development' && <DevelopmentCenterPage league={league} controlledTeamId={controlledTeamId} sandboxMode={sandboxMode} onChange={setLeague} onSelectPlayer={id => { selectPlayer(id); setTab('playerDevelopment'); }} />}
-        {tab === 'coaching' && <CoachingPage onOpenStaff={() => setTab('staff')} onOpenDevelopment={() => setTab('development')} sandboxMode={sandboxMode} league={league} controlledTeamId={controlledTeamId} onChange={setLeague} onOpenRoster={() => setTab('roster')} />}
+        {tab === 'coaching' && !gmLocked && <CoachingPage onOpenStaff={() => setTab('staff')} onOpenDevelopment={() => setTab('development')} sandboxMode={sandboxMode} league={league} controlledTeamId={controlledTeamId} onChange={setLeague} onOpenRoster={() => setTab('roster')} />}
 
         {tab === 'worldGames' && (
           <WorldGamesPage league={league} freeAgents={extras.freeAgents} controlledTeamId={controlledTeamId} seed={seed + 31_337}
@@ -2601,7 +2634,7 @@ function App() {
           <button onClick={() => setTab('history')}>Open career archive</button>
           <button disabled={!canStartUniverseDraft(league, extras)} onClick={() => setTab('draft')}>Enter the next draft as a prospect</button>
         </section>}
-        {tab === 'dashboard' && controlledTeamId && !coachLocked && <DynastyDesk league={league} extras={extras} teamId={controlledTeamId} onExtras={setExtras} onGo={navigateFromMenu} />}
+        {tab === 'dashboard' && controlledTeamId && franchiseRole !== 'coach' && <DynastyDesk league={league} extras={extras} teamId={controlledTeamId} onExtras={setExtras} onGo={navigateFromMenu} />}
         {tab === 'dashboard' && <ScenarioChallengeProgress league={league} />}
         {tab === 'dashboard' && controlledTeamId && league.frontOffice?.demand?.status === 'active' && league.frontOffice.demand.season === league.season && (() => { const d = league.frontOffice!.demand!, pr = demandProgress(league, d, controlledTeamId); return <div className="tm-banner demand-banner" role="note"><PixelIcon name="warning" size={16} /> <b>Owner's demand</b> Win {d.need} of {d.games}: {pr.won}-{pr.played - pr.won} so far, {d.games - pr.played} to play. <small>{d.text}</small></div>; })()}
         {tab === 'dashboard' && league.historical && !tourClosed && !historyTourDone() && <HistoryTour league={league} onClose={() => setTourClosed(true)}
@@ -2677,7 +2710,10 @@ function App() {
         {tab === 'deadline' && !coachLocked && <DeadlineDayPage league={league} extras={extras} controlledTeamId={controlledTeamId}
           onChange={(l, e) => { setLeague(l); setExtras(e); }} onAdvanceHour={advanceDeadline} onSkipToDeadline={skipDeadline} onGoTo={(t) => setTab(t as Tab)} />}
 
-        {tab === 'gmOffice' && !coachLocked && <GmOfficePage league={league} extras={extras} onAcceptOffer={acceptOffer} onSpectate={spectate} onToggleFiring={setFiringEnabled} />}
+        {tab === 'gmOffice' && <FranchiseOffice league={league} extras={extras} teamId={controlledTeamId} onChange={setLeague} onExtras={setExtras} onGo={navigateFromMenu} onPlayer={selectPlayer}
+          onTeam={id => { setViewedTeamId(id); setTab('teamProfile'); }}>
+          <GmOfficePage league={league} extras={extras} onAcceptOffer={acceptOffer} onSpectate={spectate} onToggleFiring={setFiringEnabled} />
+        </FranchiseOffice>}
 
         {tab === 'transactions' && <TransactionsPage league={league} extras={extras} onSelectPlayer={selectPlayer} />}
 

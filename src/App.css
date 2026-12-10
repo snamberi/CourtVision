@@ -2322,3 +2322,27 @@ a.ad-creative:hover .ad-cta { background: var(--c-bg-ff8f3c, #ff8f3c); }
 @media (max-width: 680px) {
   .boxscore-scroll .col-name { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--c-bg-192333, #192333); }
 }
+
+@media (max-width: 720px) {
+  .box-score-scroll {
+    overflow-x: auto;
+    max-width: 100%;
+  }
+  .box-score-scroll table {
+    min-width: 36rem;
+  }
+  .box-score-scroll thead th:first-child,
+  .box-score-scroll tbody th[scope="row"] {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--panel);
+    box-shadow: 1px 0 var(--line);
+  }
+  .finances-table-wrap .db-table .col-name {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--panel);
+  }
+}

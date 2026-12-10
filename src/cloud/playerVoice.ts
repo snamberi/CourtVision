@@ -69,6 +69,14 @@ export async function loadPolls(page: number, openOnly = false) {
     .order('created_at', { ascending: false }).order('id').range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
   if (openOnly) query.or(`publish_results.eq.true,and(closed_at.is.null,or(scheduled_close_at.is.null,scheduled_close_at.gt.${new Date().toISOString()}))`);
   const { data, error, count } = await query;
+  if (error?.code === '42703' || error?.code === 'PGRST204') {
+    const legacy = client.from('community_polls').select('id,question,options,created_at,closed_at', { count: 'exact' })
+      .order('created_at', { ascending: false }).order('id').range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
+    if (openOnly) legacy.is('closed_at', null);
+    const old = await legacy;
+    if (old.error) throw old.error;
+    return { rows: old.data.map(poll => ({ ...poll, scheduled_close_at: null, publish_results: false })) as Poll[], count: old.count ?? 0 };
+  }
   if (error) throw error;
   return { rows: data as Poll[], count: count ?? 0 };
 }
@@ -90,6 +98,11 @@ export async function castVote(pollId: string, option: number) {
 export async function publishPoll(question: string, options: string[], scheduledClose: string | null = null, publishResults = false) {
   const client = await supa();
   const { error } = await client.from('community_polls').insert({ question, options, scheduled_close_at: scheduledClose, publish_results: publishResults });
+  if ((error?.code === '42703' || error?.code === 'PGRST204') && scheduledClose === null && !publishResults) {
+    const legacy = await client.from('community_polls').insert({ question, options });
+    if (legacy.error) throw legacy.error;
+    return;
+  }
   if (error) throw error;
 }
 

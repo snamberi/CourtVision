@@ -256,3 +256,14 @@ export function rollPotential(seed: number, roll: number): { tier: PotentialTier
   for (const t of POTENTIAL_TIERS) { tier = t; if ((x -= t.odds) < 0) break; }
   return { tier, budget: tier.budget + rng.nextInt(21) - 10 };
 }
+
+export type PreDraftWorkout = 'skip' | 'standard' | 'max';
+export function preDraftWorkout(prime: Prime, seed: number, workout: PreDraftWorkout) {
+  const rng = new RNG(seed + 51051);
+  const effort = workout === 'max' ? 2 : workout === 'standard' ? 1 : 0;
+  const risk = workout === 'max' ? 24 : workout === 'standard' ? 6 : 0;
+  const setback = effort > 0 && rng.next() * 100 < risk;
+  const score = effort === 0 ? 0 : categoryScore(prime.athleticism) * 0.55 + categoryScore(prime.iq) * 0.45 + effort * 3;
+  return { risk, setback, interest: setback ? -4 : effort ? Math.round((score - 45) / 9) : 0,
+    development: setback ? -0.08 : effort * 0.04 };
+}

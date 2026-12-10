@@ -67,7 +67,8 @@ function mergeHunt(a: HuntRecords, b: HuntRecords): HuntRecords {
   for (const [d, r] of Object.entries(a.daily ?? {})) { const o = daily[d]; if (!o || (r.won && !o.won) || (r.won === o.won && r.stop > o.stop)) daily[d] = r; }
   const weekly = { ...(b.weekly ?? {}) };
   for (const [w, r] of Object.entries(a.weekly ?? {})) { const o = weekly[w]; weekly[w] = !o ? r : { ...(huntScore(r) > huntScore(o) ? r : o), tries: max(r.tries, o.tries) }; }
-  return { runs: max(a.runs, b.runs), wins: max(a.wins, b.wins), bestStop: max(a.bestStop, b.bestStop), ...(a.lastSeed != null ? { lastSeed: a.lastSeed } : b.lastSeed != null ? { lastSeed: b.lastSeed } : {}), daily, ...(Object.keys(weekly).length ? { weekly } : {}) };
+  const ranked = { ...(a.ranked ?? {}), ...(b.ranked ?? {}) };
+  return { ...(Object.keys(ranked).length ? { ranked } : {}), runs: max(a.runs, b.runs), wins: max(a.wins, b.wins), bestStop: max(a.bestStop, b.bestStop), ...(a.lastSeed != null ? { lastSeed: a.lastSeed } : b.lastSeed != null ? { lastSeed: b.lastSeed } : {}), daily, ...(Object.keys(weekly).length ? { weekly } : {}) };
 }
 
 function mergeRebuild(a: Record<string, RebuildRecord>, b: Record<string, RebuildRecord>): Record<string, RebuildRecord> {

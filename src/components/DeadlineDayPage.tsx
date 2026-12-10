@@ -1,3 +1,4 @@
+import { counterOffer } from '../simulation/tradeTalks';
 import { classifyBuyerSeller } from '../simulation/aiGM';
 import { useState } from 'react';
 import { ARCHETYPE, rivalAgenda, relationLabel } from '../simulation/gmRivals';
@@ -136,6 +137,7 @@ function Phone({ league, extras, controlledTeamId, offers, day, name, onChange, 
   name: (id: string) => string; onChange: Props['onChange']; onGoTo: Props['onGoTo'];
 }) {
   const [message, setMessage] = useState<string | null>(null);
+  const [counter, setCounter] = useState<{ proposal: TradeProposal; original: TradeProposal; text: string; hour: number } | null>(null);
   const drop = (offer: TradeProposal) => extras.pendingTradeOffers.filter(o => o !== offer);
   const accept = (offer: TradeProposal) => {
     const check = validateTrade(league, extras, offer);
@@ -171,12 +173,27 @@ function Phone({ league, extras, controlledTeamId, offers, day, name, onChange, 
         <p><span className="hint-text">You get</span> {get.join(', ') || 'nobody'}{getPicks ? ` + ${getPicks} pick${getPicks === 1 ? '' : 's'}` : ''}</p>
         <div className="trade-actions">
           <button className="primary" onClick={() => accept(offer)}>Accept</button>
+          <button type="button" onClick={() => {
+            const answer = counterOffer(league, extras, offer, controlledTeamId);
+            if (answer) { setCounter({ ...answer, original: offer, hour: day.hour }); setMessage(null); }
+            else { setCounter(null); setMessage(`${name(partner)} is sticking with the current package at this deadline.`); }
+          }}>Ask for a counter</button>
           <button onClick={() => decline(offer)}>Pass</button>
           <button className="link-button" onClick={() => onGoTo('tradeOffers')}>Full details</button>
         </div>
       </div>;
     })}
-    {message && <p className="hint-text">{message}</p>}
+    {counter && counter.hour === day.hour && offers.includes(counter.original) && <section aria-label="Deadline counteroffer">
+      <p><TeamText text={counter.text} /></p>
+      <button type="button" onClick={() => {
+        const check = validateTrade(league, extras, counter.proposal);
+        if (!check.valid) { setMessage(check.reasons.join(' ')); setCounter(null); return; }
+        const done = executeTrade(league, { ...extras, pendingTradeOffers: drop(counter.original) }, counter.proposal);
+        onChange(done.league, pruneOffers(done.league, done.extras)); setCounter(null); setMessage('Counteroffer accepted.');
+      }}>Accept counteroffer</button>
+      <button type="button" onClick={() => setCounter(null)}>Dismiss counter</button>
+    </section>}
+    {message && <p className="hint-text" role="status">{message}</p>}
     {day.calls.length > 0 && <p className="hint-text deadline-call-log">Calls today: {day.calls.map(c => `${deadlineClock(c.hour)} ${name(c.teamId)}`).join(' · ')}</p>}
   </section>;
 }

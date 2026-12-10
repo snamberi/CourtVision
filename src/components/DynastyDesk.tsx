@@ -48,22 +48,23 @@ export function DynastyDesk({ league, extras, teamId, onExtras, onGo }: {
 
 export function TradeOutcomeReview({ league, extras, teamId }: { league: League; extras: GMLeagueExtras; teamId: string }) {
   const trades = stories50(league).trades.filter(t => t.teamA === teamId || t.teamB === teamId).slice(-8).reverse();
-  const team = league.teams.find(t => t.teamId === teamId);
   return <section aria-label="Trade outcomes">
     <h3>Trade outcomes</h3>
     {trades.length ? <ul>{trades.map(trade => {
       const other = trade.teamA === teamId ? trade.teamB : trade.teamA;
       return <li key={trade.id}><strong>{trade.season}</strong> · {league.teams.find(t => t.teamId === other)?.name ?? other}
-        <ul>{tradeTree50(league, trade, teamId).map(node => {
+        {[teamId, other].map(owner => <section key={owner}><h4>{league.teams.find(t => t.teamId === owner)?.name ?? owner}</h4>
+          <ul>{tradeTree50(league, trade, owner).map(node => {
           const id = node.drafted?.playerId ?? node.asset.id;
-          const player = team?.seasons.find(p => p.playerId === id);
+          const player = league.teams.find(team => team.teamId === owner)?.seasons.find(p => p.playerId === id);
           const contract = extras.contracts[id];
           const path = node.drafted && playerAfterDraft(league, node.drafted, extras);
           return <li key={node.asset.id}>{node.asset.label}{node.drafted && ` became ${node.drafted.playerId}`}{player && ` · Rotation ${player.seasonStats?.gamesPlayed ? (player.seasonStats.minutes / player.seasonStats.gamesPlayed).toFixed(1) : '0'} MPG`}
-            {contract?.teamId === teamId && ` · ${shortMoney(contract.annualSalary)} this season`}{path && path.awards.length > 0 && ` · ${path.awards.length} awards since the draft`}</li>;
-        })}
-        {tradeTree50(league, trade, other).filter(node => node.drafted).map(node =>
-          <li key={node.asset.id}>The other team used {node.asset.label} to draft {node.drafted!.playerId}.</li>)}</ul>
+            {contract?.teamId === owner && ` · ${shortMoney(contract.annualSalary)} this season`}{path && path.awards.length > 0 && ` · ${path.awards.length} awards since the draft`}</li>;
+          })}</ul>
+          <ul>{(league.franchiseHistory ?? []).filter(row => !row.imported && (row.season ?? '') >= trade.season).slice(-4).flatMap(row => row.teamSeasons?.filter(team => team.teamId === owner).map(team =>
+            <li key={row.season}>{row.season} · {team.wins}–{team.losses} · {team.playoffFinish}</li>) ?? [])}</ul>
+        </section>)}
       </li>;
     })}</ul> : <p>No trade receipts for this team.</p>}
   </section>;

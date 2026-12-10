@@ -1,3 +1,4 @@
+import { trackOperation } from '../analytics/track';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
@@ -140,6 +141,9 @@ export function useBackgroundJobs(handlers: Handlers) {
 
     const worker = new Worker(new URL('./seasonWorker.ts', import.meta.url), { type: 'module' });
     const full = league;
+    const started = performance.now();
+    const mode = league.rebuildChallenge ? 'rebuild' : 'franchise';
+    const report = (result: 'completed' | 'paused' | 'failed') => trackOperation(mode, result, league.teams.length, performance.now() - started);
     const engines = startEngineWorkers();
     seasonWorker.current = worker;
     seasonEngines.current = engines.stop;
@@ -155,21 +159,26 @@ export function useBackgroundJobs(handlers: Handlers) {
       if (msg.type === 'progress') {
         seasonSimProgress.set({ pct: msg.pct, played: msg.played, total: msg.total });
       } else if (msg.type === 'done') {
+        report('completed');
         handlersRef.current.onSeasonSimLeague(restoreRetirees(msg.league, full));
         handlersRef.current.onToast(rounds == null ? 'Season simulation finished.' : `Simulated ${total} games.`, 'success');
         finish(true);
       } else if (msg.type === 'paused') {
+        report('paused');
         handlersRef.current.onSeasonSimLeague(restoreRetirees(msg.league, full), true);
         finish(true);
       } else if (msg.type === 'blocked') {
+        report('paused');
         handlersRef.current.onSeasonSimLeague(restoreRetirees(msg.league, full));
         finish(true);
       } else if (msg.type === 'error') {
+        report('failed');
         handlersRef.current.onToast(`Season simulation failed: ${msg.message}`, 'error');
         finish();
       }
     };
     worker.onerror = () => {
+      report('failed');
       handlersRef.current.onToast('Season simulation stopped unexpectedly.', 'error');
       finish();
     };

@@ -50,6 +50,7 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
   const [picksFromB, setPicksFromB] = useState(recall.previous?.picksFromB ?? []);
   const [message, setMessage] = useState<string | null>(null);
   const [counter, setCounter] = useState<Counter | null>(null);
+  const [pinned, setPinned] = useState<{ names: string[]; rows: ReturnType<typeof packageRows> } | null>(null);
   const [review, setReview] = useState(false);
   const [suggestion, setSuggestion] = useState<{ forPackage: string; label: string; reasons: string[] } | null>(null);
 
@@ -81,6 +82,16 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
   const avgBeforeB = computeTeamOverallAverage(teamB);
   const avgAfterB = computeTeamOverallAverage(projectedRoster(teamB, fromB, incomingForB));
 
+  function packageRows() {
+    return [{ team: teamA, outgoing: fromA, incoming: incomingForA, picks: picksFromB, outSalary: salaryA, inSalary: salaryB },
+      { team: teamB, outgoing: fromB, incoming: incomingForB, picks: picksFromA, outSalary: salaryB, inSalary: salaryA }].map(row => {
+        const payroll = row.team.seasons.reduce((sum, player) => sum + (extras.contracts[player.playerId]?.annualSalary ?? 0), 0);
+        const next = projectedRoster(row.team, row.outgoing, row.incoming);
+        const depth = ['PG', 'SG', 'SF', 'PF', 'C'].map(position => `${position} ${next.seasons.filter(p => primaryPosition(p) === position).length}`).join(' · ');
+        const protections = row.picks.map(id => extras.futurePicks?.find(pick => pick.id === id)).filter(pick => pick !== undefined).map(pick => pickLabel(pick)).join(', ');
+        return { name: row.team.name, delta: row.inSalary - row.outSalary, room: extras.capSettings.salaryCap - payroll - row.inSalary + row.outSalary, depth, picks: protections || 'No incoming picks' };
+      });
+  }
   const resetSelection = () => { setFromA([]); setFromB([]); setPicksFromA([]); setPicksFromB([]); };
 
   // When the other side is an AI-controlled team, the rejection reads as their front office's response
@@ -268,6 +279,14 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
         tolerance={tradeTolerance(extras)} empty={!fromA.length && !fromB.length && !picksFromA.length && !picksFromB.length} />
       <details className="franchise-disclosure">
         <summary>Trade breakdown</summary>
+        <button disabled={!fromA.length && !fromB.length && !picksFromA.length && !picksFromB.length}
+          type="button" onClick={() => setPinned({ names: [teamAId, teamBId], rows: packageRows() })}>Save this package for comparison</button>
+        {pinned?.names.join('/') === [teamAId, teamBId].join('/') && <div className="finances-table-wrap">
+          <table className="db-table"><thead><tr><th>Team</th><th>Saved proposal</th><th>Current proposal</th></tr></thead>
+            <tbody>{packageRows().map((row, index) => <tr key={row.name}><th scope="row">{row.name}</th>
+              {[pinned.rows[index], row].map((option, i) => <td key={i}>Room {shortMoney(option.room)} · Payroll change {shortMoney(option.delta)}<br />{option.depth}<br />{option.picks}</td>)}
+            </tr>)}</tbody></table>
+        </div>}
         <p className="hint-text">A pick in its protected draft range stays with the original team. You can protect your own unresolved picks.</p>
       <div className="trade-comparison">
         <div><strong><TeamLink name={teamA.name} /> sends:</strong> {shortMoney(salaryA)} <small className="hint-text">· {directionLabel(sides.a.direction)}{showValues && <> · their view: give {sides.a.give.toFixed(0)} / get {sides.a.receive.toFixed(0)}</>}</small></div>

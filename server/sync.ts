@@ -97,6 +97,7 @@ export async function handleSync(req: Request, env: SupaEnv | null, now = new Da
     // Each public table on its own: one a database rejects (an older schema without a newer weekly board, say) is
     // skipped and logged, and never fails the sync: the progress itself is already saved above.
     const stamp = now.toISOString();
+    const rankedHunt = d.ranked.filter(row => row.event.startsWith('rh:'));
     const weeklyRow = (w: (typeof d.weekly)[number]) => ({ ...w, updated_at: stamp });
     const writes: [string, Promise<unknown>][] = [
       ['profile', rest(env, 'PATCH', `profiles?id=eq.${id}`, { level: d.profile.level, xp: d.profile.xp, stats: { ...d.profile.stats, honors, lastSeen: stamp }, updated_at: stamp }, 'return=minimal', f)],
@@ -107,7 +108,8 @@ export async function handleSync(req: Request, env: SupaEnv | null, now = new Da
       ['daily_legend', upsert(env, 'daily_legend', own(d.daily), 'day,user_id', f)],
       ['rebuild_records', upsert(env, 'rebuild_records', own(d.rebuild), 'scenario,user_id', f)],
       ['code_results', upsert(env, 'code_results', own(d.codes.map(c => ({ ...c, updated_at: stamp }))), 'code,user_id', f)],
-      ['ranked_events', upsert(env, 'ranked_events', own(d.ranked), 'user_id,event', f)],
+      ['ranked_events', upsert(env, 'ranked_events', own(d.ranked.filter(row => !row.event.startsWith('rh:'))), 'user_id,event', f)],
+      ...(rankedHunt.length ? [['ranked_hunt', rest(env, 'POST', 'ranked_events?on_conflict=user_id,event', own(rankedHunt), 'resolution=ignore-duplicates,return=minimal', f)] as [string, Promise<unknown>]] : []),
     ];
     const settled = await Promise.allSettled(writes.map(([, w]) => w));
     const skipped = writes.map(([name], i) => (settled[i].status === 'rejected' ? name : null)).filter((n): n is string => !!n);

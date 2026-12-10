@@ -553,6 +553,7 @@ export interface GameSettings {
   eraThreeVolume?: number;
   /** Coach-only: the AI runs your front office (trades, signings, draft, re-signing); you coach (see coachOnly.ts). */
   coachOnly?: boolean;
+  franchiseRole?: 'combined' | 'coach' | 'gm';
 }
 
 export const REALISTIC_ERA_MODERN: EraRules = {

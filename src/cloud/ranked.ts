@@ -1,5 +1,6 @@
 /*
  * Ranked seasons: one a month (UTC). Scoring events earn rank points, the best result per event counting:
+ *   Ranked Hunt       one weekly result, 12 per series cleared or 120 for the title
  *   Daily Legend      a win 40, otherwise 3 per series won (up to 27)
  *   Rebuild of Week   25 per star, 25 more for a title (up to 100)
  *   Career of Week    half the Legacy Score (up to 100)
@@ -10,6 +11,7 @@
 export const seasonOf = (isoDay: string) => isoDay.slice(0, 7);
 export const currentSeason = (now = new Date()) => now.toISOString().slice(0, 7);
 
+export const rankedHuntPoints = (won: boolean, stop: number) => won ? 120 : Math.min(108, Math.max(0, stop) * 12);
 export const dailyLegendPoints = (won: boolean, stop: number) => (won ? 40 : Math.min(27, Math.max(0, stop) * 3));
 export const weeklyRebuildPoints = (stars: number, title: boolean) => Math.min(100, Math.max(0, stars) * 25 + (title ? 25 : 0));
 export const weeklyCareerPoints = (legacy: number) => Math.min(100, Math.max(0, Math.round(legacy / 2)));

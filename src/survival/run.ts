@@ -193,6 +193,12 @@ function signOffer(h: NbaHistory, run: SurvivalRun, opp: HuntTeam): string[] {
   const options = opp.roster.filter(id => !have.has(card(h, id).playerId)).slice(0, 6);
   const rng = new RNG(run.seed * 43 + run.games.length * 7);
   const out: string[] = [];
+  if (!run.daily && run.level !== 'legend' && run.roster.length <= 7 && options.length > 3) {
+    const byPosition = run.roster.map(id => card(h, id).pos);
+    const needed = options.reduce((best, id, index) =>
+      byPosition.filter(pos => pos === card(h, id).pos).length < byPosition.filter(pos => pos === card(h, options[best]).pos).length ? index : best, 0);
+    out.push(options.splice(needed, 1)[0]);
+  }
   while (out.length < 3 && options.length) out.push(options.splice(rng.nextInt(options.length), 1)[0]);
   return out.sort((a, b) => card(h, b).ovr - card(h, a).ovr);
 }
@@ -236,6 +242,12 @@ export function emergencyOffer(h: NbaHistory, run: SurvivalRun): string[] {
   const options = pool.cards.filter(c => !have.has(c.playerId) && c.ovr >= avg - 6 && c.ovr <= avg - 1);
   const rng = new RNG(run.seed * 263 + roundNo(run) * 41);
   const out: string[] = [];
+  if (!run.daily && run.level !== 'legend' && run.roster.length <= 7 && options.length > 3) {
+    const byPosition = run.roster.map(id => card(h, id).pos);
+    const needed = options.reduce((best, candidate, index) =>
+      byPosition.filter(pos => pos === candidate.pos).length < byPosition.filter(pos => pos === options[best].pos).length ? index : best, 0);
+    out.push(options.splice(needed, 1)[0].id);
+  }
   while (out.length < 3 && options.length) out.push(options.splice(rng.nextInt(options.length), 1)[0].id);
   return out.sort((a, b) => card(h, b).ovr - card(h, a).ovr);
 }
