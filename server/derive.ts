@@ -297,6 +297,7 @@ export function publicAvatar(blob: ProgressBlob, level: number, honors: string[]
   let frame: string | undefined;
   try { frame = (JSON.parse(read('cv-profile-equip') ?? '{}') as { avatarFrame?: string }).avatarFrame; } catch { /* none */ }
   const f = avatarFrameDef(frame);
+  if (f.passTier != null && !owner && !bought.includes(f.id)) return encodeAvatar(look, 'none');
   const modes = f.modes ? earnedModeAchievements(read) : [];
   const hours = playTime(read, new Date()).playSeconds / 3600;
   const ok = owner || (f.staff ? false : f.account ? true : f.hours != null ? hours >= f.hours : f.modes ? f.modes.some(m => modes.includes(m)) : f.honors ? f.honors.some(h => honors.includes(h)) : f.level != null ? level >= f.level : true);

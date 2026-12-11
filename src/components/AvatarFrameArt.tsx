@@ -1,6 +1,7 @@
 /* oxlint-disable react/only-export-components -- Pure SVG drawing helpers, not a Fast Refresh component boundary. */
 import type { CSSProperties, ReactNode } from 'react';
 import type { AvatarFrameId } from '../profile/avatarFrames';
+import { PASS_FRAMES } from '../profile/rankedPassCosmetics';
 import { pixelTextPath, pixelTextWidth } from '../visuals/pixelFont';
 
 // All artwork stays inside the 100×100 box, with a clear 62×62 portrait aperture.
@@ -193,6 +194,44 @@ export function frameArtwork(id: AvatarFrameId): { under?: ReactNode; over: Reac
     case 'clock50': return clockFrame('50H', silver);
     case 'clock100': return clockFrame('100H', gold, true);
     case 'clock500': return clockFrame('500H', blue, true, true);
+    case 'ranked-pass-press': return { over: <>
+      <Ring metal={jade} />
+      {[[16, 16], [84, 16], [16, 84], [84, 84]].map(([x, y]) => <g key={`${x}:${y}`} transform={`translate(${x} ${y})`}>
+        <path d="M-11-7H11V7H-11Z" fill="#154d42" stroke={INK} strokeWidth="2" />
+        <path d="M-9-5H9V5H-9ZM0-5V5M-9-2H-5V2H-9M9-2H5V2H9" fill="none" stroke="#b6ffce" />
+        <rect x="-1.5" y="-1.5" width="3" height="3" fill="#80e4b7" />
+      </g>)}
+    </> };
+    case 'ranked-pass-glass': return { over: <>
+      <Ring metal={blue} r={36} />
+      <path d="M5 32V5H32M68 5H95V32M5 68V95H32M68 95H95V68" fill="none" stroke={INK} strokeWidth="8" />
+      <path d="M5 32V5H32M68 5H95V32M5 68V95H32M68 95H95V68" fill="none" stroke="#4896ce" strokeWidth="5" />
+      <path d="M8 23V8H23M77 8H92V23M8 77V92H23M77 92H92V77" fill="none" stroke="#d6f4ff" strokeWidth="1.5" />
+      <path d="M37 83H63V88H37Z" fill="#ff7a64" stroke={INK} strokeWidth="2" />
+      <path d="M42 88L46 97H54L58 88M48 88L50 96L52 88" fill="none" stroke="#d6f4ff" />
+    </> };
+    case 'ranked-pass-afterhours': return { over: <>
+      <Ring metal={violet} />
+      {around(8, 43, (x, y, i) => <g transform={`translate(${Math.round(x)} ${Math.round(y)}) rotate(${i * 45})`}>
+        <path d="M-6-4H6V4H-6Z" fill="#311f55" stroke={INK} strokeWidth="2" />
+        <path d="M-4-2H-1V1H-4ZM1-2H4V1H1Z" fill={i % 2 ? '#ff9adf' : '#b8afff'} />
+      </g>)}
+    </> };
+    case 'ranked-pass-foundry': return { over: <>
+      <Ring metal={copper} r={35} rivets />
+      <path d="M32 2H68V18H60V20H40V18H32ZM32 82H40V80H60V82H68V98H32Z" fill="#46272b" stroke={INK} strokeWidth="2" />
+      <path d="M36 5H64V8H36ZM36 91H64V95H36Z" fill="#ffcf72" />
+      <path d="M38 11H46V15H38ZM54 11H62V15H54ZM38 84H46V88H38ZM54 84H62V88H54Z" fill="#ff8551" />
+      <Gem x={12} y={50} color="#ffb958" size={5} /><Gem x={88} y={50} color="#ffb958" size={5} />
+    </> };
+    case 'ranked-pass-lastshot': return { over: <>
+      <Ring metal={silver} r={37} />
+      {around(8, 41, (x, y, i) => <Gem x={Math.round(x)} y={Math.round(y)} size={i % 2 ? 5 : 3}
+        color={['#85eed9', '#9abcff', '#daa1ff', '#ffa6ce', '#ffcd82', '#ffa6ce', '#daa1ff', '#9abcff'][i]} />)}
+      <path d="M50 1H52V6H55V9H61V12H55V15H52V20H48V15H45V12H39V9H45V6H48V1Z" fill="#e7fbff" stroke={INK} strokeWidth="1.5" />
+      <path d="M41 83H59V92H54V97H46V92H41Z" fill="#172657" stroke="#b6bffe" strokeWidth="2" />
+      <path d="M45 86H55V89H45ZM48 91H52V94H48Z" fill="#ffdc9e" />
+    </> };
     default: return { over:<circle cx="50" cy="50" r="32" fill="none" stroke="#3a4a5f" strokeWidth="1.5" /> };
   }
 }
@@ -211,4 +250,4 @@ function clockFrame(text: string, metal: Metal, gems = false, crown = false): { 
   };
 }
 
-export const frameAccent = (id: string): CSSProperties => ({ '--frame-accent': ({ rookie:'#e79857', courtside:'#dabb83', neon:'#6fe3ee', blaze:'#ff935c', dragon:'#7ae0ae', celestial:'#b8a0f4', bronzeCrest:'#d7a277', silverWings:'#c0deef', goldCrown:'#f7d278', undefeated:'#b8d4e5', perfectGold:'#f7d278', founding:'#efb57e', sovereign:'#79c9ff', cobweb:'#a87ef0', giftWrap:'#e8323c', clock10:'#d48643', clock50:'#b2cddd', clock100:'#edbd49', clock500:'#4b9eff' } as Record<string,string>)[id] ?? '#8797ac' } as CSSProperties);
+export const frameAccent = (id: string): CSSProperties => ({ '--frame-accent': PASS_FRAMES.find(frame => frame.id === id)?.accent ?? ({ rookie:'#e79857', courtside:'#dabb83', neon:'#6fe3ee', blaze:'#ff935c', dragon:'#7ae0ae', celestial:'#b8a0f4', bronzeCrest:'#d7a277', silverWings:'#c0deef', goldCrown:'#f7d278', undefeated:'#b8d4e5', perfectGold:'#f7d278', founding:'#efb57e', sovereign:'#79c9ff', cobweb:'#a87ef0', giftWrap:'#e8323c', clock10:'#d48643', clock50:'#b2cddd', clock100:'#edbd49', clock500:'#4b9eff' } as Record<string,string>)[id] ?? '#8797ac' } as CSSProperties);

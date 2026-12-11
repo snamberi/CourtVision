@@ -6167,6 +6167,162 @@ const MISSION_POOL = [
 ];
 new Map(MISSION_POOL.map((m) => [m.id, m]));
 //#endregion
+//#region src/profile/rankedPassCosmetics.ts
+const PASS_ICONS = [
+	{
+		id: "ranked-pass-clock",
+		name: "Shot Clock",
+		tier: 31,
+		rows: [
+			"..........",
+			".kkkkkkkk.",
+			"kgwwwwwwgk",
+			"kgkkkkkkgk",
+			"kgkwkwwkgk",
+			"kgkkkwkkgk",
+			"kgkwkkwkgk",
+			"kgkwwwwkgk",
+			"kggggggggk",
+			".kkkkkkkk."
+		],
+		palette: {
+			g: "#24a382",
+			w: "#d7ffaf"
+		}
+	},
+	{
+		id: "ranked-pass-rim",
+		name: "Rim Rattle",
+		tier: 34,
+		rows: [
+			"..s.....s.",
+			"...s...s..",
+			"....gg....",
+			"..kgggk...",
+			".kggGgGk..",
+			"kwwwwwwwwk",
+			".kbbbbbbk.",
+			"..kbwbwk..",
+			"...kwbk...",
+			"....kk...."
+		],
+		palette: {
+			s: "#9eebff",
+			g: "#ffb85b",
+			G: "#d47645",
+			b: "#3387d7",
+			w: "#e5f6ff"
+		}
+	},
+	{
+		id: "ranked-pass-playbook",
+		name: "Ghost Playbook",
+		tier: 37,
+		rows: [
+			"....pp....",
+			"..ppwwpp..",
+			".pwppppwp.",
+			".pwpBwpwp.",
+			".pwwpwpwp.",
+			".pwpppwpp.",
+			".pwpwwpwp.",
+			".pwwppwwp.",
+			".pwpwwpwp.",
+			"..p....p.."
+		],
+		palette: {
+			p: "#8262d2",
+			w: "#f0c8ff",
+			B: "#56438d"
+		}
+	},
+	{
+		id: "ranked-pass-bolt",
+		name: "Buzzer Bolt",
+		tier: 40,
+		rows: [
+			".....www..",
+			"....wggw..",
+			"...wggw...",
+			"..wggw....",
+			".wgggww...",
+			".wwGggw..s",
+			"...wGw..s.",
+			"..wGw.....",
+			"..ww..s...",
+			".w........"
+		],
+		palette: {
+			g: "#ffca4f",
+			G: "#e57f31",
+			w: "#fff3a6",
+			s: "#f5a544"
+		}
+	},
+	{
+		id: "ranked-pass-prism",
+		name: "Prism Hoops",
+		tier: 43,
+		rows: [
+			"..s....s..",
+			"...wkkw...",
+			"..wbbppw..",
+			".wbbkwppw.",
+			".wbkkgwpw.",
+			"wbbkgwpppw",
+			".wbwkkppw.",
+			".wbpkkppw.",
+			"..wppbbw..",
+			"...wwww..."
+		],
+		palette: {
+			s: "#a4ffed",
+			g: "#ffe890",
+			b: "#54dcf5",
+			p: "#bc86ff",
+			w: "#fff0f8"
+		}
+	}
+];
+const PASS_NAME_COLORS = [
+	{
+		id: "ranked-pass-mint",
+		name: "Backboard Mint",
+		tier: 32,
+		css: "linear-gradient(90deg, #64dfbf, #ddffba, #64dfbf)",
+		anim: "shimmer"
+	},
+	{
+		id: "ranked-pass-steel",
+		name: "Cold Steel",
+		tier: 35,
+		css: "linear-gradient(90deg, #8eb8fe, #f0faff 53%, #8eb8fe)",
+		anim: "flow"
+	},
+	{
+		id: "ranked-pass-blacklight",
+		name: "Blacklight",
+		tier: 38,
+		css: "linear-gradient(90deg, #c5a0ff, #ff9ed9, #c5a0ff)",
+		anim: "pulse"
+	},
+	{
+		id: "ranked-pass-gold",
+		name: "Overtime Gold",
+		tier: 41,
+		css: "linear-gradient(90deg, #ffaa5a, #fff1ac, #ffaa5a)",
+		anim: "shimmer"
+	},
+	{
+		id: "ranked-pass-spectrum",
+		name: "Spectrum Shift",
+		tier: 44,
+		css: "linear-gradient(90deg, #77f2d6, #8ebdff, #ebafff, #ffd59c, #77f2d6)",
+		anim: "flow"
+	}
+];
+const rankedPassHow = (tier) => `Ranked Pass tier ${tier}`;
+//#endregion
 //#region src/profile/cosmetics.ts
 const byTrophies = (kind, id) => ({ trophies: trophyNeed(kind, id) ?? 5e3 });
 /** Owner's Box rewards, by your best owner legacy anywhere (see ownerBox.ts). */
@@ -7316,7 +7472,16 @@ const ICONS = [
 		anim: "twinkle",
 		rule: { shop: "evt-christmas-icon" },
 		how: "Winter Wonderland event shop"
-	}
+	},
+	...PASS_ICONS.map(({ id, name, tier, palette }) => ({
+		id,
+		name,
+		base: id,
+		recolor: palette,
+		nativeGrid: true,
+		rule: { shop: id },
+		how: rankedPassHow(tier)
+	}))
 ];
 const color = (id, name, css, rule = byRoad("color", id)) => ({
 	id,
@@ -7522,9 +7687,18 @@ const NAME_COLORS = [
 		anim: "flow",
 		rule: { shop: "evt-christmas-color" },
 		how: "Winter Wonderland event shop"
-	}
+	},
+	...PASS_NAME_COLORS.map(({ id, name, tier, css, anim }) => ({
+		id,
+		name,
+		css,
+		anim,
+		rule: { shop: id },
+		how: rankedPassHow(tier)
+	}))
 ];
 [...LEVEL_ROAD.filter(([, k]) => k === "title").map(([, , id]) => id)];
+({ ...Object.fromEntries(PASS_ICONS.map(({ id, rows }) => [id, rows])) });
 //#endregion
 //#region src/relics/shopCosmetics.ts
 const SHOP_COSMETIC_PRICE = {

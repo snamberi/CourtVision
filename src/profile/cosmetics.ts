@@ -12,6 +12,7 @@ import { readMissions, missionsClaimed, missionTitles } from '../retention/missi
 import { seasonTiers, seasonTitles, seasonRule, seasonHow, SEASONS } from '../retention/season';
 import { shopOwned } from '../relics/shopOwned';
 import { SECRET_HOW } from '../relics/secretCosmetics';
+import { PASS_ICONS, PASS_NAME_COLORS, rankedPassHow } from './rankedPassCosmetics';
 
 /** Complete team sets and legendary cards in the album (read straight from storage; see cards/cards.ts). */
 function albumCounts(read: Read): { sets: number; legendary: number } {
@@ -136,7 +137,7 @@ const TIERS = ['bronze', 'silver', 'gold', 'platinum', 'diamond', 'legend'];
 
 // ---------------------------------------------------------------- icons
 
-export interface IconDef extends Cosmetic { base: string; recolor?: Record<string, string>; anim?: IconAnim; /** Flame colours for the flicker (fire by default; gold on crowns). */ fx?: 'fire' | 'gold' | 'blue' }
+export interface IconDef extends Cosmetic { base: string; recolor?: Record<string, string>; anim?: IconAnim; nativeGrid?: boolean; /** Flame colours for the flicker (fire by default; gold on crowns). */ fx?: 'fire' | 'gold' | 'blue' }
 const icon = (id: string, name: string, base = id, recolor?: Record<string, string>, rule: Rule = byRoad('icon', id)): IconDef =>
   ({ id, name, base, recolor, rule, how: levelHow(rule) });
 const jersey = (id: string, name: string, main: string, dark: string, trim = '#f4f0e6') => icon(id, name, 'jersey', { j: main, J: dark, w: trim });
@@ -208,6 +209,7 @@ export const ICONS: IconDef[] = [
   // Holiday events: bought with event coins while the event is on (retention/holidayShop.ts).
   { id: 'evt-halloween-icon', name: "Jack-o'-ball", base: 'ball', recolor: { o: '#ff7a1a', O: '#1a1024' }, anim: 'flicker' as IconAnim, rule: { shop: 'evt-halloween-icon' } as Rule, how: 'Spooky Season event shop' },
   { id: 'evt-christmas-icon', name: 'Ornament', base: 'ball', recolor: { o: '#e8323c', O: '#ffd166' }, anim: 'twinkle' as IconAnim, rule: { shop: 'evt-christmas-icon' } as Rule, how: 'Winter Wonderland event shop' },
+  ...PASS_ICONS.map(({ id, name, tier, palette }) => ({ id, name, base: id, recolor: palette, nativeGrid: true, rule: { shop: id }, how: rankedPassHow(tier) })),
 ];
 export type IconId = string;
 
@@ -278,6 +280,7 @@ export const NAME_COLORS: (Cosmetic & { css: string; anim?: ColorAnim })[] = [
   // Holiday events.
   { id: 'evt-halloween-color', name: 'Candy corn', css: 'linear-gradient(90deg, #ffd23f, #ff7a1a, #fff6e0, #ff7a1a, #ffd23f)', anim: 'flow' as ColorAnim, rule: { shop: 'evt-halloween-color' } as Rule, how: 'Spooky Season event shop' },
   { id: 'evt-christmas-color', name: 'Candy cane', css: 'repeating-linear-gradient(90deg, #e8323c 0 8px, #ffffff 8px 16px)', anim: 'flow' as ColorAnim, rule: { shop: 'evt-christmas-color' } as Rule, how: 'Winter Wonderland event shop' },
+  ...PASS_NAME_COLORS.map(({ id, name, tier, css, anim }) => ({ id, name, css, anim, rule: { shop: id }, how: rankedPassHow(tier) })),
 ];
 
 /** Titles on the level road, in order (Rookie GM is everyone's first). */
@@ -398,6 +401,7 @@ export const PALETTE: Record<string, string> = {
   j: '#f47b20', J: '#b8561a',
 };
 export const SPRITES: Record<string, string[]> = {
+  ...Object.fromEntries(PASS_ICONS.map(({ id, rows }) => [id, rows])),
   ball: ['...kkkk...', '..kooOok..', '.koOoOooOk', 'kooOoOoook', 'kOOOOOOOOk', 'koooOoOook', 'kooOooOook', '.kooOooOk.', '..kooOok..', '...kkkk...'],
   hoop: ['kkkkkkkkkk', 'kwwwwwwwwk', 'kwwkkkkwwk', 'kwwkwwkwwk', 'kkkkkkkkkk', '.oooooooo.', '.kwkwkwkw.', '..wkwkwk..', '..kwkwkw..', '...wkwk...'],
   sneaker: ['..........', '..kkkk....', '..kwwk....', '..kwwkkk..', '.kwwwwwwk.', 'kwwoowwwwk', 'kwwoowwwwk', 'kkkkkkkkkk', 'kOOOOOOOOk', '.kkkkkkkk.'],

@@ -1547,14 +1547,23 @@ function applyDeliveries(state, deliveries) {
 //#region server/deliveries.ts
 async function addServerDeliveries(storage, userId, env, f) {
 	let vault = loadRelics((key) => storage[key] ?? null);
+	const passCosmetics = /* @__PURE__ */ new Set();
 	for (let offset = 0;; offset += 1e3) {
 		const rows = await rest(env, "GET", `reward_receipts?user_id=eq.${userId}&select=id,coins,spins,lucky,gems,items,cosmetics,label&order=id&limit=1000&offset=${offset}`, void 0, void 0, f);
 		vault = applyDeliveries(vault, rows);
+		for (const receipt of rows) {
+			if (!receipt.id.startsWith(`ranked-pass-cosmetic:${userId}:`)) continue;
+			for (const id of receipt.cosmetics ?? []) passCosmetics.add(id);
+		}
 		if (rows.length < 1e3) break;
 	}
+	const cosmetics = [...(vault.cosmetics ?? []).filter((id) => !id.startsWith("ranked-pass-")), ...passCosmetics];
 	return {
 		...storage,
-		"cv-relics": JSON.stringify(vault)
+		"cv-relics": JSON.stringify({
+			...vault,
+			cosmetics
+		})
 	};
 }
 /** Today's franchises by city (the game ships no official team names). */
@@ -7976,6 +7985,199 @@ function shopOwned(read = localRead) {
 	}
 }
 //#endregion
+//#region src/profile/rankedPassCosmetics.ts
+const PASS_ICONS = [
+	{
+		id: "ranked-pass-clock",
+		name: "Shot Clock",
+		tier: 31,
+		rows: [
+			"..........",
+			".kkkkkkkk.",
+			"kgwwwwwwgk",
+			"kgkkkkkkgk",
+			"kgkwkwwkgk",
+			"kgkkkwkkgk",
+			"kgkwkkwkgk",
+			"kgkwwwwkgk",
+			"kggggggggk",
+			".kkkkkkkk."
+		],
+		palette: {
+			g: "#24a382",
+			w: "#d7ffaf"
+		}
+	},
+	{
+		id: "ranked-pass-rim",
+		name: "Rim Rattle",
+		tier: 34,
+		rows: [
+			"..s.....s.",
+			"...s...s..",
+			"....gg....",
+			"..kgggk...",
+			".kggGgGk..",
+			"kwwwwwwwwk",
+			".kbbbbbbk.",
+			"..kbwbwk..",
+			"...kwbk...",
+			"....kk...."
+		],
+		palette: {
+			s: "#9eebff",
+			g: "#ffb85b",
+			G: "#d47645",
+			b: "#3387d7",
+			w: "#e5f6ff"
+		}
+	},
+	{
+		id: "ranked-pass-playbook",
+		name: "Ghost Playbook",
+		tier: 37,
+		rows: [
+			"....pp....",
+			"..ppwwpp..",
+			".pwppppwp.",
+			".pwpBwpwp.",
+			".pwwpwpwp.",
+			".pwpppwpp.",
+			".pwpwwpwp.",
+			".pwwppwwp.",
+			".pwpwwpwp.",
+			"..p....p.."
+		],
+		palette: {
+			p: "#8262d2",
+			w: "#f0c8ff",
+			B: "#56438d"
+		}
+	},
+	{
+		id: "ranked-pass-bolt",
+		name: "Buzzer Bolt",
+		tier: 40,
+		rows: [
+			".....www..",
+			"....wggw..",
+			"...wggw...",
+			"..wggw....",
+			".wgggww...",
+			".wwGggw..s",
+			"...wGw..s.",
+			"..wGw.....",
+			"..ww..s...",
+			".w........"
+		],
+		palette: {
+			g: "#ffca4f",
+			G: "#e57f31",
+			w: "#fff3a6",
+			s: "#f5a544"
+		}
+	},
+	{
+		id: "ranked-pass-prism",
+		name: "Prism Hoops",
+		tier: 43,
+		rows: [
+			"..s....s..",
+			"...wkkw...",
+			"..wbbppw..",
+			".wbbkwppw.",
+			".wbkkgwpw.",
+			"wbbkgwpppw",
+			".wbwkkppw.",
+			".wbpkkppw.",
+			"..wppbbw..",
+			"...wwww..."
+		],
+		palette: {
+			s: "#a4ffed",
+			g: "#ffe890",
+			b: "#54dcf5",
+			p: "#bc86ff",
+			w: "#fff0f8"
+		}
+	}
+];
+const PASS_NAME_COLORS = [
+	{
+		id: "ranked-pass-mint",
+		name: "Backboard Mint",
+		tier: 32,
+		css: "linear-gradient(90deg, #64dfbf, #ddffba, #64dfbf)",
+		anim: "shimmer"
+	},
+	{
+		id: "ranked-pass-steel",
+		name: "Cold Steel",
+		tier: 35,
+		css: "linear-gradient(90deg, #8eb8fe, #f0faff 53%, #8eb8fe)",
+		anim: "flow"
+	},
+	{
+		id: "ranked-pass-blacklight",
+		name: "Blacklight",
+		tier: 38,
+		css: "linear-gradient(90deg, #c5a0ff, #ff9ed9, #c5a0ff)",
+		anim: "pulse"
+	},
+	{
+		id: "ranked-pass-gold",
+		name: "Overtime Gold",
+		tier: 41,
+		css: "linear-gradient(90deg, #ffaa5a, #fff1ac, #ffaa5a)",
+		anim: "shimmer"
+	},
+	{
+		id: "ranked-pass-spectrum",
+		name: "Spectrum Shift",
+		tier: 44,
+		css: "linear-gradient(90deg, #77f2d6, #8ebdff, #ebafff, #ffd59c, #77f2d6)",
+		anim: "flow"
+	}
+];
+const PASS_FRAMES = [
+	{
+		id: "ranked-pass-press",
+		name: "Full-Court Press",
+		tier: 33,
+		blurb: "A mint hardwood frame with a half-court diagram in each corner.",
+		accent: "#75e8b1"
+	},
+	{
+		id: "ranked-pass-glass",
+		name: "Glass Backboard",
+		tier: 36,
+		blurb: "Brushed steel, blue glass brackets, and a red breakaway rim.",
+		accent: "#9edfff"
+	},
+	{
+		id: "ranked-pass-afterhours",
+		name: "After Hours",
+		tier: 39,
+		blurb: "Violet arena lights on a midnight frame.",
+		accent: "#d69eff"
+	},
+	{
+		id: "ranked-pass-foundry",
+		name: "Finals Foundry",
+		tier: 42,
+		blurb: "An amber ring capped by molten score bars.",
+		accent: "#ffbf65"
+	},
+	{
+		id: "ranked-pass-lastshot",
+		name: "The Last Shot",
+		tier: 45,
+		blurb: "A prismatic championship frame with a starburst at the buzzer.",
+		accent: "#b8f3ff"
+	}
+];
+const rankedPassHow = (tier) => `Ranked Pass tier ${tier}`;
+//#endregion
 //#region src/profile/cosmetics.ts
 /** Complete team sets and legendary cards in the album (read straight from storage; see cards/cards.ts). */
 function albumCounts(read) {
@@ -9014,6 +9216,15 @@ const jersey = (id, name, main, dark, trim = "#f4f0e6") => icon(id, name, "jerse
 		anim,
 		rule: { shop: id },
 		how: "Relic Shop"
+	})),
+	...PASS_ICONS.map(({ id, name, tier, palette }) => ({
+		id,
+		name,
+		base: id,
+		recolor: palette,
+		nativeGrid: true,
+		rule: { shop: id },
+		how: rankedPassHow(tier)
 	}))
 ];
 const color = (id, name, css, rule = byRoad("color", id)) => ({
@@ -9146,7 +9357,15 @@ const animated = (id, name, css, anim) => {
 		rule: { shop: id },
 		how: "Relic Shop"
 	})),
-	animated("immortal", "Immortal", "linear-gradient(90deg, #ff4d2e, #ffd166, #6fdc93, #4fd6d6, #c79bff, #ff4dd2, #ff4d2e)", "flow")
+	animated("immortal", "Immortal", "linear-gradient(90deg, #ff4d2e, #ffd166, #6fdc93, #4fd6d6, #c79bff, #ff4dd2, #ff4d2e)", "flow"),
+	...PASS_NAME_COLORS.map(({ id, name, tier, css, anim }) => ({
+		id,
+		name,
+		css,
+		anim,
+		rule: { shop: id },
+		how: rankedPassHow(tier)
+	}))
 ];
 /** Titles on the level road, in order (Rookie GM is everyone's first). */
 const ROAD_TITLES = ["Rookie GM", ...LEVEL_ROAD.filter(([, k]) => k === "title").map(([, , id]) => id)];
@@ -9454,6 +9673,7 @@ const ALBUM_TITLES = [
 		n: 15
 	}
 ];
+({ ...Object.fromEntries(PASS_ICONS.map(({ id, rows }) => [id, rows])) });
 //#endregion
 //#region src/profile/avatarFrames.ts
 const lvl = (id) => roadLevel("avatarFrame", id) ?? 750;
@@ -9599,7 +9819,14 @@ const AVATAR_FRAMES = [
 		name: "Five Hundred Hours",
 		blurb: "A sapphire clock ring under a crown: 500 hours played.",
 		hours: 500
-	}
+	},
+	...PASS_FRAMES.map(({ id, name, tier, blurb }) => ({
+		id,
+		name,
+		blurb,
+		shop: id,
+		passTier: tier
+	}))
 ];
 const avatarFrameDef = (id) => AVATAR_FRAMES.find((f) => f.id === id) ?? AVATAR_FRAMES[0];
 //#endregion
@@ -12166,6 +12393,7 @@ function publicAvatar(blob, level, honors, owner = false) {
 		frame = JSON.parse(read("cv-profile-equip") ?? "{}").avatarFrame;
 	} catch {}
 	const f = avatarFrameDef(frame);
+	if (f.passTier != null && !owner && !bought.includes(f.id)) return encodeAvatar(look, "none");
 	const modes = f.modes ? earnedModeAchievements(read) : [];
 	const hours = playTime(read, /* @__PURE__ */ new Date()).playSeconds / 3600;
 	const ok = owner || (f.staff ? false : f.account ? true : f.hours != null ? hours >= f.hours : f.modes ? f.modes.some((m) => modes.includes(m)) : f.honors ? f.honors.some((h) => honors.includes(h)) : f.level != null ? level >= f.level : true);

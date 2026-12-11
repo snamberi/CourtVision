@@ -12,16 +12,18 @@ export interface ClutchRound {
 }
 
 export interface RankedPassReward {
-  points: number;
+  tier: number;
+  xp: number;
   coins: number;
   spins: number;
   lucky: number;
   gems: number;
+  cosmetic: string | null;
   claimed: boolean;
 }
 
 export interface RankedPassState {
-  points: number;
+  xp: number;
   rewards: RankedPassReward[];
   receipts: Delivery[];
 }
@@ -48,6 +50,7 @@ export async function rankedPass(season: string, claim = false): Promise<RankedP
   const { data, error } = await client.rpc('cv_ranked_pass', { p_season: season, p_claim: claim });
   if (error) throw rpcError(error);
   const pass = data as RankedPassState;
+  if (!Number.isFinite(pass?.xp)) throw new Error('Ranked Pass XP is waiting for the server update.');
   if (pass.receipts.length) {
     const owner = localStorage.getItem('cv-cloud-owner');
     if (owner && owner !== userId) {

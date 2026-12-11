@@ -1,6 +1,7 @@
 import { trophyNeed } from './trophyRoad';
 import { roadLevel } from './cosmetics';
 import { seasonTier, seasonRule, seasonHow } from '../retention/season';
+import { PASS_FRAMES, rankedPassHow, type RankedPassFrameId } from './rankedPassCosmetics';
 
 /*
  * Profile-picture frames: an ornate border around your character's portrait, wherever it shows (your profile chip,
@@ -10,7 +11,7 @@ import { seasonTier, seasonRule, seasonHow } from '../retention/season';
  * The list is append-only: a frame's place in it is part of the look code (avatarCode.ts).
  */
 
-export type AvatarFrameId = 'none' | 'rookie' | 'courtside' | 'neon' | 'blaze' | 'dragon' | 'celestial' | 'bronzeCrest' | 'silverWings' | 'goldCrown' | 'undefeated' | 'perfectGold' | 'sovereign' | 'founding' | 'glitch' | 'frozen' | 'inferno' | 'cobweb' | 'giftWrap' | 'clock10' | 'clock50' | 'clock100' | 'clock500';
+export type AvatarFrameId = 'none' | 'rookie' | 'courtside' | 'neon' | 'blaze' | 'dragon' | 'celestial' | 'bronzeCrest' | 'silverWings' | 'goldCrown' | 'undefeated' | 'perfectGold' | 'sovereign' | 'founding' | 'glitch' | 'frozen' | 'inferno' | 'cobweb' | 'giftWrap' | 'clock10' | 'clock50' | 'clock100' | 'clock500' | RankedPassFrameId;
 export interface AvatarFrameDef {
   id: AvatarFrameId; name: string; blurb: string;
   /** How it opens: a level, trophies, or one of these leaderboard honors. */
@@ -23,8 +24,9 @@ export interface AvatarFrameDef {
   account?: boolean;
   /** A Season Pass tier (season.ts). */
   season?: { season: string; tier: number };
-  /** Bought in a shop (its key in the relic save's cosmetics: a holiday event piece). */
+  /** Cosmetic key in the vault. */
   shop?: string;
+  passTier?: number;
   /** Hours played (src/retention/playTime.ts). */
   hours?: number;
 }
@@ -55,6 +57,7 @@ export const AVATAR_FRAMES: AvatarFrameDef[] = [
   { id: 'clock50', name: 'Fifty Hours', blurb: 'A silver clock ring: 50 hours played.', hours: 50 },
   { id: 'clock100', name: 'Hundred Hours', blurb: 'A gold clock ring set with gems: 100 hours played.', hours: 100 },
   { id: 'clock500', name: 'Five Hundred Hours', blurb: 'A sapphire clock ring under a crown: 500 hours played.', hours: 500 },
+  ...PASS_FRAMES.map(({ id, name, tier, blurb }) => ({ id, name, blurb, shop: id, passTier: tier })),
 ];
 export const avatarFrameDef = (id: string | null | undefined) => AVATAR_FRAMES.find(f => f.id === id) ?? AVATAR_FRAMES[0];
 
@@ -70,4 +73,4 @@ export function avatarFrameOpen(f: AvatarFrameDef, ctx: { level: number; trophie
   if (f.trophies != null) return ctx.trophies >= f.trophies;
   return ctx.level >= (f.level ?? 1);
 }
-export const avatarFrameHow = (f: AvatarFrameDef) => f.hours != null ? `Play ${f.hours} hours` : f.shop ? (f.shop.startsWith('evt-halloween-') ? 'Spooky Season event shop' : 'Winter Wonderland event shop') : f.season ? seasonHow(f.season) : f.staff ? 'Game Owner only' : f.account ? 'Create a free account' : f.modes ? (f.id === 'perfectGold' ? 'Go 98-0' : 'Go 82-0') : f.honors ? f.blurb.split(': ')[1] ?? 'Ranked' : f.trophies != null ? `${f.trophies.toLocaleString()} trophies` : f.level && f.level > 1 ? `Level ${f.level}` : 'Everyone';
+export const avatarFrameHow = (f: AvatarFrameDef) => f.passTier != null ? rankedPassHow(f.passTier) : f.hours != null ? `Play ${f.hours} hours` : f.shop ? (f.shop.startsWith('evt-halloween-') ? 'Spooky Season event shop' : 'Winter Wonderland event shop') : f.season ? seasonHow(f.season) : f.staff ? 'Game Owner only' : f.account ? 'Create a free account' : f.modes ? (f.id === 'perfectGold' ? 'Go 98-0' : 'Go 82-0') : f.honors ? f.blurb.split(': ')[1] ?? 'Ranked' : f.trophies != null ? `${f.trophies.toLocaleString()} trophies` : f.level && f.level > 1 ? `Level ${f.level}` : 'Everyone';

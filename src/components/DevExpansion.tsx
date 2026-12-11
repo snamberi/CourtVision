@@ -103,7 +103,8 @@ const KEY = 'cv-dev-release-draft';
 const INITIAL: ReleaseDraft = {
   version: '51', title: 'Universe Generations', build: false, migration: false, preview: false,
   notes: [
-    '- Ranked has its own spot on the Play screen. Enter one scored Ranked Hunt each week, play repeatable Clutch Calls for five points per win, and claim monthly Ranked Pass rewards as your points build.',
+    '- Ranked has its own spot on the Play screen. Enter one scored Ranked Hunt each week and play repeatable Clutch Calls for five standings points per win.',
+    '- Ranked wins earn private Ranked Pass XP. Complete 30 reward tiers, then unlock 15 original icons, name colors, and portrait frames in the After Hours cosmetic collection.',
     '- Ranked Season Recap shows your best recorded place, final placement, division, and points by mode for each month you played.',
     '- Franchise Front Office gives you three roles. Pick Coach, GM, or Coach + GM to manage the roster and coach the team.',
     '- Career Office brings training, coach meetings, injury return plans, and agent offers together. Retired Universe players can interview for a Franchise job in the same league.',

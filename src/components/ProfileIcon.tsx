@@ -16,7 +16,7 @@ export const ProfileIcon = memo(function ProfileIcon({ id, size = 28, title }: {
     const grid = rows.map(row => [...row].map(ch => ch === '.' ? null : palette[ch] ?? null));
     const fxGrids = iconFx(grid, def.anim, def.fx ?? (def.base === 'crown' || def.base === 'goatcrown' ? 'gold' : 'fire'));
     const draw = (g?: SpriteGrid) => (g ? gridToPaths(g) : []);
-    return { paths: profileIconPaths(grid, def.base), fx: { under: draw(fxGrids.under), a: draw(fxGrids.a), b: draw(fxGrids.b) } };
+    return { paths: def.nativeGrid ? gridToPaths(grid) : profileIconPaths(grid, def.base), fx: { under: draw(fxGrids.under), a: draw(fxGrids.a), b: draw(fxGrids.b) } };
   }, [def]);
   const layer = (list: SpritePath[], className: string) => list.length > 0 && <g className={className} transform="translate(-1 -1)">{list.map(p => <path key={p.fill} d={p.d} fill={p.fill} />)}</g>;
   // Trophy Road icons move: flames lick round the fireball, a glint crosses the trophy, sparkles twinkle in turn…

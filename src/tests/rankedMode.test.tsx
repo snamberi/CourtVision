@@ -110,20 +110,25 @@ describe('Ranked Hunt', () => {
   });
 
   it('claims unlocked Ranked Pass rewards and leaves the next milestone locked', async () => {
-    const pass: RankedPassState = { points: 25, receipts: [], rewards: [
-      { points: 25, coins: 100, spins: 0, lucky: 0, gems: 0, claimed: false },
-      { points: 75, coins: 0, spins: 1, lucky: 0, gems: 0, claimed: false },
+    const pass: RankedPassState = { xp: 50, receipts: [], rewards: [
+      { tier: 1, xp: 50, cosmetic: null, coins: 125, spins: 0, lucky: 0, gems: 0, claimed: false },
+      { tier: 2, xp: 100, cosmetic: null, coins: 0, spins: 1, lucky: 0, gems: 0, claimed: false },
+      { tier: 31, xp: 1600, cosmetic: 'ranked-pass-clock', coins: 0, spins: 0, lucky: 0, gems: 0, claimed: false },
     ] };
     cloud.pass.mockResolvedValueOnce(pass).mockResolvedValueOnce({ ...pass, rewards: [
-      { ...pass.rewards[0], claimed: true }, pass.rewards[1],
+      { ...pass.rewards[0], claimed: true }, ...pass.rewards.slice(1),
     ] });
     render(<RankedMode {...props()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Ranked Pass' }));
-    expect(await screen.findByText('100 coins')).toBeTruthy();
+    expect(await screen.findByText('125 coins')).toBeTruthy();
+    expect(screen.getByText('50 Ranked Pass XP')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Claim available rewards' }));
     expect(await screen.findByText('Rewards collected in your vault.')).toBeTruthy();
     expect(screen.getByText('Locked')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Claim available rewards' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Cosmetics · 31–45' }));
+    expect(screen.getByText('Shot Clock')).toBeTruthy();
+    expect(within(screen.getByRole('list', { name: 'Cosmetic tiers' })).getByText('Locked')).toBeTruthy();
   });
 
   it('checks the server before opening a scored attempt, even on the direct route', async () => {

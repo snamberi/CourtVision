@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
-import { callClutch, rankedPass, type ClutchRound, type RankedPassReward, type RankedPassState } from '../cloud/rankedChallenges';
+import { callClutch, type ClutchRound } from '../cloud/rankedChallenges';
 import { openSignIn } from '../cloud/signIn';
-import { seasonLabel } from '../cloud/ranked';
 import { PixelIcon } from './PixelIcon';
 
 const errorText = (failure: unknown) => failure instanceof Error ? failure.message : 'Could not connect to Ranked. Try again.';
@@ -55,77 +54,11 @@ export function ClutchCalls({ accountId, enabled, onScored }: { accountId: strin
               <button type="button" className="arena-row" key={choice} onClick={() => void play('answer', index)}>{choice}</button>)}
           </fieldset>
           : <>
-            {round && <p role="status"><strong>{round.points ? '+5 Ranked points confirmed' : 'Round complete'}</strong>{!round.points && ' · Four correct calls earn points.'}</p>}
+            {round && <p role="status"><strong>{round.points ? '+5 Ranked points confirmed' : 'Round complete'}</strong>{round.points ? ' · +25 Ranked Pass XP' : ' · Four correct calls earn points.'}</p>}
             <button type="button" className="arena-gold" disabled={busy || !!error} onClick={() => void play('start')}>
               {busy ? 'Starting…' : round ? 'Play again' : 'Start round'}
             </button>
           </>}
-      </>}
-  </section>;
-}
-
-function describeReward(reward: RankedPassReward) {
-  return [
-    reward.coins ? `${reward.coins} coins` : '',
-    reward.gems ? `${reward.gems} gems` : '',
-    reward.spins ? `${reward.spins} spin${reward.spins === 1 ? '' : 's'}` : '',
-    reward.lucky ? `${reward.lucky} Lucky Spin${reward.lucky === 1 ? '' : 's'}` : '',
-  ].filter(Boolean).join(' + ');
-}
-
-export function RankedPass({ accountId, enabled, season, previous }: { accountId: string | null; enabled: boolean; season: string; previous: string }) {
-  const [selected, setSelected] = useState(season);
-  const [result, setResult] = useState<{ season: string; value: RankedPassState } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [revision, setRevision] = useState(0);
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
-  useEffect(() => {
-    if (!accountId) return;
-    let active = true;
-    void rankedPass(selected).then(value => { if (active) setResult({ season: selected, value }); },
-      failure => { if (active) setError(errorText(failure)); });
-    return () => { active = false; };
-  }, [accountId, selected, revision]);
-
-  const pass = result?.season === selected ? result.value : null;
-  const ready = pass?.rewards.filter(reward => !reward.claimed && reward.points <= pass.points) ?? [];
-  const next = pass?.rewards.find(reward => reward.points > pass.points);
-  const claim = async () => {
-    if (busy || !ready.length) return;
-    setBusy(true);
-    setMessage('');
-    setError('');
-    try {
-      const value = await rankedPass(selected, true);
-      setResult({ season: selected, value });
-      setMessage('Rewards collected in your vault.');
-      void import('../cloud/sync').then(module => module.syncSoon(1_000));
-    } catch (failure) { setError(errorText(failure)); }
-    finally { setBusy(false); }
-  };
-
-  return <section className="arena-panel ranked-pass" aria-labelledby="ranked-pass-heading">
-    <h2 id="ranked-pass-heading"><PixelIcon name="trophy" size={20} /> Ranked Pass</h2>
-    <p>Confirmed Ranked points unlock free rewards each month. You can still claim last month’s rewards.</p>
-    {!enabled ? <p>Online play is unavailable in this build.</p> : !accountId
-      ? <button className="arena-gold" type="button" onClick={openSignIn}>Sign in to see your pass</button>
-      : <>
-        <label>Pass season <select value={selected} disabled={busy} onChange={event => { setSelected(event.target.value); setMessage(''); setError(''); }}>
-          <option value={season}>{seasonLabel(season)}</option><option value={previous}>{seasonLabel(previous)}</option>
-        </select></label>
-        {error && <p role="alert">{error} <button className="arena-secondary" type="button" disabled={busy} onClick={() => { setError(''); setRevision(value => value + 1); }}>Try again</button></p>}
-        {pass ? <>
-          <p><strong>{pass.points.toLocaleString()} Ranked points</strong> · {next ? `${(next.points - pass.points).toLocaleString()} to your next reward` : 'All milestones unlocked'}</p>
-          <ol className="ranked-pass-track">{pass.rewards.map(reward => <li key={reward.points} className={reward.claimed || pass.points >= reward.points ? 'is-unlocked' : ''}>
-            <strong>{reward.points} pts</strong><span>{describeReward(reward)}</span>
-            <small>{reward.claimed ? 'Claimed' : pass.points >= reward.points ? 'Ready to claim' : 'Locked'}</small>
-          </li>)}</ol>
-          <button className="arena-gold" type="button" disabled={busy || !ready.length} onClick={() => void claim()}>
-            {busy ? 'Claiming…' : 'Claim available rewards'}
-          </button>
-        </> : !error && <p role="status">Loading Ranked Pass…</p>}
-        {message && <p role="status">{message}</p>}
       </>}
   </section>;
 }

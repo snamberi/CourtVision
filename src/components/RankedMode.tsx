@@ -8,7 +8,8 @@ import { DECKS, DIFFICULTIES, SERIES_COUNT } from '../hunt/run';
 import { weekEndsAt, weekKey } from '../retention/week';
 import { Ranked } from './cloud/Community';
 import { MenuHeading } from './menu/MenuScreen';
-import { ClutchCalls, RankedPass } from './RankedChallenges';
+import { ClutchCalls } from './RankedChallenges';
+import { RankedPass } from './RankedPass';
 import { RankedRecap } from './RankedRecap';
 import { PixelIcon } from './PixelIcon';
 import './rankedMode.css';
@@ -157,7 +158,7 @@ export function RankedMode({ inHunt, onBack, onHunt, onLeaveHunt, onDaily, onReb
           <button className="arena-row" type="button" onClick={onCareer}><PixelIcon name="user" size={18} /><span className="arena-row-copy"><strong>Career of the Week</strong><small>Up to 100 points per week</small></span></button>
         </div>
       </section>
-    </> : tab === 'pass' ? <RankedPass key={`${id}:${season}`} accountId={id} enabled={cloudEnabled} season={season} previous={previous} />
+    </> : tab === 'pass' ? <RankedPass key={`${id}:${season}`} accountId={id} enabled={cloudEnabled} season={season} previous={previous} syncAt={account.sync.at} />
       : tab === 'clutch' ? <ClutchCalls key={`${id}:${season}`} accountId={id} enabled={cloudEnabled} onScored={() => setRetry(value => value + 1)} />
       : tab === 'recap' ? <RankedRecap key={`${id}:${season}`} accountId={id} enabled={cloudEnabled} season={season} />
       : cloudEnabled ? <Ranked key={season} onUser={onUser} refreshKey={key} currentPlace={place?.rank} /> : <section className="arena-panel"><p>Online standings are unavailable in this build.</p></section>}

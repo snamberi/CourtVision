@@ -5,17 +5,19 @@ import { avatarItem, type AvatarCategory } from '../profile/avatar';
 import { ICONS, SPRITES, PALETTE, NAME_COLORS, HONORS, MODE_TITLES, LEVEL_ROAD, ROAD_LOOK_NAMES, isOpen, unlockContext, earnedExtraTitles, noteHonors, readHonors } from '../profile/cosmetics';
 import { equipped, equip, levelFor, levelCost, MAX_LEVEL, FRAMES, FLOORS, PHONES, TITLES, unlocksBetween } from '../profile/profile';
 import { computeHonors } from '../../server/honors';
+import { applyDeliveries } from '../relics/deliveries';
+import { loadRelics, RELICS_KEY } from '../relics/relics';
 
 beforeEach(() => localStorage.clear());
 
 describe('profile cosmetics', () => {
-  it('every sprite is 10 x 10 in the palette, and every icon has one (82 icons: 38 from the level road, 17 from the Trophy Road, 2 from the card album, 1 from the Owner Box, 1 Game Owner only, 3 from the Season Pass, 6 from the Relic Shop, 2 secret, 2 from holiday events)', () => {
+  it('every sprite is 10 x 10 in the palette and every icon has a sprite', () => {
     for (const [id, rows] of Object.entries(SPRITES)) {
       expect(rows, id).toHaveLength(10);
       for (const row of rows) { expect(row.length, `${id}: ${row}`).toBe(10); for (const ch of row) expect(ch === '.' || ch in PALETTE, `${id}: ${ch}`).toBe(true); }
     }
     for (const icon of ICONS) expect(SPRITES[icon.base], icon.id).toBeTruthy();
-    expect(ICONS.length).toBe(80);
+    expect(ICONS.length).toBe(85);
     expect(new Set(ICONS.map(i => i.id)).size).toBe(ICONS.length);
     expect(new Set(NAME_COLORS.map(c => c.id)).size).toBe(NAME_COLORS.length);
   });
@@ -79,6 +81,17 @@ describe('profile cosmetics', () => {
     noteHonors(['gm-10']);
     expect(equipped(1).title).toBe('Top 10 GM');
     expect(unlockContext(1).honors).toEqual(['gm-10']);
+  });
+
+  it('equips all three types of Ranked Pass cosmetics after a vault delivery', () => {
+    const cosmetics = { icon: 'ranked-pass-clock', color: 'ranked-pass-mint', avatarFrame: 'ranked-pass-press' } as const;
+    equip(cosmetics);
+    expect(equipped(1)).toMatchObject({ icon: 'ball', color: 'cream', avatarFrame: 'none' });
+    localStorage.setItem(RELICS_KEY, JSON.stringify(applyDeliveries(loadRelics(), [{
+      id: 'ranked-pass-cosmetic:test', coins: 0, spins: 0, lucky: 0, gems: 0, items: [],
+      cosmetics: Object.values(cosmetics), label: 'Ranked Pass',
+    }])));
+    expect(equipped(1)).toMatchObject(cosmetics);
   });
 });
 

@@ -135,6 +135,30 @@
   color: var(--menu-muted);
 }
 
+.ranked-pass-season {
+  display: block;
+  margin-top: 14px;
+}
+
+.ranked-pass-progress progress {
+  display: block;
+  width: min(100%, 420px);
+  margin-bottom: 4px;
+  accent-color: var(--menu-accent);
+}
+
+.ranked-pass-actions {
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+
+.ranked-pass-tier {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+
 .ranked-recap-note {
   color: var(--menu-muted);
   font-size: 12px;
