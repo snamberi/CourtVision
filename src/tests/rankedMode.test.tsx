@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RankedMode } from '../components/RankedMode';
 import { includeLocalRankedResults, loadRankedRun, localRankedResult, rankedHunt, recordRun, saveRankedRun, weeklyHunt } from '../hunt/storage';
-import { rankedHuntSeason } from '../cloud/ranked';
+import { currentSeason, rankedHuntSeason } from '../cloud/ranked';
 import { weekKey } from '../retention/week';
 import type { HuntRun } from '../hunt/run';
 import type { ClutchRound, RankedPassState } from '../cloud/rankedChallenges';
@@ -16,8 +16,9 @@ const cloud = vi.hoisted(() => ({
   syncSoon: vi.fn(),
   clutch: vi.fn(),
   pass: vi.fn(),
+  recaps: vi.fn(),
 }));
-vi.mock('../cloud/rankedLedger', () => ({ loadRankedLedger: cloud.ledger, loadSeasonPlace: cloud.place }));
+vi.mock('../cloud/rankedLedger', () => ({ loadRankedLedger: cloud.ledger, loadSeasonPlace: cloud.place, loadSeasonRecaps: cloud.recaps }));
 vi.mock('../cloud/account', () => ({
   cloudEnabled: true,
   useAccount: () => ({ status: 'signedIn', userId: 'my-account', sync: { state: 'ok', at: null } }),
@@ -47,6 +48,29 @@ beforeEach(() => {
   cloud.place.mockResolvedValue(null);
 });
 afterEach(cleanup);
+
+it('opens the most recent completed month and shows live placement when switching to this season', async () => {
+  const active = currentSeason();
+  const previous = currentSeason(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 0)));
+  cloud.recaps.mockResolvedValue([
+    { season: active, place: 7, best_place: 5, players: 25, points: 25, points_by_mode: { cc: 25 }, finalized: false },
+    { season: previous, place: 12, best_place: 3, players: 40, points: 500,
+      points_by_mode: { rh: 240, cc: 240, dg: 20 }, finalized: true },
+  ]);
+  render(<RankedMode {...props()} />);
+  expect(cloud.recaps).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Season Recap' }));
+  const recap = screen.getByRole('region', { name: 'Season Recap' });
+  expect(await within(recap).findByText('Final place')).toBeTruthy();
+  expect(within(recap).getByText('#12')).toBeTruthy();
+  expect(within(recap).getByText('#3')).toBeTruthy();
+  expect(within(recap).getByText('Gold')).toBeTruthy();
+  expect(within(recap).getByText('Ranked Hunt · Clutch Calls')).toBeTruthy();
+  fireEvent.change(within(recap).getByRole('combobox', { name: 'Season' }), { target: { value: active } });
+  expect(within(recap).getByText('Latest place')).toBeTruthy();
+  expect(within(recap).getByText('#7')).toBeTruthy();
+  expect(within(recap).getByText('#5')).toBeTruthy();
+});
 
 describe('Ranked Hunt', () => {
   it('separates the seeded road and uses the month of Monday for cross-month weeks', () => {

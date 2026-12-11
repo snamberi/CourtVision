@@ -9,6 +9,7 @@ import { weekEndsAt, weekKey } from '../retention/week';
 import { Ranked } from './cloud/Community';
 import { MenuHeading } from './menu/MenuScreen';
 import { ClutchCalls, RankedPass } from './RankedChallenges';
+import { RankedRecap } from './RankedRecap';
 import { PixelIcon } from './PixelIcon';
 import './rankedMode.css';
 
@@ -29,7 +30,7 @@ export function RankedMode({ inHunt, onBack, onHunt, onLeaveHunt, onDaily, onReb
   const account = useAccount();
   const id = account.status === 'signedIn' ? account.userId : null;
   const [now, setNow] = useState(() => Date.now());
-  const [tab, setTab] = useState<'compete' | 'standings' | 'pass' | 'clutch'>('compete');
+  const [tab, setTab] = useState<'compete' | 'standings' | 'pass' | 'clutch' | 'recap'>('compete');
   const [retry, setRetry] = useState(0);
   const [syncing, setSyncing] = useState(false);
   const [ledger, setLedger] = useState<Load<RankedEvent[]> | null>(null);
@@ -107,6 +108,7 @@ export function RankedMode({ inHunt, onBack, onHunt, onLeaveHunt, onDaily, onReb
       <button type="button" className="arena-secondary" aria-pressed={tab === 'pass'} onClick={() => setTab('pass')}>Ranked Pass</button>
       <button type="button" className="arena-secondary" aria-pressed={tab === 'clutch'} onClick={() => setTab('clutch')}>Clutch Calls</button>
       <button type="button" className="arena-secondary" aria-pressed={tab === 'standings'} onClick={() => setTab('standings')}>Standings</button>
+      <button type="button" className="arena-secondary" aria-pressed={tab === 'recap'} onClick={() => setTab('recap')}>Season Recap</button>
     </nav>
     {tab === 'compete' ? <>
       <div className="ranked-grid">
@@ -157,6 +159,7 @@ export function RankedMode({ inHunt, onBack, onHunt, onLeaveHunt, onDaily, onReb
       </section>
     </> : tab === 'pass' ? <RankedPass key={`${id}:${season}`} accountId={id} enabled={cloudEnabled} season={season} previous={previous} />
       : tab === 'clutch' ? <ClutchCalls key={`${id}:${season}`} accountId={id} enabled={cloudEnabled} onScored={() => setRetry(value => value + 1)} />
+      : tab === 'recap' ? <RankedRecap key={`${id}:${season}`} accountId={id} enabled={cloudEnabled} season={season} />
       : cloudEnabled ? <Ranked key={season} onUser={onUser} refreshKey={key} currentPlace={place?.rank} /> : <section className="arena-panel"><p>Online standings are unavailable in this build.</p></section>}
   </main>;
 }

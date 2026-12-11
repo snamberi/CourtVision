@@ -135,6 +135,11 @@
   color: var(--menu-muted);
 }
 
+.ranked-recap-note {
+  color: var(--menu-muted);
+  font-size: 12px;
+}
+
 .ranked-call-feedback {
   margin-bottom: 12px;
   background: var(--menu-raised);

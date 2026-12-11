@@ -1,6 +1,25 @@
 import { supa } from './account';
 import { rankedHuntEvent, type RankedEvent } from './ranked';
 
+export interface RankedSeasonRecap {
+  season: string;
+  place: number;
+  best_place: number | null;
+  players: number;
+  points: number;
+  points_by_mode: Record<string, number>;
+  finalized: boolean;
+}
+
+export async function loadSeasonRecaps(accountId: string): Promise<RankedSeasonRecap[]> {
+  const client = await supa();
+  const { data, error } = await client.from('ranked_season_recaps')
+    .select('season,place,best_place,players,points,points_by_mode,finalized')
+    .eq('user_id', accountId).order('season', { ascending: false });
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
 export async function loadRankedLedger(accountId: string, season: string, week: string) {
   const client = await supa();
   const event = rankedHuntEvent(week);
