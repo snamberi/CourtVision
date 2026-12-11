@@ -1,0 +1,33 @@
+.milestone-hunt, .milestone-setup { display: grid; gap: 14px; }
+.milestone-nav, .milestone-heading, .milestone-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.milestone-nav [aria-pressed="true"] { border-color: var(--menu-accent); color: var(--menu-accent); }
+.milestone-heading { justify-content: space-between; }
+.milestone-heading :is(h2, h3) { margin: 0; }
+.milestone-settings, .milestone-results-grid, .milestone-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 166px), 1fr));
+  gap: 12px;
+}
+.milestone-results-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); }
+.milestone-setup label { display: grid; min-width: 0; gap: 5px; font-size: .88rem; }
+.milestone-setup :is(select, input:not([type="checkbox"])) { width: 100%; min-width: 0; }
+.milestone-settings + .milestone-settings, .milestone-preview, .milestone-builder label { margin-top: 10px; }
+.milestone-setup .milestone-checkbox { display: flex; align-items: center; }
+.milestone-preview { display: grid; gap: 5px; }
+.milestone-preview dl div { display: flex; justify-content: space-between; gap: 8px; }
+.milestone-preview dd { margin: 0; }
+.milestone-conditions { margin: 10px 0; padding: 10px; min-width: 0; border: 1px solid var(--menu-line); }
+.milestone-condition { display: grid; grid-template-columns: 2fr 1fr 1fr; align-items: end; gap: 8px; margin-bottom: 12px; }
+.milestone-condition > small { grid-column: 1 / -1; color: var(--menu-muted); }
+.milestone-totals { margin: 12px 0; }
+.milestone-totals dt { color: var(--menu-muted); font-size: .78rem; }
+.milestone-totals dd { margin: 2px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.milestone-result[data-status="Completed"] { border-color: #65c691; }
+.milestone-result[data-status="Impossible"], .milestone-impossible { color: #f5999f; }
+.milestone-result[data-status="Paused"] .milestone-heading, .milestone-result[data-status="Incomplete"] .milestone-heading { color: var(--menu-muted); }
+.milestone-history-row { padding: 12px 0; border-top: 1px solid var(--menu-line); }
+.milestone-detail { width: min(94vw, 850px); max-height: 88vh; overflow: auto; }
+@media (max-width: 560px) {
+  .milestone-condition { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .milestone-condition label:first-of-type { grid-column: 1 / -1; }
+}

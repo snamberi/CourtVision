@@ -34,6 +34,7 @@ export interface OnCourtPlayer {
 }
 
 export interface PossessionInput {
+  captureEvents?: boolean;
   offense: OnCourtPlayer[]; // 5 players
   defense: OnCourtPlayer[]; // 5 players
   matchups: number[]; // for each offense index, the defense index assigned as primary defender (position-weighted, see matchups.ts)
@@ -166,6 +167,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
   const { rng, offense, defense } = input;
   const mods = input.ruleMods ?? NEUTRAL_RULE_MODS;
   const events: string[] = [];
+  const narrate = input.captureEvents !== false;
   const statDeltas: Record<PlayerId, Partial<PlayerStatLine>> = {};
 
   // IQ & Clutch past 99 (superstar.ts): 0 for ordinary players, so their possessions play exactly as before.
@@ -190,13 +192,13 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
   const primaryDefender = defense[input.matchups[bhIndex]] ?? defense[0];
 
   addDelta(statDeltas, bh.playerId, { touches: 1 });
-  events.push(`${bh.playerId} has the ball`);
+  if (narrate) events.push(`${bh.playerId} has the ball`);
 
   const action: Action = !call || call.kind === 'threes' ? chooseAction(bh, rng, mods)
     : call.kind === 'pnr' ? 'pnr' : call.kind === 'iso' ? 'isolation' : call.kind === 'post' ? 'postUp'
     : call.shot === 'post' ? 'postUp' : call.shot === 'drive' ? 'drive' : 'isolation';
   const doubleTeamed = input.doubleTargetId === bh.playerId || rng.chance(input.doubleTeamProbability * mods.doubleTeamFrequency * (bh.ballDominance / 100));
-  if (doubleTeamed) events.push('Double team');
+  if (narrate && doubleTeamed) events.push('Double team');
 
   // --- Decision: pass (leading to a teammate's shot) vs shoot-it-yourself vs turn it over on the handle ---
   // Driven by the ball handler's own passing dial + playmaking IQ, tempered by how shot-hungry their
@@ -240,7 +242,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
     ? { occurred: true, type: willPass ? 'PASSING_LANE_STEAL' : 'ON_BALL_STEAL', probability: extraSteal.probability, causedBySteal: true, stealerCredit: 'ON_BALL' } as const
     : resolveTurnover(bh.attributes, turnoverCtx, bh.flags, rng);
   if (tov.occurred) {
-    events.push(`Turnover: ${tov.type}`);
+    if (narrate) events.push(`Turnover: ${tov.type}`);
     // Charges, offensive fouls and illegal screens are personal fouls as well as turnovers.
     const offensiveFoul = tov.type === 'OFFENSIVE_FOUL' || tov.type === 'CHARGE' || tov.type === 'ILLEGAL_SCREEN';
     addDelta(statDeltas, bh.playerId, { tov: 1, [`turnoverBreakdown.${tov.type}` as any]: 1, ...(offensiveFoul ? { pf: 1 } : {}) });
@@ -249,7 +251,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
       const stealer = extraSteal?.player ?? (tov.stealerCredit === 'ON_BALL' ? primaryDefender
         : defense[rng.weightedPick(defense.map(d => 4 + Math.pow(Math.max(1, d.attributes.defense.passingLaneSteal + d.attributes.defense.stealIQ) / 20, 2)))]);
       addDelta(statDeltas, stealer.playerId, { stl: 1 });
-      events.push(`${stealer.playerId} STEAL`);
+      if (narrate) events.push(`${stealer.playerId} STEAL`);
     }
     return { ballHandlerId: bh.playerId, events, result: 'TURNOVER', statDeltas, pointsScored: 0, debug: { turnoverProbability: tov.probability, action } };
   }
@@ -269,10 +271,10 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
         if (made) ftMakes++;
       }
       addDelta(statDeltas, bh.playerId, { fta: 2, ftm: ftMakes, points: ftMakes, possessionsUsed: 1, clutchPoints: input.isClutch ? ftMakes : 0 });
-      events.push(`${fouler.playerId} foul on ${bh.playerId}, in the bonus (${ftMakes}/2 FT)`);
+      if (narrate) events.push(`${fouler.playerId} foul on ${bh.playerId}, in the bonus (${ftMakes}/2 FT)`);
       return { ballHandlerId: bh.playerId, events, result: 'FOUL', statDeltas, pointsScored: ftMakes, debug: { foulProbability: nsFoulProb, freeThrowOutcomes } };
     }
-    events.push(`${fouler.playerId} non-shooting foul on ${bh.playerId}`);
+    if (narrate) events.push(`${fouler.playerId} non-shooting foul on ${bh.playerId}`);
   }
 
   // Determine who actually shoots (could be a teammate if a pass went out).
@@ -295,7 +297,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
     // brought it up, so assists spread around and the lead guard lands near the NBA's 10-12 a game rather than 15-20.
     const swingers = teammates.filter(p => p !== shooter);
     if (!calledReceiver && swingers.length && rng.chance(ASSIST_SWING * (1 - passingPower(bh)))) assistCandidate = swingers[rng.weightedPick(swingers.map(p => 1 + p.attributes.offense.passingIQ / 20 + p.role.secondaryBallHandler / 40))];
-    events.push(`Pass to ${shooter.playerId}`);
+    if (narrate) events.push(`Pass to ${shooter.playerId}`);
   }
   const shooterDefender = defense[input.matchups[offense.indexOf(shooter)]] ?? primaryDefender;
 
@@ -330,7 +332,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
   ) * (1 - 0.96 * createAnythingShotPower(shooter.flags, shotType));
   addDelta(statDeltas, blocker.playerId, { blkAtt: 1 });
   if (rng.chance(blockProb)) {
-    events.push(`${blocker.playerId} BLOCK`);
+    if (narrate) events.push(`${blocker.playerId} BLOCK`);
     addDelta(statDeltas, blocker.playerId, { blk: 1 });
     addDelta(statDeltas, shooter.playerId, {
       fga: 1,
@@ -341,8 +343,8 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
     });
     const { winnerId: reboundWinner, credited } = resolveReboundStep(offense, defense, isThree, rng, statDeltas, mods);
     const offensiveRebound = offense.some(p => p.playerId === reboundWinner);
-    events.push(credited ? `Rebound: ${reboundWinner}` : 'Out of bounds: team rebound');
-    if (offensiveRebound) events.push(`Offensive rebound: ${credited ? reboundWinner : 'the offense'} keeps it alive`);
+    if (narrate) events.push(credited ? `Rebound: ${reboundWinner}` : 'Out of bounds: team rebound');
+    if (narrate && offensiveRebound) events.push(`Offensive rebound: ${credited ? reboundWinner : 'the offense'} keeps it alive`);
     return { ballHandlerId: bh.playerId, events, result: 'MISS', statDeltas, pointsScored: 0, debug: { blockProbability: blockProb, shotType, offensiveRebound } };
   }
 
@@ -360,7 +362,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
       if (made) ftMakes++;
     }
     addDelta(statDeltas, shooter.playerId, { fta: ftAttempts, ftm: ftMakes, points: ftMakes, possessionsUsed: 1, clutchPoints: input.isClutch ? ftMakes : 0 });
-    events.push(`${shooterDefender.playerId} shooting foul on ${shooter.playerId} (${ftMakes}/${ftAttempts} FT)`);
+    if (narrate) events.push(`${shooterDefender.playerId} shooting foul on ${shooter.playerId} (${ftMakes}/${ftAttempts} FT)`);
     return { ballHandlerId: bh.playerId, events, result: 'FOUL', statDeltas, pointsScored: ftMakes, debug: { foulProbability: foulProb, shotType, contest, freeThrowOutcomes } };
   }
 
@@ -403,7 +405,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
   if (shotResult.made) {
     let points = deep ? 4 : isThree ? 3 : 2;
     const freeThrowOutcomes: boolean[] = [];
-    events.push(`${shooter.playerId} ${shotType} MAKE (+${points})`);
+    if (narrate) events.push(`${shooter.playerId} ${shotType} MAKE (+${points})`);
     addDelta(statDeltas, shooter.playerId, { points, fgm: 1, tpm: isThree ? 1 : 0, clutchPoints: input.isClutch ? points : 0 });
 
     // And-1: made shot despite contact draws the foul for a bonus free throw.
@@ -413,7 +415,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
       freeThrowOutcomes.push(bonusMade);
       addDelta(statDeltas, shooter.playerId, { fta: 1, ftm: bonusMade ? 1 : 0, points: bonusMade ? 1 : 0 });
       if (bonusMade) points += 1;
-      events.push(`${shooter.playerId} AND-1 (${bonusMade ? 'made' : 'missed'} FT)`);
+      if (narrate) events.push(`${shooter.playerId} AND-1 (${bonusMade ? 'made' : 'missed'} FT)`);
     }
 
     if (assistCandidate) {
@@ -422,17 +424,17 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
       const assistChance = base + (1 - base) * creation;
       if (assistCandidate.flags.automaticAssist || rng.chance(assistChance)) {
         addDelta(statDeltas, assistCandidate.playerId, { ast: 1 });
-        events.push(`${assistCandidate.playerId} AST`);
+        if (narrate) events.push(`${assistCandidate.playerId} AST`);
       }
     }
     return { ballHandlerId: bh.playerId, events, result: 'MAKE', statDeltas, pointsScored: points, debug: { makeProbability: shotResult.probability, shotType, contest, freeThrowOutcomes, ...(deep ? { deep } : {}) } };
   }
 
-  events.push(`${shooter.playerId} ${shotType} MISS`);
+  if (narrate) events.push(`${shooter.playerId} ${shotType} MISS`);
   const { winnerId: reboundWinner, credited } = resolveReboundStep(offense, defense, isThree, rng, statDeltas, mods);
   const offensiveRebound = offense.some(p => p.playerId === reboundWinner);
-  events.push(credited ? `Rebound: ${reboundWinner}` : 'Out of bounds: team rebound');
-  if (offensiveRebound) events.push(`Offensive rebound: ${credited ? reboundWinner : 'the offense'} keeps it alive`);
+  if (narrate) events.push(credited ? `Rebound: ${reboundWinner}` : 'Out of bounds: team rebound');
+  if (narrate && offensiveRebound) events.push(`Offensive rebound: ${credited ? reboundWinner : 'the offense'} keeps it alive`);
   return { ballHandlerId: bh.playerId, events, result: 'MISS', statDeltas, pointsScored: 0, debug: { makeProbability: shotResult.probability, shotType, contest, offensiveRebound, ...(deep ? { deep } : {}) } };
 }
 

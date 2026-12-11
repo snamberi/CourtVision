@@ -11,7 +11,7 @@ import { Modal } from '../Modal';
 import { PixelIcon } from '../PixelIcon';
 
 const primaryModes = ['franchise', 'career'].map(id => modeById(id)!);
-const otherModes = ['legends', 'perfect', 'survival', 'story', 'yourCareer'].map(id => modeById(id)!);
+const otherModes = ['legends', 'perfect', 'milestoneHunt', 'survival', 'story', 'yourCareer'].map(id => modeById(id)!);
 
 interface Props {
   design?: MenuDesign;

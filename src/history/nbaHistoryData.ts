@@ -125,10 +125,10 @@ export function parseNbaHistory(bytes: Uint8Array): NbaHistory {
 
 let cached: Promise<NbaHistory> | null = null;
 /** Fetches and parses the asset once per session (browser). */
-export function loadNbaHistory(): Promise<NbaHistory> {
+export function loadNbaHistory(url?: string): Promise<NbaHistory> {
   if (!cached) {
     const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
-    cached = fetch(`${base}${NBA_HISTORY_URL}`).then(r => {
+    cached = fetch(url ?? `${base}${NBA_HISTORY_URL}`).then(r => {
       if (!r.ok) throw new Error(`NBA history data could not be loaded (${r.status}).`);
       return r.arrayBuffer();
     }).then(buf => parseNbaHistory(new Uint8Array(buf))).catch(e => { cached = null; throw e; });

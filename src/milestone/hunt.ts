@@ -1,0 +1,109 @@
+import type { Match } from './evaluate';
+import { checkMilestone, emptyCounts, planHunt, type Counts, type HuntConfig, type Scope } from './model';
+import type { Attempt } from './simulate';
+
+export interface RecordedMatch extends Match { attempt: number; scopeAttempt?: number; seed: number; scope: Scope; elapsed: number }
+interface MilestoneStatus { evaluated: number; eligible: number; successes: number; first?: RecordedMatch; best?: RecordedMatch }
+export interface HuntState {
+  version: 1;
+  id: string;
+  started: number;
+  config: HuntConfig;
+  attempts: number;
+  counts: Counts;
+  elapsed: number;
+  nextLane: number;
+  lanes: { scope: Scope; ids: number[]; attempts: number }[];
+  milestones: Record<number, MilestoneStatus>;
+  jointSuccesses: number;
+  jointFirst?: Record<number, RecordedMatch>;
+  reason?: 'achieved' | 'sample' | 'time' | 'stopped';
+}
+export interface Task { attempt: number; lane: number; ordinal: number; scope: Scope; seed: number; ids: number[] }
+export const HARD_ATTEMPTS = 100_000;
+export const HARD_MINUTES = 60;
+export const attemptLimit = (config: HuntConfig) => config.continuous ? HARD_ATTEMPTS : Math.min(HARD_ATTEMPTS, config.attempts);
+
+/** Worker count and pause/resume do not change a scope's sequence of seeds. */
+function huntSeed(base: number, ordinal: number, scope: Scope): number {
+  const salt = { game: 951, season: 2311, playoffs: 4603, career: 7177 }[scope];
+  let n = (base ^ Math.imul(ordinal, 0x9e3779b1) ^ salt) >>> 0;
+  n = Math.imul(n ^ (n >>> 16), 0x45d9f3b);
+  return ((n ^ (n >>> 16)) >>> 0) % 2_000_000_000;
+}
+
+export function newHunt(config: HuntConfig, id: string = crypto.randomUUID(), started = Date.now()): HuntState {
+  return {
+    version: 1, id, started, config, attempts: 0, counts: emptyCounts(), elapsed: 0, nextLane: 0,
+    lanes: planHunt(config).map(lane => ({ ...lane, attempts: 0 })),
+    milestones: Object.fromEntries(config.milestones.map(m => [m.id, { evaluated: 0, eligible: 0, successes: 0 }])),
+    jointSuccesses: 0,
+  };
+}
+
+function activeIds(state: HuntState, ids: number[]) {
+  if (state.config.mode === 'combined' || state.config.sample === 'fixed') return ids;
+  return ids.filter(id => !state.milestones[id].first);
+}
+
+export function nextTasks(state: HuntState, slots: number): Task[] {
+  const tasks: Task[] = [];
+  if (state.reason || !state.lanes.length) return tasks;
+  const reservations = state.lanes.map(lane => lane.attempts);
+  const cap = attemptLimit(state.config);
+  let lane = state.nextLane;
+  let checked = 0;
+  while (tasks.length < slots && state.attempts + tasks.length < cap && checked < state.lanes.length) {
+    const index = lane;
+    const { ids, scope } = state.lanes[index];
+    lane = (lane + 1) % state.lanes.length;
+    const active = activeIds(state, ids);
+    if (!active.length) { checked++; continue; }
+    checked = 0;
+    const ordinal = ++reservations[index];
+    tasks.push({ attempt: state.attempts + tasks.length + 1, lane: index, ordinal, scope, seed: huntSeed(state.config.seed, ordinal, scope), ids: active });
+  }
+  return tasks;
+}
+
+/** Results are reduced in order even when workers finish out of order. */
+export function acceptAttempt(state: HuntState, task: Task, result: Attempt, elapsed: number): HuntState {
+  const milestones = { ...state.milestones };
+  const joint: Record<number, RecordedMatch> = {};
+  for (const id of activeIds(state, task.ids)) {
+    const match = result.matches[id];
+    const old = milestones[id];
+    const recorded = match && { ...match, attempt: task.attempt, scopeAttempt: task.ordinal, seed: task.seed, scope: task.scope, elapsed };
+    if (recorded?.success) joint[id] = recorded;
+    milestones[id] = {
+      evaluated: old.evaluated + 1, eligible: old.eligible + Number(!!match),
+      successes: old.successes + Number(!!match?.success),
+      first: old.first ?? (recorded?.success ? recorded : undefined),
+      best: recorded && (!old.best || recorded.distance < old.best.distance) ? recorded : old.best,
+    };
+  }
+  const completedTogether = state.config.mode === 'combined' && Object.keys(joint).length === state.config.milestones.length;
+  const next = {
+    ...state, milestones, attempts: task.attempt, elapsed,
+    counts: { games: state.counts.games + result.counts.games, seasons: state.counts.seasons + result.counts.seasons,
+      careers: state.counts.careers + result.counts.careers },
+    nextLane: (task.lane + 1) % state.lanes.length,
+    lanes: state.lanes.map((lane, i) => i === task.lane ? { ...lane, attempts: task.ordinal } : lane),
+    jointSuccesses: state.jointSuccesses + Number(completedTogether),
+    jointFirst: state.jointFirst ?? (completedTogether ? joint : undefined),
+  };
+  const possible = state.config.milestones.filter(m => !checkMilestone(m, state.config.seasonGames).impossible);
+  const done = state.config.mode === 'combined' ? !!next.jointFirst : possible.every(m => milestones[m.id].first);
+  if (state.config.sample === 'first' && done) return { ...next, reason: 'achieved' };
+  return next.attempts >= attemptLimit(state.config) ? { ...next, reason: 'sample' } : next;
+}
+
+/** Wilson interval for a fixed sample of attempts, including zero-success samples. */
+export function rarity(successes: number, total: number) {
+  if (total < 100) return;
+  const rate = successes / total;
+  const z = 1.96;
+  const midpoint = (rate + z * z / (2 * total)) / (1 + z * z / total);
+  const radius = z * Math.sqrt((rate * (1 - rate) + z * z / (4 * total)) / total) / (1 + z * z / total);
+  return { rate, low: Math.max(0, midpoint - radius), high: Math.min(1, midpoint + radius) };
+}

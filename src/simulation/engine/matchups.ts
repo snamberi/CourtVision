@@ -6,13 +6,8 @@ export interface MatchupCandidate {
 }
 
 function positionDistance(a: PositionSuitability, b: PositionSuitability): number {
-  const keys: (keyof PositionSuitability)[] = ['PG', 'SG', 'SF', 'PF', 'C'];
-  let sum = 0;
-  for (const k of keys) {
-    const diff = a[k] - b[k];
-    sum += diff * diff;
-  }
-  return sum;
+  const pg = a.PG - b.PG, sg = a.SG - b.SG, sf = a.SF - b.SF, pf = a.PF - b.PF, c = a.C - b.C;
+  return pg * pg + sg * sg + sf * sf + pf * pf + c * c;
 }
 
 /**

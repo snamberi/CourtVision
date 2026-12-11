@@ -719,7 +719,7 @@ export function gameBoost(league: League, team: LeagueTeam, dressedIds: string[]
 }
 
 /** Practice up to game day, then pick who is available (`injuries` decides who is out). */
-function prepareGame(league: League, idx: number, seedBase: number, injuries: Record<string, InjuryRecord>, liveCoaching?: LiveCoachingCommand[]): { league: League; prepared: PreparedGame } {
+function prepareGame(league: League, idx: number, seedBase: number, injuries: Record<string, InjuryRecord>, liveCoaching?: LiveCoachingCommand[], gamesPlayed?: ReadonlyMap<string, number>): { league: League; prepared: PreparedGame } {
   league = planExplosions(league);
   const scheduled = league.schedule[idx];
   const trainingDate = addDays(league.calendarDate ?? seasonStartDate(league.season), Math.max(0, scheduled.round - (league.calendarRound ?? -1)) * DAYS_PER_ROUND);
@@ -729,7 +729,8 @@ function prepareGame(league: League, idx: number, seedBase: number, injuries: Re
   const away = league.teams.find((t) => t.teamId === g.awayTeamId)!;
 
   // Out: injured, or rested tonight by load management. Fragile returning players carry a raised injury risk.
-  const gameNumber = (teamId: string) => league.schedule.filter(x => x.played && (x.homeTeamId === teamId || x.awayTeamId === teamId)).length + 1;
+  const gameNumber = (teamId: string) => (gamesPlayed ? gamesPlayed.get(teamId) ?? 0
+    : league.schedule.filter(x => x.played && (x.homeTeamId === teamId || x.awayTeamId === teamId)).length) + 1;
   // Also out: a contract holdout, and two-way players who were not called up (they play in the G League).
   const gameNo = { [home.teamId]: gameNumber(home.teamId), [away.teamId]: gameNumber(away.teamId) };
   const isOut = (s: PlayerSeason, teamId: string) => (injuries[s.playerId]?.gamesRemaining ?? 0) > 0 || restsTonight(league.medical, s.playerId, gameNo[teamId], league.seasonPhase)
@@ -743,7 +744,7 @@ function prepareGame(league: League, idx: number, seedBase: number, injuries: Re
   homeAvailable = explosionRoster(homeAvailable, explosion, delegatesTeamCoaching(league, home.teamId) ? undefined : home.scoringOptions?.[1]);
   awayAvailable = explosionRoster(awayAvailable, explosion, delegatesTeamCoaching(league, away.teamId) ? undefined : away.scoringOptions?.[1]);
   const input: PreparedGame['input'] = {
-    recordTargets50: recordTargets50(league, [home.teamId, away.teamId]),
+    ...(gamesPlayed ? { capture: 'development' as const } : { recordTargets50: recordTargets50(league, [home.teamId, away.teamId]) }),
     home: { teamId: home.teamId, ...gameRotationInput(league, home, homeAvailable), chemistry: home.chemistry, coachIdentity: gameStaffCoach(home), ...gameBoost(league, home, homeAvailable.map(s => s.playerId), true, g.id) },
     away: { teamId: away.teamId, ...gameRotationInput(league, away, awayAvailable), chemistry: away.chemistry, coachIdentity: gameStaffCoach(away), ...gameBoost(league, away, awayAvailable.map(s => s.playerId), false, g.id) },
     settings: { ...league.settings, seed: seedBase + idx },
@@ -754,7 +755,7 @@ function prepareGame(league: League, idx: number, seedBase: number, injuries: Re
 }
 
 /** Applies a finished game: injuries, chemistry, calendar, stats and records, then post-game development and rotation review. */
-function commitGame(league: League, prepared: PreparedGame, result: GameResult, evidence?: GameEvidence, feats?: import('./gameFeats').GameFeatsRecord): League {
+function commitGame(league: League, prepared: PreparedGame, result: GameResult, evidence?: GameEvidence, feats?: import('./gameFeats').GameFeatsRecord, privateSchedule = false): League {
   const { idx } = prepared;
   const g = league.schedule[idx];
   const home = league.teams.find((t) => t.teamId === g.homeTeamId)!;
@@ -783,8 +784,9 @@ function commitGame(league: League, prepared: PreparedGame, result: GameResult, 
     injuredThisGame.set(inj.playerId, { teamId, severity: inj.severity as InjuryRecord['severity'], recoveryGames });
   }
 
-  const schedule = [...league.schedule];
-  schedule[idx] = { ...g, played: true, result };
+  const schedule = privateSchedule ? league.schedule : [...league.schedule];
+  const stored = privateSchedule ? { ...result, possessionLog: [] } : result;
+  schedule[idx] = { ...g, played: true, result: stored };
 
   const homeStillInjured = Object.values(nextInjuries).some((r) => r.teamId === home.teamId);
   const awayStillInjured = Object.values(nextInjuries).some((r) => r.teamId === away.teamId);
@@ -904,6 +906,28 @@ export function simulateRemainingSeason(league: League, seedBase = 1): League {
     const next = simulateFullRound(current, seedBase);
     if (next === current) break; // blocked (All-Star break pending) - stop instead of spinning forever
     current = next;
+  }
+  return current;
+}
+
+/** The same ordered prepare/engine/commit steps on an attempt-owned schedule. Replay logs
+ * stay available for training and feats during the commit and are never retained on the schedule. */
+export function simulateRemainingSeasonHeadless(league: League, seedBase: number): League {
+  let current = { ...league, schedule: [...league.schedule] };
+  const played = new Map<string, number>();
+  const tick = (g: ScheduledGame) => {
+    played.set(g.homeTeamId, (played.get(g.homeTeamId) ?? 0) + 1);
+    played.set(g.awayTeamId, (played.get(g.awayTeamId) ?? 0) + 1);
+  };
+  for (const g of current.schedule) if (g.played) tick(g);
+  for (let idx = 0; idx < current.schedule.length; idx++) {
+    const g = current.schedule[idx];
+    if (g.played) continue;
+    if (gameBlocked(current, idx)) break;
+    const { league: ready, prepared } = prepareGame(current, idx, seedBase, current.injuries ?? {}, undefined, played);
+    const result = simulateGame(prepared.input);
+    current = commitGame(ready, prepared, result, undefined, undefined, true);
+    tick(g);
   }
   return current;
 }

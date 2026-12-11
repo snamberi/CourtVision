@@ -8,7 +8,7 @@ import { ensureUpcomingDraftClass } from './draftSeason';
 import { manageCoachRosters } from './coachRosters';
 import { lockAllStarVoting, currentAllStarWeekend } from './allStarVoting';
 import type { League } from './league';
-import { simulateRemainingSeason, simulateFullRound, isAllStarBreakPending, teamGamesPlayed } from './league';
+import { simulateRemainingSeason, simulateRemainingSeasonHeadless, simulateFullRound, isAllStarBreakPending, teamGamesPlayed } from './league';
 import { simulateFullPlayoffs, autoGeneratePlayoffBracket, simulatePlayoffGameDay, currentMatchup, type PlayoffBracket } from './playoffs';
 import { awardOptions as optionsFrom, computeFinalsMVP, computeSeasonAwards, type AwardSettings, type SeasonAwards } from './awards';
 import {
@@ -244,15 +244,21 @@ export interface AutoPlayHalfSeason {
  * class, trains, picks his next team) and then calls `autoPlayFromDraft`.
  */
 export function autoPlayToDraft(league: League, extras: GMLeagueExtras, controlledTeamId: string | null, awardSettings: AwardSettings, seed: number,
-  onCompletedSeason?: (league: League) => void) {
+  onCompletedSeason?: (league: League) => void, headless = false) {
+  const regular = playAutoRegularSeason(league, awardSettings, seed, headless);
+  return seasonToDraft(regular.league, extras, controlledTeamId, awardSettings, seed, regular.weekend, undefined, onCompletedSeason, headless);
+}
+
+/** The regular-season portion of Career Auto Play, also used by standalone season hunts. */
+export function playAutoRegularSeason(league: League, awardSettings: AwardSettings, seed: number, headless = false) {
   const weekend: AllStarOutcome = { allStarGameMVPPlayerId: null, threePointChampionId: null, dunkChampionId: null };
   let currentLeague = withoutDeadlineStop(league);
   for (let guard = 0; guard < 5; guard++) {
-    currentLeague = simulateRemainingSeason(currentLeague, seed);
+    currentLeague = headless ? simulateRemainingSeasonHeadless(currentLeague, seed) : simulateRemainingSeason(currentLeague, seed);
     if (!isAllStarBreakPending(currentLeague)) break;
     currentLeague = playAllStarBreak(currentLeague, awardSettings, seed, guard, weekend);
   }
-  return seasonToDraft(currentLeague, extras, controlledTeamId, awardSettings, seed, weekend, undefined, onCompletedSeason);
+  return { league: currentLeague, weekend };
 }
 
 /** `autoPlayToDraft` with each game day run by `simulateRound` (engine workers in parallel). */
@@ -352,6 +358,7 @@ function seasonToDraft(
   /** Playoffs already under way (or finished): they continue from here instead of starting over. */
   existingBracket?: PlayoffBracket | null,
   onCompletedSeason?: (league: League) => void,
+  headless = false,
 ): { league: League; extras: GMLeagueExtras; controlledTeamId: string | null; partial: AutoPlayHalfSeason } {
   let currentLeague = league;
   let currentExtras = extras;
@@ -359,7 +366,7 @@ function seasonToDraft(
 
   // 2. Playoffs.
   const bracket = existingBracket ?? autoGeneratePlayoffBracket(currentLeague);
-  const playoffResult = simulateFullPlayoffs(bracket, currentLeague, seed + 1000);
+  const playoffResult = simulateFullPlayoffs(bracket, currentLeague, seed + 1000, headless);
   currentLeague = playoffResult.league;
   const finals = playoffResult.bracket.rounds[playoffResult.bracket.rounds.length - 1]?.[0];
   const fmvp = finals ? computeFinalsMVP(finals, currentLeague) : null;

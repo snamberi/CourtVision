@@ -12,7 +12,7 @@ export type ModeAction =
   | { kind: 'create'; challenge: CreateChallengeId }
   | { kind: 'start'; mode: StartModeId }
   | { kind: 'arcade'; tab: ArcadeTabId }
-  | { kind: 'screen'; screen: 'clubs' | 'online' | 'community' | 'friends' | 'ranked' };
+  | { kind: 'screen'; screen: 'clubs' | 'online' | 'community' | 'friends' | 'ranked' | 'milestoneHunt' };
 
 export type ModeGroup = 'main' | 'franchise' | 'perfect' | 'quick' | 'compete';
 export interface ModeEntry {
@@ -46,6 +46,8 @@ export const MODE_CATALOG: ModeEntry[] = [
   { id: 'survival', group: 'main', parent: 'survival', title: 'Survival', desc: 'Ten greats. Every win costs you one. One loss ends it.', icon: 'shield', art: ['#3d1212', '#8f5a35', '#e85d5d'], action: { kind: 'start', mode: 'survival' } },
   { id: 'yourCareer', group: 'main', parent: 'yourCareer', title: 'Your Career', desc: 'Build a player at 13. Every season you choose: school, draft, contracts.', icon: 'user', art: ['#1a2b45', '#b98a55', '#ffd166'], action: { kind: 'start', mode: 'yourCareer' } },
   { id: 'story', group: 'main', parent: 'story', title: 'Story Mode', desc: 'From the park to fifteen seasons in the real NBA: your choices, nine endings.', icon: 'book', art: ['#22223b', '#9a7048', '#f4a259'], action: { kind: 'start', mode: 'story' } },
+
+  { id: 'milestoneHunt', group: 'main', title: 'Milestone Hunt', desc: 'Pick an NBA player and simulate your own records and what-ifs.', icon: 'trophy', art: ['#222b33', '#6f777c', '#f47b20'], action: { kind: 'screen', screen: 'milestoneHunt' } },
 
   // Quick Games
   { id: 'grid', group: 'quick', title: 'Daily Grid', desc: 'Three teams, three categories. Fill all nine squares.', icon: 'grid', art: ['#123a2c', '#a8814f', '#55c878'], action: { kind: 'arcade', tab: 'grid' } },

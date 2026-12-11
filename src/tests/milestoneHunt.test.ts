@@ -1,0 +1,169 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { NBA_HISTORY_URL, parseNbaHistory } from '../history/nbaHistoryData';
+import { acceptAttempt, newHunt, nextTasks, rarity } from '../milestone/hunt';
+import { checkMilestone, planHunt, type HuntConfig, type Milestone } from '../milestone/model';
+import { cannotRecover, evaluate, type Observation } from '../milestone/evaluate';
+import { playerPreview, prepareHunt, type HuntWorld } from '../milestone/player';
+import { simulateHuntAttempt } from '../milestone/simulate';
+import { autoPlayFromDraft, autoPlayToDraft } from '../simulation/autoPlay';
+import { DEFAULT_AWARD_SETTINGS } from '../simulation/awards';
+import { simulateGame } from '../simulation/engine/game';
+import { generateFullLeague } from '../simulation/leagueGenerator';
+
+const goal = (id: number, unit: Milestone['unit'], metric: string, value: number): Milestone =>
+  ({ id, unit, groups: [[{ metric, op: '>=', value, minimum: 1 }]] });
+const options: HuntConfig = {
+  player: 'curryst01', endYear: 2016, mode: 'independent', sample: 'first', attempts: 100, minutes: 1,
+  continuous: false, resources: 2, injuries: true, pace: 'realistic', difficulty: 'normal', seasonGames: 10,
+  seed: 789, milestones: [goal(1, 'game', 'points', 40)],
+};
+const observation: Observation = { unit: 'season', key: '2026:season', season: '2026', detail: '', team: 'Team',
+  stats: { 'avg.points': 40.5, 'avg.ast': 10, tpPct: 50, tpa: 19, games: 60 } };
+
+describe('Milestone Hunt conditions', () => {
+  it('keeps AND conditions in one observation and applies the denominator for each OR branch', () => {
+    const item: Milestone = { id: 1, unit: 'season', groups: [
+      [{ metric: 'avg.points', value: 40, op: '>', minimum: 65 }, { metric: 'avg.ast', value: 10, op: '=', minimum: 50 }],
+      [{ metric: 'tpPct', value: 50, op: '>=', minimum: 20 }],
+    ] };
+    expect(evaluate(item, observation)).toBeUndefined();
+    expect(evaluate(item, { ...observation, stats: { ...observation.stats, tpa: 20 } })?.success).toBe(true);
+    expect(evaluate(item, { ...observation, stats: { ...observation.stats, games: 65 } })?.success).toBe(true);
+  });
+
+  it('detects impossible ranges, fractional integer counts and sample sizes', () => {
+    const impossible = goal(1, 'game', 'fgPct', 101);
+    const conflict = goal(2, 'game', 'points', 40);
+    conflict.groups[0].push({ metric: 'points', value: 40, op: '<', minimum: 1 });
+    const fractional = goal(3, 'game', 'points', 0.5);
+    fractional.groups[0][0].op = '=';
+    const tooFew = goal(4, 'season', 'avg.points', 40);
+    tooFew.groups[0][0].minimum = 12;
+    for (const item of [impossible, conflict, fractional, tooFew]) expect(checkMilestone(item, 10).impossible).toBe(true);
+    expect(checkMilestone(goal(5, 'game', 'points', 100), 10).impossible).toBe(false);
+    expect(checkMilestone(goal(6, 'game', 'alien', 100), 10).error).toBeTruthy();
+  });
+
+  it('only ends a career early when every OR branch is irreversibly lost', () => {
+    const first = goal(1, 'career', 'points', 100);
+    first.groups[0][0].op = '<';
+    const career = { ...first, groups: [...first.groups, [{ metric: 'rebounds', value: 100, minimum: 1, op: '<=' as const }]] };
+    expect(cannotRecover(career, { points: 100, rebounds: 100 })).toBe(false);
+    expect(cannotRecover(career, { points: 100, rebounds: 101 })).toBe(true);
+    expect(cannotRecover(goal(2, 'career', 'avg.points', 25), { 'avg.points': 10 })).toBe(false);
+  });
+
+  it('groups compatible simulations and keeps combined successes in the same attempt', () => {
+    const milestones = [goal(1, 'season', 'points', 10), goal(2, 'playoffs', 'wins', 1), goal(3, 'career', 'age', 38), ...options.milestones.map(m => ({ ...m, id: 4 }))];
+    expect(planHunt({ ...options, milestones })).toEqual([
+      { scope: 'game', ids: [4] }, { scope: 'playoffs', ids: [1, 2] }, { scope: 'career', ids: [3] },
+    ]);
+    expect(planHunt({ ...options, mode: 'combined', milestones })).toEqual([{ scope: 'career', ids: [1, 2, 3, 4] }]);
+    let state = newHunt({ ...options, milestones: milestones.slice(0, 2), mode: 'combined' }, 'one');
+    const hit = { observation, success: true, distance: 0 };
+    for (const matches of [{ 1: hit }, { 2: hit }, { 1: hit, 2: hit }]) {
+      const task = nextTasks(state, 1)[0];
+      state = acceptAttempt(state, task, { matches, counts: { games: 20, seasons: 1, careers: 0 } }, 100);
+    }
+    expect(state.jointFirst?.[1].attempt).toBe(3);
+    expect(state.milestones[1].first?.attempt).toBe(1);
+    expect(state.milestones[2].first?.attempt).toBe(2);
+    expect(state.reason).toBe('achieved');
+  });
+
+  it('does not resample completed independent milestones and reports fixed-sample uncertainty', () => {
+    const state = newHunt({ ...options, milestones: [goal(1, 'season', 'points', 10), goal(2, 'career', 'age', 38)] }, 'one');
+    const first = nextTasks(state, 2)[0];
+    const next = acceptAttempt(state, first, { counts: { games: 50, seasons: 1, careers: 0 },
+      matches: { 1: { observation, success: true, distance: 0 } } }, 100);
+    expect(nextTasks(next, 2).every(task => task.scope === 'career')).toBe(true);
+    expect(rarity(1, 1)).toBeUndefined();
+    expect(rarity(0, 100)?.high).toBeGreaterThan(0.03);
+    expect(rarity(50, 100)?.rate).toBe(0.5);
+  });
+});
+
+describe('Seeded detailed versus rapid parity', () => {
+  const base = generateFullLeague(32, 6, 11, 8, '2026', { priorSeasons: false });
+  const playerId = base.league.teams[0].seasons[0].playerId;
+  const world = { ...base, playerId, teamId: base.league.teams[0].teamId, start: 2026 } satisfies HuntWorld;
+
+  it('matches every full box score, injury roll and final fatigue over 256 paired games', () => {
+    for (let i = 0; i < 256; i++) {
+      const settings = { ...base.league.settings, seed: i + 500, injuryFrequencyMultiplier: i % 2 ? 1 : 4 };
+      const input = { home: base.league.teams[0], away: base.league.teams[1 + (i % 5)], settings };
+      const full = simulateGame(input);
+      const rapid = simulateGame({ ...input, capture: 'box' });
+      expect(rapid).toEqual({ ...full, topPlays: undefined, possessionLog: [] });
+    }
+  }, 50_000);
+
+  it('preserves records, training, awards, playoff boxes and rollover for seeded seasons and careers', () => {
+    const condensed = (snapshot: typeof base.league) => ({
+      teams: snapshot.teams,
+      awards: snapshot.franchiseHistory?.at(-1)?.fullAwards,
+      seasons: snapshot.franchiseHistory?.at(-1)?.teamSeasons,
+      scores: snapshot.schedule.map(g => [g.result?.homeScore, g.result?.awayScore]),
+      injuries: snapshot.injuries,
+      recordBook: snapshot.recordBook,
+      retired: snapshot.retiredPlayers,
+    });
+    const quick = generateFullLeague(31, 4, 10, 6, '2026', { priorSeasons: false });
+    quick.league.settings.gamesPerSeason = 6;
+    quick.league.teams[0].seasons[0].age = 35;
+    for (const seed of [79, 282, 1067]) {
+      let detailed = quick;
+      let rapid = quick;
+      for (let year = 0; year < 3; year++) {
+        const sd = seed + year * 101_111;
+        const a = autoPlayToDraft(detailed.league, detailed.extras, null, DEFAULT_AWARD_SETTINGS, sd);
+        const b = autoPlayToDraft(rapid.league, rapid.extras, null, DEFAULT_AWARD_SETTINGS, sd, undefined, true);
+        expect(condensed(b.league)).toEqual(condensed(a.league));
+        expect(b.extras.contracts).toEqual(a.extras.contracts);
+        detailed = autoPlayFromDraft(a.league, a.extras, null, sd, a.partial);
+        rapid = autoPlayFromDraft(b.league, b.extras, null, sd, b.partial);
+        expect(condensed(rapid.league)).toEqual(condensed(detailed.league));
+      }
+    }
+  }, 70_000);
+
+  it('loads a historical version, evaluates actual games and reconstructs the same result', () => {
+    const data = parseNbaHistory(readFileSync(`public/${NBA_HISTORY_URL}`));
+    const preview = playerPreview(data, options.player, options.endYear)!;
+    expect(preview.player.displayName).toBe('Stephen Curry');
+    const historical = prepareHunt(data, options);
+    const scoring = [goal(1, 'game', 'minutes', 1)];
+    const result = Array.from({ length: 5 }, (_, i) => {
+      const seed = 80 + i;
+      const attempt = simulateHuntAttempt(historical, 'game', seed, scoring);
+      const found = attempt.matches[1];
+      if (!found?.success) return false;
+      const replay = simulateHuntAttempt(historical, 'game', seed, scoring, { inspect: found.observation.key });
+      expect(replay.matches).toEqual(attempt.matches);
+      expect(replay.box?.possessionLog.length).toBeGreaterThan(0);
+      return true;
+    });
+    expect(result).toContain(true);
+    expect(historical.league.schedule.every(g => !g.played)).toBe(true);
+    expect(simulateHuntAttempt(world, 'game', 1, scoring).counts.games).toBe(1);
+  }, 35_000);
+
+  it('uses real qualification and retirement to evaluate playoff and career milestones', () => {
+    const generated = generateFullLeague(19, 4, 10, 6, '2026', { priorSeasons: false });
+    const team = generated.league.teams[0];
+    const player = team.seasons[0];
+    team.seasons[0] = { ...player, age: 45 };
+    generated.league.settings.gamesPerSeason = 6;
+    const fixture = { ...generated, playerId: player.playerId, teamId: team.teamId, start: 2026 };
+    const milestones = [goal(1, 'game', 'minutes', 0.1), goal(2, 'season', 'games', 1),
+      goal(3, 'series', 'wins', 0), goal(4, 'playoffs', 'wins', 0), goal(5, 'career', 'age', 45)];
+    const result = simulateHuntAttempt(fixture, 'career', 100, milestones);
+    expect(result.counts.careers).toBe(1);
+    expect(result.matches[1]?.success).toBe(true);
+    expect(result.matches[2]?.success).toBe(true);
+    expect(result.matches[3]?.success).toBe(true);
+    expect(result.matches[4]?.success).toBe(true);
+    expect(result.matches[5]?.success).toBe(true);
+  }, 25_000);
+});

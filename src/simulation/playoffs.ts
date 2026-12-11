@@ -168,7 +168,7 @@ export interface PlayoffGameStepResult {
  * the countdown only ticks for teamA/teamB's injuries — everyone else's stays exactly where it was.
  */
 /** Plays one postseason game between two teams and applies everything it changes (injuries, stats, coaching, calendar). */
-function playPostseasonGame(league: League, teamAId: string, teamBId: string, teamAHosts: boolean, seed: number): { result: GameResult; league: League; aWon: boolean } {
+function playPostseasonGame(league: League, teamAId: string, teamBId: string, teamAHosts: boolean, seed: number, headless = false): { result: GameResult; league: League; aWon: boolean } {
   league = prepareCoachingForGame(league, [teamAId, teamBId], addDays(league.calendarDate ?? seasonStartDate(league.season), DAYS_PER_ROUND));
   const teamA = league.teams.find((t) => t.teamId === teamAId)!;
   const teamB = league.teams.find((t) => t.teamId === teamBId)!;
@@ -186,7 +186,7 @@ function playPostseasonGame(league: League, teamAId: string, teamBId: string, te
     return { teamId: team.teamId, ...rotation, ...plan, chemistry: team.chemistry, coachIdentity: gameStaffCoach(team), ...gameBoost(league, team, seasons.map(s => s.playerId), home) };
   };
   const result = simulateGame({
-    recordTargets50: recordTargets50(league, [teamA.teamId, teamB.teamId], true),
+    ...(headless ? { capture: 'development' as const } : { recordTargets50: recordTargets50(league, [teamA.teamId, teamB.teamId], true) }),
     home: teamAHosts ? side(teamA, seasonsA, true) : side(teamB, seasonsB, true),
     away: teamAHosts ? side(teamB, seasonsB, false) : side(teamA, seasonsA, false),
     settings: { ...league.settings, seed },
@@ -214,7 +214,7 @@ function playPostseasonGame(league: League, teamAId: string, teamBId: string, te
     return { ...t, coachIdentity: driftRelationships(recordCoachResult(t.coachIdentity, won), t.seasons, won, minutes) };
   });
   const nextLeague = finishCoachingGame(applyGameResultToLeague({ ...league, teams, injuries: nextInjuries, calendarDate }, result, { playoffs: true }), result, true);
-  return { result, league: nextLeague, aWon };
+  return { result: headless ? { ...result, possessionLog: [] } : result, league: nextLeague, aWon };
 }
 
 /** The next play-in game that can be played, if any. */
@@ -224,9 +224,9 @@ export function nextPlayInGame(bracket: PlayoffBracket): PlayInGame | null {
 export const playInPending = (bracket: PlayoffBracket) => !!bracket.playIn?.some(g => !g.winnerTeamId);
 
 /** Plays one play-in game and feeds its result forward: 7v8 winner is the 7 seed, the final's winner is the 8 seed. */
-function simulatePlayInGame(bracket: PlayoffBracket, league: League, game: PlayInGame, seedBase: number): PlayoffGameStepResult {
+function simulatePlayInGame(bracket: PlayoffBracket, league: League, game: PlayInGame, seedBase: number, headless = false): PlayoffGameStepResult {
   const index = bracket.playIn!.indexOf(game);
-  const played = playPostseasonGame(league, game.teamAId!, game.teamBId!, true, seedBase + 700 + index);
+  const played = playPostseasonGame(league, game.teamAId!, game.teamBId!, true, seedBase + 700 + index, headless);
   const winner = played.aWon ? game.teamAId! : game.teamBId!, loser = played.aWon ? game.teamBId! : game.teamAId!;
   const c = game.conference[0].toUpperCase();
   let playIn = bracket.playIn!.map(g => g.id === game.id ? { ...g, result: played.result, winnerTeamId: winner, loserTeamId: loser } : g);
@@ -245,19 +245,19 @@ function simulatePlayInGame(bracket: PlayoffBracket, league: League, game: PlayI
   return { bracket: updated, league: { ...played.league, playoffBracket: updated } };
 }
 
-export function simulateNextPlayoffGame(bracket: PlayoffBracket, league: League, seedBase = 1000): PlayoffGameStepResult {
+export function simulateNextPlayoffGame(bracket: PlayoffBracket, league: League, seedBase = 1000, headless = false): PlayoffGameStepResult {
   const playIn = nextPlayInGame(bracket);
-  if (playIn) return simulatePlayInGame(bracket, league, playIn, seedBase);
+  if (playIn) return simulatePlayInGame(bracket, league, playIn, seedBase, headless);
   const next = findNextSeries(bracket);
   if (!next) return { bracket, league };
-  return playSeriesGame(bracket, league, next, seedBase);
+  return playSeriesGame(bracket, league, next, seedBase, headless);
 }
 
 /** Plays the next game of one series and advances the bracket if that game ended it. */
-function playSeriesGame(bracket: PlayoffBracket, league: League, next: PlayoffSeries, seedBase: number): PlayoffGameStepResult {
+function playSeriesGame(bracket: PlayoffBracket, league: League, next: PlayoffSeries, seedBase: number, headless = false): PlayoffGameStepResult {
   const gameIndex = next.teamAWins + next.teamBWins;
   const teamAHosts = [0, 1, 4, 6].includes(gameIndex);
-  const played = playPostseasonGame(league, next.teamAId!, next.teamBId!, teamAHosts, seedBase + gameIndex);
+  const played = playPostseasonGame(league, next.teamAId!, next.teamBId!, teamAHosts, seedBase + gameIndex, headless);
   const result = played.result, aWonThisGame = played.aWon;
 
   const updatedSeries: PlayoffSeries = {
@@ -318,12 +318,12 @@ export function simulatePlayoffGameDay(bracket: PlayoffBracket, league: League, 
 }
 
 /** Simulates the entire bracket to completion — synchronous, use a worker for large brackets in the UI. */
-export function simulateFullPlayoffs(bracket: PlayoffBracket, league: League, seedBase = 1000): PlayoffGameStepResult {
+export function simulateFullPlayoffs(bracket: PlayoffBracket, league: League, seedBase = 1000, headless = false): PlayoffGameStepResult {
   let currentBracket = bracket;
   let currentLeague = league;
   while (!currentBracket.championTeamId) {
     const before = currentBracket;
-    const step = simulateNextPlayoffGame(currentBracket, currentLeague, seedBase);
+    const step = simulateNextPlayoffGame(currentBracket, currentLeague, seedBase, headless);
     currentBracket = step.bracket;
     currentLeague = step.league;
     if (currentBracket === before) break;
