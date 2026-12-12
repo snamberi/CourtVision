@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Modal } from './Modal';
 import { cloudEnabled, useAccount } from '../cloud/account';
-import { syncNow } from '../cloud/sync';
+import { syncIfStale } from '../cloud/sync';
 import { weekKey } from '../retention/week';
 import { BoardTable } from './cloud/BoardTable';
 import { openSignIn } from '../cloud/signIn';
@@ -35,7 +35,7 @@ export function WeeklyBoardDialog({ onClose, initial = 'rebuild', onCommunity }:
 export function PostScore({ board, week, guestPitch = true }: { board: Board; week: string; guestPitch?: boolean }) {
   const acct = useAccount();
   const [open, setOpen] = useState(false);
-  useEffect(() => { if (acct.status === 'signedIn') void syncNow(); }, [acct.status]);
+  useEffect(() => { if (acct.status === 'signedIn') syncIfStale(); }, [acct.status]);
   if (!cloudEnabled) return null;
   return <div className="post-score">
     {acct.status === 'signedIn'

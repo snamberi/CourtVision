@@ -7,7 +7,7 @@ import { hasOwnerAccess } from '../../profile/ownerAccess';
 import { useEffect, useState } from 'react';
 import { cloudEnabled, useAccount, signOut, deleteAccount, updateProfile } from '../../cloud/account';
 import { syncNow } from '../../cloud/sync';
-import { loadProfile, setFollow, report, achievementRarity, type BoardSpec } from '../../cloud/boards';
+import { loadProfile, loadProfileCareers, setFollow, report, achievementRarity, type BoardSpec } from '../../cloud/boards';
 import { currentSeason, seasonLabel, tierFor, TIERS } from '../../cloud/ranked';
 import { weekKey } from '../../retention/week';
 import { weeklyRebuild, weeklyCareer } from '../../retention/weekly';
@@ -314,12 +314,7 @@ function ProfileView({ username, onUser }: { username: string; onUser: (u: strin
       </div>}
       {msg && <p className="hint-text" role="status">{msg}</p>}
     </section>
-    <section className="locker-bay">
-      <h2><PixelIcon name="star" size={18} /> Best created players</h2>
-      {d.players.length ? <div className="feature-table-scroll"><table className="db-table"><thead><tr><th className="col-name">Player</th><th>Legacy</th><th>Seasons</th><th>PPG</th><th>RPG</th><th>APG</th><th>Titles</th><th>MVPs</th><th className="col-name">Hall of Fame</th></tr></thead>
-        <tbody>{d.players.map(pl => <tr key={String(pl.career_id)}><td className="col-name"><span className="cv-inline-avatar"><PlayerAvatar playerId={String(pl.name)} primaryColor="#f47b20" secondaryColor="#f4f0e6" size={24} /></span>{String(pl.name)}</td><td>{String(pl.legacy)}</td><td>{String(pl.seasons)}</td><td>{String(pl.ppg)}</td><td>{String(pl.rpg)}</td><td>{String(pl.apg)}</td><td>{String(pl.titles)}</td><td>{String(pl.mvps)}</td><td className="col-name">{pl.hall_of_fame === 'first-ballot' ? 'First ballot' : pl.hall_of_fame === 'yes' ? 'Yes' : '—'}</td></tr>)}</tbody></table></div>
-        : <p className="empty-state">No retired careers yet.</p>}
-    </section>
+    <ProfileCareers key={d.profile.id} id={d.profile.id} />
     <section className="locker-bay">
       <h2><PixelIcon name="trophy" size={18} /> Achievements ({d.achievements.length})</h2>
       {d.achievements.length ? <ul className="achievement-chips">{d.achievements.map(id => { const a = ACHIEVEMENT_BY_ID.get(id); return <li key={id} title={a?.description}><b>{a?.name ?? id}</b>{rarity[id] != null && <small>{rarity[id]}% of GMs</small>}</li>; })}</ul> : <p className="empty-state">None yet.</p>}
@@ -328,4 +323,28 @@ function ProfileView({ username, onUser }: { username: string; onUser: (u: strin
       <ul className="profile-rebuilds">{d.rebuild.map(r => { const sc = SCENARIOS.find(x => x.id === r.scenario); return <li key={r.scenario}><b>{sc?.title ?? r.scenario}</b><span className="rb-stars">{'★'.repeat(r.stars)}{'☆'.repeat(3 - r.stars)}</span><small>best {r.best.toLocaleString()}{r.title_in ? ` · title in year ${r.title_in}` : ''}</small></li>; })}</ul></section>}
     <p className="hint-text"><button className="link-button" onClick={() => void navigator.clipboard?.writeText(`${location.origin}/#/u/${d.profile.username}`).then(() => setMsg('Profile link copied.'))}>Copy profile link</button>{s.bestPlayer ? ` · Greatest player: ${s.bestPlayer.name} (Legacy ${s.bestPlayer.legacy})` : ''} {isMe ? '' : <button className="link-button" onClick={() => onUser('')}>All boards</button>}</p>
   </>;
+}
+
+function ProfileCareers({ id }: { id: string }) {
+  const [open, setOpen] = useState(false);
+  return <details className="locker-bay" onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>Best created players</summary>
+    {open && <ProfileCareerRows id={id} />}
+  </details>;
+}
+
+function ProfileCareerRows({ id }: { id: string }) {
+  const [players, setPlayers] = useState<Record<string, unknown>[]>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void loadProfileCareers(id).then(rows => { if (live) setPlayers(rows); }, () => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [id]);
+  if (failed) return <p role="alert">Could not load careers. Reopen this section to retry.</p>;
+  if (!players) return <p className="hint-text" role="status">Loading career stats…</p>;
+  if (!players.length) return <p className="empty-state">No retired careers yet.</p>;
+  return <div className="feature-table-scroll"><table className="db-table"><thead><tr><th className="col-name">Player</th><th>Legacy</th><th>Seasons</th><th>PPG</th><th>RPG</th><th>APG</th><th>Titles</th><th>MVPs</th><th className="col-name">Hall of Fame</th></tr></thead>
+    <tbody>{players.map(pl => <tr key={String(pl.career_id)}><td className="col-name"><span className="cv-inline-avatar"><PlayerAvatar playerId={String(pl.name)} primaryColor="#f47b20" secondaryColor="#f4f0e6" size={24} /></span>{String(pl.name)}</td><td>{String(pl.legacy)}</td><td>{String(pl.seasons)}</td><td>{String(pl.ppg)}</td><td>{String(pl.rpg)}</td><td>{String(pl.apg)}</td><td>{String(pl.titles)}</td><td>{String(pl.mvps)}</td><td className="col-name">{pl.hall_of_fame === 'first-ballot' ? 'First ballot' : pl.hall_of_fame === 'yes' ? 'Yes' : '—'}</td></tr>)}</tbody>
+  </table></div>;
 }

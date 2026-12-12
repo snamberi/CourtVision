@@ -150,7 +150,7 @@ import { challengeProgress, recordRebuild, scenarioById } from './simulation/reb
 import { weeklyRebuild, recordWeekly, TWISTS, type WeeklyRebuild } from './retention/weekly';
 import { decodeLeagueCode, encodeLeagueCode, type LeagueOrigin } from './retention/leagueCode';
 import { recordCodeResult } from './retention/codeResults';
-import { syncSoon } from './cloud/sync';
+import { syncIfStale } from './cloud/sync';
 import { getAccount } from './cloud/account';
 import { canAdvance, type OnlineLeague } from './cloud/onlineLeague';
 import { OnlineBar, progressMark, type OnlineSession } from './components/cloud/OnlineBar';
@@ -1501,7 +1501,7 @@ function App() {
     return () => { live = false; for (const e of events) window.removeEventListener(e, onChange); };
   }, [pushToast]);
   // Signed-in players sync when they come back to the menu.
-  useEffect(() => { if (screen === 'menu') syncSoon(1500); }, [screen]);
+  useEffect(() => { if (screen === 'menu') syncIfStale(); }, [screen]);
   // League codes: your first season in a coded league goes on that code's board (the code without a team, so
   // everyone who played the same league compares, whichever team they ran).
   const playedSeasons = league.origin ? (league.franchiseHistory ?? []).filter(r => !r.imported).length : 0;

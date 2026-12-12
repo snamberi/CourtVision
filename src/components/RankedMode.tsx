@@ -40,7 +40,8 @@ export function RankedMode({ inHunt, onBack, onHunt, onLeaveHunt, onDaily, onReb
   const week = weekKey(date);
   const season = currentSeason(date);
   const previous = currentSeason(new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 0)));
-  const key = `${id}:${week}:${season}:${retry}:${account.sync.at ?? ''}`;
+  const refreshKey = retry || account.sync.publishedAt ? `${retry}:${account.sync.publishedAt ?? ''}` : undefined;
+  const key = `${id}:${week}:${season}:${refreshKey ?? ''}`;
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 15_000);
     return () => window.clearInterval(timer);
@@ -48,16 +49,16 @@ export function RankedMode({ inHunt, onBack, onHunt, onLeaveHunt, onDaily, onReb
   useEffect(() => {
     if (!id) return;
     let live = true;
-    void loadRankedLedger(id, season, week).then(
+    void loadRankedLedger(id, season, week, refreshKey).then(
       value => { if (live) setLedger({ key, value }); },
       () => { if (live) setLedger({ key, error: true }); },
     );
-    void loadSeasonPlace(id, season).then(
+    void loadSeasonPlace(id, season, refreshKey).then(
       value => { if (live) setPlacement({ key, value }); },
       () => { if (live) setPlacement({ key, error: true }); },
     );
     return () => { live = false; };
-  }, [id, key, season, week]);
+  }, [id, key, refreshKey, season, week]);
 
   // Keep settled data visible while refreshing the same account and period. Never reuse another account's data.
   const scope = `${id}:${week}:${season}:`;
@@ -158,7 +159,7 @@ export function RankedMode({ inHunt, onBack, onHunt, onLeaveHunt, onDaily, onReb
           <button className="arena-row" type="button" onClick={onCareer}><PixelIcon name="user" size={18} /><span className="arena-row-copy"><strong>Career of the Week</strong><small>Up to 100 points per week</small></span></button>
         </div>
       </section>
-    </> : tab === 'pass' ? <RankedPass key={`${id}:${season}`} accountId={id} enabled={cloudEnabled} season={season} previous={previous} syncAt={account.sync.at} />
+    </> : tab === 'pass' ? <RankedPass key={`${id}:${season}`} accountId={id} enabled={cloudEnabled} season={season} previous={previous} syncAt={account.sync.publishedAt ?? null} />
       : tab === 'clutch' ? <ClutchCalls key={`${id}:${season}`} accountId={id} enabled={cloudEnabled} onScored={() => setRetry(value => value + 1)} />
       : tab === 'recap' ? <RankedRecap key={`${id}:${season}`} accountId={id} enabled={cloudEnabled} season={season} />
       : cloudEnabled ? <Ranked key={season} onUser={onUser} refreshKey={key} currentPlace={place?.rank} /> : <section className="arena-panel"><p>Online standings are unavailable in this build.</p></section>}

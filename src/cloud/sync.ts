@@ -84,23 +84,31 @@ export function syncNow(force = false): Promise<void> {
       if (error) throw new Error(error.message);
       if (getAccount().userId !== userId) return;
       const cloud = (data?.data ?? null) as ProgressBlob | null;
+      const cloudStorage = cloud?.storage ?? {};
+      const cloudCareers = (cloud?.careers ?? []) as CareerMeta[];
       const owner = readOwner(), foreign = !!owner && owner !== userId;
-      const storage = mergeStorage(foreign ? {} : readLocal(), cloud?.storage ?? {});
+      const storage = mergeStorage(foreign ? {} : readLocal(), cloudStorage);
       if (foreign) for (const k of SYNC_KEYS) if (!(k in storage)) { try { localStorage.removeItem(k); } catch { /* storage blocked */ } }
       includeLocalRankedResults(userId, storage);
       writeLocal(storage);
       // Careers: yours, plus careers made on this device before any account claimed it.
       const mine = (await localCareers()).filter(c => c.cloudOwner === userId || (!c.cloudOwner && !foreign));
       if (getAccount().userId !== userId) return;
-      const careers = mergeCareers(mine, (cloud?.careers ?? []) as CareerMeta[]).map(c => (c.cloudOwner === userId ? c : { ...c, cloudOwner: userId }));
+      const careers = mergeCareers(mine, cloudCareers).map(c => (c.cloudOwner === userId ? c : { ...c, cloudOwner: userId }));
       const fresh = careers.filter(c => !mine.some(m => m.id === c.id && m.updatedAt >= c.updatedAt));
       const tag = mine.filter(m => m.cloudOwner !== userId).map(m => ({ ...m, cloudOwner: userId }));
       if (fresh.length || tag.length) { await restoreCareers({ metas: [...tag.filter(t => !fresh.some(f => f.id === t.id)), ...fresh], worlds: [] }); noteCareers(await listCareers()); window.dispatchEvent(new Event(PROGRESS_EVENT)); }
       if (getAccount().userId !== userId) return;
-      const blob: ProgressBlob = { version: 1, updatedAt: Date.now(), storage, careers };
-      const body = JSON.stringify(blob);
       const fingerprint = JSON.stringify({ userId, storage, careers: careers.map(c => [c.id, c.updatedAt]) });
+      const previousPublication = getAccount().sync.publishedAt;
+      let publishedAt = previousPublication;
       if ((force || fingerprint !== lastPushed || Date.now() - lastPushAt > SEEN_EVERY) && !serverOff) {
+        const changedStorage = Object.fromEntries(Object.entries(storage).filter(([key, value]) => value !== cloudStorage[key]));
+        const savedVersions = new Map(cloudCareers.map(c => [c.id, c.updatedAt]));
+        const changedCareers = careers.filter(c => c.updatedAt !== savedVersions.get(c.id));
+        // The server already merges these changes into the current account progress, including on an empty check-in.
+        const payload: ProgressBlob = { version: 1, updatedAt: Date.now(), storage: changedStorage, careers: changedCareers };
+        const body = JSON.stringify(payload);
         // Gzip on the way up (game data shrinks about ten times); browsers without it send plain JSON.
         const packed = await gzip(body);
         if (getAccount().userId !== userId) return;
@@ -117,7 +125,8 @@ export function syncNow(force = false): Promise<void> {
         if (out?.skipped?.includes('ranked_hunt')) throw new Error('Ranked is still waiting for a server receipt.');
         lastPushed = fingerprint;
         lastPushAt = Date.now();
-        lastSize = { raw: body.length, wire: packed?.byteLength ?? body.length, careers: JSON.stringify(careers).length };
+        publishedAt = lastPushAt;
+        lastSize = { raw: body.length, wire: packed?.byteLength ?? body.length, careers: JSON.stringify(changedCareers).length };
         await refreshProfile(client);
       }
       if (getAccount().userId !== userId) return;
@@ -127,12 +136,12 @@ export function syncNow(force = false): Promise<void> {
       if (prof && (prof.title !== e.title || prof.frame !== e.frame || (prof.icon ?? 'ball') !== e.icon || (prof.color ?? 'cream') !== packed)) await updateProfile({ title: e.title, frame: e.frame, icon: e.icon, color: packed });
       if (getAccount().userId !== userId) return;
       writeOwner(userId);
-      setAccount({ sync: { state: 'ok', at: Date.now(), message: null, size: lastSize ?? undefined } });
+      setAccount({ sync: { state: 'ok', at: Date.now(), publishedAt, message: null, size: lastSize ?? undefined } });
       // The public Ninefold profile card (never blocks or fails the sync).
-      void publishNinefold(client, userId, getAccount().profile);
+      if (publishedAt !== previousPublication) void publishNinefold(client, userId, getAccount().profile);
     } catch (e) {
       if (getAccount().userId !== userId) return;
-      setAccount({ sync: { state: 'error', at: getAccount().sync.at, message: e instanceof Error ? e.message : String(e), size: lastSize ?? undefined } });
+      setAccount({ sync: { ...getAccount().sync, state: 'error', message: e instanceof Error ? e.message : String(e), size: lastSize ?? undefined } });
     }
   })().finally(() => { running = null; });
   return running;
@@ -151,6 +160,11 @@ export function syncSoon(delayMs = rewardMultiplier('xp') > 1 ? 3_500 : 15_000, 
   }, delayMs);
 }
 
+/** Returning to a screen doesn't need a separate cloud read when one just finished. */
+export function syncIfStale(): void {
+  if (getAccount().status === 'signedIn' && !running && !timer && Date.now() - (getAccount().sync.at ?? 0) > 90_000) syncSoon(1_500);
+}
+
 let started = false;
 /** Wires the triggers once: signing in, progress events, and the tab being hidden. */
 export function startSync(): void {
@@ -166,7 +180,14 @@ export function startSync(): void {
     const packed = packColors(e.color, e.titleColor);
     if (e.title !== p.title || e.frame !== p.frame || (p.icon ?? 'ball') !== e.icon || (p.color ?? 'cream') !== packed) void updateProfile({ title: e.title, frame: e.frame, icon: e.icon, color: packed });
   });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && getAccount().status === 'signedIn') void syncNow(); });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden || getAccount().status !== 'signedIn' || (!timer && Date.now() - lastPushAt <= SEEN_EVERY)) return;
+    if (timer) clearTimeout(timer);
+    timer = null;
+    const force = forceNextPush;
+    forceNextPush = false;
+    void syncNow(force);
+  });
   // While the game is open, a quiet check-in now and then keeps "last seen" on your public profile current.
-  window.setInterval(() => { if (!document.hidden && getAccount().status === 'signedIn' && Date.now() - lastPushAt > SEEN_EVERY) void syncNow(); }, 60_000);
+  window.setInterval(() => { if (!document.hidden && getAccount().status === 'signedIn' && Date.now() - lastPushAt > SEEN_EVERY) void syncNow(); }, 5 * 60_000);
 }

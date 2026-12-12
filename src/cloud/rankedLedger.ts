@@ -1,5 +1,6 @@
 import { supa } from './account';
 import { rankedHuntEvent, type RankedEvent } from './ranked';
+import { requestCache } from './requestCache';
 
 export interface RankedSeasonRecap {
   season: string;
@@ -20,7 +21,12 @@ export async function loadSeasonRecaps(accountId: string): Promise<RankedSeasonR
   return data ?? [];
 }
 
-export async function loadRankedLedger(accountId: string, season: string, week: string) {
+const ledgers = requestCache<RankedEvent[]>(45_000);
+export function loadRankedLedger(accountId: string, season: string, week: string, refresh?: string) {
+  return ledgers.get(JSON.stringify([accountId, season, week]), () => fetchRankedLedger(accountId, season, week), refresh);
+}
+
+async function fetchRankedLedger(accountId: string, season: string, week: string) {
   const client = await supa();
   const event = rankedHuntEvent(week);
   // The current Hunt can still belong to the previous season when a week straddles two months.
@@ -30,7 +36,12 @@ export async function loadRankedLedger(accountId: string, season: string, week: 
   return (data ?? []) as RankedEvent[];
 }
 
-export async function loadSeasonPlace(accountId: string, season: string) {
+const places = requestCache<{ rank: number; total: number } | null>(45_000);
+export function loadSeasonPlace(accountId: string, season: string, refresh?: string) {
+  return places.get(JSON.stringify([accountId, season]), () => fetchSeasonPlace(accountId, season), refresh);
+}
+
+async function fetchSeasonPlace(accountId: string, season: string) {
   const client = await supa();
   const board = () => client.from('lb_ranked');
   const [own, total] = await Promise.all([

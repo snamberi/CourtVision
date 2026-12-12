@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { describe, expect, it, vi } from 'vitest';
 import { loadRankedLedger, loadSeasonPlace } from '../cloud/rankedLedger';
-import { loadBoard } from '../cloud/boards';
+import { loadBoard, loadProfileCareers, loadPublicProfile } from '../cloud/boards';
 
 const { supa, accountId } = vi.hoisted(() => ({ accountId: '00000000-0000-4000-8000-000000000002', supa: vi.fn() }));
 vi.mock('../cloud/account', () => ({ supa, getAccount: () => ({ userId: accountId }) }));
@@ -48,5 +48,40 @@ describe('Ranked queries', () => {
     const board = await loadBoard({ kind: 'ranked', season: '2026-12' }, 11, 100);
     expect(board.rows[0].rank).toBe(101);
     expect(board.you).toEqual({ rank: 106, score: 420 });
+  });
+
+  it('shares leaderboard requests and excludes unused database columns', async () => {
+    const api = vi.fn((url: URL) => {
+      expect(url.pathname).toBe('/rest/v1/lb_pvp');
+      expect(url.searchParams.get('select')).toBe('user_id,rating,username,icon,color,avatar,title,wins,losses');
+      return Response.json([{ user_id: accountId, username: 'You', wins: 2, losses: 1, rating: 55 }], {
+        headers: { 'content-range': '0-0/1' },
+      });
+    });
+    useApi(api);
+    const spec = { kind: 'pvp' } as const;
+    const [first, second] = await Promise.all([loadBoard(spec, 12), loadBoard(spec, 12)]);
+    expect(second).toBe(first);
+    expect(await loadBoard(spec, 12)).toBe(first);
+    expect(api).toHaveBeenCalledTimes(1);
+    await loadBoard(spec, 12, 0, 'manual');
+    expect(api).toHaveBeenCalledTimes(2);
+  });
+
+  it('loads a profile without career rows and fetches a narrow career summary on demand', async () => {
+    const api = vi.fn((url: URL) => {
+      if (url.pathname.endsWith('/lb_users')) return Response.json({ id: accountId, username: 'Player' });
+      expect(url.pathname).toBe('/rest/v1/created_players');
+      expect(url.searchParams.get('user_id')).toBe(`eq.${accountId}`);
+      expect(url.searchParams.get('select')).toBe('career_id,name,legacy,seasons,ppg,rpg,apg,titles,mvps,hall_of_fame');
+      return Response.json([{ career_id: 'career', ppg: 24.1 }]);
+    });
+    useApi(api);
+    const profile = await loadPublicProfile('Player');
+    expect(profile?.id).toBe(accountId);
+    expect(api).toHaveBeenCalledTimes(1);
+    expect(await loadProfileCareers(accountId)).toEqual([{ career_id: 'career', ppg: 24.1 }]);
+    expect(await loadProfileCareers(accountId)).toHaveLength(1);
+    expect(api).toHaveBeenCalledTimes(2);
   });
 });

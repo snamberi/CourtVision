@@ -20,12 +20,12 @@ const cleanUser = (s: string) => s.trim().replace(/^@/, '').slice(0, 30);
 async function userBaller(username: string): Promise<{ b: Baller; level: number }> {
   const name = cleanUser(username);
   if (!/^[\w.-]{2,30}$/.test(name)) throw new Error('Type a username (letters, numbers, dots, dashes).');
-  const { loadProfile } = await import('../../cloud/boards');
-  const d = await loadProfile(name);
+  const { loadPublicProfile } = await import('../../cloud/boards');
+  const d = await loadPublicProfile(name);
   if (!d) throw new Error(`No GM called @${name}.`);
-  const raw = d.profile.stats?.myPlayer;
-  if (!raw) throw new Error(`@${d.profile.username} hasn't synced a player yet. Their player shows up after they next play signed in.`);
-  return { b: ratingsBaller(cleanRatings(raw, d.profile.level), `@${d.profile.username}`, `@${d.profile.username}`), level: d.profile.level };
+  const raw = d.stats?.myPlayer;
+  if (!raw) throw new Error(`@${d.username} hasn't synced a player yet. Their player shows up after they next play signed in.`);
+  return { b: ratingsBaller(cleanRatings(raw, d.level), `@${d.username}`, `@${d.username}`), level: d.level };
 }
 
 /**

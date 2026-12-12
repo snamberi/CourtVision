@@ -43,15 +43,20 @@ describe('cloud endpoints', () => {
 
   it('sync: merges with the stored progress and slows down rapid pushes', async () => {
     const now = new Date('2026-09-28T12:00:00Z');
-    const stored = { version: 1, updatedAt: 1, storage: { 'cv-hunt-album': JSON.stringify(['a']) }, careers: [] };
+    const stored = { version: 1, updatedAt: 1, storage: { 'cv-hunt-album': JSON.stringify(['a']), 'cv-profile-name': '"Existing Name"' },
+      careers: [{ id: 'older-career', status: 'retired', updatedAt: 1 }] };
     const recent = fakeFetch({ progress: [{ data: stored, updated_at: new Date(now.getTime() - 1000).toISOString() }] });
     expect((await handleSync(req('POST', { version: 1, updatedAt: 2, storage: {}, careers: [] }), env, now, recent.f)).status).toBe(429);
     let body = '';
     const older = fakeFetch({ progress: [{ data: stored, updated_at: new Date(now.getTime() - 60_000).toISOString() }] });
     const spy = (async (url: string, init?: RequestInit) => { if (String(url).includes('/progress?on_conflict') || (init?.method === 'POST' && String(url).includes('/progress'))) body = String(init?.body); return older.f(url, init); }) as unknown as typeof fetch;
-    const res = await handleSync(req('POST', { version: 1, updatedAt: 2, storage: { 'cv-hunt-album': JSON.stringify(['b']) }, careers: [] }), env, now, spy);
+    const res = await handleSync(req('POST', { version: 1, updatedAt: 2, storage: { 'cv-hunt-album': JSON.stringify(['b']) },
+      careers: [{ id: 'new-career', status: 'retired', updatedAt: 2 }] }), env, now, spy);
     expect(res.status).toBe(200);
-    expect(JSON.parse(JSON.parse(body)[0].data.storage['cv-hunt-album']).sort()).toEqual(['a', 'b']);
+    const merged = JSON.parse(body)[0].data;
+    expect(JSON.parse(merged.storage['cv-hunt-album']).sort()).toEqual(['a', 'b']);
+    expect(merged.storage['cv-profile-name']).toBe('"Existing Name"');
+    expect(merged.careers.map((career: { id: string }) => career.id)).toEqual(['older-career', 'new-career']);
   });
 
   it('sync: a table the database rejects is skipped, and the progress is still saved', async () => {

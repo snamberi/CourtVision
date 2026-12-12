@@ -47,8 +47,9 @@ describe('cloud sync ownership', () => {
     h.cloud = { version: 1, updatedAt: 1, storage: { 'cv-hunt-album': JSON.stringify(['z']) }, careers: [] };
     await syncNow();
     const second = h.pushed.at(-1) as { storage: Record<string, string>; careers: CareerMeta[] };
-    expect(second.storage['cv-hunt-album']).toBe(JSON.stringify(['z']));
+    expect(second.storage).not.toHaveProperty('cv-hunt-album');
     expect(second.careers).toEqual([]);
+    expect(localStorage.getItem('cv-hunt-album')).toBe(JSON.stringify(['z']));
     expect(localStorage.getItem('cv-hunt-album')).toBe(JSON.stringify(['z']));
     expect(localStorage.getItem('cv-cloud-owner')).toBe('u2');
   });
@@ -68,4 +69,18 @@ it('does not upload the previous account data when the account changes while rea
  await syncNow();
  expect(fetch).not.toHaveBeenCalled();
  expect(localStorage.getItem('cv-cloud-owner')).toBeNull();
+});
+
+it('uploads only changed progress keys and new careers when the cloud already has the rest', async () => {
+  h.userId = 'delta-account';
+  localStorage.setItem('cv-cloud-owner', h.userId);
+  localStorage.setItem('cv-hunt-album', '["kept","new"]');
+  h.cloud = { version: 1, updatedAt: 1, storage: { 'cv-hunt-album': '["kept"]', 'cv-profile-name': '"Existing Name"' },
+    careers: [career('existing', h.userId)] };
+  h.careers = [career('existing', h.userId), career('new', h.userId)];
+  await syncNow();
+  expect(h.pushed).toHaveLength(1);
+  expect(h.pushed[0]).toMatchObject({ storage: { 'cv-hunt-album': '["kept","new"]' }, careers: [career('new', h.userId)] });
+  expect((h.pushed[0] as { storage: Record<string, string> }).storage).not.toHaveProperty('cv-profile-name');
+  expect(localStorage.getItem('cv-profile-name')).toBe('"Existing Name"');
 });
