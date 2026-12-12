@@ -3,9 +3,61 @@ import { searchHistoryPlayers, importableSeasons } from '../../history/importPla
 import type { NbaHistory } from '../../history/nbaHistoryData';
 import { FIRST_START_YEAR } from '../../history/historicalLeague';
 import { primaryPosition } from '../../simulation/teamStatus';
-import { playerPreview } from '../../milestone/player';
-import { checkMilestone, defaultCondition, METRICS, metricFor, newMilestone, OPERATORS, UNITS,
-  type Condition, type HuntConfig, type Milestone, type Operator, type Unit } from '../../milestone/model';
+import { huntOriginalTeam, huntStartingTeams, playerPreview } from '../../milestone/player';
+import { checkMilestone, defaultCondition, HUNT_ROTATIONS, METRICS, metricFor, newMilestone, OPERATORS, UNITS,
+  type Condition, type HuntConfig, type HuntPlayerTuning, type Milestone, type Operator, type Unit } from '../../milestone/model';
+import { Modal } from '../Modal';
+import { PixelIcon } from '../PixelIcon';
+import { PlayerAvatar } from '../PlayerAvatar';
+
+const ATTEMPTS = [100, 1000, 10_000, 100_000, 1_000_000, 10_000_000];
+const formatYear = (start: number) => `${start}–${String(start + 1).slice(-2)}`;
+
+function UnrealisticSettings({ current, onApply, onClose }: {
+  current?: HuntPlayerTuning; onApply: (next: HuntPlayerTuning) => void; onClose: () => void;
+}) {
+  const [tuning, setTuning] = useState(current ?? {});
+  const update = (patch: HuntPlayerTuning) => setTuning(previous => ({ ...previous, ...patch }));
+  const rotation = tuning.rotation ?? 'realistic';
+  const options = (Object.keys(HUNT_ROTATIONS) as (keyof typeof HUNT_ROTATIONS)[]).map(key => [key, HUNT_ROTATIONS[key]] as const);
+  return <Modal label="Unrealistic" onClose={onClose} className="arena-dialog" panelClassName="milestone-unrealistic">
+    <div className="milestone-heading"><h2>Unrealistic</h2><button type="button" className="arena-secondary" onClick={onClose}>Close</button></div>
+    <p className="hint-text">Set how the selected player is used. Base ratings stay the same.</p>
+    <fieldset className="milestone-rotations">
+      <legend>Minutes per game</legend>
+      {options.map(([key, value]) => <label key={key}>
+        <input type="radio" name="hunt-rotation" value={key} checked={rotation === key} onChange={() => update({ rotation: key })} />
+        <span><strong>{value.label}</strong><small>{value.description}</small></span>
+      </label>)}
+    </fieldset>
+    {rotation === 'custom' && <label>Custom minutes
+      <input type="number" min={1} max={48} step={1} value={tuning.customMinutes ?? ''}
+        placeholder="36" onChange={event => update({ customMinutes: event.target.value ? event.target.valueAsNumber : undefined })} />
+    </label>}
+    <div className="milestone-settings">
+      <label><span id="hunt-usage-label">Offensive usage</span>
+        <select aria-labelledby="hunt-usage-label" aria-describedby="hunt-usage-help" value={tuning.usage ?? 1} onChange={event => update({ usage: +event.target.value })}>
+          {[.25, .5, 1, 1.5, 2, 3, 5, 10, 25].map(mult => <option key={mult} value={mult}>{mult}×{mult === 1 ? ' · Original' : ''}</option>)}
+        </select>
+        <small id="hunt-usage-help">Changes how often the player gets the ball and receives passes.</small>
+      </label>
+      <label><span id="hunt-threes-label">Three-point volume</span>
+        <select aria-labelledby="hunt-threes-label" aria-describedby="hunt-threes-help" value={tuning.threePointVolume ?? 1} onChange={event => update({ threePointVolume: +event.target.value })}>
+          {[.25, .5, 1, 1.5, 2, 4, 8, 12].map(mult => <option key={mult} value={mult}>{mult}×{mult === 1 ? ' · Original' : ''}</option>)}
+        </select>
+        <small id="hunt-threes-help">Changes how often the player chooses a three.</small>
+      </label>
+    </div>
+    <label className="milestone-checkbox"><input type="checkbox" checked={tuning.ignoreFatigue === true} onChange={event => update({ ignoreFatigue: event.target.checked })} /> Ignore fatigue for this player</label>
+    <p className="hint-text">Minutes are regulation targets. Injuries, foul-outs, and overtime can change the final line.</p>
+    <div className="milestone-controls">
+      <button type="button" className="arena-secondary" onClick={() => setTuning({})}>Reset</button>
+      <button type="button" className="arena-gold"
+        disabled={rotation === 'custom' && tuning.customMinutes != null && (!Number.isInteger(tuning.customMinutes) || tuning.customMinutes < 1 || tuning.customMinutes > 48)}
+        onClick={() => onApply(tuning)}>Apply overrides</button>
+    </div>
+  </Modal>;
+}
 
 function MilestoneBuilder({ item, index, count, seasonGames, change, remove }: {
   item: Milestone; index: number; count: number; seasonGames: number; change: (next: Milestone) => void; remove: () => void;
@@ -60,7 +112,10 @@ export function MilestoneSetup({ history, config, change, onStart }: {
   const [query, setQuery] = useState('Jordan');
   const [position, setPosition] = useState('');
   const [decade, setDecade] = useState(0);
+  const [unrealistic, setUnrealistic] = useState(false);
   const changeConfig = (patch: Partial<HuntConfig>) => change({ ...config, ...patch });
+  const changeStart = (patch: NonNullable<HuntConfig['careerStart']>) =>
+    changeConfig({ careerStart: { ...config.careerStart, ...patch } });
   const selected = history?.byId.get(config.player);
   const matches = useMemo(() => {
     if (!history) return [];
@@ -71,6 +126,15 @@ export function MilestoneSetup({ history, config, change, onStart }: {
   const versions = history && selected ? importableSeasons(history, selected).filter(s => s.end - 1 >= FIRST_START_YEAR).toReversed() : [];
   const preview = useMemo(() => history && config.player && config.endYear ? playerPreview(history, config.player, config.endYear) : undefined,
     [history, config.player, config.endYear]);
+  const start = config.careerStart?.seasonYear ?? config.endYear - 1;
+  const teams = history && preview ? huntStartingTeams(history, start) : [];
+  const recordedTeam = preview?.version.team.split('/').at(-1);
+  const originalTeam = history && recordedTeam && huntOriginalTeam(history, recordedTeam, start);
+  const teamId = config.careerStart?.teamId ?? (originalTeam ? originalTeam.abbr : undefined);
+  const invalidStart = !!preview && !teams.some(team => team.abbr === teamId);
+  const tuning = config.playerTuning;
+  const adjusted = (tuning?.rotation && tuning.rotation !== 'realistic') || (tuning?.usage ?? 1) !== 1
+    || (tuning?.threePointVolume ?? 1) !== 1 || tuning?.ignoreFatigue;
   const checks = config.milestones.map(m => checkMilestone(m, config.seasonGames));
   const impossible = config.mode === 'combined' ? checks.some(c => c.impossible) : checks.every(c => c.impossible);
   return <div className="milestone-setup">
@@ -91,17 +155,21 @@ export function MilestoneSetup({ history, config, change, onStart }: {
           const picked = history?.byId.get(id);
           const years = picked && history ? importableSeasons(history, picked).filter(s => s.end - 1 >= FIRST_START_YEAR) : [];
           const year = (decade ? years.filter(s => s.end >= decade && s.end < decade + 10).at(-1) : undefined) ?? years.at(-1);
-          changeConfig({ player: id, endYear: year?.end ?? 0 });
+          changeConfig({ player: id, endYear: year?.end ?? 0, careerStart: { ...config.careerStart, teamId: undefined } });
         }}><option value="">Select a player</option>
           {selected && !matches.some(p => p.id === selected.id) && <option value={selected.id}>{selected.displayName}</option>}
           {matches.map(p => <option key={p.id} value={p.id}>{p.displayName}</option>)}</select></label>
-        <label>Season version <select disabled={!versions.length} value={config.endYear} onChange={event => changeConfig({ endYear: +event.target.value })}>
+        <label>Season version <select disabled={!versions.length} value={config.endYear}
+          onChange={event => changeConfig({ endYear: +event.target.value, careerStart: { ...config.careerStart, teamId: undefined } })}>
           <option value={0}>Select a season</option>{versions.map(s => <option value={s.end} key={s.end}>{s.end - 1}–{String(s.end).slice(-2)} · {s.team}</option>)}
         </select></label>
       </div>
       {preview && <div className="milestone-preview">
-        <strong>{preview.player.displayName} · {preview.overall} OVR</strong>
-        <span>{primaryPosition(preview.ratings)} · {preview.version.team} · Age {preview.ratings.age}</span>
+        <div className="milestone-preview-player">
+          <PlayerAvatar playerId={preview.player.id} teamId={teamId ?? recordedTeam} age={config.careerStart?.age ?? preview.ratings.age} size={76} />
+          <div><strong>{preview.player.displayName}</strong><p>{primaryPosition(preview.ratings)} · {teamId ?? preview.version.team} · Age {config.careerStart?.age ?? preview.ratings.age}</p></div>
+          <div className="milestone-preview-overall"><b>{preview.overall}</b><small>OVR</small></div>
+        </div>
         <details><summary>Attributes</summary><div className="milestone-settings">
           {Object.entries(preview.ratings.attributes).map(([category, values]) => <div key={category}>
             <h4>{category.replace(/([a-z])([A-Z])/g, '$1 $2')}</h4>
@@ -112,17 +180,23 @@ export function MilestoneSetup({ history, config, change, onStart }: {
       </div>}
     </section>
     <section className="arena-panel">
-      <h2>Hunt settings</h2>
-      <p className="hint-text">Hot shooters get more touches, and stars can play longer in close games. Base ratings stay the same.</p>
+      <div className="milestone-heading"><h2>Hunt settings</h2>
+        <button type="button" className="arena-secondary milestone-unrealistic-button" onClick={() => setUnrealistic(true)}>
+          <PixelIcon name="settings" size={16} /> Unrealistic{adjusted ? ' · Active' : ''}
+        </button>
+      </div>
       <div className="milestone-settings">
         <label>Hunt type <select value={config.mode} onChange={event => changeConfig({ mode: event.target.value as HuntConfig['mode'] })}>
           <option value="independent">Independent Hunt</option><option value="combined">Combined Hunt</option>
         </select></label>
         <label>Stop rule <select value={config.sample} onChange={event => changeConfig({ sample: event.target.value as HuntConfig['sample'] })}>
-          <option value="first">Stop when milestones are met</option><option value="fixed">Complete a fixed sample</option>
+          <option value="first">Stop when milestones are met</option><option value="fixed">{config.continuous ? 'Run until the time limit' : 'Complete a fixed sample'}</option>
         </select></label>
-        <label>Attempts <select disabled={config.continuous} value={config.attempts} onChange={event => changeConfig({ attempts: +event.target.value })}>
-          {[100, 1000, 10_000, 100_000].map(n => <option key={n} value={n}>{n.toLocaleString()}</option>)}</select></label>
+        <label>Maximum attempts <select value={config.continuous ? 'unlimited' : config.attempts} onChange={event => {
+          const value = event.target.value;
+          changeConfig(value === 'unlimited' ? { continuous: true } : { continuous: false, attempts: +value });
+        }}>{ATTEMPTS.map(n => <option key={n} value={n}>{n.toLocaleString()}</option>)}
+          <option value="unlimited">No attempt limit</option></select></label>
         <label>Maximum runtime <select value={config.minutes} onChange={event => changeConfig({ minutes: +event.target.value })}>
           {[1, 5, 15, 30, 60].map(n => <option key={n} value={n}>{n} min</option>)}</select></label>
         <label>Resource use <select value={config.resources} onChange={event => changeConfig({ resources: +event.target.value })}>
@@ -135,11 +209,39 @@ export function MilestoneSetup({ history, config, change, onStart }: {
           <option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option></select></label>
         <label>Seed <input type="number" step="1" value={Number.isFinite(config.seed) ? config.seed : ''} onChange={event => changeConfig({ seed: event.target.valueAsNumber })} /></label>
         <label className="milestone-checkbox"><input type="checkbox" checked={config.injuries} onChange={event => changeConfig({ injuries: event.target.checked })} /> Injuries</label>
-        <label className="milestone-checkbox"><input type="checkbox" checked={config.continuous} onChange={event => changeConfig({ continuous: event.target.checked })} /> Continuous attempts</label>
       </div>
       <p className="hint-text">{config.mode === 'combined' ? 'All milestones must happen in the same simulated timeline.' : 'Milestones can be met in different attempts. Compatible milestones share simulations.'}
-        {config.continuous ? ' Continuous runs still stop at 100,000 attempts or the runtime limit.' : ''} Single-game attempts pick a matchup from the selected team’s schedule.</p>
-      <p className="hint-text">Career totals and awards count new simulated seasons. Hall of Fame and all-time rankings include the selected version’s earlier real career.</p>
+        {config.continuous ? ' The runtime limit remains active.' : ''}</p>
+    </section>
+    <section className="arena-panel">
+      <h2>Career & league setup</h2>
+      <div className="milestone-settings">
+        <label>League simulation <select value={config.simulationDetail ?? 'full'} onChange={event => changeConfig({ simulationDetail: event.target.value === 'fast' ? 'fast' : 'full' })}>
+          <option value="fast">Fast · detailed player games</option><option value="full">Full · detailed league games</option>
+        </select></label>
+        <label>Starting season <select disabled={!preview} value={config.careerStart?.seasonYear ?? ''} onChange={event =>
+          changeStart({ seasonYear: event.target.value ? +event.target.value : undefined, teamId: undefined })}>
+          <option value="">Use the season version</option>
+          {history && Array.from({ length: history.manifest.coverage.supportedStartYears[1] - FIRST_START_YEAR + 1 }, (_, i) =>
+            history.manifest.coverage.supportedStartYears[1] - i).map(year => <option key={year} value={year}>{formatYear(year)}</option>)}
+        </select></label>
+        <label>Starting team <select disabled={!preview} value={config.careerStart?.teamId ?? ''} onChange={event => changeStart({ teamId: event.target.value || undefined })}>
+          <option value="">{originalTeam ? `Original franchise · ${originalTeam.name}` : 'Choose a team'}</option>
+          {teams.map(team => <option key={team.abbr} value={team.abbr}>{team.name}</option>)}
+        </select></label>
+        <label>Starting age <select disabled={!preview} value={config.careerStart?.age ?? ''} onChange={event => changeStart({ age: event.target.value ? +event.target.value : undefined })}>
+          <option value="">{preview ? `Recorded age · ${preview.ratings.age}` : 'Recorded age'}</option>
+          {Array.from({ length: 28 }, (_, i) => i + 18).map(age => <option key={age} value={age}>{age}</option>)}
+        </select></label>
+        <label>Offseason progression <select value={config.careerStart?.progression ?? 'normal'} onChange={event =>
+          changeStart({ progression: event.target.value as NonNullable<HuntConfig['careerStart']>['progression'] })}>
+          <option value="normal">Standard</option><option value="slow">Slow (0.5×)</option>
+          <option value="fast">Fast (1.5×)</option><option value="fixed">No offseason growth or decline</option>
+        </select></label>
+      </div>
+      {invalidStart && <p role="status">Choose a starting team that played in this season.</p>}
+      {config.simulationDetail === 'fast' && <p className="hint-text">Your player’s team and the playoffs use the full engine. Other regular-season games use box-score simulation.</p>}
+      <p className="hint-text">Milestone totals count simulated seasons. All-time rankings include eligible seasons from the player’s real career.</p>
     </section>
     <div className="milestone-heading"><h2>Milestones</h2>
       <button type="button" className="arena-secondary" disabled={config.milestones.length >= 10} onClick={() => changeConfig({
@@ -148,8 +250,12 @@ export function MilestoneSetup({ history, config, change, onStart }: {
     {config.milestones.map((item, index) => <MilestoneBuilder key={item.id} item={item} index={index} count={config.milestones.length} seasonGames={config.seasonGames}
       change={next => changeConfig({ milestones: config.milestones.map(m => m.id === next.id ? next : m) })}
       remove={() => changeConfig({ milestones: config.milestones.filter(m => m.id !== item.id) })} />)}
-    <div><button className="arena-gold" type="button" disabled={!preview || !Number.isSafeInteger(config.seed) || impossible || checks.some(c => c.error)}
+    <div><button className="arena-gold" type="button" disabled={!preview || invalidStart || !Number.isSafeInteger(config.seed) || impossible || checks.some(c => c.error)}
       onClick={onStart}>Start hunt</button>
       {impossible && <p role="status">Change the impossible conditions before starting this hunt.</p>}</div>
+    {unrealistic && <UnrealisticSettings current={tuning} onClose={() => setUnrealistic(false)} onApply={next => {
+      changeConfig({ playerTuning: next });
+      setUnrealistic(false);
+    }} />}
   </div>;
 }

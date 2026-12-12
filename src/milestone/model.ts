@@ -1,3 +1,5 @@
+import type { CareerSetup } from '../career/career';
+
 export type Scope = 'game' | 'season' | 'playoffs' | 'career';
 export type Unit = Scope | 'playoffGame' | 'series';
 export type Operator = '>' | '>=' | '=' | '<' | '<=';
@@ -19,6 +21,23 @@ export const emptyCounts = (): Counts => ({ games: 0, seasons: 0, careers: 0 });
 export interface Condition { metric: string; op: Operator; value: number; minimum: number }
 /** OR between groups, AND inside a group. Every condition in a group shares one observation. */
 export interface Milestone { id: number; unit: Unit; groups: Condition[][] }
+export const HUNT_ROTATIONS = {
+  realistic: { label: 'Realistic (Default)', description: 'Original rotation', range: undefined, role: undefined },
+  bench: { label: 'Bench player', description: '10–18 minutes', range: [10, 18], role: 'bench' },
+  sixth: { label: 'Sixth man', description: '20–28 minutes', range: [20, 28], role: 'bench' },
+  starter: { label: 'Starter', description: '30–34 minutes', range: [30, 34], role: 'starter' },
+  superstar: { label: 'Superstar', description: '36–40 minutes', range: [36, 40], role: 'starter' },
+  custom: { label: 'Custom', description: '1–48 minutes', range: undefined, role: undefined },
+} as const;
+
+export interface HuntPlayerTuning {
+  rotation?: keyof typeof HUNT_ROTATIONS;
+  customMinutes?: number;
+  usage?: number;
+  threePointVolume?: number;
+  ignoreFatigue?: boolean;
+}
+
 export interface HuntConfig {
   player: string;
   endYear: number;
@@ -34,6 +53,9 @@ export interface HuntConfig {
   difficulty: 'easy' | 'normal' | 'hard';
   seasonGames: number;
   performance?: 'streaks-v1';
+  simulationDetail?: 'full' | 'fast';
+  careerStart?: Partial<Omit<CareerSetup, 'teamId'>> & { teamId?: string };
+  playerTuning?: HuntPlayerTuning;
   milestones: Milestone[];
 }
 

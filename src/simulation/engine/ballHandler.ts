@@ -12,6 +12,7 @@ export interface BallHandlerCandidate {
   onCourt: boolean;
   iq?: number; // superFactor of IQ past 99 (superstar.ts): a floor general gets the ball more
   usageBoost?: number;
+  usageMultiplier?: number;
 }
 
 /** Explicitly determines which on-court player has the ball this possession.
@@ -22,7 +23,7 @@ export function chooseBallHandler(candidates: BallHandlerCandidate[], rng: RNG):
   const weights = onCourt.map((c) => {
     // A floor general runs the offense whatever his position: his priority climbs toward 100.
     const priority = c.priority + (100 - c.priority) * 0.8 * (c.iq ?? 0);
-    return Math.max(0.3, Math.pow(priority / 100, 1.7) * 100) * (1 - c.fatigueLevel * 0.15) * (1 + (c.iq ?? 0)) * (1 + (c.usageBoost ?? 0));
+    return Math.max(0.3, Math.pow(priority / 100, 1.7) * 100) * (1 - c.fatigueLevel * 0.15) * (1 + (c.iq ?? 0)) * (1 + (c.usageBoost ?? 0)) * (c.usageMultiplier ?? 1);
   });
   const idx = rng.weightedPick(weights);
   return onCourt[idx].playerId;

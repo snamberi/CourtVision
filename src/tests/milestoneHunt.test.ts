@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { NBA_HISTORY_URL, parseNbaHistory } from '../history/nbaHistoryData';
-import { acceptAttempt, newHunt, nextTasks, rarity } from '../milestone/hunt';
+import { acceptAttempt, attemptLimit, HARD_ATTEMPTS, newHunt, nextTasks, rarity, runtimeLimit } from '../milestone/hunt';
 import { checkMilestone, planHunt, type HuntConfig, type Milestone } from '../milestone/model';
 import { cannotRecover, evaluate, type Observation } from '../milestone/evaluate';
 import { playerPreview, prepareHunt, type HuntWorld } from '../milestone/player';
@@ -167,28 +167,28 @@ describe('Seeded detailed versus rapid parity', () => {
     }
   }, 70_000);
 
-  it('loads a historical version, evaluates actual games and reconstructs the same result', () => {
+  it('loads a historical version, evaluates actual games and reconstructs the same result', async () => {
     const data = parseNbaHistory(readFileSync(`public/${NBA_HISTORY_URL}`));
     const preview = playerPreview(data, options.player, options.endYear)!;
     expect(preview.player.displayName).toBe('Stephen Curry');
     const historical = prepareHunt(data, options);
     const scoring = [goal(1, 'game', 'minutes', 1)];
-    const result = Array.from({ length: 5 }, (_, i) => {
+    const result = await Promise.all(Array.from({ length: 5 }, async (_, i) => {
       const seed = 80 + i;
-      const attempt = simulateHuntAttempt(historical, 'game', seed, scoring);
+      const attempt = await simulateHuntAttempt(historical, 'game', seed, scoring);
       const found = attempt.matches[1];
       if (!found?.success) return false;
-      const replay = simulateHuntAttempt(historical, 'game', seed, scoring, { inspect: found.observation.key });
+      const replay = await simulateHuntAttempt(historical, 'game', seed, scoring, { inspect: found.observation.key });
       expect(replay.matches).toEqual(attempt.matches);
       expect(replay.box?.possessionLog.length).toBeGreaterThan(0);
       return true;
-    });
+    }));
     expect(result).toContain(true);
     expect(historical.league.schedule.every(g => !g.played)).toBe(true);
-    expect(simulateHuntAttempt(world, 'game', 1, scoring).counts.games).toBe(1);
+    expect((await simulateHuntAttempt(world, 'game', 1, scoring)).counts.games).toBe(1);
   }, 35_000);
 
-  it('uses real qualification and retirement to evaluate playoff and career milestones', () => {
+  it('uses real qualification and retirement to evaluate playoff and career milestones', async () => {
     const generated = generateFullLeague(19, 4, 10, 6, '2026', { priorSeasons: false });
     const team = generated.league.teams[0];
     const player = team.seasons[0];
@@ -197,12 +197,55 @@ describe('Seeded detailed versus rapid parity', () => {
     const fixture = { ...generated, playerId: player.playerId, teamId: team.teamId, start: 2026 };
     const milestones = [goal(1, 'game', 'minutes', 0.1), goal(2, 'season', 'games', 1),
       goal(3, 'series', 'wins', 0), goal(4, 'playoffs', 'wins', 0), goal(5, 'career', 'age', 45)];
-    const result = simulateHuntAttempt(fixture, 'career', 100, milestones);
+    const result = await simulateHuntAttempt(fixture, 'career', 100, milestones);
     expect(result.counts.careers).toBe(1);
     expect(result.matches[1]?.success).toBe(true);
     expect(result.matches[2]?.success).toBe(true);
     expect(result.matches[3]?.success).toBe(true);
     expect(result.matches[4]?.success).toBe(true);
     expect(result.matches[5]?.success).toBe(true);
+    const fast = await simulateHuntAttempt({ ...fixture, simulationDetail: 'fast' }, 'career', 100, milestones);
+    expect(fast.counts.careers).toBe(1);
+    expect(fast.matches[1]?.success).toBe(true);
+    expect(fast.matches[2]?.success).toBe(true);
+    expect(fast.matches[5]?.success).toBe(true);
   }, 25_000);
 });
+
+it('supports ten million fixed attempts and retains time bounds for unlimited attempts', () => {
+  const config = { ...options, attempts: HARD_ATTEMPTS, sample: 'fixed' as const };
+  expect(attemptLimit(config)).toBe(10_000_000);
+  const unlimited = { ...config, continuous: true };
+  expect(attemptLimit(unlimited)).toBe(Infinity);
+  expect(runtimeLimit(unlimited)).toBe(unlimited.minutes * 60_000);
+  expect(runtimeLimit({ ...unlimited, minutes: Infinity })).toBe(60 * 60_000);
+  const hunt = newHunt(unlimited, 'unlimited');
+  const [task] = nextTasks({ ...hunt, attempts: 10_000_000 }, 1);
+  expect(task.attempt).toBe(10_000_001);
+  expect(acceptAttempt(hunt, task, { matches: {}, counts: { games: 1, seasons: 0, careers: 0 } }, 1).reason).toBeUndefined();
+});
+
+it('starts the selected version in a different era with custom minutes, usage and growth', async () => {
+  const data = parseNbaHistory(readFileSync(`public/${NBA_HISTORY_URL}`));
+  const custom = prepareHunt(data, { ...options, injuries: false,
+    careerStart: { seasonYear: 2005, teamId: 'LAL', age: 22, progression: 'fast' },
+    playerTuning: { rotation: 'custom', customMinutes: 38, usage: 10, threePointVolume: 4, ignoreFatigue: true },
+  });
+  expect(custom.start).toBe(2005);
+  expect(custom.teamId).toBe('LAL');
+  const p = custom.league.teams.find(team => team.teamId === 'LAL')!.seasons.find(player => player.playerId === custom.playerId)!;
+  expect(p).toMatchObject({ season: '2005', age: 22, development: { progressionMultiplier: 1.5 } });
+  expect(p.attributes).toEqual(playerPreview(data, options.player, options.endYear)!.ratings.attributes);
+  expect(p.careerHistory?.every(year => Number.parseInt(year.season, 10) < 2005)).toBe(true);
+  expect(custom.league.settings.playerGameOverride).toMatchObject({
+    playerId: p.playerId, regulationMinutes: [38, 38], usageMultiplier: 10, threePointMultiplier: 4, ignoreFatigue: true,
+  });
+  const goals = [goal(1, 'game', 'minutes', 0.1)];
+  const attempt = await simulateHuntAttempt(custom, 'game', 76, goals);
+  const rec = attempt.matches[1]!;
+  expect(rec.observation.stats.minutes).toBeGreaterThan(0);
+  expect(rec.observation.stats.minutes).toBeLessThanOrEqual(43);
+  const inspected = await simulateHuntAttempt(custom, 'game', 76, goals, { inspect: rec.observation.key });
+  expect(inspected.matches).toEqual(attempt.matches);
+  expect(inspected.box?.endingFatigue50?.[p.playerId]).toBe(0);
+}, 60_000);

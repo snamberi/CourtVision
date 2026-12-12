@@ -27,11 +27,11 @@ self.onmessage = async (event: MessageEvent<HuntWorkerIn>) => {
     } else if (world && config) {
       if (message.kind === 'run') for (const task of message.tasks) {
         const active = config.milestones.filter(m => task.ids.includes(m.id));
-        post({ kind: 'attempt', task, result: simulateHuntAttempt(world, task.scope, task.seed, active, {
+        post({ kind: 'attempt', task, result: await simulateHuntAttempt(world, task.scope, task.seed, active, {
           onProgress: counts => post({ kind: 'work', attempt: task.attempt, counts }),
         }) });
       }
-      else post({ kind: 'inspection', result: simulateHuntAttempt(world, message.match.scope, message.match.seed, config.milestones,
+      else post({ kind: 'inspection', result: await simulateHuntAttempt(world, message.match.scope, message.match.seed, config.milestones,
         { inspect: message.match.observation.key }) });
     }
   } catch (error) {

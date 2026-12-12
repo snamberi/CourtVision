@@ -1,6 +1,6 @@
 import { findPlayer } from '../career/career';
 import { careerTable, LEADER_STATS, rankLeaders } from '../simulation/allTimeLeaders';
-import { autoPlayFromDraft, autoPlayToDraft, playAutoRegularSeason } from '../simulation/autoPlay';
+import { autoPlayFromDraft, autoPlayToDraft, autoPlayToDraftAsync, playAutoRegularSeason, playAutoRegularSeasonAsync } from '../simulation/autoPlay';
 import { awardOptions, computeFinalsMVP, computeSeasonAwards, DEFAULT_AWARD_SETTINGS, type AwardBallotKey, type SeasonAwards } from '../simulation/awards';
 import type { GameResult } from '../simulation/boxscore';
 import { careerSummary } from '../simulation/careerStats';
@@ -11,6 +11,7 @@ import { computeStandings, teamGameInput, type League, type ScheduledGame } from
 import { getPlayerAwardsHistory } from '../simulation/leagueAnalytics';
 import { autoGeneratePlayoffBracket, simulateFullPlayoffs } from '../simulation/playoffs';
 import { emptySeasonStatTotals, type PlayerSeason } from '../simulation/types';
+import { simulateCareerRound } from '../workers/careerRound';
 import { cannotRecover, evaluate, lineFor, numbersFor, type Match, type Observation } from './evaluate';
 import { AWARDS, DOUBLES, emptyCounts, FEATS, HIGHS, type Counts, type Milestone, type Scope, type Unit } from './model';
 import type { HuntWorld } from './player';
@@ -45,8 +46,8 @@ function addGame(total: ReturnType<typeof emptySeasonStatTotals>, line: NonNulla
   for (const key of Object.keys(total) as (keyof typeof total)[]) if (key !== 'gamesPlayed') total[key] += line[key];
 }
 
-export function simulateHuntAttempt(world: HuntWorld, scope: Scope, seed: number, milestones: Milestone[],
-  opts: { detailed?: boolean; inspect?: string; onProgress?: (counts: Counts) => void } = {}): Attempt {
+export async function simulateHuntAttempt(world: HuntWorld, scope: Scope, seed: number, milestones: Milestone[],
+  opts: { detailed?: boolean; inspect?: string; onProgress?: (counts: Counts) => void } = {}): Promise<Attempt> {
   const { playerId, teamId } = world;
   const matches: Record<number, Match> = {};
   const counts = emptyCounts();
@@ -167,8 +168,12 @@ export function simulateHuntAttempt(world: HuntWorld, scope: Scope, seed: number
     }
   };
 
+  const headless = !opts.detailed && !opts.inspect;
+  const fastRound = (l: League, base: number) => simulateCareerRound(l, base, playerId, headless);
   if (scope !== 'career') {
-    const regular = playAutoRegularSeason(world.league, DEFAULT_AWARD_SETTINGS, seed, !opts.detailed && !opts.inspect).league;
+    const regular = (world.simulationDetail === 'fast'
+      ? await playAutoRegularSeasonAsync(world.league, DEFAULT_AWARD_SETTINGS, seed, fastRound)
+      : playAutoRegularSeason(world.league, DEFAULT_AWARD_SETTINGS, seed, headless)).league;
     const needsPostseason = scope === 'playoffs' || milestones.some(m => m.groups.some(g => g.some(c => c.metric === 'champion' || c.metric === 'fmvp')));
     const result = needsPostseason
       ? simulateFullPlayoffs(autoGeneratePlayoffBracket(regular), regular, seed + 1000, !opts.detailed && !opts.inspect).league : regular;
@@ -181,7 +186,10 @@ export function simulateHuntAttempt(world: HuntWorld, scope: Scope, seed: number
   for (let year = 0; year < 55; year++) {
     const yearSeed = seed + year * 101_111;
     let played: League | undefined;
-    const half = autoPlayToDraft(league, extras, null, DEFAULT_AWARD_SETTINGS, yearSeed, snapshot => { played = snapshot; }, !opts.detailed && !opts.inspect);
+    const captureSeason = (snapshot: League) => { played = snapshot; };
+    const half = world.simulationDetail === 'fast'
+      ? await autoPlayToDraftAsync(league, extras, null, DEFAULT_AWARD_SETTINGS, yearSeed, fastRound, false, captureSeason, headless)
+      : autoPlayToDraft(league, extras, null, DEFAULT_AWARD_SETTINGS, yearSeed, captureSeason, headless);
     const archive = half.league.franchiseHistory?.at(-1);
     if (played) summarizeSeason(played, units.has('season') ? archive?.fullAwards : undefined);
     opts.onProgress?.({ ...counts });

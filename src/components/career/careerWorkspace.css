@@ -237,7 +237,7 @@
 .career-training-choices svg { flex: none; }
 .career-undo { justify-self: start; }
 .career-season-recap { gap: 14px; }
-.career-season-recap .cv-line { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; margin: 0; }
+:root .career-workspace .career-season-recap .cv-line { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; margin: 0; }
 .career-season-recap .cv-line > div { min-width: 0; padding: 9px 7px; border-radius: var(--menu-control-radius); background: var(--menu-header); text-align: left; }
 .career-season-recap .cv-line small { color: var(--menu-muted); }
 .career-season-recap .cv-line b { color: var(--menu-text); font-size: clamp(16px, 2.3vw, 24px); }
@@ -321,7 +321,7 @@
 @media (max-width: 850px) {
   .career-mode-grid, .career-mode-grid[data-resume] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .career-hub-lead, .career-dashboard-lead { grid-template-columns: minmax(0, 1.5fr) minmax(245px, 1fr); }
-  .career-season-recap .cv-line { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  :root .career-workspace .career-season-recap .cv-line { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (max-width: 680px) {
   .career-hub-lead, .career-dashboard-lead, .career-plan, .career-ratings-layout, .career-identity-layout { grid-template-columns: minmax(0, 1fr); }

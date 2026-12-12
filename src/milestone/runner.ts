@@ -1,4 +1,4 @@
-import { HARD_MINUTES, acceptAttempt, nextTasks, type HuntState, type RecordedMatch } from './hunt';
+import { acceptAttempt, nextTasks, runtimeLimit, type HuntState, type RecordedMatch } from './hunt';
 import { saveCheckpoint } from './storage';
 import type { HuntWorkerIn, HuntWorkerOut } from '../workers/milestoneWorker';
 import type { Counts, HuntConfig } from './model';
@@ -15,6 +15,7 @@ export function runHunt(initial: HuntState, onUpdate: (state: HuntState, inFligh
   let state = initial;
   const started = performance.now();
   const elapsed = () => Math.round(initial.elapsed + performance.now() - started);
+  const deadline = runtimeLimit(initial.config);
   const light = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   const cores = navigator.hardwareConcurrency || 2;
   const maxWorkers = initial.lanes.every(l => l.scope === 'game') ? 4 : 2;
@@ -38,6 +39,7 @@ export function runHunt(initial: HuntState, onUpdate: (state: HuntState, inFligh
   const persist = () => saveCheckpoint({ ...state, elapsed: elapsed() });
   const dispatch = () => {
     if (stopped) return;
+    if (elapsed() >= deadline) { end('time'); return; }
     const wave = nextTasks(state, count * (maxWorkers === 4 ? 6 : 1));
     if (!wave.length) { end(state.reason ?? 'sample'); return; }
     pending = wave.length;
@@ -47,7 +49,7 @@ export function runHunt(initial: HuntState, onUpdate: (state: HuntState, inFligh
     });
   };
   const timer = window.setInterval(() => {
-    if (elapsed() >= Math.min(initial.config.minutes, HARD_MINUTES) * 60_000) { end('time'); return; }
+    if (elapsed() >= deadline) { end('time'); return; }
     const snapshot = { ...state, elapsed: elapsed() };
     if (performance.now() - lastSave > 2000) { persist(); lastSave = performance.now(); }
     const inFlight = { games: 0, seasons: 0, careers: 0 };
@@ -68,7 +70,7 @@ export function runHunt(initial: HuntState, onUpdate: (state: HuntState, inFligh
         if (message.kind === 'work') { work.set(message.attempt, message.counts); return; }
         if (message.kind !== 'attempt') return;
         work.delete(message.task.attempt);
-        if (elapsed() >= Math.min(initial.config.minutes, HARD_MINUTES) * 60_000) { end('time'); return; }
+        if (elapsed() >= deadline) { end('time'); return; }
         received.set(message.task.attempt, message);
         pending--;
         while (received.has(state.attempts + 1)) {

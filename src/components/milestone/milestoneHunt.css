@@ -1,4 +1,8 @@
 .milestone-hunt, .milestone-setup { display: grid; gap: 14px; }
+.milestone-hunt { padding-bottom: 24px; }
+.milestone-setup > .arena-panel { padding: clamp(14px, 2.5vw, 23px); }
+.milestone-setup > .arena-panel > h2 { margin: 0 0 10px; }
+.milestone-setup .hint-text { color: var(--menu-muted); }
 .milestone-nav, .milestone-heading, .milestone-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .milestone-nav [aria-pressed="true"] { border-color: var(--menu-accent); color: var(--menu-accent); }
 .milestone-heading { justify-content: space-between; }
@@ -10,10 +14,36 @@
 }
 .milestone-results-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); }
 .milestone-setup label { display: grid; min-width: 0; gap: 5px; font-size: .88rem; }
-.milestone-setup :is(select, input:not([type="checkbox"])) { width: 100%; min-width: 0; }
+:root .milestone-setup :is(select, input:not([type="checkbox"]):not([type="radio"])) {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 7px 9px;
+  border: 1px solid var(--menu-line) !important;
+  border-radius: var(--menu-control-radius);
+  background: var(--menu-header) !important;
+  color: var(--menu-text) !important;
+  box-shadow: none;
+  font: inherit;
+}
 .milestone-settings + .milestone-settings, .milestone-preview, .milestone-builder label { margin-top: 10px; }
 .milestone-setup .milestone-checkbox { display: flex; align-items: center; }
 .milestone-preview { display: grid; gap: 5px; }
+.milestone-preview-player {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--menu-accent) 22%, var(--menu-line));
+  border-radius: var(--menu-card-radius);
+  background: linear-gradient(115deg, color-mix(in srgb, var(--menu-accent) 12%, var(--menu-header)), var(--menu-header));
+}
+.milestone-preview-player strong { display: block; font: 750 clamp(17px, 3vw, 26px)/1.1 var(--menu-font); overflow-wrap: anywhere; }
+.milestone-preview-player p { margin: 4px 0 0; color: var(--menu-muted); }
+.milestone-preview-overall { display: grid; justify-items: end; font-variant-numeric: tabular-nums; }
+.milestone-preview-overall b { font-size: clamp(21px, 4vw, 32px); line-height: 1; }
+.milestone-preview-overall small { color: var(--menu-muted); }
 .milestone-preview dl div { display: flex; justify-content: space-between; gap: 8px; }
 .milestone-preview dd { margin: 0; }
 .milestone-conditions { margin: 10px 0; padding: 10px; min-width: 0; border: 1px solid var(--menu-line); }
@@ -22,11 +52,40 @@
 .milestone-totals { margin: 12px 0; }
 .milestone-totals dt { color: var(--menu-muted); font-size: .78rem; }
 .milestone-totals dd { margin: 2px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
-.milestone-result[data-status="Completed"] { border-color: #65c691; }
-.milestone-result[data-status="Impossible"], .milestone-impossible { color: #f5999f; }
+.milestone-result[data-status="Completed"] { border-color: var(--c-fg-55c878, #55c878); }
+.milestone-result[data-status="Impossible"], .milestone-impossible { color: var(--c-fg-e85d5d, #e85d5d); }
 .milestone-result[data-status="Paused"] .milestone-heading, .milestone-result[data-status="Incomplete"] .milestone-heading { color: var(--menu-muted); }
 .milestone-history-row { padding: 12px 0; border-top: 1px solid var(--menu-line); }
 .milestone-detail { width: min(94vw, 850px); max-height: 88vh; overflow: auto; }
+.milestone-unrealistic { display: grid; gap: 12px; color: var(--menu-text); }
+.milestone-unrealistic p { margin: 0; }
+.milestone-unrealistic label > small { color: var(--menu-muted); }
+.milestone-setup .milestone-unrealistic-button { flex-shrink: 0; }
+.milestone-rotations {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr));
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.milestone-rotations legend { margin-bottom: 7px; font-weight: 700; }
+.milestone-setup .milestone-rotations label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--menu-line);
+  border-radius: var(--menu-control-radius);
+  background: var(--menu-header);
+  cursor: pointer;
+}
+.milestone-rotations label:has(input:checked) { border-color: var(--menu-accent); }
+.milestone-rotations span { display: grid; }
+.milestone-rotations small { color: var(--menu-muted); }
+.milestone-unrealistic input:is([type="checkbox"], [type="radio"]) { accent-color: var(--menu-accent); }
 @media (max-width: 560px) {
   .milestone-condition { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .milestone-condition label:first-of-type { grid-column: 1 / -1; }

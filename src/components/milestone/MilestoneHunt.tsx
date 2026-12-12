@@ -17,7 +17,7 @@ const elapsed = (ms: number) => `${Math.floor(ms / 60_000)}m ${Math.floor(ms / 1
 const percent = (value: number) => (100 * value).toLocaleString(undefined, { maximumFractionDigits: 3 }) + '%';
 const initialConfig = (): HuntConfig => ({
   player: '', endYear: 0, seed: Math.floor(Math.random() * 1_000_000_000), mode: 'independent', sample: 'first',
-  attempts: 1000, minutes: 15, continuous: false, resources: 1, injuries: true, pace: 'realistic', difficulty: 'normal', seasonGames: 0,
+  attempts: 1000, minutes: 15, continuous: false, resources: 1, injuries: true, pace: 'realistic', difficulty: 'normal', seasonGames: 0, simulationDetail: 'fast',
   milestones: [newMilestone(1)],
 });
 
@@ -30,15 +30,17 @@ function HuntResults({ hunt, running, name, onInspect, inFlight }: {
   hunt: HuntState; running: boolean; name: string; onInspect: (match: RecordedMatch) => void; inFlight?: Counts;
 }) {
   const complete = successCount(hunt);
+  const maxAttempts = attemptLimit(hunt.config);
+  const start = hunt.config.careerStart?.seasonYear ?? hunt.config.endYear - 1;
   const status = running ? 'Running' : hunt.reason === 'achieved' ? 'Milestones met' : hunt.reason === 'sample' ? 'Attempt limit reached'
     : hunt.reason === 'time' ? 'Runtime limit reached' : hunt.reason === 'stopped' ? 'Stopped' : 'Paused';
   const fixed = hunt.config.sample === 'fixed' && hunt.reason === 'sample';
   const jointRate = fixed && hunt.config.mode === 'combined' ? rarity(hunt.jointSuccesses, hunt.attempts) : undefined;
   return <>
     <section className="arena-panel">
-      <div className="milestone-heading"><h2>{name} · {formatSeasonYear(String(hunt.config.endYear - 1))}</h2><span>{status}</span></div>
+      <div className="milestone-heading"><h2>{name} · {start}–{String(start + 1).slice(-2)}</h2><span>{status}</span></div>
       <dl className="milestone-totals">
-        <div><dt>Attempts</dt><dd>{n(hunt.attempts)} / {n(attemptLimit(hunt.config))}</dd></div>
+        <div><dt>Attempts</dt><dd>{n(hunt.attempts)}{Number.isFinite(maxAttempts) ? ` / ${n(maxAttempts)}` : ' · No limit'}</dd></div>
         <div><dt>Completed milestones</dt><dd>{complete} / {hunt.config.milestones.length}</dd></div>
         <div><dt>Simulated games</dt><dd>{n(hunt.counts.games)}</dd></div>
         <div><dt>Simulated seasons</dt><dd>{n(hunt.counts.seasons)}</dd></div>
@@ -51,7 +53,7 @@ function HuntResults({ hunt, running, name, onInspect, inFlight }: {
         ? `All milestones were met together on attempt ${n(Object.values(hunt.jointFirst)[0].attempt)}.`
         : 'Individual hits count as previews until every milestone is met in one timeline.'}</p>}
       {jointRate && <p>Combined sample · {hunt.jointSuccesses} of {n(hunt.attempts)} timelines · {percent(jointRate.rate)} (95% interval {percent(jointRate.low)}–{percent(jointRate.high)})</p>}
-      <p className="hint-text">An attempt is counted when its full simulation finishes. Full-career attempts can take several minutes. The browser may suspend work in the background or when the device sleeps.</p>
+      <p className="hint-text">{hunt.config.simulationDetail === 'fast' ? 'Fast league simulation' : 'Full league simulation'} · {hunt.config.minutes} minute limit. Browsers may suspend work in background tabs.</p>
     </section>
     <div className="milestone-results-grid">{hunt.config.milestones.map((m, index) => {
       const result = hunt.milestones[m.id];

@@ -246,6 +246,8 @@ export interface Badge {
 
 // ---- Development ----
 export interface Development {
+  /** Optional individual offseason growth and decline rate. Zero holds ratings while the player continues to age. */
+  progressionMultiplier?: number;
   potential: number; // independent of overall, can exceed 99 in sandbox
   developmentRate: number;
   developmentVariance: number;
@@ -525,6 +527,14 @@ export interface EraRules {
 export interface GameSettings {
   /** Current rules by default. Classic is retained for reconstructing earlier hunt seeds. */
   milestonePerformance?: 'streaks-v1' | 'classic';
+  playerGameOverride?: {
+    playerId: PlayerId;
+    regulationMinutes?: readonly [number, number];
+    rotationRole?: PlayerSeason['rotationRole'];
+    usageMultiplier?: number;
+    threePointMultiplier?: number;
+    ignoreFatigue?: boolean;
+  };
   era: EraRules;
   pacePreset: 'realistic' | 'balanced' | 'arcade' | 'chaos' | 'simulation' | 'custom';
   shootingVariance: number; // 0-1, low = predictable, high = chaotic

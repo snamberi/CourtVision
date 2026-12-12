@@ -49,12 +49,13 @@ function developSummer(season: PlayerSeason, rng: RNG, rules: LeagueRulesSetting
   const next: PlayerSeason = { ...season, attributes: { physical: { ...season.attributes.physical }, offense: { ...season.attributes.offense }, defense: { ...season.attributes.defense }, mental: { ...season.attributes.mental } }, development: { ...season.development } };
   next.age = season.age + 1;
   // Locked ratings (Edit Player): a year older, not a point different.
-  if (season.lockRatings) return { ...next, previousOverall: beforeOverall, previousFullOverall: beforeFullOverall };
+  const progression = season.development.progressionMultiplier ?? 1;
+  if (season.lockRatings || progression === 0) return { ...next, previousOverall: beforeOverall, previousFullOverall: beforeFullOverall };
 
-  const speedMult = ((rules?.developmentSpeed ?? 100) / 100) * facilityMultiplier;
+  const speedMult = ((rules?.developmentSpeed ?? 100) / 100) * facilityMultiplier * progression;
   const randomnessMult = (rules?.developmentRandomness ?? 100) / 100;
   const playingTimeMult = (rules?.developmentFromPlayingTime ?? 100) / 100;
-  const declineSpeedMult = ((rules?.lateCareerDecline ?? 100) / 100) * ((rules?.declineSpeed ?? 100) / 100);
+  const declineSpeedMult = ((rules?.lateCareerDecline ?? 100) / 100) * ((rules?.declineSpeed ?? 100) / 100) * progression;
   const peakAgeShift = rules?.peakAgeShiftYears ?? 0;
   const effectivePeakAge = season.development.peakAge + peakAgeShift;
   // Higher "veteran development" means a savvier vet resists decline better (a 150 slider halves decline; 50 doubles it).

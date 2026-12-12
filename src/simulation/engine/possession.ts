@@ -29,6 +29,8 @@ export interface OnCourtPlayer {
   ballDominance: number;
   passing: PassingTendencies;
   threePointTarget?: number; // explicit user override, engine must respect it
+  usageMultiplier?: number;
+  threePointMultiplier?: number;
   /** Pure Scorer (superstar.ts): the share more he scores and less he assists; absent for everyone else. */
   pureScorer?: number;
   fatigue: FatigueState;
@@ -186,6 +188,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
     iq: iqs[i],
     usageBoost: 6 * Math.max(scoringPower(p), passingPower(p), createAnythingPower(p.flags.createAnythingRatings?.offense.ballHandling))
       + (input.performance?.get(p.playerId)?.usage ?? 0),
+    usageMultiplier: p.usageMultiplier,
   }));
   // Before the 3-point line (era rules) a last-shot call for a three becomes a jumper.
   const call = input.playCall?.kind === 'lastShot' && (input.playCall.shot ?? 'three') === 'three' && mods.shotTypeWeight.three === 0
@@ -296,7 +299,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
       const openness = defender ? Math.max(5, 100 - (defender.attributes.defense.contest + defender.attributes.defense.closeout) / 2) : 40;
       // Go-to scorers want it back: the swing pass finds the team's star more often (NBA top scorers use ~30% of trips).
       const weight = 1 + p.role.spotUpShooter * 0.35 + p.role.catchAndShoot * 0.35 + p.role.cutter * 0.15 + openness * 0.5 + Math.max(0, p.ballDominance - 50) * 0.7;
-      return weight * (1 + 4 * scoringPower(p)) * (1 + (input.performance?.get(p.playerId)?.usage ?? 0));
+      return weight * (1 + 4 * scoringPower(p)) * (1 + (input.performance?.get(p.playerId)?.usage ?? 0)) * (p.usageMultiplier ?? 1);
     });
     shooter = calledReceiver ?? teammates[rng.weightedPick(weights)];
     assistCandidate = bh;
@@ -309,7 +312,8 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
   const shooterDefender = defense[input.matchups[offense.indexOf(shooter)]] ?? primaryDefender;
 
   const rawShotWeights = shooter.shotTendencies;
-  const overridden = applyThreePointOverride(rawShotWeights, shooter.threePointTarget, input.performance?.get(shooter.playerId)?.threeWeight);
+  const threeVolume = (input.performance?.get(shooter.playerId)?.threeWeight ?? 1) * (shooter.threePointMultiplier ?? 1);
+  const overridden = applyThreePointOverride(rawShotWeights, shooter.threePointTarget, threeVolume);
   const adjustedShotWeights = call ? calledShotWeights(overridden as Record<ShotType, number>, call) : overridden;
   const shotType = chooseShotType(adjustedShotWeights as any, shooter.attributes.offense, rng, mods.shotTypeWeight, Math.min(1, superFactor(bodyOf(shooter.attributes))));
   const isThree = THREE_POINT_TYPES.includes(shotType);

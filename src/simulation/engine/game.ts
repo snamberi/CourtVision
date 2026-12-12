@@ -146,8 +146,30 @@ export function buildStaticOnCourt(season: PlayerSeason, customBadges: Badge[], 
   };
 }
 
+function teamWithMinuteOverride(team: TeamInput, settings: GameSettings): TeamInput {
+  const override = settings.playerGameOverride;
+  if (!override?.regulationMinutes || !team.seasons.some(p => p.playerId === override.playerId)) return team;
+  const [low, high] = override.regulationMinutes;
+  const minutes = low + new RNG((settings.seed ?? 1) ^ 0x7d84295f).nextInt(high - low + 1);
+  const coach = team.coach;
+  const policy = coach?.rotationPolicy;
+  const starters = policy?.starters.filter(id => id !== override.playerId) ?? [];
+  if (override.rotationRole === 'starter') starters.unshift(override.playerId);
+  return {
+    ...team,
+    ...(coach && policy && override.rotationRole ? { coach: { ...coach, rotationPolicy: { ...policy, starters: starters.slice(0, 5) } } } : {}),
+    seasons: team.seasons.map(p => p.playerId === override.playerId ? {
+      ...p, rotationRole: override.rotationRole ?? p.rotationRole,
+      minutes: { mode: 'EXACT', target: Math.min(minutes, settings.era.numberOfQuarters * settings.era.quarterLengthMinutes) },
+    } : p),
+  };
+}
+
 export function simulateGame(opts: SimulateGameOptions): GameResult {
-  const { home, away, settings } = opts;
+  const { settings } = opts;
+  const override = settings.playerGameOverride;
+  const home = override ? teamWithMinuteOverride(opts.home, settings) : opts.home;
+  const away = override ? teamWithMinuteOverride(opts.away, settings) : opts.away;
   const recordLog = opts.capture !== 'box';
   const detailed = opts.capture === undefined;
   const streaksEnabled = settings.milestonePerformance !== 'classic';
@@ -199,7 +221,10 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
   const coachingScale = (value: number) => 1 + (value - 1) * impact / 100;
 
   const fatigue: Record<PlayerId, FatigueState> = {};
-  for (const s of [...home.seasons, ...away.seasons]) fatigue[s.playerId] = settings.fatigueEnabled ? {level: Math.min(.35,(s.training?.workload??0)/280)} : freshFatigue();
+  for (const s of [...home.seasons, ...away.seasons]) {
+    const ignoresFatigue = override?.playerId === s.playerId && override.ignoreFatigue;
+    fatigue[s.playerId] = settings.fatigueEnabled && !ignoresFatigue ? { level: Math.min(.35, (s.training?.workload ?? 0) / 280) } : freshFatigue();
+  }
 
   const homeBox: TeamBoxScore = { teamId: home.teamId, points: 0, players: {} };
   const awayBox: TeamBoxScore = { teamId: away.teamId, points: 0, players: {} };
@@ -236,6 +261,11 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
       if (!player) {
         const boost = chemistry + (side.boost?.[id] ?? 0) + (speechBoost[side.teamId]?.[id] ?? 0);
         player = { ...buildStaticOnCourt(season, customBadges, settings.sandboxMode, boost), fatigue: fatigue[id] };
+        if (override?.playerId === id) {
+          player.usageMultiplier = override.usageMultiplier;
+          player.threePointMultiplier = override.threePointMultiplier;
+          if (override.ignoreFatigue) player.flags.infiniteStamina = true;
+        }
         playerCache.set(id, player);
       }
       lineup.push(player);

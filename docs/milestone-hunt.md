@@ -2,10 +2,12 @@
 
 ## Player features
 
-- Open **Play → More modes → Milestone Hunt**. Pick an NBA player, select a historical season version, and preview their ratings, position, team and attributes. Setup includes injury, pace, trade-difficulty, schedule-length, seed, and worker controls.
+- Open **Play → More modes → Milestone Hunt**. Pick an NBA player, select a historical season version, and preview their ratings, position, team and attributes. Setup includes injury, pace, trade-difficulty, schedule-length, seed, and worker controls. Career & league setup also lets you choose a starting age, team, season, and offseason progression rate while using the selected version’s ratings.
 - Configure one to ten milestones for a regular-season game, season, playoff run, playoff game, playoff series, or career. Comparisons support five operators. Conditions within a group use AND, and groups use OR. Averages and shooting percentages can require minimum samples.
 - Independent Hunts can meet goals on different attempts and stop evaluating a goal after its first success. Combined Hunts use the largest required scope and require one valid timeline containing all goals. Fixed samples keep testing all goals to measure a rate. Results give the first success, applicable stats, best eligible miss, and the attempt seed. Wilson 95% intervals appear after a completed fixed sample with at least 100 evaluations.
-- Hunts support pause, resume, stop, restart, and attempt and runtime limits. The dashboard refreshes every 250 ms and shows in-flight progress at season boundaries. History and checkpoints live on the device. The game keeps up to 12 finished hunt summaries, and can rebuild game box scores from their seeds. The browser writes no hunt attempts to Supabase.
+- Hunts support pause, resume, stop, restart, and a fixed sample of up to 10 million attempts or no attempt limit. The dashboard refreshes every 250 ms and shows in-flight progress at season boundaries. History and checkpoints live on the device. The game keeps up to 12 finished hunt summaries, and can rebuild game box scores from their seeds. The browser writes no hunt attempts to Supabase.
+- **Unrealistic** opens optional controls for the selected player. Choose the original rotation, bench (10–18), sixth man (20–28), starter (30–34), superstar (36–40), or custom (1–48) regulation minutes. Usage and three-point settings change opportunity and shot selection. Fatigue can be disabled for the selected player. Injuries, foul-outs, and overtime can alter final minutes.
+- New hunts default to Career’s **Fast** league simulation for season, playoff and career pursuits. It uses detailed games for the selected player’s team and the postseason. Other regular-season games generate box scores for standings, development, and awards. Full remains available for detailed league games across all teams.
 
 ## Performance benchmark
 
@@ -42,7 +44,7 @@ To reproduce, bundle `scripts/bench/milestoneBench.ts` with Rolldown's Node plat
 
 ## Remaining limitations and optimization opportunities
 
-- Pause and resume preserve completed attempts. A partly simulated attempt restarts from its seed when resumed. Restart begins a fresh hunt with the same settings and seed. A career can finish early when every active condition group has already exceeded a counting-stat upper bound. Full-length careers can take minutes. Hunts respect a hard ceiling of 100,000 attempts, 60 minutes, and 55 simulated seasons per individual career.
+- Pause and resume preserve completed attempts. A partly simulated attempt restarts from its seed when resumed. Restart begins a fresh hunt with the same settings and seed. A career can finish early when every active condition group has already exceeded a counting-stat upper bound. Full-length careers can take minutes. All hunts retain a maximum runtime of 60 minutes, and each individual career is capped at 55 simulated seasons.
 - Career totals and awards count the simulated seasons. Hall of Fame evaluation and league all-time ranks include prior real career history where the selected version has it. Individual-game attempts start with the opening roster and use a matchup from its schedule. The game count covers scheduled games, play-ins and playoffs.
 - Browser history and replay seeds are local to the device. Exact seed replay also depends on the underlying dataset and engine rules remaining compatible.
 - The highest-value next optimization is to profile and reduce allocations in the rotation and possession-stat loops. A second opportunity is to accumulate compact season inputs for awards while retaining detailed equivalence tests, so the rapid path can release more box scores sooner. Actual throughput on a physical low-end phone remains unmeasured.
