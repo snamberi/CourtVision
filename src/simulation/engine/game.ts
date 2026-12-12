@@ -22,7 +22,7 @@ import { rollInjury } from './injuries';
 import { emptyStatLine, type GameResult, type PlayerStatLine, type PossessionLogEntry, type TeamBoxScore } from '../boxscore';
 import { coachPerformanceModifiers, type CoachIdentity } from '../coaching';
 import type { ShotType } from './shot';
-import { createMilestonePerformance, recordMilestoneShot } from './milestonePerformance';
+import { createMilestonePerformance, historicEndgame, recordMilestoneShot, updateHistoricForm } from './milestonePerformance';
 
 export interface TeamInput {
   teamId: string;
@@ -176,6 +176,7 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
   const evidenceOnly = opts.capture === 'simulation';
   const emptyEvents: string[] = [];
   const streaksEnabled = settings.milestonePerformance !== 'classic';
+  const historic = settings.milestonePerformance === 'historic-v2';
   const customBadges = opts.customBadges ?? [];
   const rng = new RNG(settings.seed);
   const ruleMods = applyEraRules(computeRuleMods(opts.rules), settings);
@@ -236,7 +237,9 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
 
   // Fixed for the whole game, so worked out once rather than on every possession for every player.
   const allSeasons = [...home.seasons, ...away.seasons];
-  const performance = streaksEnabled ? createMilestonePerformance(allSeasons, settings.seed ?? 1, settings.era.threePointLineDistance > 0) : undefined;
+  const allowsThrees = settings.era.threePointLineDistance > 0;
+  const performance = streaksEnabled ? createMilestonePerformance(allSeasons, settings.seed ?? 1, allowsThrees, historic) : undefined;
+  const historicRotation = historic ? performance : undefined;
   const gods = allSeasons.filter(isCareerGod);
   const godRng = gods.length ? new RNG((settings.seed ?? 1) + 90137) : undefined;
   const playerLoads = allSeasons.map((s) => {
@@ -310,6 +313,8 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
     // rebounds; an offensive rebound keeps it for a quick second-chance attempt.
     let offenseIsHome = true;
     let secondChance = false;
+    const teamFouls = [0, 0];
+    const lateFouls = [0, 0];
     let previousHome: string[] = [];
     let previousAway: string[] = [];
     while (clock > 0) {
@@ -352,16 +357,21 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
         }
       }
       const margin = homeBox.points - awayBox.points;
+      const offenseMargin = offenseIsHome ? margin : -margin;
+      const endgame = historic && q >= numQuarters - 1 && clock <= 180 ? historicEndgame(offenseMargin, clock, allowsThrees, true) : undefined;
+      const defendingSide = offenseIsHome ? 1 : 0;
+      const stopClock = !!endgame?.canFoul && !secondChance && rotationRng.chance(clock <= 24 ? .86 : .68);
       // The rotation still decides every trip (it reviews on an interval, so a change right on a putback is rare);
       // that keeps exact-minute budgets and injury replacements precise.
-      const hOnCourtIds = homeRotation.choose(q, clock, qLen * 60, elapsed, margin, injuredPlayers, homeBox.players, fatigue);
-      const aOnCourtIds = awayRotation.choose(q, clock, qLen * 60, elapsed, -margin, injuredPlayers, awayBox.players, fatigue);
+      const hOnCourtIds = homeRotation.choose(q, clock, qLen * 60, elapsed, margin, injuredPlayers, homeBox.players, fatigue, historicRotation);
+      const aOnCourtIds = awayRotation.choose(q, clock, qLen * 60, elapsed, -margin, injuredPlayers, awayBox.players, fatigue, historicRotation);
       const offenseTeamId = offenseIsHome ? home.teamId : away.teamId;
       const paceFactor = PACE_DURATION[livePace[offenseTeamId] ?? 'normal'];
       // A putback or kick-out after an offensive board uses a fraction of a full trip (shot clock resets to 14).
       const durationScale = secondChance ? 0.18 + rotationRng.next() * 0.3 : (0.55 + rotationRng.next() * 0.9) * paceFactor;
+      const possessionSeconds = stopClock ? 1 + rotationRng.nextInt(4) : averageDuration * durationScale * (endgame?.hurry ? (clock <= 24 ? .42 : .65) : 1);
       const secondsPerPossession = Math.max(1, Math.min(clock,
-        Math.round(averageDuration * durationScale),
+        Math.round(possessionSeconds),
         settings.era.shotClockSeconds > 0 ? Math.min(settings.era.shotClockSeconds, secondChance ? 14 : Infinity) : Infinity,
         homeRotation.limitDuration(hOnCourtIds, q, qLen * 60), awayRotation.limitDuration(aOnCourtIds, q, qLen * 60)));
       homeRotation.credit(hOnCourtIds, secondsPerPossession);
@@ -390,7 +400,7 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
       const matchups = offenseIsHome ? homeMatchups ??= computeMatchups(homePlayers, awayPlayers)
         : awayMatchups ??= computeMatchups(awayPlayers, homePlayers);
 
-      const isClutch = q >= numQuarters - 1 && clock < 300 && Math.abs(homeBox.points - awayBox.points) <= 10;
+      const isClutch = historic ? endgame?.clutch === true : q >= numQuarters - 1 && clock < 300 && Math.abs(homeBox.points - awayBox.points) <= 10;
       const defenseCoach = offenseIsHome ? awayDefenseCoach : homeDefenseCoach;
       const defenseTeamId = offenseIsHome ? away.teamId : home.teamId;
       // The coach's call: a drawn-up last shot first (used once), then the standing play call.
@@ -399,6 +409,7 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
       if (drawn) lastShot[offenseTeamId] = undefined;
       const doubling = liveDouble[defenseTeamId];
       const offenseBox = offenseIsHome ? homeBox : awayBox;
+      const defenseBox = offenseIsHome ? awayBox : homeBox;
       const doubleTargetId = !doubling || doubling === 'none' ? undefined
         : doubling === 'hot' ? [...offenseIds].sort((a, b) => (offenseBox.players[b]?.points ?? 0) - (offenseBox.players[a]?.points ?? 0))[0]
         : offenseIds.includes(doubling) ? doubling : undefined;
@@ -413,8 +424,15 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
       const starEdge = lifts.size ? (1 + liftOf(offenseIds)) / (1 + liftOf(defenseIds) * STAR_DEFENSE_SHARE) : 1;
       if (starEdge !== 1) possessionMods = { ...possessionMods, shot: { ...possessionMods.shot, offensiveEfficiency: possessionMods.shot.offensiveEfficiency * starEdge } };
 
+      const intentionalFoul = stopClock ? {
+        foulerId: defenseIds.reduce((best, id) => defenseBox.players[id].pf < defenseBox.players[best].pf ? id : best),
+        bonus: teamFouls[defendingSide] + 1 >= Math.max(1, (opts.rules?.bonusRuleFoulCount ?? 5) - Number(q >= numQuarters))
+          || (clock <= 120 && lateFouls[defendingSide] >= 1),
+      } : undefined;
       const result = simulatePossession({
         performance,
+        historicEndgame: endgame,
+        intentionalFoul,
         captureEvents: recordLog && !evidenceOnly,
         offense: offenseOnCourt,
         defense: defenseOnCourt,
@@ -441,6 +459,13 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
         const line = result.statDeltas[id];
         const player = performance.get(id);
         if (player && line.fga) recordMilestoneShot(player, !!line.fgm);
+        if (historic && player && (line.fga || line.points)) {
+          updateHistoricForm(player, (homeBox.players[id] ?? awayBox.players[id]), (elapsed + secondsPerPossession) / totalSeconds);
+        }
+        if (historic && line.pf && defenseBox.players[id]) {
+          teamFouls[defendingSide] += line.pf;
+          if (clock <= 120) lateFouls[defendingSide] += line.pf;
+        }
       }
 
       const extraEvents = timeoutEvents;
@@ -456,7 +481,8 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
         const onCourtPlayer = onCourtById.get(s.playerId);
         const current = fatigue[s.playerId];
         if (settings.fatigueEnabled && (onCourtPlayer || current.level > 0)) {
-          current.level = nextFatigueLevel(current.level, !!onCourtPlayer, fatigueMultiplier, s.attributes.physical.stamina,
+          const exertion = historic && onCourtPlayer && result.statDeltas[s.playerId]?.fga ? 1.12 : 1;
+          current.level = nextFatigueLevel(current.level, !!onCourtPlayer, fatigueMultiplier * exertion, s.attributes.physical.stamina,
             !!onCourtPlayer?.flags.infiniteStamina, secondsPerPossession, athleticism);
         }
 
@@ -500,7 +526,7 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
       // Offensive rebound: same team goes again. Anything else hands the ball over.
       const keptBall = result.result === 'MISS' && result.debug.offensiveRebound === true;
       secondChance = keptBall;
-      if (!keptBall) offenseIsHome = !offenseIsHome;
+      if (!keptBall && result.debug.retainsBall !== true) offenseIsHome = !offenseIsHome;
     }
     if (godRng && q < numQuarters) for (const { playerId, careerGodMode, careerGrowthSeasons } of gods) {
       const growth = careerGodMode === 'growth';

@@ -57,6 +57,8 @@ export interface PossessionInput {
   playCall?: PlayCall;
   /** The defense sends a second defender whenever this player has the ball. */
   doubleTargetId?: PlayerId;
+  historicEndgame?: { clutch: boolean; threeWeight: number };
+  intentionalFoul?: { foulerId: PlayerId; bonus: boolean };
 }
 
 export type PlayKind = 'pnr' | 'iso' | 'post' | 'threes' | 'lastShot';
@@ -170,26 +172,34 @@ function rollCreateAnythingSteal(defense: OnCourtPlayer[], primaryDefender: OnCo
   return rng.chance(probability) ? { player, probability } : undefined;
 }
 
+function historicClutchPriority(form?: MilestonePerformance) {
+  return form?.historic ? (form.historic.star ? .55 : 0) + form.historic.extraMinutes * .065 : 0;
+}
+
 export function simulatePossession(input: PossessionInput): PossessionResult {
   const { rng, offense, defense } = input;
   const mods = input.ruleMods ?? NEUTRAL_RULE_MODS;
   const events: string[] = [];
   const narrate = input.captureEvents !== false;
   const statDeltas: Record<PlayerId, Partial<PlayerStatLine>> = {};
+  const historicClutch = input.historicEndgame?.clutch;
 
   // IQ & Clutch past 99 (superstar.ts): 0 for ordinary players, so their possessions play exactly as before.
   const iqs = offense.map(p => Math.min(1, superFactor(iqOf(p.attributes))));
   const floorGeneral = Math.max(0, ...iqs);
-  const bhCandidates: BallHandlerCandidate[] = offense.map((p, i) => ({
-    playerId: p.playerId,
-    priority: p.ballHandlerPriority,
-    fatigueLevel: p.fatigue.level,
-    onCourt: true,
-    iq: iqs[i],
-    usageBoost: 6 * Math.max(scoringPower(p), passingPower(p), createAnythingPower(p.flags.createAnythingRatings?.offense.ballHandling))
-      + (input.performance?.get(p.playerId)?.usage ?? 0),
-    usageMultiplier: p.usageMultiplier,
-  }));
+  const bhCandidates: BallHandlerCandidate[] = offense.map((p, i) => {
+    const form = input.performance?.get(p.playerId);
+    return {
+      playerId: p.playerId,
+      priority: p.ballHandlerPriority,
+      fatigueLevel: p.fatigue.level,
+      onCourt: true,
+      iq: iqs[i],
+      usageBoost: 6 * Math.max(scoringPower(p), passingPower(p), createAnythingPower(p.flags.createAnythingRatings?.offense.ballHandling))
+        + (form?.usage ?? 0) + (historicClutch ? historicClutchPriority(form) : 0),
+      usageMultiplier: p.usageMultiplier,
+    };
+  });
   // Before the 3-point line (era rules) a last-shot call for a three becomes a jumper.
   const call = input.playCall?.kind === 'lastShot' && (input.playCall.shot ?? 'three') === 'three' && mods.shotTypeWeight.three === 0
     ? { ...input.playCall, shot: 'mid' as const } : input.playCall;
@@ -202,6 +212,20 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
 
   addDelta(statDeltas, bh.playerId, { touches: 1 });
   if (narrate) events.push(`${bh.playerId} has the ball`);
+  const plannedFoul = input.intentionalFoul;
+  if (plannedFoul) {
+    addDelta(statDeltas, plannedFoul.foulerId, { pf: 1 });
+    const freeThrowOutcomes: boolean[] = [];
+    if (plannedFoul.bonus) for (let i = 0; i < 2; i++) {
+      freeThrowOutcomes.push(resolveFreeThrow(bh.attributes.offense.freeThrow, rng, mods.shot.freeThrowDifficulty, bh.flags));
+    }
+    const points = freeThrowOutcomes.reduce((total, made) => total + Number(made), 0);
+    if (plannedFoul.bonus) addDelta(statDeltas, bh.playerId, { fta: 2, ftm: points, points, possessionsUsed: 1,
+      clutchPoints: input.isClutch ? points : 0 });
+    if (narrate) events.push(`${plannedFoul.foulerId} intentionally fouls ${bh.playerId}${plannedFoul.bonus ? ` (${points}/2 FT)` : ' before the bonus'}`);
+    return { ballHandlerId: bh.playerId, result: 'FOUL', events, statDeltas, pointsScored: points,
+      debug: { action: 'intentional foul', intentionalFoul: true, retainsBall: !plannedFoul.bonus, freeThrowOutcomes } };
+  }
 
   const action: Action = !call || call.kind === 'threes' ? chooseAction(bh, rng, mods)
     : call.kind === 'pnr' ? 'pnr' : call.kind === 'iso' ? 'isolation' : call.kind === 'post' ? 'postUp'
@@ -224,7 +248,13 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
   if (call?.kind === 'threes') passFrequency += 10; // swing it for the open three
   passFrequency += iqs[offense.indexOf(bh)] * 25; // a floor general sets teammates up
   if (bh.pureScorer) passFrequency *= 1 - bh.pureScorer * PURE_SCORER_PASS_CUT; // a pure scorer looks for his own shot
-  if (input.performance) passFrequency -= Math.min(18, 10 * (input.performance.get(bh.playerId)?.usage ?? 0));
+  const handlerForm = input.performance?.get(bh.playerId);
+  if (input.performance) passFrequency -= Math.min(18, 10 * (handlerForm?.usage ?? 0));
+  if (handlerForm?.historic) {
+    const priority = historicClutch ? historicClutchPriority(handlerForm) : 0;
+    passFrequency -= Math.min(24, 4.5 * handlerForm.historic.volume + 8 * handlerForm.historic.pursuit + 8 * priority);
+    if (handlerForm.historic.pursuit < .1 && offense.some(p => p !== bh && (input.performance?.get(p.playerId)?.historic?.pursuit ?? 0) > .5)) passFrequency += 13;
+  }
   passFrequency = Math.max(12, Math.min(90, passFrequency) - 51 * scoringPower(bh));
   // A called isolation, post-up or last shot stays with the man it was drawn up for (unless he's doubled).
   const keepIt = !!focus && focus === bh && !doubleTeamed && (call!.kind === 'iso' || call!.kind === 'post' || call!.kind === 'lastShot');
@@ -299,7 +329,9 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
       const openness = defender ? Math.max(5, 100 - (defender.attributes.defense.contest + defender.attributes.defense.closeout) / 2) : 40;
       // Go-to scorers want it back: the swing pass finds the team's star more often (NBA top scorers use ~30% of trips).
       const weight = 1 + p.role.spotUpShooter * 0.35 + p.role.catchAndShoot * 0.35 + p.role.cutter * 0.15 + openness * 0.5 + Math.max(0, p.ballDominance - 50) * 0.7;
-      return weight * (1 + 4 * scoringPower(p)) * (1 + (input.performance?.get(p.playerId)?.usage ?? 0)) * (p.usageMultiplier ?? 1);
+      const form = input.performance?.get(p.playerId);
+      const weighted = weight * (1 + 4 * scoringPower(p)) * (1 + (form?.usage ?? 0)) * (p.usageMultiplier ?? 1);
+      return form?.historic ? weighted * (1 + 1.6 * form.historic.pursuit + (historicClutch ? historicClutchPriority(form) : 0)) : weighted;
     });
     shooter = calledReceiver ?? teammates[rng.weightedPick(weights)];
     assistCandidate = bh;
@@ -312,7 +344,8 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
   const shooterDefender = defense[input.matchups[offense.indexOf(shooter)]] ?? primaryDefender;
 
   const rawShotWeights = shooter.shotTendencies;
-  const threeVolume = (input.performance?.get(shooter.playerId)?.threeWeight ?? 1) * (shooter.threePointMultiplier ?? 1);
+  const shooterForm = input.performance?.get(shooter.playerId);
+  const threeVolume = (shooterForm?.threeWeight ?? 1) * (shooter.threePointMultiplier ?? 1) * (input.historicEndgame?.threeWeight ?? 1);
   const overridden = applyThreePointOverride(rawShotWeights, shooter.threePointTarget, threeVolume);
   const adjustedShotWeights = call ? calledShotWeights(overridden as Record<ShotType, number>, call) : overridden;
   const shotType = chooseShotType(adjustedShotWeights as any, shooter.attributes.offense, rng, mods.shotTypeWeight, Math.min(1, superFactor(bodyOf(shooter.attributes))));
@@ -400,6 +433,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
       defenderDefensiveIQ: shooterDefender.attributes.defense.defensiveIQ,
       // His own shots are better picks; everyone gets better looks with him on the floor.
       superBoost: iqs[offense.indexOf(shooter)] * 0.05 + floorGeneral * 0.04,
+      hotHandBonus: shooterForm?.historic?.accuracy,
       createdLook: 0.5 * creation,
       ruleMods: deep ? { ...mods.shot, threePointDifficulty: mods.shot.threePointDifficulty + FOUR_POINT_DIFFICULTY } : mods.shot,
     },

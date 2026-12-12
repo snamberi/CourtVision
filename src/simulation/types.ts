@@ -526,7 +526,7 @@ export interface EraRules {
 
 export interface GameSettings {
   /** Current rules by default. Classic is retained for reconstructing earlier hunt seeds. */
-  milestonePerformance?: 'streaks-v1' | 'classic';
+  milestonePerformance?: 'streaks-v1' | 'historic-v2' | 'classic';
   playerGameOverride?: {
     playerId: PlayerId;
     regulationMinutes?: readonly [number, number];

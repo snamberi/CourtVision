@@ -27,6 +27,7 @@ export interface ShotContext {
   defenderDefensiveIQ?: number; // for defensiveIQImpact
   ruleMods?: ShotRuleMods; // League Rules multipliers - see ruleMods.ts; omitted entirely => identical to pre-League-Rules behavior
   superBoost?: number; // IQ past 99 (superstar.ts): added to the make chance; 0 or omitted for ordinary players
+  hotHandBonus?: number;
   /** An extreme passer can create a much easier look for a teammate. */
   createdLook?: number;
 }
@@ -227,6 +228,7 @@ export function computeMakeProbability(
   // Blocks are rolled separately and are now at NBA levels (about 5 a game); this keeps finishing at the rim near
   // the NBA's ~65% so overall field-goal percentage stays around 47%.
   if (category === 'rim') p -= RIM_FINISH_CALIBRATION;
+  if (ctx.hotHandBonus) p += ctx.hotHandBonus;
   // Past 99 (superstar.ts): Body owns the rim (up to +16 points at 110), IQ picks better shots and lifts teammates.
   const superAdd = (category === 'rim' ? 0.16 * superFactor(bodyOf(offense)) : 0) + (ctx.superBoost ?? 0);
   if (superAdd > 0) {

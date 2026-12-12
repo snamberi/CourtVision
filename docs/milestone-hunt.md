@@ -78,3 +78,21 @@ In the baseline profile, the record book's insertions and garbage collection acc
 To reproduce the workload, bundle `scripts/bench/milestoneThroughput.ts` with Rolldown for Node and run the bundle. Use `node --cpu-prof` to collect a V8 profile. Copy the benchmark script to a checkout of the baseline commit for the paired comparison.
 
 Leaderboard views cache each page for 90 seconds and request only the fields they display. Reopening the same page and simultaneous consumers share the request. The public profile fetches retired-career stat lines when its career section opens. Automatic progress uploads send changed keys and career records for the server to merge, while ordinary screen visits share recently synced progress.
+
+## Historic scoring nights and endgame tactics
+
+New Milestone Hunts use a game-specific scoring profile. Makes earn more touches and a small make-probability bonus that fades after misses. Teammates look for players approaching 50, 60, 70 or more points or a historic three-point total. Eligible star scorers occasionally receive a green light for unusually high shot volume. Coaches extend shifts during exceptional performances, while stamina, recovery, injuries, foul trouble, and exact-minute overrides still affect playing time.
+
+In the final three minutes of competitive games, stars and hot scorers get more of the offense. Trailing teams look for fast shots and lean on threes when an era has a three-point line. A trailing defense can foul the ball handler to stop the clock. When its team fouls stay below the penalty threshold, the offense keeps the ball. A penalty foul sends the ball handler to the line. [NBA foul and penalty rules](https://official.nba.com/rule-no-12-fouls-and-penalties/)
+
+These rules apply to the selected player's games in Fast and Full hunts. Fast still uses the existing background engine for unrelated regular-season games. Detailed replays and lightweight simulations use the same seeded outcomes. Replaying an archived hunt uses the rules saved with it.
+
+Each player below used 1,200 paired games with the same seeds and historical matchups.
+
+| Player version | Points per game | Games with 50+ points | Games with 40+ field-goal attempts | Highest score |
+|---|---:|---:|---:|---:|
+| 2015–16 Stephen Curry | 20.99 → 21.15 | 2 → 32 | 0 → 22 | 53 → 97 |
+| 2005–06 Kobe Bryant | 24.64 → 24.69 | 3 → 45 | 0 → 18 | 63 → 87 |
+| 1961–62 Wilt Chamberlain | 32.36 → 35.15 | 63 → 215 | 0 → 9 | 67 → 91 |
+
+Curry's games with 20–25 three-point attempts went from 12 to 21. Wilt attempted zero threes in both samples. Bundle `scripts/bench/milestoneScoring.ts` with Rolldown for Node to reproduce the comparison.

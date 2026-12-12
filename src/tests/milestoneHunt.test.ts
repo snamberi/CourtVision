@@ -9,7 +9,8 @@ import { simulateHuntAttempt } from '../milestone/simulate';
 import { autoPlayFromDraft, autoPlayToDraft } from '../simulation/autoPlay';
 import { DEFAULT_AWARD_SETTINGS } from '../simulation/awards';
 import { simulateGame } from '../simulation/engine/game';
-import { createMilestonePerformance, recordMilestoneShot } from '../simulation/engine/milestonePerformance';
+import { createMilestonePerformance, historicEndgame, recordMilestoneShot, updateHistoricForm } from '../simulation/engine/milestonePerformance';
+import { emptyStatLine } from '../simulation/boxscore';
 import { RNG } from '../simulation/engine/rng';
 import { teamGameInput } from '../simulation/league';
 import type { PlayerSeason } from '../simulation/types';
@@ -19,6 +20,8 @@ import { gameEvidence } from '../simulation/playerDevelopment';
 
 const goal = (id: number, unit: Milestone['unit'], metric: string, value: number): Milestone =>
   ({ id, unit, groups: [[{ metric, op: '>=', value, minimum: 1 }]] });
+let nbaHistory: ReturnType<typeof parseNbaHistory> | undefined;
+const historicalFixture = () => nbaHistory ??= parseNbaHistory(readFileSync(`public/${NBA_HISTORY_URL}`));
 const options: HuntConfig = {
   player: 'curryst01', endYear: 2016, mode: 'independent', sample: 'first', attempts: 100, minutes: 1,
   continuous: false, resources: 2, injuries: true, pace: 'realistic', difficulty: 'normal', seasonGames: 10,
@@ -112,8 +115,69 @@ it('rewards an actual hot streak with usage and cools it again without editing r
   expect(player.attributes).toEqual(original);
 });
 
+it('builds and cools historic shot form, and weighs a legitimately close scoring mark', () => {
+  const { league } = generateFullLeague(32, 4, 10, 8, '2026', { priorSeasons: false });
+  const [player] = league.teams[0].seasons;
+  const form = createMilestonePerformance([player], 42, true, true).get(player.playerId)!;
+  const line = { ...emptyStatLine(player.playerId), points: 48, fga: 28, fgm: 19, ftm: 6 };
+  for (let shot = 0; shot < 6; shot++) recordMilestoneShot(form, true);
+  updateHistoricForm(form, line, .84);
+  expect(form.historic!.accuracy).toBeGreaterThan(.015);
+  expect(form.historic!.accuracy).toBeLessThanOrEqual(.027);
+  expect(form.historic!.pursuit).toBeGreaterThan(.8);
+  expect(form.historic!.extraMinutes).toBeGreaterThan(6);
+  const hot = form.historic!.accuracy;
+  for (let miss = 0; miss < 4; miss++) recordMilestoneShot(form, false);
+  updateHistoricForm(form, { ...line, fga: 32 }, .95);
+  expect(form.historic!.accuracy).toBeLessThan(hot);
+  updateHistoricForm(form, { ...line, points: 50 }, .95);
+  expect(form.historic!.pursuit).toBe(0);
+});
+
+it('uses clock tactics only in closing periods and respects the era’s three-point line', () => {
+  expect(historicEndgame(-6, 55, true, true)).toMatchObject({ clutch: true, hurry: true, canFoul: false, threeWeight: 1.8 });
+  expect(historicEndgame(-6, 18, false, true)).toMatchObject({ hurry: true, threeWeight: 1 });
+  expect(historicEndgame(3, 18, true, true)).toMatchObject({ clutch: true, hurry: false, canFoul: true });
+  expect(historicEndgame(4, 12, true, false)).toMatchObject({ clutch: false, hurry: false, canFoul: false });
+  expect(historicEndgame(0, 11, true, true).canFoul).toBe(false);
+  expect(historicEndgame(18, 11, true, true).canFoul).toBe(false);
+});
+
+it('records intentional fouls, short trips and bonus free throws consistently in detailed and lightweight games', () => {
+  const { league } = generateFullLeague(139, 4, 12, 6, '2026', { priorSeasons: false });
+  const [home, away] = league.teams;
+  let bonusFouls = 0;
+  for (let seed = 11; seed < 60 && bonusFouls === 0; seed++) {
+    const input = { home, away, settings: { ...league.settings, seed, milestonePerformance: 'historic-v2' as const } };
+    const full = simulateGame(input);
+    for (let index = 0; index < full.possessionLog.length; index++) {
+      const play = full.possessionLog[index];
+      if (play.debug?.intentionalFoul !== true) continue;
+      expect(play.quarter).toBeGreaterThanOrEqual(4);
+      expect(play.durationSeconds).toBeLessThanOrEqual(4);
+      expect(play.result).toBe('FOUL');
+      const preceding = full.possessionLog[index - 1];
+      const priorMargin = preceding.homeScoreAfter - preceding.awayScoreAfter;
+      expect(play.offenseTeamId === home.teamId ? priorMargin : -priorMargin).toBeGreaterThan(0);
+      if (play.debug.retainsBall === true) {
+        expect(play.playback?.freeThrows).toBeUndefined();
+        if (play.clockSeconds > play.durationSeconds!) expect(full.possessionLog[index + 1]?.offenseTeamId).toBe(play.offenseTeamId);
+      } else {
+        expect(play.playback?.freeThrows?.attempted).toBe(2);
+        bonusFouls++;
+      }
+    }
+    const lightweight = simulateGame({ ...input, capture: 'simulation' });
+    expect(lightweight.homeBox).toEqual(full.homeBox);
+    expect(lightweight.awayBox).toEqual(full.awayBox);
+    expect(lightweight.injuries).toEqual(full.injuries);
+    expect(lightweight.endingFatigue50).toEqual(full.endingFatigue50);
+  }
+  expect(bonusFouls).toBeGreaterThan(0);
+});
+
 it('uses the shared rare high-volume rule while preserving archived hunt settings', () => {
-  const history = parseNbaHistory(readFileSync(`public/${NBA_HISTORY_URL}`));
+  const history = historicalFixture();
   const tuned = prepareHunt(history, { ...options, seasonGames: 0, performance: 'streaks-v1' });
   const standard = prepareHunt(history, { ...options, seasonGames: 0 });
   expect(standard.league.settings.milestonePerformance).toBe('classic');
@@ -132,6 +196,24 @@ it('uses the shared rare high-volume rule while preserving archived hunt setting
   }
   expect(nearest).toHaveLength(12);
   expect(nearest.some(attempts => attempts >= 20 && attempts <= 25)).toBe(true);
+}, 25_000);
+
+it('can reach extreme shot volume and minutes on a seeded Curry night with fatigue still active', async () => {
+  const history = historicalFixture();
+  const seed = 40_899_403;
+  const milestones = [goal(1, 'game', 'fga', 40), goal(2, 'game', 'minutes', 40)];
+  const config = { ...options, seasonGames: 0, milestones };
+  const current = prepareHunt(history, { ...config, performance: 'historic-v2' });
+  const archive = prepareHunt(history, { ...config, performance: 'streaks-v1' });
+  const result = await simulateHuntAttempt(current, 'game', seed, milestones);
+  expect(result.matches[1]?.success).toBe(true);
+  expect(result.matches[2]?.success).toBe(true);
+  const inspect = result.matches[1]!.observation.key;
+  const detailed = await simulateHuntAttempt(current, 'game', seed, milestones, { inspect });
+  expect(detailed.matches).toEqual(result.matches);
+  expect(detailed.box?.endingFatigue50?.[current.playerId]).toBeGreaterThan(0);
+  const prior = await simulateHuntAttempt(archive, 'game', seed, milestones);
+  expect(prior.matches[1]?.success).toBe(false);
 }, 25_000);
 
 describe('Seeded detailed versus rapid parity', () => {
@@ -179,7 +261,7 @@ describe('Seeded detailed versus rapid parity', () => {
   }, 70_000);
 
   it('loads a historical version, evaluates actual games and reconstructs the same result', async () => {
-    const data = parseNbaHistory(readFileSync(`public/${NBA_HISTORY_URL}`));
+    const data = historicalFixture();
     const preview = playerPreview(data, options.player, options.endYear)!;
     expect(preview.player.displayName).toBe('Stephen Curry');
     const historical = prepareHunt(data, options);
@@ -277,7 +359,7 @@ it('collects identical development and award-relevant feats without replay comme
 });
 
 it('starts the selected version in a different era with custom minutes, usage and growth', async () => {
-  const data = parseNbaHistory(readFileSync(`public/${NBA_HISTORY_URL}`));
+  const data = historicalFixture();
   const custom = prepareHunt(data, { ...options, injuries: false,
     careerStart: { seasonYear: 2005, teamId: 'LAL', age: 22, progression: 'fast' },
     playerTuning: { rotation: 'custom', customMinutes: 38, usage: 10, threePointVolume: 4, ignoreFatigue: true },

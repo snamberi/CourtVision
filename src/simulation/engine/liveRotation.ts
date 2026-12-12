@@ -7,6 +7,7 @@ import { RNG } from './rng';
 import { superFactor, athleticismOf } from './superstar';
 import { isCareerGod } from './godMode';
 import { calculateOverall } from './overall';
+import type { MilestonePerformance } from './milestonePerformance';
 
 /** A clock-based rotation. Targets are a coach's plan; EXACT budgets are protected when feasible. */
 export class LiveRotation {
@@ -119,7 +120,8 @@ export class LiveRotation {
   }
   /** Lineups are replaced, never edited. Callers may retain the returned snapshot. */
   choose(q: number, clock: number, qSeconds: number, elapsed: number, margin: number,
-    unavailable: Set<string>, stats: Record<string, PlayerStatLine>, fatigue: Record<string, FatigueState>): string[] {
+    unavailable: Set<string>, stats: Record<string, PlayerStatLine>, fatigue: Record<string, FatigueState>,
+    performance?: ReadonlyMap<string, MilestonePerformance>): string[] {
     const freshQuarter = q !== this.quarter;
     if (freshQuarter) { this.quarter = q; this.quarterSeconds = {}; this.stint = {}; this.lastReview = -999; }
     const foulLimit = this.rules?.personalFoulLimit ?? 6;
@@ -155,7 +157,10 @@ export class LiveRotation {
     const stintLimit = (this.coach.stintLengthMinutes ?? this.rules?.rotationStintMinutes ?? 5) * 60;
     const score = (s: PlayerSeason) => {
       const id = s.playerId;
-      const target = this.targets[id];
+      const historic = s.minutes.mode === 'EXACT' ? undefined : performance?.get(id)?.historic;
+      const tired = fatigue[id]?.level ?? 0;
+      const extra = historic?.extraMinutes ?? 0;
+      const target = extra ? Math.min(this.totalSeconds, this.targets[id] + extra * this.totalSeconds / 48) : this.targets[id];
       const played = this.seconds[id];
       const playing = this.lineup.includes(id);
       const stint = this.stint[id] ?? 0;
@@ -169,6 +174,11 @@ export class LiveRotation {
       if (this.coach.rotationPolicy?.allowOverrides !== false) value -= (fatigue[id]?.level ?? 0) * 2 * (1 - motor) * (1 - (this.grit[id] ?? 0));
       if (clutch) value += starter ? this.coach.starUsage / 35 : 0;
       if (lateStarAdjustment && this.competitiveStars.has(id)) value += lateStarAdjustment * (1 - (fatigue[id]?.level ?? 0) * 0.35);
+      if (historic) {
+        // Coaches can extend a hot player's shift, but accumulated fatigue still drives short recovery breaks.
+        value += extra * (1.02 - .56 * tired) - Math.max(0, tired - .73) * (extra > 0 ? 27 : 8);
+        if (q * qSeconds >= this.totalSeconds - qSeconds && clock <= 180 && Math.abs(margin) <= 9 && historic.star) value += 7 * (1 - .65 * tired);
+      }
       const policy=this.coach.rotationPolicy;
       if (clutch && policy?.closing.includes(id)) value += 7;
       if (clutch && margin>0 && policy?.defensive.includes(id)) value += 3;

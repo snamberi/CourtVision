@@ -52,7 +52,7 @@ export interface HuntConfig {
   pace: 'realistic' | 'balanced' | 'arcade';
   difficulty: 'easy' | 'normal' | 'hard';
   seasonGames: number;
-  performance?: 'streaks-v1';
+  performance?: 'streaks-v1' | 'historic-v2';
   simulationDetail?: 'full' | 'fast';
   lightweight?: boolean;
   careerStart?: Partial<Omit<CareerSetup, 'teamId'>> & { teamId?: string };
