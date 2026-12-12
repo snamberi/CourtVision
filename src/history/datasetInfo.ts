@@ -11,7 +11,7 @@ export function ratingSourceLabel(source: RatingSource): string {
     case 'stats': return 'Court Vision estimate from the previous season\'s statistics';
     case 'stats-same': return 'Court Vision estimate from that season\'s statistics (debut or return)';
     case 'interpolated': return 'Interpolated between two seasons with statistics (he did not play in between)';
-    case 'draft-slot': return 'Estimated from his draft position (he never played an NBA game)';
+    case 'draft-slot': return 'CourtVision estimate from draft position';
     case 'default': return 'Default estimate (no statistics available)';
     default: return 'Rating from an earlier data version, converted to Court Vision\'s scale';
   }

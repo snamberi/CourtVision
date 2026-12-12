@@ -4,7 +4,7 @@ import { coachPerformanceModifiers, type CoachIdentity } from '../coaching';
 import type { CoachTendencies } from '../league';
 import type { PlayerSeason } from '../types';
 import { RNG } from './rng';
-import { calculateOverall, calculateFullAttributeOverall, calculateRatings } from './overall';
+import { calculateOverall, calculateFullAttributeOverall, calculateRatings, calibrateOverallExact } from './overall';
 import { careerPhase, primeWindow, syncPotential } from './potential';
 import type { LeagueRulesSettings } from '../leagueRules';
 import { expenseEffects, type TeamExpenseLevels } from '../league';
@@ -200,7 +200,6 @@ function developSummer(season: PlayerSeason, rng: RNG, rules: LeagueRulesSetting
     const target = next.development.potential, gapNow = target - calculateOverallExact(next);
     if (gapNow > 0.5) growOverall(gapNow * (missedShare > 0.3 ? injuryGrowthPenalty : 1));
   }
-  if (phase === 'growth' || phase === 'prime') capToPotential(season, next, next.development.potential);
   // Default annual movement clusters near three points, with rare 8–10 point seasons.
   // Keep coaching/age/injury-driven attribute shape, then normalize the headline change.
   const rollAnnual = rng.next();
@@ -221,6 +220,7 @@ function developSummer(season: PlayerSeason, rng: RNG, rules: LeagueRulesSetting
     if (Math.abs(difference) < .15) break;
     growOverall(difference);
   }
+  if (phase === 'growth' || phase === 'prime') capToPotential(season, next, next.development.potential);
   next.developmentReason = breakout ? 'Late breakout: a bench player earned a higher ceiling through work ethic.' : rust ? 'Lost rhythm: limited playing time contributed to a five-point decline.' : target > 0 ? 'Annual development and training.' : target < 0 ? 'Annual aging and development.' : 'Maintained current level.';
   const synced = syncPotential(next, rules);
   synced.previousOverall = beforeOverall;
@@ -257,5 +257,5 @@ export function developOffseasonLeague<T extends { seasons: PlayerSeason[]; expe
 /** Unrounded Overall, for measuring small growth steps. */
 function calculateOverallExact(p: PlayerSeason): number {
   const r = calculateRatings({ ...p, overall: { ...p.overall, mode: 'AUTO' } });
-  return r.rawOverall ?? r.overall;
+  return r.rawOverall == null ? r.overall : calibrateOverallExact(r.rawOverall);
 }

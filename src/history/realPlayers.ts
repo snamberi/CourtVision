@@ -1,7 +1,7 @@
 import { realNationality } from '../worldGames/data';
 import type { PlayerSeason, PositionSuitability } from '../simulation/types';
 import { makeDefaultSeason } from '../simulation/presets/samplePlayers';
-import { calculateOverall } from '../simulation/engine/overall';
+import { calculateOverall, legacyOverall } from '../simulation/engine/overall';
 import { RNG } from '../simulation/engine/rng';
 import { syncPotential, compressElitePotential } from '../simulation/engine/potential';
 
@@ -25,6 +25,8 @@ export interface RealPlayerSeed {
   id: string; name: string; birthDate: string | null; heightIn: number | null; weightLb: number | null; pos: string | null; college: string | null;
   draft: { year: number; round: number | null; pick: number | null; team: string } | null;
   profile: RealProfile | null;
+  prospectAge?: number;
+  prospectPotential?: number;
   rating: { ovr: number; source: string; startYear: number };
   frames: RatingFrame[]; // future start-of-season reference ratings (hidden from the UI)
 }
@@ -213,7 +215,7 @@ export function buildRealPlayer(seed: RealPlayerSeed, season: string, teamId: st
   for (let i = 0; i < 20; i++) {
     const mid = (lo + hi) / 2, p = build(seed, season, teamId, age, mid);
     best = p;
-    if (calculateOverall(p) < targetCv) lo = mid; else hi = mid;
+    if (legacyOverall(p) < targetCv) lo = mid; else hi = mid;
   }
   best = build(seed, season, teamId, age, hi);
   best.real = { id: seed.id, dataset, rating: seed.rating, frames: seed.frames, appliedSeason: season, coverageEndYear: seed.frames.length ? seed.frames[seed.frames.length - 1][0] : seed.rating.startYear, caps: rateCeilings(seed.profile) };
@@ -223,7 +225,8 @@ export function buildRealPlayer(seed: RealPlayerSeed, season: string, teamId: st
   const overall = calculateOverall(best);
   const peakAge = 26;
   best.development.peakAge = peakAge; best.development.primeLengthYears = 5;
-  best.development.potential = Math.max(overall, Math.min(99, Math.round(compressElitePotential(overall + Math.max(0, peakAge - age) * 1.6))));
+  const estimatedPotential = seed.prospectPotential ?? overall + Math.max(0, peakAge - age) * 1.6;
+  best.development.potential = Math.max(overall, Math.min(99, Math.round(compressElitePotential(estimatedPotential))));
   return syncPotential(best);
 }
 
@@ -239,7 +242,7 @@ export function raiseShare(src: number): number { return clamp((src - 35) / 40, 
 /** The weak defensive skills a perimeter player can't grow into a big man's: blocks, rebounding, interior defence. */
 const SIZE_SKILLS = new Set(['block', 'defensiveRebounding', 'offensiveRebounding', 'interiorDefense', 'standingDunk', 'postControl', 'postHook']);
 
-export function rescaleToOverall(p: PlayerSeason, targetCv: number): PlayerSeason {
+export function rescaleToOverall(p: PlayerSeason, targetCv: number, measureOverall = calculateOverall): PlayerSeason {
   const guard = (p.attributes.physical.heightInches ?? 78) <= 78;
   const scaled = (src: number, f: number, key: string) => {
     if (f <= 1) return src * f;
@@ -267,7 +270,7 @@ export function rescaleToOverall(p: PlayerSeason, targetCv: number): PlayerSeaso
     return next;
   };
   let lo = 0.3, hi = 4;
-  for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (calculateOverall(apply(mid)) < targetCv) lo = mid; else hi = mid; }
+  for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (measureOverall(apply(mid)) < targetCv) lo = mid; else hi = mid; }
   const out = apply(hi);
   const overall = calculateOverall(out);
   return syncPotential({ ...out, development: { ...out.development, potential: Math.max(overall, Math.min(out.development.potential, 99)) } });

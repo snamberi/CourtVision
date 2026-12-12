@@ -17,7 +17,7 @@ import { DEFAULT_CAP_SETTINGS, DEFAULT_GM_FLAGS, computeAskingSalary, generateFu
 import { assignGMPersonalities } from '../simulation/aiGM';
 import { generateCoachIdentity } from '../simulation/coaching';
 import { seasonStartDate } from '../simulation/calendar';
-import { calculateOverall } from '../simulation/engine/overall';
+import { calculateOverall, calibrateOverall } from '../simulation/engine/overall';
 import { RNG } from '../simulation/engine/rng';
 import type { PlayerAdvanced } from '../simulation/advancedStats';
 import type { AwardWinner, SeasonAwards } from '../simulation/awards';
@@ -198,9 +198,9 @@ function realCareer(ctx: CareerContext, p: HistPlayer): CareerSeasonRecord[] {
     if (agg.stats.trp_dbl != null) milestones.tripleDoubles = agg.stats.trp_dbl;
     return {
       season: label(endToStart(end)), teamId: mapTeam(lastTeam), ...(lastTeam !== mapTeam(lastTeam) ? { teamLabel: lastTeam } : {}), age: agg.age ?? 0,
-      overall: rating ? rating.ovr : 0, stats: totals, milestones, advanced: advancedFrom(agg), ...(splits ? { stints: splits } : {}),
+      overall: rating ? calibrateOverall(rating.ovr) : 0, stats: totals, milestones, advanced: advancedFrom(agg), ...(splits ? { stints: splits } : {}),
       imported: true, missing: [...(missing ?? []), 'doubleDoubles', 'gameHighs', ...(agg.stats.trp_dbl == null ? ['tripleDoubles' as const] : [])],
-      ...(rating ? { rating: { ovr: rating.ovr, source: rating.source } } : {}),
+      ...(rating ? { rating: { ovr: calibrateOverall(rating.ovr), source: rating.source } } : {}),
     } as CareerSeasonRecord;
   });
 }
@@ -327,6 +327,16 @@ function prospectSeed(h: NbaHistory, p: HistPlayer | null, name: string, draft: 
     return seedFor(h, p, first, [first, first + 1]);
   }
   const pick = draft?.pick ?? 60;
+  if (p?.prospectAge != null && draft) {
+    // Prospect estimates before there is NBA tracking data. Position and measurements shape the player.
+    const ovr = Math.round(pick <= 14 ? 63 - (pick - 1) * .8 : 52 - (pick - 14) * .32);
+    return {
+      id: p.id, name: p.displayName, birthDate: p.birthDate, heightIn: p.heightIn, weightLb: p.weightLb,
+      pos: p.pos, college: p.college, draft, profile: null, prospectAge: p.prospectAge,
+      prospectPotential: calibrateOverall(ovr) + Math.max(4, 21 - pick * .23 - Math.max(0, p.prospectAge - 19) * 1.6),
+      rating: { ovr, source: 'draft-slot', startYear: draft.year }, frames: [],
+    };
+  }
   const ovr = Math.round(47 - Math.min(60, pick) * 0.25); // Court Vision scale: fringe-roster level, lower for later picks
   return { id: p?.id ?? `draft:${draft?.year}:${pick}:${name}`, name: p?.displayName ?? name, birthDate: p?.birthDate ?? null, heightIn: p?.heightIn ?? null, weightLb: p?.weightLb ?? null,
     pos: p?.pos ?? null, college: p?.college ?? null, draft, profile: null,

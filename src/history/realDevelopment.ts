@@ -1,7 +1,7 @@
 import { keepLockedRatings } from '../simulation/ratingLocks';
 import type { PlayerSeason } from '../simulation/types';
 import type { League } from '../simulation/league';
-import { calculateOverall, calculateFullAttributeOverall } from '../simulation/engine/overall';
+import { calculateOverall, calculateFullAttributeOverall, calibrateOverall, legacyOverall } from '../simulation/engine/overall';
 import { rescaleToOverall, type RealPlayerInfo, type RatingFrame } from './realPlayers';
 
 /* Real Player Development.
@@ -63,7 +63,7 @@ export function applyRealDevelopment(p: PlayerSeason, newSeason: string): Player
   if (!target) return null;
   const beforeOverall = calculateOverall(p), beforeFull = calculateFullAttributeOverall(p);
   const aged: PlayerSeason = { ...p, age: p.age + 1 };
-  const next = keepLockedRatings(p, rescaleToOverall(aged, target.ovr));
+  const next = keepLockedRatings(p, rescaleToOverall(aged, target.ovr, legacyOverall));
   return {
     ...next,
     previousOverall: beforeOverall, previousFullOverall: beforeFull,
@@ -109,6 +109,6 @@ export function realDevelopmentNote(after: PlayerSeason, applied: boolean): stri
     ? `Real Player Development: no reference rating for ${seasonText(Number(r.fallbackSince))} — developed through Court Vision (aging, minutes, coaching).`
     : 'Real Player Development: his real trajectory has not started yet — developed through Court Vision.';
   const what = r.rating.kind === 'interpolated' ? 'interpolated between two reference seasons'
-    : `Overall ${r.rating.ovr}, from his statistics`;
+    : `Overall ${calibrateOverall(r.rating.ovr)}, from his statistics`;
   return `Real Player Development: moved to his ${seasonText(r.rating.startYear)} reference (${what}). Training and coaching did not change his ratings.`;
 }

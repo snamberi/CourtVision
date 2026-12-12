@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { readFavorites } from '../../profile/favorites';
 import type { NbaHistory } from '../../history/nbaHistoryData';
 import type { SeasonStatTotals } from '../../simulation/types';
-import { calculateOverall } from '../../simulation/engine/overall';
+import { calculateOverall, playerCaliber } from '../../simulation/engine/overall';
 import { godModeLabel } from '../../simulation/engine/godMode';
 import { addDays, formatSeasonYear as fy, seasonStartDate } from '../../simulation/calendar';
 import { chooseTreatment, treatmentOptions, type Treatment } from '../../simulation/medical';
@@ -24,7 +24,7 @@ import { totalXp, levelFor } from '../../profile/profile';
 import { PrototypeCard } from '../locker/PrototypeCard';
 import {
   newCareerMeta, isSandboxCareer, joinDraft, draftResult, landSeason, chooseMoment, careerMoments, careerShelf, type Moment, autopilotOffseason, findPlayer, freeAgentOffers, signOffer, negotiateCareerOffer, quoteCareerOffer, requestTrade, retire, uniqueName, careerResume,
-  OFFER_LABEL, careerStopReason, type CareerMeta, type CareerMode as Mode, type CareerYear, type CareerContractTerms, type TradeWish,
+  OFFER_LABEL, careerStopReason, startOnTeam, type CareerMeta, type CareerMode as Mode, type CareerYear, type CareerContractTerms, type TradeWish,
 } from '../../career/career';
 import { legacyScore, top100, top100Rank } from '../../career/legacy';
 import { superstarTraits, seasonGoals, gradeGoals, goalRecord, leagueRanks, careerHighs, allTimeRanks, draftRival, type DraftRival } from '../../career/insights';
@@ -67,6 +67,8 @@ type View =
   | { k: 'identity'; seed: number; prime: Prime; mode: Mode; locks?: Record<string, number>; sandboxDraft?: SandboxDraft };
 interface Active { meta: CareerMeta; world: CareerWorld | null }
 const newSeed = () => Math.floor(Math.random() * 1_000_000_000);
+const careerDetail = (meta: CareerMeta) => meta.weekly ? 'full'
+  : meta.simulationDetail ?? (isUniverseCareer(meta) ? 'full' : 'fast');
 
 /** Career Mode: create one player and live his career in today's league, season by season. */
 export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCareerId, weeklyFirst = false }: { weeklyFirst?: boolean; requestedCareerId?: string | null; onExit: () => void; onOpenUniverse: (id: string) => Promise<void>; initialDraft?: CareerWorld | null }) {
@@ -83,10 +85,11 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
   );
   const [prePct, setPrePct] = useState<number | null>(null);
   const [preReady, setPreReady] = useState(!!initialDraft);
+  const preVersion = useRef(0);
   const operation = useRef(0);
   const autopilotEnabled = useRef(false);
   const autoRetireEnabled = useRef(true);
-  const [pace, setPace] = useState(2500);
+  const [pace, setPace] = useState(600);
   const cancelRef = useRef<() => void>(() => {});
   const [tradeAsked, setTradeAsked] = useState<string | null>(null);
   const [draftYear, setDraftYear] = useState<number | null>(null);
@@ -98,7 +101,7 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
     let live = true;
     import('../../history/nbaHistoryData').then(m => m.loadNbaHistory()).then(d => { if (live) setH(d); }, e => { if (live) setError(e instanceof Error ? e.message : String(e)); });
     listCareers().then(c => { noteCareers(c); if (live) setCareers(c); });
-    return () => { live = false; operation.current++; pre.current?.cancel(); cancelRef.current(); };
+    return () => { live = false; operation.current++; preVersion.current++; pre.current?.cancel(); cancelRef.current(); };
   }, []);
 
   const refresh = () => listCareers().then(c => { noteCareers(c); setCareers(c); });
@@ -139,21 +142,25 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
   /** Starts a new career: builds today's league and plays the season before his draft in the background. */
   /** `draftYear`: null for today's league, or a past draft (the league starts the season before it, real players on real careers). */
   /** Builds the league and plays the season before the draft in the background. */
-  const launchPre = useCallback(async (seed: number, draftYear: number | null) => {
+  const launchPre = useCallback(async (seed: number, draftYear: number | null, fast = true) => {
     if (!h) return;
+    const version = ++preVersion.current;
     pre.current?.cancel();
+    pre.current = null;
     setPreReady(false); setPrePct(0);
     const { buildHistoricalLeague, topUpHistoricalClasses } = await import('../../history/historicalLeague');
+    if (version !== preVersion.current) return;
     const start = draftYear ? draftYear - 1 : h.manifest.coverage.seasons[1] - 1;
     const built = buildHistoricalLeague(h, start, { realDevelopment: !!draftYear, difficulty: 'normal', seed });
     let league = initializeCoaching(built.league, null);
     // A past draft: the real classes of the next 25 years join the league as their years come.
     const classes = draftYear ? topUpHistoricalClasses(h, league, built.extras, draftYear + 25) : null;
     if (classes) league = { ...league, historical: classes };
-    const step = runCareerStep({ type: 'toDraft', league, extras: built.extras, seed, awardSettings: DEFAULT_AWARD_SETTINGS }, setPrePct);
-    const done = step.done.then(r => { setPreReady(true); return { id: '', league: r.league, extras: r.extras, phase: 'atDraft' as const, ...(r.type === 'atDraft' ? { partial: r.partial } : {}) }; });
+    const step = runCareerStep({ type: 'toDraft', league, extras: built.extras, seed, awardSettings: DEFAULT_AWARD_SETTINGS, ...(fast ? { backgroundPlayerId: null } : {}) }, setPrePct, false);
+    const done = step.done.then(r => { if (version === preVersion.current) setPreReady(true); return { id: '', league: r.league, extras: r.extras, phase: 'atDraft' as const, ...(r.type === 'atDraft' ? { partial: r.partial } : {}) }; });
     done.catch(() => {});
     pre.current = { done, cancel: step.cancel, seed, draftYear };
+    return pre.current;
   }, [h]);
 
   // A head start: today's league starts playing its pre-draft season as soon as the hub is open (most careers start
@@ -174,22 +181,39 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
     else if (mode === 'sandbox') setView({ k: 'sandbox', seed });
     else setView({ k: mode, seed });
     setDraftYear(draftYear);
-    if (!warm) await launchPre(seed, draftYear);
+    if (!warm) await launchPre(seed, draftYear, !weekly && mode !== 'universe');
   };
 
   /** Name chosen: into the draft he goes. */
   const enterDraft = async (v: Extract<View, { k: 'identity' }>, c: IdentityChoice) => {
-    if (!h || !pre.current) return;
+    if (!h) return;
     const ticket = ++operation.current;
-    setBusy({ label: 'The season before your draft is being played…', pct: prePct });
+    const startingTeam = c.setup?.teamId;
+    const chosenDraft = c.setup ? (startingTeam ? null : c.setup.seasonYear) : draftYear;
+    setBusy({ label: startingTeam ? 'Building your starting league…' : 'The season before your draft is being played…', pct: startingTeam ? null : prePct });
     try {
-      const w = await pre.current.done;
+      let w: CareerWorld;
+      if (startingTeam && c.setup) {
+        preVersion.current++;
+        pre.current?.cancel();
+        pre.current = null;
+        const { buildHistoricalLeague } = await import('../../history/historicalLeague');
+        if (ticket !== operation.current) return;
+        const built = buildHistoricalLeague(h, c.setup.seasonYear, { realDevelopment: true, difficulty: 'normal', seed: v.seed });
+        w = { id: '', phase: 'inSeason', league: initializeCoaching(built.league, null), extras: built.extras };
+      } else {
+        const pending = pre.current?.seed === v.seed && pre.current.draftYear === chosenDraft ? pre.current
+          : await launchPre(v.seed, chosenDraft, !weekly && !isUniverseCareer(v));
+        if (!pending) return;
+        cancelRef.current = pending.cancel;
+        w = await pending.done;
+      }
       if (ticket !== operation.current) return;
       const id = isUniverseCareer(v) ? `universe-${crypto.randomUUID()}` : `career-${Date.now()}`;
       const playerId = uniqueName(w.league, w.extras, c.name);
       // Career of the Week is always Pro (everyone plays the same game).
       const level = weekly ? 'pro' : challengePrefs('career').level;
-      let meta = { ...newCareerMeta(id, v.seed, v.mode, { name: c.name, pos: c.pos, jersey: c.jersey }, v.prime, c.readiness, playerId, w.league.season ?? '', startProgress()), ...(draftYear ? { draftYear } : {}), ...(weekly ? { weekly } : {}), ...(level !== 'pro' ? { difficulty: level } : {}), ...(v.locks ? { locks: v.locks } : {}) };
+      let meta: CareerMeta = { ...newCareerMeta(id, v.seed, v.mode, { name: c.name, pos: c.pos, jersey: c.jersey }, v.prime, c.readiness, playerId, w.league.season ?? '', startProgress()), ...(chosenDraft ? { draftYear: chosenDraft } : {}), ...(weekly ? { weekly } : {}), ...(level !== 'pro' ? { difficulty: level } : {}), ...(v.locks ? { locks: v.locks } : {}), ...(c.setup ? { setup: c.setup } : {}) };
       if (c.workout && c.workout !== 'skip' && !weekly && !isSandboxCareer(meta)) {
         const workout = preDraftWorkout(v.prime, v.seed, c.workout);
         meta.workout = c.workout;
@@ -199,8 +223,14 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
       }
       if (v.sandboxDraft?.build.extendedRatings) meta.extendedRatings = true;
       if (v.sandboxDraft?.build.godMode) meta.godMode = v.sandboxDraft.build.godMode;
-      track('mode_start', { mode: 'career', variant: weekly ? 'weekly' : v.mode, past_draft: !!draftYear });
+      track('mode_start', { mode: 'career', variant: weekly ? 'weekly' : v.mode, past_draft: !!chosenDraft });
       trackOnce(`career-first-decision-${id}`, 'mode_first_decision', { mode: 'career' });
+      if (startingTeam) {
+        const started = startOnTeam(w.league, w.extras, meta, startingTeam);
+        if (await persist(started.meta, { id, league: started.league, extras: started.extras, phase: 'inSeason' }) === false) throw new Error('Could not save your custom career.');
+        setView({ k: 'career' });
+        return;
+      }
       const joined = joinDraft(w.league, w.extras, meta);
       setBusy({ label: 'Draft night…', pct: null });
       const step = runCareerStep({ type: 'fromDraft', league: joined.league, extras: joined.extras, seed: v.seed + 7, partial: w.partial, awardSettings: w.league.awardSettings ?? DEFAULT_AWARD_SETTINGS }, () => {}, !meta.godMode && !isUniverseCareer(meta));
@@ -228,7 +258,8 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
     setBusy({ label: `Playing the ${fy(world.league.season)} season…`, pct: 0 });
     try {
       const base = { league: world.league, extras: world.extras, seed, awardSettings: world.league.awardSettings ?? DEFAULT_AWARD_SETTINGS,
-        universePlayerId: isUniverseCareer(meta) ? meta.playerId : undefined };
+        universePlayerId: isUniverseCareer(meta) ? meta.playerId : undefined,
+        backgroundPlayerId: careerDetail(meta) === 'fast' ? meta.playerId : undefined };
       const step = runCareerStep(world.phase === 'atDraft'
         ? { ...base, type: 'fromDraft', partial: world.partial, thenToDraft: true }
         : { ...base, type: 'toDraft' }, pct => { if (ticket === operation.current) setBusy(b => (b ? { ...b, pct: Math.max(b.pct ?? 0, Math.min(100, pct)) } : b)); }, !meta.godMode && !isUniverseCareer(meta));
@@ -287,6 +318,7 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
 
   const open = useCallback(async (m: CareerMeta) => {
     // An existing career needs the CPU for its own seasons: drop the head start.
+    preVersion.current++;
     pre.current?.cancel(); pre.current = null;
     const world = m.status === 'active' || isUniverseCareer(m) ? await loadWorld(m.id) : null;
     autopilotEnabled.current = false;
@@ -318,7 +350,8 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
     setBusy({ label, pct: 0 });
     try {
       const base = { league: world.league, extras: world.extras, awardSettings: world.league.awardSettings ?? DEFAULT_AWARD_SETTINGS,
-        seed: meta.seed + (meta.years.length + 1) * 1000 + (opening ? 0 : 1) };
+        seed: meta.seed + (meta.years.length + 1) * 1000 + (opening ? 0 : 1),
+        backgroundPlayerId: careerDetail(meta) === 'fast' ? meta.playerId : undefined };
       const step = runCareerStep(opening ? { ...base, type: 'fromDraft', partial: world.partial } : {
         ...base, type: 'stretch', league: { ...base.league, careerTraining: { playerId: meta.playerId, plan: plan!, until } },
         stop: { teamId: role!.team.teamId, games: Infinity, untilDate: until },
@@ -346,7 +379,7 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
     void setCareerAutoRetire(id, enabled).then(refresh);
   };
 
-  const stopRun = () => { autopilotEnabled.current = false; operation.current++; cancelRef.current(); pre.current?.cancel(); pre.current = null; setBusy(null); setActive(a => a ? { ...a, meta: { ...a.meta, autopilot: false } } : a); };
+  const stopRun = () => { autopilotEnabled.current = false; operation.current++; preVersion.current++; cancelRef.current(); pre.current?.cancel(); pre.current = null; setBusy(null); setActive(a => a ? { ...a, meta: { ...a.meta, autopilot: false } } : a); };
   const abandonRun = async () => {
     if (!active) return;
     const id = active.meta.id; stopRun();
@@ -401,7 +434,7 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
         : view.k === 'myplayer' || view.k === 'universe' ? <MyPlayerBuilder seed={view.seed} onBack={() => setView({ k: 'hub' })} onDone={prime => setView({ k: 'identity', seed: view.seed, prime, mode: view.k })} />
         : view.k === 'sandbox' ? <SandboxBuilder draft={view.draft} onBack={() => setView({ k: 'hub' })}
           onDone={(prime, locks, sandboxDraft) => setView({ k: 'identity', seed: view.seed, prime, mode: 'sandbox', sandboxDraft, ...(Object.keys(locks).length ? { locks } : {}) })} />
-        : view.k === 'identity' ? (busy ? null : <IdentityView prime={view.prime} seed={view.seed} allowWorkout={!weekly && view.mode !== 'sandbox'} ready={preReady} pct={prePct} rankedNotice={careerRankReason({ mode: view.mode, difficulty: weekly ? 'pro' : challengePrefs('career').level }) ?? 'Eligible for the Legacy leaderboard.'} sandbox={view.mode === 'sandbox'} h={h} locks={view.locks}
+        : view.k === 'identity' ? (busy ? null : <IdentityView prime={view.prime} seed={view.seed} allowCustomStart={!weekly && !initialDraft} allowWorkout={!weekly && view.mode !== 'sandbox'} ready={preReady} pct={prePct} rankedNotice={careerRankReason({ mode: view.mode, difficulty: weekly ? 'pro' : challengePrefs('career').level }) ?? 'Eligible for the Legacy leaderboard.'} sandbox={view.mode === 'sandbox'} h={h} locks={view.locks}
           onBack={() => {
             if (view.mode === 'yourplayer') setView({ k: 'hub' });
             else if (view.mode === 'sandbox') setView({ k: 'sandbox', seed: view.seed, draft: view.sandboxDraft });
@@ -409,6 +442,13 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
           }} onDone={c => enterDraft(view, c)} />)
         : active ? <CareerView h={h} a={active} busy={!!busy} tradeAsked={tradeAsked} onOpenUniverse={onOpenUniverse}
             simulationControls={<>
+              {!active.meta.weekly && <div>
+                <label>League simulation <select value={careerDetail(active.meta)} disabled={!!busy || active.meta.autopilot}
+                  onChange={event => void persist({ ...active.meta, simulationDetail: event.target.value === 'full' ? 'full' : 'fast' }, active.world)}>
+                  <option value="fast">Fast · detailed player games</option><option value="full">Full · detailed league games</option>
+                </select></label>
+                <p className="hint-text">Fast uses a box-score simulation for other teams in the regular season. Your team and the playoffs use the full engine.</p>
+              </div>}
               <label>Autopilot pause <select value={pace} onChange={e => setPace(Number(e.target.value))}><option value={600}>Fast · 0.6 sec</option><option value={2500}>Balanced · 2.5 sec</option><option value={6000}>Relaxed · 6 sec</option></select></label>
               <label>Stop Autopilot at <select disabled={!!busy || active.meta.autopilot} value={active.meta.autopilotStop ?? ''} onChange={e => {
                 const stop = (e.target.value || undefined) as CareerMeta['autopilotStop'];
@@ -767,7 +807,7 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
   return <section className="hunt-stage cv-page career-dashboard">
     <div className="cv-hero cv-hero-card">
       <div className="cv-hero-info"><span className="pixel-eyebrow">#{meta.identity.jersey} · {meta.identity.pos} · AGE {p?.age ?? ''}{meta.draftYear ? ` · ${meta.draftYear} DRAFT CLASS` : ''}</span><h2>{meta.playerId}</h2>
-        <p>{team ? team.name : 'Free agent'} · <b className="hunt-rating">{p ? calculateOverall(p) : '—'}</b> OVR · prime {primeOverall(meta.prime, meta.readiness, meta.identity.pos)}</p>
+        <p>{team ? team.name : 'Free agent'} · <b className="hunt-rating">{p ? calculateOverall(p) : '—'}</b> OVR{p && ` · ${playerCaliber(calculateOverall(p))}`} · prime {primeOverall(meta.prime, meta.readiness, meta.identity.pos)}</p>
         {meta.godMode && <p className="hint-text">{godModeLabel(meta.godMode)} active</p>}
         {meta.autopilotPause && <p role="status">Autopilot stopped. {meta.autopilotPause}</p>}
         {meta.draft && <p className="hint-text">{meta.draft.pick ? `Drafted #${meta.draft.pick} overall by ${meta.draft.teamName} (${meta.draft.season} draft)` : `Undrafted (${meta.draft.season} draft)`}</p>}

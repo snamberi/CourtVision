@@ -3,6 +3,7 @@ import { gameEvidence } from '../simulation/playerDevelopment';
 import { packLog } from '../simulation/logPacking';
 import { gameFeatsRecord } from '../simulation/gameFeats';
 import type { PreparedGame, SimulatedGame } from '../simulation/league';
+import { gameAssistPairs } from '../simulation/leagueStories50';
 
 /**
  * One game as the engine workers run it: the game itself, its development evidence and game feats, and (when `pack`) the replay
@@ -12,6 +13,7 @@ export function runEngineJob(input: PreparedGame['input'], pack: boolean): Simul
   const full = simulateGame(input);
   const evidence = gameEvidence(full);
   const feats = gameFeatsRecord(full);
-  const result = { ...full, possessionLog: [], ...(pack && full.possessionLog.length ? { packedLog: packLog(full.possessionLog) } : {}) };
+  const result = { ...full, possessionLog: [], ...(pack && full.possessionLog.length ? { packedLog: packLog(full.possessionLog) } : {}),
+    ...(!pack ? { assistPairs: gameAssistPairs(full) } : {}) };
   return { result, evidence, feats };
 }

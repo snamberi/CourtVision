@@ -110,6 +110,10 @@ export interface TopPlay {
 }
 
 export interface GameResult {
+  /** Background Career result with a full box score and no possession replay. */
+  simulationDetail?: 'background';
+  /** Completed assisted baskets counted by teammate pair when play-by-play is omitted. */
+  assistPairs?: Record<string, number>;
   recordTargets50?: import('./replayStories50').RecordTarget50[];
   endingFatigue50?: Record<string, number>;
   shotClockSeconds?: number;

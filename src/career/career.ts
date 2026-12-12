@@ -2,7 +2,7 @@ import type { Level } from '../retention/challenge';
 import type { League } from '../simulation/league';
 import { addDays, seasonStartDate } from '../simulation/calendar';
 import type { GMLeagueExtras, DraftProspect } from '../simulation/gm';
-import { capSpaceRemaining, hasRosterRoom, movePlayerToTeam, signFreeAgent, computeAskingSalary } from '../simulation/gm';
+import { capSpaceRemaining, hasRosterRoom, movePlayerToTeam, signFreeAgent, computeAskingSalary, waiveToFreeAgency } from '../simulation/gm';
 import type { CareerGodMode, PlayerSeason, SeasonStatTotals, SeasonMilestones } from '../simulation/types';
 import { calculateOverall } from '../simulation/engine/overall';
 import { RNG } from '../simulation/engine/rng';
@@ -31,6 +31,13 @@ export const isYourPlayerCareer = (m: { mode?: string }) => m.mode === 'yourplay
 /** Careers that never go on a leaderboard. */
 export const isUnrankedCareer = (m: { mode?: string; difficulty?: string }) => careerRankReason(m) !== null;
 export interface CareerAward { key: string; label: string }
+export const CAREER_PROGRESSION = { normal: 1, slow: .5, fast: 1.5, fixed: 0 } as const;
+export interface CareerSetup {
+  age: number;
+  seasonYear: number;
+  teamId: string | null;
+  progression: keyof typeof CAREER_PROGRESSION;
+}
 export interface CareerYear {
   season: string; age: number; teamId: string | null; teamName: string; overall: number;
   stats: SeasonStatTotals; playoffs?: SeasonStatTotals;
@@ -44,6 +51,8 @@ export interface CareerMeta {
   version: 1; id: string; createdAt: number; updatedAt: number; seed: number;
   mode: CareerMode; identity: Identity; prime: Prime; readiness: Readiness; progress: Progress;
   playerId: string; startSeason: string;
+  setup?: CareerSetup;
+  simulationDetail?: 'fast' | 'full';
   /** A past draft he entered (the league is NBA history from that year); absent for today's league. */
   draftYear?: number;
   /** Career of the Week (e.g. "2026-W39"): the wheel and the league came from that week's shared seed. */
@@ -114,17 +123,42 @@ export function uniqueName(league: League, extras: GMLeagueExtras, name: string)
 
 // ---------------------------------------------------------------- the draft
 
-/** Year one: the player joins the draft class (the league must be stopped at the draft). */
-export function joinDraft(league: League, extras: GMLeagueExtras, meta: CareerMeta): { league: League; extras: GMLeagueExtras } {
-  const rookie: PlayerSeason = {
-    ...buildPlayer({ ...meta.identity, name: meta.playerId }, meta.prime, meta.progress, meta.readiness, league.season ?? meta.startSeason, START_AGE, meta.seed, meta.locks),
+function startingPlayer(league: League, meta: CareerMeta): PlayerSeason {
+  return {
+    ...buildPlayer({ ...meta.identity, name: meta.playerId }, meta.prime, meta.progress, meta.readiness, league.season ?? meta.startSeason, meta.setup?.age ?? START_AGE, meta.seed, meta.locks),
     careerPlayer: true,
     ...(isSandboxCareer(meta) && meta.extendedRatings ? { extendedCareerRatings: true } : {}),
     ...(isSandboxCareer(meta) && meta.extendedRatings && meta.godMode ? { careerGodMode: meta.godMode } : {}),
   };
+}
+
+/** Year one: the player joins the draft class (the league must be stopped at the draft). */
+export function joinDraft(league: League, extras: GMLeagueExtras, meta: CareerMeta): { league: League; extras: GMLeagueExtras } {
+  const rookie = startingPlayer(league, meta);
   const workout = preDraftWorkout(meta.prime, meta.seed, meta.workout ?? 'skip');
   const prospect: DraftProspect = { playerId: meta.playerId, trueSeason: rookie, scoutedPotential: Math.max(1, Math.min(125, rookie.development.potential + workout.interest)), scoutingAccuracy: 0.95 };
   return { league, extras: { ...extras, draftClass: [prospect, ...extras.draftClass.filter(d => d.playerId !== meta.playerId)] } };
+}
+
+/** Sign a custom career player at the opening of the chosen season. */
+export function startOnTeam(league: League, extras: GMLeagueExtras, meta: CareerMeta, teamId: string) {
+  const team = league.teams.find(t => t.teamId === teamId);
+  if (!team) throw new Error('That team is unavailable in the selected season.');
+  const usedJerseys = new Set(team.seasons.map(p => p.jerseyNumber));
+  let jersey = meta.identity.jersey;
+  while (usedJerseys.has(jersey)) jersey = (jersey + 1) % 100;
+  const player = { ...startingPlayer(league, meta), jerseyNumber: jersey };
+  const cut = hasRosterRoom(team, extras.capSettings) ? undefined
+    : team.seasons.filter(p => !p.careerPlayer).sort((a, b) => calculateOverall(a) - calculateOverall(b))[0];
+  if (cut) ({ league, extras } = waiveToFreeAgency(league, extras, cut.playerId, teamId));
+  const available = extras.freeAgencyOpen;
+  const signed = signFreeAgent(league, { ...extras, freeAgencyOpen: true, freeAgents: [...extras.freeAgents, player] }, player.playerId, teamId,
+    { annualSalary: computeAskingSalary(calculateOverall(player), extras.capSettings), yearsRemaining: 2, playerOption: false, teamOption: false });
+  if (!signed.extras.contracts[player.playerId]) throw new Error('The starting team could not sign the player under its current rules.');
+  return {
+    league: signed.league, extras: { ...signed.extras, freeAgencyOpen: available },
+    meta: { ...meta, identity: { ...meta.identity, jersey }, notes: [...meta.notes, `Signed with ${team.name} to start his career.`] },
+  };
 }
 
 /** Where he went in the draft (null pick = undrafted). */
@@ -159,12 +193,14 @@ export function growth(cat: CategoryId, age: number, trained: boolean, rng: RNG,
 
 /** The player's summer: every category moves by age, training and luck (training can carry him past his prime). */
 export function developSummer(meta: CareerMeta, age: number): Progress {
+  const scale = meta.setup ? CAREER_PROGRESSION[meta.setup.progression] ?? 1 : 1;
+  if (scale === 0) return meta.progress;
   const rng = new RNG(meta.seed * 31 + age * 977);
   const next = { ...meta.progress };
   for (const c of CATEGORIES) {
     const trained = meta.training.includes(c.id);
     const cap = trained ? MAX_PROGRESS : Math.max(1, meta.progress[c.id]);
-    next[c.id] = Math.max(-1.5, Math.min(cap, meta.progress[c.id] + growth(c.id, age, trained, rng, meta.difficulty, !!meta.weekly || isSandboxCareer(meta))));
+    next[c.id] = Math.max(-1.5, Math.min(cap, meta.progress[c.id] + scale * growth(c.id, age, trained, rng, meta.difficulty, !!meta.weekly || isSandboxCareer(meta))));
   }
   return next;
 }

@@ -1,0 +1,99 @@
+import { expect, it } from 'vitest';
+import { developSummer, findPlayer, joinDraft, newCareerMeta, startOnTeam, type CareerMeta } from '../career/career';
+import { CATEGORIES, categoryValues } from '../career/categories';
+import { startProgress, type Prime } from '../career/create';
+import { careerRankReason } from '../career/modes';
+import { lastDraftYear, realDraftClasses } from '../history/historicalLeague';
+import { prospectsFromSeeds } from '../history/realRollover';
+import { simulateBackgroundGame } from '../simulation/engine/backgroundGame';
+import { calculateOverall, calibrateOverall, playerCaliber } from '../simulation/engine/overall';
+import { generateFullLeague } from '../simulation/leagueGenerator';
+import { simulateRoundPhased } from '../simulation/league';
+import { simulateCareerRound } from '../workers/careerRound';
+import { runEngineJob } from '../workers/engineJob';
+import { loadHistoryForTests } from './helpers/nbaHistoryFixture';
+
+const makeLeague = () => generateFullLeague(124, 6, 11, 8, '2025', { priorSeasons: false });
+
+it('keeps detailed results for an injured Career player’s team and counts every game once', async () => {
+  const { league } = makeLeague();
+  const { teamId, seasons: [player] } = league.teams[0];
+  league.injuries = { [player.playerId]: { playerId: player.playerId, teamId, gamesRemaining: 2, totalGames: 2, severity: 'minor' } };
+  const detailed = await simulateRoundPhased(league, 55, async inputs => inputs.map(input => runEngineJob(input, false)));
+  const fast = await simulateCareerRound(league, 55, player.playerId);
+  const played = fast.schedule.filter(g => g.played);
+  const playerGame = played.find(g => g.homeTeamId === teamId || g.awayTeamId === teamId)!;
+  expect(playerGame.result).toEqual(detailed.schedule.find(g => g.id === playerGame.id)?.result);
+  expect(played.filter(g => g.result?.simulationDetail === 'background')).toHaveLength(played.length - 1);
+  expect(new Set(played.map(g => g.id)).size).toBe(played.length);
+  expect(league.schedule.some(g => g.played)).toBe(false);
+});
+
+it('creates reproducible and internally consistent background box scores', () => {
+  const { league } = makeLeague();
+  for (let seed = 0; seed < 24; seed++) {
+    const input = { home: league.teams[0], away: league.teams[1], settings: { ...league.settings, seed,
+      era: { ...league.settings.era, threePointLineDistance: seed % 2 ? 0 : 23.75 }, injuriesEnabled: true } };
+    const game = simulateBackgroundGame(input);
+    expect(simulateBackgroundGame(input)).toEqual(game);
+    expect(game.result.homeScore).not.toBe(game.result.awayScore);
+    expect(game.result.possessionLog).toHaveLength(0);
+    for (const box of [game.result.homeBox, game.result.awayBox]) {
+      const lines = Object.values(box.players);
+      expect(box.points).toBe(lines.reduce((total, line) => total + line.points, 0));
+      for (const line of lines) {
+        expect(line.points).toBe(2 * line.fgm + line.tpm + line.ftm);
+        expect(line.fgm).toBeLessThanOrEqual(line.fga);
+        expect(line.ftm).toBeLessThanOrEqual(line.fta);
+        expect(line.tpm).toBeLessThanOrEqual(line.tpa);
+        if (seed % 2) expect(line.tpa).toBe(0);
+      }
+    }
+  }
+});
+
+it('retains manual custom OVR and identifies the recalibrated NBA bands', () => {
+  const { league } = makeLeague();
+  const player = league.teams[0].seasons[0];
+  expect(calibrateOverall(35)).toBe(40);
+  expect(calibrateOverall(45)).toBe(50);
+  expect(calibrateOverall(65)).toBe(68);
+  expect(calibrateOverall(95)).toBe(95);
+  expect(playerCaliber(39)).toBe('Below NBA caliber');
+  expect(playerCaliber(40)).toBe('Fringe NBA player');
+  expect(playerCaliber(64)).toBe('Average starter / elite sixth man');
+  expect(playerCaliber(95)).toBe('Generational peak');
+  expect(playerCaliber(100)).toBe('Beyond historical NBA limits');
+  expect(calculateOverall({ ...player, overall: { ...player.overall, mode: 'MANUAL', manualOverall: 135 } })).toBe(135);
+});
+
+it('uses the chosen age, season, team and progression in a customized Career', () => {
+  const { league, extras } = makeLeague();
+  const team = league.teams[0];
+  const prime = Object.fromEntries(CATEGORIES.map(category => [category.id, categoryValues(team.seasons[0], category.id)])) as Prime;
+  const setup: CareerMeta['setup'] = { age: 24, seasonYear: 2025, teamId: team.teamId, progression: 'fixed' };
+  const meta: CareerMeta = { ...newCareerMeta('custom-start', 7, 'sandbox', { name: 'Test Rookie', pos: 'SG', jersey: 0 },
+    prime, 'balanced', 'Test Rookie', '2025', startProgress()), setup };
+  expect(joinDraft(league, extras, meta).extras.draftClass[0].trueSeason.age).toBe(24);
+  const started = startOnTeam(league, extras, meta, team.teamId);
+  expect(findPlayer(started.league, started.extras, meta.playerId)).toMatchObject({ teamId: team.teamId, player: { age: 24, season: '2025', careerPlayer: true } });
+  expect(started.extras.contracts[meta.playerId].teamId).toBe(team.teamId);
+  expect(started.extras.freeAgencyOpen).toBe(extras.freeAgencyOpen);
+  expect(developSummer(meta, 24)).toEqual(meta.progress);
+  expect(developSummer({ ...meta, setup: { ...setup, progression: 'fast' } }, 24)).not.toEqual(meta.progress);
+  expect(careerRankReason({ ...meta, mode: 'wheel' })).toMatch(/Custom career starts/);
+});
+
+it('loads all verified 2026 picks with measured bodies while keeping the playable history limit', async () => {
+  const history = await loadHistoryForTests();
+  expect(lastDraftYear(history)).toBe(2026);
+  expect(history.manifest.coverage.supportedStartYears[1]).toBe(2025);
+  const seeds = realDraftClasses(history, 2026, 2026, new Set())['2026'];
+  expect(seeds).toHaveLength(60);
+  expect(seeds.every(seed => seed.heightIn && seed.weightLb && seed.pos && seed.prospectAge)).toBe(true);
+  expect(seeds[0]).toMatchObject({ name: 'AJ Dybantsa', heightIn: 81, weightLb: 217, draft: { team: 'WAS', pick: 1 } });
+  expect(seeds[30]).toMatchObject({ name: 'Bruce Thornton', draft: { team: 'HOU', pick: 31 } });
+  const prospects = prospectsFromSeeds(seeds, '2026', 2026);
+  expect(prospects[0].trueSeason.age).toBe(seeds[0].prospectAge);
+  expect(prospects[0].trueSeason.development.potential).toBeGreaterThan(prospects[59].trueSeason.development.potential);
+});

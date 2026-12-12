@@ -26,7 +26,7 @@ export function ageOnOpening(birthDate: string | null | undefined, startYear: nu
 /** Turns stored class seeds into draft prospects (real players; scouting noise as usual). `season` = the draft's season label. */
 export function prospectsFromSeeds(seeds: RealPlayerSeed[], season: string, draftYear: number): DraftProspect[] {
   return seeds.map(seed => {
-    const age = seed.birthDate ? Math.max(18, ageOnOpening(seed.birthDate, draftYear, 21)) : 21;
+    const age = Math.max(18, ageOnOpening(seed.birthDate, draftYear, seed.prospectAge ?? 21));
     const p = buildRealPlayer(seed, season, null, age, seed.rating.ovr, NBA_HISTORY_DATASET);
     const trueSeason = { ...p, birthDate: seed.birthDate ?? undefined };
     const noise = (((seed.id.length * 7919) % 13) - 6);

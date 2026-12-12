@@ -4,6 +4,7 @@ import type { PlayerSeason } from '../simulation/types';
 import { formatSeasonYear } from '../simulation/calendar';
 import { ratingSourceLabel, ratingSourceTag } from '../history/datasetInfo';
 import { realDevelopmentStatus, seasonText } from '../history/realDevelopment';
+import { calibrateOverall } from '../simulation/engine/overall';
 import { awardIdFromLabel } from '../simulation/awardStudio';
 
 /** Provenance of a real player's rating and attributes, plus his Real Player Development status. */
@@ -19,13 +20,14 @@ export function RealPlayerFacts({ player, league }: { player: PlayerSeason; leag
           <tr>
             <td>Rating source</td>
             <td>
-              {seasonText(r.startYear)} reference Overall {r.ovr}: {ratingSourceLabel(source)}
+              {seasonText(r.startYear)} reference Overall {calibrateOverall(r.ovr)} · {ratingSourceLabel(source)}
               <span className="origin-tag est">{ratingSourceTag(source)}</span>
             </td>
           </tr>
           <tr>
             <td>Attributes</td>
-            <td>Estimated from his real statistics (shooting, playmaking, rebounding and defensive rates); height, weight and age are real. <span className="origin-tag est">Estimated</span></td>
+            <td>{source === 'draft-slot' ? 'CourtVision estimates skills and potential from draft position and listed measurements.'
+              : 'CourtVision estimates skills from shooting, playmaking, rebounding and defensive statistics.'} <span className="origin-tag est">Estimated</span></td>
           </tr>
           <tr><td>Real player id</td><td>{real.id} · {real.dataset}</td></tr>
         </tbody>

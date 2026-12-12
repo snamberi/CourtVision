@@ -523,8 +523,8 @@ export interface EraRules {
 }
 
 export interface GameSettings {
-  /** Milestone Hunt's opt-in game-local usage and rotation variance. */
-  milestonePerformance?: 'streaks-v1';
+  /** Current rules by default. Classic is retained for reconstructing earlier hunt seeds. */
+  milestonePerformance?: 'streaks-v1' | 'classic';
   era: EraRules;
   pacePreset: 'realistic' | 'balanced' | 'arcade' | 'chaos' | 'simulation' | 'custom';
   shootingVariance: number; // 0-1, low = predictable, high = chaotic

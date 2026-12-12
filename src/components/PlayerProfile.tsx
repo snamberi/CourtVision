@@ -15,7 +15,7 @@ import type { Appearance } from '../visuals/playerSprite';
 import { PlayerAvatar } from './PlayerAvatar';
 import { useSpriteDisplay } from './spriteDisplay';
 import { PixelBall } from './PixelIcon';
-import { calculateRatings } from '../simulation/engine/overall';
+import { calculateRatings, playerCaliber } from '../simulation/engine/overall';
 import { PlayerFeats } from './PlayerFeats';
 import { perGameAverages, computeAdvancedStats, careerSummary, careerYearRows, careerStatUnavailable, type PerGameAverages, type AdvancedStats, type CareerYearRow, type CareerSummary } from '../simulation/careerStats';
 import { currentSeasonAdvanced } from '../simulation/advancedStats';
@@ -338,6 +338,7 @@ function PlayerCard({ season, ratings, badgeNames, awardsHistory, league, family
 
       <section>
         <h4>Ratings</h4>
+        <p className="hint-text">{playerCaliber(ratings.overall)}</p>
         {/* Each rating with a segmented pixel bar (one block per 5 points), so strengths read at a glance. */}
         <ul className="rating-bars">
           {([['trophy', 'Overall', ratings.overall], ['flame', 'Offensive', ratings.offensiveRating], ['shield', 'Defensive', ratings.defensiveRating],

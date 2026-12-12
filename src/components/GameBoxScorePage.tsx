@@ -258,7 +258,7 @@ export function GameBoxScorePage({
   return (
     <div className="game-box-score">
       {occasion && <OccasionBanner occasion={occasion} />}
-      <div className="gbs-watch-action"><button className="primary" onClick={() => setWatching(true)} disabled={!game.possessionLog.length}><PixelIcon name="play" /> Watch Game</button><span className="hint-text">{game.possessionLog.length ? 'Replay the action on the pixel court.' : 'This box score has no saved play-by-play to replay.'}</span></div>
+      <div className="gbs-watch-action"><button className="primary" onClick={() => setWatching(true)} disabled={!game.possessionLog.length}><PixelIcon name="play" /> Watch Game</button><span className="hint-text">{game.simulationDetail === 'background' ? 'Fast Career box score' : game.possessionLog.length ? 'Replay the action on the pixel court.' : 'This box score has no saved play-by-play to replay.'}</span></div>
       {homeRoster && awayRoster && !!game.possessionLog.length && <TakeTheCourt game={game} home={home} away={away} homeRoster={homeRoster} awayRoster={awayRoster} settings={settings} rules={rules} />}
       {onBookmark && !!game.possessionLog.length && <button type="button" onClick={() => {
         onBookmark({ wholeGame: true, title: `${away.name} ${game.awayScore} at ${home.name} ${game.homeScore}`, index: 0, clock: 'Full game', teamId: myTeamId ?? home.teamId, playerId: '', kind: 'Full replay' });

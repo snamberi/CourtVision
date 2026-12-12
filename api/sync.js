@@ -1672,6 +1672,7 @@ function careerRankReason(career) {
 	if (isUniverseCareer(career)) return "Universe careers stay off the Legacy leaderboard.";
 	if (isSandboxCareer(career)) return "Create Anything stays off the Legacy leaderboard and earns no Career XP or rewards.";
 	if (career.mode === "yourplayer") return "Your Player careers earn XP and rewards and stay off the Legacy leaderboard.";
+	if (career.setup) return "Custom career starts stay off the Legacy leaderboard.";
 	if (career.difficulty === "rookie") return "Rookie careers earn XP and rewards and stay off the Legacy leaderboard.";
 	return null;
 }

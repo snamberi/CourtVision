@@ -101,11 +101,11 @@ it('rewards an actual hot streak with usage and cools it again without editing r
   expect(player.attributes).toEqual(original);
 });
 
-it('occasionally gives a historical Curry version a major three-point volume night only in new hunts', () => {
+it('uses the shared rare high-volume rule while preserving archived hunt settings', () => {
   const history = parseNbaHistory(readFileSync(`public/${NBA_HISTORY_URL}`));
   const tuned = prepareHunt(history, { ...options, seasonGames: 0, performance: 'streaks-v1' });
   const standard = prepareHunt(history, { ...options, seasonGames: 0 });
-  expect(standard.league.settings.milestonePerformance).toBeUndefined();
+  expect(standard.league.settings.milestonePerformance).toBe('classic');
   expect(tuned.league.settings.milestonePerformance).toBe('streaks-v1');
   const choices = tuned.league.schedule.filter(g => g.homeTeamId === tuned.teamId || g.awayTeamId === tuned.teamId);
   const nearest: number[] = [];
@@ -116,6 +116,7 @@ it('occasionally gives a historical Curry version a major three-point volume nig
     const roster: PlayerSeason[] = [...home.seasons, ...away.seasons];
     if ((createMilestonePerformance(roster, seed, true).get(tuned.playerId)?.baseUsage ?? 0) < 2) continue;
     const result = simulateGame({ home, away, capture: 'box', settings: { ...tuned.league.settings, seed } });
+    expect(simulateGame({ home, away, capture: 'box', settings: { ...tuned.league.settings, seed, milestonePerformance: undefined } })).toEqual(result);
     nearest.push((result.homeBox.players[tuned.playerId] ?? result.awayBox.players[tuned.playerId]).tpa);
   }
   expect(nearest).toHaveLength(12);

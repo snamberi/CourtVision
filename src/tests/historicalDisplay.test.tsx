@@ -39,7 +39,7 @@ describe('historical data on screen', () => {
     expect(awards.textContent).toMatch(/MVP ×2/);
     expect(awards.textContent).toMatch(/NBA Champion/);
     expect(awards.textContent).toMatch(/None yet/); // nothing simulated yet
-    expect(container.querySelector('.real-player-facts')?.textContent).toMatch(/2016–17 reference Overall \d+: Court Vision estimate from the previous season's statistics/);
+    expect(container.querySelector('.real-player-facts')?.textContent).toMatch(/2016–17 reference Overall \d+ · Court Vision estimate from the previous season's statistics/);
     expect(container.textContent).not.toMatch(/2K/);
     expect(container.querySelectorAll('.imported-row').length).toBe(curry.careerHistory!.length);
   });

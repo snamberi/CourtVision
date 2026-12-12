@@ -69,11 +69,15 @@ export function resolveEffectivePlayer(
   customBadges: Badge[] = [],
   sandboxMode = false,
 ): EffectivePlayer {
-  const attributes: Attributes = JSON.parse(JSON.stringify(season.attributes));
+  const attributes: Attributes = {
+    physical: { ...season.attributes.physical }, offense: { ...season.attributes.offense },
+    defense: { ...season.attributes.defense }, mental: { ...season.attributes.mental },
+  };
   const createAnythingRatings = season.careerPlayer && season.extendedCareerRatings ? season.attributes : undefined;
   const flags = emptyFlags();
 
-  for (const badgeId of new Set(season.badges)) {
+  const badgeIds = season.badges ?? [];
+  for (const badgeId of badgeIds.length > 1 ? new Set(badgeIds) : badgeIds) {
     const badge = getBadgeById(badgeId, customBadges);
     if (!badge || (!sandboxMode && badge.category === 'experimental')) continue;
     applyEffect(attributes, flags, badge.effect);

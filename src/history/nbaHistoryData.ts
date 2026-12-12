@@ -1,5 +1,6 @@
 import { gunzipSync, strFromU8 } from 'fflate';
 import { yearFreeNames } from './nameYears';
+import { NBA_DRAFT_2026 } from './draft2026';
 
 /* Built-in NBA history reference data (public/data/nba-history.v1.bin, gzipped JSON, produced by
  * scripts/nba-history/build_nba_history.py). Loaded lazily — only when a historical league is created or the
@@ -19,6 +20,8 @@ export interface HistPlayer {
   idx: number; id: string; displayName: string; name: string; aliases: string[]; pos: string | null; heightIn: number | null; weightLb: number | null;
   birthDate: string | null; college: string | null; firstSeason: number | null; lastSeason: number | null; debutDate: string | null; hallOfFame: boolean;
   draft: { year: number; round: number | null; pick: number | null; team: string } | null;
+  /** Official prospect listing age used when no date of birth was available in the data. */
+  prospectAge?: number;
 }
 /** One regular-season row: a team stint, or (isAggregate) the whole season of a traded player. null = not recorded. */
 export interface HistSeasonRow {
@@ -116,6 +119,18 @@ export function parseNbaHistory(bytes: Uint8Array): NbaHistory {
     ratings: raw.ratings.map(r => { const [player, season, ovr, source] = r as [number, number, number, string]; return { player, season, ovr, source }; }),
     byId: new Map(), seasonsByPlayer: new Map(), ratingsByPlayer: new Map(),
   };
+  if (raw.manifest.coverage.seasons[1] === 2026 && !h.drafts.some(draft => draft.year === 2026 && draft.league === 'NBA')) {
+    for (const [pick, name, team, pos, heightIn, weightLb, prospectAge, college] of NBA_DRAFT_2026) {
+      const round = pick <= 30 ? 1 : 2;
+      const idx = h.players.length;
+      h.players.push({
+        idx, id: `nba-draft-2026:${pick}`, name, displayName: name, aliases: [], pos, heightIn, weightLb,
+        prospectAge, college, birthDate: null, firstSeason: null, lastSeason: null, debutDate: null, hallOfFame: false,
+        draft: { year: 2026, round, pick, team },
+      });
+      h.drafts.push({ year: 2026, league: 'NBA', pick, round, team, player: idx, name, college });
+    }
+  }
   for (const p of players) h.byId.set(p.id, p);
   for (const s of seasons) { const list = h.seasonsByPlayer.get(s.player) ?? []; list.push(s); h.seasonsByPlayer.set(s.player, list); }
   for (const list of h.seasonsByPlayer.values()) list.sort((a, b) => a.season - b.season || (a.isAggregate === b.isAggregate ? a.stintIndex - b.stintIndex : a.isAggregate ? -1 : 1));

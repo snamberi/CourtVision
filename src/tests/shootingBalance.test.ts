@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { generateFullLeague } from '../simulation/leagueGenerator';
-import { simulateRounds, type League } from '../simulation/league';
+import type { League } from '../simulation/league';
+import { playAutoRegularSeason } from '../simulation/autoPlay';
+import { DEFAULT_AWARD_SETTINGS } from '../simulation/awards';
 import { loadHistoryForTests } from './helpers/nbaHistoryFixture';
 import { buildHistoricalLeague } from '../history/historicalLeague';
 import type { PlayerSeason } from '../simulation/types';
@@ -11,12 +13,18 @@ const sum = (ps: PlayerSeason[], k: 'tpm' | 'tpa' | 'ast' | 'fgm') => ps.reduce(
 
 describe('shooting and passing balance (generated league)', () => {
   let ps: PlayerSeason[];
-  beforeAll(() => { ps = players(simulateRounds(generateFullLeague(7, 30, 15, 82).league, 24, 7)); }, 300_000);
+  beforeAll(() => {
+    const season = playAutoRegularSeason(generateFullLeague(7, 30, 15, 82).league, DEFAULT_AWARD_SETTINGS, 7, true).league;
+    expect(season.schedule.every(game => game.played)).toBe(true);
+    ps = players(season);
+  }, 300_000);
 
   it('the league makes about 36% of its threes and nobody shoots 50% on real volume', () => {
     const pct = sum(ps, 'tpm') / sum(ps, 'tpa');
     expect(pct).toBeGreaterThan(0.33); expect(pct).toBeLessThan(0.39);
-    const best = Math.max(...ps.filter(s => s.seasonStats!.tpa >= 60).map(s => s.seasonStats!.tpm / s.seasonStats!.tpa));
+    const qualified = ps.filter(s => s.seasonStats!.tpa >= 160);
+    expect(qualified.length).toBeGreaterThan(30);
+    const best = Math.max(...qualified.map(s => s.seasonStats!.tpm / s.seasonStats!.tpa));
     expect(best).toBeLessThan(0.5);
   });
 

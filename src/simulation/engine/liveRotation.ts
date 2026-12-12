@@ -32,6 +32,9 @@ export class LiveRotation {
   /** Coaches ride their best players through some fatigue: 0.35 for the team's best, 0.2 for the second. */
   private grit: Record<string, number> = {};
   private competitiveStars: Set<string>;
+  plannedMinutes(playerId: string): number {
+    return Math.min(this.totalSeconds, this.targets[playerId] ?? 0) / 60;
+  }
   constructor(roster: PlayerSeason[], totalSeconds: number, coach: CoachTendencies,
     rules: LeagueRulesSettings | undefined, rng: RNG, order: string[] = [], playoffs = false, opponent: PlayerSeason[] = [], keepStarsLate = false) {
     this.perimeterMatchup = coach.rotationPolicy?.mode === 'matchup'

@@ -744,7 +744,7 @@ function prepareGame(league: League, idx: number, seedBase: number, injuries: Re
   homeAvailable = explosionRoster(homeAvailable, explosion, delegatesTeamCoaching(league, home.teamId) ? undefined : home.scoringOptions?.[1]);
   awayAvailable = explosionRoster(awayAvailable, explosion, delegatesTeamCoaching(league, away.teamId) ? undefined : away.scoringOptions?.[1]);
   const input: PreparedGame['input'] = {
-    ...(headless ? { capture: 'development' as const } : { recordTargets50: recordTargets50(league, [home.teamId, away.teamId]) }),
+    ...(headless ? { capture: 'development' as const } : {}),
     home: { teamId: home.teamId, ...gameRotationInput(league, home, homeAvailable), chemistry: home.chemistry, coachIdentity: gameStaffCoach(home), ...gameBoost(league, home, homeAvailable.map(s => s.playerId), true, g.id) },
     away: { teamId: away.teamId, ...gameRotationInput(league, away, awayAvailable), chemistry: away.chemistry, coachIdentity: gameStaffCoach(away), ...gameBoost(league, away, awayAvailable.map(s => s.playerId), false, g.id) },
     settings: { ...league.settings, seed: seedBase + idx },
@@ -760,6 +760,10 @@ function commitGame(league: League, prepared: PreparedGame, result: GameResult, 
   const g = league.schedule[idx];
   const home = league.teams.find((t) => t.teamId === g.homeTeamId)!;
   const away = league.teams.find((t) => t.teamId === g.awayTeamId)!;
+  // Replay metadata depends on the game previously committed, even when both simulations ran in parallel.
+  if (!prepared.input.capture && result.simulationDetail !== 'background') {
+    result = { ...result, recordTargets50: recordTargets50(league, [home.teamId, away.teamId]) };
+  }
   const injuries = league.injuries ?? {};
   const isOut = (playerId: string) => (injuries[playerId]?.gamesRemaining ?? 0) > 0;
 

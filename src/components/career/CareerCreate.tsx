@@ -14,7 +14,8 @@ import {
   primeShape, preDraftWorkout, type Prime, type Readiness, type Position, type Build, type PreDraftWorkout,
 } from '../../career/create';
 import { MyPlayerBoard, BodyBoard, type BoardCell } from './MyPlayerBoard';
-import { calculateOverall } from '../../simulation/engine/overall';
+import { calculateOverall, playerCaliber } from '../../simulation/engine/overall';
+import type { CareerSetup } from '../../career/career';
 import { godModeLabel } from '../../simulation/engine/godMode';
 import { PlayerAvatar } from '../PlayerAvatar';
 import { PixelIcon } from '../PixelIcon';
@@ -350,16 +351,50 @@ export function SandboxBuilder({ draft, onDone, onBack }: {
 const FIRST = ['Marcus', 'Jalen', 'Andre', 'Tyrese', 'Devin', 'Malik', 'Isaiah', 'Caleb', 'Darius', 'Jordan', 'Cam', 'Trey', 'Xavier', 'Elijah', 'Kobe', 'Zion'];
 const LAST = ['Carter', 'Hayes', 'Brooks', 'Walker', 'Ellis', 'Grant', 'Mitchell', 'Reed', 'Coleman', 'Vaughn', 'Porter', 'Banks', 'Fields', 'Harlan', 'Stokes', 'Monroe'];
 
-export interface IdentityChoice { name: string; pos: Position; jersey: number; readiness: Readiness; workout?: PreDraftWorkout }
+export interface IdentityChoice { name: string; pos: Position; jersey: number; readiness: Readiness; workout?: PreDraftWorkout; setup?: CareerSetup }
 
-export function IdentityView({ prime, seed, onDone, onBack, ready, pct, rankedNotice, sandbox, h, locks, allowWorkout = false }: { allowWorkout?: boolean; rankedNotice?: string; prime: Prime; seed: number; onDone: (c: IdentityChoice) => void; onBack: () => void; ready: boolean; pct: number | null; /** Create Anything: "Exactly as built" is offered (and picked). */ sandbox?: boolean; /** For his prototype (the real players he plays like). */ h?: NbaHistory; /** Create Anything's locked ratings. */ locks?: Record<string, number> }) {
+function CustomStart({ h, setup, change }: { h: NbaHistory; setup: CareerSetup | undefined; change: (start?: CareerSetup) => void }) {
+  const [first, newest] = h.manifest.coverage.supportedStartYears;
+  const defaultYear = newest + 1;
+  const teams = setup && h.teams.filter(t => t.season === setup.seasonYear + 1 && (t.league === 'NBA' || t.league === 'BAA'))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return <div className="cv-sliders">
+    <label><span>Customize starting season, team and growth</span><input type="checkbox" checked={!!setup} onChange={event => change(event.target.checked ? {
+      age: START_AGE, seasonYear: defaultYear, teamId: null, progression: 'normal',
+    } : undefined)} /></label>
+    {setup && <>
+      <label><span>Starting age</span><select value={setup.age} onChange={event => change({ ...setup, age: Number(event.target.value) })}>
+        {Array.from({ length: 22 }, (_, i) => i + 18).map(age => <option key={age}>{age}</option>)}
+      </select></label>
+      <label><span>First season</span><select value={setup.seasonYear} onChange={event => {
+        const seasonYear = Number(event.target.value);
+        const validTeam = h.teams.some(t => t.season === seasonYear + 1 && t.abbr === setup.teamId && t.league !== 'ABA');
+        const startingTeam = seasonYear === first ? h.teams.find(t => t.season === first + 1 && t.league === 'BAA')?.abbr : null;
+        change({ ...setup, seasonYear, teamId: validTeam ? setup.teamId : startingTeam ?? null });
+      }}>
+        {Array.from({ length: newest - first + 2 }, (_, i) => defaultYear - i).map(year =>
+          <option key={year} value={year}>{year}–{String(year + 1).slice(-2)}{year === defaultYear ? ' (through the draft)' : ''}</option>)}
+      </select></label>
+      <label><span>Starting team</span><select value={setup.teamId ?? ''} onChange={event => change({ ...setup, teamId: event.target.value || null })}>
+        {setup.seasonYear !== first && <option value="">Enter the draft</option>}
+        {teams && teams.map(team => <option key={team.abbr} value={team.abbr}>{team.name}</option>)}
+      </select></label>
+      <label><span>Offseason progression</span><select value={setup.progression} onChange={event => change({ ...setup, progression: event.target.value as CareerSetup['progression'] })}>
+        <option value="normal">Standard</option><option value="slow">Slow (0.5×)</option><option value="fast">Fast (1.5×)</option><option value="fixed">No offseason growth or decline</option>
+      </select></label>
+    </>}
+  </div>;
+}
+
+export function IdentityView({ prime, seed, onDone, onBack, ready, pct, rankedNotice, sandbox, h, locks, allowWorkout = false, allowCustomStart = false }: { allowWorkout?: boolean; allowCustomStart?: boolean; rankedNotice?: string; prime: Prime; seed: number; onDone: (c: IdentityChoice) => void; onBack: () => void; ready: boolean; pct: number | null; /** Create Anything: "Exactly as built" is offered (and picked). */ sandbox?: boolean; /** For his prototype (the real players he plays like). */ h?: NbaHistory; /** Create Anything's locked ratings. */ locks?: Record<string, number> }) {
   const [name, setName] = useState(() => `${FIRST[seed % FIRST.length]} ${LAST[Math.floor(seed / 7) % LAST.length]}`);
   const [pos, setPos] = useState<Position>(() => suggestPosition(prime));
   const [jersey, setJersey] = useState(() => (seed % 50) + 1);
   const [readiness, setReadiness] = useState<Readiness>(sandbox ? 'exact' : 'balanced');
   const [workout, setWorkout] = useState<PreDraftWorkout>('skip');
+  const [setup, setSetup] = useState<CareerSetup>();
   const concern = preDraftWorkout(prime, seed, workout);
-  const rookie = calculateOverall(buildPlayer({ name: 'x', pos, jersey }, prime, startProgress(), readiness, '2025-26', START_AGE, seed, locks));
+  const rookie = calculateOverall(buildPlayer({ name: 'x', pos, jersey }, prime, startProgress(), readiness, String(setup?.seasonYear ?? 2026), setup?.age ?? START_AGE, seed, locks));
   const primeOvr = primeOverall(prime, readiness, pos);
   const height = prime.size['physical.heightInches'];
   const shape = useMemo(() => primeShape(prime), [prime]);
@@ -376,14 +411,15 @@ export function IdentityView({ prime, seed, onDone, onBack, ready, pct, rankedNo
     </div>
     <h3 className="hunt-subhead">How ready is he?</h3>
     <div className="hunt-choices">{(sandbox ? ['exact', ...NORMAL_READINESS] as Readiness[] : NORMAL_READINESS).map(r => <button key={r} className={`hunt-choice ${readiness === r ? 'on' : ''}`} aria-pressed={readiness === r} onClick={() => setReadiness(r)}><b>{READINESS[r].name}</b><span>{READINESS[r].blurb}</span></button>)}</div>
-    <div className="hunt-versus"><div><small>ROOKIE</small><b className="hunt-rating">{rookie}</b></div><span>→</span><div><small>PRIME</small><b className="hunt-rating">{primeOvr}</b></div><span className="hint-text">{feetInches(height)} · {prime.body['physical.weightLbs']} lb · age {START_AGE}</span></div>
+    <div className="hunt-versus"><div><small>STARTING OVR</small><b className="hunt-rating" title={playerCaliber(rookie)}>{rookie}</b></div><span>→</span><div><small>PRIME</small><b className="hunt-rating" title={playerCaliber(primeOvr)}>{primeOvr}</b></div><span className="hint-text">{feetInches(height)} · {prime.body['physical.weightLbs']} lb · age {setup?.age ?? START_AGE} · {playerCaliber(rookie)}</span></div>
     {h && <PrototypeCard shape={shape} h={h} />}
-    {allowWorkout && <label>Pre-draft workout <select value={workout} onChange={e => setWorkout(e.target.value as PreDraftWorkout)}>
+    {h && allowCustomStart && <CustomStart h={h} setup={setup} change={setSetup} />}
+    {allowWorkout && !setup?.teamId && <label>Pre-draft workout <select value={workout} onChange={e => setWorkout(e.target.value as PreDraftWorkout)}>
       <option value="skip">Skip the workout</option><option value="standard">Standard team workout</option><option value="max">Maximum effort workout</option>
     </select> <span>{concern.risk}% chance of a setback. A strong workout can improve early readiness and scout interest.</span></label>}
-    {rankedNotice && <p className="hint-text">{rankedNotice}</p>}
+    {rankedNotice && <p className="hint-text">{setup ? 'Custom career starts stay off the Legacy leaderboard.' : rankedNotice}</p>}
     <div className="contest-actions">
-      <button className="primary hunt-play" disabled={!name.trim()} onClick={() => onDone({ name: name.trim(), pos, jersey, readiness, ...(allowWorkout ? { workout } : {}) })}>{ready ? 'Enter the draft' : `Enter the draft (the season before is being played${pct != null ? `: ${pct}%` : ''})`}</button>
+      <button className="primary hunt-play" disabled={!name.trim()} onClick={() => onDone({ name: name.trim(), pos, jersey, readiness, setup, ...(allowWorkout && !setup?.teamId ? { workout } : {}) })}>{setup?.teamId ? 'Start career' : ready || setup ? 'Enter the draft' : `Enter the draft (the season before is being played${pct != null ? `: ${pct}%` : ''})`}</button>
       <button className="link-button" onClick={onBack}>Back</button>
     </div>
   </section>;

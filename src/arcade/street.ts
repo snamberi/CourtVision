@@ -2,6 +2,7 @@ import type { NbaHistory } from '../history/nbaHistoryData';
 import type { PlayerSeason } from '../simulation/types';
 import { wheelPool, donor } from '../career/wheel';
 import { RNG } from '../simulation/engine/rng';
+import { createPlayerPerformance, recordMilestoneShot } from '../simulation/engine/milestonePerformance';
 import { weekKey, weeklySeed } from '../retention/week';
 import { myOverall, loadMyRatings, type MyRatings } from '../profile/myRatings';
 import { totalXp, levelFor, localName } from '../profile/profile';
@@ -47,19 +48,22 @@ export const myBaller = (): Baller => ratingsBaller(loadMyRatings(levelFor(total
 export function playStreet(a: Baller[], b: Baller[], to: number, seed: number): StreetGame {
   const rng = new RNG(seed);
   const teams = [a, b] as const;
+  const formRng = new RNG(seed ^ 0x3c6ef372);
+  const form = teams.map(team => team.map(player => createPlayerPerformance(player.three >= 88, formRng)));
   const score: [number, number] = [0, 0];
   const plays: StreetPlay[] = [];
   let ball: 0 | 1 = rng.next() < 0.5 ? 0 : 1;
   for (let trip = 0; trip < 400; trip++) {
     const off = teams[ball], def = teams[ball === 0 ? 1 : 0];
     // The ball goes to the better scorers more often.
-    const weights = off.map(p => Math.max(1, p.ovr - 40) ** 1.5);
+    const weights = off.map((p, index) => Math.max(1, p.ovr - 40) ** 1.5 * (1 + form[ball][index].usage));
     let r = rng.next() * weights.reduce((x, y) => x + y, 0), si = 0;
     for (; si < off.length - 1; si++) { r -= weights[si]; if (r <= 0) break; }
     const shooter = off[si], guard = def[Math.min(si, def.length - 1)];
     const pref = { inside: shooter.inside + shooter.handle * 0.3 + (shooter.height - guard.height) * 2, mid: shooter.mid, three: shooter.three * 1.05 } as const;
     const kinds = (['inside', 'mid', 'three'] as const);
-    const kw = kinds.map(k => Math.max(1, pref[k] - 45) ** 2);
+    const shooterForm = form[ball][si];
+    const kw = kinds.map(k => Math.max(1, pref[k] - 45) ** 2 * (k === 'three' ? shooterForm.threeWeight * (1 + Math.max(0, shooterForm.streak - 2) * .04) : 1));
     let kr = rng.next() * kw.reduce((x, y) => x + y, 0), ki = 0;
     for (; ki < 2; ki++) { kr -= kw[ki]; if (kr <= 0) break; }
     const shot = kinds[ki];
@@ -67,6 +71,7 @@ export function playStreet(a: Baller[], b: Baller[], to: number, seed: number): 
     const d = shot === 'inside' ? guard.intD + (guard.height - shooter.height) * 1.5 : guard.perD;
     const base = shot === 'inside' ? 0.56 : shot === 'mid' ? 0.44 : 0.36;
     const made = rng.next() < Math.max(0.12, Math.min(0.85, base + (skill - d) / 180));
+    recordMilestoneShot(shooterForm, made);
     const pts = made ? (shot === 'three' ? 2 : 1) : 0;
     score[ball] += pts;
     const call = made ? (shot === 'three' ? `${shooter.name} drains a deep two` : shot === 'mid' ? `${shooter.name} hits the pull-up` : `${shooter.name} scores at the rim`) : (shot === 'inside' && guard.intD > 75 && rng.next() < 0.3 ? `${guard.name} blocks ${shooter.name}` : `${shooter.name} misses`);

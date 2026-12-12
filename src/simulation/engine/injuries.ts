@@ -22,6 +22,7 @@ export function rollInjury(
   frequencyMultiplier: number,
   flags: AggregatedFlags,
   rng: RNG,
+  exposures = 1,
 ): InjuryOutcome {
   if (flags.noInjury) return { occurred: false };
 
@@ -32,7 +33,8 @@ export function rollInjury(
   // A body past 99 (Career Mode) rarely breaks down: half the risk at 110.
   probability *= 1 - 0.5 * Math.min(1, Math.max(0, (durability - 99) / 11));
 
-  if (!rng.chance(probability)) return { occurred: false };
+  const gameRisk = exposures !== 1 ? -Math.expm1(exposures * Math.log1p(-Math.min(1, probability))) : probability;
+  if (!rng.chance(gameRisk)) return { occurred: false };
 
   const roll = rng.next();
   const severity: InjurySeverity = roll < 0.6 ? 'minor' : roll < 0.9 ? 'moderate' : 'severe';

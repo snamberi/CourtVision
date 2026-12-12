@@ -14,6 +14,29 @@ export interface RatingBreakdown {
   rawOverall?: number;
 }
 
+/** Compress the ordinary NBA range without changing the attributes used on the court. */
+export function calibrateOverallExact(raw: number): number {
+  return raw <= 35 ? 25 + (raw - 25) * 1.5
+    : raw <= 50 ? raw + 5
+    : raw < 85 ? 55 + (raw - 50) * (30 / 35)
+    : raw;
+}
+
+export function calibrateOverall(raw: number): number {
+  return Math.round(Math.max(25, Math.min(199, calibrateOverallExact(raw))));
+}
+
+const CALIBERS = [
+  [100, 'Beyond historical NBA limits'], [95, 'Generational peak'], [90, 'All-time GOAT candidate'],
+  [85, 'Legendary superstar'], [80, 'MVP caliber'], [75, 'All-NBA caliber'], [70, 'All-Star caliber'],
+  [65, 'High-quality starter'], [60, 'Average starter / elite sixth man'], [55, 'Reliable rotation player'],
+  [50, 'Bench player'], [40, 'Fringe NBA player'],
+] as const;
+
+export function playerCaliber(overall: number): string {
+  return CALIBERS.find(([minimum]) => overall >= minimum)?.[1] ?? 'Below NBA caliber';
+}
+
 /** Computes the full Overall + sub-rating breakdown for a season. Overall is a summary display only. */
 export function calculateRatings(season: PlayerSeason): RatingBreakdown {
   const off = season.attributes.offense;
@@ -43,13 +66,19 @@ export function calculateRatings(season: PlayerSeason): RatingBreakdown {
 
   const overall = season.overall.mode === 'MANUAL' && season.overall.manualOverall != null
     ? season.overall.manualOverall
-    : Math.round(Math.max(25, Math.min(199, rawOverall)));
+    : calibrateOverall(rawOverall);
 
   return { overall, rawOverall, offensiveRating, defensiveRating, shootingRating, creationRating, playmakingRating, reboundingRating, physicalRating };
 }
 
 export function calculateOverall(season: PlayerSeason): number {
   return calculateRatings(season).overall;
+}
+
+/** Historical source files store targets on the original scale. Fit their attributes to that scale. */
+export function legacyOverall(season: PlayerSeason): number {
+  if (season.overall.mode === 'MANUAL' && season.overall.manualOverall != null) return season.overall.manualOverall;
+  return Math.round(Math.max(25, Math.min(199, calculateRatings(season).rawOverall!)));
 }
 
 /**

@@ -104,7 +104,7 @@ describe('Real Player Development', () => {
 
   it('tops up future real classes without duplicating players', () => {
     const { league } = build(true);
-    expect(league.historical!.classesLoadedThrough).toBe(2025);
+    expect(league.historical!.classesLoadedThrough).toBe(2026);
     const early = build(true, 1980);
     const meta = topUpHistoricalClasses(h, early.league, early.extras, 2000)!;
     expect(meta.classesLoadedThrough).toBe(2000);

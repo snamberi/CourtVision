@@ -3,7 +3,7 @@ import { computeStandings } from './league';
 import type { GMLeagueExtras } from './gm';
 import { computeAskingSalary } from './gm';
 import type { PlayerSeason } from './types';
-import { calculateOverall } from './engine/overall';
+import { legacyOverall } from './engine/overall';
 import { currentSeasonAdvanced, type PlayerAdvanced } from './advancedStats';
 import { strengthRanking } from './freeAgentDecision';
 import { expectedGrowth } from './growth';
@@ -49,7 +49,8 @@ function recentProduction(p: PlayerSeason, league: League): PlayerAdvanced | nul
 
 /** A player's worth in Overall-like units, before team-specific adjustments. */
 export function playerTradeScore(p: PlayerSeason, league: League): number {
-  const overall = calculateOverall(p);
+  // The player, production and draft-pick curves were tuned in the same original units.
+  const overall = legacyOverall(p);
   const adv = recentProduction(p, league);
   // Production on an Overall scale: PER 15 / .100 WS48 ≈ 66, PER 25 / .200 ≈ 85.
   const production = adv ? Math.max(40, Math.min(99, 40 + adv.per * 1.5 + adv.ws48 * 40)) : overall;
@@ -66,8 +67,8 @@ export function isProtectedCornerstone(p: PlayerSeason, league: League, teamId: 
   const team = league.teams.find(t => t.teamId === teamId);
   if (!team || !team.seasons.some(s => s.playerId === p.playerId)) return false;
   if (p.morale?.tradeRequest) return false;
-  const overall = calculateOverall(p);
-  if (team.seasons.some(s => s.playerId !== p.playerId && calculateOverall(s) > overall)) return false;
+  const overall = legacyOverall(p);
+  if (team.seasons.some(s => s.playerId !== p.playerId && legacyOverall(s) > overall)) return false;
   return teamDirection(league, teamId) !== 'rebuilding' || p.age <= CORNERSTONE_YOUNG;
 }
 /** A player from elsewhere who would become this team's leader: it prizes him as it would its own (so a star-for-star
@@ -75,8 +76,8 @@ export function isProtectedCornerstone(p: PlayerSeason, league: League, teamId: 
 export function wouldBeCornerstone(p: PlayerSeason, league: League, teamId: string): boolean {
   const team = league.teams.find(t => t.teamId === teamId);
   if (!team || team.seasons.some(s => s.playerId === p.playerId) || p.morale?.tradeRequest) return false;
-  const overall = calculateOverall(p);
-  if (team.seasons.some(s => calculateOverall(s) > overall)) return false;
+  const overall = legacyOverall(p);
+  if (team.seasons.some(s => legacyOverall(s) > overall)) return false;
   return teamDirection(league, teamId) !== 'rebuilding' || p.age <= CORNERSTONE_YOUNG;
 }
 

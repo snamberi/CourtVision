@@ -3,6 +3,7 @@ import { NBA_HISTORY_DATASET } from '../history/datasetInfo';
 import { seedFor } from '../history/historicalLeague';
 import { buildRealPlayer } from '../history/realPlayers';
 import type { PlayerSeason } from '../simulation/types';
+import { calibrateOverall } from '../simulation/engine/overall';
 
 /*
  * League Hunt cards: one card is one real season of one real player ("1996 Michael Jordan"). Ratings come from the
@@ -22,6 +23,8 @@ export interface HuntCard {
   /** Season END year (1996 = 1995-96). */
   end: number;
   ovr: number;
+  /** Historical calibration used when building attributes from this card. */
+  referenceOverall?: number;
   pos: string;
   team: string;
   teamName: string;
@@ -74,7 +77,7 @@ export function cardPool(h: NbaHistory): CardPool {
   const cut = { legendary: at(0.02), epic: at(0.1), rare: at(0.35) };
   const cards: HuntCard[] = raw.map(c => {
     const rarity: Rarity = c.ovr >= cut.legendary ? 'legendary' : c.ovr >= cut.epic ? 'epic' : c.ovr >= cut.rare ? 'rare' : 'common';
-    return { ...c, rarity, cost: RARITY_COST[rarity] };
+    return { ...c, ovr: calibrateOverall(c.ovr), referenceOverall: c.ovr, rarity, cost: RARITY_COST[rarity] };
   });
   const pool: CardPool = { cards, byId: new Map(cards.map(c => [c.id, c])), byRarity: { common: [], rare: [], epic: [], legendary: [] } };
   for (const c of cards) pool.byRarity[c.rarity].push(c);
@@ -95,7 +98,7 @@ export function cardPlayer(h: NbaHistory, card: HuntCard, teamId: string, bonus 
   const seed = seedFor(h, p, card.end, [card.end]);
   const row: HistSeasonRow | undefined = (h.seasonsByPlayer.get(p.idx) ?? []).find(r => r.season === card.end && NBA.has(r.league));
   const age = row?.age ?? 27;
-  const ovr = Math.max(25, Math.min(99, card.ovr + bonus));
+  const ovr = Math.max(25, Math.min(99, (card.referenceOverall ?? card.ovr) + bonus));
   const player = buildRealPlayer({ ...seed, rating: { ...seed.rating, ovr } }, String(card.end - 1), teamId, age, ovr, NBA_HISTORY_DATASET);
   return { ...player, playerId: `${card.name} '${String(card.end).slice(2)}`, seasonStats: undefined, careerHistory: [] };
 }

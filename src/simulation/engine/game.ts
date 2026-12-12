@@ -83,7 +83,7 @@ function shotDebug(result: PossessionResult, rng: RNG, line: number, buzzer: boo
   return { ...result.debug, shotFeet: shotFeet(type, rng, { line, deep: result.debug.deep === true, buzzer }) };
 }
 
-function possessionsPerQuarter(quarterLengthMinutes: number, pacePreset: GameSettings['pacePreset'], paceModifier: number, rulesPaceMultiplier = 1): number {
+export function possessionsPerQuarter(quarterLengthMinutes: number, pacePreset: GameSettings['pacePreset'], paceModifier: number, rulesPaceMultiplier = 1): number {
   // secPerPossession is the average seconds between one TEAM's own consecutive possessions
   // (i.e. the standard basketball "pace" cycle: my possession -> opponent's possession -> my next one).
   // Real NBA pace is ~96-102 team-possessions per 48 minutes, i.e. roughly 28-30 seconds per cycle.
@@ -150,7 +150,7 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
   const { home, away, settings } = opts;
   const recordLog = opts.capture !== 'box';
   const detailed = opts.capture === undefined;
-  const milestone = settings.milestonePerformance === 'streaks-v1';
+  const streaksEnabled = settings.milestonePerformance !== 'classic';
   const customBadges = opts.customBadges ?? [];
   const rng = new RNG(settings.seed);
   const ruleMods = applyEraRules(computeRuleMods(opts.rules), settings);
@@ -173,8 +173,8 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
   // Growth players take part in the closing sequence, which gives them an exact line for the season.
   const rotatingHome = home.seasons.some(isCareerGrowth) ? home.seasons.filter(p => !isCareerGrowth(p)) : home.seasons;
   const rotatingAway = away.seasons.some(isCareerGrowth) ? away.seasons.filter(p => !isCareerGrowth(p)) : away.seasons;
-  const homeRotation = new LiveRotation(rotatingHome, totalSeconds, homeCoach, opts.rules, rotationRng, home.rotationOrder, opts.isPlayoffs, rotatingAway, milestone);
-  const awayRotation = new LiveRotation(rotatingAway, totalSeconds, awayCoach, opts.rules, rotationRng, away.rotationOrder, opts.isPlayoffs, rotatingHome, milestone);
+  const homeRotation = new LiveRotation(rotatingHome, totalSeconds, homeCoach, opts.rules, rotationRng, home.rotationOrder, opts.isPlayoffs, rotatingAway, streaksEnabled);
+  const awayRotation = new LiveRotation(rotatingAway, totalSeconds, awayCoach, opts.rules, rotationRng, away.rotationOrder, opts.isPlayoffs, rotatingHome, streaksEnabled);
   const impact = opts.rules?.coachingImpact ?? 100;
   let hMods = applyCoachingPlan(ruleMods, homeCoach, awayCoach, home.coachIdentity, away.coachIdentity, home.seasons, away.seasons, impact, opts.moraleImpact);
   let aMods = applyCoachingPlan(ruleMods, awayCoach, homeCoach, away.coachIdentity, home.coachIdentity, away.seasons, home.seasons, impact, opts.moraleImpact);
@@ -208,7 +208,7 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
 
   // Fixed for the whole game, so worked out once rather than on every possession for every player.
   const allSeasons = [...home.seasons, ...away.seasons];
-  const performance = milestone ? createMilestonePerformance(allSeasons, settings.seed ?? 1, settings.era.threePointLineDistance > 0) : undefined;
+  const performance = streaksEnabled ? createMilestonePerformance(allSeasons, settings.seed ?? 1, settings.era.threePointLineDistance > 0) : undefined;
   const gods = allSeasons.filter(isCareerGod);
   const godRng = gods.length ? new RNG((settings.seed ?? 1) + 90137) : undefined;
   const playerLoads = allSeasons.map((s) => {
