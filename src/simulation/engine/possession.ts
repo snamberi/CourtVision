@@ -3,6 +3,7 @@ import { createAnythingPower } from './createAnything';
 import type { Attributes, PlayerId, PositionSuitability, RoleTendencies, PassingTendencies } from '../types';
 import type { AggregatedFlags } from './effective';
 import type { RNG } from './rng';
+import type { MilestonePerformance } from './milestonePerformance';
 import { chooseBallHandler, computeBlockProbability, blockLength, createAnythingBlockPower, type BallHandlerCandidate } from './ballHandler';
 import { chooseShotType, rollContestLevel, resolveShot, resolveFreeThrow, foulDrawProbability, andOneProbability, createAnythingShotPower, THREE_POINT_TYPES, RIM_TYPES, type ShotType } from './shot';
 import { resolveTurnover, type TurnoverContext } from './turnover';
@@ -34,6 +35,7 @@ export interface OnCourtPlayer {
 }
 
 export interface PossessionInput {
+  performance?: ReadonlyMap<PlayerId, MilestonePerformance>;
   captureEvents?: boolean;
   offense: OnCourtPlayer[]; // 5 players
   defense: OnCourtPlayer[]; // 5 players
@@ -110,23 +112,26 @@ function chooseAction(bh: OnCourtPlayer, rng: RNG, mods: RuleMods): Action {
 }
 
 function addDelta(deltas: Record<PlayerId, Partial<PlayerStatLine>>, id: PlayerId, patch: Partial<PlayerStatLine>) {
-  const existing = deltas[id] ?? {};
-  // for…in over a plain object literal: same keys and order as Object.entries, without allocating pairs.
+  const existing = deltas[id];
+  if (!existing) {
+    // Each caller supplies a fresh patch of numeric counters. Keep it as the initial line.
+    deltas[id] = patch;
+    return;
+  }
   for (const k in patch) {
     const v = (patch as any)[k];
     if (typeof v === 'number') {
       (existing as any)[k] = ((existing as any)[k] ?? 0) + v;
     }
   }
-  deltas[id] = existing;
 }
 
 /** Adjusts raw shot-type tendency weights so an explicit target-3PA override is respected over many possessions. */
-function applyThreePointOverride(weights: Record<ShotType, number>, target: number | undefined): Record<ShotType, number> {
-  if (target == null) return weights;
+function applyThreePointOverride(weights: Record<ShotType, number>, target: number | undefined, volume = 1): Record<ShotType, number> {
+  if (target == null && volume === 1) return weights;
   const boosted = { ...weights };
   for (const t of THREE_POINT_TYPES) {
-    boosted[t] = (boosted[t] ?? 1) * (1 + target / 8); // heavier explicit target => heavier three-weight
+    boosted[t] = (boosted[t] ?? 1) * (1 + (target ?? 0) / 8) * volume;
   }
   return boosted;
 }
@@ -179,7 +184,8 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
     fatigueLevel: p.fatigue.level,
     onCourt: true,
     iq: iqs[i],
-    usageBoost: 6 * Math.max(scoringPower(p), passingPower(p), createAnythingPower(p.flags.createAnythingRatings?.offense.ballHandling)),
+    usageBoost: 6 * Math.max(scoringPower(p), passingPower(p), createAnythingPower(p.flags.createAnythingRatings?.offense.ballHandling))
+      + (input.performance?.get(p.playerId)?.usage ?? 0),
   }));
   // Before the 3-point line (era rules) a last-shot call for a three becomes a jumper.
   const call = input.playCall?.kind === 'lastShot' && (input.playCall.shot ?? 'three') === 'three' && mods.shotTypeWeight.three === 0
@@ -215,6 +221,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
   if (call?.kind === 'threes') passFrequency += 10; // swing it for the open three
   passFrequency += iqs[offense.indexOf(bh)] * 25; // a floor general sets teammates up
   if (bh.pureScorer) passFrequency *= 1 - bh.pureScorer * PURE_SCORER_PASS_CUT; // a pure scorer looks for his own shot
+  if (input.performance) passFrequency -= Math.min(18, 10 * (input.performance.get(bh.playerId)?.usage ?? 0));
   passFrequency = Math.max(12, Math.min(90, passFrequency) - 51 * scoringPower(bh));
   // A called isolation, post-up or last shot stays with the man it was drawn up for (unless he's doubled).
   const keepIt = !!focus && focus === bh && !doubleTeamed && (call!.kind === 'iso' || call!.kind === 'post' || call!.kind === 'lastShot');
@@ -289,7 +296,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
       const openness = defender ? Math.max(5, 100 - (defender.attributes.defense.contest + defender.attributes.defense.closeout) / 2) : 40;
       // Go-to scorers want it back: the swing pass finds the team's star more often (NBA top scorers use ~30% of trips).
       const weight = 1 + p.role.spotUpShooter * 0.35 + p.role.catchAndShoot * 0.35 + p.role.cutter * 0.15 + openness * 0.5 + Math.max(0, p.ballDominance - 50) * 0.7;
-      return weight * (1 + 4 * scoringPower(p));
+      return weight * (1 + 4 * scoringPower(p)) * (1 + (input.performance?.get(p.playerId)?.usage ?? 0));
     });
     shooter = calledReceiver ?? teammates[rng.weightedPick(weights)];
     assistCandidate = bh;
@@ -302,7 +309,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
   const shooterDefender = defense[input.matchups[offense.indexOf(shooter)]] ?? primaryDefender;
 
   const rawShotWeights = shooter.shotTendencies;
-  const overridden = applyThreePointOverride(rawShotWeights, shooter.threePointTarget);
+  const overridden = applyThreePointOverride(rawShotWeights, shooter.threePointTarget, input.performance?.get(shooter.playerId)?.threeWeight);
   const adjustedShotWeights = call ? calledShotWeights(overridden as Record<ShotType, number>, call) : overridden;
   const shotType = chooseShotType(adjustedShotWeights as any, shooter.attributes.offense, rng, mods.shotTypeWeight, Math.min(1, superFactor(bodyOf(shooter.attributes))));
   const isThree = THREE_POINT_TYPES.includes(shotType);

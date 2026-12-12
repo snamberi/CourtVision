@@ -719,7 +719,7 @@ export function gameBoost(league: League, team: LeagueTeam, dressedIds: string[]
 }
 
 /** Practice up to game day, then pick who is available (`injuries` decides who is out). */
-function prepareGame(league: League, idx: number, seedBase: number, injuries: Record<string, InjuryRecord>, liveCoaching?: LiveCoachingCommand[], gamesPlayed?: ReadonlyMap<string, number>): { league: League; prepared: PreparedGame } {
+function prepareGame(league: League, idx: number, seedBase: number, injuries: Record<string, InjuryRecord>, liveCoaching?: LiveCoachingCommand[], gamesPlayed?: ReadonlyMap<string, number>, headless = false): { league: League; prepared: PreparedGame } {
   league = planExplosions(league);
   const scheduled = league.schedule[idx];
   const trainingDate = addDays(league.calendarDate ?? seasonStartDate(league.season), Math.max(0, scheduled.round - (league.calendarRound ?? -1)) * DAYS_PER_ROUND);
@@ -744,7 +744,7 @@ function prepareGame(league: League, idx: number, seedBase: number, injuries: Re
   homeAvailable = explosionRoster(homeAvailable, explosion, delegatesTeamCoaching(league, home.teamId) ? undefined : home.scoringOptions?.[1]);
   awayAvailable = explosionRoster(awayAvailable, explosion, delegatesTeamCoaching(league, away.teamId) ? undefined : away.scoringOptions?.[1]);
   const input: PreparedGame['input'] = {
-    ...(gamesPlayed ? { capture: 'development' as const } : { recordTargets50: recordTargets50(league, [home.teamId, away.teamId]) }),
+    ...(headless ? { capture: 'development' as const } : { recordTargets50: recordTargets50(league, [home.teamId, away.teamId]) }),
     home: { teamId: home.teamId, ...gameRotationInput(league, home, homeAvailable), chemistry: home.chemistry, coachIdentity: gameStaffCoach(home), ...gameBoost(league, home, homeAvailable.map(s => s.playerId), true, g.id) },
     away: { teamId: away.teamId, ...gameRotationInput(league, away, awayAvailable), chemistry: away.chemistry, coachIdentity: gameStaffCoach(away), ...gameBoost(league, away, awayAvailable.map(s => s.playerId), false, g.id) },
     settings: { ...league.settings, seed: seedBase + idx },
@@ -785,7 +785,7 @@ function commitGame(league: League, prepared: PreparedGame, result: GameResult, 
   }
 
   const schedule = privateSchedule ? league.schedule : [...league.schedule];
-  const stored = privateSchedule ? { ...result, possessionLog: [] } : result;
+  const stored = prepared.input.capture === 'development' ? { ...result, possessionLog: [] } : result;
   schedule[idx] = { ...g, played: true, result: stored };
 
   const homeStillInjured = Object.values(nextInjuries).some((r) => r.teamId === home.teamId);
@@ -843,6 +843,17 @@ export function simulateNextGame(league: League, seedBase = 1, liveCoaching?: Re
 /** A game simulated by `runGames`: the result (possibly with its log already packed) and its development evidence. */
 export interface SimulatedGame { result: GameResult; evidence?: GameEvidence; /** Shooting by distance, buzzer-beaters, game-winners (gameFeats.ts). */ feats?: import('./gameFeats').GameFeatsRecord }
 
+function countPlayedGame(played: Map<string, number>, game: ScheduledGame) {
+  played.set(game.homeTeamId, (played.get(game.homeTeamId) ?? 0) + 1);
+  if (game.homeTeamId !== game.awayTeamId) played.set(game.awayTeamId, (played.get(game.awayTeamId) ?? 0) + 1);
+}
+
+function countPlayedByTeam(schedule: ScheduledGame[]) {
+  const played = new Map<string, number>();
+  for (const game of schedule) if (game.played) countPlayedGame(played, game);
+  return played;
+}
+
 /**
  * The same game day as `simulateFullRound`, with the engine runs handed to `runGames` so they can happen in parallel
  * (background engine workers). Games in a round involve different teams, so practising every team first, running
@@ -865,9 +876,10 @@ export async function simulateRoundPhased(league: League, seedBase: number, runG
   const originalInjuries = league.injuries;
   let running = league.injuries ?? {};
   let current = league;
+  const played = countPlayedByTeam(league.schedule);
   const prepared: PreparedGame[] = [];
   for (const idx of order) {
-    const ready = prepareGame({ ...current, injuries: running }, idx, seedBase, running);
+    const ready = prepareGame({ ...current, injuries: running }, idx, seedBase, running, undefined, played);
     current = { ...ready.league, injuries: originalInjuries };
     prepared.push(ready.prepared);
     const g = league.schedule[idx];
@@ -876,7 +888,8 @@ export async function simulateRoundPhased(league: League, seedBase: number, runG
   if (originalInjuries === undefined) delete current.injuries;
 
   const simulated = await runGames(prepared.map((p) => p.input));
-  for (let i = 0; i < prepared.length; i++) current = commitGame(current, prepared[i], simulated[i].result, simulated[i].evidence, simulated[i].feats);
+  current = { ...current, schedule: [...current.schedule] };
+  for (let i = 0; i < prepared.length; i++) current = commitGame(current, prepared[i], simulated[i].result, simulated[i].evidence, simulated[i].feats, true);
   return current;
 }
 
@@ -888,13 +901,18 @@ export async function simulateRoundPhased(league: League, seedBase: number, runG
  * is blocked by a pending All-Star break - see `isAllStarBreakPending`.
  */
 export function simulateFullRound(league: League, seedBase = 1, liveCoaching?: Record<string, LiveCoachingCommand[]>): League {
-  const targetRound = league.schedule.find((g) => !g.played)?.round;
-  if (targetRound === undefined) return league;
-  let current = league;
-  while (current.schedule.find((g) => !g.played)?.round === targetRound) {
-    const next = simulateNextGame(current, seedBase, liveCoaching);
-    if (next === current) break; // blocked (All-Star break pending)
-    current = next;
+  const first = league.schedule.findIndex(g => !g.played);
+  if (first < 0 || gameBlocked(league, first)) return league;
+  const round = league.schedule[first].round;
+  const played = countPlayedByTeam(league.schedule);
+  let current = { ...league, schedule: [...league.schedule] };
+  for (let idx = first; idx < current.schedule.length; idx++) {
+    const game = current.schedule[idx];
+    if (game.played) continue;
+    if (game.round !== round || gameBlocked(current, idx)) break;
+    const { league: ready, prepared } = prepareGame(current, idx, seedBase, current.injuries ?? {}, liveCoaching?.[game.id], played);
+    current = commitGame(ready, prepared, simulateGame(prepared.input), undefined, undefined, true);
+    countPlayedGame(played, game);
   }
   return current;
 }
@@ -914,20 +932,15 @@ export function simulateRemainingSeason(league: League, seedBase = 1): League {
  * stay available for training and feats during the commit and are never retained on the schedule. */
 export function simulateRemainingSeasonHeadless(league: League, seedBase: number): League {
   let current = { ...league, schedule: [...league.schedule] };
-  const played = new Map<string, number>();
-  const tick = (g: ScheduledGame) => {
-    played.set(g.homeTeamId, (played.get(g.homeTeamId) ?? 0) + 1);
-    played.set(g.awayTeamId, (played.get(g.awayTeamId) ?? 0) + 1);
-  };
-  for (const g of current.schedule) if (g.played) tick(g);
+  const played = countPlayedByTeam(league.schedule);
   for (let idx = 0; idx < current.schedule.length; idx++) {
     const g = current.schedule[idx];
     if (g.played) continue;
     if (gameBlocked(current, idx)) break;
-    const { league: ready, prepared } = prepareGame(current, idx, seedBase, current.injuries ?? {}, undefined, played);
+    const { league: ready, prepared } = prepareGame(current, idx, seedBase, current.injuries ?? {}, undefined, played, true);
     const result = simulateGame(prepared.input);
     current = commitGame(ready, prepared, result, undefined, undefined, true);
-    tick(g);
+    countPlayedGame(played, g);
   }
   return current;
 }

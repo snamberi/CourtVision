@@ -9,11 +9,13 @@ import type { GameFeatsRecord } from '../simulation/gameFeats';
 export interface EngineJob { id: number; input: PreparedGame['input']; pack: boolean }
 export type EngineReply = { id: number; result: GameResult; evidence: GameEvidence; feats?: GameFeatsRecord } | { id: number; error: string };
 
-/** The engine reads only these training fields; the rest (history, reports, badge progress) stays behind. */
+/** Keep career archives on the coordinator, which owns progression and season history. */
 function slimSeason(s: PlayerSeason): PlayerSeason {
-  if (!s.training) return s;
-  const { workload, familiarity, morale } = s.training;
-  return { ...s, training: { workload, familiarity, morale } as PlayerSeason['training'] };
+  if (!s.training && !s.careerHistory && !s.historicalAwards && !s.history && !s.real?.frames?.length) return s;
+  const { careerHistory: _career, historicalAwards: _awards, history: _history, training, real, ...input } = s;
+  const gameTraining = training && { workload: training.workload, familiarity: training.familiarity, morale: training.morale };
+  return { ...input, ...(gameTraining ? { training: gameTraining as PlayerSeason['training'] } : {}),
+    ...(real ? { real: { ...real, frames: [] } } : {}) };
 }
 function slimInput(input: PreparedGame['input']): PreparedGame['input'] {
   return {

@@ -6,6 +6,7 @@ import type { FatigueState } from './fatigue';
 import { RNG } from './rng';
 import { superFactor, athleticismOf } from './superstar';
 import { isCareerGod } from './godMode';
+import { calculateOverall } from './overall';
 
 /** A clock-based rotation. Targets are a coach's plan; EXACT budgets are protected when feasible. */
 export class LiveRotation {
@@ -22,7 +23,7 @@ export class LiveRotation {
   private roster: PlayerSeason[];
   private totalSeconds: number;
   private coach: CoachTendencies;
-  private opponent: PlayerSeason[];
+  private perimeterMatchup: boolean;
   private rules: LeagueRulesSettings | undefined;
   /** Whether anyone has an EXACT minutes budget. Without one, the budget checks below always pass, so they are skipped. */
   private hasExact: boolean;
@@ -30,9 +31,12 @@ export class LiveRotation {
   private motor: Record<string, number> = {};
   /** Coaches ride their best players through some fatigue: 0.35 for the team's best, 0.2 for the second. */
   private grit: Record<string, number> = {};
+  private competitiveStars: Set<string>;
   constructor(roster: PlayerSeason[], totalSeconds: number, coach: CoachTendencies,
-    rules: LeagueRulesSettings | undefined, rng: RNG, order: string[] = [], playoffs = false, opponent: PlayerSeason[] = []) {
-    this.opponent = opponent; this.roster = roster; this.totalSeconds = totalSeconds; this.coach = coach; this.rules = rules;
+    rules: LeagueRulesSettings | undefined, rng: RNG, order: string[] = [], playoffs = false, opponent: PlayerSeason[] = [], keepStarsLate = false) {
+    this.perimeterMatchup = coach.rotationPolicy?.mode === 'matchup'
+      && opponent.reduce((n, p) => n + p.attributes.offense.threePoint - p.attributes.offense.postControl, 0) >= 0;
+    this.roster = roster; this.totalSeconds = totalSeconds; this.coach = coach; this.rules = rules;
     this.hasExact = roster.some(s => s.minutes.mode === 'EXACT');
     const sorted = [...roster].sort((a, b) => {
       const rank = (s: PlayerSeason) => isCareerGod(s) ? -300 : coach.rotationPolicy?.starters.includes(s.playerId) ? -200 : s.rotationRole === 'starter' ? -100 : s.rotationRole === 'bench' ? 100 : 0;
@@ -47,6 +51,10 @@ export class LiveRotation {
     this.depth = Math.max(5, Math.min(roster.length, coach.rotationPolicy?.mode==='playoff' && playoffs ? Math.min(8,coach.rotationDepth??8) : coach.rotationDepth ?? 10));
     // The best players play the most: an NBA team's best starter logs ~36 minutes, its third-best ~32.
     const byRating = [...roster].sort((a, b) => (b.overall.overall ?? 0) - (a.overall.overall ?? 0)).map(s => s.playerId);
+    this.competitiveStars = new Set(keepStarsLate
+      ? roster.map(player => ({ player, overall: calculateOverall(player) })).sort((a, b) => b.overall - a.overall)
+        .slice(0, 2).filter(({ player, overall }) => player.minutes.mode !== 'EXACT' && overall >= 84).map(({ player }) => player.playerId)
+      : []);
     const starFloor = [36, 34, 32].map(m => m / 48 * totalSeconds);
     byRating.slice(0, 2).forEach((id, i) => { this.grit[id] = i === 0 ? 0.35 : 0.2; });
     for (const s of sorted) {
@@ -106,19 +114,22 @@ export class LiveRotation {
     const unique = [...new Set(ids)].filter(id => this.roster.some(s => s.playerId === id));
     this.pinned = unique.length === 5 ? { ids: unique, quarter } : null;
   }
+  /** Lineups are replaced, never edited. Callers may retain the returned snapshot. */
   choose(q: number, clock: number, qSeconds: number, elapsed: number, margin: number,
     unavailable: Set<string>, stats: Record<string, PlayerStatLine>, fatigue: Record<string, FatigueState>): string[] {
     const freshQuarter = q !== this.quarter;
     if (freshQuarter) { this.quarter = q; this.quarterSeconds = {}; this.stint = {}; this.lastReview = -999; }
     const foulLimit = this.rules?.personalFoulLimit ?? 6;
-    const available = this.roster.filter(s => !unavailable.has(s.playerId) && stats[s.playerId].pf < foulLimit);
+    const canPlay = (id: string) => !unavailable.has(id) && stats[id].pf < foulLimit;
+    if (!this.hasExact && !this.pinned && !freshQuarter && elapsed - this.lastReview < 35 && this.lineup.every(canPlay)) return this.lineup;
+    const available = this.roster.filter(s => canPlay(s.playerId));
     if (this.pinned && (this.pinned.quarter !== q || !this.pinned.ids.every(id => available.some(s => s.playerId === id)))) this.pinned = null;
     if (this.pinned) {
       for (const id of this.pinned.ids) if (!this.lineup.includes(id)) this.stint[id] = 0;
-      this.lineup = [...this.pinned.ids];
+      this.lineup = this.pinned.ids;
       this.lastReview = elapsed;
       this.benchDeadline = Infinity;
-      return [...this.lineup];
+      return this.lineup;
     }
     const eligible = this.hasExact ? available.filter(s => this.exactRemaining(s, q, qSeconds) > 0) : available;
     // Impossible or injury-depleted plans use available players to keep the game playable.
@@ -130,11 +141,14 @@ export class LiveRotation {
     };
     const urgent = this.hasExact && pool.some(s => s.minutes.mode === 'EXACT' && !this.lineup.includes(s.playerId) && this.exactRemaining(s, q, qSeconds) >= periodLeft(s));
     const forced = urgent || this.lineup.some(id => !pool.some(s => s.playerId === id));
-    if (!freshQuarter && !forced && elapsed - this.lastReview < 35) { updateDeadline(this.lineup); return [...this.lineup]; }
+    if (!freshQuarter && !forced && elapsed - this.lastReview < 35) { updateDeadline(this.lineup); return this.lineup; }
     this.lastReview = elapsed;
     const left = Math.max(1, this.totalSeconds - elapsed);
     const clutch = left < 240 && Math.abs(margin) <= 10;
     const garbage = left < 360 && Math.abs(margin) >= (this.rules?.blowoutBenchThreshold ?? 22);
+    const lateStarAdjustment = left <= Math.min(660, this.totalSeconds / 4)
+      ? Math.abs(margin) <= 10 ? 9 : Math.abs(margin) >= 18 ? -4 : 0
+      : 0;
     const stintLimit = (this.coach.stintLengthMinutes ?? this.rules?.rotationStintMinutes ?? 5) * 60;
     const score = (s: PlayerSeason) => {
       const id = s.playerId;
@@ -151,13 +165,14 @@ export class LiveRotation {
       if (playing && stint > stintLimit) value -= (stint - stintLimit) / 100 * (1 - motor);
       if (this.coach.rotationPolicy?.allowOverrides !== false) value -= (fatigue[id]?.level ?? 0) * 2 * (1 - motor) * (1 - (this.grit[id] ?? 0));
       if (clutch) value += starter ? this.coach.starUsage / 35 : 0;
+      if (lateStarAdjustment && this.competitiveStars.has(id)) value += lateStarAdjustment * (1 - (fatigue[id]?.level ?? 0) * 0.35);
       const policy=this.coach.rotationPolicy;
       if (clutch && policy?.closing.includes(id)) value += 7;
       if (clutch && margin>0 && policy?.defensive.includes(id)) value += 3;
       if (clutch && margin<0 && policy?.smallBall.includes(id)) value += 3;
       if (policy?.backupHandler===id && !pool.some(p=>p.playerId!==id&&this.starters.includes(p.playerId)&&p.ballHandlerPriority>70)) value+=1.5;
       if (policy?.mode==='development' && s.age<=24 && s.minutes.mode==='AI' && !clutch) value+=.7;
-      if (policy?.mode==='matchup') { const perimeter=this.opponent.reduce((n,p)=>n+p.attributes.offense.threePoint-p.attributes.offense.postControl,0)>=0; value+=((perimeter?s.attributes.defense.perimeterDefense+s.attributes.physical.agility:s.attributes.defense.interiorDefense+s.attributes.physical.strength)-120)/120; }
+      if (policy?.mode==='matchup') value+=((this.perimeterMatchup?s.attributes.defense.perimeterDefense+s.attributes.physical.agility:s.attributes.defense.interiorDefense+s.attributes.physical.strength)-120)/120;
       if (garbage) value += (starter ? -6 : 4) * (1 - motor);
       if (this.coach.rotationPolicy?.allowOverrides !== false && stats[id].pf >= Math.min(foulLimit - 1, q + 2) && left > 360) value -= 4 * (1 - motor);
       if (s.minutes.mode === 'EXACT') {
@@ -175,9 +190,9 @@ export class LiveRotation {
     const scores = new Map(pool.map(s => [s, score(s)]));
     const next = [...pool].sort((a, b) => scores.get(b)! - scores.get(a)!).slice(0, 5).map(s => s.playerId);
     for (const id of next) if (!this.lineup.includes(id)) this.stint[id] = 0;
-    this.lineup = next;
+    if (next.length !== this.lineup.length || next.some((id, i) => id !== this.lineup[i])) this.lineup = next;
     updateDeadline(next);
-    return [...next];
+    return this.lineup;
   }
   limitDuration(ids: string[], q: number, qSeconds: number): number {
     if (!this.hasExact) return Math.max(1, this.benchDeadline);
@@ -187,7 +202,7 @@ export class LiveRotation {
   credit(ids: string[], duration: number) {
     for (const id of ids) {
       this.seconds[id] += duration;
-      this.quarterSeconds[id] = (this.quarterSeconds[id] ?? 0) + duration;
+      if (this.hasExact) this.quarterSeconds[id] = (this.quarterSeconds[id] ?? 0) + duration;
       this.stint[id] = (this.stint[id] ?? 0) + duration;
     }
   }

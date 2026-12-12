@@ -46,3 +46,11 @@ To reproduce, bundle `scripts/bench/milestoneBench.ts` with Rolldown's Node plat
 - Career totals and awards count the simulated seasons. Hall of Fame evaluation and league all-time ranks include prior real career history where the selected version has it. Individual-game attempts start with the opening roster and use a matchup from its schedule. The game count covers scheduled games, play-ins and playoffs.
 - Browser history and replay seeds are local to the device. Exact seed replay also depends on the underlying dataset and engine rules remaining compatible.
 - The highest-value next optimization is to profile and reduce allocations in the rotation and possession-stat loops. A second opportunity is to accumulate compact season inputs for awards while retaining detailed equivalence tests, so the rapid path can release more box scores sooner. Actual throughput on a physical low-end phone remains unmeasured.
+
+## Follow-up tuning
+
+New hunts use seeded, game-local shot and usage variation. A player earns extra touches after a run of makes, and elite three-point shooters get occasional green-light games. Late rotations use more star minutes in close games and fewer in blowouts. Saved hunts keep their original settings for replay.
+
+In 1,200 paired games with 2015–16 Stephen Curry and matchups from Golden State's schedule, the new profile produced 13 games with 20–25 three-point attempts and nine 50-point games. The standard profile produced none of either. Average points went from 21.96 to 21.41, average three-point attempts from 7.38 to 7.25, and average minutes in games decided by ten or fewer from 36.49 to 37.71.
+
+The shared engine now reuses on-court lineups and matchups, updates fatigue in place, and copies each day's schedule once. On the same host, the standard engine benchmark dropped from 7.24 to 5.84 ms per game. The season segment dropped from 12.01 to 10.84 ms per game. Its seeded score checksum remained `953005102`, and a separate 56-game detailed replay comparison matched byte for byte.

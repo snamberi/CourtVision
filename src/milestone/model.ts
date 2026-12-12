@@ -33,6 +33,7 @@ export interface HuntConfig {
   pace: 'realistic' | 'balanced' | 'arcade';
   difficulty: 'easy' | 'normal' | 'hard';
   seasonGames: number;
+  performance?: 'streaks-v1';
   milestones: Milestone[];
 }
 

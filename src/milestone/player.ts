@@ -44,6 +44,7 @@ export function prepareHunt(h: NbaHistory, config: HuntConfig): HuntWorld {
     league: {
       ...world.league,
       settings: { ...world.league.settings, injuriesEnabled: config.injuries, pacePreset: config.pace,
+        milestonePerformance: config.performance,
         ...(games ? { yearAccurate: false, gamesPerSeason: games } : {}) },
       schedule: games ? generateSeasonSchedule(world.league.teams.map(t => t.teamId), games) : world.league.schedule,
     },

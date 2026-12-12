@@ -24,15 +24,20 @@ export function updateFatigue(
   /** Athleticism past 99 (superstar.ts): at 1 he barely tires. */
   motor = 0,
 ): FatigueState {
-  if (flags.infiniteStamina) return { level: 0 };
+  return { level: nextFatigueLevel(state.level, onCourt, workload, stamina, !!flags.infiniteStamina, elapsedSeconds, motor) };
+}
 
-  const staminaFactor = Math.max(0.2, 1 - stamina / 130); // higher stamina => slower fatigue buildup
+/** Scalar bookkeeping lets the game reuse its private fatigue records. */
+export function nextFatigueLevel(level: number, onCourt: boolean, workload: number, stamina: number,
+  infiniteStamina: boolean, elapsedSeconds: number, motor: number): number {
+  if (infiniteStamina) return 0;
   if (onCourt) {
+    const staminaFactor = Math.max(0.2, 1 - stamina / 130);
     const gain = workload * 0.02 * (1 + staminaFactor) * elapsedSeconds / 15 * (1 - 0.8 * Math.min(1, motor));
-    return { level: Math.min(1, state.level + gain) };
+    return Math.min(1, level + gain);
   }
   // recovery while on the bench
-  return { level: Math.max(0, state.level - 0.05 * elapsedSeconds / 15) };
+  return Math.max(0, level - 0.05 * elapsedSeconds / 15);
 }
 
 /** Multiplier applied to relevant attributes; 1.0 = no penalty, drops as fatigue rises. */

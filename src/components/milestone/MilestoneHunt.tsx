@@ -174,7 +174,7 @@ export function MilestoneHunt({ onBack }: { onBack: () => void }) {
     {error && <p role="alert">{error} {!data && <button type="button" className="arena-secondary" onClick={() => { setError(''); setRevision(r => r + 1); }}>Retry data load</button>}</p>}
     {tab === 'setup' && <>
       {!data && !error && <p role="status">Loading the NBA player database…</p>}
-      <MilestoneSetup history={data} config={config} change={change} onStart={() => start(newHunt(config))} />
+      <MilestoneSetup history={data} config={config} change={change} onStart={() => start(newHunt({ ...config, performance: 'streaks-v1' }))} />
     </>}
     {viewing && <>
       <div className="milestone-controls">

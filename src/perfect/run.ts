@@ -848,6 +848,7 @@ function playGame(h: NbaHistory, run: PerfectRun, oppId: string, salt: number, b
   const theirs = withRotation(team.roster.map(id => pool.byId.get(id)!).filter(c => c && !mineIds.has(c.playerId)).map(c => underEra(cardPlayer(h, c, oppAbbr, oppEdge(run, boss, round)), era)));
   const decade = `${Math.floor(Math.min(2020, Math.max(1960, team.end - 1)) / 10) * 10}s` as keyof typeof ERA_PRESETS;
   const result = simulateGame({
+    capture: 'box',
     home: { teamId: 'P820', seasons: mine, coach: { ...ourCoach, rotationDepth: SQUAD }, chemistry: 70 },
     away: { teamId: oppAbbr, seasons: theirs, coach: base, chemistry: 75 },
     rules: eraRules(era),

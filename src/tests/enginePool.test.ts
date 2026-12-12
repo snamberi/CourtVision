@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { generateFullLeague } from '../simulation/leagueGenerator';
-import { simulateRoundPhased } from '../simulation/league';
+import { simulateFullRound, simulateNextGame, simulateRoundPhased } from '../simulation/league';
 import type { PreparedGame } from '../simulation/league';
 import { EnginePool, type EngineJob, type EngineReply } from '../workers/enginePool';
 import { runEngineJob } from '../workers/engineJob';
@@ -33,5 +33,16 @@ describe('engine pool', () => {
     expect(pooled.map(g => [g.result.homeScore, g.result.awayScore, g.result.packedLog])).toEqual(direct.map(g => [g.result.homeScore, g.result.awayScore, g.result.packedLog]));
     // Two or more engine workers take every game; the coordinator only waits.
     expect(workers.reduce((n, w) => n + w.served(), 0)).toBe(inputs.length);
+  });
+
+  it('keeps round inputs immutable while retaining the exact detailed replays', () => {
+    const firstRound = league.schedule[0].round;
+    const games = league.schedule.filter(game => game.round === firstRound).length;
+    let sequential = league;
+    for (let i = 0; i < games; i++) sequential = simulateNextGame(sequential, 18);
+    const round = simulateFullRound(league, 18);
+    expect(round.schedule).toEqual(sequential.schedule);
+    expect(round.teams).toEqual(sequential.teams);
+    expect(league.schedule.every(game => !game.played)).toBe(true);
   });
 });

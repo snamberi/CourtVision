@@ -142,12 +142,13 @@ const rotation = (players: PlayerSeason[], teamId: string) => [...players].sort(
   .map((p, i) => ({ ...p, teamId, rotationRole: i < 5 ? 'starter' as const : 'bench' as const, minutes: { mode: 'TARGET' as const, target: MINUTES[i] ?? 0 } }));
 
 /** One game between two national teams (the host, when playing, is at home). */
-export function playGame(s: WGState, teams: Map<string, NationalTeam>, a: string, b: string, stage: Stage, seed: number, group?: number): { game: WGGame; result: GameResult } {
+export function playGame(s: WGState, teams: Map<string, NationalTeam>, a: string, b: string, stage: Stage, seed: number, group?: number, boxOnly = false): { game: WGGame; result: GameResult } {
   const [home, away] = b === s.host ? [b, a] : [a, b];
   const code = (c: string) => COUNTRY_BY_NAME.get(c)?.code ?? c.slice(0, 3).toUpperCase();
   // FIBA games run slower than the NBA (fewer possessions in 40 minutes): about 80-85 points a team.
   const coach = { ...defaultCoachTendencies(), rotationDepth: 10, paceTendency: 25 };
   const result = simulateGame({
+    ...(boxOnly ? { capture: 'box' as const } : {}),
     home: { teamId: code(home), seasons: rotation(teams.get(home)!.players, code(home)), coach, chemistry: 70 },
     away: { teamId: code(away), seasons: rotation(teams.get(away)!.players, code(away)), coach, chemistry: 70 },
     settings: { ...DEFAULT_GAME_SETTINGS, era: FIBA_ERA, seed, injuriesEnabled: false, teamChemistryEnabled: false, homeCourtAdvantage: home === s.host ? 0.03 : 0 },
@@ -212,7 +213,7 @@ export function playStep(s: WGState, teams: Map<string, NationalTeam>): WGState 
   for (const id of Object.keys(next.lines)) next.lines[id] = { ...next.lines[id] };
   const codeToCountry = Object.fromEntries([...teams.keys()].map(c => [COUNTRY_BY_NAME.get(c)?.code ?? c.slice(0, 3).toUpperCase(), c]));
   nextPairs(s).forEach(([a, b, stage, group], i) => {
-    const { game, result } = playGame(next, teams, a, b, stage, (s.seed * 31 + s.step * 97 + i * 7919) % 2_147_483_647, group);
+    const { game, result } = playGame(next, teams, a, b, stage, (s.seed * 31 + s.step * 97 + i * 7919) % 2_147_483_647, group, true);
     next.games.push(game);
     addLines(next, result, codeToCountry);
   });

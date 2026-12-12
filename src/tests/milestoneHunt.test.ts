@@ -9,6 +9,10 @@ import { simulateHuntAttempt } from '../milestone/simulate';
 import { autoPlayFromDraft, autoPlayToDraft } from '../simulation/autoPlay';
 import { DEFAULT_AWARD_SETTINGS } from '../simulation/awards';
 import { simulateGame } from '../simulation/engine/game';
+import { createMilestonePerformance, recordMilestoneShot } from '../simulation/engine/milestonePerformance';
+import { RNG } from '../simulation/engine/rng';
+import { teamGameInput } from '../simulation/league';
+import type { PlayerSeason } from '../simulation/types';
 import { generateFullLeague } from '../simulation/leagueGenerator';
 
 const goal = (id: number, unit: Milestone['unit'], metric: string, value: number): Milestone =>
@@ -83,6 +87,40 @@ describe('Milestone Hunt conditions', () => {
     expect(rarity(50, 100)?.rate).toBe(0.5);
   });
 });
+
+it('rewards an actual hot streak with usage and cools it again without editing ratings', () => {
+  const { league } = generateFullLeague(32, 4, 10, 8, '2026', { priorSeasons: false });
+  const [player] = league.teams[0].seasons;
+  const original = structuredClone(player.attributes);
+  const state = createMilestonePerformance([player], 42, true).get(player.playerId)!;
+  const usage = state.usage;
+  for (let make = 0; make < 3; make++) recordMilestoneShot(state, true);
+  expect(state.usage).toBeGreaterThan(usage);
+  recordMilestoneShot(state, false);
+  expect(state.usage).toBe(usage);
+  expect(player.attributes).toEqual(original);
+});
+
+it('occasionally gives a historical Curry version a major three-point volume night only in new hunts', () => {
+  const history = parseNbaHistory(readFileSync(`public/${NBA_HISTORY_URL}`));
+  const tuned = prepareHunt(history, { ...options, seasonGames: 0, performance: 'streaks-v1' });
+  const standard = prepareHunt(history, { ...options, seasonGames: 0 });
+  expect(standard.league.settings.milestonePerformance).toBeUndefined();
+  expect(tuned.league.settings.milestonePerformance).toBe('streaks-v1');
+  const choices = tuned.league.schedule.filter(g => g.homeTeamId === tuned.teamId || g.awayTeamId === tuned.teamId);
+  const nearest: number[] = [];
+  for (let i = 0; i < 1200 && nearest.length < 12; i++) {
+    const seed = new RNG(i * 7919 + 1609).nextInt(2_000_000_000);
+    const game = choices[new RNG(seed).nextInt(choices.length)];
+    const home = teamGameInput(tuned.league, game.homeTeamId), away = teamGameInput(tuned.league, game.awayTeamId);
+    const roster: PlayerSeason[] = [...home.seasons, ...away.seasons];
+    if ((createMilestonePerformance(roster, seed, true).get(tuned.playerId)?.baseUsage ?? 0) < 2) continue;
+    const result = simulateGame({ home, away, capture: 'box', settings: { ...tuned.league.settings, seed } });
+    nearest.push((result.homeBox.players[tuned.playerId] ?? result.awayBox.players[tuned.playerId]).tpa);
+  }
+  expect(nearest).toHaveLength(12);
+  expect(nearest.some(attempts => attempts >= 20 && attempts <= 25)).toBe(true);
+}, 25_000);
 
 describe('Seeded detailed versus rapid parity', () => {
   const base = generateFullLeague(32, 6, 11, 8, '2026', { priorSeasons: false });

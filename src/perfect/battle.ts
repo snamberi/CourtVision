@@ -113,7 +113,7 @@ export function playBattleGame(h: NbaHistory, b: Battle): Battle {
   const aHome = [0, 1, 4, 6].includes(n);
   const A = { teamId: 'BTA', seasons: team(0, 'BTA'), coach: eraCoach(ERA), chemistry: 75 };
   const B = { teamId: 'BTB', seasons: team(1, 'BTB'), coach: eraCoach(ERA), chemistry: 75 };
-  const r = simulateGame({ home: aHome ? A : B, away: aHome ? B : A, rules: eraRules(ERA), settings: { ...DEFAULT_GAME_SETTINGS, era: ERA_PRESETS['2010s'] ?? DEFAULT_GAME_SETTINGS.era, seed: b.seed * 97 + n * 7919 + b.picks.length, injuriesEnabled: false, teamChemistryEnabled: false } });
+  const r = simulateGame({ home: aHome ? A : B, away: aHome ? B : A, capture: 'box', rules: eraRules(ERA), settings: { ...DEFAULT_GAME_SETTINGS, era: ERA_PRESETS['2010s'] ?? DEFAULT_GAME_SETTINGS.era, seed: b.seed * 97 + n * 7919 + b.picks.length, injuriesEnabled: false, teamChemistryEnabled: false } });
   const a = aHome ? r.homeScore : r.awayScore, bs = aHome ? r.awayScore : r.homeScore;
   let top = { name: '', pts: -1 };
   for (const box of [r.homeBox, r.awayBox]) for (const [name, l] of Object.entries(box.players)) if (l.minutes && l.points > top.pts) top = { name, pts: l.points };

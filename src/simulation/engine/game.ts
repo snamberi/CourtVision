@@ -17,11 +17,12 @@ import { LiveRotation } from './liveRotation';
 import { superFactor, athleticismOf, starLift, STAR_DEFENSE_SHARE, pureScorerShare } from './superstar';
 import { calculateOverall } from './overall';
 import { applyCoachingPlan } from './coachingPlan';
-import { freshFatigue, updateFatigue, type FatigueState } from './fatigue';
+import { freshFatigue, nextFatigueLevel, type FatigueState } from './fatigue';
 import { rollInjury } from './injuries';
 import { emptyStatLine, type GameResult, type PlayerStatLine, type PossessionLogEntry, type TeamBoxScore } from '../boxscore';
 import { coachPerformanceModifiers, type CoachIdentity } from '../coaching';
 import type { ShotType } from './shot';
+import { createMilestonePerformance, recordMilestoneShot } from './milestonePerformance';
 
 export interface TeamInput {
   teamId: string;
@@ -102,14 +103,6 @@ function possessionsPerQuarter(quarterLengthMinutes: number, pacePreset: GameSet
 }
 
 type StaticOnCourt = Omit<OnCourtPlayer, 'fatigue'>;
-/** Ratings, badges and chemistry are fixed for a whole game; resolve them once per player rather than every possession. */
-function buildOnCourtPlayer(season: PlayerSeason, fatigueMap: Record<PlayerId, FatigueState>, customBadges: Badge[], sandboxMode: boolean, chemistryModifier: number, cache?: Map<PlayerId, StaticOnCourt>): OnCourtPlayer {
-  const cached = cache?.get(season.playerId);
-  if (cached) return { ...cached, fatigue: fatigueMap[season.playerId] ?? freshFatigue() };
-  const built = buildStaticOnCourt(season, customBadges, sandboxMode, chemistryModifier);
-  cache?.set(season.playerId, built);
-  return { ...built, fatigue: fatigueMap[season.playerId] ?? freshFatigue() };
-}
 export function buildStaticOnCourt(season: PlayerSeason, customBadges: Badge[], sandboxMode: boolean, chemistryModifier: number): StaticOnCourt {
   const eff = resolveEffectivePlayer(season, customBadges, sandboxMode);
   const cap = sandboxMode ? Math.max(200, onCourtRatingCap(season)) : onCourtRatingCap(season);
@@ -157,6 +150,7 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
   const { home, away, settings } = opts;
   const recordLog = opts.capture !== 'box';
   const detailed = opts.capture === undefined;
+  const milestone = settings.milestonePerformance === 'streaks-v1';
   const customBadges = opts.customBadges ?? [];
   const rng = new RNG(settings.seed);
   const ruleMods = applyEraRules(computeRuleMods(opts.rules), settings);
@@ -179,8 +173,8 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
   // Growth players take part in the closing sequence, which gives them an exact line for the season.
   const rotatingHome = home.seasons.some(isCareerGrowth) ? home.seasons.filter(p => !isCareerGrowth(p)) : home.seasons;
   const rotatingAway = away.seasons.some(isCareerGrowth) ? away.seasons.filter(p => !isCareerGrowth(p)) : away.seasons;
-  const homeRotation = new LiveRotation(rotatingHome, totalSeconds, homeCoach, opts.rules, rotationRng, home.rotationOrder, opts.isPlayoffs, rotatingAway);
-  const awayRotation = new LiveRotation(rotatingAway, totalSeconds, awayCoach, opts.rules, rotationRng, away.rotationOrder, opts.isPlayoffs, rotatingHome);
+  const homeRotation = new LiveRotation(rotatingHome, totalSeconds, homeCoach, opts.rules, rotationRng, home.rotationOrder, opts.isPlayoffs, rotatingAway, milestone);
+  const awayRotation = new LiveRotation(rotatingAway, totalSeconds, awayCoach, opts.rules, rotationRng, away.rotationOrder, opts.isPlayoffs, rotatingHome, milestone);
   const impact = opts.rules?.coachingImpact ?? 100;
   let hMods = applyCoachingPlan(ruleMods, homeCoach, awayCoach, home.coachIdentity, away.coachIdentity, home.seasons, away.seasons, impact, opts.moraleImpact);
   let aMods = applyCoachingPlan(ruleMods, awayCoach, homeCoach, away.coachIdentity, home.coachIdentity, away.seasons, home.seasons, impact, opts.moraleImpact);
@@ -198,7 +192,7 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
   for (const c of commands) humanFrom[c.teamId] = Math.min(humanFrom[c.teamId] ?? Infinity, c.atPossession);
   // Momentum: unanswered points by one team.
   let run: { teamId: string | null; points: number } = { teamId: null, points: 0 };
-  const staticCache = new Map<PlayerId, StaticOnCourt>();
+  const playerCache = new Map<PlayerId, OnCourtPlayer>();
   const speechBoost: Record<string, Record<PlayerId, number>> = {};
   const hPerformance = coachPerformanceModifiers(home.coachIdentity, home.seasons);
   const aPerformance = coachPerformanceModifiers(away.coachIdentity, away.seasons);
@@ -214,6 +208,7 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
 
   // Fixed for the whole game, so worked out once rather than on every possession for every player.
   const allSeasons = [...home.seasons, ...away.seasons];
+  const performance = milestone ? createMilestonePerformance(allSeasons, settings.seed ?? 1, settings.era.threePointLineDistance > 0) : undefined;
   const gods = allSeasons.filter(isCareerGod);
   const godRng = gods.length ? new RNG((settings.seed ?? 1) + 90137) : undefined;
   const playerLoads = allSeasons.map((s) => {
@@ -223,14 +218,33 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
     const athleticism = superFactor(athleticismOf(s.attributes));
     return { s, fatigueMultiplier, athleticism };
   });
-  const noFlags = {} as any;
-
   const possessionLog: PossessionLogEntry[] = [];
   let loggedPossessions = 0;
   const onCourtById = new Map<PlayerId, OnCourtPlayer>();
   // Scoring options (1st/2nd/3rd, set on the Roster page) steer who gets the ball and the shots; teams without any play as before.
   const homeBySeasonId = new Map(withScoringOptions(home.seasons, home.scoringOptions).map((s) => [s.playerId, s]));
   const awayBySeasonId = new Map(withScoringOptions(away.seasons, away.scoringOptions).map((s) => [s.playerId, s]));
+  const onCourt = (ids: string[], isHome: boolean) => {
+    const roster = isHome ? homeBySeasonId : awayBySeasonId;
+    const side = isHome ? home : away;
+    const chemistry = isHome ? homeChemMod : awayChemMod;
+    const lineup: OnCourtPlayer[] = [];
+    for (const id of ids) {
+      const season = roster.get(id);
+      if (!season) continue;
+      let player = playerCache.get(id);
+      if (!player) {
+        const boost = chemistry + (side.boost?.[id] ?? 0) + (speechBoost[side.teamId]?.[id] ?? 0);
+        player = { ...buildStaticOnCourt(season, customBadges, settings.sandboxMode, boost), fatigue: fatigue[id] };
+        playerCache.set(id, player);
+      }
+      lineup.push(player);
+    }
+    return lineup;
+  };
+  let homeIds: string[] | undefined, awayIds: string[] | undefined;
+  let homePlayers: OnCourtPlayer[] = [], awayPlayers: OnCourtPlayer[] = [];
+  let homeMatchups: number[] | undefined, awayMatchups: number[] | undefined;
   const injuredPlayers = new Set<PlayerId>();
   const injuries: GameResult['injuries'] = [];
 
@@ -280,7 +294,7 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
           else { awayDefenseCoach = { ...awayCoach, defensiveScheme: cmd.defense }; hMods = applyCoachingPlan(ruleMods, homeCoach, awayDefenseCoach, home.coachIdentity, away.coachIdentity, home.seasons, away.seasons, impact, opts.moraleImpact); }
         } else if (cmd.kind === 'timeout') {
           // A timeout is a rest: everyone on the calling team recovers some legs, and it stops the other side's run.
-          for (const s of (isHome ? home : away).seasons) if (settings.fatigueEnabled && fatigue[s.playerId]) fatigue[s.playerId] = { ...fatigue[s.playerId], level: fatigue[s.playerId].level * 0.55 };
+          for (const s of (isHome ? home : away).seasons) if (settings.fatigueEnabled && fatigue[s.playerId]) fatigue[s.playerId].level *= 0.55;
           timeoutEvents.push(`${cmd.teamId} timeout`);
           timeoutsUsed[cmd.teamId]++;
           if (run.teamId && run.teamId !== cmd.teamId) run = { teamId: run.teamId, points: 0 };
@@ -290,7 +304,8 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
         else if (cmd.kind === 'speech') {
           speechBoost[cmd.teamId] = cmd.boost;
           // Ratings are cached per game; the speech changes them from here on.
-          for (const s of (isHome ? home : away).seasons) staticCache.delete(s.playerId);
+          for (const s of (isHome ? home : away).seasons) playerCache.delete(s.playerId);
+          homeIds = awayIds = undefined;
         }
       }
       // AI benches call timeout to stop a big run (no random draws, so games stay reproducible).
@@ -320,13 +335,27 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
       awayRotation.credit(aOnCourtIds, secondsPerPossession);
       const offenseIds = offenseIsHome ? hOnCourtIds : aOnCourtIds;
       const defenseIds = offenseIsHome ? aOnCourtIds : hOnCourtIds;
-      const offenseSeasons = offenseIds.map((id) => (offenseIsHome ? homeBySeasonId : awayBySeasonId).get(id)!).filter(Boolean);
-      const defenseSeasons = defenseIds.map((id) => (offenseIsHome ? awayBySeasonId : homeBySeasonId).get(id)!).filter(Boolean);
-      if (offenseSeasons.length < 1 || defenseSeasons.length < 1) { clock -= secondsPerPossession; elapsed += secondsPerPossession; poss++; offenseIsHome = !offenseIsHome; secondChance = false; continue; }
-
-      const offenseOnCourt = offenseSeasons.map((s) => buildOnCourtPlayer(s, fatigue, customBadges, settings.sandboxMode, (offenseIsHome ? homeChemMod : awayChemMod) + ((offenseIsHome ? home : away).boost?.[s.playerId] ?? 0) + (speechBoost[offenseIsHome ? home.teamId : away.teamId]?.[s.playerId] ?? 0), staticCache));
-      const defenseOnCourt = defenseSeasons.map((s) => buildOnCourtPlayer(s, fatigue, customBadges, settings.sandboxMode, (offenseIsHome ? awayChemMod : homeChemMod) + ((offenseIsHome ? away : home).boost?.[s.playerId] ?? 0) + (speechBoost[offenseIsHome ? away.teamId : home.teamId]?.[s.playerId] ?? 0), staticCache));
-      const matchups = computeMatchups(offenseOnCourt, defenseOnCourt);
+      if (homeIds !== hOnCourtIds || awayIds !== aOnCourtIds) {
+        // Assemble each lineup and its matchup once per rotation change. Fatigue records stay live.
+        if (offenseIsHome) {
+          if (homeIds !== hOnCourtIds) homePlayers = onCourt(hOnCourtIds, true);
+          if (awayIds !== aOnCourtIds) awayPlayers = onCourt(aOnCourtIds, false);
+        } else {
+          if (awayIds !== aOnCourtIds) awayPlayers = onCourt(aOnCourtIds, false);
+          if (homeIds !== hOnCourtIds) homePlayers = onCourt(hOnCourtIds, true);
+        }
+        homeIds = hOnCourtIds;
+        awayIds = aOnCourtIds;
+        homeMatchups = awayMatchups = undefined;
+        onCourtById.clear();
+        for (const player of homePlayers) onCourtById.set(player.playerId, player);
+        for (const player of awayPlayers) onCourtById.set(player.playerId, player);
+      }
+      const offenseOnCourt = offenseIsHome ? homePlayers : awayPlayers;
+      const defenseOnCourt = offenseIsHome ? awayPlayers : homePlayers;
+      if (!offenseOnCourt.length || !defenseOnCourt.length) { clock -= secondsPerPossession; elapsed += secondsPerPossession; poss++; offenseIsHome = !offenseIsHome; secondChance = false; continue; }
+      const matchups = offenseIsHome ? homeMatchups ??= computeMatchups(homePlayers, awayPlayers)
+        : awayMatchups ??= computeMatchups(awayPlayers, homePlayers);
 
       const isClutch = q >= numQuarters - 1 && clock < 300 && Math.abs(homeBox.points - awayBox.points) <= 10;
       const defenseCoach = offenseIsHome ? awayDefenseCoach : homeDefenseCoach;
@@ -352,6 +381,7 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
       if (starEdge !== 1) possessionMods = { ...possessionMods, shot: { ...possessionMods.shot, offensiveEfficiency: possessionMods.shot.offensiveEfficiency * starEdge } };
 
       const result = simulatePossession({
+        performance,
         captureEvents: recordLog,
         offense: offenseOnCourt,
         defense: defenseOnCourt,
@@ -374,31 +404,32 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
       if (result.pointsScored > 0) run = run.teamId === offenseTeamId ? { teamId: run.teamId, points: run.points + result.pointsScored } : { teamId: offenseTeamId, points: result.pointsScored };
 
       applyDeltaRouted(result.statDeltas);
+      if (performance) for (const id in result.statDeltas) {
+        const line = result.statDeltas[id];
+        const player = performance.get(id);
+        if (player && line.fga) recordMilestoneShot(player, !!line.fgm);
+      }
 
       const extraEvents = timeoutEvents;
       if (detailed) for (const [side, current, previous] of [[home.teamId, hOnCourtIds, previousHome], [away.teamId, aOnCourtIds, previousAway]] as const) {
+        if (current === previous || !previous.length) continue;
         const entered = current.filter(id => !previous.includes(id));
-        if (previous.length && entered.length) extraEvents.push(`${side} substitution: ${entered.join(', ')} in; ${previous.filter(id => !current.includes(id)).join(', ')} out`);
+        if (entered.length) extraEvents.push(`${side} substitution: ${entered.join(', ')} in; ${previous.filter(id => !current.includes(id)).join(', ')} out`);
       }
       previousHome = hOnCourtIds;
       previousAway = aOnCourtIds;
 
-      // Direct lookups instead of scanning the on-court lists for every rostered player (the hottest loop in a game).
-      onCourtById.clear();
-      for (const p of offenseOnCourt) onCourtById.set(p.playerId, p);
-      for (const p of defenseOnCourt) if (!onCourtById.has(p.playerId)) onCourtById.set(p.playerId, p);
-      for (const { s, fatigueMultiplier, athleticism } of playerLoads) {
+      if (settings.fatigueEnabled || settings.injuriesEnabled) for (const { s, fatigueMultiplier, athleticism } of playerLoads) {
         const onCourtPlayer = onCourtById.get(s.playerId);
-        const onCourt = onCourtPlayer !== undefined;
-        const flags = onCourtPlayer?.flags;
         const current = fatigue[s.playerId];
-        // A rested bench player stays at zero: keep his state rather than allocating a new one.
-        if (!onCourt && current && current.level === 0) { /* unchanged */ }
-        else fatigue[s.playerId] = settings.fatigueEnabled ? updateFatigue(current, onCourt, fatigueMultiplier, s.attributes.physical.stamina, flags ?? noFlags, secondsPerPossession, athleticism) : freshFatigue();
+        if (settings.fatigueEnabled && (onCourtPlayer || current.level > 0)) {
+          current.level = nextFatigueLevel(current.level, !!onCourtPlayer, fatigueMultiplier, s.attributes.physical.stamina,
+            !!onCourtPlayer?.flags.infiniteStamina, secondsPerPossession, athleticism);
+        }
 
-        if (settings.injuriesEnabled && onCourt && onCourtPlayer && !injuredPlayers.has(s.playerId)) {
+        if (settings.injuriesEnabled && onCourtPlayer && !injuredPlayers.has(s.playerId)) {
           const outcome = rollInjury(
-            fatigue[s.playerId].level, s.attributes.physical.durability, s.development.injuryRisk,
+            current.level, s.attributes.physical.durability, s.development.injuryRisk,
             // Athleticism past 99: the extra minutes don't come with extra injuries.
             settings.injuryFrequencyMultiplier * (1 - 0.6 * Math.min(1, athleticism)), onCourtPlayer.flags, rng,
           );
@@ -422,8 +453,8 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
         events: extraEvents.length > 0 ? [...result.events, ...extraEvents] : result.events,
         result: result.result as PossessionLogEntry['result'],
         debug: shotDebug(result, shotRng, settings.era.threePointLineDistance, clock <= 2 && secondsPerPossession >= clock),
-        onCourtHome: hOnCourtIds,
-        onCourtAway: aOnCourtIds,
+        onCourtHome: hOnCourtIds.slice(),
+        onCourtAway: aOnCourtIds.slice(),
         homeScoreAfter: homeBox.points,
         awayScoreAfter: awayBox.points,
         ...(secondChance ? { secondChance: true } : {}),

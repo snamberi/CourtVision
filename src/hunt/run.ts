@@ -569,7 +569,7 @@ export function playSeries(h: NbaHistory, run: HuntRun): { run: HuntRun; play: S
     const mine = sixRotation(cards.map(({ card: c, bonus, defense }) => ownerSpinPlayer(defended(underEra(cardPlayer(h, c, 'HUNT', bonus), era), defense), run.daily || run.weekly || run.duel ? 0 : run.ownerOvr)));
     const tb = theirBonuses(run, s, st, theirCards.length);
     const theirs = sixRotation(theirCards.map((c, i) => defended(underEra(cardPlayer(h, c, team.abbr === 'HUNT' ? 'OPP' : team.abbr, tb.bonus[i]), era), tb.defense)));
-    const result = simulateGame({ home: { teamId: 'HUNT', seasons: mine, coach: ourCoach, chemistry: 70 }, away: { teamId: team.abbr === 'HUNT' ? 'OPP' : team.abbr, seasons: theirs, coach: theirCoach, chemistry: 75 }, rules: eraRules(era),
+    const result = simulateGame({ capture: 'box', home: { teamId: 'HUNT', seasons: mine, coach: ourCoach, chemistry: 70 }, away: { teamId: team.abbr === 'HUNT' ? 'OPP' : team.abbr, seasons: theirs, coach: theirCoach, chemistry: 75 }, rules: eraRules(era),
       settings: { ...DEFAULT_GAME_SETTINGS, era: ERA_PRESETS[decade] ?? DEFAULT_GAME_SETTINGS.era, seed: run.seed * 101 + run.seriesIndex * 7919 + run.attempts * 104729 + st.game * 17, injuriesEnabled: false, teamChemistryEnabled: false } });
     const won = result.homeScore > result.awayScore;
     let top = { name: '', pts: -1 };

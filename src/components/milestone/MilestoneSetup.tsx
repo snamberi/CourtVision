@@ -113,6 +113,7 @@ export function MilestoneSetup({ history, config, change, onStart }: {
     </section>
     <section className="arena-panel">
       <h2>Hunt settings</h2>
+      <p className="hint-text">Hot shooters get more touches, and stars can play longer in close games. Base ratings stay the same.</p>
       <div className="milestone-settings">
         <label>Hunt type <select value={config.mode} onChange={event => changeConfig({ mode: event.target.value as HuntConfig['mode'] })}>
           <option value="independent">Independent Hunt</option><option value="combined">Combined Hunt</option>

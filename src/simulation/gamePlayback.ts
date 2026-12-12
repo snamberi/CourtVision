@@ -4,21 +4,29 @@ import { periodLabel } from './gameLength';
 
 /** Capture actual engine participants; presentation never consumes the seeded simulation RNG. */
 export function playbackFromPossession(result: PossessionResult): PossessionPlayback {
-  const lines = Object.entries(result.statDeltas);
-  const shooter = lines.find(([, s]) => (s.fga ?? 0) > 0 || (s.fta ?? 0) > 0);
+  let shooterId: string | undefined, rebounderId: string | undefined, stealerId: string | undefined;
+  let blockerId: string | undefined, assistId: string | undefined, foulerId: string | undefined;
+  const foulerIds: string[] = [];
+  for (const id of Object.keys(result.statDeltas)) {
+    const line = result.statDeltas[id];
+    if ((line.fga ?? 0) > 0 || (line.fta ?? 0) > 0) shooterId ??= id;
+    if ((line.oreb ?? 0) + (line.dreb ?? 0) > 0) rebounderId ??= id;
+    if ((line.stl ?? 0) > 0) stealerId ??= id;
+    if ((line.blk ?? 0) > 0) blockerId ??= id;
+    if ((line.ast ?? 0) > 0) assistId ??= id;
+    if ((line.pf ?? 0) > 0) {
+      foulerId ??= id;
+      for (let i = 0; i < line.pf!; i++) foulerIds.push(id);
+    }
+  }
+  const shooter = shooterId === undefined ? undefined : result.statDeltas[shooterId];
   return {
-    shooterId: shooter?.[0],
-    passerId: shooter && shooter[0] !== result.ballHandlerId ? result.ballHandlerId : undefined,
-    rebounderId: lines.find(([, s]) => (s.oreb ?? 0) + (s.dreb ?? 0) > 0)?.[0],
-    stealerId: lines.find(([, s]) => (s.stl ?? 0) > 0)?.[0],
-    blockerId: lines.find(([, s]) => (s.blk ?? 0) > 0)?.[0],
-    assistId: lines.find(([, s]) => (s.ast ?? 0) > 0)?.[0],
-    foulerId: lines.find(([, s]) => (s.pf ?? 0) > 0)?.[0],
-    foulerIds: lines.flatMap(([id, s]) => Array((s.pf ?? 0) > 0 ? s.pf! : 0).fill(id) as string[]),
+    shooterId, passerId: shooter && shooterId !== result.ballHandlerId ? result.ballHandlerId : undefined,
+    rebounderId, stealerId, blockerId, assistId, foulerId, foulerIds,
     shotType: typeof result.debug.shotType === 'string' ? result.debug.shotType : undefined,
-    shotMade: shooter ? (shooter[1].fgm ?? 0) > 0 : undefined,
+    shotMade: shooter ? (shooter.fgm ?? 0) > 0 : undefined,
     ...(result.events.some(e => e.startsWith('Out of bounds') || e === 'Team rebound') ? { outOfBounds: true } : {}),
-    freeThrows: shooter && (shooter[1].fta ?? 0) > 0 ? { made: shooter[1].ftm ?? 0, attempted: shooter[1].fta!, outcomes: Array.isArray(result.debug.freeThrowOutcomes) ? result.debug.freeThrowOutcomes.filter((v): v is boolean => typeof v === 'boolean') : undefined } : undefined,
+    freeThrows: shooter && (shooter.fta ?? 0) > 0 ? { made: shooter.ftm ?? 0, attempted: shooter.fta!, outcomes: Array.isArray(result.debug.freeThrowOutcomes) ? result.debug.freeThrowOutcomes.filter((v): v is boolean => typeof v === 'boolean') : undefined } : undefined,
   };
 }
 
