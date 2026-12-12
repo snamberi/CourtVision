@@ -135,6 +135,12 @@ export interface GameResult {
   injuries: { playerId: PlayerId; severity: string; quarter: number; recoveryGamesEstimate: number }[];
 }
 
+/** Keep the scoring data consumed by standings, awards, player development, and milestone evaluation. */
+export function compactGameResult(result: GameResult): GameResult {
+  const { homeTeamId, awayTeamId, homeScore, awayScore, homeBox, awayBox, seed, regulationPeriods, simulationDetail } = result;
+  return { homeTeamId, awayTeamId, homeScore, awayScore, homeBox, awayBox, seed, regulationPeriods, simulationDetail, possessionLog: [], injuries: [] };
+}
+
 export function derivedStats(line: PlayerStatLine) {
   const fgPct = line.fga > 0 ? line.fgm / line.fga : 0;
   const tpPct = line.tpa > 0 ? line.tpm / line.tpa : 0;

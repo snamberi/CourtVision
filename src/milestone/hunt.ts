@@ -1,5 +1,5 @@
 import type { Match } from './evaluate';
-import { checkMilestone, emptyCounts, planHunt, type Counts, type HuntConfig, type Scope } from './model';
+import { emptyCounts, planHunt, type Counts, type HuntConfig, type Scope } from './model';
 import type { Attempt } from './simulate';
 
 export interface RecordedMatch extends Match { attempt: number; scopeAttempt?: number; seed: number; scope: Scope; elapsed: number }
@@ -51,14 +51,20 @@ function activeIds(state: HuntState, ids: number[]) {
   return ids.filter(id => !state.milestones[id].first);
 }
 
-export function nextTasks(state: HuntState, slots: number): Task[] {
+export function nextTasks(state: HuntState, slots: number, outstanding: Iterable<Task> = []): Task[] {
   const tasks: Task[] = [];
   if (state.reason || !state.lanes.length) return tasks;
   const reservations = state.lanes.map(lane => lane.attempts);
   const cap = attemptLimit(state.config);
   let lane = state.nextLane;
+  let attempt = state.attempts;
+  for (const reserved of outstanding) {
+    reservations[reserved.lane] = reserved.ordinal;
+    lane = (reserved.lane + 1) % state.lanes.length;
+    attempt = reserved.attempt;
+  }
   let checked = 0;
-  while (tasks.length < slots && state.attempts + tasks.length < cap && checked < state.lanes.length) {
+  while (tasks.length < slots && attempt < cap && checked < state.lanes.length) {
     const index = lane;
     const { ids, scope } = state.lanes[index];
     lane = (lane + 1) % state.lanes.length;
@@ -66,7 +72,7 @@ export function nextTasks(state: HuntState, slots: number): Task[] {
     if (!active.length) { checked++; continue; }
     checked = 0;
     const ordinal = ++reservations[index];
-    tasks.push({ attempt: state.attempts + tasks.length + 1, lane: index, ordinal, scope, seed: huntSeed(state.config.seed, ordinal, scope), ids: active });
+    tasks.push({ attempt: ++attempt, lane: index, ordinal, scope, seed: huntSeed(state.config.seed, ordinal, scope), ids: active });
   }
   return tasks;
 }
@@ -97,9 +103,10 @@ export function acceptAttempt(state: HuntState, task: Task, result: Attempt, ela
     jointSuccesses: state.jointSuccesses + Number(completedTogether),
     jointFirst: state.jointFirst ?? (completedTogether ? joint : undefined),
   };
-  const possible = state.config.milestones.filter(m => !checkMilestone(m, state.config.seasonGames).impossible);
-  const done = state.config.mode === 'combined' ? !!next.jointFirst : possible.every(m => milestones[m.id].first);
-  if (state.config.sample === 'first' && done) return { ...next, reason: 'achieved' };
+  if (state.config.sample === 'first') {
+    const done = state.config.mode === 'combined' ? !!next.jointFirst : state.lanes.every(lane => lane.ids.every(id => milestones[id].first));
+    if (done) return { ...next, reason: 'achieved' };
+  }
   return next.attempts >= attemptLimit(state.config) ? { ...next, reason: 'sample' } : next;
 }
 

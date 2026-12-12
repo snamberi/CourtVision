@@ -20,7 +20,7 @@ const elapsed = (ms: number) => {
 const percent = (value: number) => (100 * value).toLocaleString(undefined, { maximumFractionDigits: 3 }) + '%';
 const initialConfig = (): HuntConfig => ({
   player: '', endYear: 0, seed: Math.floor(Math.random() * 1_000_000_000), mode: 'independent', sample: 'first',
-  attempts: 1000, minutes: 15, continuous: false, resources: 1, injuries: true, pace: 'realistic', difficulty: 'normal', seasonGames: 0, simulationDetail: 'fast',
+  attempts: 1000, minutes: 15, continuous: false, resources: 2, injuries: true, pace: 'realistic', difficulty: 'normal', seasonGames: 0, simulationDetail: 'fast',
   milestones: [newMilestone(1)],
 });
 

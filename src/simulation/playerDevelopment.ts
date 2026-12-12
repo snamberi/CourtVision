@@ -13,7 +13,17 @@ import { addDays, seasonStartDate } from './calendar';
 import { FOCUS_SKILLS, TARGET_ROLES, PROJECTS, DEFAULT_COACHING_SETTINGS, clamp, stableSeed, type CoachingControl, type PlayerTraining, type DevelopmentPlan, type TrainingFocus, type PracticeSession, type ProjectKey } from './coachingModel';
 import { initializeCoaching, newControl, teachingQuality, staffMembers, autoManageStaff, enrichCoach } from './staffManagement';
 
-export const attributeValue=(p:PlayerSeason,path:string):number=>{const [group,key]=path.split('.');return Number((p.attributes[group as keyof typeof p.attributes] as unknown as Record<string,number>)?.[key]??0)};
+const attributePaths = new Map<string, readonly [keyof PlayerSeason['attributes'], string]>();
+export const attributeValue=(p:PlayerSeason,path:string):number=>{
+ let parts=attributePaths.get(path);
+ if(!parts){
+  const [group,key]=path.split('.');
+  if(!group||!key)return 0;
+  parts=[group as keyof PlayerSeason['attributes'],key];
+  if(attributePaths.size<256)attributePaths.set(path,parts);
+ }
+ return Number((p.attributes[parts[0]] as unknown as Record<string,number>)?.[parts[1]]??0);
+};
 export function recommendedPlan(p:PlayerSeason,evaluation=100):DevelopmentPlan{
  const o=p.attributes.offense,d=p.attributes.defense;
  const choices:[TrainingFocus,number][]=[['catch-and-shoot',o.catchAndShoot],['ball handling',o.ballHandling],['passing accuracy',o.passing],['rim protection',d.rimProtection],['screen navigation',d.perimeterDefense],['touch',o.touch]];
@@ -163,7 +173,7 @@ function trainDay(team:LeagueTeam,league:League,date:string,gameToday:boolean):L
  const seasons=team.seasons.map(original=>{
   const individual=league.careerTraining?.playerId===original.playerId&&date<=league.careerTraining.until?league.careerTraining.plan:null;
   const session: PracticeSession=individual==='skills'?{type:'skills',intensity:'hard'}:individual==='film'?{type:'film',intensity:'light'}:individual==='recovery'?{type:'recovery',intensity:'light'}:teamSession;
-  const p={...original,positions:original.deferredPositions??original.positions,attributes:copyAttributes(original.deferredTraining??original.attributes)},tr=cloneTrainingLight(original,team);p.training=tr;
+  const p={...original,positions:original.deferredPositions??original.positions,attributes:original.deferredTraining??original.attributes},tr=cloneTrainingLight(original,team);p.training=tr;
   if(tr.teamId!==team.teamId){for(const key of Object.keys(tr.familiarity))tr.familiarity[key]*=.7;tr.teamId=team.teamId;tr.plan.mentorId=undefined;tr.manualCareerMentor=undefined;tr.plan.coachId=undefined;tr.roleFamiliarity*=.75;}
   if(tr.plan.mentorId&&!team.seasons.some(s=>s.playerId===tr.plan.mentorId))tr.plan.mentorId=undefined;
   if(tr.plan.coachId&&!staffMembers(team).some(s=>s.coach.coachId===tr.plan.coachId))tr.plan.coachId=undefined;
@@ -189,6 +199,7 @@ function trainDay(team:LeagueTeam,league:League,date:string,gameToday:boolean):L
   // Real players under Real Player Development (and locked ratings) keep their base ratings; practice still drives workload, familiarity and morale.
   const ratingsLocked=ratingsHeld(p,league);
   if(!ratingsLocked&&!injured&&session.type!=='recovery'&&(variance===0||roll<clamp(.25+quality*.22,0,.8))){
+   p.attributes=copyAttributes(p.attributes);
    const focus=rng.next()<.72?tr.plan.primary:tr.plan.secondary;
    const paths=session.type==='conditioning'?FOCUS_SKILLS.conditioning:FOCUS_SKILLS[focus];
    // Practice builds toward a player's ceiling; players in their prime mostly maintain (see engine/potential).
@@ -264,8 +275,15 @@ export function finishCoachingGame(league:League,result:GameResult,playoffs=fals
   const box=team.teamId===result.homeTeamId?result.homeBox:team.teamId===result.awayTeamId?result.awayBox:null;if(!box)return team;
   computed??=gameEvidence(result);
   const {shots,handling,defense}=computed;
-  const seasons=team.seasons.map(original=>{const p={...original,badges:[...original.badges]},tr=cloneTraining(original,team);p.training=tr;tr.games++;
-   const line=box.players[p.playerId],minutes=line?.minutes??0,available=!(league.injuries?.[p.playerId]?.gamesRemaining);
+  const seasons=team.seasons.map(original=>{
+   const line=box.players[original.playerId],minutes=line?.minutes??0,available=!(league.injuries?.[original.playerId]?.gamesRemaining);
+   const source=original.training??initialTraining(original,team);
+   const tr={...source,history:source.history.slice(),morale:{...source.morale},
+    ...(source.promise?{promise:{...source.promise}}:{}),
+    ...(minutes>0?{familiarity:{...source.familiarity},evidence:{...source.evidence,shots:{...source.evidence.shots}}}:{}),
+    ...(minutes>=8?{badgeProgress:{...source.badgeProgress}}:{})};
+   const p={...original,badges:minutes>=8?[...original.badges]:original.badges,training:tr};
+   tr.games++;
    const trait=team.staff?.trainer?.profile?.attributes.playerDevelopment??0;
    tr.workload=clamp(tr.workload+Math.max(0,minutes-12)*.75*(1-trait/500)*(league.coachingSettings?.trainingFatigue??100)/100);
    if(minutes>0){tr.evidence.games++;tr.evidence.minutes+=minutes;tr.evidence.handling+=handling[p.playerId]??0;tr.evidence.defensiveReps+=defense[p.playerId]??0;
@@ -278,7 +296,7 @@ export function finishCoachingGame(league:League,result:GameResult,playoffs=fals
     if(tr.promise){tr.promise.remaining--;if(tr.promise.kind==='rotation'?minutes>=12:minutes<=30)tr.promise.achieved++;
      if(tr.promise.remaining<=0){const met=tr.promise.achieved>=tr.promise.required;tr.morale.promises=clamp(tr.morale.promises+(met?8:-8-tr.brokenPromises*3));tr.morale.trust=clamp(tr.morale.trust+(met?4:-6-tr.brokenPromises*2));if(!met)tr.brokenPromises++;tr.history.push({date,season:p.season,kind:'conversation',text:`${met?'Kept':'Broke'} ${tr.promise.kind} promise: ${tr.promise.achieved}/${tr.promise.required} qualifying games.`});tr.promise=undefined;}}
    }
-   if(minutes>=8){let earnedToday=false;const capacity=badgeCapacity(calculateOverall(p));const ctx=badgeContext(p,attributeValue);for(const badge of NORMAL_BADGES){const requirement=evaluateBadgeRule(badge.id,ctx);const old=tr.badgeProgress[badge.id]??{credit:0,qualifiedGames:0,dryGames:0,stage:'Developing' as const,reason:requirement.description};
+   if(minutes>=8){let earnedToday=false;const capacity=badgeCapacity(calculateOverall(p));const ctx=badgeContext(p,attributeValue);for(const badge of NORMAL_BADGES){const requirement=evaluateBadgeRule(badge.id,ctx);const known=tr.badgeProgress[badge.id];const old=known?{...known}:{credit:0,qualifiedGames:0,dryGames:0,stage:'Developing' as const,reason:requirement.description};
      const relevant=Object.keys(badge.effect.attributeModifiers??{}).some(k=>(FOCUS_SKILLS[tr.plan.primary] as readonly string[]).includes(k));
      const rule=requirement.rule;
      if(requirement.eligible){old.qualifiedGames++;old.dryGames=0;old.credit=clamp(old.credit+(rule?.rate??1.4)+(relevant?.4:0)+mentorshipQuality(p,team)*.3);}else if(tr.evidence.games>=25){old.dryGames++;if(old.dryGames>15)old.credit=clamp(old.credit-1);}

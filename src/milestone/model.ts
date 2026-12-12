@@ -54,6 +54,7 @@ export interface HuntConfig {
   seasonGames: number;
   performance?: 'streaks-v1';
   simulationDetail?: 'full' | 'fast';
+  lightweight?: boolean;
   careerStart?: Partial<Omit<CareerSetup, 'teamId'>> & { teamId?: string };
   playerTuning?: HuntPlayerTuning;
   milestones: Milestone[];
@@ -114,7 +115,9 @@ export const METRICS: Record<Unit, Metric[]> = {
     ...RANKS.map(([id, label]): Metric => ({ id: `rank.${id}`, label: `All-time ${label.toLowerCase()} rank`, min: 1, integer: true }))],
 };
 
-export function metricFor(unit: Unit, id: string) { return METRICS[unit].find(metric => metric.id === id); }
+const metricsById = Object.fromEntries(Object.entries(METRICS).map(([unit, fields]) =>
+  [unit, new Map(fields.map(metric => [metric.id, metric]))])) as Record<Unit, Map<string, Metric>>;
+export function metricFor(unit: Unit, id: string) { return metricsById[unit].get(id); }
 export const defaultCondition = (): Condition => ({ metric: 'points', op: '>=', value: 40, minimum: 1 });
 export const newMilestone = (id: number): Milestone => ({ id, unit: 'game', groups: [[defaultCondition()]] });
 

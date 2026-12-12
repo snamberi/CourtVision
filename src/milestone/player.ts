@@ -20,7 +20,7 @@ export function playerPreview(h: NbaHistory, id: string, end: number) {
   return { player, version, ratings, overall: calculateOverall(ratings) };
 }
 
-export interface HuntWorld { league: League; extras: GMLeagueExtras; playerId: string; teamId: string; start: number; simulationDetail?: HuntConfig['simulationDetail'] }
+export interface HuntWorld { league: League; extras: GMLeagueExtras; playerId: string; teamId: string; start: number; simulationDetail?: HuntConfig['simulationDetail']; lightweight?: boolean }
 
 export function huntStartingTeams(h: NbaHistory, season: number) {
   return h.teams.filter(t => t.season === season + 1 && (t.league === 'NBA' || t.league === 'BAA'))
@@ -134,7 +134,7 @@ export function prepareHunt(h: NbaHistory, config: HuntConfig): HuntWorld {
   }
   const games = config.seasonGames;
   return {
-    extras, playerId, teamId, start, simulationDetail: config.simulationDetail,
+    extras, playerId, teamId, start, simulationDetail: config.simulationDetail, lightweight: config.lightweight,
     league: {
       ...league,
       settings: { ...league.settings, injuriesEnabled: config.injuries, pacePreset: config.pace,

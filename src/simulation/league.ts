@@ -10,7 +10,7 @@ import { withContractYear } from './extensions';
 import { gameStaffCoach } from './staffManagement';
 import { reviewTeamRotation, type RotationReview } from './rotationReview';
 import type { GameSettings, PlayerSeason } from './types';
-import type { GameResult } from './boxscore';
+import { compactGameResult, type GameResult } from './boxscore';
 import { simulateGame, type LiveCoachingCommand } from './engine/game';
 import { applyGameResultToLeague } from './careerStats';
 import { restoreMinutesIfHealthy } from './injuryReport';
@@ -755,7 +755,7 @@ function prepareGame(league: League, idx: number, seedBase: number, injuries: Re
 }
 
 /** Applies a finished game: injuries, chemistry, calendar, stats and records, then post-game development and rotation review. */
-function commitGame(league: League, prepared: PreparedGame, result: GameResult, evidence?: GameEvidence, feats?: import('./gameFeats').GameFeatsRecord, privateSchedule = false): League {
+function commitGame(league: League, prepared: PreparedGame, result: GameResult, evidence?: GameEvidence, feats?: import('./gameFeats').GameFeatsRecord, privateSchedule = false, compact = false): League {
   const { idx } = prepared;
   const g = league.schedule[idx];
   const home = league.teams.find((t) => t.teamId === g.homeTeamId)!;
@@ -789,7 +789,7 @@ function commitGame(league: League, prepared: PreparedGame, result: GameResult, 
   }
 
   const schedule = privateSchedule ? league.schedule : [...league.schedule];
-  const stored = prepared.input.capture === 'development' ? { ...result, possessionLog: [] } : result;
+  const stored = compact ? compactGameResult(result) : prepared.input.capture === 'development' ? { ...result, possessionLog: [] } : result;
   schedule[idx] = { ...g, played: true, result: stored };
 
   const homeStillInjured = Object.values(nextInjuries).some((r) => r.teamId === home.teamId);
@@ -828,10 +828,10 @@ function commitGame(league: League, prepared: PreparedGame, result: GameResult, 
   }
 
   teams = applyGameBonds(teams, result);
-  const updated = applyGameResultToLeague({ ...league, teams, schedule, injuries: nextInjuries, calendarDate, calendarRound, ...(medical ? { medical } : {}) }, result, feats ? { feats } : {});
+  const updated = applyGameResultToLeague({ ...league, teams, schedule, injuries: nextInjuries, calendarDate, calendarRound, ...(medical ? { medical } : {}) }, result, { feats, skipRecordBook: compact });
   // The last game of a game day moves the award races along (weekly ladder, Players of the Week/Month).
   // The same night decides the Cup: once the last group game is in, the knockout rounds are played (see cup.ts).
-  const dayDone = (l: League) => l.schedule.some((x) => !x.played && x.round === g.round) ? l : advanceCup(advanceAwardRace(l, g.round));
+  const dayDone = (l: League) => l.schedule.some((x) => !x.played && x.round === g.round) ? l : advanceCup(advanceAwardRace(l, g.round), compact);
   if ((updated.seasonPhase ?? 'regular_season') !== 'regular_season') return dayDone(updated);
   return dayDone(finishCoachingGame({ ...updated, teams: updated.teams.map(t => t.teamId === home.teamId || t.teamId === away.teamId ? reviewTeamRotation(t, updated) : t) }, result, false, evidence));
 }
@@ -865,7 +865,7 @@ function countPlayedByTeam(schedule: ScheduledGame[]) {
  * cross-game link — an injury record still filed under a player's old team, ticked by that team's game — is
  * replayed while preparing. Returns the same league object when the round is blocked.
  */
-export async function simulateRoundPhased(league: League, seedBase: number, runGames: (inputs: PreparedGame['input'][]) => Promise<SimulatedGame[]>): Promise<League> {
+export async function simulateRoundPhased(league: League, seedBase: number, runGames: (inputs: PreparedGame['input'][]) => Promise<SimulatedGame[]>, compact = false): Promise<League> {
   const first = league.schedule.findIndex((g) => !g.played);
   if (first === -1 || gameBlocked(league, first)) return league;
   const round = league.schedule[first].round;
@@ -883,7 +883,7 @@ export async function simulateRoundPhased(league: League, seedBase: number, runG
   const played = countPlayedByTeam(league.schedule);
   const prepared: PreparedGame[] = [];
   for (const idx of order) {
-    const ready = prepareGame({ ...current, injuries: running }, idx, seedBase, running, undefined, played);
+    const ready = prepareGame({ ...current, injuries: running }, idx, seedBase, running, undefined, played, compact);
     current = { ...ready.league, injuries: originalInjuries };
     prepared.push(ready.prepared);
     const g = league.schedule[idx];
@@ -893,7 +893,7 @@ export async function simulateRoundPhased(league: League, seedBase: number, runG
 
   const simulated = await runGames(prepared.map((p) => p.input));
   current = { ...current, schedule: [...current.schedule] };
-  for (let i = 0; i < prepared.length; i++) current = commitGame(current, prepared[i], simulated[i].result, simulated[i].evidence, simulated[i].feats, true);
+  for (let i = 0; i < prepared.length; i++) current = commitGame(current, prepared[i], simulated[i].result, simulated[i].evidence, simulated[i].feats, true, compact);
   return current;
 }
 
@@ -934,7 +934,7 @@ export function simulateRemainingSeason(league: League, seedBase = 1): League {
 
 /** The same ordered prepare/engine/commit steps on an attempt-owned schedule. Replay logs
  * stay available for training and feats during the commit and are never retained on the schedule. */
-export function simulateRemainingSeasonHeadless(league: League, seedBase: number): League {
+export function simulateRemainingSeasonHeadless(league: League, seedBase: number, compact = false, stopAfterGame?: (league: League) => boolean): League {
   let current = { ...league, schedule: [...league.schedule] };
   const played = countPlayedByTeam(league.schedule);
   for (let idx = 0; idx < current.schedule.length; idx++) {
@@ -942,9 +942,10 @@ export function simulateRemainingSeasonHeadless(league: League, seedBase: number
     if (g.played) continue;
     if (gameBlocked(current, idx)) break;
     const { league: ready, prepared } = prepareGame(current, idx, seedBase, current.injuries ?? {}, undefined, played, true);
-    const result = simulateGame(prepared.input);
-    current = commitGame(ready, prepared, result, undefined, undefined, true);
+    const result = simulateGame(compact ? { ...prepared.input, capture: 'simulation' } : prepared.input);
+    current = commitGame(ready, prepared, result, undefined, undefined, true, compact);
     countPlayedGame(played, g);
+    if (stopAfterGame?.(current)) break;
   }
   return current;
 }

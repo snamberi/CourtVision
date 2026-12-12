@@ -206,7 +206,8 @@ export function MilestoneSetup({ history, config, change, onStart }: {
           changeConfig({ minutes: value === 'unlimited' ? value : Number(value) });
         }}>{RUNTIMES.map(value => <option key={value} value={value}>{formatHuntRuntime(value)}</option>)}</select></label>
         <label>Resource use <select value={config.resources} onChange={event => changeConfig({ resources: +event.target.value })}>
-          <option value={1}>Low</option><option value={2}>Balanced</option><option value={4}>High</option></select></label>
+          {[1, 2, 4, 8, 16].map(count => <option key={count} value={count}>{count === 1 ? '1 worker' : `Up to ${count} workers`}</option>)}
+        </select></label>
         <label>Games per team <select value={config.seasonGames} onChange={event => changeConfig({ seasonGames: +event.target.value })}>
           <option value={0}>Historical schedule length</option>{[10, 20, 40, 82].map(n => <option key={n} value={n}>{n} games</option>)}</select></label>
         <label>Pace <select value={config.pace} onChange={event => changeConfig({ pace: event.target.value as HuntConfig['pace'] })}>
@@ -215,6 +216,8 @@ export function MilestoneSetup({ history, config, change, onStart }: {
           <option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option></select></label>
         <label>Seed <input type="number" step="1" value={Number.isFinite(config.seed) ? config.seed : ''} onChange={event => changeConfig({ seed: event.target.valueAsNumber })} /></label>
         <label className="milestone-checkbox"><input type="checkbox" checked={config.injuries} onChange={event => changeConfig({ injuries: event.target.checked })} /> Injuries</label>
+        <label className="milestone-checkbox"><input type="checkbox" checked={config.lightweight !== false}
+          onChange={event => changeConfig({ lightweight: event.target.checked })} /> Lightweight simulation</label>
       </div>
       <p className="hint-text">{config.mode === 'combined' ? 'All milestones must happen in the same simulated timeline.' : 'Milestones can be met in different attempts. Compatible milestones share simulations.'}
         {config.minutes === 'unlimited' && ' Browsers may suspend hunts in background tabs.'}</p>

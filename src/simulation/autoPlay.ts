@@ -36,7 +36,7 @@ export interface AutoPlaySeasonSummary {
 }
 
 /** Auto-completes the forced All-Star Weekend (3pt contest, dunk contest, the game itself) using the same simulation the manual page uses, so Auto Play doesn't get permanently stuck at the break. */
-export function autoRunAllStarWeekend(league: League, awardSettings: AwardSettings, seed: number): {
+export function autoRunAllStarWeekend(league: League, awardSettings: AwardSettings, seed: number, headless = false): {
   league: League;
   mvpPlayerId: string | null;
   threePointChampionId: string | null;
@@ -60,9 +60,9 @@ export function autoRunAllStarWeekend(league: League, awardSettings: AwardSettin
     () => dunkRng.next(),
   );
 
-  const risingStars = existing.risingStars ?? withoutLog(simulateRisingStars(league, seed + 4));
+  const risingStars = existing.risingStars ?? withoutLog(simulateRisingStars(league, seed + 4, headless));
   const risingStarsMvp = existing.risingStarsMvp ?? (risingStars ? computeAllStarGameMVP(risingStars) : null);
-  const gameResult = existing.gameResult ?? simulateAllStarGame(league, awards, seed + 3);
+  const gameResult = existing.gameResult ?? simulateAllStarGame(league, awards, seed + 3, headless);
   const mvp = gameResult ? computeAllStarGameMVP(gameResult) : null;
 
   return {
@@ -216,8 +216,8 @@ function withoutDeadlineStop(league: League): League {
 }
 
 interface AllStarOutcome { allStarGameMVPPlayerId: string | null; threePointChampionId: string | null; dunkChampionId: string | null }
-function playAllStarBreak(league: League, awardSettings: AwardSettings, seed: number, guard: number, into: AllStarOutcome): League {
-  const asg = autoRunAllStarWeekend(league, awardSettings, seed + 90_000 + guard);
+function playAllStarBreak(league: League, awardSettings: AwardSettings, seed: number, guard: number, into: AllStarOutcome, headless = false): League {
+  const asg = autoRunAllStarWeekend(league, awardSettings, seed + 90_000 + guard, headless);
   into.allStarGameMVPPlayerId = asg.mvpPlayerId;
   into.threePointChampionId = asg.threePointChampionId;
   into.dunkChampionId = asg.dunkChampionId;
@@ -244,26 +244,28 @@ export interface AutoPlayHalfSeason {
  * class, trains, picks his next team) and then calls `autoPlayFromDraft`.
  */
 export function autoPlayToDraft(league: League, extras: GMLeagueExtras, controlledTeamId: string | null, awardSettings: AwardSettings, seed: number,
-  onCompletedSeason?: (league: League) => void, headless = false) {
-  const regular = playAutoRegularSeason(league, awardSettings, seed, headless);
-  return seasonToDraft(regular.league, extras, controlledTeamId, awardSettings, seed, regular.weekend, undefined, onCompletedSeason, headless);
+  onCompletedSeason?: (league: League) => void, headless = false, compact = false) {
+  const regular = playAutoRegularSeason(league, awardSettings, seed, headless, compact);
+  return finishAutoRegularToDraft(regular, extras, controlledTeamId, awardSettings, seed, onCompletedSeason, headless, compact);
 }
 
 /** The regular-season portion of Career Auto Play, also used by standalone season hunts. */
-export function playAutoRegularSeason(league: League, awardSettings: AwardSettings, seed: number, headless = false) {
+export function playAutoRegularSeason(league: League, awardSettings: AwardSettings, seed: number, headless = false,
+  compact = false, stop?: (league: League) => boolean) {
   const weekend: AllStarOutcome = { allStarGameMVPPlayerId: null, threePointChampionId: null, dunkChampionId: null };
   let currentLeague = withoutDeadlineStop(league);
   for (let guard = 0; guard < 5; guard++) {
-    currentLeague = headless ? simulateRemainingSeasonHeadless(currentLeague, seed) : simulateRemainingSeason(currentLeague, seed);
+    currentLeague = headless ? simulateRemainingSeasonHeadless(currentLeague, seed, compact, stop) : simulateRemainingSeason(currentLeague, seed);
+    if (stop?.(currentLeague)) break;
     if (!isAllStarBreakPending(currentLeague)) break;
-    currentLeague = playAllStarBreak(currentLeague, awardSettings, seed, guard, weekend);
+    currentLeague = playAllStarBreak(currentLeague, awardSettings, seed, guard, weekend, compact);
   }
   return { league: currentLeague, weekend };
 }
 
 /** Advance the same regular-season calendar with a supplied game-day engine. */
 export async function playAutoRegularSeasonAsync(league: League, awardSettings: AwardSettings, seed: number,
-  simulateRound: (league: League, seedBase: number) => Promise<League>) {
+  simulateRound: (league: League, seedBase: number) => Promise<League>, stop?: (league: League) => boolean, compact = false) {
   const weekend: AllStarOutcome = { allStarGameMVPPlayerId: null, threePointChampionId: null, dunkChampionId: null };
   let currentLeague = withoutDeadlineStop(league);
   for (let guard = 0; guard < 5; guard++) {
@@ -271,11 +273,18 @@ export async function playAutoRegularSeasonAsync(league: League, awardSettings: 
       const next = await simulateRound(currentLeague, seed);
       if (next === currentLeague) break;
       currentLeague = next;
+      if (stop?.(currentLeague)) return { league: currentLeague, weekend };
     }
     if (!isAllStarBreakPending(currentLeague)) break;
-    currentLeague = playAllStarBreak(currentLeague, awardSettings, seed, guard, weekend);
+    currentLeague = playAllStarBreak(currentLeague, awardSettings, seed, guard, weekend, compact);
   }
   return { league: currentLeague, weekend };
+}
+
+export function finishAutoRegularToDraft(regular: { league: League; weekend: AllStarOutcome }, extras: GMLeagueExtras,
+  controlledTeamId: string | null, awardSettings: AwardSettings, seed: number,
+  onCompletedSeason?: (league: League) => void, headless = false, compact = false) {
+  return seasonToDraft(regular.league, extras, controlledTeamId, awardSettings, seed, regular.weekend, undefined, onCompletedSeason, headless, compact);
 }
 
 /** `autoPlayToDraft` with each game day run by `simulateRound` (engine workers in parallel). */
@@ -288,7 +297,7 @@ export async function autoPlayToDraftAsync(league: League, extras: GMLeagueExtra
     return seasonToDraft({ ...league, playoffBracket: undefined }, extras, controlledTeamId, awardSettings, seed, none, league.playoffBracket, onCompletedSeason);
   }
   const regular = await playAutoRegularSeasonAsync(league, awardSettings, seed, simulateRound);
-  return seasonToDraft(regular.league, extras, controlledTeamId, awardSettings, seed, regular.weekend, undefined, onCompletedSeason, headlessPlayoffs);
+  return finishAutoRegularToDraft(regular, extras, controlledTeamId, awardSettings, seed, onCompletedSeason, headlessPlayoffs);
 }
 
 /** Where a stretch of the regular season stops (Story Mode's moments): a team's game count, the All-Star break, or the end. */
@@ -366,6 +375,7 @@ function seasonToDraft(
   existingBracket?: PlayoffBracket | null,
   onCompletedSeason?: (league: League) => void,
   headless = false,
+  compact = false,
 ): { league: League; extras: GMLeagueExtras; controlledTeamId: string | null; partial: AutoPlayHalfSeason } {
   let currentLeague = league;
   let currentExtras = extras;
@@ -373,7 +383,7 @@ function seasonToDraft(
 
   // 2. Playoffs.
   const bracket = existingBracket ?? autoGeneratePlayoffBracket(currentLeague);
-  const playoffResult = simulateFullPlayoffs(bracket, currentLeague, seed + 1000, headless);
+  const playoffResult = simulateFullPlayoffs(bracket, currentLeague, seed + 1000, headless, compact);
   currentLeague = playoffResult.league;
   const finals = playoffResult.bracket.rounds[playoffResult.bracket.rounds.length - 1]?.[0];
   const fmvp = finals ? computeFinalsMVP(finals, currentLeague) : null;

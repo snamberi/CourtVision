@@ -8,6 +8,8 @@
 - Hunts support pause, resume, stop, restart, and a fixed sample of up to 10 million attempts or no attempt limit. The dashboard refreshes every 250 ms and shows in-flight progress at season boundaries. History and checkpoints live on the device. The game keeps up to 12 finished hunt summaries, and can rebuild game box scores from their seeds. The browser writes no hunt attempts to Supabase.
 - **Unrealistic** opens optional controls for the selected player. Choose the original rotation, bench (10–18), sixth man (20–28), starter (30–34), superstar (36–40), or custom (1–48) regulation minutes. Usage and three-point settings change opportunity and shot selection. Fatigue can be disabled for the selected player. Injuries, foul-outs, and overtime can alter final minutes.
 - New hunts default to Career’s **Fast** league simulation for season, playoff and career pursuits. It uses detailed games for the selected player’s team and the postseason. Other regular-season games generate box scores for standings, development, and awards. Full remains available for detailed league games across all teams.
+- **Lightweight simulation** is on by default and can be used with either league setting. It skips commentary, replay annotations, league record-book updates, teammate assist histories, and unrelated milestone calculations. It keeps the compact box-score and development data required by rotation reviews, injuries, progression, awards, and playoffs. A permanent career target such as 10,000 points can finish during the career. Goals that depend on a final average, rank, Hall of Fame decision, or retirement age still use the completed timeline.
+- Desktop hunts can request one, two, four, eight, or sixteen workers. Browser-reported hardware and memory constrain the pool. Touch-first browsers use one worker. Workers take independent attempts as they become free, and results are committed in seed order. The NBA history asset downloads once per page and the hunt runs on the device.
 
 ## Performance benchmark
 
@@ -56,3 +58,23 @@ New hunts use seeded, game-local shot and usage variation. A player earns extra 
 In 1,200 paired games with 2015–16 Stephen Curry and matchups from Golden State's schedule, the new profile produced 13 games with 20–25 three-point attempts and nine 50-point games. The standard profile produced none of either. Average points went from 21.96 to 21.41, average three-point attempts from 7.38 to 7.25, and average minutes in games decided by ten or fewer from 36.49 to 37.71.
 
 The shared engine now reuses on-court lineups and matchups, updates fatigue in place, and copies each day's schedule once. On the same host, the standard engine benchmark dropped from 7.24 to 5.84 ms per game. The season segment dropped from 12.01 to 10.84 ms per game. Its seeded score checksum remained `953005102`, and a separate 56-game detailed replay comparison matched byte for byte.
+
+## Lightweight mode and parallel attempts
+
+The benchmark below compares Update 51 commit `7d42b76` with the lightweight path on the same machine with Node 22.22.2. It measures one worker and excludes browser startup and history loading. The full-season workload used 30 teams and an 82-game schedule. The career fixture uses 12 teams, a 20-game schedule, and a player starting at age 38.
+
+| Workload | Games evaluated | Before | Lightweight | Elapsed time reduction |
+|---|---:|---:|---:|---:|
+| 240 single-game attempts | 240 | 2.06 s | 1.99 s | 3.4% |
+| Three full seasons with playoffs | 3,935 | 28.72 s | 20.35 s | 29.1% |
+| Four late-career attempts | 628 | 6.17 s | 4.77 s | 22.7% |
+
+The seeded milestone checksums matched all three workloads, including season MVP, championships, scoring average, and retirement age. A separate 32-seed comparison matched both player box scores, injuries, fatigue, development evidence, and shooting feats. CPU time fell by 24.0% for the season fixture and 22.6% for the late-career fixture. The short single-game workload showed timing variation across runs.
+
+In Edge, 1,000 historical single-game attempts took 7.03 seconds with one worker and 5.11 seconds with four, including worker startup. The attempts returned identical seeded results. The browser requested the history asset once and issued zero hunt requests to Supabase. This measurement covers one desktop and the tested game sample. The eight- and sixteen-worker settings depend on the device's capabilities.
+
+In the baseline profile, the record book's insertions and garbage collection accounted for about 1.6 and 2.2 seconds of sampled time. Training and possession calculations remained major costs. The lightweight path skips the record book for milestone attempts, shares immutable play data, copies fewer training objects, caches background-player selection weights, and computes requested milestone statistics on demand. The numerical engine remains JavaScript. WebAssembly and a typed-array rewrite were deferred pending evidence that either would help the remaining hot paths.
+
+To reproduce the workload, bundle `scripts/bench/milestoneThroughput.ts` with Rolldown for Node and run the bundle. Use `node --cpu-prof` to collect a V8 profile. Copy the benchmark script to a checkout of the baseline commit for the paired comparison.
+
+Leaderboard views cache each page for 90 seconds and request only the fields they display. Reopening the same page and simultaneous consumers share the request. The public profile fetches retired-career stat lines when its career section opens. Automatic progress uploads send changed keys and career records for the server to merge, while ordinary screen visits share recently synced progress.

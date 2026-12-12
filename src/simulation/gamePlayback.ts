@@ -3,7 +3,16 @@ import type { PossessionResult } from './engine/possession';
 import { periodLabel } from './gameLength';
 
 /** Capture actual engine participants; presentation never consumes the seeded simulation RNG. */
-export function playbackFromPossession(result: PossessionResult): PossessionPlayback {
+export function playbackFromPossession(result: PossessionResult, evidenceOnly = false): PossessionPlayback {
+  if (evidenceOnly) {
+    for (const id in result.statDeltas) {
+      const line = result.statDeltas[id];
+      if (line.fga || line.fta) return { shooterId: id, shotMade: !!line.fgm,
+        shotType: typeof result.debug.shotType === 'string' ? result.debug.shotType : undefined,
+        ...(line.fta ? { freeThrows: { made: line.ftm ?? 0, attempted: line.fta } } : {}) };
+    }
+    return {};
+  }
   let shooterId: string | undefined, rebounderId: string | undefined, stealerId: string | undefined;
   let blockerId: string | undefined, assistId: string | undefined, foulerId: string | undefined;
   const foulerIds: string[] = [];

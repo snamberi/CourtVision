@@ -61,16 +61,28 @@ function teamProfile(team: TeamInput, opponent: TeamInput, input: SimulateGameOp
       shots: {} as GameEvidence['shots'][string],
     };
   });
-  return { players, points: 0, teamId: team.teamId, coach, defensiveIQ };
+  return { players, totals: weightTotals(players), points: 0, teamId: team.teamId, coach, defensiveIQ };
 }
 
 type Profile = ReturnType<typeof teamProfile>;
 type Participant = Profile['players'][number];
 type Weight = 'usage' | 'passing' | 'rebounding' | 'attackingGlass' | 'stealing' | 'blocking' | 'foul';
 
-function pick(players: Participant[], key: Weight, rng: RNG, excluded?: Participant): Participant {
+function weightTotals(players: ReadonlyArray<{ rebounding: number; attackingGlass: number; stealing: number; blocking: number; foul: number }>) {
+  const totals = { rebounding: 0, attackingGlass: 0, stealing: 0, blocking: 0, foul: 0 };
+  for (const p of players) {
+    totals.rebounding += p.rebounding; totals.attackingGlass += p.attackingGlass;
+    totals.stealing += p.stealing; totals.blocking += p.blocking; totals.foul += p.foul;
+  }
+  return totals;
+}
+
+function pick(team: Profile, key: Weight, rng: RNG, excluded?: Participant): Participant {
+  const players = team.players;
   let total = 0;
-  for (const p of players) if (p !== excluded) total += p[key] * (key === 'usage' ? 1 + (p.form?.usage ?? 0) : 1);
+  if (key === 'usage') for (const p of players) total += p.usage * (1 + (p.form?.usage ?? 0));
+  else if (key === 'passing') for (const p of players) { if (p !== excluded) total += p.passing; }
+  else total = team.totals[key];
   let ticket = rng.next() * total;
   for (const p of players) if (p !== excluded) {
     ticket -= p[key] * (key === 'usage' ? 1 + (p.form?.usage ?? 0) : 1);
@@ -108,10 +120,11 @@ function extendStarMinutes(team: Profile, duration: number) {
     extra += more;
   }
   for (const p of bench) update(p, -p.line.minutes * extra / available);
+  team.totals = weightTotals(team.players);
 }
 
 /** Produces real scoring totals and weighted player lines without pretending to have a replay. */
-export function simulateBackgroundGame(input: SimulateGameOptions): { result: GameResult; evidence: GameEvidence } {
+export function simulateBackgroundGame(input: SimulateGameOptions, compact = false): { result: GameResult; evidence: GameEvidence } {
   const { settings } = input;
   const rng = new RNG(settings.seed);
   const rules = applyEraRules(computeRuleMods(input.rules), settings);
@@ -127,24 +140,24 @@ export function simulateBackgroundGame(input: SimulateGameOptions): { result: Ga
   const pace = (home.coach.paceTendency + away.coach.paceTendency) / 2;
   const paceMultiplier = rules.paceMultiplier * (settings.eraPace ?? 1);
   const changes = (team: Profile, foe: Profile, homeCourt: number, clutch: boolean) => {
-    const shooter = pick(team.players, 'usage', rng);
+    const shooter = pick(team, 'usage', rng);
     const line = shooter.line;
     line.touches++;
     line.possessionsUsed++;
     if (rng.chance(bounded(.127 * settings.turnoverFrequencyMultiplier * rules.turnover.stealFrequency
       * (1 + (foe.defensiveIQ - shooter.player.attributes.offense.ballHandling) / 220), 0, .6))) {
       line.tov++;
-      if (rng.chance(.57)) { pick(foe.players, 'stealing', rng).line.stl++; line.turnoverBreakdown.steal = (line.turnoverBreakdown.steal ?? 0) + 1; }
+      if (rng.chance(.57)) { pick(foe, 'stealing', rng).line.stl++; if (!compact) line.turnoverBreakdown.steal = (line.turnoverBreakdown.steal ?? 0) + 1; }
       return;
     }
     for (let rebound = 0; rebound < 5; rebound++) {
-      const owner = rebound ? pick(team.players, 'attackingGlass', rng) : shooter;
+      const owner = rebound ? pick(team, 'attackingGlass', rng) : shooter;
       if (rebound) { owner.line.touches++; owner.line.possessionsUsed++; }
       const stats = owner.line;
       const shot = pickShot(owner, rng);
       let points = 0;
       if (rng.chance(bounded(.111 * settings.foulFrequency * rules.freeThrowFrequency * (shot.rim ? 1.44 : .65), 0, .7))) {
-        pick(foe.players, 'foul', rng).line.pf++;
+        pick(foe, 'foul', rng).line.pf++;
         const attempts = shot.three ? 3 : 2;
         stats.fta += attempts;
         const chance = bounded((.46 + owner.player.attributes.offense.freeThrow * .004) / Math.max(.1, rules.shot.freeThrowDifficulty), .05, .99);
@@ -156,7 +169,7 @@ export function simulateBackgroundGame(input: SimulateGameOptions): { result: Ga
         else stats.midrangeAttempts++;
         const bucket = owner.shots[shot.type] ??= { attempts: 0, makes: 0 };
         bucket.attempts++;
-        const blocker = pick(foe.players, 'blocking', rng);
+        const blocker = pick(foe, 'blocking', rng);
         blocker.line.blkAtt++;
         const blocked = rng.chance(bounded((shot.rim ? .078 : .032) * rules.blockFrequency * rules.blockSuccess
           * (1 + (blocker.player.attributes.defense.block - 55) / 110), 0, .5));
@@ -170,18 +183,20 @@ export function simulateBackgroundGame(input: SimulateGameOptions): { result: Ga
           else stats.midrangeMakes++;
           points = shot.three ? 3 : 2;
           if (team.players.length > 1 && rng.chance(bounded((shot.three ? .69 : .48) * rules.assistFrequency, 0, 1))) {
-            const assist = pick(team.players, 'passing', rng, owner).line;
+            const assist = pick(team, 'passing', rng, owner).line;
             assist.ast++;
-            const pair = bondKey(assist.playerId, stats.playerId);
-            assistPairs[pair] = (assistPairs[pair] ?? 0) + 1;
+            if (!compact) {
+              const pair = bondKey(assist.playerId, stats.playerId);
+              assistPairs[pair] = (assistPairs[pair] ?? 0) + 1;
+            }
           }
         } else {
           if (blocked) { blocker.line.blk++; stats.ba++; }
           if (rebound < 4 && rng.chance(bounded(.206 * rules.reboundOffense / Math.max(.1, rules.reboundDefense), 0, .65))) {
-            pick(team.players, 'attackingGlass', rng).line.oreb++;
+            pick(team, 'attackingGlass', rng).line.oreb++;
             continue;
           }
-          if (rng.chance(.905)) pick(foe.players, 'rebounding', rng).line.dreb++;
+          if (rng.chance(.905)) pick(foe, 'rebounding', rng).line.dreb++;
         }
       }
       stats.points += points;
@@ -212,7 +227,7 @@ export function simulateBackgroundGame(input: SimulateGameOptions): { result: Ga
   while (home.points === away.points && overtime < 8) { playPeriod(overtimeLengthMinutes || 5, true); overtime++; }
   if (home.points === away.points) {
     const winner = rng.chance(.5) ? home : away;
-    const line = pick(winner.players, 'usage', rng).line;
+    const line = pick(winner, 'usage', rng).line;
     line.fta++; line.ftm++; line.points++; line.clutchPoints++; winner.points++;
   }
   const overtimeMinutes = overtime * (overtimeLengthMinutes || 5);
@@ -236,7 +251,7 @@ export function simulateBackgroundGame(input: SimulateGameOptions): { result: Ga
     result: {
       simulationDetail: 'background', homeTeamId: home.teamId, awayTeamId: away.teamId,
       homeScore: home.points, awayScore: away.points, homeBox: box(home), awayBox: box(away),
-      possessionLog: [], assistPairs, seed: settings.seed ?? 1, injuries, regulationPeriods: numberOfQuarters,
+      possessionLog: [], ...(!compact ? { assistPairs } : {}), seed: settings.seed ?? 1, injuries, regulationPeriods: numberOfQuarters,
     },
   };
 }

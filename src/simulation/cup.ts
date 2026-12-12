@@ -146,17 +146,18 @@ export function cupQualifiers(league: League, cup: CupState): { teamId: string; 
   return picked.slice(0, MIN_TEAMS).sort((a, b) => b.s - a.s).map(({ teamId, conference, winner }) => ({ teamId, conference, winner }));
 }
 
-function play(league: League, stage: CupStage, slot: number, home: string, away: string, seed: number): CupGame {
+function play(league: League, stage: CupStage, slot: number, home: string, away: string, seed: number, headless: boolean): CupGame {
   const r = simulateGame({
+    ...(headless ? { capture: 'box' as const } : {}),
     home: teamGameInput(league, home), away: teamGameInput(league, away),
     settings: { ...league.settings, seed, injuriesEnabled: false }, rules: league.rulesSettings, moraleImpact: league.coachingSettings?.moraleImpact,
   });
   return { id: `cup-${stage}-${slot}`, stage, slot, homeTeamId: home, awayTeamId: away, homeScore: r.homeScore, awayScore: r.awayScore,
-    winnerTeamId: r.homeScore > r.awayScore ? home : away, homeBox: r.homeBox, awayBox: r.awayBox, replay: packResult(r) };
+    winnerTeamId: r.homeScore > r.awayScore ? home : away, homeBox: r.homeBox, awayBox: r.awayBox, ...(!headless ? { replay: packResult(r) } : {}) };
 }
 
 /** Called after every completed game day: plays the knockouts the night the group stage finishes. */
-export function advanceCup(league: League): League {
+export function advanceCup(league: League, headless = false): League {
   const cup = league.cup;
   if (!cup || cup.knockout || cup.season !== league.season || !cupGroupStageComplete(league)) return league;
   const qualifiers = cupQualifiers(league, cup);
@@ -168,18 +169,18 @@ export function advanceCup(league: League): League {
   let qfPairs: [string, string][];
   if (byConf.every(list => list.length === 4)) qfPairs = byConf.flatMap(s => [[s[0], s[3]], [s[1], s[2]]] as [string, string][]);
   else { const s = qualifiers.map(q => q.teamId); qfPairs = [[s[0], s[7]], [s[3], s[4]], [s[1], s[6]], [s[2], s[5]]].filter(p => p[0] && p[1]) as [string, string][]; }
-  qfPairs.forEach(([a, b], i) => games.push(play(league, 'qf', i, a, b, seed + i)));
+  qfPairs.forEach(([a, b], i) => games.push(play(league, 'qf', i, a, b, seed + i, headless)));
   const qfWinners = games.filter(g => g.stage === 'qf').map(g => g.winnerTeamId);
   const seedOf = (id: string) => qualifiers.findIndex(q => q.teamId === id);
   const higherFirst = (a: string, b: string): [string, string] => seedOf(a) <= seedOf(b) ? [a, b] : [b, a];
   const sfPairs: [string, string][] = [];
   for (let i = 0; i + 1 < qfWinners.length; i += 2) sfPairs.push(higherFirst(qfWinners[i], qfWinners[i + 1]));
-  sfPairs.forEach(([a, b], i) => games.push(play(league, 'sf', i, a, b, seed + 10 + i)));
+  sfPairs.forEach(([a, b], i) => games.push(play(league, 'sf', i, a, b, seed + 10 + i, headless)));
   const finalists = games.filter(g => g.stage === 'sf').map(g => g.winnerTeamId);
   let championTeamId: string | null = null, runnerUpTeamId: string | null = null;
   if (finalists.length === 2) {
     const [a, b] = higherFirst(finalists[0], finalists[1]);
-    const f = play(league, 'final', 0, a, b, seed + 20);
+    const f = play(league, 'final', 0, a, b, seed + 20, headless);
     games.push(f);
     championTeamId = f.winnerTeamId; runnerUpTeamId = f.winnerTeamId === a ? b : a;
   }

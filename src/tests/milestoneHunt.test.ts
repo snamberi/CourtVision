@@ -14,6 +14,8 @@ import { RNG } from '../simulation/engine/rng';
 import { teamGameInput } from '../simulation/league';
 import type { PlayerSeason } from '../simulation/types';
 import { generateFullLeague } from '../simulation/leagueGenerator';
+import { gameFeatsRecord } from '../simulation/gameFeats';
+import { gameEvidence } from '../simulation/playerDevelopment';
 
 const goal = (id: number, unit: Milestone['unit'], metric: string, value: number): Milestone =>
   ({ id, unit, groups: [[{ metric, op: '>=', value, minimum: 1 }]] });
@@ -85,6 +87,15 @@ describe('Milestone Hunt conditions', () => {
     expect(rarity(1, 1)).toBeUndefined();
     expect(rarity(0, 100)?.high).toBeGreaterThan(0.03);
     expect(rarity(50, 100)?.rate).toBe(0.5);
+  });
+
+  it('continues reserving deterministic seeds while other workers finish out of order', () => {
+    const hunt = newHunt({ ...options, milestones: [goal(1, 'game', 'points', 60), goal(2, 'career', 'age', 45)] }, 'workers');
+    const original = nextTasks(hunt, 5);
+    const first = nextTasks(hunt, 2);
+    expect(nextTasks(hunt, 3, first)).toEqual(original.slice(2));
+    const committed = acceptAttempt(hunt, first[0], { counts: { games: 1, seasons: 0, careers: 0 }, matches: {} }, 10);
+    expect(nextTasks(committed, 3, first.slice(1))).toEqual(original.slice(2));
   });
 });
 
@@ -227,6 +238,42 @@ it('supports ten million fixed attempts and lets each limit be configured indepe
   const [task] = nextTasks({ ...hunt, attempts: 10_000_000 }, 1);
   expect(task.attempt).toBe(10_000_001);
   expect(acceptAttempt(hunt, task, { matches: {}, counts: { games: 1, seasons: 0, careers: 0 } }, 1).reason).toBeUndefined();
+});
+
+it('ends a lightweight career after a permanent total while retirement goals still use completed careers', async () => {
+  const { league, extras } = generateFullLeague(72, 4, 10, 6, '2026', { priorSeasons: false });
+  const team = league.teams[0];
+  const player = team.seasons[0];
+  team.seasons[0] = { ...player, age: 45 };
+  const world: HuntWorld = { league, extras, teamId: team.teamId, playerId: player.playerId, start: 2026, simulationDetail: 'fast' };
+  const points = goal(1, 'career', 'points', 1);
+  const early = await simulateHuntAttempt(world, 'career', 100, [points]);
+  expect(early.matches[1]?.success).toBe(true);
+  expect(early.matches[1]?.observation.detail).toBe('Milestones reached during the career');
+  expect(early.counts.careers).toBe(0);
+  const complete = await simulateHuntAttempt(world, 'career', 100, [points, goal(2, 'career', 'age', 45)]);
+  const reference = await simulateHuntAttempt({ ...world, lightweight: false }, 'career', 100, [points, goal(2, 'career', 'age', 45)]);
+  expect(complete.matches[2]?.success).toBe(true);
+  expect(complete.matches[1]?.observation.stats.points).toBe(reference.matches[1]?.observation.stats.points);
+  expect(complete.counts).toEqual(reference.counts);
+  expect(early.counts.games).toBeLessThan(complete.counts.games);
+}, 20_000);
+
+it('collects identical development and award-relevant feats without replay commentary', () => {
+  const { league } = generateFullLeague(122, 4, 11, 6, '2026', { priorSeasons: false });
+  const home = teamGameInput(league, league.teams[0].teamId);
+  const away = teamGameInput(league, league.teams[1].teamId);
+  for (let seed = 1; seed <= 32; seed++) {
+    const settings = { ...league.settings, seed, injuriesEnabled: true };
+    const detailed = simulateGame({ home, away, settings });
+    const lightweight = simulateGame({ home, away, settings, capture: 'simulation' });
+    expect(lightweight.homeBox).toEqual(detailed.homeBox);
+    expect(lightweight.awayBox).toEqual(detailed.awayBox);
+    expect(lightweight.injuries).toEqual(detailed.injuries);
+    expect(lightweight.endingFatigue50).toEqual(detailed.endingFatigue50);
+    expect(gameEvidence(lightweight)).toEqual(gameEvidence(detailed));
+    expect(gameFeatsRecord(lightweight)).toEqual(gameFeatsRecord(detailed));
+  }
 });
 
 it('starts the selected version in a different era with custom minutes, usage and growth', async () => {

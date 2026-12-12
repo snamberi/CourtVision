@@ -1,6 +1,6 @@
 import type { GameResult, PlayerStatLine } from '../simulation/boxscore';
 import type { SeasonStatTotals } from '../simulation/types';
-import { COUNTING, DOUBLES, RATE_STATS, metricFor, type Milestone, type Operator, type Unit } from './model';
+import { AWARDS, COUNTING, DOUBLES, FEATS, HIGHS, RATE_STATS, metricFor, type Milestone, type Operator, type Unit } from './model';
 
 export interface Observation {
   unit: Unit;
@@ -44,6 +44,13 @@ export function evaluate(milestone: Milestone, observation: Observation): Match 
 }
 
 const monotonic = new Set<string>([...COUNTING.map(([id]) => id), ...DOUBLES.map(([id]) => id), 'games', 'seasons']);
+const permanent = new Set<string>([...monotonic, ...AWARDS.map(([id]) => id), ...FEATS.map(([id]) => id), ...HIGHS.map(([id]) => id)]);
+
+/** These branches cannot flip from a success to a failure after another game. */
+export function permanentCareerGoal(milestone: Milestone): Milestone {
+  return { ...milestone, groups: milestone.groups.filter(group => group.every(condition =>
+    permanent.has(condition.metric) && (condition.op === '>' || condition.op === '>='))) };
+}
 
 /** Once every branch exceeds an upper bound on a counting stat, no future season can recover it. */
 export function cannotRecover(milestone: Milestone, stats: Record<string, number>) {
@@ -64,7 +71,34 @@ export function lineFor(game: GameResult, id: string): { line: PlayerStatLine; t
     margin: (game.homeScore - game.awayScore) * (home ? 1 : -1) };
 }
 
-export function numbersFor(line: PlayerStatLine | SeasonStatTotals, games?: number) {
+const rateById = new Map<string, string>(RATE_STATS.map(([id, , attempts]) => [id, attempts]));
+const minDoubleCategories = new Map<string, number>(DOUBLES.map(([id], index) => [id, index + 2]));
+
+export function numbersFor(line: PlayerStatLine | SeasonStatTotals, games?: number, required?: ReadonlySet<string>) {
+  if (required) {
+    const stats: Record<string, number> = {};
+    const read = (key: string) => key === 'rebounds' ? line.oreb + line.dreb : key === 'shotAttempts' ? line.fga + line.fta
+      : (line as Partial<SeasonStatTotals & PlayerStatLine>)[key as keyof SeasonStatTotals] as number | undefined;
+    for (const key of required) {
+      let value: number | undefined;
+      const rate = rateById.get(key);
+      const needed = minDoubleCategories.get(key);
+      if (key === 'games') value = games;
+      else if (key.startsWith('avg.')) {
+        const total = read(key.slice(4));
+        if (total !== undefined && games) value = total / games;
+      } else if (rate) {
+        const attempts = read(rate) ?? 0;
+        if (attempts > 0) value = key === 'tsPct' ? 100 * line.points / (2 * (line.fga + 0.44 * line.fta))
+          : 100 * (read(rate.replace('a', 'm')) ?? 0) / attempts;
+      } else if (needed && games === undefined) {
+        const categories = Number(line.points >= 10) + Number(line.oreb + line.dreb >= 10) + Number(line.ast >= 10) + Number(line.stl >= 10) + Number(line.blk >= 10);
+        value = Number(categories >= needed);
+      } else value = read(key);
+      if (value !== undefined) stats[key] = value;
+    }
+    return stats;
+  }
   const values: Record<string, number> = { ...line as SeasonStatTotals, rebounds: line.oreb + line.dreb, shotAttempts: line.fga + line.fta };
   delete values.playerId;
   delete values.turnoverBreakdown;

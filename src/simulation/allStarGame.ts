@@ -30,11 +30,12 @@ function draftSquads(allStars: AwardWinner[]): [string[], string[]] {
 }
 
 /** An exhibition between two hand-picked squads: fast-paced, defense-optional, minutes shared out evenly. */
-function playShowcase(league: League, seasonsA: PlayerSeason[], seasonsB: PlayerSeason[], seed: number): GameResult {
+function playShowcase(league: League, seasonsA: PlayerSeason[], seasonsB: PlayerSeason[], seed: number, headless: boolean): GameResult {
   const showcase = (roster: PlayerSeason[]) => roster.map((s, i) => ({ ...s, rotationRole: i < 5 ? 'starter' as const : 'bench' as const,
     minutes: { mode: 'TARGET' as const, target: league.settings.era.numberOfQuarters * league.settings.era.quarterLengthMinutes * 5 / roster.length } }));
   const allStarCoach = { ...defaultCoachTendencies(), paceTendency: 90, rotationDepth: Math.max(seasonsA.length, seasonsB.length), starUsage: 30, benchUsage: 80 }; // up-tempo, showcase-style pace
   return simulateGame({
+    ...(headless ? { capture: 'box' as const } : {}),
     home: { teamId: 'ALLSTAR_A', seasons: showcase(seasonsA), coach: allStarCoach, chemistry: 60 },
     away: { teamId: 'ALLSTAR_B', seasons: showcase(seasonsB), coach: allStarCoach, chemistry: 60 },
     settings: { ...league.settings, seed, teamChemistryEnabled: false, injuriesEnabled: false },
@@ -55,7 +56,7 @@ function findSeason(league: League, playerId: string): PlayerSeason | null {
  * conference, otherwise two squads snake-drafted from the pool. Uses a fast-paced, defense-optional
  * coaching profile (like the real event) rather than each player's actual team coach settings.
  */
-export function simulateAllStarGame(league: League, awards: SeasonAwards, seed = Date.now()): AllStarGameResult | null {
+export function simulateAllStarGame(league: League, awards: SeasonAwards, seed = Date.now(), headless = false): AllStarGameResult | null {
   const selection = league.allStarWeekend?.season === (league.season ?? '') ? league.allStarWeekend.voting?.selected ?? awards.allStars : awards.allStars;
   if (selection.length < 10) return null;
   const draft = league.allStarWeekend?.season === (league.season ?? '') && league.allStarWeekend.format === 'captains' ? league.allStarWeekend.draft : undefined;
@@ -65,7 +66,7 @@ export function simulateAllStarGame(league: League, awards: SeasonAwards, seed =
     if (a.length >= 5 && b.length >= 5) return {
       squadA: { name: `Team ${draft.captainA.split(' ').slice(-1)[0]}`, playerIds: draft.teamA },
       squadB: { name: `Team ${draft.captainB.split(' ').slice(-1)[0]}`, playerIds: draft.teamB },
-      result: playShowcase(league, a, b, seed),
+      result: playShowcase(league, a, b, seed, headless),
     };
   }
   const byConference = selection.every((w) => w.conference);
@@ -80,7 +81,7 @@ export function simulateAllStarGame(league: League, awards: SeasonAwards, seed =
   return {
     squadA: { name: byConference ? 'East' : 'Team ' + (seasonsA[0]?.playerId ?? 'A'), playerIds: teamAIds },
     squadB: { name: byConference ? 'West' : 'Team ' + (seasonsB[0]?.playerId ?? 'B'), playerIds: teamBIds },
-    result: playShowcase(league, seasonsA, seasonsB, seed),
+    result: playShowcase(league, seasonsA, seasonsB, seed, headless),
   };
 }
 
@@ -98,13 +99,13 @@ export function withoutLog(game: AllStarGameResult | null): AllStarGameResult | 
 }
 
 /** The Rising Stars game: this season's rookies against last year's rookies. Null when either side can't field five. */
-export function simulateRisingStars(league: League, seed = Date.now()): AllStarGameResult | null {
+export function simulateRisingStars(league: League, seed = Date.now(), headless = false): AllStarGameResult | null {
   const { rookies, sophomores } = risingStarsRosters(league);
   if (rookies.length < 5 || sophomores.length < 5) return null;
   return {
     squadA: { name: 'Rookies', playerIds: rookies.map((s) => s.playerId) },
     squadB: { name: 'Sophomores', playerIds: sophomores.map((s) => s.playerId) },
-    result: playShowcase(league, rookies, sophomores, seed),
+    result: playShowcase(league, rookies, sophomores, seed, headless),
   };
 }
 

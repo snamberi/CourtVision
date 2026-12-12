@@ -138,15 +138,25 @@ export function parseNbaHistory(bytes: Uint8Array): NbaHistory {
   return h;
 }
 
+let cachedBytes: Promise<ArrayBuffer> | null = null;
+export function loadNbaHistoryBytes(url?: string): Promise<ArrayBuffer> {
+  if (!cachedBytes) {
+    const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+    cachedBytes = fetch(url ?? `${base}${NBA_HISTORY_URL}`).then(r => {
+      if (!r.ok) throw new Error(`NBA history data could not be loaded (${r.status}).`);
+      return r.arrayBuffer();
+    }).catch(error => { cachedBytes = null; throw error; });
+  }
+  return cachedBytes;
+}
+
 let cached: Promise<NbaHistory> | null = null;
 /** Fetches and parses the asset once per session (browser). */
 export function loadNbaHistory(url?: string): Promise<NbaHistory> {
   if (!cached) {
-    const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
-    cached = fetch(url ?? `${base}${NBA_HISTORY_URL}`).then(r => {
-      if (!r.ok) throw new Error(`NBA history data could not be loaded (${r.status}).`);
-      return r.arrayBuffer();
-    }).then(buf => parseNbaHistory(new Uint8Array(buf))).catch(e => { cached = null; throw e; });
+    cached = loadNbaHistoryBytes(url).then(buf => parseNbaHistory(new Uint8Array(buf))).catch(e => {
+      cached = null; cachedBytes = null; throw e;
+    });
   }
   return cached;
 }

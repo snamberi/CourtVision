@@ -40,7 +40,7 @@ export interface TeamInput {
 
 export interface SimulateGameOptions {
   /** Headless output. Development retains the events used by training and season feats. */
-  capture?: 'development' | 'box';
+  capture?: 'development' | 'simulation' | 'box';
   recordTargets50?: import('../replayStories50').RecordTarget50[];
   moraleImpact?: number;
   home: TeamInput;
@@ -77,10 +77,11 @@ export const BLOWOUT_START = 10;
 const PACE_DURATION: Record<LivePace, number> = { slow: 1.22, normal: 1, fast: 0.8 };
 
 /** The possession's debug record, plus the shot's distance in feet when a field goal was tried. */
-function shotDebug(result: PossessionResult, rng: RNG, line: number, buzzer: boolean): Record<string, unknown> {
+function shotDebug(result: PossessionResult, rng: RNG, line: number, buzzer: boolean, evidenceOnly = false): Record<string, unknown> | undefined {
   const type = result.debug.shotType;
-  if (typeof type !== 'string' || !Object.values(result.statDeltas).some(d => (d.fga ?? 0) > 0)) return result.debug;
-  return { ...result.debug, shotFeet: shotFeet(type, rng, { line, deep: result.debug.deep === true, buzzer }) };
+  if (typeof type !== 'string' || !Object.values(result.statDeltas).some(d => (d.fga ?? 0) > 0)) return evidenceOnly ? undefined : result.debug;
+  const feet = shotFeet(type, rng, { line, deep: result.debug.deep === true, buzzer });
+  return evidenceOnly ? { shotFeet: feet } : { ...result.debug, shotFeet: feet };
 }
 
 export function possessionsPerQuarter(quarterLengthMinutes: number, pacePreset: GameSettings['pacePreset'], paceModifier: number, rulesPaceMultiplier = 1): number {
@@ -172,6 +173,8 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
   const away = override ? teamWithMinuteOverride(opts.away, settings) : opts.away;
   const recordLog = opts.capture !== 'box';
   const detailed = opts.capture === undefined;
+  const evidenceOnly = opts.capture === 'simulation';
+  const emptyEvents: string[] = [];
   const streaksEnabled = settings.milestonePerformance !== 'classic';
   const customBadges = opts.customBadges ?? [];
   const rng = new RNG(settings.seed);
@@ -412,7 +415,7 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
 
       const result = simulatePossession({
         performance,
-        captureEvents: recordLog,
+        captureEvents: recordLog && !evidenceOnly,
         offense: offenseOnCourt,
         defense: defenseOnCourt,
         matchups,
@@ -478,13 +481,13 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
         durationSeconds: secondsPerPossession,
         offenseTeamId: offenseIsHome ? home.teamId : away.teamId,
         ballHandlerId: result.ballHandlerId,
-        playback: playbackFromPossession(result),
+        playback: playbackFromPossession(result, evidenceOnly),
         action: result.debug.action as string ?? result.debug.shotType as string ?? 'possession',
-        events: extraEvents.length > 0 ? [...result.events, ...extraEvents] : result.events,
+        events: evidenceOnly ? emptyEvents : extraEvents.length > 0 ? [...result.events, ...extraEvents] : result.events,
         result: result.result as PossessionLogEntry['result'],
-        debug: shotDebug(result, shotRng, settings.era.threePointLineDistance, clock <= 2 && secondsPerPossession >= clock),
-        onCourtHome: hOnCourtIds.slice(),
-        onCourtAway: aOnCourtIds.slice(),
+        debug: shotDebug(result, shotRng, settings.era.threePointLineDistance, clock <= 2 && secondsPerPossession >= clock, evidenceOnly),
+        onCourtHome: evidenceOnly ? hOnCourtIds : hOnCourtIds.slice(),
+        onCourtAway: evidenceOnly ? aOnCourtIds : aOnCourtIds.slice(),
         homeScoreAfter: homeBox.points,
         awayScoreAfter: awayBox.points,
         ...(secondChance ? { secondChance: true } : {}),
