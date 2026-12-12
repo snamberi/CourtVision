@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadNbaHistory, type NbaHistory } from '../../history/nbaHistoryData';
-import { attemptLimit, newHunt, rarity, type HuntState, type RecordedMatch } from '../../milestone/hunt';
-import { checkMilestone, describeMilestone, METRICS, newMilestone, UNITS, type Counts, type HuntConfig } from '../../milestone/model';
+import { attemptLimit, newHunt, rarity, runtimeLimit, type HuntState, type RecordedMatch } from '../../milestone/hunt';
+import { checkMilestone, describeMilestone, formatHuntRuntime, METRICS, newMilestone, UNITS, type Counts, type HuntConfig } from '../../milestone/model';
 import { inspectHuntGame, runHunt } from '../../milestone/runner';
 import { readHunts, saveCheckpoint, writeHunts } from '../../milestone/storage';
 import type { GameResult } from '../../simulation/boxscore';
@@ -13,7 +13,10 @@ import { MilestoneSetup } from './MilestoneSetup';
 import './milestoneHunt.css';
 
 const n = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 2 });
-const elapsed = (ms: number) => `${Math.floor(ms / 60_000)}m ${Math.floor(ms / 1000) % 60}s`;
+const elapsed = (ms: number) => {
+  const minutes = Math.floor(ms / 60_000);
+  return `${minutes >= 60 ? `${Math.floor(minutes / 60)}h ` : ''}${minutes % 60}m ${Math.floor(ms / 1000) % 60}s`;
+};
 const percent = (value: number) => (100 * value).toLocaleString(undefined, { maximumFractionDigits: 3 }) + '%';
 const initialConfig = (): HuntConfig => ({
   player: '', endYear: 0, seed: Math.floor(Math.random() * 1_000_000_000), mode: 'independent', sample: 'first',
@@ -31,6 +34,8 @@ function HuntResults({ hunt, running, name, onInspect, inFlight }: {
 }) {
   const complete = successCount(hunt);
   const maxAttempts = attemptLimit(hunt.config);
+  const maxRuntime = runtimeLimit(hunt.config);
+  const runtime = Number.isFinite(maxRuntime) ? `Runtime limit ${formatHuntRuntime(maxRuntime / 60_000)}` : formatHuntRuntime('unlimited');
   const start = hunt.config.careerStart?.seasonYear ?? hunt.config.endYear - 1;
   const status = running ? 'Running' : hunt.reason === 'achieved' ? 'Milestones met' : hunt.reason === 'sample' ? 'Attempt limit reached'
     : hunt.reason === 'time' ? 'Runtime limit reached' : hunt.reason === 'stopped' ? 'Stopped' : 'Paused';
@@ -53,7 +58,7 @@ function HuntResults({ hunt, running, name, onInspect, inFlight }: {
         ? `All milestones were met together on attempt ${n(Object.values(hunt.jointFirst)[0].attempt)}.`
         : 'Individual hits count as previews until every milestone is met in one timeline.'}</p>}
       {jointRate && <p>Combined sample · {hunt.jointSuccesses} of {n(hunt.attempts)} timelines · {percent(jointRate.rate)} (95% interval {percent(jointRate.low)}–{percent(jointRate.high)})</p>}
-      <p className="hint-text">{hunt.config.simulationDetail === 'fast' ? 'Fast league simulation' : 'Full league simulation'} · {hunt.config.minutes} minute limit. Browsers may suspend work in background tabs.</p>
+      <p className="hint-text">{hunt.config.simulationDetail === 'fast' ? 'Fast league simulation' : 'Full league simulation'} · {runtime}. Browsers may suspend work in background tabs.</p>
     </section>
     <div className="milestone-results-grid">{hunt.config.milestones.map((m, index) => {
       const result = hunt.milestones[m.id];

@@ -212,13 +212,17 @@ describe('Seeded detailed versus rapid parity', () => {
   }, 25_000);
 });
 
-it('supports ten million fixed attempts and retains time bounds for unlimited attempts', () => {
+it('supports ten million fixed attempts and lets each limit be configured independently', () => {
   const config = { ...options, attempts: HARD_ATTEMPTS, sample: 'fixed' as const };
   expect(attemptLimit(config)).toBe(10_000_000);
   const unlimited = { ...config, continuous: true };
   expect(attemptLimit(unlimited)).toBe(Infinity);
-  expect(runtimeLimit(unlimited)).toBe(unlimited.minutes * 60_000);
-  expect(runtimeLimit({ ...unlimited, minutes: Infinity })).toBe(60 * 60_000);
+  expect(runtimeLimit({ ...unlimited, minutes: 60 })).toBe(60 * 60_000);
+  expect(runtimeLimit({ ...unlimited, minutes: 24 * 60 })).toBe(24 * 3_600_000);
+  expect(runtimeLimit({ ...unlimited, minutes: Infinity })).toBe(24 * 3_600_000);
+  const noRuntimeLimit = { ...config, minutes: 'unlimited' as const };
+  expect(runtimeLimit(noRuntimeLimit)).toBe(Infinity);
+  expect(attemptLimit(noRuntimeLimit)).toBe(10_000_000);
   const hunt = newHunt(unlimited, 'unlimited');
   const [task] = nextTasks({ ...hunt, attempts: 10_000_000 }, 1);
   expect(task.attempt).toBe(10_000_001);

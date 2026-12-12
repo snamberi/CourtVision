@@ -4,13 +4,15 @@ import type { NbaHistory } from '../../history/nbaHistoryData';
 import { FIRST_START_YEAR } from '../../history/historicalLeague';
 import { primaryPosition } from '../../simulation/teamStatus';
 import { huntOriginalTeam, huntStartingTeams, playerPreview } from '../../milestone/player';
-import { checkMilestone, defaultCondition, HUNT_ROTATIONS, METRICS, metricFor, newMilestone, OPERATORS, UNITS,
+import { HARD_MINUTES } from '../../milestone/hunt';
+import { checkMilestone, defaultCondition, formatHuntRuntime, HUNT_ROTATIONS, METRICS, metricFor, newMilestone, OPERATORS, UNITS,
   type Condition, type HuntConfig, type HuntPlayerTuning, type Milestone, type Operator, type Unit } from '../../milestone/model';
 import { Modal } from '../Modal';
 import { PixelIcon } from '../PixelIcon';
 import { PlayerAvatar } from '../PlayerAvatar';
 
 const ATTEMPTS = [100, 1000, 10_000, 100_000, 1_000_000, 10_000_000];
+const RUNTIMES = [1, 5, 15, 30, 60, 120, 240, 480, 720, HARD_MINUTES, 'unlimited'] as const;
 const formatYear = (start: number) => `${start}–${String(start + 1).slice(-2)}`;
 
 function UnrealisticSettings({ current, onApply, onClose }: {
@@ -113,6 +115,8 @@ export function MilestoneSetup({ history, config, change, onStart }: {
   const [position, setPosition] = useState('');
   const [decade, setDecade] = useState(0);
   const [unrealistic, setUnrealistic] = useState(false);
+  const fixedSampleLabel = !config.continuous ? 'Complete a fixed sample'
+    : config.minutes === 'unlimited' ? 'Run until stopped' : 'Run until the time limit';
   const changeConfig = (patch: Partial<HuntConfig>) => change({ ...config, ...patch });
   const changeStart = (patch: NonNullable<HuntConfig['careerStart']>) =>
     changeConfig({ careerStart: { ...config.careerStart, ...patch } });
@@ -190,15 +194,17 @@ export function MilestoneSetup({ history, config, change, onStart }: {
           <option value="independent">Independent Hunt</option><option value="combined">Combined Hunt</option>
         </select></label>
         <label>Stop rule <select value={config.sample} onChange={event => changeConfig({ sample: event.target.value as HuntConfig['sample'] })}>
-          <option value="first">Stop when milestones are met</option><option value="fixed">{config.continuous ? 'Run until the time limit' : 'Complete a fixed sample'}</option>
+          <option value="first">Stop when milestones are met</option><option value="fixed">{fixedSampleLabel}</option>
         </select></label>
         <label>Maximum attempts <select value={config.continuous ? 'unlimited' : config.attempts} onChange={event => {
           const value = event.target.value;
           changeConfig(value === 'unlimited' ? { continuous: true } : { continuous: false, attempts: +value });
         }}>{ATTEMPTS.map(n => <option key={n} value={n}>{n.toLocaleString()}</option>)}
           <option value="unlimited">No attempt limit</option></select></label>
-        <label>Maximum runtime <select value={config.minutes} onChange={event => changeConfig({ minutes: +event.target.value })}>
-          {[1, 5, 15, 30, 60].map(n => <option key={n} value={n}>{n} min</option>)}</select></label>
+        <label>Maximum runtime <select value={config.minutes} onChange={event => {
+          const value = event.target.value;
+          changeConfig({ minutes: value === 'unlimited' ? value : Number(value) });
+        }}>{RUNTIMES.map(value => <option key={value} value={value}>{formatHuntRuntime(value)}</option>)}</select></label>
         <label>Resource use <select value={config.resources} onChange={event => changeConfig({ resources: +event.target.value })}>
           <option value={1}>Low</option><option value={2}>Balanced</option><option value={4}>High</option></select></label>
         <label>Games per team <select value={config.seasonGames} onChange={event => changeConfig({ seasonGames: +event.target.value })}>
@@ -211,7 +217,7 @@ export function MilestoneSetup({ history, config, change, onStart }: {
         <label className="milestone-checkbox"><input type="checkbox" checked={config.injuries} onChange={event => changeConfig({ injuries: event.target.checked })} /> Injuries</label>
       </div>
       <p className="hint-text">{config.mode === 'combined' ? 'All milestones must happen in the same simulated timeline.' : 'Milestones can be met in different attempts. Compatible milestones share simulations.'}
-        {config.continuous ? ' The runtime limit remains active.' : ''}</p>
+        {config.minutes === 'unlimited' && ' Browsers may suspend hunts in background tabs.'}</p>
     </section>
     <section className="arena-panel">
       <h2>Career & league setup</h2>

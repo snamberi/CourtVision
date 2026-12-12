@@ -45,7 +45,7 @@ export interface HuntConfig {
   mode: 'independent' | 'combined';
   sample: 'first' | 'fixed';
   attempts: number;
-  minutes: number;
+  minutes: number | 'unlimited';
   continuous: boolean;
   resources: number;
   injuries: boolean;
@@ -117,6 +117,12 @@ export const METRICS: Record<Unit, Metric[]> = {
 export function metricFor(unit: Unit, id: string) { return METRICS[unit].find(metric => metric.id === id); }
 export const defaultCondition = (): Condition => ({ metric: 'points', op: '>=', value: 40, minimum: 1 });
 export const newMilestone = (id: number): Milestone => ({ id, unit: 'game', groups: [[defaultCondition()]] });
+
+export function formatHuntRuntime(minutes: HuntConfig['minutes']) {
+  if (minutes === 'unlimited') return 'No runtime limit';
+  const [amount, unit] = minutes >= 60 && minutes % 60 === 0 ? [minutes / 60, 'hour'] : [minutes, 'minute'];
+  return `${amount} ${unit}${amount === 1 ? '' : 's'}`;
+}
 
 export function describeMilestone(m: Milestone) {
   return m.groups.map(group => group.map(c => {

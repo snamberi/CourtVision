@@ -21,9 +21,13 @@ export interface HuntState {
 }
 export interface Task { attempt: number; lane: number; ordinal: number; scope: Scope; seed: number; ids: number[] }
 export const HARD_ATTEMPTS = 10_000_000;
-export const HARD_MINUTES = 60;
+export const HARD_MINUTES = 24 * 60;
 export const attemptLimit = (config: HuntConfig) => config.continuous ? Infinity : Math.max(0, Math.min(HARD_ATTEMPTS, config.attempts));
-export const runtimeLimit = (config: HuntConfig) => Math.max(1, Math.min(HARD_MINUTES, Number.isFinite(config.minutes) ? config.minutes : HARD_MINUTES)) * 60_000;
+export function runtimeLimit(config: HuntConfig) {
+  if (config.minutes === 'unlimited') return Infinity;
+  const minutes = Number.isFinite(config.minutes) ? config.minutes : HARD_MINUTES;
+  return Math.max(1, Math.min(HARD_MINUTES, minutes)) * 60_000;
+}
 
 /** Worker count and pause/resume do not change a scope's sequence of seeds. */
 function huntSeed(base: number, ordinal: number, scope: Scope): number {
