@@ -1,7 +1,7 @@
 import { teamColors } from '../../simulation/teamColors';
 import { playerFinish } from '../presentation/cardFinish';
 import { RevealSparks } from '../presentation/PlayerFinish';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { PrototypeCard } from '../locker/PrototypeCard';
 import { LuckChip } from '../relics/RelicReward';
 import type { NbaHistory } from '../../history/nbaHistoryData';
@@ -172,7 +172,7 @@ export function WheelBuilder({ h, seed, fav, relics, onDone, onBack }: { h: NbaH
 
 /** Where you are in making a player: build him, name him, the draft. */
 export function CreateSteps({ step }: { step: 0 | 1 | 2 }) {
-  return <ol className="cv-steps" aria-label="Create your player">{['Build him', 'Name him', 'The draft'].map((l, i) => <li key={l} className={i < step ? 'done' : i === step ? 'on' : ''} aria-current={i === step ? 'step' : undefined}><b>{i + 1}</b>{l}</li>)}</ol>;
+  return <ol className="cv-steps" aria-label="Create your player">{['Build', 'Profile', 'Draft'].map((l, i) => <li key={l} className={i < step ? 'done' : i === step ? 'on' : ''} aria-current={i === step ? 'step' : undefined}><b>{i + 1}</b>{l}</li>)}</ol>;
 }
 
 // ---------------------------------------------------------------- MyPlayer
@@ -358,11 +358,11 @@ function CustomStart({ h, setup, change }: { h: NbaHistory; setup: CareerSetup |
   const defaultYear = newest + 1;
   const teams = setup && h.teams.filter(t => t.season === setup.seasonYear + 1 && (t.league === 'NBA' || t.league === 'BAA'))
     .sort((a, b) => a.name.localeCompare(b.name));
-  return <div className="cv-sliders">
-    <label><span>Customize starting season, team and growth</span><input type="checkbox" checked={!!setup} onChange={event => change(event.target.checked ? {
+  return <div className="career-custom-start">
+    <label className="career-custom-toggle"><input type="checkbox" checked={!!setup} onChange={event => change(event.target.checked ? {
       age: START_AGE, seasonYear: defaultYear, teamId: null, progression: 'normal',
-    } : undefined)} /></label>
-    {setup && <>
+    } : undefined)} /><span>Customize starting season, team and growth</span></label>
+    {setup && <div className="career-custom-fields">
       <label><span>Starting age</span><select value={setup.age} onChange={event => change({ ...setup, age: Number(event.target.value) })}>
         {Array.from({ length: 22 }, (_, i) => i + 18).map(age => <option key={age}>{age}</option>)}
       </select></label>
@@ -382,7 +382,7 @@ function CustomStart({ h, setup, change }: { h: NbaHistory; setup: CareerSetup |
       <label><span>Offseason progression</span><select value={setup.progression} onChange={event => change({ ...setup, progression: event.target.value as CareerSetup['progression'] })}>
         <option value="normal">Standard</option><option value="slow">Slow (0.5×)</option><option value="fast">Fast (1.5×)</option><option value="fixed">No offseason growth or decline</option>
       </select></label>
-    </>}
+    </div>}
   </div>;
 }
 
@@ -393,34 +393,62 @@ export function IdentityView({ prime, seed, onDone, onBack, ready, pct, rankedNo
   const [readiness, setReadiness] = useState<Readiness>(sandbox ? 'exact' : 'balanced');
   const [workout, setWorkout] = useState<PreDraftWorkout>('skip');
   const [setup, setSetup] = useState<CareerSetup>();
+  const [comparePlayers, setComparePlayers] = useState(false);
   const concern = preDraftWorkout(prime, seed, workout);
   const rookie = calculateOverall(buildPlayer({ name: 'x', pos, jersey }, prime, startProgress(), readiness, String(setup?.seasonYear ?? 2026), setup?.age ?? START_AGE, seed, locks));
   const primeOvr = primeOverall(prime, readiness, pos);
   const height = prime.size['physical.heightInches'];
   const shape = useMemo(() => primeShape(prime), [prime]);
-  return <section className="hunt-stage cv-builder">
+  const teamId = setup?.teamId;
+  return <section className="hunt-stage cv-builder career-identity-builder">
     <CreateSteps step={1} />
-    <div className="cv-builder-head"><span className="pixel-eyebrow">WHO IS HE?</span><h2>Name your player</h2></div>
-    <div className="cv-identity">
-      <PlayerAvatar playerId={name || 'You'} primaryColor="#f47b20" secondaryColor="#f4f0e6" size={96} />
-      <div className="cv-sliders">
-        <label><span>Name</span><input className="year-input" value={name} maxLength={28} onChange={e => setName(e.target.value)} /></label>
-        <label><span>Position <small>(suggested: {suggestPosition(prime)})</small></span><select value={pos} onChange={e => setPos(e.target.value as Position)}>{(['PG', 'SG', 'SF', 'PF', 'C'] as Position[]).map(p => <option key={p}>{p}</option>)}</select></label>
-        <label><span>Jersey number</span><input className="year-input" type="number" min={0} max={99} value={jersey} onChange={e => setJersey(Math.max(0, Math.min(99, Number(e.target.value) || 0)))} /></label>
+    <div className="cv-builder-head"><h2>Create your player</h2></div>
+    <div className="career-identity-layout">
+      <div className="career-identity-form">
+        <div className="career-identity-fields">
+          <label><span>Name</span><input className="year-input" value={name} maxLength={28} onChange={e => setName(e.target.value)} /></label>
+          <label><span>Position <small>Suggested {suggestPosition(prime)}</small></span><select value={pos} onChange={e => setPos(e.target.value as Position)}>{(['PG', 'SG', 'SF', 'PF', 'C'] as Position[]).map(p => <option key={p}>{p}</option>)}</select></label>
+          <label><span>Jersey number</span><input className="year-input" type="number" min={0} max={99} value={jersey} onChange={e => setJersey(Math.max(0, Math.min(99, Number(e.target.value) || 0)))} /></label>
+        </div>
+        <fieldset className="career-readiness">
+          <legend>Rookie readiness</legend>
+          <div className="hunt-choices">{(sandbox ? ['exact', ...NORMAL_READINESS] as Readiness[] : NORMAL_READINESS).map(r => <button key={r} className={`hunt-choice ${readiness === r ? 'on' : ''}`} aria-pressed={readiness === r} onClick={() => setReadiness(r)}><b>{READINESS[r].name}</b><span>{READINESS[r].blurb}</span></button>)}</div>
+        </fieldset>
+        {h && allowCustomStart && <CustomStart h={h} setup={setup} change={setSetup} />}
+        {allowWorkout && !teamId && <label className="career-workout">Pre-draft workout <select value={workout} onChange={e => setWorkout(e.target.value as PreDraftWorkout)}>
+          <option value="skip">Skip the workout</option><option value="standard">Standard team workout</option><option value="max">Maximum effort workout</option>
+        </select><small>{concern.risk}% chance of a setback. A strong workout can improve early readiness and scout interest.</small></label>}
       </div>
+      <aside className="career-identity-side">
+        <section className="career-prospect career-court-panel" aria-label="Prospect preview"
+          style={teamId ? { '--career-team-color': teamColors(teamId).primary } as CSSProperties : undefined}>
+          <div className="career-court-art" aria-hidden="true">
+            <PlayerAvatar playerId={name || 'Career prospect'} teamId={teamId} jerseyNumber={jersey} heightInches={height} age={setup?.age ?? START_AGE} size={138} />
+          </div>
+          <div className="career-prospect-copy">
+            <strong>{name.trim() || 'Your prospect'}</strong>
+            <p>{pos} · {feetInches(height)} · {prime.body['physical.weightLbs']} lb · Age {setup?.age ?? START_AGE}</p>
+            <dl className="career-player-metrics">
+              <div><dt>Starting OVR</dt><dd title={playerCaliber(rookie)}>{rookie}</dd></div>
+              <div><dt>Prime OVR</dt><dd title={playerCaliber(primeOvr)}>{primeOvr}</dd></div>
+            </dl>
+          </div>
+        </section>
+        {h && <details className="career-options career-comparison" onToggle={event => setComparePlayers(event.currentTarget.open)}>
+          <summary>NBA player comparisons</summary>
+          {comparePlayers && <PrototypeCard shape={shape} h={h} showHeading={false} />}
+        </details>}
+      </aside>
     </div>
-    <h3 className="hunt-subhead">How ready is he?</h3>
-    <div className="hunt-choices">{(sandbox ? ['exact', ...NORMAL_READINESS] as Readiness[] : NORMAL_READINESS).map(r => <button key={r} className={`hunt-choice ${readiness === r ? 'on' : ''}`} aria-pressed={readiness === r} onClick={() => setReadiness(r)}><b>{READINESS[r].name}</b><span>{READINESS[r].blurb}</span></button>)}</div>
-    <div className="hunt-versus"><div><small>STARTING OVR</small><b className="hunt-rating" title={playerCaliber(rookie)}>{rookie}</b></div><span>→</span><div><small>PRIME</small><b className="hunt-rating" title={playerCaliber(primeOvr)}>{primeOvr}</b></div><span className="hint-text">{feetInches(height)} · {prime.body['physical.weightLbs']} lb · age {setup?.age ?? START_AGE} · {playerCaliber(rookie)}</span></div>
-    {h && <PrototypeCard shape={shape} h={h} />}
-    {h && allowCustomStart && <CustomStart h={h} setup={setup} change={setSetup} />}
-    {allowWorkout && !setup?.teamId && <label>Pre-draft workout <select value={workout} onChange={e => setWorkout(e.target.value as PreDraftWorkout)}>
-      <option value="skip">Skip the workout</option><option value="standard">Standard team workout</option><option value="max">Maximum effort workout</option>
-    </select> <span>{concern.risk}% chance of a setback. A strong workout can improve early readiness and scout interest.</span></label>}
-    {rankedNotice && <p className="hint-text">{setup ? 'Custom career starts stay off the Legacy leaderboard.' : rankedNotice}</p>}
-    <div className="contest-actions">
-      <button className="primary hunt-play" disabled={!name.trim()} onClick={() => onDone({ name: name.trim(), pos, jersey, readiness, setup, ...(allowWorkout && !setup?.teamId ? { workout } : {}) })}>{setup?.teamId ? 'Start career' : ready || setup ? 'Enter the draft' : `Enter the draft (the season before is being played${pct != null ? `: ${pct}%` : ''})`}</button>
-      <button className="link-button" onClick={onBack}>Back</button>
+    <div className="career-identity-footer">
+      <div>
+        {rankedNotice && <p className="hint-text">{setup ? 'Custom career starts stay off the Legacy leaderboard.' : rankedNotice}</p>}
+        {!ready && !setup && <p className="hint-text">Preparing your draft{pct != null ? ` · ${pct}%` : '…'}</p>}
+      </div>
+      <div className="career-actions">
+        <button className="arena-secondary" onClick={onBack}>Back</button>
+        <button className="arena-gold" disabled={!name.trim()} onClick={() => onDone({ name: name.trim(), pos, jersey, readiness, setup, ...(allowWorkout && !teamId ? { workout } : {}) })}>{teamId ? 'Start career' : 'Enter the draft'}</button>
+      </div>
     </div>
   </section>;
 }

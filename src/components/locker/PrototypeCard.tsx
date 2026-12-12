@@ -4,6 +4,7 @@ import type { BuildShape, Prototype } from '../../career/prototype';
 import { CATEGORY_BY_ID } from '../../career/categories';
 import { PlayerAvatar } from '../PlayerAvatar';
 import { PixelIcon } from '../PixelIcon';
+import './prototypeCard.css';
 
 type Engine = typeof import('../../career/prototype');
 const seasonOf = (end: number) => `${end - 1}-${String(end).slice(2)}`;
@@ -12,7 +13,7 @@ const seasonOf = (end: number) => `${end - 1}-${String(end).slice(2)}`;
  * Your prototype: the three real players a build is closest to. With a history at hand it shows right away; without
  * one (the Closet) a button loads the history first, then the list follows the build as it changes.
  */
-export function PrototypeCard({ shape, h: given }: { shape: BuildShape; h?: NbaHistory | null }) {
+export function PrototypeCard({ shape, h: given, showHeading = true }: { shape: BuildShape; h?: NbaHistory | null; showHeading?: boolean }) {
   const [loaded, setH] = useState<NbaHistory | null>(null);
   const h = given ?? loaded;
   const [engine, setEngine] = useState<Engine | null>(null);
@@ -44,7 +45,7 @@ export function PrototypeCard({ shape, h: given }: { shape: BuildShape; h?: NbaH
   const top = list?.[0];
   const gaps = top && engine ? engine.prototypeGaps(shape, top.shape) : [];
   return <section className="prototype-card" aria-label="Your NBA prototype">
-    <h3 className="hunt-subhead">Your prototype <small>(the real players this build plays like)</small></h3>
+    {showHeading && <h3 className="hunt-subhead">Your prototype <small>(the real players this build plays like)</small></h3>}
     {!h && !loading && !failed && <button onClick={load}><PixelIcon name="search" size={14} /> Find your NBA prototype</button>}
     {(loading || (h && !list)) && !failed && <p className="hint-text" role="status">Comparing your build with 600 of the best seasons ever…</p>}
     {failed && <p className="hint-text">The player history didn't load. <button className="link-button" onClick={load}>Try again</button></p>}
