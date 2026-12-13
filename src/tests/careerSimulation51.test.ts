@@ -6,7 +6,8 @@ import { careerRankReason } from '../career/modes';
 import { buildHistoricalLeague, lastDraftYear, realDraftClasses } from '../history/historicalLeague';
 import { prospectsFromSeeds } from '../history/realRollover';
 import { simulateBackgroundGame } from '../simulation/engine/backgroundGame';
-import { buildStaticOnCourt } from '../simulation/engine/game';
+import { buildStaticOnCourt, simulateGame } from '../simulation/engine/game';
+import { impactOverall } from '../simulation/engine/impactPreview';
 import { computeMakeProbability } from '../simulation/engine/shot';
 import { calculateOverall, calibrateOverall, playerCaliber } from '../simulation/engine/overall';
 import { generateFullLeague } from '../simulation/leagueGenerator';
@@ -89,6 +90,27 @@ it('translates the recalibrated rating gap into effective skills and usage for a
   expect(reserve.attributes).toEqual(original);
   expect(buildStaticOnCourt(starter, [], false, 0)).toEqual(buildStaticOnCourt(starter, [], false, 0, 'classic'));
   expect(buildStaticOnCourt(reserve, [], true, 0)).toEqual(buildStaticOnCourt(reserve, [], true, 0, 'classic'));
+});
+
+it('isolates the impact trial from normal games, sandbox games and saved ratings', () => {
+  const { league } = makeLeague();
+  const home = league.teams[0], away = league.teams[1];
+  const player = home.seasons[0];
+  const original = structuredClone(player);
+  const standard = buildStaticOnCourt(player, [], false, 0, 'classic');
+  const preview = buildStaticOnCourt(player, [], false, 0, 'calibrated-v1', true);
+  expect(preview.impact).toBeDefined();
+  expect(preview.attributes).toEqual(standard.attributes);
+  expect(preview.shotTendencies).toEqual(standard.shotTendencies);
+  expect(preview.roleUsageWeight).toBeUndefined();
+  expect(buildStaticOnCourt({ ...player, highRatings: true }, [], false, 0, 'calibrated-v1', true).impact).toBeUndefined();
+  const game = { home, away, settings: { ...league.settings, seed: 522 }, capture: 'box' as const };
+  expect(simulateGame(game)).toEqual(simulateGame({ ...game, impactPreview: false }));
+  expect(simulateGame({ ...game, impactPreview: true })).toEqual(simulateGame({ ...game, impactPreview: true }));
+  const sandbox = { ...game, settings: { ...game.settings, sandboxMode: true } };
+  expect(simulateGame(sandbox)).toEqual(simulateGame({ ...sandbox, impactPreview: true }));
+  expect(player).toEqual(original);
+  expect([0, 4, 8, 13, 16].map(impactOverall)).toEqual([40, 60, 80, 100, 110]);
 });
 
 it('uses the chosen age, season, team and progression in a customized Career', () => {

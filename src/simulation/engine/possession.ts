@@ -4,6 +4,7 @@ import type { Attributes, PlayerId, PositionSuitability, RoleTendencies, Passing
 import type { AggregatedFlags } from './effective';
 import type { RNG } from './rng';
 import type { MilestonePerformance } from './milestonePerformance';
+import type { ImpactSkills } from './impactPreview';
 import { chooseBallHandler, computeBlockProbability, blockLength, createAnythingBlockPower, type BallHandlerCandidate } from './ballHandler';
 import { chooseShotType, rollContestLevel, resolveShot, resolveFreeThrow, foulDrawProbability, andOneProbability, createAnythingShotPower, THREE_POINT_TYPES, RIM_TYPES, type ShotType } from './shot';
 import { resolveTurnover, type TurnoverContext } from './turnover';
@@ -31,6 +32,7 @@ export interface OnCourtPlayer {
   threePointTarget?: number; // explicit user override, engine must respect it
   usageMultiplier?: number;
   roleUsageWeight?: number;
+  impact?: ImpactSkills;
   threePointMultiplier?: number;
   /** Pure Scorer (superstar.ts): the share more he scores and less he assists; absent for everyone else. */
   pureScorer?: number;
@@ -351,15 +353,26 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
   const adjustedShotWeights = call ? calledShotWeights(overridden as Record<ShotType, number>, call) : overridden;
   const shotType = chooseShotType(adjustedShotWeights as any, shooter.attributes.offense, rng, mods.shotTypeWeight, Math.min(1, superFactor(bodyOf(shooter.attributes))));
   const isThree = THREE_POINT_TYPES.includes(shotType);
+  const isRimShot = RIM_TYPES.includes(shotType) || shotType === 'postShot' || shotType === 'hook';
+  let contestAdjustment = 0;
+  if (shooter.impact) {
+    let spacing = 0, screen = 0, rimHelp = 0;
+    for (const teammate of offense) {
+      if (teammate !== shooter && mods.shotTypeWeight.three > 0) spacing += teammate.impact?.spacing ?? 0;
+      if (action === 'pnr' && teammate !== bh) screen = Math.max(screen, teammate.impact?.screening ?? 0);
+    }
+    if (isRimShot) for (const defender of defense) rimHelp = Math.max(rimHelp, defender.impact?.rimHelp ?? 0);
+    contestAdjustment = rimHelp - Math.min(14, spacing) * (isRimShot ? .8 : .45) - screen;
+  }
 
   const contest = rollContestLevel(
-    shooterDefender.attributes.defense.contest, shooterDefender.attributes.defense.closeout, rng,
+    shooterDefender.attributes.defense.contest + contestAdjustment,
+    shooterDefender.attributes.defense.closeout + contestAdjustment, rng,
     mods.shot.contestEffectiveness, mods.shot.closeoutEffectiveness, mods.shot.heavilyContestedShotFrequency,
   );
 
   // Block check happens before the make/miss roll. At the rim, the defense's best shot-blocker often rotates over
   // to challenge (weak-side help), which is why real blocks concentrate on centers.
-  const isRimShot = RIM_TYPES.includes(shotType) || shotType === 'postShot' || shotType === 'hook';
   let helper = isRimShot ? defense.reduce((best, d) => blockSkill(d) > blockSkill(best) ? d : best, defense[0]) : shooterDefender;
   let helpPower = createAnythingBlockPower(helper.flags);
   for (const defender of defense) {

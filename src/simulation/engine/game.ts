@@ -11,6 +11,7 @@ import { RNG } from './rng';
 import { godModeBurst, godModeLabel, isCareerGod, isCareerGrowth } from './godMode';
 import { resolveEffectivePlayer, onCourtRatingCap } from './effective';
 import { balanceCourtSkills, competitiveRatingGain } from './ratingBalance';
+import { impactSkills, usesImpactPreview } from './impactPreview';
 import { simulatePossession, type OnCourtPlayer, type PlayCall, type LastShotType, type PossessionResult } from './possession';
 import { shotFeet } from '../shotDistance';
 import { computeMatchups } from './matchups';
@@ -40,6 +41,8 @@ export interface TeamInput {
 }
 
 export interface SimulateGameOptions {
+  /** Side-by-side development trial for detailed games. Existing saves keep their current rules. */
+  impactPreview?: boolean;
   /** Headless output. Development retains the events used by training and season feats. */
   capture?: 'development' | 'simulation' | 'box';
   recordTargets50?: import('../replayStories50').RecordTarget50[];
@@ -106,9 +109,10 @@ export function possessionsPerQuarter(quarterLengthMinutes: number, pacePreset: 
 
 type StaticOnCourt = Omit<OnCourtPlayer, 'fatigue'>;
 export function buildStaticOnCourt(season: PlayerSeason, customBadges: Badge[], sandboxMode: boolean, chemistryModifier: number,
-  balance?: GameSettings['ratingBalance']): StaticOnCourt {
+  balance?: GameSettings['ratingBalance'], impactPreview?: boolean): StaticOnCourt {
   const eff = resolveEffectivePlayer(season, customBadges, sandboxMode);
-  const ratingGain = competitiveRatingGain(season, sandboxMode, balance);
+  const usesImpact = usesImpactPreview(season, impactPreview, sandboxMode);
+  const ratingGain = usesImpact ? 0 : competitiveRatingGain(season, sandboxMode, balance);
   if (ratingGain) balanceCourtSkills(eff.attributes, ratingGain);
   const cap = sandboxMode ? Math.max(200, onCourtRatingCap(season)) : onCourtRatingCap(season);
   const clamp = (v: number) => Math.max(0, Math.min(cap, v));
@@ -143,6 +147,7 @@ export function buildStaticOnCourt(season: PlayerSeason, customBadges: Badge[], 
     ballHandlerPriority: season.ballHandlerPriority,
     role: season.tendencies.role,
     shotTendencies,
+    ...(usesImpact ? { impact: impactSkills(eff.attributes, season, shotTendencies) } : {}),
     ballDominance: season.tendencies.ballDominance,
     ...(ratingGain ? { roleUsageWeight: 1 + ratingGain * .04 } : {}),
     passing: season.tendencies.passing,
@@ -192,7 +197,11 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
   const awayChemMod = settings.teamChemistryEnabled ? (((away.chemistry ?? 70) - 50) / 50) * 6 : 0;
   // Franchise stars (superstar.ts): each player's lift, fixed for the game (0 for everyone below a superstar).
   const lifts = new Map<PlayerId, number>();
-  for (const s of [...home.seasons, ...away.seasons]) { const l = starLift(calculateOverall(s)); if (l > 0) lifts.set(s.playerId, l); }
+  for (const season of [...home.seasons, ...away.seasons]) {
+    if (usesImpactPreview(season, opts.impactPreview, settings.sandboxMode)) continue;
+    const lift = starLift(calculateOverall(season));
+    if (lift > 0) lifts.set(season.playerId, lift);
+  }
   const liftOf = (ids: PlayerId[]) => { let m = 0; for (const id of ids) m = Math.max(m, lifts.get(id) ?? 0); return m; };
 
   const numQuarters = settings.era.numberOfQuarters;
@@ -271,7 +280,7 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
       let player = playerCache.get(id);
       if (!player) {
         const boost = chemistry + (side.boost?.[id] ?? 0) + (speechBoost[side.teamId]?.[id] ?? 0);
-        player = { ...buildStaticOnCourt(season, customBadges, settings.sandboxMode, boost, settings.ratingBalance), fatigue: fatigue[id] };
+        player = { ...buildStaticOnCourt(season, customBadges, settings.sandboxMode, boost, settings.ratingBalance, opts.impactPreview), fatigue: fatigue[id] };
         if (override?.playerId === id) {
           player.usageMultiplier = override.usageMultiplier;
           player.threePointMultiplier = override.threePointMultiplier;
