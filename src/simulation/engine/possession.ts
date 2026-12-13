@@ -30,6 +30,7 @@ export interface OnCourtPlayer {
   passing: PassingTendencies;
   threePointTarget?: number; // explicit user override, engine must respect it
   usageMultiplier?: number;
+  roleUsageWeight?: number;
   threePointMultiplier?: number;
   /** Pure Scorer (superstar.ts): the share more he scores and less he assists; absent for everyone else. */
   pureScorer?: number;
@@ -197,7 +198,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
       iq: iqs[i],
       usageBoost: 6 * Math.max(scoringPower(p), passingPower(p), createAnythingPower(p.flags.createAnythingRatings?.offense.ballHandling))
         + (form?.usage ?? 0) + (historicClutch ? historicClutchPriority(form) : 0),
-      usageMultiplier: p.usageMultiplier,
+      usageMultiplier: (p.usageMultiplier ?? 1) * (p.roleUsageWeight ?? 1),
     };
   });
   // Before the 3-point line (era rules) a last-shot call for a three becomes a jumper.
@@ -330,7 +331,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
       // Go-to scorers want it back: the swing pass finds the team's star more often (NBA top scorers use ~30% of trips).
       const weight = 1 + p.role.spotUpShooter * 0.35 + p.role.catchAndShoot * 0.35 + p.role.cutter * 0.15 + openness * 0.5 + Math.max(0, p.ballDominance - 50) * 0.7;
       const form = input.performance?.get(p.playerId);
-      const weighted = weight * (1 + 4 * scoringPower(p)) * (1 + (form?.usage ?? 0)) * (p.usageMultiplier ?? 1);
+      const weighted = weight * (1 + 4 * scoringPower(p)) * (1 + (form?.usage ?? 0)) * (p.usageMultiplier ?? 1) * (p.roleUsageWeight ?? 1);
       return form?.historic ? weighted * (1 + 1.6 * form.historic.pursuit + (historicClutch ? historicClutchPriority(form) : 0)) : weighted;
     });
     shooter = calledReceiver ?? teammates[rng.weightedPick(weights)];

@@ -111,6 +111,7 @@ export interface GroupRow { country: string; w: number; l: number; pf: number; p
 
 export interface WGState {
   year: number; city: string; host: string; seed: number;
+  ratingBalance?: GameSettings['ratingBalance'];
   /** Groups of four countries, A to C. */
   groups: string[][];
   games: WGGame[];
@@ -127,12 +128,13 @@ export const GROUP_NAMES = ['A', 'B', 'C'];
 const ROUND_ROBIN: [number, number][][] = [[[0, 1], [2, 3]], [[0, 2], [1, 3]], [[0, 3], [1, 2]]];
 
 /** Draws the groups (snake by strength, so each group gets one of the top three) and sets up the tournament. */
-export function startTournament(teams: NationalTeam[], year: number, city: string, host: string, seed: number): WGState {
+export function startTournament(teams: NationalTeam[], year: number, city: string, host: string, seed: number,
+  ratingBalance?: GameSettings['ratingBalance']): WGState {
   const sorted = [...teams].sort((a, b) => b.strength - a.strength);
   const groups: string[][] = [[], [], []];
   sorted.forEach((t, i) => { const row = Math.floor(i / 3), col = i % 3; groups[row % 2 ? 2 - col : col].push(t.country); });
   return {
-    year, city, host, seed, groups, games: [], step: 0, lines: {}, done: false,
+    year, city, host, seed, ratingBalance, groups, games: [], step: 0, lines: {}, done: false,
     rosters: Object.fromEntries(teams.map(t => [t.country, t.players.map(p => p.playerId)])),
     strength: Object.fromEntries(teams.map(t => [t.country, t.strength])),
   };
@@ -151,7 +153,8 @@ export function playGame(s: WGState, teams: Map<string, NationalTeam>, a: string
     ...(boxOnly ? { capture: 'box' as const } : {}),
     home: { teamId: code(home), seasons: rotation(teams.get(home)!.players, code(home)), coach, chemistry: 70 },
     away: { teamId: code(away), seasons: rotation(teams.get(away)!.players, code(away)), coach, chemistry: 70 },
-    settings: { ...DEFAULT_GAME_SETTINGS, era: FIBA_ERA, seed, injuriesEnabled: false, teamChemistryEnabled: false, homeCourtAdvantage: home === s.host ? 0.03 : 0 },
+    settings: { ...DEFAULT_GAME_SETTINGS, ratingBalance: s.ratingBalance, era: FIBA_ERA, seed,
+      injuriesEnabled: false, teamChemistryEnabled: false, homeCourtAdvantage: home === s.host ? 0.03 : 0 },
     rules: FIBA_RULES,
   });
   const score = { [home]: result.homeScore, [away]: result.awayScore };

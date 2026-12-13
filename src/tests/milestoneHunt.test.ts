@@ -203,6 +203,9 @@ it('uses the shared rare high-volume rule while preserving archived hunt setting
   const standard = prepareHunt(history, { ...options, seasonGames: 0 });
   expect(standard.league.settings.milestonePerformance).toBe('classic');
   expect(tuned.league.settings.milestonePerformance).toBe('streaks-v1');
+  expect(tuned.league.settings.ratingBalance).toBe('classic');
+  const current = prepareHunt(history, { ...options, ratingBalance: 'calibrated-v1' });
+  expect(current.league.settings.ratingBalance).toBe('calibrated-v1');
   const choices = tuned.league.schedule.filter(g => g.homeTeamId === tuned.teamId || g.awayTeamId === tuned.teamId);
   const nearest: number[] = [];
   for (let i = 0; i < 1200 && nearest.length < 12; i++) {

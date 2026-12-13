@@ -8,6 +8,10 @@ Custom Career starts support ages 18–39, historical seasons, direct team signi
 
 The player OVR scale raises former fringe and role-player scores and compresses the middle of the range. Automatic scores of 85 and above keep their prior values. Manual OVR and underlying player attributes are preserved. Historical attribute calibration and Franchise's trade valuation retain their original units.
 
+In shared 5-on-5 games, the size of the OVR adjustment also gives ordinary players a modest increase in shot opportunities and effective shooting, ball security, passing, defense, and rebounding. The gain tapers off for very weak skills and elite ratings. The detailed and background engines both use it. New Milestone Hunts save this balance with their seed, and older hunts replay with their original balance.
+
+Across 720 paired detailed games per historical team, the scoring gap fell from 9.95 to 9.17 points per 36 minutes for Curry and Livingston, from 19.61 to 15.64 for Jordan and Longley, and from 6.23 to 5.81 for LeBron and Chalmers. Across the three teams, scoring averaged 120.41 points before and 121.02 after. These were simulated games with the same historical rosters, matchups, and seeds.
+
 ## Reproducing the benchmarks
 
 ```text

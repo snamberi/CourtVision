@@ -146,7 +146,7 @@ export function runWorldGamesIfDue(league: League, freeAgents: PlayerSeason[], s
     return { league: { ...league, worldGames: { ...(league.worldGames ?? { history: [] }), pending: { year, city, host } } }, freeAgents, pending: true };
   }
   const { teams } = buildTeams(league, freeAgents, year, seed);
-  const s = playAll(startTournament([...teams.values()], year, city, host, seed), teams);
+  const s = playAll(startTournament([...teams.values()], year, city, host, seed, league.settings.ratingBalance), teams);
   const record = recordOf(s);
   const out = applyResults(league, freeAgents, s, record, seed);
   return { ...out, record };
@@ -161,6 +161,6 @@ export function resolvePending(league: League, freeAgents: PlayerSeason[], seed:
   const p = league.worldGames?.pending;
   if (!p) return { league, freeAgents };
   const { teams } = buildTeams(league, freeAgents, p.year, seed);
-  const s = playAll(startTournament([...teams.values()], p.year, p.city, p.host, seed), teams);
+  const s = playAll(startTournament([...teams.values()], p.year, p.city, p.host, seed, league.settings.ratingBalance), teams);
   return applyResults(league, freeAgents, s, recordOf(s), seed);
 }

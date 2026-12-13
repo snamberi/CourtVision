@@ -3,9 +3,11 @@ import { developSummer, findPlayer, joinDraft, newCareerMeta, startOnTeam, type 
 import { CATEGORIES, categoryValues } from '../career/categories';
 import { startProgress, type Prime } from '../career/create';
 import { careerRankReason } from '../career/modes';
-import { lastDraftYear, realDraftClasses } from '../history/historicalLeague';
+import { buildHistoricalLeague, lastDraftYear, realDraftClasses } from '../history/historicalLeague';
 import { prospectsFromSeeds } from '../history/realRollover';
 import { simulateBackgroundGame } from '../simulation/engine/backgroundGame';
+import { buildStaticOnCourt } from '../simulation/engine/game';
+import { computeMakeProbability } from '../simulation/engine/shot';
 import { calculateOverall, calibrateOverall, playerCaliber } from '../simulation/engine/overall';
 import { generateFullLeague } from '../simulation/leagueGenerator';
 import { simulateRoundPhased } from '../simulation/league';
@@ -65,6 +67,28 @@ it('retains manual custom OVR and identifies the recalibrated NBA bands', () => 
   expect(playerCaliber(95)).toBe('Generational peak');
   expect(playerCaliber(100)).toBe('Beyond historical NBA limits');
   expect(calculateOverall({ ...player, overall: { ...player.overall, mode: 'MANUAL', manualOverall: 135 } })).toBe(135);
+});
+
+it('translates the recalibrated rating gap into effective skills and usage for a historic role player', async () => {
+  const history = await loadHistoryForTests();
+  const { league } = buildHistoricalLeague(history, 2015, { realDevelopment: false, difficulty: 'normal' });
+  const warriors = league.teams.find(team => team.teamId === 'GSW')!;
+  const starter = warriors.seasons.find(player => player.real?.id === 'curryst01')!;
+  const reserve = warriors.seasons.find(player => player.real?.id === 'livinsh01')!;
+  const original = structuredClone(reserve.attributes);
+  const classic = buildStaticOnCourt(reserve, [], false, 0, 'classic');
+  const adjusted = buildStaticOnCourt(reserve, [], false, 0);
+  expect(adjusted.attributes.offense.ballSecurity).toBeGreaterThan(classic.attributes.offense.ballSecurity);
+  expect(adjusted.attributes.defense.defensiveIQ).toBeGreaterThan(classic.attributes.defense.defensiveIQ);
+  expect(adjusted.attributes.defense.defensiveRebounding).toBeGreaterThan(classic.attributes.defense.defensiveRebounding);
+  expect(adjusted.roleUsageWeight).toBeGreaterThan(1);
+  const shot = { type: 'layup', contest: 'light', fatigueLevel: .2, isClutch: false, isPlayoffs: false, shootingVariance: 0 } as const;
+  expect(computeMakeProbability(adjusted.attributes, shot, adjusted.flags, .5)).toBeGreaterThan(computeMakeProbability(classic.attributes, shot, classic.flags, .5));
+  expect(adjusted.attributes.physical).toEqual(classic.attributes.physical);
+  expect(adjusted.shotTendencies).toEqual(classic.shotTendencies);
+  expect(reserve.attributes).toEqual(original);
+  expect(buildStaticOnCourt(starter, [], false, 0)).toEqual(buildStaticOnCourt(starter, [], false, 0, 'classic'));
+  expect(buildStaticOnCourt(reserve, [], true, 0)).toEqual(buildStaticOnCourt(reserve, [], true, 0, 'classic'));
 });
 
 it('uses the chosen age, season, team and progression in a customized Career', () => {

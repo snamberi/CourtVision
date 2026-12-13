@@ -37,7 +37,7 @@ export function clutchPossessions(game: GameResult, home: PlayerSeason[], away: 
 export function runClutchPossession(game: GameResult, moment: CourtMoment, handler: string, action: 'shoot' | 'drive' | 'pass', receiver: string,
     settings: GameSettings = DEFAULT_GAME_SETTINGS, rules?: LeagueRulesSettings) {
   const toCourt = (player: PlayerSeason) => ({
-    ...buildStaticOnCourt(player, [], !!settings.sandboxMode, 0),
+    ...buildStaticOnCourt(player, [], !!settings.sandboxMode, 0, settings.ratingBalance),
     fatigue: freshFatigue(),
   });
   const offense = moment.offense.map(toCourt);

@@ -138,7 +138,8 @@ export function prepareHunt(h: NbaHistory, config: HuntConfig): HuntWorld {
     league: {
       ...league,
       settings: { ...league.settings, injuriesEnabled: config.injuries, pacePreset: config.pace,
-        milestonePerformance: config.performance ?? 'classic', playerGameOverride: gameOverride(config, playerId),
+        milestonePerformance: config.performance ?? 'classic', ratingBalance: config.ratingBalance ?? 'classic',
+        playerGameOverride: gameOverride(config, playerId),
         ...(games ? { yearAccurate: false, gamesPerSeason: games } : {}) },
       schedule: games ? generateSeasonSchedule(league.teams.map(t => t.teamId), games) : league.schedule,
     },

@@ -10,6 +10,7 @@ import { applyEraRules } from '../eraRules';
 import { RNG } from './rng';
 import { godModeBurst, godModeLabel, isCareerGod, isCareerGrowth } from './godMode';
 import { resolveEffectivePlayer, onCourtRatingCap } from './effective';
+import { balanceCourtSkills, competitiveRatingGain } from './ratingBalance';
 import { simulatePossession, type OnCourtPlayer, type PlayCall, type LastShotType, type PossessionResult } from './possession';
 import { shotFeet } from '../shotDistance';
 import { computeMatchups } from './matchups';
@@ -104,8 +105,11 @@ export function possessionsPerQuarter(quarterLengthMinutes: number, pacePreset: 
 }
 
 type StaticOnCourt = Omit<OnCourtPlayer, 'fatigue'>;
-export function buildStaticOnCourt(season: PlayerSeason, customBadges: Badge[], sandboxMode: boolean, chemistryModifier: number): StaticOnCourt {
+export function buildStaticOnCourt(season: PlayerSeason, customBadges: Badge[], sandboxMode: boolean, chemistryModifier: number,
+  balance?: GameSettings['ratingBalance']): StaticOnCourt {
   const eff = resolveEffectivePlayer(season, customBadges, sandboxMode);
+  const ratingGain = competitiveRatingGain(season, sandboxMode, balance);
+  if (ratingGain) balanceCourtSkills(eff.attributes, ratingGain);
   const cap = sandboxMode ? Math.max(200, onCourtRatingCap(season)) : onCourtRatingCap(season);
   const clamp = (v: number) => Math.max(0, Math.min(cap, v));
   // Team chemistry nudges communication/decision-making attributes without overpowering raw ability.
@@ -140,6 +144,7 @@ export function buildStaticOnCourt(season: PlayerSeason, customBadges: Badge[], 
     role: season.tendencies.role,
     shotTendencies,
     ballDominance: season.tendencies.ballDominance,
+    ...(ratingGain ? { roleUsageWeight: 1 + ratingGain * .04 } : {}),
     passing: season.tendencies.passing,
     threePointTarget: season.tendencies.threePointTargets?.target,
     // Pure Scorer reads his raw Finishing (the court view above halves ratings past 99).
@@ -266,7 +271,7 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
       let player = playerCache.get(id);
       if (!player) {
         const boost = chemistry + (side.boost?.[id] ?? 0) + (speechBoost[side.teamId]?.[id] ?? 0);
-        player = { ...buildStaticOnCourt(season, customBadges, settings.sandboxMode, boost), fatigue: fatigue[id] };
+        player = { ...buildStaticOnCourt(season, customBadges, settings.sandboxMode, boost, settings.ratingBalance), fatigue: fatigue[id] };
         if (override?.playerId === id) {
           player.usageMultiplier = override.usageMultiplier;
           player.threePointMultiplier = override.threePointMultiplier;

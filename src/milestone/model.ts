@@ -1,4 +1,5 @@
 import type { CareerSetup } from '../career/career';
+import type { GameSettings } from '../simulation/types';
 
 export type Scope = 'game' | 'season' | 'playoffs' | 'career';
 export type Unit = Scope | 'playoffGame' | 'series';
@@ -53,6 +54,7 @@ export interface HuntConfig {
   difficulty: 'easy' | 'normal' | 'hard';
   seasonGames: number;
   performance?: 'streaks-v1' | 'historic-v2';
+  ratingBalance?: GameSettings['ratingBalance'];
   simulationDetail?: 'full' | 'fast';
   lightweight?: boolean;
   careerStart?: Partial<Omit<CareerSetup, 'teamId'>> & { teamId?: string };

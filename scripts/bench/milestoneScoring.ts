@@ -32,7 +32,8 @@ for (const [player, endYear] of [['curryst01', 2016], ['bryanko01', 2006], ['cha
     const totals = { points: 0, attempts: 0, threes: 0, minutes: 0, fgMade: 0, maxPoints: 0, maxAttempts: 0, maxMinutes: 0,
       points50: 0, points60: 0, points70: 0, attempts40: 0, attempts50: 0, attempts60: 0, threes20to25: 0, minutes40: 0, minutes44: 0 };
     for (const { home, away, seed } of fixtures) {
-      const result = simulateGame({ home, away, capture: 'box', rules: league.rulesSettings, settings: { ...league.settings, seed, milestonePerformance: version } });
+      const result = simulateGame({ home, away, capture: 'box', rules: league.rulesSettings,
+        settings: { ...league.settings, seed, milestonePerformance: version, ratingBalance: 'classic' } });
       const line = result.homeBox.players[playerId] ?? result.awayBox.players[playerId];
       scoring.push(line.points);
       if (line.fga > totals.maxAttempts) maxAttemptSeed = seed;

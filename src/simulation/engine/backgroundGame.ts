@@ -11,6 +11,7 @@ import { computeRuleMods } from './ruleMods';
 import { computeMakeProbability, RIM_TYPES, THREE_POINT_TYPES, type ShotType } from './shot';
 import { athleticismOf } from './superstar';
 import { calculateOverall } from './overall';
+import { addCompetitiveSkill, competitiveRatingGain } from './ratingBalance';
 import { bondKey } from '../chemistryWeb';
 
 type Form = ReturnType<typeof createMilestonePerformance>;
@@ -22,11 +23,14 @@ function teamProfile(team: TeamInput, opponent: TeamInput, input: SimulateGameOp
   const coach = team.coach ?? defaultCoachTendencies();
   const chemistry = input.settings.teamChemistryEnabled ? ((team.chemistry ?? 70) - 50) * .12 : 0;
   const defense = opponent.seasons.map(p => ({ p, ovr: calculateOverall(p) })).sort((a, b) => b.ovr - a.ovr).slice(0, 8);
-  const defensiveIQ = defense.reduce((sum, { p }) => sum + p.attributes.defense.defensiveIQ, 0) / Math.max(1, defense.length);
+  const { sandboxMode, ratingBalance } = input.settings;
+  const defensiveIQ = defense.reduce((sum, { p }) =>
+    sum + addCompetitiveSkill(p.attributes.defense.defensiveIQ, competitiveRatingGain(p, sandboxMode, ratingBalance) * .6), 0)
+    / Math.max(1, defense.length);
   const gap = (defensiveIQ - 62) / 225;
   const rotation = new LiveRotation(team.seasons, duration * 60, coach, input.rules, rng, team.rotationOrder, false, opponent.seasons, !!form);
   const players = team.seasons.map(season => {
-    const player = buildStaticOnCourt(season, input.customBadges ?? [], input.settings.sandboxMode, chemistry + (team.boost?.[season.playerId] ?? 0));
+    const player = buildStaticOnCourt(season, input.customBadges ?? [], sandboxMode, chemistry + (team.boost?.[season.playerId] ?? 0), ratingBalance);
     const { offense, defense } = player.attributes;
     const line = emptyStatLine(season.playerId);
     line.minutes = rotation.plannedMinutes(season.playerId);
@@ -51,7 +55,8 @@ function teamProfile(team: TeamInput, opponent: TeamInput, input: SimulateGameOp
     return {
       line, diet, threeWeight, otherWeight, season, player, form: form?.get(season.playerId),
       overall,
-      usage: line.minutes * (25 + season.tendencies.ballDominance + offense.finishing * .3) * (1 + Math.max(0, overall - 65) / 23) * scoringOption,
+      usage: line.minutes * (25 + season.tendencies.ballDominance + offense.finishing * .3) * (1 + Math.max(0, overall - 65) / 23) * scoringOption
+        * (player.roleUsageWeight ?? 1),
       passing: line.minutes * (20 + offense.passing) * (20 + season.tendencies.passing.assistCreation),
       rebounding: line.minutes * (20 + defense.defensiveRebounding) ** 2,
       attackingGlass: line.minutes * (20 + offense.offensiveRebounding) ** 2,
