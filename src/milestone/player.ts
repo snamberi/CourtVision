@@ -79,7 +79,8 @@ function placeInDifferentSeason(h: NbaHistory, config: HuntConfig, start: number
     ...source, playerId, season: String(start), teamId: null,
     careerHistory: source.careerHistory?.filter(year => Number.parseInt(year.season, 10) < start),
     importedFrom: { season: config.endYear, realId: config.player },
-    real: source.real ? { ...source.real, rating: { ...source.real.rating, startYear: start }, frames: [], appliedSeason: String(start), coverageEndYear: start } : undefined,
+    real: source.real ? { ...source.real, rating: { ...source.real.rating, startYear: start }, frames: [], appliedSeason: String(start), coverageEndYear: start,
+      impact: source.real.impact ? { ...source.real.impact, season: String(start) } : undefined } : undefined,
   };
   const signed = signFreeAgent(league, { ...extras, freeAgencyOpen: true, freeAgents: [...extras.freeAgents, player] }, playerId, teamId,
     { annualSalary: computeAskingSalary(calculateOverall(player), extras.capSettings), yearsRemaining: 2, playerOption: false, teamOption: false });

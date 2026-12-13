@@ -1,7 +1,9 @@
 import { realNationality } from '../worldGames/data';
 import type { PlayerSeason, PositionSuitability } from '../simulation/types';
 import { makeDefaultSeason } from '../simulation/presets/samplePlayers';
-import { calculateOverall, legacyOverall } from '../simulation/engine/overall';
+import { calculateOverall, calculateRatings, legacyOverall } from '../simulation/engine/overall';
+import { historicalCourtRole, type HistoricalImpactProfile, type HistoricalImpactSnapshot } from '../simulation/engine/playerImpact';
+import { resolveEffectivePlayer } from '../simulation/engine/effective';
 import { RNG } from '../simulation/engine/rng';
 import { syncPotential, compressElitePotential } from '../simulation/engine/potential';
 
@@ -25,6 +27,7 @@ export interface RealPlayerSeed {
   id: string; name: string; birthDate: string | null; heightIn: number | null; weightLb: number | null; pos: string | null; college: string | null;
   draft: { year: number; round: number | null; pick: number | null; team: string } | null;
   profile: RealProfile | null;
+  impact?: HistoricalImpactProfile;
   prospectAge?: number;
   prospectPotential?: number;
   rating: { ovr: number; source: string; startYear: number };
@@ -33,6 +36,7 @@ export interface RealPlayerSeed {
 
 export interface RealPlayerInfo {
   id: string; dataset: string;
+  impact?: HistoricalImpactSnapshot;
   /** The reference rating currently applied. kind 'interpolated' = between two reference points (labelled in the UI). */
   rating: { ovr: number; source: string; startYear: number; kind?: 'reference' | 'interpolated' };
   frames?: RatingFrame[];
@@ -219,6 +223,14 @@ export function buildRealPlayer(seed: RealPlayerSeed, season: string, teamId: st
   }
   best = build(seed, season, teamId, age, hi);
   best.real = { id: seed.id, dataset, rating: seed.rating, frames: seed.frames, appliedSeason: season, coverageEndYear: seed.frames.length ? seed.frames[seed.frames.length - 1][0] : seed.rating.startYear, caps: rateCeilings(seed.profile) };
+  if (seed.impact) {
+    const { role, ...profile } = seed.impact;
+    const effective = role && resolveEffectivePlayer(best);
+    best.real.impact = {
+      ...profile, season, skillOverall: calculateRatings(best).exactOverall,
+      role: role && effective ? historicalCourtRole(role, effective.attributes, effective.flags, best.tendencies.shot) : undefined,
+    };
+  }
   // His real national team (for the World Games).
   best.nationality = realNationality(seed.name);
   // Potential follows Court Vision's usual projection from age and current level (no future real data leaks here).

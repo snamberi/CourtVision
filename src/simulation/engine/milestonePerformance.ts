@@ -1,6 +1,6 @@
-import type { PlayerSeason } from '../types';
+import type { GameSettings, PlayerSeason } from '../types';
 import type { PlayerStatLine } from '../boxscore';
-import { calculateOverall } from './overall';
+import { gameOverall } from './overall';
 import { RNG } from './rng';
 
 interface HistoricForm {
@@ -27,7 +27,7 @@ export function createPlayerPerformance(specialist: boolean, rng: RNG): Mileston
 }
 
 /** Game-local form. The separate seed stream leaves the standard engine's draw order alone. */
-export function createMilestonePerformance(players: PlayerSeason[], seed: number, allowsThrees: boolean, historic = false) {
+export function createMilestonePerformance(players: PlayerSeason[], seed: number, allowsThrees: boolean, historic = false, balance?: GameSettings['ratingBalance']) {
   const rng = new RNG(seed ^ 0x3c6ef372);
   const volumeRng = historic ? new RNG(seed ^ 0x9ae16a3b) : undefined;
   const active = new Map<string, MilestonePerformance>();
@@ -40,7 +40,7 @@ export function createMilestonePerformance(players: PlayerSeason[], seed: number
     if (volumeRng) {
       const skill = player.attributes.offense;
       const star = (player.tendencies.ballDominance >= 65 || player.ballHandlerPriority >= 78) &&
-        (calculateOverall(player) >= 76 || Math.max(skill.finishing, skill.threePoint, skill.midrange) >= 89);
+        (gameOverall(player, balance) >= 76 || Math.max(skill.finishing, skill.threePoint, skill.midrange) >= 89);
       // An aggressive game plan changes shot opportunities and carries a higher workload.
       const volume = star && volumeRng.chance(.013) ? 3.5 + volumeRng.next() * 1.9 : 0;
       form.historic = { star, volume, accuracy: 0, pursuit: 0, extraMinutes: volume ? 6 : 0 };

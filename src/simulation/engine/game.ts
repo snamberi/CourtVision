@@ -11,13 +11,13 @@ import { RNG } from './rng';
 import { godModeBurst, godModeLabel, isCareerGod, isCareerGrowth } from './godMode';
 import { resolveEffectivePlayer, onCourtRatingCap } from './effective';
 import { balanceCourtSkills, competitiveRatingGain } from './ratingBalance';
-import { historicalCourtRole, impactSkills, usesImpactPreview, type HistoricalRole } from './impactPreview';
+import { historicalImpactFor, impactSkills, usesCurrentBalance, usesPlayerImpact } from './playerImpact';
 import { simulatePossession, type OnCourtPlayer, type PlayCall, type LastShotType, type PossessionResult } from './possession';
 import { shotFeet } from '../shotDistance';
 import { computeMatchups } from './matchups';
 import { LiveRotation } from './liveRotation';
 import { superFactor, athleticismOf, starLift, STAR_DEFENSE_SHARE, pureScorerShare } from './superstar';
-import { calculateOverall } from './overall';
+import { gameOverall } from './overall';
 import { applyCoachingPlan } from './coachingPlan';
 import { freshFatigue, nextFatigueLevel, type FatigueState } from './fatigue';
 import { rollInjury } from './injuries';
@@ -41,10 +41,6 @@ export interface TeamInput {
 }
 
 export interface SimulateGameOptions {
-  /** Side-by-side development trial for detailed games. Existing saves keep their current rules. */
-  impactPreview?: boolean;
-  /** Season replay inputs for the historical calibration benchmark, indexed by real player ID. */
-  historicalRoles?: ReadonlyMap<string, HistoricalRole>;
   /** Headless output. Development retains the events used by training and season feats. */
   capture?: 'development' | 'simulation' | 'box';
   recordTargets50?: import('../replayStories50').RecordTarget50[];
@@ -111,9 +107,9 @@ export function possessionsPerQuarter(quarterLengthMinutes: number, pacePreset: 
 
 type StaticOnCourt = Omit<OnCourtPlayer, 'fatigue'>;
 export function buildStaticOnCourt(season: PlayerSeason, customBadges: Badge[], sandboxMode: boolean, chemistryModifier: number,
-  balance?: GameSettings['ratingBalance'], impactPreview?: boolean, historicalRole?: HistoricalRole): StaticOnCourt {
+  balance?: GameSettings['ratingBalance']): StaticOnCourt {
   const eff = resolveEffectivePlayer(season, customBadges, sandboxMode);
-  const usesImpact = usesImpactPreview(season, impactPreview, sandboxMode);
+  const usesImpact = usesPlayerImpact(season, balance, sandboxMode);
   const ratingGain = usesImpact ? 0 : competitiveRatingGain(season, sandboxMode, balance);
   if (ratingGain) balanceCourtSkills(eff.attributes, ratingGain);
   const cap = sandboxMode ? Math.max(200, onCourtRatingCap(season)) : onCourtRatingCap(season);
@@ -149,8 +145,7 @@ export function buildStaticOnCourt(season: PlayerSeason, customBadges: Badge[], 
     ballHandlerPriority: season.ballHandlerPriority,
     role: season.tendencies.role,
     shotTendencies,
-    ...(usesImpact ? { impact: impactSkills(eff.attributes, season, shotTendencies) } : {}),
-    ...(usesImpact && historicalRole ? { historical: historicalCourtRole(historicalRole, eff.attributes, eff.flags, shotTendencies) } : {}),
+    ...(usesImpact ? { impact: impactSkills(eff.attributes, season, shotTendencies), historical: historicalImpactFor(season)?.role } : {}),
     ballDominance: season.tendencies.ballDominance,
     ...(ratingGain ? { roleUsageWeight: 1 + ratingGain * .04 } : {}),
     passing: season.tendencies.passing,
@@ -179,11 +174,33 @@ function teamWithMinuteOverride(team: TeamInput, settings: GameSettings): TeamIn
   };
 }
 
+/** Pick the usual historical rotation when the team is still on its automatic depth chart. */
+export function teamWithHistoricalRotation(team: TeamInput, settings: GameSettings): TeamInput {
+  if (settings.sandboxMode || !usesCurrentBalance(settings.ratingBalance) || team.rotationOrder?.length
+    || team.coach?.rotationPolicy?.starters.length || team.seasons.some(p => p.minutes.mode !== 'AI' || p.rotationRole)) return team;
+  const recorded = team.seasons.map(player => ({ player, profile: historicalImpactFor(player) }));
+  if (recorded.filter(entry => entry.profile).length < Math.max(7, team.seasons.length - 3)
+    || recorded.some(entry => !entry.player.real)) return team;
+  const minutes = (entry: typeof recorded[number]) => entry.profile?.minutes ?? entry.player.minutes.target * 8;
+  recorded.sort((a, b) => (b.profile?.starts ?? 0) - (a.profile?.starts ?? 0) || minutes(b) - minutes(a));
+  const starters = recorded.slice(0, 5);
+  const reserves = recorded.slice(5).sort((a, b) => minutes(b) - minutes(a));
+  const rotation = [...starters, ...reserves];
+  const games = settings.gamesPerSeason ?? 82;
+  return { ...team, rotationOrder: rotation.map(({ player }) => player.playerId), seasons: rotation.map(({ player, profile }, index) => {
+    const target = profile ? Math.min(42, profile.minutes / profile.games) * (index < 5 ? 1 : .65 + .35 * Math.min(1, profile.games / games)) : player.minutes.target;
+    return { ...player, rotationRole: index < 5 ? 'starter' : 'bench',
+      minutes: index < 9 ? { mode: 'TARGET', target } : { mode: 'AI', target: 0 } };
+  }) };
+}
+
 export function simulateGame(opts: SimulateGameOptions): GameResult {
   const { settings } = opts;
   const override = settings.playerGameOverride;
-  const home = override ? teamWithMinuteOverride(opts.home, settings) : opts.home;
-  const away = override ? teamWithMinuteOverride(opts.away, settings) : opts.away;
+  const homeRotationInput = teamWithHistoricalRotation(opts.home, settings);
+  const awayRotationInput = teamWithHistoricalRotation(opts.away, settings);
+  const home = override ? teamWithMinuteOverride(homeRotationInput, settings) : homeRotationInput;
+  const away = override ? teamWithMinuteOverride(awayRotationInput, settings) : awayRotationInput;
   const recordLog = opts.capture !== 'box';
   const detailed = opts.capture === undefined;
   const evidenceOnly = opts.capture === 'simulation';
@@ -201,8 +218,8 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
   // Franchise stars (superstar.ts): each player's lift, fixed for the game (0 for everyone below a superstar).
   const lifts = new Map<PlayerId, number>();
   for (const season of [...home.seasons, ...away.seasons]) {
-    if (usesImpactPreview(season, opts.impactPreview, settings.sandboxMode)) continue;
-    const lift = starLift(calculateOverall(season));
+    if (usesPlayerImpact(season, settings.ratingBalance, settings.sandboxMode)) continue;
+    const lift = starLift(gameOverall(season, settings.ratingBalance));
     if (lift > 0) lifts.set(season.playerId, lift);
   }
   const liftOf = (ids: PlayerId[]) => { let m = 0; for (const id of ids) m = Math.max(m, lifts.get(id) ?? 0); return m; };
@@ -216,8 +233,8 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
   // Growth players take part in the closing sequence, which gives them an exact line for the season.
   const rotatingHome = home.seasons.some(isCareerGrowth) ? home.seasons.filter(p => !isCareerGrowth(p)) : home.seasons;
   const rotatingAway = away.seasons.some(isCareerGrowth) ? away.seasons.filter(p => !isCareerGrowth(p)) : away.seasons;
-  const homeRotation = new LiveRotation(rotatingHome, totalSeconds, homeCoach, opts.rules, rotationRng, home.rotationOrder, opts.isPlayoffs, rotatingAway, streaksEnabled);
-  const awayRotation = new LiveRotation(rotatingAway, totalSeconds, awayCoach, opts.rules, rotationRng, away.rotationOrder, opts.isPlayoffs, rotatingHome, streaksEnabled);
+  const homeRotation = new LiveRotation(rotatingHome, totalSeconds, homeCoach, opts.rules, rotationRng, home.rotationOrder, opts.isPlayoffs, rotatingAway, streaksEnabled, settings.ratingBalance);
+  const awayRotation = new LiveRotation(rotatingAway, totalSeconds, awayCoach, opts.rules, rotationRng, away.rotationOrder, opts.isPlayoffs, rotatingHome, streaksEnabled, settings.ratingBalance);
   const impact = opts.rules?.coachingImpact ?? 100;
   let hMods = applyCoachingPlan(ruleMods, homeCoach, awayCoach, home.coachIdentity, away.coachIdentity, home.seasons, away.seasons, impact, opts.moraleImpact);
   let aMods = applyCoachingPlan(ruleMods, awayCoach, homeCoach, away.coachIdentity, home.coachIdentity, away.seasons, home.seasons, impact, opts.moraleImpact);
@@ -255,7 +272,7 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
   // Fixed for the whole game, so worked out once rather than on every possession for every player.
   const allSeasons = [...home.seasons, ...away.seasons];
   const allowsThrees = settings.era.threePointLineDistance > 0;
-  const performance = streaksEnabled ? createMilestonePerformance(allSeasons, settings.seed ?? 1, allowsThrees, historic) : undefined;
+  const performance = streaksEnabled ? createMilestonePerformance(allSeasons, settings.seed ?? 1, allowsThrees, historic, settings.ratingBalance) : undefined;
   const historicRotation = historic ? performance : undefined;
   const gods = allSeasons.filter(isCareerGod);
   const godRng = gods.length ? new RNG((settings.seed ?? 1) + 90137) : undefined;
@@ -283,8 +300,7 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
       let player = playerCache.get(id);
       if (!player) {
         const boost = chemistry + (side.boost?.[id] ?? 0) + (speechBoost[side.teamId]?.[id] ?? 0);
-        const historicalRole = season.real && opts.historicalRoles?.get(season.real.id);
-        player = { ...buildStaticOnCourt(season, customBadges, settings.sandboxMode, boost, settings.ratingBalance, opts.impactPreview, historicalRole), fatigue: fatigue[id] };
+        player = { ...buildStaticOnCourt(season, customBadges, settings.sandboxMode, boost, settings.ratingBalance), fatigue: fatigue[id] };
         if (override?.playerId === id) {
           player.usageMultiplier = override.usageMultiplier;
           player.threePointMultiplier = override.threePointMultiplier;

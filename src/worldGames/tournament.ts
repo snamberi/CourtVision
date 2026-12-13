@@ -2,7 +2,7 @@ import type { GameSettings, PlayerSeason } from '../simulation/types';
 import { DEFAULT_GAME_SETTINGS } from '../simulation/types';
 import type { GameResult } from '../simulation/boxscore';
 import { simulateGame } from '../simulation/engine/game';
-import { calculateOverall } from '../simulation/engine/overall';
+import { gameOverall } from '../simulation/engine/overall';
 import { RNG } from '../simulation/engine/rng';
 import { defaultCoachTendencies } from '../simulation/league';
 import { generatePlayer } from '../simulation/leagueGenerator';
@@ -40,13 +40,14 @@ export interface NationalTeam {
   strength: number;
 }
 
-const strengthOf = (players: PlayerSeason[]) => {
-  const top = players.map(calculateOverall).sort((a, b) => b - a).slice(0, 8);
+const strengthOf = (players: PlayerSeason[], balance: GameSettings['ratingBalance']) => {
+  const top = players.map(p => gameOverall(p, balance)).sort((a, b) => b - a).slice(0, 8);
   return top.length ? Math.round(top.reduce((a, b) => a + b, 0) / top.length * 10) / 10 : 0;
 };
 
 export interface PickOptions {
   rng: RNG;
+  ratingBalance?: GameSettings['ratingBalance'];
   /** The season label for generated home-league players. */
   season: string;
   /** Names already in use. */
@@ -64,7 +65,7 @@ export function pickTeam(country: string, pool: PlayerSeason[], o: PickOptions):
   const team: PlayerSeason[] = [];
   for (const id of o.chosen ?? []) { const p = byId.get(id); if (p && team.length < ROSTER_SIZE && !team.includes(p)) team.push(p); }
   if (!o.chosen?.length) {
-    for (const p of [...pool].sort((a, b) => calculateOverall(b) - calculateOverall(a))) {
+    for (const p of [...pool].sort((a, b) => gameOverall(b, o.ratingBalance) - gameOverall(a, o.ratingBalance))) {
       if (team.length >= ROSTER_SIZE) break;
       if (o.declines?.(p)) { declined.push(p.playerId); continue; }
       team.push(p);
@@ -80,12 +81,12 @@ export function pickTeam(country: string, pool: PlayerSeason[], o: PickOptions):
     team.push(generatePlayer(name, o.season, null, age, o.rng.nextInt(1000), o.rng, { caliber, origin: { name, nationality: country, college: null } }));
     homeLeague++;
   }
-  return { country, players: team, picked, declined, homeLeague, strength: strengthOf(team) };
+  return { country, players: team, picked, declined, homeLeague, strength: strengthOf(team, o.ratingBalance) };
 }
 
 /** The twelve countries: the host, then the strongest by their best eight. Each pool is that country's players. */
-export function selectField(pools: Map<string, PlayerSeason[]>, host: string): string[] {
-  return selectFieldByRatings(new Map([...pools].map(([c, ps]) => [c, ps.map(calculateOverall)])), host);
+export function selectField(pools: Map<string, PlayerSeason[]>, host: string, ratingBalance?: GameSettings['ratingBalance']): string[] {
+  return selectFieldByRatings(new Map([...pools].map(([c, ps]) => [c, ps.map(p => gameOverall(p, ratingBalance))])), host);
 }
 
 /** The same from each country's player ratings (home-league players fill the gaps at the country's home level). */
@@ -140,7 +141,7 @@ export function startTournament(teams: NationalTeam[], year: number, city: strin
   };
 }
 
-const rotation = (players: PlayerSeason[], teamId: string) => [...players].sort((a, b) => calculateOverall(b) - calculateOverall(a))
+const rotation = (players: PlayerSeason[], teamId: string, balance: GameSettings['ratingBalance']) => [...players].sort((a, b) => gameOverall(b, balance) - gameOverall(a, balance))
   .map((p, i) => ({ ...p, teamId, rotationRole: i < 5 ? 'starter' as const : 'bench' as const, minutes: { mode: 'TARGET' as const, target: MINUTES[i] ?? 0 } }));
 
 /** One game between two national teams (the host, when playing, is at home). */
@@ -151,8 +152,8 @@ export function playGame(s: WGState, teams: Map<string, NationalTeam>, a: string
   const coach = { ...defaultCoachTendencies(), rotationDepth: 10, paceTendency: 25 };
   const result = simulateGame({
     ...(boxOnly ? { capture: 'box' as const } : {}),
-    home: { teamId: code(home), seasons: rotation(teams.get(home)!.players, code(home)), coach, chemistry: 70 },
-    away: { teamId: code(away), seasons: rotation(teams.get(away)!.players, code(away)), coach, chemistry: 70 },
+    home: { teamId: code(home), seasons: rotation(teams.get(home)!.players, code(home), s.ratingBalance), coach, chemistry: 70 },
+    away: { teamId: code(away), seasons: rotation(teams.get(away)!.players, code(away), s.ratingBalance), coach, chemistry: 70 },
     settings: { ...DEFAULT_GAME_SETTINGS, ratingBalance: s.ratingBalance, era: FIBA_ERA, seed,
       injuriesEnabled: false, teamChemistryEnabled: false, homeCourtAdvantage: home === s.host ? 0.03 : 0 },
     rules: FIBA_RULES,

@@ -3,6 +3,7 @@ import { NBA_HISTORY_DATASET } from './datasetInfo';
 import { franchiseRatings } from './ratingSmoothing';
 import { seedFor } from './historicalLeague';
 import { buildRealPlayer } from './realPlayers';
+import { archiveOverall } from './impactProfiles';
 import { realJerseyNumber, plausibleJerseyNumber } from './jerseyNumbers';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
@@ -39,7 +40,8 @@ export function importableSeasons(h: NbaHistory, p: HistPlayer): ImportableSeaso
     const rs = rows.filter(r => r.season === end);
     const agg = rs.find(r => r.isAggregate) ?? rs[0];
     const g = agg.stats.g ?? 0;
-    return { end, team: rs.filter(r => !r.isAggregate).map(r => r.team).join('/') || agg.team, age: agg.age, ovr: franchiseRatings(h).get(p.idx)?.get(end)?.ovr ?? null,
+    const rating = franchiseRatings(h).get(p.idx)?.get(end);
+    return { end, team: rs.filter(r => !r.isAggregate).map(r => r.team).join('/') || agg.team, age: agg.age, ovr: rating ? archiveOverall(h, agg, rating.ovr) : null,
       ppg: g ? Math.round(((agg.stats.pts ?? 0) / g) * 10) / 10 : null };
   });
 }

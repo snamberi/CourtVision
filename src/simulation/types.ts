@@ -526,7 +526,7 @@ export interface EraRules {
 
 export interface GameSettings {
   /** Current competitive balance by default. Classic is used for older Milestone Hunt seeds. */
-  ratingBalance?: 'classic' | 'calibrated-v1';
+  ratingBalance?: 'classic' | 'calibrated-v1' | 'impact-v2';
   /** Current rules by default. Classic is retained for reconstructing earlier hunt seeds. */
   milestonePerformance?: 'streaks-v1' | 'historic-v2' | 'classic';
   playerGameOverride?: {

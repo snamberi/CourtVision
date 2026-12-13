@@ -7,9 +7,9 @@ import { buildHistoricalLeague, lastDraftYear, realDraftClasses } from '../histo
 import { prospectsFromSeeds } from '../history/realRollover';
 import { simulateBackgroundGame } from '../simulation/engine/backgroundGame';
 import { buildStaticOnCourt, simulateGame } from '../simulation/engine/game';
-import { historicalImpactOverall } from '../simulation/engine/impactPreview';
+import { blendHistoricalOverall, impactOverall } from '../simulation/engine/playerImpact';
 import { computeMakeProbability } from '../simulation/engine/shot';
-import { calculateOverall, calibrateOverall, playerCaliber } from '../simulation/engine/overall';
+import { calculateOverall, calibrateOverall, gameOverall, playerCaliber } from '../simulation/engine/overall';
 import { generateFullLeague } from '../simulation/leagueGenerator';
 import { simulateRoundPhased } from '../simulation/league';
 import { simulateCareerRound } from '../workers/careerRound';
@@ -67,7 +67,9 @@ it('retains manual custom OVR and identifies the recalibrated NBA bands', () => 
   expect(playerCaliber(64)).toBe('Average starter / elite sixth man');
   expect(playerCaliber(95)).toBe('Generational peak');
   expect(playerCaliber(100)).toBe('Beyond historical NBA limits');
-  expect(calculateOverall({ ...player, overall: { ...player.overall, mode: 'MANUAL', manualOverall: 135 } })).toBe(135);
+  const manual = { ...player, overall: { ...player.overall, mode: 'MANUAL' as const, manualOverall: 135 } };
+  expect(calculateOverall(manual)).toBe(135);
+  expect(buildStaticOnCourt(manual, [], false, 0)).toEqual(buildStaticOnCourt(player, [], false, 0));
 });
 
 it('translates the recalibrated rating gap into effective skills and usage for a historic role player', async () => {
@@ -78,7 +80,7 @@ it('translates the recalibrated rating gap into effective skills and usage for a
   const reserve = warriors.seasons.find(player => player.real?.id === 'livinsh01')!;
   const original = structuredClone(reserve.attributes);
   const classic = buildStaticOnCourt(reserve, [], false, 0, 'classic');
-  const adjusted = buildStaticOnCourt(reserve, [], false, 0);
+  const adjusted = buildStaticOnCourt(reserve, [], false, 0, 'calibrated-v1');
   expect(adjusted.attributes.offense.ballSecurity).toBeGreaterThan(classic.attributes.offense.ballSecurity);
   expect(adjusted.attributes.defense.defensiveIQ).toBeGreaterThan(classic.attributes.defense.defensiveIQ);
   expect(adjusted.attributes.defense.defensiveRebounding).toBeGreaterThan(classic.attributes.defense.defensiveRebounding);
@@ -88,36 +90,51 @@ it('translates the recalibrated rating gap into effective skills and usage for a
   expect(adjusted.attributes.physical).toEqual(classic.attributes.physical);
   expect(adjusted.shotTendencies).toEqual(classic.shotTendencies);
   expect(reserve.attributes).toEqual(original);
-  expect(buildStaticOnCourt(starter, [], false, 0)).toEqual(buildStaticOnCourt(starter, [], false, 0, 'classic'));
+  expect(buildStaticOnCourt(starter, [], false, 0, 'calibrated-v1')).toEqual(buildStaticOnCourt(starter, [], false, 0, 'classic'));
   expect(buildStaticOnCourt(reserve, [], true, 0)).toEqual(buildStaticOnCourt(reserve, [], true, 0, 'classic'));
 });
 
-it('isolates the impact trial from normal games, sandbox games and saved ratings', () => {
+it('applies the current model to every generated roster and respects sandbox and previous balance versions', () => {
   const { league } = makeLeague();
   const home = league.teams[0], away = league.teams[1];
   const player = home.seasons[0];
   const original = structuredClone(player);
   const standard = buildStaticOnCourt(player, [], false, 0, 'classic');
-  const preview = buildStaticOnCourt(player, [], false, 0, 'calibrated-v1', true);
-  expect(preview.impact).toBeDefined();
-  expect(preview.attributes).toEqual(standard.attributes);
-  expect(preview.shotTendencies).toEqual(standard.shotTendencies);
-  expect(preview.roleUsageWeight).toBeUndefined();
-  expect(buildStaticOnCourt({ ...player, highRatings: true }, [], false, 0, 'calibrated-v1', true).impact).toBeUndefined();
+  const current = buildStaticOnCourt(player, [], false, 0, 'impact-v2');
+  for (const p of league.teams.flatMap(team => team.seasons)) {
+    expect(buildStaticOnCourt(p, [], false, 0).impact).toBeDefined();
+    expect(Number.isFinite(calculateOverall(p))).toBe(true);
+  }
+  expect(current.attributes).toEqual(standard.attributes);
+  expect(current.shotTendencies).toEqual(standard.shotTendencies);
+  expect(current.roleUsageWeight).toBeUndefined();
+  const legacyPlayer = { ...player, attributes: { ...player.attributes, physical: { ...player.attributes.physical, balance: NaN } } };
+  expect(calculateOverall(legacyPlayer)).toBeGreaterThan(25);
+  expect(buildStaticOnCourt(legacyPlayer, [], false, 0).impact!.screening).toBe(0);
+  expect(buildStaticOnCourt({ ...player, highRatings: true }, [], false, 0).impact).toBeUndefined();
   const game = { home, away, settings: { ...league.settings, seed: 522 }, capture: 'box' as const };
-  expect(simulateGame(game)).toEqual(simulateGame({ ...game, impactPreview: false }));
-  expect(simulateGame({ ...game, impactPreview: true })).toEqual(simulateGame({ ...game, impactPreview: true }));
-  const sandbox = { ...game, settings: { ...game.settings, sandboxMode: true } };
-  expect(simulateGame(sandbox)).toEqual(simulateGame({ ...sandbox, impactPreview: true }));
+  expect(simulateGame(game)).toEqual(simulateGame({ ...game, settings: { ...game.settings, ratingBalance: 'impact-v2' } }));
+  expect(buildStaticOnCourt(player, [], true, 0).impact).toBeUndefined();
   expect(player).toEqual(original);
-  expect([0, 4, 8, 15, 22].map(net => historicalImpactOverall(net, 0, null, 0))).toEqual([40, 65, 82, 99, 99]);
-  const strong = historicalImpactOverall(8, 2, 5, 2_400);
-  const uncertain = historicalImpactOverall(12, 9, -1, 1_000);
-  expect(strong).toBeGreaterThan(uncertain);
-  const withRole = buildStaticOnCourt(player, [], false, 0, 'calibrated-v1', true,
-    { shotRate: .5, assistRate: .2, twoAccuracy: .52, threeShare: .45, defensiveReboundRate: 21 });
-  expect(withRole.historical).toMatchObject({ shotRate: .5, threeShare: .45, defensiveReboundRate: 21 });
-  expect(withRole.historical!.neutralTwo).toBeGreaterThan(0);
+  expect([0, 4, 8, 15, 22].map(impactOverall)).toEqual([40, 65, 82, 99, 99]);
+  const profile = { bpm: 5, minutes: 2_400, games: 70, starts: 65, evidence: 0 };
+  expect(blendHistoricalOverall(70, profile)).toBeGreaterThan(blendHistoricalOverall(70, { ...profile, minutes: 150 }));
+});
+
+it('uses archived roles across a full league and falls back to attributes when no profile exists', async () => {
+  const history = await loadHistoryForTests();
+  const { league } = buildHistoricalLeague(history, 2015, { realDevelopment: false, difficulty: 'normal' });
+  const roster = league.teams.flatMap(t => t.seasons);
+  const profiled = roster.filter(p => buildStaticOnCourt(p, [], false, 0).historical);
+  expect(profiled.length).toBeGreaterThan(roster.length * .75);
+  const changed = roster.filter(p => gameOverall(p, 'calibrated-v1') !== calculateOverall(p));
+  expect(changed.length).toBeGreaterThan(roster.length * .6);
+  const player = profiled.find(p => p.real?.id === 'greendr01')!;
+  expect(buildStaticOnCourt(player, [], false, 0).historical!.neutralTwo).toBeGreaterThan(0);
+  expect(buildStaticOnCourt(player, [], false, 0, 'calibrated-v1').historical).toBeUndefined();
+  const evolved = { ...player, season: '2030' };
+  expect(buildStaticOnCourt(evolved, [], false, 0).historical).toBeUndefined();
+  expect(buildStaticOnCourt(evolved, [], false, 0).impact).toBeDefined();
 });
 
 it('uses the chosen age, season, team and progression in a customized Career', () => {

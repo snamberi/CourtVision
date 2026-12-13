@@ -4,7 +4,7 @@ import { coachPerformanceModifiers, type CoachIdentity } from '../coaching';
 import type { CoachTendencies } from '../league';
 import type { PlayerSeason } from '../types';
 import { RNG } from './rng';
-import { calculateOverall, calculateFullAttributeOverall, calculateRatings, calibrateOverallExact } from './overall';
+import { calculateOverall, calculateFullAttributeOverall, calculateRatings } from './overall';
 import { careerPhase, primeWindow, syncPotential } from './potential';
 import type { LeagueRulesSettings } from '../leagueRules';
 import { expenseEffects, type TeamExpenseLevels } from '../league';
@@ -257,6 +257,5 @@ export function developOffseasonLeague<T extends { seasons: PlayerSeason[]; expe
 
 /** Unrounded Overall, for measuring small growth steps. */
 function calculateOverallExact(p: PlayerSeason): number {
-  const r = calculateRatings({ ...p, overall: { ...p.overall, mode: 'AUTO' } });
-  return r.rawOverall == null ? r.overall : calibrateOverallExact(r.rawOverall);
+  return calculateRatings({ ...p, overall: { ...p.overall, mode: 'AUTO' } }).exactOverall;
 }

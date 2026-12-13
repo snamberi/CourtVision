@@ -8,9 +8,36 @@ Custom Career starts support ages 18–39, historical seasons, direct team signi
 
 The player OVR scale raises former fringe and role-player scores and compresses the middle of the range. Automatic scores of 85 and above keep their prior values. Manual OVR and underlying player attributes are preserved. Historical attribute calibration and Franchise's trade valuation retain their original units.
 
-In shared 5-on-5 games, the size of the OVR adjustment also gives ordinary players a modest increase in shot opportunities and effective shooting, ball security, passing, defense, and rebounding. The gain tapers off for very weak skills and elite ratings. The detailed and background engines both use it. New Milestone Hunts save this balance with their seed, and older hunts replay with their original balance.
+In the earlier calibrated balance, the size of the OVR adjustment gave ordinary players a modest increase in shot opportunities and effective shooting, ball security, passing, defense, and rebounding. Milestone Hunt configs saved with that balance continue to select it for games.
 
 Across 720 paired detailed games per historical team, the scoring gap fell from 9.95 to 9.17 points per 36 minutes for Curry and Livingston, from 19.61 to 15.64 for Jordan and Longley, and from 6.23 to 5.81 for LeBron and Chalmers. Across the three teams, scoring averaged 120.41 points before and 121.02 after. These were simulated games with the same historical rosters, matchups, and seeds.
+
+## Current player impact model
+
+Automatic OVR uses the shared skill model across historical, generated, and custom rosters. Shooting, creation, playmaking, perimeter and interior defense, and screening and rebounding can all contribute through a player's strongest group of related skills. Recorded seasons combine that skill rating with sample-weighted box plus/minus and evidence from rebounding and NBA honors. Players without a matching recorded-season profile use the skill-based model. Custom manual ratings use the entered value.
+
+The detailed engine uses teammates' spacing, screening, and rim help on possessions. The background engine applies approximate lineup effects and the same recorded shot mix, passing and rebounding rates where available. Historical teams on automatic rotations start with a rotation based on recorded minutes and starts. Explicit rotation orders, coaching starters, minute settings and Milestone Hunt overrides take precedence.
+
+The audit ran two schedules per season across every team in 1995–96, 2012–13, and 2015–16. Each engine simulated 7,298 games per balance version. Of 1,324 historical roster entries, 1,241 changed OVR. The generated league covered 390 players, with 227 OVR changes. For stat errors, the sample includes recorded seasons with at least 400 NBA minutes and at least one appearance under each balance. The detailed engine compared 1,048 player-seasons and Fast compared 713.
+
+| Mean absolute error vs. recorded stats | Detailed before → after | Fast before → after |
+| --- | ---: | ---: |
+| Points per game | 3.27 → 2.09 | 3.52 → 1.18 |
+| Rebounds per game | 1.55 → 1.00 | 1.40 → 0.52 |
+| Assists per game | 0.80 → 0.52 | 0.83 → 0.54 |
+| Three-point attempts per game | 0.88 → 0.54 | 0.85 → 0.24 |
+| Regular-season wins per team | 7.45 → 5.63 | 6.75 → 5.75 |
+
+In detailed games, the 2015–16 Warriors averaged 62.5 wins before and 64.5 after, compared with 73 in the NBA. Chicago moved from 72 to 69 against 72 real wins, and Miami moved from 70.5 to 61 against 66. Jordan's scoring remained high at 35.0 per game and Curry's remained low at 25.5. The audit used recorded player-season rates and fixed rosters, so it measures historical replay accuracy.
+
+For the league-wide audit, run the commands from the repository root. The script reports data coverage, rating changes, simulated standings accuracy and per-game errors. Add a start year after the repeat count for one league. Use `generated` for a generated roster and `--fast` for the background engine.
+
+```text
+node node_modules/rolldown/bin/cli.mjs scripts/bench/overallImpact.ts --platform node --file node_modules/.cache/bench/overall-impact.mjs --log-level silent
+node node_modules/.cache/bench/overall-impact.mjs 2
+node node_modules/.cache/bench/overall-impact.mjs 2 --fast
+node node_modules/.cache/bench/overall-impact.mjs 2 generated
+```
 
 ## Historical calibration trial
 
@@ -52,14 +79,7 @@ Across all 12 tracked players, mean absolute error per game fell from 3.72 to 2.
 | LeBron James | 92 | 130 | 99 |
 | Chris Bosh | 67 | 91 | 63 |
 
-Run from the repository root. The third argument selects `GSW`, `CHI`, `MIA`, `BOS`, or `HOU`. The last argument adds the seed offset used for the fresh-seed check.
-
-```text
-node node_modules/rolldown/bin/cli.mjs scripts/bench/overallImpact.ts --platform node --file node_modules/.cache/bench/overall-impact.mjs --log-level silent
-node node_modules/.cache/bench/overall-impact.mjs 8 GSW 2300033
-node node_modules/.cache/bench/overall-impact.mjs 8 CHI 2300033
-node node_modules/.cache/bench/overall-impact.mjs 8 MIA 2300033
-```
+The calibration trial was measured at commit `2f54c5e`.
 
 ## First impact-based OVR trial
 

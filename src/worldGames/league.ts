@@ -1,7 +1,7 @@
 import type { League } from '../simulation/league';
 import type { PlayerSeason } from '../simulation/types';
 import { RNG } from '../simulation/engine/rng';
-import { calculateOverall } from '../simulation/engine/overall';
+import { gameOverall } from '../simulation/engine/overall';
 import { hostOf, isGamesYear, type Medal, type WorldMedal } from './data';
 import {
   countryOf, pickTeam, selectField, startTournament, playAll, podium, placings, tournamentAwards, medalOf,
@@ -75,12 +75,14 @@ export function buildTeams(league: League, freeAgents: PlayerSeason[], year: num
   const { city, country: host } = hostOf(year);
   const players = eligiblePlayers(league, freeAgents);
   const pools = poolsOf(players);
-  const field = selectField(pools, host);
+  const ratingBalance = league.settings.ratingBalance;
+  const field = selectField(pools, host, ratingBalance);
   if (mine && !field.includes(mine.country)) field[field.length - 1] = mine.country;
   const rng = new RNG(seed), used = new Set(players.map(p => p.playerId));
   // Older stars sometimes stay home for the summer.
   const declines = (p: PlayerSeason) => p.age >= 34 && rng.next() < 0.5;
-  const teams = new Map(field.map(c => [c, pickTeam(c, pools.get(c) ?? [], { rng, season: String(league.season ?? year), used, declines, chosen: mine?.country === c ? mine.chosen : undefined })]));
+  const teams = new Map(field.map(c => [c, pickTeam(c, pools.get(c) ?? [], { rng, ratingBalance,
+    season: String(league.season ?? year), used, declines, chosen: mine?.country === c ? mine.chosen : undefined })]));
   return { teams, host, city };
 }
 
@@ -114,7 +116,7 @@ export function applyResults(league: League, freeAgents: PlayerSeason[], s: WGSt
       next = { ...next, worldGames: [...(next.worldGames ?? []), m] };
       if (next.morale) next = { ...next, morale: { ...next.morale, score: Math.min(100, next.morale.score + (medal === 'gold' ? 6 : 3)) } };
     }
-    if (p.age <= 24 && line.g >= 3) next = { ...next, development: { ...next.development, potential: Math.max(calculateOverall(next), Math.min(99, next.development.potential + 1)) } };
+    if (p.age <= 24 && line.g >= 3) next = { ...next, development: { ...next.development, potential: Math.max(gameOverall(next, league.settings.ratingBalance), Math.min(99, next.development.potential + 1)) } };
     if (league.settings.injuriesEnabled && p.teamId && rng.next() < 0.012 * league.settings.injuryFrequencyMultiplier) {
       const games = 3 + rng.nextInt(8);
       injuries[p.playerId] = { playerId: p.playerId, teamId: p.teamId, severity: 'minor', gamesRemaining: games, totalGames: games } as NonNullable<League['injuries']>[string];

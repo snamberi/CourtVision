@@ -18,6 +18,7 @@ import { assignGMPersonalities } from '../simulation/aiGM';
 import { generateCoachIdentity } from '../simulation/coaching';
 import { seasonStartDate } from '../simulation/calendar';
 import { calculateOverall, calibrateOverall } from '../simulation/engine/overall';
+import { archiveOverall, impactProfileFromSeason } from './impactProfiles';
 import { RNG } from '../simulation/engine/rng';
 import type { PlayerAdvanced } from '../simulation/advancedStats';
 import type { AwardWinner, SeasonAwards } from '../simulation/awards';
@@ -193,14 +194,15 @@ function realCareer(ctx: CareerContext, p: HistPlayer): CareerSeasonRecord[] {
     const { totals, missing } = statTotals(agg);
     const lastTeam = stints[stints.length - 1]?.team ?? agg.team;
     const rating = franchiseRatings(h).get(p.idx)?.get(end);
+    const overall = rating ? archiveOverall(h, agg, rating.ovr) : 0;
     const splits: SeasonStint[] | undefined = stints.length > 1 ? stints.map(st => ({ teamId: mapTeam(st.team), teamLabel: st.team !== mapTeam(st.team) ? st.team : undefined, stats: statTotals(st).totals, advanced: advancedFrom(st) })) : undefined;
     const milestones = emptySeasonMilestones();
     if (agg.stats.trp_dbl != null) milestones.tripleDoubles = agg.stats.trp_dbl;
     return {
       season: label(endToStart(end)), teamId: mapTeam(lastTeam), ...(lastTeam !== mapTeam(lastTeam) ? { teamLabel: lastTeam } : {}), age: agg.age ?? 0,
-      overall: rating ? calibrateOverall(rating.ovr) : 0, stats: totals, milestones, advanced: advancedFrom(agg), ...(splits ? { stints: splits } : {}),
+      overall, stats: totals, milestones, advanced: advancedFrom(agg), ...(splits ? { stints: splits } : {}),
       imported: true, missing: [...(missing ?? []), 'doubleDoubles', 'gameHighs', ...(agg.stats.trp_dbl == null ? ['tripleDoubles' as const] : [])],
-      ...(rating ? { rating: { ovr: calibrateOverall(rating.ovr), source: rating.source } } : {}),
+      ...(rating ? { rating: { ovr: overall, source: rating.source } } : {}),
     } as CareerSeasonRecord;
   });
 }
@@ -257,6 +259,7 @@ export function seedFor(h: NbaHistory, p: HistPlayer, end: number, profileEnds: 
   return {
     id: p.id, name: p.displayName, birthDate: p.birthDate, heightIn: p.heightIn, weightLb: p.weightLb, pos: listed, college: p.college, draft: p.draft,
     profile: profileFrom(profileRows),
+    impact: impactProfileFromSeason(h, pick(end)[0]),
     rating: at ? { ovr: at.ovr, source: at.source, startYear: endToStart(end) } : { ovr: 35, source: 'default', startYear: endToStart(end) },
     frames,
   };

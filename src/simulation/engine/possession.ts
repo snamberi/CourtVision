@@ -4,7 +4,7 @@ import type { Attributes, PlayerId, PositionSuitability, RoleTendencies, Passing
 import type { AggregatedFlags } from './effective';
 import type { RNG } from './rng';
 import type { MilestonePerformance } from './milestonePerformance';
-import type { HistoricalCourtRole, ImpactSkills } from './impactPreview';
+import type { HistoricalCourtRole, ImpactSkills } from './playerImpact';
 import { chooseBallHandler, computeBlockProbability, blockLength, createAnythingBlockPower, type BallHandlerCandidate } from './ballHandler';
 import { chooseShotType, rollContestLevel, resolveShot, resolveFreeThrow, foulDrawProbability, andOneProbability, createAnythingShotPower, THREE_POINT_TYPES, RIM_TYPES, type ShotType } from './shot';
 import { resolveTurnover, type TurnoverContext } from './turnover';
@@ -335,7 +335,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
       // Go-to scorers want it back: the swing pass finds the team's star more often (NBA top scorers use ~30% of trips).
       const weight = 1 + p.role.spotUpShooter * 0.35 + p.role.catchAndShoot * 0.35 + p.role.cutter * 0.15 + openness * 0.5 + Math.max(0, p.ballDominance - 50) * 0.7;
       const form = input.performance?.get(p.playerId);
-      const opportunity = p.historical ? weight * (p.historical.shotRate / .38) ** 1.25 : weight;
+      const opportunity = p.historical ? (.7 * weight + .3 * 65) * (p.historical.shotRate / .38) ** 1.25 : weight;
       const weighted = opportunity * (1 + 4 * scoringPower(p)) * (1 + (form?.usage ?? 0)) * (p.usageMultiplier ?? 1) * (p.roleUsageWeight ?? 1);
       return form?.historic ? weighted * (1 + 1.6 * form.historic.pursuit + (historicClutch ? historicClutchPriority(form) : 0)) : weighted;
     });

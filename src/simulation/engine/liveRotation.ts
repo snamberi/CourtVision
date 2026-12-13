@@ -1,4 +1,4 @@
-import type { PlayerSeason } from '../types';
+import type { GameSettings, PlayerSeason } from '../types';
 import type { CoachTendencies } from '../league';
 import type { LeagueRulesSettings } from '../leagueRules';
 import type { PlayerStatLine } from '../boxscore';
@@ -6,7 +6,8 @@ import type { FatigueState } from './fatigue';
 import { RNG } from './rng';
 import { superFactor, athleticismOf } from './superstar';
 import { isCareerGod } from './godMode';
-import { calculateOverall } from './overall';
+import { gameOverall } from './overall';
+import { usesCurrentBalance } from './playerImpact';
 import type { MilestonePerformance } from './milestonePerformance';
 
 /** A clock-based rotation. Targets are a coach's plan; EXACT budgets are protected when feasible. */
@@ -37,7 +38,8 @@ export class LiveRotation {
     return Math.min(this.totalSeconds, this.targets[playerId] ?? 0) / 60;
   }
   constructor(roster: PlayerSeason[], totalSeconds: number, coach: CoachTendencies,
-    rules: LeagueRulesSettings | undefined, rng: RNG, order: string[] = [], playoffs = false, opponent: PlayerSeason[] = [], keepStarsLate = false) {
+    rules: LeagueRulesSettings | undefined, rng: RNG, order: string[] = [], playoffs = false, opponent: PlayerSeason[] = [], keepStarsLate = false,
+    ratingBalance?: GameSettings['ratingBalance']) {
     this.perimeterMatchup = coach.rotationPolicy?.mode === 'matchup'
       && opponent.reduce((n, p) => n + p.attributes.offense.threePoint - p.attributes.offense.postControl, 0) >= 0;
     this.roster = roster; this.totalSeconds = totalSeconds; this.coach = coach; this.rules = rules;
@@ -54,9 +56,12 @@ export class LiveRotation {
     const byDepth = [...sorted.slice(0, 5), ...sorted.slice(5).sort((a, b) => index(a) - index(b))];
     this.depth = Math.max(5, Math.min(roster.length, coach.rotationPolicy?.mode==='playoff' && playoffs ? Math.min(8,coach.rotationDepth??8) : coach.rotationDepth ?? 10));
     // The best players play the most: an NBA team's best starter logs ~36 minutes, its third-best ~32.
-    const byRating = [...roster].sort((a, b) => (b.overall.overall ?? 0) - (a.overall.overall ?? 0)).map(s => s.playerId);
+    const ratings = roster.map(player => ({ player, overall: gameOverall(player, ratingBalance) }));
+    const byRating = usesCurrentBalance(ratingBalance)
+      ? [...ratings].sort((a, b) => b.overall - a.overall).map(({ player }) => player.playerId)
+      : [...roster].sort((a, b) => (b.overall.overall ?? 0) - (a.overall.overall ?? 0)).map(s => s.playerId);
     this.competitiveStars = new Set(keepStarsLate
-      ? roster.map(player => ({ player, overall: calculateOverall(player) })).sort((a, b) => b.overall - a.overall)
+      ? ratings.sort((a, b) => b.overall - a.overall)
         .slice(0, 2).filter(({ player, overall }) => player.minutes.mode !== 'EXACT' && overall >= 84).map(({ player }) => player.playerId)
       : []);
     const starFloor = [36, 34, 32].map(m => m / 48 * totalSeconds);

@@ -2,6 +2,7 @@ import { luckMultiplier } from '../relics/relics';
 import type { NbaHistory } from '../history/nbaHistoryData';
 import type { PlayerSeason } from '../simulation/types';
 import { RNG } from '../simulation/engine/rng';
+import { calibrateOverall } from '../simulation/engine/overall';
 import { cardPool, cardPlayer, type HuntCard } from '../hunt/cards';
 import { CATEGORIES, categoryValues, categoryScore, type CategoryId, type CategoryValues } from './categories';
 import { legendRank } from '../draft/allTimeDraft';
@@ -73,6 +74,7 @@ export const luckyLeft = (s: WheelState) => s.lucky ?? LUCKY_SPINS;
 export const boostLeft = (s: WheelState) => s.boost ?? PRIME_BOOSTS;
 
 const pools = new WeakMap<NbaHistory, HuntCard[]>();
+const wheelReference = (card: HuntCard) => card.referenceOverall == null ? card.ovr : calibrateOverall(card.referenceOverall);
 /** Every player at his best season (players with at least two real seasons). */
 export function wheelPool(h: NbaHistory): HuntCard[] {
   const hit = pools.get(h);
@@ -81,7 +83,7 @@ export function wheelPool(h: NbaHistory): HuntCard[] {
   for (const c of cardPool(h).cards) {
     seasons.set(c.playerId, (seasons.get(c.playerId) ?? 0) + 1);
     const b = best.get(c.playerId);
-    if (!b || c.ovr > b.ovr) best.set(c.playerId, c);
+    if (!b || wheelReference(c) > wheelReference(b)) best.set(c.playerId, c);
   }
   const list = [...best.values()].filter(c => (seasons.get(c.playerId) ?? 0) >= 2).sort((a, b) => a.id.localeCompare(b.id));
   pools.set(h, list);
@@ -131,7 +133,7 @@ export function eliteRanks(h: NbaHistory): Map<string, Partial<Record<CategoryId
     metrics.playmaking.push({ id: c.id, v: pg(r.stats.ast) });
     if (r.stats.stl != null) metrics.perimeterD.push({ id: c.id, v: pg(r.stats.stl) });
     metrics.interiorD.push({ id: c.id, v: pg(r.stats.trb) + 2 * pg(r.stats.blk) });
-    metrics.iq.push({ id: c.id, v: c.ovr });
+    metrics.iq.push({ id: c.id, v: wheelReference(c) });
   }
   const out = new Map<string, Partial<Record<CategoryId, number>>>();
   for (const cat of ELITE_CATS) {

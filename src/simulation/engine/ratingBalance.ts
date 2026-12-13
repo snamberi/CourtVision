@@ -6,8 +6,8 @@ type RatingBalance = GameSettings['ratingBalance'];
 
 /** Treat the increase in displayed OVR as a small on-court adjustment for ordinary players. */
 export function competitiveRatingGain(player: PlayerSeason, sandbox: boolean, balance: RatingBalance): number {
-  if (balance === 'classic' || sandbox || player.overall.mode === 'MANUAL' || player.extendedCareerRatings || isCareerGod(player)) return 0;
-  const { rawOverall } = calculateRatings(player);
+  if (balance !== 'calibrated-v1' || sandbox || player.overall.mode === 'MANUAL' || player.extendedCareerRatings || isCareerGod(player)) return 0;
+  const { rawOverall } = calculateRatings(player, 'classic');
   if (rawOverall === undefined || !Number.isFinite(rawOverall)) return 0;
   return Math.max(0, Math.min(5, calibrateOverallExact(rawOverall) - rawOverall));
 }
