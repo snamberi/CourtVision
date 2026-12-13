@@ -2,7 +2,7 @@
  * the loader in nbaHistoryData.ts pulls in the decompressor and is loaded on demand). */
 
 export const NBA_HISTORY_DATASET = 'nba-history.v2';
-export const CURRENT_HISTORICAL_ATTRIBUTES = 'season-v2';
+export const CURRENT_HISTORICAL_ATTRIBUTES = 'season-v3';
 /** 'stats' | 'stats-same' | 'draft-slot' | 'default' (+ 'interpolated' in play; 'legacy' for leagues made with the first data version). */
 export type RatingSource = string;
 

@@ -1,12 +1,12 @@
 import { superFactor, bodyOf, iqOf } from './superstar';
 import { createAnythingPower } from './createAnything';
-import type { Attributes, PlayerId, PositionSuitability, RoleTendencies, PassingTendencies } from '../types';
+import type { Attributes, DrivingTendencies, PlayerId, PositionSuitability, RoleTendencies, PassingTendencies } from '../types';
 import type { AggregatedFlags } from './effective';
 import type { RNG } from './rng';
 import type { MilestonePerformance } from './milestonePerformance';
 import type { HistoricalCourtRole, ImpactSkills } from './playerImpact';
 import { chooseBallHandler, computeBlockProbability, blockLength, createAnythingBlockPower, type BallHandlerCandidate } from './ballHandler';
-import { chooseShotType, rollContestLevel, resolveShot, resolveFreeThrow, foulDrawProbability, andOneProbability, createAnythingShotPower, THREE_POINT_TYPES, RIM_TYPES, type ShotType } from './shot';
+import { applyThreePointOverride, chooseShotType, rollContestLevel, resolveShot, resolveFreeThrow, foulDrawProbability, andOneProbability, createAnythingShotPower, THREE_POINT_TYPES, RIM_TYPES, type ShotEmphasis, type ShotType } from './shot';
 import { resolveTurnover, type TurnoverContext } from './turnover';
 import { resolveRebound, type RebounderCandidate } from './rebound';
 import type { PlayerStatLine } from '../boxscore';
@@ -29,6 +29,7 @@ export interface OnCourtPlayer {
   shotTendencies: Record<ShotType, number>;
   ballDominance: number;
   passing: PassingTendencies;
+  driving?: DrivingTendencies;
   threePointTarget?: number; // explicit user override, engine must respect it
   usageMultiplier?: number;
   roleUsageWeight?: number;
@@ -109,11 +110,12 @@ export interface PossessionResult {
 type Action = 'isolation' | 'pnr' | 'postUp' | 'drive' | 'catchAndShoot' | 'transition';
 
 function chooseAction(bh: OnCourtPlayer, rng: RNG, mods: RuleMods): Action {
+  const driveWeight = bh.role.primaryBallHandler * 0.5 + 10;
   const weights: [Action, number][] = [
     ['isolation', bh.role.isolation * mods.action.isolation],
     ['pnr', bh.role.pnrBallHandler * mods.action.pnr],
     ['postUp', bh.role.postUp * mods.action.postUp],
-    ['drive', bh.role.primaryBallHandler * 0.5 + 10],
+    ['drive', bh.driving ? .45 * driveWeight + .55 * bh.driving.driveFrequency : driveWeight],
     ['catchAndShoot', bh.role.spotUpShooter + bh.role.catchAndShoot],
     ['transition', bh.role.transitionFinisher * 0.5 * mods.action.transition],
   ];
@@ -134,16 +136,6 @@ function addDelta(deltas: Record<PlayerId, Partial<PlayerStatLine>>, id: PlayerI
       (existing as any)[k] = ((existing as any)[k] ?? 0) + v;
     }
   }
-}
-
-/** Adjusts raw shot-type tendency weights so an explicit target-3PA override is respected over many possessions. */
-function applyThreePointOverride(weights: Record<ShotType, number>, target: number | undefined, volume = 1): Record<ShotType, number> {
-  if (target == null && volume === 1) return weights;
-  const boosted = { ...weights };
-  for (const t of THREE_POINT_TYPES) {
-    boosted[t] = (boosted[t] ?? 1) * (1 + (target ?? 0) / 8) * volume;
-  }
-  return boosted;
 }
 
 function scoringPower(p: OnCourtPlayer): number {
@@ -254,6 +246,10 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
   let passFrequency = 48 + passTend * 0.42 + (playmakingIQ - 50) * 0.2;
   if (action === 'isolation' || action === 'postUp') passFrequency -= 14;
   if (action === 'pnr' || action === 'drive') passFrequency += 8;
+  if (bh.driving) {
+    if (action === 'drive') passFrequency += (bh.driving.driveAndKick - 36) * .12;
+    if (action === 'pnr') passFrequency += (bh.passing.pickAndRollPass - 40) * .10;
+  }
   if (action === 'catchAndShoot') passFrequency -= 6; // they already got theirs off a prior pass; less likely to move it again
   passFrequency -= Math.max(0, bh.ballDominance - 60) * 0.35; // go-to scorers still shoot it themselves more often
   if (doubleTeamed) passFrequency += 20; // giving it up under pressure is the smart read
@@ -371,11 +367,20 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
   const rawShotWeights = shooter.shotTendencies;
   const shooterForm = input.performance?.get(shooter.playerId);
   const threeVolume = (shooterForm?.threeWeight ?? 1) * (shooter.threePointMultiplier ?? 1) * (input.historicEndgame?.threeWeight ?? 1);
-  const overridden = applyThreePointOverride(rawShotWeights, shooter.threePointTarget, threeVolume);
-  const adjustedShotWeights = call ? calledShotWeights(overridden as Record<ShotType, number>, call) : overridden;
+  const requestedThrees = !!shooter.driving && ((shooter.threePointTarget ?? 0) > 0 || (shooter.threePointMultiplier ?? 1) > 1);
+  const overridden = applyThreePointOverride(rawShotWeights, shooter.threePointTarget, threeVolume, requestedThrees);
+  const adjustedShotWeights = call ? calledShotWeights(overridden, call) : overridden;
   const historical = shooter.historical;
-  const shotType = chooseShotType(adjustedShotWeights as any, shooter.attributes.offense, rng, mods.shotTypeWeight, Math.min(1, superFactor(bodyOf(shooter.attributes))),
-    call || shooter.threePointTarget != null ? undefined : historical?.threeShare, threeVolume);
+  let emphasis: ShotEmphasis | undefined;
+  if (!call && shooter.driving) {
+    if (willPass || action === 'catchAndShoot') emphasis = 'catch';
+    else if (action === 'drive' || action === 'transition') emphasis = 'drive';
+    else if (action === 'postUp') emphasis = 'post';
+  }
+  const explicitTarget = shooter.driving ? (shooter.threePointTarget ?? 0) > 0 : shooter.threePointTarget != null;
+  const share = call || explicitTarget || (requestedThrees && historical?.threeShare === 0) ? undefined : historical?.threeShare;
+  const shotType = chooseShotType(adjustedShotWeights, shooter.attributes.offense, rng, mods.shotTypeWeight, Math.min(1, superFactor(bodyOf(shooter.attributes))),
+    share, threeVolume, emphasis);
   const isThree = THREE_POINT_TYPES.includes(shotType);
   const isRimShot = RIM_TYPES.includes(shotType) || shotType === 'postShot' || shotType === 'hook';
   let contestAdjustment = 0;

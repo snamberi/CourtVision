@@ -1,4 +1,5 @@
 import { playbackFromPossession } from '../gamePlayback';
+import { CURRENT_HISTORICAL_ATTRIBUTES } from '../../history/datasetInfo';
 import { withScoringOptions } from '../scoringOptions';
 import { topPlaysFor } from '../highlights';
 import type { GameSettings, PlayerId, PlayerSeason, Badge } from '../types';
@@ -147,6 +148,7 @@ export function buildStaticOnCourt(season: PlayerSeason, customBadges: Badge[], 
     ballHandlerPriority: season.ballHandlerPriority,
     role: season.tendencies.role,
     shotTendencies,
+    ...(season.real?.attributeModel === CURRENT_HISTORICAL_ATTRIBUTES ? { driving: season.tendencies.driving } : {}),
     ...(usesImpact ? { impact: impactSkills(eff.attributes, season, shotTendencies, balance), historical: historicalImpactFor(season)?.role } : {}),
     ballDominance: season.tendencies.ballDominance,
     ...(ratingGain ? { roleUsageWeight: 1 + ratingGain * .04 } : {}),

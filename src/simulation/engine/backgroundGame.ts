@@ -8,7 +8,7 @@ import { LiveRotation } from './liveRotation';
 import { createMilestonePerformance, recordMilestoneShot } from './milestonePerformance';
 import { RNG } from './rng';
 import { computeRuleMods } from './ruleMods';
-import { computeMakeProbability, foulDrawingFromRecord, freeThrowMakeProbability, RIM_TYPES, THREE_POINT_TYPES, type ShotType } from './shot';
+import { applyThreePointOverride, computeMakeProbability, foulDrawingFromRecord, freeThrowMakeProbability, RIM_TYPES, THREE_POINT_TYPES, type ShotType } from './shot';
 import { athleticismOf } from './superstar';
 import { gameOverall } from './overall';
 import { addCompetitiveSkill, competitiveRatingGain } from './ratingBalance';
@@ -51,7 +51,9 @@ function teamProfile(team: TeamInput, opponent: TeamInput, input: SimulateGameOp
     const scoringAbility = player.impact && specialists
       ? (offense.finishing + offense.ballHandling + Math.max(offense.threePoint, offense.midrange, offense.closeShot)) / 3 : overall;
     const historical = player.historical;
-    const diet = Object.entries(player.shotTendencies).map(([key, tendency]) => {
+    const target = player.driving && (player.threePointTarget ?? 0) > 0 ? player.threePointTarget : undefined;
+    const shotTendencies = applyThreePointOverride(player.shotTendencies, target, 1, target != null);
+    const diet = Object.entries(shotTendencies).map(([key, tendency]) => {
       const type = key as ShotType;
       const three = THREE_POINT_TYPES.includes(type);
       const rim = RIM_TYPES.includes(type);
@@ -73,7 +75,7 @@ function teamProfile(team: TeamInput, opponent: TeamInput, input: SimulateGameOp
     if (!diet.length) diet.push({ type: 'rim', weight: 1, three: false, rim: true, probability: .45 });
     let threeWeight = diet.reduce((sum, shot) => sum + (shot.three ? shot.weight : 0), 0);
     const otherWeight = diet.reduce((sum, shot) => sum + (!shot.three ? shot.weight : 0), 0);
-    if (historical?.threeShare != null && threeWeight && otherWeight) {
+    if (target == null && historical?.threeShare != null && threeWeight && otherWeight) {
       const share = .90 * historical.threeShare + .10 * threeWeight / (otherWeight + threeWeight);
       const scale = share * otherWeight / ((1 - share) * threeWeight);
       for (const shot of diet) if (shot.three) shot.weight *= scale;

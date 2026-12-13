@@ -8,6 +8,7 @@ import { RNG } from '../simulation/engine/rng';
 import { syncPotential, compressElitePotential } from '../simulation/engine/potential';
 import { seasonSkills, threeRating, type RecordedSkillCeilings, type SeasonObservation } from './seasonSkills';
 import { CURRENT_HISTORICAL_ATTRIBUTES } from './datasetInfo';
+import { applyHistoricalTendencies } from './historicalTendencies';
 
 /* Real players as simulation players.
  * Their headline rating is Court Vision's own Overall computed from statistics by the dataset builder (each season's
@@ -23,7 +24,7 @@ export interface RealProfile {
   dbpm: number | null; obpm: number | null;
   observed?: SeasonObservation;
 }
-export type HistoricalAttributeModel = 'legacy' | 'season-v1' | typeof CURRENT_HISTORICAL_ATTRIBUTES;
+export type HistoricalAttributeModel = 'legacy' | 'season-v1' | 'season-v2' | typeof CURRENT_HISTORICAL_ATTRIBUTES;
 /** A reference point on Court Vision's Overall scale: [season start year, Overall, source]. */
 export type RatingFrame = [startYear: number, ovr: number, source: string];
 
@@ -274,7 +275,8 @@ export function buildRealPlayer(seed: RealPlayerSeed, season: string, teamId: st
   const heightIn = seed.heightIn ?? 78;
   const pos = positionsFrom(seed.pos, heightIn);
   const { attributeModel } = seed;
-  const revised = attributeModel === CURRENT_HISTORICAL_ATTRIBUTES;
+  const updatedTendencies = attributeModel === CURRENT_HISTORICAL_ATTRIBUTES;
+  const revised = updatedTendencies || attributeModel === 'season-v2';
   const baseline = attributeModel && attributeModel !== 'legacy' ? seasonSkills(seed.profile, pos, false, heightIn, 0) : undefined;
   const skills = revised ? seasonSkills(seed.profile, pos, true, heightIn, seed.impact?.defensiveHonors ?? 0) : baseline;
   let lo = 5, hi = 140;
@@ -284,6 +286,7 @@ export function buildRealPlayer(seed: RealPlayerSeed, season: string, teamId: st
     if (legacyOverall(p) < targetCv) lo = mid; else hi = mid;
   }
   const best = build(seed, season, teamId, age, hi, skills, pos);
+  const recordedThreeShare = updatedTendencies && skills ? applyHistoricalTendencies(best, skills) : undefined;
   const referenceOffset = skills ? Math.min(0, legacyOverall(best) - targetCv) : 0;
   best.real = { id: seed.id, dataset, rating: seed.rating, frames: seed.frames, appliedSeason: season, coverageEndYear: seed.frames.length ? seed.frames[seed.frames.length - 1][0] : seed.rating.startYear, caps: skills?.caps ?? rateCeilings(seed.profile),
     ...(attributeModel && attributeModel !== 'legacy' ? { attributeModel, attributeSeason: seed.profile?.observed?.end, referenceOffset: referenceOffset || undefined } : {}) };
@@ -294,7 +297,11 @@ export function buildRealPlayer(seed: RealPlayerSeed, season: string, teamId: st
       ...profile, season, skillOverall: calculateRatings(best, 'impact-v2').exactOverall,
       ...(revised && profile.bpm == null && seed.rating.source !== 'default' ? { productionOverall: calibrateOverall(targetCv) } : {}),
       role: role && effective ? historicalCourtRole(
-        skills?.freeThrows && role.threeAccuracy != null ? { ...role, threeAccuracy: skills.rates.threePct } : role,
+        {
+          ...role,
+          threeShare: recordedThreeShare ?? role.threeShare,
+          threeAccuracy: skills?.freeThrows && role.threeAccuracy != null ? skills.rates.threePct : role.threeAccuracy,
+        },
         effective.attributes, effective.flags, best.tendencies.shot, skills?.freeThrows,
       ) : undefined,
     };

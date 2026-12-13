@@ -26,6 +26,7 @@ export interface SeasonObservation {
   reboundsPer36: number | null;
   foulsPer36: number | null;
   defensiveReboundPct: number | null;
+  leagueThreeShare?: number;
   recentThrees?: ShotSample;
   recentFreeThrows?: ShotSample;
 }

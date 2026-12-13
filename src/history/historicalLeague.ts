@@ -274,7 +274,7 @@ export function seedFor(h: NbaHistory, p: HistPlayer, end: number, profileEnds: 
           attempts, pct: previous.reduce((total, r) => total + (r.stats.x3pa != null ? r.stats.x3p ?? 0 : 0), 0) / attempts,
         };
       }
-      if (attributeModel === CURRENT_HISTORICAL_ATTRIBUTES && observed.freeThrowAttempts != null) {
+      if ((attributeModel === 'season-v2' || attributeModel === CURRENT_HISTORICAL_ATTRIBUTES) && observed.freeThrowAttempts != null) {
         let makes = 0, attempts = 0;
         for (const row of [source.season - 1, source.season - 2].flatMap(pick)) {
           if (row.stats.ft == null || row.stats.fta == null) continue;
@@ -282,6 +282,10 @@ export function seedFor(h: NbaHistory, p: HistPlayer, end: number, profileEnds: 
           attempts += row.stats.fta;
         }
         if (attempts > 0) observed.recentFreeThrows = { pct: makes / attempts, attempts };
+      }
+      if (attributeModel === CURRENT_HISTORICAL_ATTRIBUTES) {
+        const shots = recordedShotTotals(h).get(source.season);
+        if (shots && shots.fga > 0) observed.leagueThreeShare = shots.tpa / shots.fga;
       }
       profile.observed = observed;
     }
@@ -421,6 +425,22 @@ function estimatedPace(endYear: number): number {
   if (endYear <= 1970) return 1.18;
   return 1.12;
 }
+const shotTotalsByArchive = new WeakMap<NbaHistory, Map<number, { fga: number; tpa: number }>>();
+function recordedShotTotals(h: NbaHistory) {
+  const cached = shotTotalsByArchive.get(h);
+  if (cached) return cached;
+  const shots = new Map<number, { fga: number; tpa: number }>();
+  for (const r of h.seasons) {
+    if (r.isAggregate || !NBA.has(r.league) || r.stats.fga == null) continue;
+    const total = shots.get(r.season) ?? { fga: 0, tpa: 0 };
+    total.fga += r.stats.fga;
+    total.tpa += r.stats.x3pa ?? 0;
+    shots.set(r.season, total);
+  }
+  shotTotalsByArchive.set(h, shots);
+  return shots;
+}
+
 /** Each real season's length (games per team) and pace relative to today's ~99 possessions, keyed by START year. */
 export function realSeasonShape(h: NbaHistory): { games: Record<string, number>; pace: Record<string, number>; threes: Record<string, number> } {
   const byEnd = new Map<number, { games: number; pace: number[] }>();
@@ -438,13 +458,7 @@ export function realSeasonShape(h: NbaHistory): { games: Record<string, number>;
     pace[String(endToStart(end))] = Math.round(Math.max(0.85, Math.min(1.3, avg)) * 1000) / 1000;
   }
   // Three-point share of field-goal attempts each season (every stint counted once), relative to the latest season's.
-  const shots = new Map<number, { fga: number; tpa: number }>();
-  for (const r of h.seasons) {
-    if (r.isAggregate || !NBA.has(r.league) || r.stats.fga == null) continue;
-    const s = shots.get(r.season) ?? { fga: 0, tpa: 0 };
-    s.fga += r.stats.fga; s.tpa += r.stats.x3pa ?? 0;
-    shots.set(r.season, s);
-  }
+  const shots = recordedShotTotals(h);
   const latest = shots.get(Math.max(...shots.keys()));
   const modern = latest && latest.fga ? latest.tpa / latest.fga : 0.4;
   const threes: Record<string, number> = {};

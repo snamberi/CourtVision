@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { League } from '../simulation/league';
 import type { PlayerSeason } from '../simulation/types';
 import { formatSeasonYear } from '../simulation/calendar';
-import { ratingSourceLabel, ratingSourceTag } from '../history/datasetInfo';
+import { CURRENT_HISTORICAL_ATTRIBUTES, ratingSourceLabel, ratingSourceTag } from '../history/datasetInfo';
 import { realDevelopmentStatus, seasonText } from '../history/realDevelopment';
 import { calibrateOverall, displayRating } from '../simulation/engine/overall';
 import { awardIdFromLabel } from '../simulation/awardStudio';
@@ -32,6 +32,10 @@ export function RealPlayerFacts({ player, league }: { player: PlayerSeason; leag
               : real.attributeModel ? 'CourtVision uses position-based estimates when season stats are unavailable.'
               : 'CourtVision estimates skills from shooting, playmaking, rebounding and defensive statistics.'} <span className="origin-tag est">Estimated</span></td>
           </tr>
+          {real.attributeModel === CURRENT_HISTORICAL_ATTRIBUTES && <tr>
+            <td>Tendencies</td>
+            <td>Shot mix and usage draw on available season totals. Shot locations, drives and play types are estimated.</td>
+          </tr>}
           <tr><td>Real player id</td><td>{real.id} · {real.dataset}</td></tr>
         </tbody>
       </table>

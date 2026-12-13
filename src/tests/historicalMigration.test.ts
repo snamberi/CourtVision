@@ -55,13 +55,15 @@ describe('leagues from the first NBA history data version', () => {
   });
 });
 
-it.each(['legacy', 'season-v1'] as const)('refreshes default attributes from %s and preserves Sandbox edits', async (attributeModel) => {
+it.each(['legacy', 'season-v1', 'season-v2'] as const)('refreshes default attributes from %s and preserves Sandbox edits', async (attributeModel) => {
   const history = await loadHistoryForTests();
   const old = buildHistoricalLeague(history, 2016, { realDevelopment: true, difficulty: 'normal', attributeModel });
   if (attributeModel === 'legacy') delete old.league.historical!.attributeModel;
   const warriors = old.league.teams.find(team => team.teamId === 'GSW')!;
   const edited = warriors.seasons.find(p => p.playerId === 'Draymond Green')!;
   edited.attributes.offense.threePoint = 108;
+  const editedTendencies = warriors.seasons.find(p => p.playerId === 'Klay Thompson')!;
+  editedTendencies.tendencies.driving.driveFrequency = 91;
   const { league, extras } = historicalAttributeUpgrade(history);
   const updated = league(old.league);
   const roster = updated.teams.find(team => team.teamId === 'GSW')!.seasons;
@@ -69,6 +71,7 @@ it.each(['legacy', 'season-v1'] as const)('refreshes default attributes from %s 
   expect(curry.real?.attributeSeason).toBe(2017);
   expect(curry.attributes.offense.freeThrow).toBeLessThan(90);
   expect(roster.find(p => p.playerId === edited.playerId)).toBe(edited);
+  expect(roster.find(p => p.playerId === editedTendencies.playerId)).toBe(editedTendencies);
   expect(updated.schedule).toBe(old.league.schedule);
   expect(league(updated)).toBe(updated);
   expect(extras(old.extras).draftClass.find(p => p.playerId === 'Jayson Tatum')?.trueSeason.real?.attributeSeason).toBe(2018);

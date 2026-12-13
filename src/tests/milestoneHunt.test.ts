@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { NBA_HISTORY_URL, parseNbaHistory } from '../history/nbaHistoryData';
+import { CURRENT_HISTORICAL_ATTRIBUTES } from '../history/datasetInfo';
 import { acceptAttempt, attemptLimit, HARD_ATTEMPTS, newHunt, nextTasks, rarity, runtimeLimit } from '../milestone/hunt';
 import { checkMilestone, planHunt, type HuntConfig, type Milestone } from '../milestone/model';
 import { cannotRecover, evaluate, type Observation } from '../milestone/evaluate';
@@ -387,7 +388,7 @@ it('collects identical development and award-relevant feats without replay comme
 
 it('starts the selected version in a different era with custom minutes, usage and growth', async () => {
   const data = historicalFixture();
-  const custom = prepareHunt(data, { ...options, injuries: false, attributeModel: 'season-v2',
+  const custom = prepareHunt(data, { ...options, injuries: false, attributeModel: CURRENT_HISTORICAL_ATTRIBUTES,
     careerStart: { seasonYear: 2005, teamId: 'LAL', age: 22, progression: 'fast' },
     playerTuning: { rotation: 'custom', customMinutes: 38, usage: 10, threePointVolume: 4, ignoreFatigue: true },
   });

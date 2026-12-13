@@ -14,6 +14,26 @@ export type ShotType =
 export const THREE_POINT_TYPES: ShotType[] = ['corner3', 'aboveBreak3', 'pullUp3', 'catchAndShoot3', 'stepback'];
 export const RIM_TYPES: ShotType[] = ['rim', 'close', 'layup', 'dunk'];
 
+export type ShotEmphasis = 'catch' | 'drive' | 'post';
+const EMPHASIS_WEIGHTS: Record<ShotEmphasis, Partial<Record<ShotType, number>>> = {
+  catch: { catchAndShoot3: 1.22, corner3: 1.14, pullUp3: .86, stepback: .78 },
+  drive: { rim: 1.18, layup: 1.26, dunk: 1.22 },
+  post: { postShot: 1.35, hook: 1.35, fadeaway: 1.18 },
+};
+
+/** An explicit shooting override can give a non-shooter a starting shot weight. */
+export function applyThreePointOverride(weights: Record<ShotType, number>, target: number | undefined, volume = 1, allowNewShots = false): Record<ShotType, number> {
+  if (target == null && volume === 1) return weights;
+  const boosted = { ...weights };
+  const newThreeWeight = allowNewShots && THREE_POINT_TYPES.every(type => weights[type] <= 0)
+    ? Object.values(weights).reduce((sum, weight) => sum + Math.max(0, weight), 0) * .08 : 0;
+  for (const type of THREE_POINT_TYPES) {
+    const start = type === 'aboveBreak3' || type === 'catchAndShoot3' ? newThreeWeight : 0;
+    boosted[type] = ((boosted[type] ?? 1) + start) * (1 + (target ?? 0) / 8) * volume;
+  }
+  return boosted;
+}
+
 export type ContestLevel = 'open' | 'light' | 'contested' | 'heavy';
 
 export interface ShotContext {
@@ -130,7 +150,8 @@ function shotTypeWeightMultiplier(type: ShotType, mods: ShotTypeWeightMods): num
  * forces the issue there as often as the raw dial alone would imply.
  */
 export function chooseShotType(tendencies: ShotTendencies, offense: Attributes['offense'], rng: RNG, weightMods?: ShotTypeWeightMods, paint = 0,
-  historicalThreeShare?: number, threeVolume = 1): ShotType {
+  historicalThreeShare?: number, threeVolume = 1, emphasis?: ShotEmphasis): ShotType {
+  const emphasisWeights = emphasis ? EMPHASIS_WEIGHTS[emphasis] : undefined;
   const entries = Object.entries(tendencies) as [ShotType, number][];
   const weights = entries.map(([type, w]) => {
     const ability = abilityForType(offense, type);
@@ -140,7 +161,7 @@ export function chooseShotType(tendencies: ShotTendencies, offense: Attributes['
     const era = THREE_POINT_TYPES.includes(type) ? THREE_POINT_VOLUME : 1;
     // Body past 99 (superstar.ts): he lives in the paint, up to twice as many rim shots at 110.
     const inside = paint > 0 && RIM_TYPES.includes(type) ? 1 + paint : 1;
-    return Math.max(0, w) * qualityFactor * frequencyMult * era * inside;
+    return Math.max(0, w) * qualityFactor * frequencyMult * era * inside * (emphasisWeights?.[type] ?? 1);
   });
   if (historicalThreeShare != null) {
     let twos = 0, threes = 0;

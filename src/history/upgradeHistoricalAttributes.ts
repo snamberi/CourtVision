@@ -36,6 +36,7 @@ export function historicalAttributeUpgrade(h: NbaHistory) {
     const updated = build(seedFor(h, identity, end, profileEnds));
     return {
       ...player, attributes: updated.attributes, tendencies: updated.tendencies,
+      ballHandlerPriority: player.ballHandlerPriority === old.ballHandlerPriority ? updated.ballHandlerPriority : player.ballHandlerPriority,
       archetypeLabel: player.archetypeLabel === old.archetypeLabel ? updated.archetypeLabel : player.archetypeLabel,
       real: { ...real, caps: updated.real!.caps, impact: updated.real!.impact,
         attributeModel: updated.real!.attributeModel, attributeSeason: updated.real!.attributeSeason, referenceOffset: updated.real!.referenceOffset },
