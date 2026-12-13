@@ -29,6 +29,21 @@ function successCount(hunt: HuntState) {
     'first' in value ? !!value.first : 'success' in value && value.success).length;
 }
 
+function ComparisonResult({ label, result, targets, onInspect }: {
+  label: string; result: RecordedMatch; targets: string[]; onInspect: (match: RecordedMatch) => void;
+}) {
+  const stats = METRICS[result.observation.unit].filter(metric =>
+    targets.includes(metric.id) && Number.isFinite(result.observation.stats[metric.id]));
+  return <section className="milestone-comparison">
+    <h4>{label}</h4>
+    <p>Attempt {n(result.attempt)} · {formatSeasonYear(result.observation.season)}</p>
+    <dl>{stats.map(metric => <div key={metric.id}>
+      <dt>{metric.label}</dt><dd>{n(result.observation.stats[metric.id])}</dd>
+    </div>)}</dl>
+    <button className="arena-secondary" type="button" onClick={() => onInspect(result)}>Inspect {label.toLowerCase()}</button>
+  </section>;
+}
+
 function HuntResults({ hunt, running, name, onInspect, inFlight }: {
   hunt: HuntState; running: boolean; name: string; onInspect: (match: RecordedMatch) => void; inFlight?: Counts;
 }) {
@@ -64,6 +79,7 @@ function HuntResults({ hunt, running, name, onInspect, inFlight }: {
       const result = hunt.milestones[m.id];
       const won = hunt.config.mode === 'combined' ? hunt.jointFirst?.[m.id] : result.first;
       const best = won ?? result.best;
+      const nextClosest = [result.best, result.nextClosest].find(candidate => candidate && candidate.attempt !== best?.attempt);
       const impossible = checkMilestone(m, hunt.config.seasonGames).impossible;
       const label = impossible ? 'Impossible' : won ? 'Completed' : running ? 'Active' : hunt.reason ? 'Incomplete' : 'Paused';
       const estimate = fixed ? rarity(result.successes, result.evaluated) : undefined;
@@ -77,13 +93,17 @@ function HuntResults({ hunt, running, name, onInspect, inFlight }: {
         {won && hunt.config.mode === 'combined' && <p>Combined result on attempt {n(won.attempt)} · {elapsed(won.elapsed)}</p>}
         {best && <>
           <h4>{won ? 'Successful result' : best.success ? 'Best individual hit' : 'Closest result'}</h4>
-          <p>{best.observation.team} · {formatSeasonYear(best.observation.season)} · {best.observation.detail}</p>
+          <p>Attempt {n(best.attempt)} · {best.observation.team} · {formatSeasonYear(best.observation.season)} · {best.observation.detail}</p>
           <dl className="milestone-totals">
             {METRICS[m.unit].filter(metric => targets.includes(metric.id) && Number.isFinite(best.observation.stats[metric.id])).map(metric =>
               <div key={metric.id}><dt>{metric.label}</dt><dd>{n(best.observation.stats[metric.id])}</dd></div>)}
           </dl>
           <button className="arena-secondary" type="button" onClick={() => onInspect(best)}>Inspect result</button>
         </>}
+        {(result.latest || nextClosest) && <div className="milestone-comparisons">
+          {result.latest && <ComparisonResult label="Latest eligible result" result={result.latest} targets={targets} onInspect={onInspect} />}
+          {nextClosest && <ComparisonResult label="Next closest attempt" result={nextClosest} targets={targets} onInspect={onInspect} />}
+        </div>}
         {estimate && <p>{n(result.successes)} success{result.successes === 1 ? '' : 'es'} in {n(result.evaluated)} fixed-sample attempts · {percent(estimate.rate)}
           {(` (95% interval ${percent(estimate.low)}–${percent(estimate.high)})`)}</p>}
       </article>;

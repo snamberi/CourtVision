@@ -3,7 +3,15 @@ import { emptyCounts, planHunt, type Counts, type HuntConfig, type Scope } from 
 import type { Attempt } from './simulate';
 
 export interface RecordedMatch extends Match { attempt: number; scopeAttempt?: number; seed: number; scope: Scope; elapsed: number }
-interface MilestoneStatus { evaluated: number; eligible: number; successes: number; first?: RecordedMatch; best?: RecordedMatch }
+interface MilestoneStatus {
+  evaluated: number;
+  eligible: number;
+  successes: number;
+  first?: RecordedMatch;
+  best?: RecordedMatch;
+  nextClosest?: RecordedMatch;
+  latest?: RecordedMatch;
+}
 export interface HuntState {
   version: 1;
   id: string;
@@ -81,16 +89,23 @@ export function nextTasks(state: HuntState, slots: number, outstanding: Iterable
 export function acceptAttempt(state: HuntState, task: Task, result: Attempt, elapsed: number): HuntState {
   const milestones = { ...state.milestones };
   const joint: Record<number, RecordedMatch> = {};
+  const record = (match: Match): RecordedMatch => ({ ...match, attempt: task.attempt, scopeAttempt: task.ordinal, seed: task.seed, scope: task.scope, elapsed });
   for (const id of activeIds(state, task.ids)) {
     const match = result.matches[id];
     const old = milestones[id];
-    const recorded = match && { ...match, attempt: task.attempt, scopeAttempt: task.ordinal, seed: task.seed, scope: task.scope, elapsed };
+    const recorded = match && record(match);
+    const latest = result.latestMatches?.[id];
+    const improved = recorded && (!old.best || recorded.distance < old.best.distance);
+    const nextClosest = improved ? old.best : recorded && (!old.nextClosest || recorded.distance < old.nextClosest.distance)
+      ? recorded : old.nextClosest;
     if (recorded?.success) joint[id] = recorded;
     milestones[id] = {
       evaluated: old.evaluated + 1, eligible: old.eligible + Number(!!match),
       successes: old.successes + Number(!!match?.success),
       first: old.first ?? (recorded?.success ? recorded : undefined),
-      best: recorded && (!old.best || recorded.distance < old.best.distance) ? recorded : old.best,
+      best: improved ? recorded : old.best,
+      nextClosest,
+      latest: latest && latest !== match ? record(latest) : recorded ?? old.latest,
     };
   }
   const completedTogether = state.config.mode === 'combined' && Object.keys(joint).length === state.config.milestones.length;

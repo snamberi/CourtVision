@@ -16,7 +16,12 @@ import { cannotRecover, evaluate, lineFor, numbersFor, permanentCareerGoal, type
 import { AWARDS, DOUBLES, emptyCounts, FEATS, HIGHS, metricFor, type Counts, type Milestone, type Scope, type Unit } from './model';
 import type { HuntWorld } from './player';
 
-export interface Attempt { matches: Partial<Record<number, Match>>; counts: Counts; box?: GameResult }
+export interface Attempt {
+  matches: Partial<Record<number, Match>>;
+  latestMatches?: Partial<Record<number, Match>>;
+  counts: Counts;
+  box?: GameResult;
+}
 const gameSetups = new WeakMap<HuntWorld, { games: ScheduledGame[]; teams: Map<string, ReturnType<typeof teamGameInput>> }>();
 const milestonePlans = new WeakMap<Milestone[], ReturnType<typeof compileMilestones>>();
 
@@ -69,6 +74,7 @@ export async function simulateHuntAttempt(world: HuntWorld, scope: Scope, seed: 
   opts: { detailed?: boolean; inspect?: string; onProgress?: (counts: Counts) => void } = {}): Promise<Attempt> {
   const { playerId, teamId } = world;
   const matches: Record<number, Match> = {};
+  const latestMatches: Record<number, Match> | undefined = scope === 'game' ? undefined : {};
   const counts = emptyCounts();
   const headless = !opts.detailed && !opts.inspect;
   const compact = headless && world.lightweight !== false;
@@ -86,7 +92,9 @@ export async function simulateHuntAttempt(world: HuntWorld, scope: Scope, seed: 
     for (const milestone of byUnit.get(observation.unit) ?? []) {
       if (matches[milestone.id]?.success) continue;
       const result = evaluate(milestone, observation);
-      if (result && (!matches[milestone.id] || result.distance < matches[milestone.id].distance)) matches[milestone.id] = result;
+      if (!result) continue;
+      if (latestMatches) latestMatches[milestone.id] = result;
+      if (!matches[milestone.id] || result.distance < matches[milestone.id].distance) matches[milestone.id] = result;
     }
   };
   const game = (result: GameResult, unit: 'game' | 'playoffGame', season: string, id: string, league: League) => {
@@ -206,7 +214,7 @@ export async function simulateHuntAttempt(world: HuntWorld, scope: Scope, seed: 
     const result = needsPostseason
       ? simulateFullPlayoffs(autoGeneratePlayoffBracket(regular), regular, seed + 1000, headless, compact).league : regular;
     summarizeSeason(result, units.has('season') && AWARDS.some(([id]) => wants('season', id)) ? computeSeasonAwards(result, awardOptions(undefined)) : undefined);
-    return { matches, counts, box };
+    return { matches, latestMatches, counts, box };
   }
 
   let { league, extras } = world;
@@ -314,5 +322,5 @@ export async function simulateHuntAttempt(world: HuntWorld, scope: Scope, seed: 
     ({ league, extras } = next);
     if (!findPlayer(league, extras, playerId)) break;
   }
-  return { matches, counts, box };
+  return { matches, latestMatches, counts, box };
 }

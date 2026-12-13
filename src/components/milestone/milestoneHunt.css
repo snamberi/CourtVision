@@ -52,6 +52,27 @@
 .milestone-totals { margin: 12px 0; }
 .milestone-totals dt { color: var(--menu-muted); font-size: .78rem; }
 .milestone-totals dd { margin: 2px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.milestone-comparisons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 158px), 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+.milestone-comparison {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--menu-line);
+  border-radius: var(--menu-control-radius);
+  background: var(--menu-header);
+}
+.milestone-comparison h4, .milestone-comparison p, .milestone-comparison dl { margin: 0; }
+.milestone-comparison :is(p, dt) { color: var(--menu-muted); font-size: .8rem; }
+.milestone-comparison dl div { display: flex; justify-content: space-between; gap: 6px; }
+.milestone-comparison dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.milestone-comparison button { justify-self: start; white-space: normal; }
 .milestone-result[data-status="Completed"] { border-color: var(--c-fg-55c878, #55c878); }
 .milestone-result[data-status="Impossible"], .milestone-impossible { color: var(--c-fg-e85d5d, #e85d5d); }
 .milestone-result[data-status="Paused"] .milestone-heading, .milestone-result[data-status="Incomplete"] .milestone-heading { color: var(--menu-muted); }

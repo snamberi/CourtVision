@@ -100,6 +100,27 @@ describe('Milestone Hunt conditions', () => {
     const committed = acceptAttempt(hunt, first[0], { counts: { games: 1, seasons: 0, careers: 0 }, matches: {} }, 10);
     expect(nextTasks(committed, 3, first.slice(1))).toEqual(original.slice(2));
   });
+
+  it('keeps the latest eligible result and next closest attempt separately', () => {
+    const target: Milestone = { id: 1, unit: 'game', groups: [[{ metric: 'points', op: '=', value: 40, minimum: 1 }]] };
+    let state = newHunt({ ...options, sample: 'fixed', milestones: [target] }, 'comparison');
+    const counts = { games: 1, seasons: 0, careers: 0 };
+    const score = (points: number) => evaluate(target, {
+      unit: 'game', key: String(points), season: '2025', team: 'Test', detail: '', stats: { points },
+    });
+    for (const [closest, last] of [[34, 34], [42, 30], [37, 37], [56, 56]] as const) {
+      state = acceptAttempt(state, nextTasks(state, 1)[0], { matches: { 1: score(closest) }, latestMatches: { 1: score(last) }, counts }, 100);
+      if (closest === 42) expect(state.milestones[1].latest?.observation.stats.points).toBe(30);
+    }
+    state = acceptAttempt(state, nextTasks(state, 1)[0], { matches: {}, counts }, 100);
+    expect(state.milestones[1]).toMatchObject({
+      best: { attempt: 2, observation: { stats: { points: 42 } } },
+      nextClosest: { attempt: 3, observation: { stats: { points: 37 } } },
+      latest: { attempt: 4, observation: { stats: { points: 56 } } },
+      eligible: 4,
+      evaluated: 5,
+    });
+  });
 });
 
 it('rewards an actual hot streak with usage and cools it again without editing ratings', () => {
