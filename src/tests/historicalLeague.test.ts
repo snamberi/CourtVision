@@ -1,7 +1,9 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { loadHistoryForTests } from './helpers/nbaHistoryFixture';
 import type { NbaHistory } from '../history/nbaHistoryData';
-import { buildHistoricalLeague, supportedStartYears } from '../history/historicalLeague';
+import { buildHistoricalLeague, seedFor, supportedStartYears } from '../history/historicalLeague';
+import { buildRealPlayer } from '../history/realPlayers';
+import { NBA_HISTORY_DATASET } from '../history/datasetInfo';
 import { calculateOverall } from '../simulation/engine/overall';
 import { careerSummary } from '../simulation/careerStats';
 import { isRookieEligible } from '../simulation/rookieEligibility';
@@ -15,6 +17,30 @@ let l2016: { league: League; extras: GMLeagueExtras };
 beforeAll(async () => { h = await loadHistoryForTests(); l2016 = buildHistoricalLeague(h, 2016, { realDevelopment: true, difficulty: 'normal', seed: 1 }); }, 120_000);
 const everyone = (l: { league: League; extras: GMLeagueExtras }) => [...l.league.teams.flatMap(t => t.seasons), ...l.extras.freeAgents];
 const find = (l: { league: League; extras: GMLeagueExtras }, name: string) => everyone(l).find(p => p.playerId === name);
+
+it('uses measured specialties, stabilizes small samples and assigns no identity-based attribute noise', () => {
+  const build = (id: string, end: number) => {
+    const seed = seedFor(h, h.byId.get(id)!, end, [end - 1, end - 2, end]);
+    return buildRealPlayer(seed, String(end - 1), null, 27, seed.rating.ovr, NBA_HISTORY_DATASET);
+  };
+  const curry = build('curryst01', 2016);
+  const shortSeason = build('curryst01', 2020);
+  const shaq = build('onealsh01', 2000);
+  const kerr = build('kerrst01', 1996);
+  const wilt = build('chambwi01', 1962);
+  expect(curry.real?.attributeSeason).toBe(2016);
+  expect(curry.attributes.offense.threePoint).toBeGreaterThanOrEqual(95);
+  expect(shortSeason.attributes.offense.threePoint).toBeGreaterThan(78);
+  expect(kerr.attributes.offense.threePoint).toBeGreaterThan(90);
+  expect(shaq.attributes.offense.freeThrow).toBeLessThan(30);
+  expect(shaq.attributes.offense.passing).toBeLessThan(curry.attributes.offense.passing);
+  expect(shaq.attributes.defense.block).toBeGreaterThan(curry.attributes.defense.block);
+  expect(wilt.attributes.offense.threePoint).toBeLessThan(60);
+  expect(wilt.attributes.defense.defensiveRebounding).toBeGreaterThan(curry.attributes.defense.defensiveRebounding);
+  const seed = seedFor(h, h.byId.get('curryst01')!, 2016, [2015, 2016]);
+  const fromSameData = buildRealPlayer({ ...seed, id: 'different-id' }, curry.season, null, curry.age, seed.rating.ovr, NBA_HISTORY_DATASET);
+  expect(fromSameData.attributes).toEqual(curry.attributes);
+});
 
 describe('historical NBA league (2016-17 start)', () => {
   it('opens 2016-17 unplayed with history through 2015-16 only', () => {

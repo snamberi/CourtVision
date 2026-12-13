@@ -1116,6 +1116,18 @@ function App() {
     }).catch(() => { /* the next session can retry loading historical team data */ });
     return () => { cancelled = true; };
   }, [stylesMissing, historicalSeason, jobs.busy]);
+  const needsAttributeUpgrade = !!league.historical && !league.historical.attributeModel;
+  useEffect(() => {
+    if (screen !== 'app' || !needsAttributeUpgrade || online || jobs.busy) return;
+    let cancelled = false;
+    Promise.all([historyTools(), import('./history/upgradeHistoricalAttributes')]).then(([{ h }, { historicalAttributeUpgrade }]) => {
+      if (cancelled) return;
+      const upgrade = historicalAttributeUpgrade(h);
+      setLeague(upgrade.league);
+      setExtras(upgrade.extras);
+    }).catch(() => { /* try again when opening the save */ });
+    return () => { cancelled = true; };
+  }, [activeSaveId, screen, needsAttributeUpgrade, historicalSeason, online, jobs.busy]);
   // Older historical saves: load each real season's length and pace; leagues with Historical rosters on follow them.
   const needsSeasonShape = !!league.historical && (!league.historical.realSeasonGames || !league.historical.realThreeVolume);
   useEffect(() => {

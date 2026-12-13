@@ -53,7 +53,8 @@ export function realCoverageEnd(info: RealPlayerInfo | undefined): number | null
 
 /**
  * One offseason for a real player under Real Player Development: ages him a year and moves his Overall to the
- * reference for `newSeason`. Returns null when there is no reference (caller falls back to Court Vision development).
+ * reference curve for `newSeason`, keeping any offset imposed by observed skill ceilings.
+ * Returns null when there is no reference (caller falls back to Court Vision development).
  * Idempotent: a player whose reference for `newSeason` is already applied is returned unchanged.
  */
 export function applyRealDevelopment(p: PlayerSeason, newSeason: string): PlayerSeason | null {
@@ -63,7 +64,7 @@ export function applyRealDevelopment(p: PlayerSeason, newSeason: string): Player
   if (!target) return null;
   const beforeOverall = calculateOverall(p), beforeFull = calculateFullAttributeOverall(p);
   const aged: PlayerSeason = { ...p, age: p.age + 1 };
-  const next = keepLockedRatings(p, rescaleToOverall(aged, target.ovr, legacyOverall));
+  const next = keepLockedRatings(p, rescaleToOverall(aged, target.ovr + (p.real.referenceOffset ?? 0), legacyOverall));
   return {
     ...next,
     previousOverall: beforeOverall, previousFullOverall: beforeFull,

@@ -5,7 +5,8 @@ import type { NbaHistory, HistSeasonRow, HistPlayer, HistTeamSeason } from './nb
 import { needsHistoricalStyles, type HistoricalTeamStyle } from '../simulation/engine/teamMatchup';
 import { NBA_HISTORY_DATASET } from './datasetInfo';
 import { franchiseRatings } from './ratingSmoothing';
-import { buildRealPlayer, type RealPlayerSeed, type RealProfile, type RatingFrame } from './realPlayers';
+import { buildRealPlayer, type HistoricalAttributeModel, type RealPlayerSeed, type RealProfile, type RatingFrame } from './realPlayers';
+import { seasonObservation } from './seasonSkills';
 import type { League, LeagueTeam, FranchiseHistoryRecord, TeamSeasonSummary, PlayoffFinish, RetiredPlayerRecord } from '../simulation/league';
 import { generateSeasonSchedule, defaultCoachTendencies } from '../simulation/league';
 import type { CareerSeasonRecord, HistoricalAward, PlayerSeason, SeasonStatTotals, SeasonStint } from '../simulation/types';
@@ -32,6 +33,7 @@ import type { AwardWinner, SeasonAwards } from '../simulation/awards';
 export const FIRST_START_YEAR = 1946;
 export interface HistoricalLeagueMeta {
   source: 'nba-history'; dataset: string; startYear: number;
+  attributeModel?: HistoricalAttributeModel;
   /** Real Player Development: real players follow their reference rating trajectory each rollover (see realDevelopment.ts). */
   realDevelopment: boolean;
   /** Real draft classes not yet held, keyed by draft year (June at the end of the season that starts year-1). Hidden reference data. */
@@ -247,11 +249,34 @@ export function hydrateRetirees(h: NbaHistory, league: League): League {
 }
 
 /** Everything the builder needs for one real player at a given season END year. */
-export function seedFor(h: NbaHistory, p: HistPlayer, end: number, profileEnds: number[]): RealPlayerSeed {
+export function seedFor(h: NbaHistory, p: HistPlayer, end: number, profileEnds: number[], attributeModel: HistoricalAttributeModel = 'season-v1'): RealPlayerSeed {
   const rows = (h.seasonsByPlayer.get(p.idx) ?? []).filter(r => NBA.has(r.league));
   const pick = (e: number) => { const rs = rows.filter(r => r.season === e); return rs.length ? [aggregateRow(rs)] : []; };
-  let profileRows: HistSeasonRow[] = [];
-  for (const e of profileEnds) { profileRows = profileRows.concat(pick(e)); if (profileRows.reduce((n, r) => n + (r.stats.mp ?? (r.stats.g ?? 0) * 20), 0) >= 1200) break; }
+  const selected = pick(end)[0];
+  let profile: RealProfile | null;
+  if (attributeModel === 'legacy') {
+    let profileRows: HistSeasonRow[] = [];
+    for (const e of profileEnds) {
+      profileRows = profileRows.concat(pick(e));
+      if (profileRows.reduce((n, r) => n + (r.stats.mp ?? (r.stats.g ?? 0) * 20), 0) >= 1200) break;
+    }
+    profile = profileFrom(profileRows);
+  } else {
+    const hasGames = (r: HistSeasonRow | undefined): r is HistSeasonRow => (r?.stats.g ?? 0) > 0;
+    const source = hasGames(selected) ? selected : [end - 1, end - 2].flatMap(pick).find(hasGames);
+    profile = source ? profileFrom([source]) : null;
+    if (profile && source) {
+      const observed = seasonObservation(source);
+      if (observed.threeAttempts != null && observed.threeAttempts < 180) {
+        const previous = [source.season - 1, source.season - 2].flatMap(pick);
+        const attempts = previous.reduce((total, r) => total + (r.stats.x3p != null ? r.stats.x3pa ?? 0 : 0), 0);
+        if (attempts > 0) observed.recentThrees = {
+          attempts, pct: previous.reduce((total, r) => total + (r.stats.x3pa != null ? r.stats.x3p ?? 0 : 0), 0) / attempts,
+        };
+      }
+      profile.observed = observed;
+    }
+  }
   const ratings = franchiseRatings(h).get(p.idx);
   const at = ratings?.get(end) ?? [...(ratings?.values() ?? [])].find(r => r.season >= end) ?? null;
   const frames: RatingFrame[] = [...(ratings?.values() ?? [])].filter(r => r.season > end).sort((a, b) => a.season - b.season).map(r => [endToStart(r.season), r.ovr, r.source]);
@@ -259,8 +284,8 @@ export function seedFor(h: NbaHistory, p: HistPlayer, end: number, profileEnds: 
   const listed = [...rows].filter(r => r.season <= end && r.pos).sort((a, b) => b.season - a.season)[0]?.pos ?? rows.find(r => r.pos)?.pos ?? p.pos;
   return {
     id: p.id, name: p.displayName, birthDate: p.birthDate, heightIn: p.heightIn, weightLb: p.weightLb, pos: listed, college: p.college, draft: p.draft,
-    profile: profileFrom(profileRows),
-    impact: impactProfileFromSeason(h, pick(end)[0]),
+    profile, attributeModel,
+    impact: impactProfileFromSeason(h, selected),
     rating: at ? { ovr: at.ovr, source: at.source, startYear: endToStart(end) } : { ovr: 35, source: 'default', startYear: endToStart(end) },
     frames,
   };
@@ -325,10 +350,10 @@ export function historicalRosterPlan(h: NbaHistory, fromEnd: number, toEnd: numb
 }
 
 /** Seed for a draft prospect of draft year `draftYear` (debut rating from his first NBA season, or his draft slot if he never played). */
-function prospectSeed(h: NbaHistory, p: HistPlayer | null, name: string, draft: { year: number; round: number | null; pick: number | null; team: string } | null): RealPlayerSeed {
+function prospectSeed(h: NbaHistory, p: HistPlayer | null, name: string, draft: { year: number; round: number | null; pick: number | null; team: string } | null, attributeModel: HistoricalAttributeModel): RealPlayerSeed {
   if (p && (h.seasonsByPlayer.get(p.idx) ?? []).some(r => NBA.has(r.league))) {
     const first = Math.min(...(h.seasonsByPlayer.get(p.idx) ?? []).filter(r => NBA.has(r.league)).map(r => r.season));
-    return seedFor(h, p, first, [first, first + 1]);
+    return seedFor(h, p, first, [first, first + 1], attributeModel);
   }
   const pick = draft?.pick ?? 60;
   if (p?.prospectAge != null && draft) {
@@ -336,14 +361,14 @@ function prospectSeed(h: NbaHistory, p: HistPlayer | null, name: string, draft: 
     const ovr = Math.round(pick <= 14 ? 63 - (pick - 1) * .8 : 52 - (pick - 14) * .32);
     return {
       id: p.id, name: p.displayName, birthDate: p.birthDate, heightIn: p.heightIn, weightLb: p.weightLb,
-      pos: p.pos, college: p.college, draft, profile: null, prospectAge: p.prospectAge,
+      pos: p.pos, college: p.college, draft, profile: null, attributeModel, prospectAge: p.prospectAge,
       prospectPotential: calibrateOverall(ovr) + Math.max(4, 21 - pick * .23 - Math.max(0, p.prospectAge - 19) * 1.6),
       rating: { ovr, source: 'draft-slot', startYear: draft.year }, frames: [],
     };
   }
   const ovr = Math.round(47 - Math.min(60, pick) * 0.25); // Court Vision scale: fringe-roster level, lower for later picks
   return { id: p?.id ?? `draft:${draft?.year}:${pick}:${name}`, name: p?.displayName ?? name, birthDate: p?.birthDate ?? null, heightIn: p?.heightIn ?? null, weightLb: p?.weightLb ?? null,
-    pos: p?.pos ?? null, college: p?.college ?? null, draft, profile: null,
+    pos: p?.pos ?? null, college: p?.college ?? null, draft, profile: null, attributeModel,
     rating: { ovr, source: 'draft-slot', startYear: draft ? draft.year : 0 }, frames: [] };
 }
 
@@ -351,7 +376,7 @@ function prospectSeed(h: NbaHistory, p: HistPlayer | null, name: string, draft: 
 export const lastDraftYear = (h: NbaHistory) => h.drafts.reduce((m, d) => (NBA.has(d.league) && d.year > m ? d.year : m), 0);
 
 /** Real draft classes for draft years [from, to]: drafted players plus undrafted players who debuted the following season. */
-export function realDraftClasses(h: NbaHistory, from: number, to: number, usedIds: Set<string>): Record<string, RealPlayerSeed[]> {
+export function realDraftClasses(h: NbaHistory, from: number, to: number, usedIds: Set<string>, attributeModel: HistoricalAttributeModel = 'season-v1'): Record<string, RealPlayerSeed[]> {
   const out: Record<string, RealPlayerSeed[]> = {};
   for (let year = from; year <= Math.min(to, lastDraftYear(h)); year++) {
     const seeds: RealPlayerSeed[] = [];
@@ -364,14 +389,14 @@ export function realDraftClasses(h: NbaHistory, from: number, to: number, usedId
       const played = !!p && (h.seasonsByPlayer.get(p.idx) ?? []).some(r => NBA.has(r.league));
       if (!played && (d.pick ?? 999) > twoRounds) continue;
       // A drafted player who debuts later than the next season stays in this class: the sim drafts him now (policy).
-      seeds.push(prospectSeed(h, p, d.name, { year: d.year, round: d.round, pick: d.pick, team: d.team }));
+      seeds.push(prospectSeed(h, p, d.name, { year: d.year, round: d.round, pick: d.pick, team: d.team }, attributeModel));
       if (p) usedIds.add(p.id);
     }
     // Undrafted debutants: first NBA season = the one right after this draft.
     for (const p of h.players) {
       if (usedIds.has(p.id) || p.draft || p.firstSeason !== year + 1) continue;
       if (!(h.seasonsByPlayer.get(p.idx) ?? []).some(r => NBA.has(r.league) && r.season === year + 1)) continue;
-      seeds.push(prospectSeed(h, p, p.displayName, null));
+      seeds.push(prospectSeed(h, p, p.displayName, null, attributeModel));
       usedIds.add(p.id);
     }
     out[String(year)] = seeds;
@@ -456,8 +481,9 @@ export function hydrateHistoricalStyles(h: NbaHistory, league: League): League {
 }
 
 /** Builds a playable league at the opening of `startYear`-(startYear+1). */
-export function buildHistoricalLeague(h: NbaHistory, startYear: number, opts: { realDevelopment: boolean; difficulty: TradeDifficulty; seed?: number; forceRosters?: boolean; userTeamToo?: boolean; allPlayers?: boolean; yearAccurate?: boolean }): HistoricalLeagueResult {
+export function buildHistoricalLeague(h: NbaHistory, startYear: number, opts: { realDevelopment: boolean; difficulty: TradeDifficulty; seed?: number; forceRosters?: boolean; userTeamToo?: boolean; allPlayers?: boolean; yearAccurate?: boolean; attributeModel?: HistoricalAttributeModel }): HistoricalLeagueResult {
   const E = startYear + 1; // END-year label of the start season in the data
+  const attributeModel = opts.attributeModel ?? 'season-v1';
   const lastEnd = h.manifest.coverage.seasons[1];
   if (startYear < FIRST_START_YEAR || E > lastEnd) throw new Error(`Start year ${startYear} is outside the supported range ${FIRST_START_YEAR}–${lastEnd - 1}.`);
   const rng = new RNG(opts.seed ?? startYear * 7919);
@@ -500,7 +526,7 @@ export function buildHistoricalLeague(h: NbaHistory, startYear: number, opts: { 
 
   const makePlayer = (idx: number, teamId: string | null): PlayerSeason => {
     const p = h.players[idx];
-    const seed = seedFor(h, p, E, [E - 1, E - 2, E]);
+    const seed = seedFor(h, p, E, [E - 1, E - 2, E], attributeModel);
     const startRow = finalTeam.get(idx);
     const age = ageAt(p, startYear, startRow?.age ?? null);
     const pl = buildRealPlayer(seed, season, teamId, age, seed.rating.ovr, NBA_HISTORY_DATASET);
@@ -575,14 +601,14 @@ export function buildHistoricalLeague(h: NbaHistory, startYear: number, opts: { 
 
   // ---- future draft classes (next 10 drafts) and delayed debuts
   const firstDraft = E; // the draft held in June at the end of the start season
-  const futureClasses = realDraftClasses(h, firstDraft, firstDraft + 9, usedIds);
+  const futureClasses = realDraftClasses(h, firstDraft, firstDraft + 9, usedIds, attributeModel);
   const futureDebuts: HistoricalLeagueMeta['futureDebuts'] = {};
   for (const p of h.players) {
     if (usedIds.has(p.id) || !p.draft || p.draft.year >= firstDraft) continue;
     const rows = (h.seasonsByPlayer.get(p.idx) ?? []).filter(r => NBA.has(r.league));
     const first = rows.length ? Math.min(...rows.map(r => r.season)) : null;
     if (first == null || first <= E) continue; // already played (handled above) or never played
-    const seed = seedFor(h, p, first, [first, first + 1]);
+    const seed = seedFor(h, p, first, [first, first + 1], attributeModel);
     (futureDebuts[String(endToStart(first))] ??= []).push({ ...seed, teamAbbr: mapTeam(p.draft.team) });
     usedIds.add(p.id);
   }
@@ -605,7 +631,7 @@ export function buildHistoricalLeague(h: NbaHistory, startYear: number, opts: { 
       : { ...DEFAULT_GAME_SETTINGS, gamesPerSeason: gamesPerTeam }) as League['settings'],
     season, calendarDate: seasonStartDate(season), calendarRound: -1, franchiseHistory, ...(retiredPlayers ? { retiredPlayers } : {}),
     historical: {
-      source: 'nba-history', dataset: NBA_HISTORY_DATASET, startYear, realDevelopment: opts.realDevelopment,
+      source: 'nba-history', dataset: NBA_HISTORY_DATASET, startYear, realDevelopment: opts.realDevelopment, attributeModel,
       futureClasses, futureDebuts, classesLoadedThrough: Math.min(firstDraft + 9, lastDraftYear(h)), lastDataStartYear: lastEnd - 1, notes,
       cityNames: Object.fromEntries(teams.map(t => [t.teamId, t.name])),
       ...(opts.forceRosters ? { forceRosters: true, realRosters, realMoves, ...(opts.userTeamToo ? { userTeamToo: true } : {}) } : {}),
@@ -653,7 +679,7 @@ export function topUpHistoricalClasses(h: NbaHistory, league: League, extras: Pi
   if (!meta) return null;
   const target = Math.min(throughDraftYear, lastDraftYear(h));
   if (meta.classesLoadedThrough >= target) return null;
-  const added = realDraftClasses(h, meta.classesLoadedThrough + 1, target, realIdsInLeague(league, extras));
+  const added = realDraftClasses(h, meta.classesLoadedThrough + 1, target, realIdsInLeague(league, extras), meta.attributeModel);
   return { ...meta, futureClasses: { ...meta.futureClasses, ...added }, classesLoadedThrough: target };
 }
 

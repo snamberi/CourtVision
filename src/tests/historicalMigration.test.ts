@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { loadHistoryForTests } from './helpers/nbaHistoryFixture';
 import { buildHistoricalLeague } from '../history/historicalLeague';
 import { migrateHistoricalLeague } from '../history/migrateHistorical';
+import { historicalAttributeUpgrade } from '../history/upgradeHistoricalAttributes';
 import { cityName, parseTeamNameLines } from '../history/teamNames';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
@@ -53,6 +54,25 @@ describe('leagues from the first NBA history data version', () => {
     expect(r.league).toBe(built.league);
   });
 });
+
+it('refreshes default historical attributes in a legacy save and preserves Sandbox edits', async () => {
+  const history = await loadHistoryForTests();
+  const old = buildHistoricalLeague(history, 2016, { realDevelopment: true, difficulty: 'normal', attributeModel: 'legacy' });
+  delete old.league.historical!.attributeModel;
+  const warriors = old.league.teams.find(team => team.teamId === 'GSW')!;
+  const edited = warriors.seasons.find(p => p.playerId === 'Draymond Green')!;
+  edited.attributes.offense.threePoint = 108;
+  const { league, extras } = historicalAttributeUpgrade(history);
+  const updated = league(old.league);
+  const roster = updated.teams.find(team => team.teamId === 'GSW')!.seasons;
+  const curry = roster.find(p => p.playerId === 'Stephen Curry')!;
+  expect(curry.real?.attributeSeason).toBe(2017);
+  expect(curry.attributes.offense.freeThrow).toBeLessThan(90);
+  expect(roster.find(p => p.playerId === edited.playerId)).toBe(edited);
+  expect(updated.schedule).toBe(old.league.schedule);
+  expect(league(updated)).toBe(updated);
+  expect(extras(old.extras).draftClass.find(p => p.playerId === 'Jayson Tatum')?.trueSeason.real?.attributeSeason).toBe(2018);
+}, 120_000);
 
 describe('team names', () => {
   it('city names follow the data builder rules', () => {

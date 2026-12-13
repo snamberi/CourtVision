@@ -34,7 +34,8 @@ export function huntOriginalTeam(h: NbaHistory, originalAbbr: string, season: nu
 
 function recordedWorld(h: NbaHistory, config: HuntConfig) {
   const start = config.endYear - 1;
-  const { league, extras } = buildHistoricalLeague(h, start, { realDevelopment: false, difficulty: config.difficulty });
+  const attributeModel = config.attributeModel ?? 'legacy';
+  const { league, extras } = buildHistoricalLeague(h, start, { realDevelopment: false, difficulty: config.difficulty, attributeModel });
   let world = { league, extras };
   let team = league.teams.find(t => t.seasons.some(p => p.real?.id === config.player));
   let player = team?.seasons.find(p => p.real?.id === config.player);
@@ -45,7 +46,7 @@ function recordedWorld(h: NbaHistory, config: HuntConfig) {
     if (!stint || !league.teams.some(t => t.teamId === stint.team)) throw new Error('This player version has no start-of-season team.');
     const placed = fa ? { ...signFreeAgent(league, extras, fa.playerId, stint.team, {
       annualSalary: computeAskingSalary(calculateOverall(fa), extras.capSettings), yearsRemaining: 1, playerOption: false, teamOption: false,
-    }), playerId: fa.playerId } : importHistoricalPlayer(h, config.player, config.endYear, league, extras, stint.team);
+    }), playerId: fa.playerId } : importHistoricalPlayer(h, config.player, config.endYear, league, extras, stint.team, attributeModel);
     world = placed;
     team = world.league.teams.find(t => t.teamId === stint.team);
     player = team?.seasons.find(p => p.playerId === placed.playerId);
@@ -65,7 +66,7 @@ function openRosterSpot(league: League, extras: GMLeagueExtras, teamId: string, 
 }
 
 function placeInDifferentSeason(h: NbaHistory, config: HuntConfig, start: number, teamId: string, source: PlayerSeason) {
-  let { league, extras } = buildHistoricalLeague(h, start, { realDevelopment: false, difficulty: config.difficulty });
+  let { league, extras } = buildHistoricalLeague(h, start, { realDevelopment: false, difficulty: config.difficulty, attributeModel: config.attributeModel ?? 'legacy' });
   const existing = [...league.teams.flatMap(t => t.seasons), ...extras.freeAgents].find(p => p.real?.id === config.player);
   if (existing) {
     const contracts = { ...extras.contracts };

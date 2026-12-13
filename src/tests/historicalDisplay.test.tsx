@@ -33,6 +33,8 @@ describe('historical data on screen', () => {
     const curry = find(l2016, 'Stephen Curry');
     const { container } = render(<PlayerProfile season={curry} teamName="Golden State Warriors" sandboxMode={false} onChange={() => {}} league={l2016.league} extras={l2016.extras} />);
     const text = container.textContent ?? '';
+    expect([...container.querySelectorAll('.profile-quickstats-grid .qs-label')].map(label => label.textContent)).toEqual(['OVR', 'POT', 'POS', '#', 'Age']);
+    expect(container.querySelector('.real-player-facts')?.textContent).toContain('Base skills use 2016–17 stats.');
     expect(text).not.toMatch(/NaN/);
     const awards = container.querySelector('.awards-by-origin')!;
     expect(awards.textContent).toMatch(/Real NBA · before 2016–17/);

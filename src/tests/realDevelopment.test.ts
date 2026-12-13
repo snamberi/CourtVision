@@ -7,7 +7,7 @@ import { realTargetFor, applyRealDevelopment, realDevelopmentStatus } from '../h
 import { prepareCoachingForGame, offseasonTrainingCamp, setPlayerProject } from '../simulation/playerDevelopment';
 import { initializeCoaching } from '../simulation/staffManagement';
 import { beginNewSeasonRoster, rollFreeAgentsForward } from '../simulation/seasonTransition';
-import { calculateOverall } from '../simulation/engine/overall';
+import { legacyOverall } from '../simulation/engine/overall';
 import { parseUniverseFile, buildSnapshot } from '../storage/universeIO';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
@@ -57,7 +57,9 @@ describe('Real Player Development', () => {
     expect(pending.attributes).toEqual(curry.attributes);
     const c2 = finishDevelopment(pending);
     expect(c2.age).toBe(curry.age + 1);
-    expect(Math.abs(calculateOverall(c2) - target.ovr)).toBeLessThanOrEqual(1);
+    const adjustedTarget = target.ovr + (curry.real!.referenceOffset ?? 0);
+    expect(Math.abs(legacyOverall(c2) - adjustedTarget)).toBeLessThanOrEqual(1);
+    expect(c2.attributes.offense.passing).toBeLessThanOrEqual(curry.real!.caps!.passing!);
     expect(c2.real!.appliedSeason).toBe('2017');
     expect(c2.real!.rating.startYear).toBe(2017);
     // Imported seasons are untouched; the (unplayed) 2016 season was archived after them.
@@ -86,7 +88,8 @@ describe('Real Player Development', () => {
     const third = beginNewSeasonRoster({ ...onLeague, season: '2017' }, next.extras, 7);
     const c3 = finishDevelopment(byName(third.league, third.extras, 'Stephen Curry'));
     expect(c3.real!.appliedSeason).toBe('2018');
-    expect(Math.abs(calculateOverall(c3) - realTargetFor(c3.real, 2018)!.ovr)).toBeLessThanOrEqual(1);
+    const adjustedTarget = realTargetFor(c3.real, 2018)!.ovr + (curry.real!.referenceOffset ?? 0);
+    expect(Math.abs(legacyOverall(c3) - adjustedTarget)).toBeLessThanOrEqual(1);
   }, 120_000);
 
   it('uses the real draft class and brings in late debuts at rollover', () => {

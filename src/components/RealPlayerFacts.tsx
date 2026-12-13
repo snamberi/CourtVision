@@ -26,7 +26,10 @@ export function RealPlayerFacts({ player, league }: { player: PlayerSeason; leag
           </tr>
           <tr>
             <td>Attributes</td>
-            <td>{source === 'draft-slot' ? 'CourtVision estimates skills and potential from draft position and listed measurements.'
+            <td>{real.attributeSeason != null
+              ? `Base skills use ${seasonText(real.attributeSeason - 1)} stats. Small samples and skills the archive didn’t track use estimates.`
+              : source === 'draft-slot' ? 'CourtVision estimates skills and potential from draft position and listed measurements.'
+              : real.attributeModel ? 'CourtVision uses position-based estimates when season stats are unavailable.'
               : 'CourtVision estimates skills from shooting, playmaking, rebounding and defensive statistics.'} <span className="origin-tag est">Estimated</span></td>
           </tr>
           <tr><td>Real player id</td><td>{real.id} · {real.dataset}</td></tr>

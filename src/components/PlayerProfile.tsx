@@ -101,10 +101,7 @@ export function PlayerProfile({ season, teamName, onChange, sandboxMode, onLookC
             <div title={scouted ? `Scouted range (${scouted.confidence.toLowerCase()} confidence)` : undefined}><span className="qs-label">POT</span><span className="qs-value">{scouted ? displayRatingRange(scouted.potLow, scouted.potHigh) : displayPotential(season)}</span></div>
             <div><span className="qs-label">POS</span><span className="qs-value">{topPosition(season.positions)}</span></div>
             <div><span className="qs-label">#</span><span className="qs-value">{season.jerseyNumber ?? '—'}</span></div>
-            <div><span className="qs-label">3PT</span><span className="qs-value">{season.attributes.offense.threePoint.toFixed(0)}</span></div>
-            <div><span className="qs-label">DEF</span><span className="qs-value">{season.attributes.defense.perimeterDefense.toFixed(0)}</span></div>
             <div><span className="qs-label">Age</span><span className="qs-value">{season.age}</span></div>
-
           </div>
         </div>
         <div className="profile-header-actions">
