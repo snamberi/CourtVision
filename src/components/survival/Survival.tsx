@@ -1,3 +1,4 @@
+import { displayRating } from '../../simulation/engine/overall';
 import { MenuHeading } from '../menu/MenuScreen';
 import { useConfirmation } from '../useConfirmation';
 import '../modeRooms.css';
@@ -99,7 +100,7 @@ function CardTile({ c, selected, franchise, onClick, small }: { c: HuntCard; sel
   const body = <>
     <PlayerAvatar playerId={c.name} primaryColor={teamColors(c.team).primary} secondaryColor={teamColors(c.team).secondary} size={small ? 36 : 48} mode="portrait" />
     <span className="surv-card-text"><b>{franchise && <PixelIcon name="crown" size={12} />} {c.name}</b><small>{seasonLabel(c.end)} · {c.team} · {c.pos}</small><small>{c.ppg} PTS · {c.rpg} REB · {c.apg} AST</small></span>
-    <span className={`hunt-reel-ovr rarity-${c.rarity}`}>{c.ovr}</span>
+    <span className={`hunt-reel-ovr rarity-${c.rarity}`}>{displayRating(c.ovr)}</span>
   </>;
   return onClick
     ? <button style={playerFinish(c.team)} className={`surv-card player-finish rarity-${c.rarity} ${selected ? 'selected' : ''} ${small ? 'small' : ''}`} aria-pressed={selected} onClick={onClick}>{body}</button>
@@ -175,7 +176,7 @@ function Pregame({ h, run, onPlay, onSign }: { h: NbaHistory; run: SurvivalRun; 
   const mine = new Set(run.roster.map(id => pool.byId.get(id)!.playerId));
   const theirs = opp.roster.map(id => pool.byId.get(id)!).filter(c => c && !mine.has(c.playerId)).slice(0, ROSTER);
   const roster = run.roster.map(id => pool.byId.get(id)!).sort((a, b) => b.ovr - a.ovr);
-  const lineup = roster.map(c => { const kit=teamColors(c.team); return { id:c.id,name:c.name,pos:c.pos,colors:[kit.primary,kit.secondary] as [string,string],sub:`${seasonLabel(c.end)} · ${c.ovr} OVR` }; });
+  const lineup = roster.map(c => { const kit=teamColors(c.team); return { id:c.id,name:c.name,pos:c.pos,colors:[kit.primary,kit.secondary] as [string,string],sub:`${seasonLabel(c.end)} · ${displayRating(c.ovr)} OVR` }; });
   const odds = ours - them;
   return <section className="hunt-stage">
     <Strip run={run} />
@@ -192,7 +193,7 @@ function Pregame({ h, run, onPlay, onSign }: { h: NbaHistory; run: SurvivalRun; 
     <LineupBoard title="Your survival lineup" players={lineup.slice(0,5)} bench={lineup.slice(5)} />
     <div className="surv-two">
       <div><h3 className="hunt-subhead">Your ten</h3><div className="surv-list">{roster.map(c => <CardTile key={c.id} c={c} small franchise={c.id === run.franchise} />)}</div></div>
-      <div><h3 className="hunt-subhead">Their rotation</h3><ol className="hunt-their">{theirs.map(c => <li key={c.id}><b>{c.ovr}</b> {c.name} <small>{c.pos}</small></li>)}</ol>
+      <div><h3 className="hunt-subhead">Their rotation</h3><ol className="hunt-their">{theirs.map(c => <li key={c.id}><b>{displayRating(c.ovr)}</b> {c.name} <small>{c.pos}</small></li>)}</ol>
         <p className="hint-text">{oppLift(round) ? `They play +${oppLift(round)} harder this deep into a run. ` : ''}Next round's teams are around {Math.round(targetStrength(round + 1, run.level) + oppLift(round + 1))}.</p></div>
     </div>
   </section>;
@@ -206,7 +207,7 @@ function Emergency({ h, run, onSign }: { h: NbaHistory; run: SurvivalRun; onSign
   const weakest = run.roster.filter(id => id !== run.franchise).map(id => pool.byId.get(id)!).sort((a, b) => a.ovr - b.ovr)[0];
   return <details className="surv-emergency">
     <summary><b>Emergency signing</b> · {cash} cash ({EMERGENCY_PRICE} to sign) · +{WIN_CASH} a win, twice for a boss</summary>
-    <p className="hint-text">{run.roster.length >= ROSTER && weakest ? `Signing one replaces your lowest-rated player (${weakest.name}, ${weakest.ovr}).` : 'Signing one fills your empty spot.'} One signing a round.</p>
+    <p className="hint-text">{run.roster.length >= ROSTER && weakest ? `Signing one replaces your lowest-rated player (${weakest.name}, ${displayRating(weakest.ovr)}).` : 'Signing one fills your empty spot.'} One signing a round.</p>
     <div className="surv-grid">{offer.map(id => { const c = pool.byId.get(id)!; return <div key={id} className="surv-emergency-card"><CardTile c={c} small /><button onClick={() => onSign(id)} disabled={cash < EMERGENCY_PRICE}>Sign ({EMERGENCY_PRICE})</button></div>; })}</div>
   </details>;
 }

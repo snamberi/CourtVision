@@ -1,4 +1,5 @@
 import type { PlayerSeason } from '../simulation/types';
+import { displayRating, OVERALL_OFFSET } from '../simulation/engine/overall';
 import { RatingSlider } from './RatingSlider';
 
 interface Props {
@@ -129,8 +130,8 @@ export function StarPlayerEditor({ season, onChange, sandboxMode }: Props) {
       <section>
         <h4>Development</h4>
         <RatingSlider
-          label="Potential" max={sandboxMode ? 200 : 99} value={season.development.potential}
-          onChange={(v) => update({ development: { ...season.development, potential: v } })}
+          label="Potential" max={displayRating(sandboxMode ? 200 : 99)} value={displayRating(season.development.potential)}
+          onChange={(v) => update({ development: { ...season.development, potential: v + OVERALL_OFFSET } })}
           hint="Independent of current Overall — how good this player can eventually become."
         />
       </section>

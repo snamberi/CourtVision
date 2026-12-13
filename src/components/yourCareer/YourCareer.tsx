@@ -1,3 +1,4 @@
+import { displayRating } from '../../simulation/engine/overall';
 import '../modeRooms.css';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import {
@@ -181,7 +182,7 @@ function Board({ s, onChange, onNew }: { s: YcState; onChange: (s: YcState) => v
         <span>{club ? `${club.name} · ${LEVEL_LABEL[club.level]}` : 'No team'}{s.contract && s.contract.years > 0 ? ` · $${s.contract.salary}M, ${s.contract.years} yr${s.contract.years === 1 ? '' : 's'} left` : ''}</span>
       </div>
       <dl className="yc-banner-facts">
-        <div className={`yc-ring ${ovrClass(ovr)}`} style={{ '--pct': `${ovr}%` } as CSSProperties}><b>{ovr}</b><small>OVR</small></div>
+        <div className={`yc-ring ${ovrClass(ovr)}`} style={{ '--pct': `${ovr}%` } as CSSProperties}><b>{displayRating(ovr)}</b><small>OVR</small></div>
         <div><dt>Age</dt><dd>{s.age}</dd></div>
         <div><dt>Earned</dt><dd>${Math.round(s.earnings * 10) / 10}M</dd></div>
         <div className="yc-rep"><dt>Reputation</dt><dd><i style={{ width: `${Math.round(s.rep)}%` }} /></dd></div>
@@ -250,7 +251,7 @@ function SeasonCards({ rows }: { rows: SeasonRow[] }) {
   return <ol className="yc-cards">{[...rows].reverse().map(r => <li key={r.age} style={{ '--club-a': r.club.colors[0], '--club-b': r.club.colors[1] } as CSSProperties}>
     <span className="yc-card-band"><b>{r.club.abbr}</b><small>{seasonLabel(r.year)}</small></span>
     <span className="yc-card-age">Age {r.age}</span>
-    <b className={`yc-ovr-badge ${ovrClass(r.ovr)}`}>{r.ovr}</b>
+    <b className={`yc-ovr-badge ${ovrClass(r.ovr)}`}>{displayRating(r.ovr)}</b>
     <span className="yc-card-club">{r.club.name}<small>{LEVEL_LABEL[r.club.level]} · {r.record}</small></span>
     <span className="yc-card-line"><b>{r.ppg}</b> pts <b>{r.rpg}</b> reb <b>{r.apg}</b> ast</span>
     <span className="yc-card-trophies">{r.trophies.map(t => <span key={t} title={t}><PixelIcon name={trophyIcon(t)} size={14} /></span>)}</span>
@@ -260,7 +261,7 @@ function SeasonCards({ rows }: { rows: SeasonRow[] }) {
 function SeasonList({ rows }: { rows: SeasonRow[] }) {
   return <div className="yc-list-scroll"><table className="db-table yc-list">
     <thead><tr><th>Season</th><th className="col-name">Team</th><th>G</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>OVR</th><th className="col-name">Honors</th></tr></thead>
-    <tbody>{rows.map(r => <tr key={r.age}><td>{seasonLabel(r.year)} <small>({r.age})</small></td><td className="col-name">{r.club.name} <small>{LEVEL_LABEL[r.club.level]}</small></td><td>{r.gp}</td><td>{r.mpg}</td><td>{r.ppg}</td><td>{r.rpg}</td><td>{r.apg}</td><td>{r.spg}</td><td>{r.bpg}</td><td>{r.ovr}</td><td className="col-name">{r.trophies.join(', ')}</td></tr>)}</tbody>
+    <tbody>{rows.map(r => <tr key={r.age}><td>{seasonLabel(r.year)} <small>({r.age})</small></td><td className="col-name">{r.club.name} <small>{LEVEL_LABEL[r.club.level]}</small></td><td>{r.gp}</td><td>{r.mpg}</td><td>{r.ppg}</td><td>{r.rpg}</td><td>{r.apg}</td><td>{r.spg}</td><td>{r.bpg}</td><td>{displayRating(r.ovr)}</td><td className="col-name">{r.trophies.join(', ')}</td></tr>)}</tbody>
   </table></div>;
 }
 

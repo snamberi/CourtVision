@@ -10,7 +10,7 @@ import { autoDraftAIPicksUntilUserTurn, teamOnTheClock, draftOnePick, simEntireD
 import { rankedProspects, prospectComparison } from '../simulation/draftScouting';
 import { perceivedPotential } from '../simulation/scouting';
 import { ScoutingBoard } from './ScoutingBoard';
-import { calculateOverall } from '../simulation/engine/overall';
+import { displayOverall } from '../simulation/engine/overall';
 import { PlayerNameTag } from './PlayerAvatar';
 import { DraftLotteryShow } from './DraftLotteryShow';
 import { tradeDownOffers, tradeUpOffers } from '../simulation/draftNight';
@@ -182,7 +182,7 @@ export function DraftPage({ league, extras, controlledTeamId, onChange, onSelect
       <p className="hint-text">Combine picks and a player to negotiate a fair return. {showValues && `Target value: ${computeDraftPickValue(target, order, league)}.`}</p>
       {!targetAvailable ? <p>This pick is no longer available.</p> : <>
         <div className="draft-package-grid"><fieldset><legend>Your remaining picks</legend>{myPicks.length === 0 && <p>No picks remaining.</p>}{myPicks.map(p => <label key={p.slot} className="badge-chip"><input type="checkbox" checked={offeredPicks.includes(p.slot)} onChange={() => setOfferedPicks(prev => prev.includes(p.slot) ? prev.filter(x => x !== p.slot) : [...prev, p.slot])} />{pickLabel(p.slot)}{showValues && ` · value ${computeDraftPickValue(p.slot, order, league)}`}</label>)}</fieldset>
-          <fieldset><legend>Players to offer</legend><div className="draft-player-options">{myPlayers.map(p => <label key={p.playerId} className="badge-chip"><input type="checkbox" checked={offeredPlayers.includes(p.playerId)} onChange={() => setOfferedPlayers(prev => prev.includes(p.playerId) ? prev.filter(x => x !== p.playerId) : [...prev, p.playerId])} />{p.playerId} · {calculateOverall(p)} OVR{showValues && ` · value ${Math.round(computeTradeValue(p))}`}</label>)}</div></fieldset></div>
+          <fieldset><legend>Players to offer</legend><div className="draft-player-options">{myPlayers.map(p => <label key={p.playerId} className="badge-chip"><input type="checkbox" checked={offeredPlayers.includes(p.playerId)} onChange={() => setOfferedPlayers(prev => prev.includes(p.playerId) ? prev.filter(x => x !== p.playerId) : [...prev, p.playerId])} />{p.playerId} · {displayOverall(p)} OVR{showValues && ` · value ${Math.round(computeTradeValue(p))}`}</label>)}</div></fieldset></div>
         <p className={validation?.valid ? 'value-ok' : 'hint-text'}>{validation?.valid ? 'The other team is willing to accept this package.' : validation?.reasons.join(' ')}</p>
         <div className="code-mode-actions"><button onClick={buildOffer}>Build fair offer</button><button className="primary" disabled={!validation?.valid} onClick={confirmTrade}>Confirm Trade</button></div>
       </>}<button onClick={() => setTarget(null)}>Cancel</button>

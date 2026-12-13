@@ -1,3 +1,4 @@
+import { displayPotential } from '../simulation/engine/overall';
 import { RosterHeading } from './RosterHeading';
 import { plural } from '../lib/humanize';
 import { TeamLink } from './TeamLink';
@@ -108,7 +109,7 @@ export function PlayerDatabase({ teams, onSelect, selectedPlayerId }: Props) {
               <td>{season.attributes.offense.threePoint.toFixed(0)}</td>
               <td>{season.attributes.offense.ballHandling.toFixed(0)}</td>
               <td>{season.attributes.defense.perimeterDefense.toFixed(0)}</td>
-              <td>{season.development.potential.toFixed(0)}</td>
+              <td>{displayPotential(season)}</td>
             </tr>
           ))}
         </tbody>

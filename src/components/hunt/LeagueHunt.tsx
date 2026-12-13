@@ -1,3 +1,4 @@
+import { displayRating } from '../../simulation/engine/overall';
 import { MenuHeading } from '../menu/MenuScreen';
 import '../modeRooms.css';
 import { BestComparison } from '../qol/BestComparison';
@@ -189,7 +190,7 @@ function SlotBoard({ h, run, series }: { h: NbaHistory; run: HuntRun; series?: H
     <div className="hunt-squad-head"><h3>Your squad</h3>{rating != null && <span>Rating <b className="hunt-rating">{rating}</b>{rating !== baseSquadRating(h, run) ? <small> (cards alone {baseSquadRating(h, run)})</small> : null}</span>}</div>
     <ol>{SLOTS.map((slot, i) => { const b = bonuses[i]; const c = b?.card; return <li key={slot} className={c ? `rarity-${c.rarity}` : 'empty'}>
       <span className="hunt-slot">{slot === '6TH' ? '6TH' : slot}</span>
-      {c ? <><span className="hunt-squad-ovr">{c.ovr}</span>
+      {c ? <><span className="hunt-squad-ovr">{displayRating(c.ovr)}</span>
         {b.bonus !== 0 ? <span className={`hunt-bonus ${b.bonus > 0 ? 'up' : 'down'}`} title={b.parts.join(', ')}>{b.bonus > 0 ? '+' : ''}{b.bonus}</span> : <span className="hunt-bonus" />}
         <span className="hunt-squad-name">{c.name} <small>'{String(c.end).slice(2)} · {c.pos}{run.view?.colors === false ? '' : ` · ${RARITY_LABEL[c.rarity]}`}{run.training[c.id] ? ` · trained +${run.training[c.id]}` : ''}</small></span></>
         : <span className="hunt-squad-name"><small>Waiting for the {slot === '6TH' ? 'sixth man' : slot} spin</small></span>}
@@ -410,9 +411,9 @@ function HuntBase({ h, run, onRun, onPlay, onAbandon }: { h: NbaHistory; run: Hu
         {!shop ? <div className="hunt-shop-shut"><PixelIcon name="lock" size={28} /><b>Closed</b><p>The shop opens after every series you win: new players, coaches, shop boosts and training.</p></div> : <>
           <h3 className="hunt-shop-shelf">Players</h3>
           <div className="hunt-shop-items">{shop.cards.map(({ id, slot }) => { const c = pool.byId.get(id)!, sold = shop.sold.includes(id), price = cardPrice(h, id), out = pool.byId.get(run.squad[slot])!;
-            return <button key={id} style={playerFinish(c.team)} className={`hunt-ware player-finish rarity-${c.rarity}`} disabled={sold || run.coins < price} onClick={() => onRun(buyCard(h, run, id))} title={`Replaces ${out.name} (${out.ovr})`}>
+            return <button key={id} style={playerFinish(c.team)} className={`hunt-ware player-finish rarity-${c.rarity}`} disabled={sold || run.coins < price} onClick={() => onRun(buyCard(h, run, id))} title={`Replaces ${out.name} (${displayRating(out.ovr)})`}>
               <PlayerAvatar playerId={c.name} primaryColor={teamColors(c.team).primary} secondaryColor={teamColors(c.team).secondary} size={40} mode="portrait" />
-              <span className="hunt-ware-name"><b>{c.name}</b><small>{c.ovr} OVR · {slotName(slot)} · for {out.name.split(' ').slice(-1)[0]} ({out.ovr})</small></span>
+              <span className="hunt-ware-name"><b>{c.name}</b><small>{displayRating(c.ovr)} OVR · {slotName(slot)} · for {out.name.split(' ').slice(-1)[0]} ({displayRating(out.ovr)})</small></span>
               <span className="hunt-price">{sold ? 'Sold' : run.coins < price ? `Need ${price - run.coins} coins` : price}</span></button>; })}</div>
           {shopCoach && <><h3 className="hunt-shop-shelf">Coach</h3>
             <button className="hunt-ware" disabled={shop.sold.includes(shopCoach.id) || run.coins < coachPrice(shopCoach)} onClick={() => onRun(buyCoach(run))}>
@@ -437,8 +438,8 @@ function HuntBase({ h, run, onRun, onPlay, onAbandon }: { h: NbaHistory; run: Hu
           <h2>{teamLabel(team)}</h2>
           <small>{team.w}-{team.l}{team.champion ? ' · Champions' : ''} · {run.daily ? `Daily Legend ${run.daily}` : run.weekly ? `Weekly Hunt ${run.weekly}` : `${DECKS[run.deck ?? 'classic'].name} · ${DIFFICULTIES[run.difficulty ?? 'pro'].name}`}</small>
         </div>
-        <LineupBoard title="Your starting five" fixed players={bonuses.slice(0, 5).map(b => { const c = b.card, kit = teamColors(c.team); return { id: c.id, name: c.name, pos: c.pos, colors: [kit.primary, kit.secondary], sub: `${c.ovr} OVR${b.bonus ? ` · ${b.bonus > 0 ? '+' : ''}${b.bonus}` : ''}`, hot: c.rarity === 'legendary' && run.view?.colors !== false }; })}
-          bench={bonuses.slice(5).map(b => { const c = b.card, kit = teamColors(c.team); return { id: c.id, name: c.name, pos: c.pos, colors: [kit.primary, kit.secondary], sub: `${c.ovr} OVR` }; })} bonds={bonds} />
+        <LineupBoard title="Your starting five" fixed players={bonuses.slice(0, 5).map(b => { const c = b.card, kit = teamColors(c.team); return { id: c.id, name: c.name, pos: c.pos, colors: [kit.primary, kit.secondary], sub: `${displayRating(c.ovr)} OVR${b.bonus ? ` · ${b.bonus > 0 ? '+' : ''}${b.bonus}` : ''}`, hot: c.rarity === 'legendary' && run.view?.colors !== false }; })}
+          bench={bonuses.slice(5).map(b => { const c = b.card, kit = teamColors(c.team); return { id: c.id, name: c.name, pos: c.pos, colors: [kit.primary, kit.secondary], sub: `${displayRating(c.ovr)} OVR` }; })} bonds={bonds} />
         <div className="hunt-versus-bar"><div><small>YOU</small><b className="hunt-rating">{ours}</b></div>
           <button className="primary hunt-play-big" onClick={onPlay}><PixelIcon name="play" size={22} /> PLAY</button>
           <div><small>THEM</small><b className="hunt-rating">{them}</b></div></div>
@@ -447,7 +448,7 @@ function HuntBase({ h, run, onRun, onPlay, onAbandon }: { h: NbaHistory; run: Hu
           <p className="hunt-era-rules">Era rules: {era.blurb}</p>
           {s.buffs.length > 0 && <ul className="hunt-buffs">{s.buffs.map(b => <li key={b}><b>{BUFFS[b].name}</b> {BUFFS[b].blurb(buffValue(run, b, s.kind))}</li>)}
             {s.lift > 0 && <li><b>{s.kind === 'boss' ? 'Dynasty Aura' : s.kind === 'semi' ? 'Contender' : 'Hungry'}</b> Everyone +{Number.isInteger(s.lift) ? s.lift : s.lift.toFixed(1)}.</li>}</ul>}
-          <ol className="hunt-their">{theirs.map(c => <li key={c.id}><b>{c.ovr}</b> {c.name} <small>{c.pos}</small></li>)}</ol>
+          <ol className="hunt-their">{theirs.map(c => <li key={c.id}><b>{displayRating(c.ovr)}</b> {c.name} <small>{c.pos}</small></li>)}</ol>
         </details>
       </main>
 

@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Reac
 import { readFavorites } from '../../profile/favorites';
 import type { NbaHistory } from '../../history/nbaHistoryData';
 import type { SeasonStatTotals } from '../../simulation/types';
-import { calculateOverall, playerCaliber } from '../../simulation/engine/overall';
+import { calculateOverall, displayOverall, displayRating, playerCaliber } from '../../simulation/engine/overall';
 import { teamColors } from '../../simulation/teamColors';
 import { godModeLabel } from '../../simulation/engine/godMode';
 import { addDays, formatSeasonYear as fy, seasonStartDate } from '../../simulation/calendar';
@@ -611,7 +611,7 @@ function careerSummary(career: CareerMeta) {
   }
   const last = career.years.at(-1);
   const seasons = plural(career.years.length, 'season');
-  if (last) return `${seasons} · ${last.teamName} · ${last.overall} OVR`;
+  if (last) return `${seasons} · ${last.teamName} · ${displayRating(last.overall)} OVR`;
   if (career.draft) return career.draft.pick ? `Drafted #${career.draft.pick} · ${career.draft.teamName}` : 'Undrafted';
   return seasons;
 }
@@ -780,7 +780,7 @@ function YearsTable({ years }: { years: CareerYear[] }) {
   return <><CareerDetailedStats years={years} /><div className="feature-table-scroll"><table className="db-table cv-years">
     <thead><tr><th className="col-name">Season</th><th>Age</th><th className="col-name">Team</th><th>OVR</th><th>GP</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>FG%</th><th>3P%</th><th className="col-name">Team result</th><th className="col-name">Awards</th></tr></thead>
     <tbody>{years.map(y => { const s = y.stats, g = s.gamesPlayed; return <tr key={y.season}>
-      <td className="col-name">{fy(y.season)}</td><td>{y.age}</td><td className="col-name">{y.teamName}</td><td>{y.overall}</td><td>{g}</td>
+      <td className="col-name">{fy(y.season)}</td><td>{y.age}</td><td className="col-name">{y.teamName}</td><td>{displayRating(y.overall)}</td><td>{g}</td>
       <td>{per(s.points, g)}</td><td>{per(s.oreb + s.dreb, g)}</td><td>{per(s.ast, g)}</td><td>{per(s.stl, g)}</td><td>{per(s.blk, g)}</td><td>{pct(s.fgm, s.fga)}</td><td>{pct(s.tpm, s.tpa)}</td>
       <td className="col-name">{y.record ? `${y.record.w}-${y.record.l}` : ''} {y.finish ?? ''}</td>
       <td className="col-name cv-award-cell">{y.awards.map(a => a.label).join(' · ')}</td>
@@ -835,7 +835,7 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
   const pendingOffer = offers.find(offer => offer.teamId === meta.agentOffer?.teamId);
   const offseason = world.phase === 'atDraft';
   const teamId = team?.teamId;
-  const overall = p ? calculateOverall(p) : null;
+  const overall = p ? displayOverall(p) : null;
   const prime = primeOverall(meta.prime, meta.readiness, meta.identity.pos);
   const seasonLabel = seasonRange(world.league.season);
   const savedAt = new Date(meta.updatedAt);
@@ -859,7 +859,7 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
           <p>#{meta.identity.jersey} · {meta.identity.pos}{p ? ` · Age ${p.age}` : ''}</p>
           <dl className="career-player-metrics">
             <div><dt>Overall</dt><dd title={overall == null ? undefined : playerCaliber(overall)}>{overall ?? '—'}</dd></div>
-            <div><dt>Prime OVR</dt><dd>{prime}</dd></div>
+            <div><dt>Prime OVR</dt><dd>{displayRating(prime)}</dd></div>
           </dl>
           {overall != null && <p className="career-caliber">{playerCaliber(overall)}</p>}
           {meta.godMode && <p className="career-caliber">{godModeLabel(meta.godMode)} active</p>}
@@ -946,7 +946,7 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
             <button key={goal} disabled={busy} onClick={() => onDiscuss(goal as CareerRoleGoal)}>{entry.label}</button>)}</div>
           {meta.roleConversation && <p role="status">{meta.roleConversation}</p>}
           {mentors.length > 0 && <label>Veteran mentor <select disabled={busy} value={role.player.training?.plan.mentorId ?? ''} onChange={e => onMentor(e.target.value)}>
-            <option value="">No assigned mentor</option>{mentors.map(player => <option key={player.playerId} value={player.playerId}>{player.playerId} · {Math.round(calculateOverall(player))} OVR</option>)}
+            <option value="">No assigned mentor</option>{mentors.map(player => <option key={player.playerId} value={player.playerId}>{player.playerId} · {displayOverall(player)} OVR</option>)}
           </select></label>}
           {!!meta.roleHistory?.length && <details><summary>Role progression history</summary><ol>{[...meta.roleHistory].reverse().map((entry, i) => <li key={i}>{entry.date ?? fy(entry.season)} · {entry.text}</li>)}</ol></details>}
           {!offseason && world.league.schedule.some(g => !g.played) && <>
@@ -979,7 +979,7 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
     {current === 'ratings' && <div className="career-ratings-layout">
       <section className="cv-panel"><h3 className="hunt-subhead">Ratings <small>Current / prime</small></h3><Ratings meta={meta} />{p && <Traits p={p} />}</section>
       <aside className="cv-panel"><h3 className="hunt-subhead">Player card</h3>
-        <CareerCard meta={meta} overall={overall} age={p?.age} teamName={team?.name ?? 'Free agent'} teamId={teamId ?? null} prime={prime} />
+        <CareerCard meta={meta} overall={p ? calculateOverall(p) : null} age={p?.age} teamName={team?.name ?? 'Free agent'} teamId={teamId ?? null} prime={prime} />
         <PrototypeCard shape={primeShape(meta.prime)} h={h} />
       </aside>
     </div>}
@@ -1024,7 +1024,7 @@ function LeagueRanks({ ranks }: { ranks: { stat: string; rank: number; value: nu
 function RivalPanel({ r }: { r: DraftRival | null }) {
   if (!r || (!r.you.seasons && !r.rival.seasons)) return null;
   const pg = (n: number, g: number) => (g ? (n / g).toFixed(1) : '0.0');
-  const row = (x: DraftRival['you'], label: string) => <tr><td className="col-name">{label}</td><td className="col-name">{x.name}</td><td>{x.pick ? `#${x.pick}` : '—'}</td><td>{x.ovr}</td><td>{x.g}</td><td>{pg(x.pts, x.g)}</td><td>{pg(x.reb, x.g)}</td><td>{pg(x.ast, x.g)}</td><td>{x.pts.toLocaleString()}</td></tr>;
+  const row = (x: DraftRival['you'], label: string) => <tr><td className="col-name">{label}</td><td className="col-name">{x.name}</td><td>{x.pick ? `#${x.pick}` : '—'}</td><td>{displayRating(x.ovr)}</td><td>{x.g}</td><td>{pg(x.pts, x.g)}</td><td>{pg(x.reb, x.g)}</td><td>{pg(x.ast, x.g)}</td><td>{x.pts.toLocaleString()}</td></tr>;
   const ahead = r.you.pts >= r.rival.pts;
   return <div className="cv-panel"><h3 className="hunt-subhead">Draft-class rival <small>({r.draftYear} draft · {ahead ? 'you lead on career points' : 'he leads on career points'})</small></h3>
     <div className="feature-table-scroll"><table className="db-table"><thead><tr><th className="col-name" /><th className="col-name">Player</th><th>Pick</th><th>OVR</th><th>GP</th><th>PTS</th><th>REB</th><th>AST</th><th>Total PTS</th></tr></thead>

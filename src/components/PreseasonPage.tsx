@@ -1,3 +1,4 @@
+import { displayRating } from '../simulation/engine/overall';
 import { SeasonHeading } from './SeasonHeading';
 import { TeamText } from './TeamLink';
 import type { League } from '../simulation/league';
@@ -29,7 +30,7 @@ export function PreseasonPage({ league, controlledTeamId, onStartSeason }: Props
         )}
         {team && (
           <p className="hint-text">
-            Roster size: {team.seasons.length} · Average Overall: {computeTeamOverallAverage(team).toFixed(1)}
+            Roster size: {team.seasons.length} · Average Overall: {displayRating(computeTeamOverallAverage(team))}
           </p>
         )}
       </section>

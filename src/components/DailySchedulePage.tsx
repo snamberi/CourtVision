@@ -4,7 +4,7 @@ import { TeamLink } from './TeamLink';
 import { useMemo, useState } from 'react';
 import type { League } from '../simulation/league';
 import { computeStandings, simulateToRound } from '../simulation/league';
-import { calculateOverall } from '../simulation/engine/overall';
+import { displayOverall } from '../simulation/engine/overall';
 import { teamLeader } from '../simulation/teamStatus';
 
 interface Props {
@@ -30,7 +30,7 @@ export function DailySchedulePage({ league, onChange }: Props) {
   const teamCard = (teamId: string) => {
     const t = teamById.get(teamId);
     const record = standings.find((r) => r.teamId === teamId);
-    const rating = t ? Math.round(t.seasons.reduce((s, p) => s + calculateOverall(p), 0) / Math.max(1, t.seasons.length)) : 0;
+    const rating = t ? Math.round(t.seasons.reduce((s, p) => s + displayOverall(p), 0) / Math.max(1, t.seasons.length)) : 0;
     const star = t ? teamLeader(t) : null;
     return (
       <div className="daily-team">

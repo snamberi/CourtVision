@@ -12,7 +12,7 @@ import { computeMakeProbability, RIM_TYPES, THREE_POINT_TYPES, type ShotType } f
 import { athleticismOf } from './superstar';
 import { gameOverall } from './overall';
 import { addCompetitiveSkill, competitiveRatingGain } from './ratingBalance';
-import { impactSkills, usesCurrentBalance, usesPlayerImpact } from './playerImpact';
+import { impactSkills, usesCurrentBalance, usesPlayerImpact, usesSpecialistBalance } from './playerImpact';
 import { bondKey } from '../chemistryWeb';
 
 type Form = ReturnType<typeof createMilestonePerformance>;
@@ -25,6 +25,7 @@ function teamProfile(team: TeamInput, opponent: TeamInput, input: SimulateGameOp
   const chemistry = input.settings.teamChemistryEnabled ? ((team.chemistry ?? 70) - 50) * .12 : 0;
   const { sandboxMode, ratingBalance } = input.settings;
   const modernBalance = usesCurrentBalance(ratingBalance) && !sandboxMode;
+  const specialists = usesSpecialistBalance(ratingBalance) && !sandboxMode;
   const defense = opponent.seasons.map(p => ({ p, ovr: gameOverall(p, ratingBalance) })).sort((a, b) => b.ovr - a.ovr).slice(0, 8);
   const defensiveIQ = defense.reduce((sum, { p }) =>
     sum + addCompetitiveSkill(p.attributes.defense.defensiveIQ, competitiveRatingGain(p, sandboxMode, ratingBalance) * .6), 0)
@@ -32,8 +33,11 @@ function teamProfile(team: TeamInput, opponent: TeamInput, input: SimulateGameOp
   const gap = (defensiveIQ - 62) / 225;
   const rotation = new LiveRotation(team.seasons, duration * 60, coach, input.rules, rng, team.rotationOrder, false, opponent.seasons, !!form, ratingBalance);
   const impact = (season: TeamInput['seasons'][number]) => usesPlayerImpact(season, ratingBalance, sandboxMode)
-    ? impactSkills(season.attributes, season, season.tendencies.shot) : undefined;
-  const opposingRimHelp = modernBalance ? Math.max(0, ...defense.map(({ p }) => impact(p)?.rimHelp ?? 0)) : 0;
+    ? impactSkills(season.attributes, season, season.tendencies.shot, specialists) : undefined;
+  const opposingImpact = modernBalance ? defense.map(({ p }) => impact(p)) : [];
+  const opposingRimHelp = Math.max(0, ...opposingImpact.map(defender => defender?.rimHelp ?? 0));
+  const perimeterPressure = specialists ? opposingImpact.reduce((sum, defender) => sum + (defender?.perimeterPressure ?? 0), 0)
+    / Math.max(1, defense.length) : 0;
   const spacing = modernBalance && rules.shotTypeWeight.three > 0 ? team.seasons.reduce((total, player) =>
     total + (impact(player)?.spacing ?? 0) * rotation.plannedMinutes(player.playerId) / duration, 0) : 0;
   const players = team.seasons.map(season => {
@@ -42,6 +46,8 @@ function teamProfile(team: TeamInput, opponent: TeamInput, input: SimulateGameOp
     const line = emptyStatLine(season.playerId);
     line.minutes = rotation.plannedMinutes(season.playerId);
     const overall = gameOverall(season, ratingBalance);
+    const scoringAbility = player.impact && specialists
+      ? (offense.finishing + offense.ballHandling + Math.max(offense.threePoint, offense.midrange, offense.closeShot)) / 3 : overall;
     const historical = player.historical;
     const diet = Object.entries(player.shotTendencies).map(([key, tendency]) => {
       const type = key as ShotType;
@@ -55,7 +61,8 @@ function teamProfile(team: TeamInput, opponent: TeamInput, input: SimulateGameOp
       const open = computeMakeProbability(player.attributes, { ...context, contest: 'open' }, player.flags, .5);
       const light = computeMakeProbability(player.attributes, { ...context, contest: 'light' }, player.flags, .5);
       const contest = computeMakeProbability(player.attributes, { ...context, contest: 'contested' }, player.flags, .5);
-      const lineup = player.impact ? Math.min(14, Math.max(0, spacing - player.impact.spacing)) * .0008 - (rim ? opposingRimHelp * .0015 : 0) : 0;
+      const lineup = player.impact ? Math.min(14, Math.max(0, spacing - player.impact.spacing)) * .0008
+        - (rim ? opposingRimHelp * .0015 : perimeterPressure * .0015) : 0;
       const probability = bounded(.18 * open + .50 * light + .32 * contest - gap - (three ? .006 : .047) + lineup, .03, .99);
       return { type, weight, three, rim, probability };
     }).filter(shot => shot.weight > 0);
@@ -73,7 +80,7 @@ function teamProfile(team: TeamInput, opponent: TeamInput, input: SimulateGameOp
       line, diet, threeWeight, otherWeight, season, player, form: form?.get(season.playerId),
       overall,
       usage: line.minutes * (historical ? 300 * historical.shotRate ** 1.2 :
-        (25 + season.tendencies.ballDominance + offense.finishing * .3) * (1 + Math.max(0, overall - 65) / 23)) * scoringOption
+        (25 + season.tendencies.ballDominance + offense.finishing * .3) * (1 + Math.max(0, scoringAbility - 65) / 23)) * scoringOption
         * (player.roleUsageWeight ?? 1),
       passing: line.minutes * (historical ? (.035 + historical.assistRate) ** 1.35 : (20 + offense.passing) * (20 + season.tendencies.passing.assistCreation) / (modernBalance ? 100000 : 1)),
       rebounding: line.minutes * reboundWeight(defense.defensiveRebounding, historical?.defensiveReboundRate, 20),

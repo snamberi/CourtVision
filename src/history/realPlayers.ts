@@ -227,7 +227,7 @@ export function buildRealPlayer(seed: RealPlayerSeed, season: string, teamId: st
     const { role, ...profile } = seed.impact;
     const effective = role && resolveEffectivePlayer(best);
     best.real.impact = {
-      ...profile, season, skillOverall: calculateRatings(best).exactOverall,
+      ...profile, season, skillOverall: calculateRatings(best, 'impact-v2').exactOverall,
       role: role && effective ? historicalCourtRole(role, effective.attributes, effective.flags, best.tendencies.shot) : undefined,
     };
   }

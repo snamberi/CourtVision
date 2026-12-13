@@ -372,7 +372,8 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
       if (action === 'pnr' && teammate !== bh) screen = Math.max(screen, teammate.impact?.screening ?? 0);
     }
     if (isRimShot) for (const defender of defense) rimHelp = Math.max(rimHelp, defender.impact?.rimHelp ?? 0);
-    contestAdjustment = rimHelp - Math.min(14, spacing) * (isRimShot ? .8 : .45) - screen;
+    const pressure = isRimShot ? 0 : (shooterDefender.impact?.perimeterPressure ?? 0);
+    contestAdjustment = rimHelp + pressure - Math.min(14, spacing) * (isRimShot ? .8 : .45) - screen;
   }
 
   const contest = rollContestLevel(

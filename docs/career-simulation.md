@@ -12,13 +12,25 @@ In the earlier calibrated balance, the size of the OVR adjustment gave ordinary 
 
 Across 720 paired detailed games per historical team, the scoring gap fell from 9.95 to 9.17 points per 36 minutes for Curry and Livingston, from 19.61 to 15.64 for Jordan and Longley, and from 6.23 to 5.81 for LeBron and Chalmers. Across the three teams, scoring averaged 120.41 points before and 121.02 after. These were simulated games with the same historical rosters, matchups, and seeds.
 
-## Current player impact model
+## Overall scale and specialist ratings
+
+Automatic OVR and potential use the new scale across rosters, scouting, player profiles, Career history, and Milestone Hunt. At the same ability, old 60 is new 40, old 80 is new 60, and old 100 is new 80. Individual attributes still use their existing scale. Manual OVR uses the entered value. Existing saves and new saves share the same stored units for progression, scouting, thresholds, and historical records.
+
+The specialist model rewards a player's strongest group of related skills and gives smaller credit for a second strength. Shooting, creation, playmaking, perimeter defense, rim protection, screening, and rebounding all contribute. Real player profiles with standout rebounding on both ends receive additional credit. The detailed engine uses perimeter pressure on jumpers and stronger spacing, screening, and rim help. The Fast engine allocates shots using scoring ability and shot tendencies and applies defensive specialties to opponent shot quality.
+
+New Milestone Hunts record the specialist rules with their seed. Earlier balance options remain available to saves that reference them.
+
+In the three historical test leagues, specialization changed the underlying evaluation for 523 of 1,324 player-seasons beyond the scale conversion. It also changed 214 of 390 generated players. The 1995–96 versions of Dennis Rodman and Steve Kerr would be 52 and 51 on the new scale alone. Their specialist OVRs were 57 and 53. The 2015–16 version of Stephen Curry moved from a translated 77 to 78.
+
+Each engine simulated 7,298 games per balance version with matched seeds. Average player scoring error was 2.09 → 2.08 points in Detailed and 1.14 → 1.15 in Fast. Average team win error was 5.63 → 5.73 in Detailed and 5.75 → 5.97 in Fast. The changes primarily separate player roles. The audit showed mixed changes in historical accuracy.
+
+## Player impact rollout
 
 Automatic OVR uses the shared skill model across historical, generated, and custom rosters. Shooting, creation, playmaking, perimeter and interior defense, and screening and rebounding can all contribute through a player's strongest group of related skills. Recorded seasons combine that skill rating with sample-weighted box plus/minus and evidence from rebounding and NBA honors. Players without a matching recorded-season profile use the skill-based model. Custom manual ratings use the entered value.
 
 The detailed engine uses teammates' spacing, screening, and rim help on possessions. The background engine applies approximate lineup effects and the same recorded shot mix, passing and rebounding rates where available. Historical teams on automatic rotations start with a rotation based on recorded minutes and starts. Explicit rotation orders, coaching starters, minute settings and Milestone Hunt overrides take precedence.
 
-The audit ran two schedules per season across every team in 1995–96, 2012–13, and 2015–16. Each engine simulated 7,298 games per balance version. Of 1,324 historical roster entries, 1,241 changed OVR. The generated league covered 390 players, with 227 OVR changes. For stat errors, the sample includes recorded seasons with at least 400 NBA minutes and at least one appearance under each balance. The detailed engine compared 1,048 player-seasons and Fast compared 713.
+The original rollout audit at commit `c732865` ran two schedules per season across every team in 1995–96, 2012–13, and 2015–16. Each engine simulated 7,298 games per balance version. Of 1,324 historical roster entries, 1,241 changed OVR. The generated league covered 390 players, with 227 OVR changes. For stat errors, the sample includes recorded seasons with at least 400 NBA minutes and at least one appearance under each balance. The detailed engine compared 1,048 player-seasons and Fast compared 713.
 
 | Mean absolute error vs. recorded stats | Detailed before → after | Fast before → after |
 | --- | ---: | ---: |
@@ -30,7 +42,7 @@ The audit ran two schedules per season across every team in 1995–96, 2012–13
 
 In detailed games, the 2015–16 Warriors averaged 62.5 wins before and 64.5 after, compared with 73 in the NBA. Chicago moved from 72 to 69 against 72 real wins, and Miami moved from 70.5 to 61 against 66. Jordan's scoring remained high at 35.0 per game and Curry's remained low at 25.5. The audit used recorded player-season rates and fixed rosters, so it measures historical replay accuracy.
 
-For the league-wide audit, run the commands from the repository root. The script reports data coverage, rating changes, simulated standings accuracy and per-game errors. Add a start year after the repeat count for one league. Use `generated` for a generated roster and `--fast` for the background engine.
+For the current comparison, run the commands from the repository root. The benchmark compares the player impact rollout with the specialist model. It reports data coverage, rating changes beyond the 20-point conversion, standings accuracy, and per-game errors. Add a start year after the repeat count for one league. Use `generated` for a generated roster or `--fast` for the background engine.
 
 ```text
 node node_modules/rolldown/bin/cli.mjs scripts/bench/overallImpact.ts --platform node --file node_modules/.cache/bench/overall-impact.mjs --log-level silent

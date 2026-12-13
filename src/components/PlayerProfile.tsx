@@ -15,7 +15,8 @@ import type { Appearance } from '../visuals/playerSprite';
 import { PlayerAvatar } from './PlayerAvatar';
 import { useSpriteDisplay } from './spriteDisplay';
 import { PixelBall } from './PixelIcon';
-import { calculateRatings, playerCaliber } from '../simulation/engine/overall';
+import { calculateRatings, displayOverall, displayPotential, displayRating, displayRatingRange, playerCaliber } from '../simulation/engine/overall';
+import { playerSpecialties } from '../simulation/engine/playerImpact';
 import { PlayerFeats } from './PlayerFeats';
 import { perGameAverages, computeAdvancedStats, careerSummary, careerYearRows, careerStatUnavailable, type PerGameAverages, type AdvancedStats, type CareerYearRow, type CareerSummary } from '../simulation/careerStats';
 import { currentSeasonAdvanced } from '../simulation/advancedStats';
@@ -96,8 +97,8 @@ export function PlayerProfile({ season, teamName, onChange, sandboxMode, onLookC
             {season.archetypeLabel && <p className="profile-archetype">{season.archetypeLabel}</p>}
           </div>
           <div className="profile-quickstats-grid">
-            <div><span className="qs-label">OVR</span><span className="qs-value">{ratings.overall}</span></div>
-            <div title={scouted ? `Scouted range (${scouted.confidence.toLowerCase()} confidence)` : undefined}><span className="qs-label">POT</span><span className="qs-value">{scouted ? (scouted.potLow === scouted.potHigh ? scouted.potLow : `${scouted.potLow}–${scouted.potHigh}`) : season.development.potential.toFixed(0)}</span></div>
+            <div><span className="qs-label">OVR</span><span className="qs-value">{displayOverall(season)}</span></div>
+            <div title={scouted ? `Scouted range (${scouted.confidence.toLowerCase()} confidence)` : undefined}><span className="qs-label">POT</span><span className="qs-value">{scouted ? displayRatingRange(scouted.potLow, scouted.potHigh) : displayPotential(season)}</span></div>
             <div><span className="qs-label">POS</span><span className="qs-value">{topPosition(season.positions)}</span></div>
             <div><span className="qs-label">#</span><span className="qs-value">{season.jerseyNumber ?? '—'}</span></div>
             <div><span className="qs-label">3PT</span><span className="qs-value">{season.attributes.offense.threePoint.toFixed(0)}</span></div>
@@ -260,6 +261,9 @@ function PlayerCard({ season, ratings, badgeNames, awardsHistory, league, family
   const hasStats = (season.seasonStats?.gamesPlayed ?? 0) > 0;
   const summary = careerSummary(season);
   const rows = careerYearRows(season, currentAdvanced);
+  const overall = displayOverall(season);
+  const specialties = Object.entries(playerSpecialties(season.attributes)).filter(([, value]) => Number.isFinite(value))
+    .sort((a, b) => b[1] - a[1]).slice(0, 2);
   const teamNameFor = (teamId: string | null) => (teamId ? league?.teams.find((t) => t.teamId === teamId)?.name ?? teamId : 'Free Agent');
   const teamHistory = buildTeamHistory(season, teamNameFor);
   const history = [...(season.history ?? [])].reverse(); // most recent first
@@ -338,7 +342,10 @@ function PlayerCard({ season, ratings, badgeNames, awardsHistory, league, family
 
       <section>
         <h4>Ratings</h4>
-        <p className="hint-text">{playerCaliber(ratings.overall)}</p>
+        <p className="hint-text">{playerCaliber(overall)}</p>
+        <div className="badge-grid" aria-label="Strongest skills">
+          {specialties.map(([label, value]) => <span className="badge-chip" key={label}>{label} · {Math.round(value)}</span>)}
+        </div>
         {/* Each rating with a segmented pixel bar (one block per 5 points), so strengths read at a glance. */}
         <ul className="rating-bars">
           {([['trophy', 'Overall', ratings.overall], ['flame', 'Offensive', ratings.offensiveRating], ['shield', 'Defensive', ratings.defensiveRating],
@@ -348,7 +355,7 @@ function PlayerCard({ season, ratings, badgeNames, awardsHistory, league, family
             return <li key={label} className={v >= 85 ? 'elite' : ''}>
               <span><PixelIcon name={icon} size={14} /> {label}</span>
               <i aria-hidden="true" style={{ ['--fill' as string]: Math.max(0, Math.min(20, Math.round(v / 5))) }} />
-              <b>{v}</b>
+              <b>{label === 'Overall' ? overall : v}</b>
             </li>;
           })}
         </ul>
@@ -392,7 +399,7 @@ function PlayerCard({ season, ratings, badgeNames, awardsHistory, league, family
                   <td title={r.imported ? 'Real NBA season (imported)' : undefined}>{formatSeasonYear(r.season)}{r.isCurrent && ' *'}</td>
                   <td title={r.splits ? 'Total across teams' : r.teamLabel ? `${r.teamLabel} (today: ${r.teamId})` : undefined}>{r.splits ? 'TOT' : r.teamLabel ?? r.teamId ?? '—'}</td>
                   <td>{r.age || '—'}</td>
-                  <td title={r.rating ? `Start-of-season Overall ${r.rating.ovr}: ${ratingSourceLabel(r.rating.source)}` : r.imported ? 'No rating on record' : undefined}>{r.overall || '—'}</td>
+                  <td title={r.rating ? `Start-of-season Overall ${displayRating(r.rating.ovr)}: ${ratingSourceLabel(r.rating.source)}` : r.imported ? 'No rating on record' : undefined}>{r.overall ? (r.season === season.season ? overall : displayRating(r.overall)) : '—'}</td>
                   <td>{r.totals.gamesPlayed}</td>
                   <td>{seasonCell(m, 'minutes', view === 'totals' ? r.totals.minutes.toFixed(0) : fx(r.perGame.mpg))}</td>
                   <td>{seasonCell(m, 'points', view === 'totals' ? r.totals.points : fx(r.perGame.ppg))}</td>

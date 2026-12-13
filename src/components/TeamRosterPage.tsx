@@ -11,7 +11,7 @@ import { useMemo, useState } from 'react';
 import { recentForm } from '../simulation/form';
 import { FormCell } from './FormCell';
 import type { LeagueTeam, InjuryRecord, StandingsRow, ScheduledGame } from '../simulation/league';
-import { calculateOverall } from '../simulation/engine/overall';
+import { calculateOverall, displayOverall, displayPotential, displayRating } from '../simulation/engine/overall';
 import { computeTradeValue } from '../simulation/gm';
 import type { Contract, SalaryCapSettings } from '../simulation/gm';
 import type { PlayerSeason } from '../simulation/types';
@@ -114,7 +114,7 @@ export function TeamRosterPage({
               <>
                 <span><strong>Record:</strong> {record ? `${record.wins}-${record.losses}` : '0-0'}</span>
                 <span><strong>MOV:</strong> {mov >= 0 ? '+' : ''}{mov.toFixed(1)}</span>
-                <span><strong>Team rating:</strong> {rating}/100</span>
+                <span><strong>Team OVR</strong> {displayRating(rating)}</span>
                 <span><strong>Avg age:</strong> {avgAge.toFixed(1)}</span>
                 <span><strong>Open spots:</strong> {Math.max(0, 15 - team.seasons.length)}</span>
                 {contracts && <span><strong>Payroll:</strong> ${(payroll / 1_000_000).toFixed(1)}M</span>}
@@ -282,7 +282,7 @@ export function TeamRosterPage({
                     </td>
                     <td>{primaryPosition(s)}</td>
                     <td>{rotation[s.playerId] === 'starter' ? 'Starter' : 'Bench'}</td>
-                    <td>{overall}</td>
+                    <td>{displayOverall(s)}</td>
                     <td>{isInjured ? <span className="injury-out-tag" title="Injured">{injury!.gamesRemaining}d</span> : '—'}</td>
                     {showDetails && <>
                     {canPlan && <>
@@ -298,7 +298,7 @@ export function TeamRosterPage({
                       </td>
                     </>}
                     <td>{s.age}</td>
-                    <td>{s.development.potential.toFixed(0)}</td>
+                    <td>{displayPotential(s)}</td>
                     <td className={delta == null ? '' : delta > 0 ? 'delta-up' : delta < 0 ? 'delta-down' : ''}>
                       {delta == null ? '—' : `${delta > 0 ? '+' : ''}${delta}`}
                     </td>

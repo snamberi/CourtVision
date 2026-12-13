@@ -3,7 +3,7 @@ import { useScreenRecall } from '../navigation/screenRecall';
 import { Fragment, useMemo, useState } from 'react';
 import type { League } from '../simulation/league';
 import type { DraftProspect, GMLeagueExtras } from '../simulation/gm';
-import { calculateOverall } from '../simulation/engine/overall';
+import { calculateOverall, displayOverall, displayRatingRange } from '../simulation/engine/overall';
 import { primaryPosition } from '../simulation/teamStatus';
 import { combineResults, perceivedPotential, scoutingAccuracy, scoutingLevel, scoutingReport, toggleWorkout, workoutSlots, workoutsFor, drillsFor, COMBINE_TESTS, type CombineResults } from '../simulation/scouting';
 import { CombineDrills } from './CombineDrills';
@@ -137,8 +137,8 @@ export function ScoutingBoard({ league, extras, controlledTeamId, myTurn, onDraf
           <tr className={isOpen ? 'scouting-row-open' : ''}>
             <td>{view === 'board' ? i + 1 : board.indexOf(b) + 1}</td>
             <td><button className="prospect-name" onClick={() => onSelectPlayer(p.playerId)}><PlayerNameTag playerId={p.playerId} size={24} /></button></td>
-            <td>{primaryPosition(p.trueSeason)}</td><td>{p.trueSeason.age}</td><td>{b.ovr}</td>
-            <td className="scouting-pot"><PotBar low={r.potLow} high={r.potHigh} />{r.potLow === r.potHigh ? r.potLow : `${r.potLow}–${r.potHigh}`}</td>
+            <td>{primaryPosition(p.trueSeason)}</td><td>{p.trueSeason.age}</td><td>{displayOverall(p.trueSeason)}</td>
+            <td className="scouting-pot"><PotBar low={r.potLow} high={r.potHigh} />{displayRatingRange(r.potLow, r.potHigh)}</td>
             <td><span className={`scout-conf scout-conf-${r.confidence.toLowerCase()}`}>{r.confidence}</span></td>
             <td>{r.looks >= 0.5 ? r.looks.toFixed(1) : '—'}</td>
             <td>{topGrade ? `${topGrade[0]} ${topGrade[1]}` : '—'}</td>
@@ -181,7 +181,7 @@ function ReportCard({ b, season, honors }: { b: { p: DraftProspect; report: Retu
       {Object.entries(r.grades).map(([k, g]) => <div key={k} className={`grade-chip grade-${g[0]}`}><small>{k}</small><b>{g}</b></div>)}
     </div>
     <div className="scouting-report-text">
-      <p><b>Projects as:</b> {p.trueSeason.archetypeLabel ?? primaryPosition(p.trueSeason)} · potential {r.potLow === r.potHigh ? r.potLow : `${r.potLow}–${r.potHigh}`} ({r.confidence === 'Workout' ? 'seen in a private workout' : `${r.confidence.toLowerCase()} confidence`})</p>
+      <p><b>Projects as:</b> {p.trueSeason.archetypeLabel ?? primaryPosition(p.trueSeason)} · potential {displayRatingRange(r.potLow, r.potHigh)} ({r.confidence === 'Workout' ? 'seen in a private workout' : `${r.confidence.toLowerCase()} confidence`})</p>
       <p><b>Scouts' verdict:</b> "{scoutVerdict(r.potMid)}"{r.looks >= 0.5 ? ` (${r.looks.toFixed(1)} looks)` : ' (no scout has seen him in person)'}</p>
       <p className="scout-plus">+ {r.strengths.join(' · ')}</p>
       <p className="scout-minus">− {r.weaknesses.join(' · ')}</p>

@@ -1,3 +1,4 @@
+import { displayRating } from '../../simulation/engine/overall';
 import { MenuHeading } from '../menu/MenuScreen';
 import { useConfirmation } from '../useConfirmation';
 import '../modeRooms.css';
@@ -337,7 +338,7 @@ function CardTile({ c, onPick, prime, hide, bare, tip }: { c: HuntCard; onPick?:
   const body = <>
     <PlayerAvatar playerId={c.name} primaryColor={teamColors(c.team).primary} secondaryColor={teamColors(c.team).secondary} size={44} mode="portrait" />
     <span className="p820-card-text"><b>{c.name}</b><small>{seasonLabel(c.end)} · {c.team} · {c.pos}</small><i>{c.ppg} pts · {c.rpg} reb · {c.apg} ast</i></span>
-    <span className={`p820-ovr rarity-${c.rarity}`} title={hide ? `${RARITY_LABEL[c.rarity]} · rating hidden until the season is over` : RARITY_LABEL[c.rarity]}>{hide ? HIDDEN : c.ovr}</span>
+    <span className={`p820-ovr rarity-${c.rarity}`} title={hide ? `${RARITY_LABEL[c.rarity]} · rating hidden until the season is over` : RARITY_LABEL[c.rarity]}>{hide ? HIDDEN : displayRating(c.ovr)}</span>
     {prime && <em className="p820-prime-tag">PRIME</em>}
   </>;
   return onPick ? <button className={`p820-card player-finish rarity-${c.rarity}`} style={playerFinish(c.team)} onClick={onPick}>{body}</button> : <div className={`p820-card player-finish rarity-${c.rarity}`} style={playerFinish(c.team)}>{body}</div>;
@@ -657,8 +658,8 @@ function ReportCard({ h, run }: { h: NbaHistory; run: PerfectRun }) {
     <div className="p820-report-head"><span className="p820-grade">{grade}</span><div><span className="pixel-eyebrow">DRAFT REPORT CARD</span>
       <p>{top ? `Your starting five averaged ${mine.toFixed(1)}. The best five ${run.cats[0] ? categoryById(h, run.cats[0])?.name ?? 'the category' : ''} had to offer averaged ${top.toFixed(1)}.` : 'Each pick ranked against everyone in his category.'}</p></div></div>
     <ol>{rows.map(({ c, cat, rank, of }, i) => <li key={c.id} className={`verdict-${verdictOf(rank, of).toLowerCase().replace(' ', '-')}`}>
-      <span className="p820-slot">{i < STARTERS ? 'START' : 'BENCH'}</span><b>{c.name}</b><small>{seasonLabel(c.end)} · {c.ovr} · #{rank} of {of} in {cat?.name ?? 'the category'}</small><em>{verdictOf(rank, of)}</em></li>)}</ol>
-    {best.length > 0 && <p className="hint-text">The best five: {best.map(c => `${c.name} (${c.ovr})`).join(', ')}.</p>}
+      <span className="p820-slot">{i < STARTERS ? 'START' : 'BENCH'}</span><b>{c.name}</b><small>{seasonLabel(c.end)} · {displayRating(c.ovr)} · #{rank} of {of} in {cat?.name ?? 'the category'}</small><em>{verdictOf(rank, of)}</em></li>)}</ol>
+    {best.length > 0 && <p className="hint-text">The best five: {best.map(c => `${c.name} (${displayRating(c.ovr)})`).join(', ')}.</p>}
   </section>;
 }
 
@@ -693,8 +694,8 @@ function TradePanel({ h, run, onTrade }: { h: NbaHistory; run: PerfectRun; onTra
     <h3>One trade, then the second half</h3>
     <p className="hint-text">Pick a player on the market and one of yours to send. The new man can be at most {TRADE_UP} better than the one you give up.</p>
     <div className="p820-trade-cols">
-      <div><small>ON THE MARKET</small>{run.trade!.offers.map(id => { const c = pool.byId.get(id)!; return <button key={id} className={inId === id ? 'selected' : ''} aria-pressed={inId === id} onClick={() => setIn(id)}><b>{c.name}</b> <small>{seasonLabel(c.end)} · {c.pos}{showOvr ? ` · ${c.ovr}` : ''}</small></button>; })}</div>
-      <div><small>YOU SEND</small>{run.squad.map(id => { const c = pool.byId.get(id)!; const ok = !inId || tradeFits(h, id, inId); return <button key={id} disabled={!ok} className={outId === id ? 'selected' : ''} aria-pressed={outId === id} onClick={() => setOut(id)}><b>{c.name}</b> <small>{c.pos}{showOvr ? ` · ${c.ovr}` : ''}</small></button>; })}</div>
+      <div><small>ON THE MARKET</small>{run.trade!.offers.map(id => { const c = pool.byId.get(id)!; return <button key={id} className={inId === id ? 'selected' : ''} aria-pressed={inId === id} onClick={() => setIn(id)}><b>{c.name}</b> <small>{seasonLabel(c.end)} · {c.pos}{showOvr ? ` · ${displayRating(c.ovr)}` : ''}</small></button>; })}</div>
+      <div><small>YOU SEND</small>{run.squad.map(id => { const c = pool.byId.get(id)!; const ok = !inId || tradeFits(h, id, inId); return <button key={id} disabled={!ok} className={outId === id ? 'selected' : ''} aria-pressed={outId === id} onClick={() => setOut(id)}><b>{c.name}</b> <small>{c.pos}{showOvr ? ` · ${displayRating(c.ovr)}` : ''}</small></button>; })}</div>
     </div>
     <div className="p820-actions"><button className="primary" disabled={!fits} onClick={() => onTrade(outId, inId)}>Make the trade</button><button onClick={() => onTrade(null, null)}>Keep the team</button></div>
   </div>;
@@ -767,7 +768,7 @@ function LineupPanel({ h, run, setRun, locked }: { h: NbaHistory; run: PerfectRu
   const preview = (custom ?? [...run.squad].sort((a, b) => (pool.byId.get(b)?.ovr ?? 0) - (pool.byId.get(a)?.ovr ?? 0))).flatMap(id => {
     const c = pool.byId.get(id); if (!c) return [];
     const kit = teamColors(c.team);
-    return [{ id, name: nameIn(run, c), pos: c.pos, colors: [kit.primary, kit.secondary] as [string, string], sub: `${ratingsShown(run) ? `${c.ovr} OVR · ` : ''}${seasonLabel(c.end)}`, hot: c.rarity === 'legendary' && run.view?.colors !== false }];
+    return [{ id, name: nameIn(run, c), pos: c.pos, colors: [kit.primary, kit.secondary] as [string, string], sub: `${ratingsShown(run) ? `${displayRating(c.ovr)} OVR · ` : ''}${seasonLabel(c.end)}`, hot: c.rarity === 'legendary' && run.view?.colors !== false }];
   });
   const [picked, setPicked] = useState<string | null>(null);
   const bonds = teamBonds(h, run);
@@ -864,7 +865,7 @@ function Finished({ h, run, records, onAgain }: { h: NbaHistory; run: PerfectRun
         badge: s.perfectSeason && s.perfectPlayoffs ? 'PERFECTION · 98-0' : s.perfectSeason ? 'UNDEFEATED · 82-0' : report ? `DRAFT GRADE ${report.grade}${run.tiers?.[0] ? ` · TIER ${run.tiers[0]} CATEGORY` : ''}` : s.bossWins === s.bosses && s.bosses > 0 ? 'EVERY BOSS BEATEN' : undefined,
         stats: [{ label: 'Record', value: `${s.w}-${s.l}` }, { label: 'Playoffs', value: `${s.pw}-${s.pl}` }, { label: 'Bosses', value: `${s.bossWins}/${s.bosses}` }, { label: 'Score', value: s.score.toLocaleString() }],
         results: run.games.map(g => ({ won: g.won, boss: g.boss })),
-        lines: report ? [...(() => { const m = runMvp(run.lines, 20); return m ? [`Run MVP: ${m.name} ${perGame(m.pts, m.g)} PPG`] : []; })(), ...report.rows.slice(0, STARTERS).map(r => `${r.c.name} · #${r.rank} of ${r.of} · ${report.verdictOf(r.rank, r.of)}`)] : [...(() => { const m = runMvp(run.lines, 20); return m ? [`Run MVP: ${m.name} ${perGame(m.pts, m.g)} PPG`] : []; })(), ...[...run.squad].map(id => cardPool(h).byId.get(id)!).sort((a, b) => b.ovr - a.ovr).map(c => `${c.name} ${seasonLabel(c.end)} · ${c.ovr}`)],
+        lines: report ? [...(() => { const m = runMvp(run.lines, 20); return m ? [`Run MVP: ${m.name} ${perGame(m.pts, m.g)} PPG`] : []; })(), ...report.rows.slice(0, STARTERS).map(r => `${r.c.name} · #${r.rank} of ${r.of} · ${report.verdictOf(r.rank, r.of)}`)] : [...(() => { const m = runMvp(run.lines, 20); return m ? [`Run MVP: ${m.name} ${perGame(m.pts, m.g)} PPG`] : []; })(), ...[...run.squad].map(id => cardPool(h).byId.get(id)!).sort((a, b) => b.ovr - a.ovr).map(c => `${c.name} ${seasonLabel(c.end)} · ${displayRating(c.ovr)}`)],
         spotlight: (() => { const m = runMvp(run.lines, 20); return m ? { label: 'RUN MVP', name: m.name } : undefined; })(),
         avatar: (() => { const m = runMvp(run.lines, 20), cards = run.squad.map(id => cardPool(h).byId.get(id)!); const top = (m ? cards.find(c => matchesRunName(c, m.name)) : undefined) ?? [...cards].sort((a, b) => b.ovr - a.ovr)[0]; return top ? { playerId: top.name, primary: teamColors(top.team).primary, secondary: teamColors(top.team).secondary } : undefined; })(),
         accent: s.perfectSeason ? 'gold' : s.champion ? 'green' : 'orange',

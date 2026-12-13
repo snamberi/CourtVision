@@ -1,3 +1,4 @@
+import { displayRating } from '../../simulation/engine/overall';
 import { useMemo, useState } from 'react';
 import { searchHistoryPlayers, importableSeasons } from '../../history/importPlayer';
 import type { NbaHistory } from '../../history/nbaHistoryData';
@@ -172,7 +173,7 @@ export function MilestoneSetup({ history, config, change, onStart }: {
         <div className="milestone-preview-player">
           <PlayerAvatar playerId={preview.player.id} teamId={teamId ?? recordedTeam} age={config.careerStart?.age ?? preview.ratings.age} size={76} />
           <div><strong>{preview.player.displayName}</strong><p>{primaryPosition(preview.ratings)} · {teamId ?? preview.version.team} · Age {config.careerStart?.age ?? preview.ratings.age}</p></div>
-          <div className="milestone-preview-overall"><b>{preview.overall}</b><small>OVR</small></div>
+          <div className="milestone-preview-overall"><b>{displayRating(preview.overall)}</b><small>OVR</small></div>
         </div>
         <details><summary>Attributes</summary><div className="milestone-settings">
           {Object.entries(preview.ratings.attributes).map(([category, values]) => <div key={category}>

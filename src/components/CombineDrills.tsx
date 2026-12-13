@@ -1,3 +1,4 @@
+import { displayRating } from '../simulation/engine/overall';
 import { useEffect, useRef, useState } from 'react';
 import type { League } from '../simulation/league';
 import type { DraftProspect, GMLeagueExtras } from '../simulation/gm';
@@ -165,7 +166,7 @@ export function CombineDrills({ league, extras, teamId, board, onChange, onSelec
           <button className="combine-run" disabled={locked || !!playing} onClick={() => { setNote(null); setPlaying({ id: b.p.playerId, drill }); }}>{d?.[drill] != null ? 'Retry' : 'Run'}</button></td>;
         return <tr key={b.p.playerId} className={d ? 'current-season-row' : undefined}>
           <td>{i + 1}</td><td className="col-name"><button className="prospect-name" onClick={() => onSelectPlayer(b.p.playerId)}>{b.p.playerId}</button></td>
-          <td>{primaryPosition(b.p.trueSeason)}</td><td>{b.ovr}</td>{cell('shooting')}{cell('sprint')}{cell('vertical')}
+          <td>{primaryPosition(b.p.trueSeason)}</td><td>{displayRating(b.ovr)}</td>{cell('shooting')}{cell('sprint')}{cell('vertical')}
           <td>{Object.entries(b.report.revealed).map(([c, v]) => <span key={c} className="combine-reveal" title={`${c} ${v}`}>{c} {letterGrade(v!)} <small>{v}</small></span>)}</td>
         </tr>;
       })}</tbody>

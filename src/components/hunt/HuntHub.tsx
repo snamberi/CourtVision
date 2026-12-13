@@ -1,3 +1,4 @@
+import { displayRating } from '../../simulation/engine/overall';
 import { ModeIcon } from '../ModeIcon';
 import { RecordBookPanel } from './RunStats';
 import { ViewToggles } from '../ChallengeOptions';
@@ -128,7 +129,7 @@ function Album({ h }: { h: NbaHistory }) {
     <div className="stats-view-toggle" role="tablist" aria-label="Eras">{ERAS.map(e => { const n = mine.filter(c => eraOf(c.end).id === e.id).length; return <button key={e.id} role="tab" aria-selected={e.id === eraId} className={e.id === eraId ? 'active' : ''} onClick={() => setEraId(e.id)}>{e.label} ({n})</button>; })}</div>
     <div className="hunt-album-progress"><span>{era.label}: {starsHave} of {stars.length} stars</span><div className="hunt-cap-bar"><i style={{ width: `${stars.length ? starsHave / stars.length * 100 : 0}%` }} /></div></div>
     {mineHere.length === 0 ? <p className="empty-state">No cards from {era.label} yet. Draft some on your next hunt.</p>
-      : <ul className="hunt-album-grid">{mineHere.map(c => <li key={c.id} className={`rarity-${c.rarity}`}><b>{c.ovr}</b><span>{c.name}</span><small>{seasonLabel(c.end)} · {c.teamName} · {RARITY_LABEL[c.rarity]}</small></li>)}</ul>}
+      : <ul className="hunt-album-grid">{mineHere.map(c => <li key={c.id} className={`rarity-${c.rarity}`}><b>{displayRating(c.ovr)}</b><span>{c.name}</span><small>{seasonLabel(c.end)} · {c.teamName} · {RARITY_LABEL[c.rarity]}</small></li>)}</ul>}
   </div>;
 }
 

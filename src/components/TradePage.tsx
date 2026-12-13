@@ -10,7 +10,7 @@ import {
   tradeableFuturePicks, computeFutureDraftPickValue, canProtectPick, setPickProtection, PICK_PROTECTION_OPTIONS,
 } from '../simulation/gm';
 import { computeTeamOverallAverage, primaryPosition } from '../simulation/teamStatus';
-import { calculateOverall } from '../simulation/engine/overall';
+import { displayOverall, displayRating } from '../simulation/engine/overall';
 import { tradeVerdict, TradePlayerCompareTable, ImprovementMeter } from './gmShared';
 import { PlayerNameTag } from './PlayerAvatar';
 import { TradeScale } from './trade/TradeScale';
@@ -230,7 +230,7 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
   const renderRoster = (team: LeagueTeam, selected: string[], setSelected: (ids: string[]) => void) => (
     <div className="trade-roster" role="group" aria-label={`${team.name} players`}>
       <div className="trade-roster-head" aria-hidden="true"><span /><span>Player</span><span>Pos</span><span>OVR</span><span>Salary</span>{showValues && <span>Value</span>}</div>
-      {[...team.seasons].sort((a, b) => calculateOverall(b) - calculateOverall(a)).map((s) => (
+      {[...team.seasons].sort((a, b) => displayOverall(b) - displayOverall(a)).map((s) => (
         <div key={s.playerId} className={`trade-roster-row ${selected.includes(s.playerId) ? 'on' : ''}`}>
           <input aria-label={`Include ${s.playerId} in trade`} type="checkbox" checked={selected.includes(s.playerId)} onChange={() => toggle(selected, setSelected, s.playerId)} />
           {onSelectPlayer ? <button type="button" className="link-button" onClick={() => {
@@ -239,7 +239,7 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
           }}><PlayerNameTag season={s} playerId={s.playerId} teamId={s.teamId} jerseyNumber={s.jerseyNumber} size={22} /></button>
           : <PlayerNameTag season={s} playerId={s.playerId} teamId={s.teamId} jerseyNumber={s.jerseyNumber} size={22} />}
           <span className="trade-roster-pos">{primaryPosition(s)}</span>
-          <b className="trade-roster-ovr">{calculateOverall(s)}</b>
+          <b className="trade-roster-ovr">{displayOverall(s)}</b>
           <span className="trade-roster-money">{shortMoney(extras.contracts[s.playerId]?.annualSalary ?? 0)}</span>
           {showValues && <span className="trade-roster-money">{computeTradeValue(s).toFixed(0)}</span>}
         </div>
@@ -303,8 +303,8 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
       <div className="trade-comparison improvement-meters">
         <p>{teamA.name} roster {teamA.seasons.length} → {projectedRoster(teamA, fromA, incomingForA).seasons.length}</p>
         <p>{teamB.name} roster {teamB.seasons.length} → {projectedRoster(teamB, fromB, incomingForB).seasons.length}</p>
-        <ImprovementMeter label={`${teamA.name} avg overall`} before={avgBeforeA} after={avgAfterA} />
-        <ImprovementMeter label={`${teamB.name} avg overall`} before={avgBeforeB} after={avgAfterB} />
+        <ImprovementMeter label={`${teamA.name} avg overall`} before={displayRating(avgBeforeA)} after={displayRating(avgAfterA)} />
+        <ImprovementMeter label={`${teamB.name} avg overall`} before={displayRating(avgBeforeB)} after={displayRating(avgAfterB)} />
       </div>
       {[{ team: teamA, outgoing: fromA, incoming: fromB }, { team: teamB, outgoing: fromB, incoming: fromA }].map(({ team, outgoing, incoming }) => {
         const current = Object.values(extras.contracts).filter(contract => contract.teamId === team.teamId);

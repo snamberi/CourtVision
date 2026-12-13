@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
-import { calculateOverall } from '../simulation/engine/overall';
+import { displayOverall } from '../simulation/engine/overall';
 import { PlayerNameTag } from './PlayerAvatar';
 import { PixelIcon } from './PixelIcon';
 import { changeFranchiseRole, FRANCHISE_ROLES, type FranchiseRole } from '../simulation/coachOnly';
@@ -25,13 +25,13 @@ export function ChooseTeamScreen({ league, extras, onConfirm, onBack }: Props) {
   const avgOverall = (teamId: string) => {
     const t = league.teams.find((x) => x.teamId === teamId);
     if (!t || t.seasons.length === 0) return 0;
-    return Math.round(t.seasons.reduce((s, p) => s + calculateOverall(p), 0) / t.seasons.length);
+    return Math.round(t.seasons.reduce((s, p) => s + displayOverall(p), 0) / t.seasons.length);
   };
 
   const confirmPick = () => onConfirm(changeFranchiseRole(league, role), extras, pickedTeamId);
   const pickedTeam = league.teams.find(team => team.teamId === pickedTeamId);
   const previewPlayers = [...(pickedTeam?.seasons ?? [])]
-    .sort((a, b) => calculateOverall(b) - calculateOverall(a)).slice(0, 5);
+    .sort((a, b) => displayOverall(b) - displayOverall(a)).slice(0, 5);
 
   return (
     <main className="franchise-team-entry">
@@ -59,7 +59,7 @@ export function ChooseTeamScreen({ league, extras, onConfirm, onBack }: Props) {
             <h2>Top players</h2>
             <ul>{previewPlayers.map(player => <li key={player.playerId}>
               <PlayerNameTag playerId={player.playerId} teamId={player.teamId} jerseyNumber={player.jerseyNumber} size={26} />
-              <span>{calculateOverall(player)} OVR</span>
+              <span>{displayOverall(player)} OVR</span>
             </li>)}</ul>
           </div>}
           {mode === 'own'

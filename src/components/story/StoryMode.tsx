@@ -1,3 +1,4 @@
+import { displayRating } from '../../simulation/engine/overall';
 import { MenuHeading } from '../menu/MenuScreen';
 import { useConfirmation } from '../useConfirmation';
 import '../modeRooms.css';
@@ -230,7 +231,7 @@ function HeroPanel({ s, ctx }: { s: StoryState; ctx: NbaCtx | null }) {
   return <aside className="story-hero" aria-label="Your player">
     <PlayerAvatar playerId={s.name} primaryColor="#f47b20" secondaryColor="#f4f0e6" jerseyNumber={s.hero.jerseyNumber} size={84} />
     <div className="story-hero-name"><b>{s.name}</b><small>{STYLES[s.style].pos} · {STYLES[s.style].name} · age {ctx?.age ?? s.hero.age} · {s.hometown}</small></div>
-    <div className="story-ovr"><small>OVR</small><b className="hunt-rating">{overall(s)}</b></div>
+    <div className="story-ovr"><small>OVR</small><b className="hunt-rating">{displayRating(overall(s))}</b></div>
     {ctx && <div className="story-team"><b>{ctx.teamName}</b><small>{ctx.gp ? `${ctx.w}-${ctx.l}${ctx.rank ? ` · ${ordinal(ctx.rank)} in the conference` : ''} · ${ctx.ppg} PPG, ${ctx.rpg} RPG, ${ctx.apg} APG` : n && (n.stop === 'awards' || n.stop === 'summer') ? 'The offseason' : `${ctx.season} season`}</small></div>}
     <Meter label="Hype" value={s.hype} max={30} />
     <Meter label="Grit" value={s.grit} max={15} />
@@ -463,7 +464,7 @@ function Ending({ s, endings, onNew, onNba, busy, onExit }: { s: StoryState; end
         <div><small>ALL-STAR</small><b>{c.allStars}</b></div>
         <div><small>LEGACY</small><b>{c.legacy}</b></div>
       </div> : <div className="hunt-over-stats">
-        <div><small>OVR</small><b>{overall(s)}</b></div>
+        <div><small>OVR</small><b>{displayRating(overall(s))}</b></div>
         <div><small>DRAFT</small><b>{s.draft?.pick ? ordinal(s.draft.pick) : '—'}</b></div>
         <div><small>BIG GAMES</small><b>{wins}-{s.games.length - wins}</b></div>
         <div><small>PER GAME</small><b>{per('pts')}/{per('reb')}/{per('ast')}</b></div>
@@ -483,7 +484,7 @@ function Ending({ s, endings, onNew, onNba, busy, onExit }: { s: StoryState; end
       <ShareCardButton tall fileName="story-mode.png" text={text} spec={{
         kicker: `Story Mode · ${s.hometown}`, title: e.title, subtitle: `${s.name} · ${s.draft?.pick ? `#${s.draft.pick} pick` : 'undrafted'} · ${PATHS[s.path ?? 'midmajor'].name}`,
         stats: c ? [{ label: 'Seasons', value: String(c.seasons) }, { label: 'PPG', value: String(c.ppg) }, { label: 'Legacy', value: String(c.legacy) }]
-          : [{ label: 'OVR', value: String(overall(s)) }, { label: 'Big games', value: `${wins}-${s.games.length - wins}` }, { label: 'PPG', value: per('pts') }],
+          : [{ label: 'OVR', value: String(displayRating(overall(s))) }, { label: 'Big games', value: `${wins}-${s.games.length - wins}` }, { label: 'PPG', value: per('pts') }],
         lines: c && s.nba ? s.nba.years.slice(-6).map((y, i, a) => `Season ${s.nba!.years.length - a.length + i + 1}: ${(y.stats.points / Math.max(1, y.stats.gamesPlayed)).toFixed(1)} PPG${y.awards.some(x => x.key === 'champion') ? ' · champion' : ''}`)
           : s.games.slice(-6).map(g => `${g.won ? 'W' : 'L'} ${g.us}-${g.them} ${g.title}`),
         avatar: { playerId: s.name }, accent: e.tier === 'legend' ? 'gold' : 'orange',

@@ -6,7 +6,7 @@ import { teamGameInput, type League } from '../../src/simulation/league';
 import { generateFullLeague } from '../../src/simulation/leagueGenerator';
 import { simulateGame } from '../../src/simulation/engine/game';
 import { simulateBackgroundGame } from '../../src/simulation/engine/backgroundGame';
-import { gameOverall } from '../../src/simulation/engine/overall';
+import { displayRating, gameOverall } from '../../src/simulation/engine/overall';
 import type { PlayerSeason } from '../../src/simulation/types';
 
 const seasons = [1995, 2012, 2015];
@@ -41,7 +41,7 @@ function audit(league: League, year: number) {
   const roster = league.teams.flatMap(team => team.seasons);
   const historicalRows = new Map(roster.map(player => [player.playerId, seasonLine(player, year + 1)]));
   const teams = new Map(league.teams.map(team => [team.teamId, teamGameInput(league, team.teamId)]));
-  const versions = (['calibrated-v1', 'impact-v2'] as const).map(ratingBalance => ({
+  const versions = (['impact-v2', 'role-v3'] as const).map(ratingBalance => ({
     ratingBalance, wins: new Map<string, number>(), players: new Map(roster.map(p => [p.playerId, totals()])), teamPoints: 0,
   }));
   const record = (version: typeof versions[number], box: TeamBoxScore) => {
@@ -83,7 +83,8 @@ function audit(league: League, year: number) {
       compared++;
       for (const [i, sim] of sims.entries()) for (const stat of metrics) errors[i][stat] += Math.abs(sim[stat] - actual[stat]);
     }
-    return exampleIds.has(player.real?.id ?? '') ? [{ name: player.playerId, overalls, sims, actual }] : [];
+    return exampleIds.has(player.real?.id ?? '') ? [{ name: player.playerId, overalls: [overalls[0], displayRating(overalls[1])],
+      specialtyGain: overalls[1] - overalls[0], sims, actual }] : [];
   });
   const results = league.teams.map(team => ({
     team: team.teamId, wins: versions.map(version => (version.wins.get(team.teamId) ?? 0) / repeats),

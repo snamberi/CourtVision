@@ -4,7 +4,7 @@ import { Fragment, useLayoutEffect, useMemo, useState } from 'react';
 import type { PlayerSeason } from '../simulation/types';
 import type { LeagueTeam } from '../simulation/league';
 import type { Contract, SalaryCapSettings } from '../simulation/gm';
-import { calculateOverall } from '../simulation/engine/overall';
+import { calculateOverall, displayOverall, displayPotential } from '../simulation/engine/overall';
 import { primaryPosition } from '../simulation/teamStatus';
 import { perGameAverages } from '../simulation/careerStats';
 import { computeAskingSalary } from '../simulation/gm';
@@ -84,8 +84,8 @@ export function FreeAgentTable({ title, viewKey, players, team, contracts, capSe
       const avg = usingLastSeason ? perGameAverages(lastSeason!.stats) : currentAvg;
       return {
         season: s,
-        overall: calculateOverall(s),
-        potential: s.development?.potential ?? calculateOverall(s),
+        overall: displayOverall(s),
+        potential: displayPotential(s),
         avg,
         usingLastSeason,
         verdict: quote?.(s) ?? null,

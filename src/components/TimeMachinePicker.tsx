@@ -1,3 +1,4 @@
+import { displayRating } from '../simulation/engine/overall';
 import { PixelIcon } from './PixelIcon';
 import { useEffect, useMemo, useState } from 'react';
 import type { NbaHistory } from '../history/nbaHistoryData';
@@ -58,7 +59,7 @@ export function TimeMachinePicker({ onChange }: { onChange: (p: TimeMachinePick 
     </div>
     {team && <div className="tm-preview">
       <b>{teamLabel(team)}</b> ({team.w}-{team.l}{team.champion ? ', champions' : ''}) arrive in the <b>{seasonName(year)}</b> NBA in place of the {chosenName}. Their players come exactly as they were that season; everyone else is real NBA history from {seasonName(year)}.
-      <ol>{team.roster.map(id => { const c = pool.byId.get(id); return c && <li key={id}>{c.name} <small>{c.pos} · {c.ovr}</small></li>; })}</ol>
+      <ol>{team.roster.map(id => { const c = pool.byId.get(id); return c && <li key={id}>{c.name} <small>{c.pos} · {displayRating(c.ovr)}</small></li>; })}</ol>
     </div>}
   </div>;
 }

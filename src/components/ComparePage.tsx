@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { League, LeagueTeam } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
 import type { PlayerSeason } from '../simulation/types';
-import { calculateRatings } from '../simulation/engine/overall';
+import { calculateRatings, displayOverall, displayPotential, displayRating } from '../simulation/engine/overall';
 import { perGameAverages } from '../simulation/careerStats';
 import { humanize } from '../lib/humanize';
 import { overallCurve, careerComps, careerPool } from '../simulation/careerComps';
@@ -33,7 +33,7 @@ function CurveChart({ a, b }: { a: PlayerSeason; b: PlayerSeason }) {
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Overall by age: ${a.playerId} and ${b.playerId}`}>
         <line x1={24} x2={W - 10} y1={H - 18} y2={H - 18} className="cmp-axis" />
         <text x={24} y={H - 4} className="cmp-tick">{minAge}</text><text x={W - 22} y={H - 4} className="cmp-tick">{maxAge}</text>
-        <text x={2} y={y(hi - 3) + 4} className="cmp-tick">{Math.round(hi - 3)}</text><text x={2} y={y(lo + 3) + 4} className="cmp-tick">{Math.round(lo + 3)}</text>
+        <text x={2} y={y(hi - 3) + 4} className="cmp-tick">{displayRating(hi - 3)}</text><text x={2} y={y(lo + 3) + 4} className="cmp-tick">{displayRating(lo + 3)}</text>
         <path d={path(ca)} className="cmp-line a" /><path d={path(cb)} className="cmp-line b" />
         {ca.map(p => <rect key={`a${p[0]}`} x={x(p[0]) - 2} y={y(p[1]) - 2} width={4} height={4} className="cmp-dot a" />)}
         {cb.map(p => <rect key={`b${p[0]}`} x={x(p[0]) - 2} y={y(p[1]) - 2} width={4} height={4} className="cmp-dot b" />)}
@@ -99,7 +99,7 @@ export function ComparePage({ teams, league, extras, onSelectPlayer }: Props) {
           <tr><th>{a.season.playerId}</th><th>Overall Ratings</th><th>{b.season.playerId}</th></tr>
         </thead>
         <tbody>
-          {row('Overall', ratingsA.overall, ratingsB.overall)}
+          {row('Overall', displayOverall(a.season), displayOverall(b.season))}
           {row('Offensive Rating', ratingsA.offensiveRating, ratingsB.offensiveRating, 1)}
           {row('Defensive Rating', ratingsA.defensiveRating, ratingsB.defensiveRating, 1)}
           {row('Shooting Rating', ratingsA.shootingRating, ratingsB.shootingRating, 1)}
@@ -107,7 +107,7 @@ export function ComparePage({ teams, league, extras, onSelectPlayer }: Props) {
           {row('Rebounding Rating', ratingsA.reboundingRating, ratingsB.reboundingRating, 1)}
           {row('Physical Rating', ratingsA.physicalRating, ratingsB.physicalRating, 1)}
           {row('Age', a.season.age, b.season.age)}
-          {row('Potential', a.season.development.potential, b.season.development.potential)}
+          {row('Potential', displayPotential(a.season), displayPotential(b.season))}
         </tbody>
       </table>
 

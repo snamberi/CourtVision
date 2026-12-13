@@ -1,3 +1,4 @@
+import { displayRating } from '../simulation/engine/overall';
 import { useEffect, useMemo, useState } from 'react';
 import { ordinal } from '../lib/humanize';
 import { PixelIcon } from './PixelIcon';
@@ -91,11 +92,11 @@ export function YearInReviewPage({ league, extras, controlledTeamId, awardOption
         <p className="hint-text">Your picks from the last few drafts, ranked against everyone else in their class.</p>
         {review.draft.length ? <table className="db-table stat-line-table"><thead><tr><th className="col-name">Player</th><th>Draft</th><th>Pick</th><th>OVR</th><th>Class rank</th><th>Verdict</th></tr></thead>
           <tbody>{review.draft.map(d => <tr key={d.playerId}><td className="col-name"><button className="link-button" onClick={() => onSelectPlayer(d.playerId)}>{d.playerId}</button></td>
-            <td>{d.draftYear}</td><td>{d.pick ?? '—'}</td><td>{d.overall}</td><td>{d.classRank} of {d.classSize}</td>
+            <td>{d.draftYear}</td><td>{d.pick ?? '—'}</td><td>{displayRating(d.overall)}</td><td>{d.classRank} of {d.classSize}</td>
             <td><span className={`yir-verdict verdict-${d.verdict.toLowerCase().replace(/ /g, '-')}`}>{d.verdict}</span></td></tr>)}</tbody></table>
           : <p className="hint-text">None of your recent draft picks are in the league.</p>}
         {review.steals.length > 0 && <><h4>Steals around the league</h4><ul className="yir-steals">{review.steals.map(s => <li key={s.playerId}>
-          <button className="link-button" onClick={() => onSelectPlayer(s.playerId)}>{s.playerId}</button> went {s.pick == null ? 'undrafted' : ordinal(s.pick)} in {s.draftYear}; now {s.classRank === 1 ? 'the best' : `#${s.classRank}`} in his class ({s.overall} OVR).</li>)}</ul></>}
+          <button className="link-button" onClick={() => onSelectPlayer(s.playerId)}>{s.playerId}</button> went {s.pick == null ? 'undrafted' : ordinal(s.pick)} in {s.draftYear}; now {s.classRank === 1 ? 'the best' : `#${s.classRank}`} in his class ({displayRating(s.overall)} OVR).</li>)}</ul></>}
       </div>}
       {chapter === 5 && <div className="yir-league">
         <h2>Around the league</h2>

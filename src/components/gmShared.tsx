@@ -2,7 +2,7 @@ import { recentPlayerStats } from '../simulation/playerLabels';
 import { TeamText } from './TeamLink';
 import type { PlayerSeason } from '../simulation/types';
 import { computeTradeValue } from '../simulation/gm';
-import { calculateOverall } from '../simulation/engine/overall';
+import { displayOverall, displayPotential } from '../simulation/engine/overall';
 import { primaryPosition } from '../simulation/teamStatus';
 import { perGameAverages } from '../simulation/careerStats';
 import { PlayerNameTag } from './PlayerAvatar';
@@ -40,8 +40,8 @@ export function TradePlayerCompareTable({ title, players, showValues = false }: 
                   <td><PlayerNameTag season={s} playerId={s.playerId} teamId={s.teamId} jerseyNumber={s.jerseyNumber} /></td>
                   <td>{primaryPosition(s)}</td>
                   <td>{s.age}</td>
-                  <td>{calculateOverall(s)}</td>
-                  <td>{s.development.potential.toFixed(0)}</td>
+                  <td>{displayOverall(s)}</td>
+                  <td>{displayPotential(s)}</td>
                   <td>{avg.gamesPlayed > 0 ? stat1(avg.ppg) : '—'}</td>
                   <td>{avg.gamesPlayed > 0 ? stat1(avg.rpg) : '—'}</td>
                   <td>{avg.gamesPlayed > 0 ? stat1(avg.apg) : '—'}</td>

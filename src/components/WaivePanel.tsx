@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { League, LeagueTeam } from '../simulation/league';
 import { canDropPlayer, waiveToFreeAgency, type GMLeagueExtras } from '../simulation/gm';
-import { calculateOverall } from '../simulation/engine/overall';
+import { displayOverall } from '../simulation/engine/overall';
 import { primaryPosition } from '../simulation/teamStatus';
 import { isStuck } from '../simulation/sticky';
 import { shortMoney } from '../lib/humanize';
@@ -19,7 +19,7 @@ export function WaivePanel({ league, extras, team, controlledTeamId, onChange, o
   const [confirm, setConfirm] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const atMinimum = !canDropPlayer(team, extras.capSettings);
-  const roster = [...team.seasons].sort((a, b) => calculateOverall(b) - calculateOverall(a));
+  const roster = [...team.seasons].sort((a, b) => displayOverall(b) - displayOverall(a));
   const waive = (playerId: string) => {
     const r = waiveToFreeAgency(league, extras, playerId, team.teamId, controlledTeamId);
     setConfirm(null);
@@ -38,7 +38,7 @@ export function WaivePanel({ league, extras, team, controlledTeamId, onChange, o
         return <tr key={s.playerId}>
           <td className="col-name"><button className="link-button" onClick={() => onSelectPlayer(s.playerId)}><PlayerNameTag playerId={s.playerId} /></button></td>
           <td>{primaryPosition(s)}</td>
-          <td>{calculateOverall(s)}</td>
+          <td>{displayOverall(s)}</td>
           <td>{salary ? shortMoney(salary) : '-'}</td>
           <td>{confirm === s.playerId
             ? <span className="waive-confirm"><button className="danger" onClick={() => waive(s.playerId)}>Confirm waive</button><button onClick={() => setConfirm(null)}>Cancel</button></span>

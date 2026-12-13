@@ -7,6 +7,7 @@ export interface ImpactSkills {
   spacing: number;
   screening: number;
   rimHelp: number;
+  perimeterPressure?: number;
 }
 
 export interface HistoricalRole {
@@ -40,6 +41,7 @@ export interface HistoricalImpactSnapshot extends Omit<HistoricalImpactProfile, 
 }
 
 export const usesCurrentBalance = (balance: GameSettings['ratingBalance']) => balance !== 'classic' && balance !== 'calibrated-v1';
+export const usesSpecialistBalance = (balance: GameSettings['ratingBalance']) => balance == null || balance === 'role-v3';
 
 export function historicalImpactFor(player: PlayerSeason): HistoricalImpactSnapshot | undefined {
   const impact = player.real?.impact;
@@ -52,8 +54,7 @@ export function usesPlayerImpact(player: PlayerSeason, balance: GameSettings['ra
 
 const aboveBaseline = (value: number, baseline: number) => Number.isFinite(value) ? Math.max(0, Math.min(99, value) - baseline) : 0;
 
-/** Give related skills credit for filling a role without letting one maxed attribute define a player. */
-export function roleSkillOverall(attributes: Attributes, base: number): number {
+export function playerSpecialties(attributes: Attributes) {
   const { offense: o, defense: d, physical: p } = attributes;
   const spacing = (o.threePoint + o.catchAndShoot + o.aboveBreak3 + o.freeThrow) / 4;
   const creation = (o.finishing + o.ballHandling + o.ballSecurity + o.shotIQ + o.midrange) / 5;
@@ -61,12 +62,33 @@ export function roleSkillOverall(attributes: Attributes, base: number): number {
   const perimeter = (d.perimeterDefense + d.contest + d.closeout + d.defensiveAwareness + p.agility) / 5;
   const interior = (d.interiorDefense + d.rimProtection + d.helpDefense + d.blockIQ + d.defensiveRebounding) / 5;
   const screening = (p.strength + p.balance + o.offensiveIQ + o.offensiveRebounding + d.defensiveRebounding) / 5;
-  const gain = Math.max(base, ...[spacing, creation, playmaking, perimeter, interior, screening].filter(Number.isFinite)) - base;
-  return base + Math.max(0, Math.min(6, (gain - 3) * .23));
+  const rebounding = .35 * (o.offensiveRebounding + d.defensiveRebounding) + .15 * (p.strength + p.balance);
+  return { 'Floor spacing': spacing, 'Shot creation': creation, Playmaking: playmaking, 'Perimeter defense': perimeter,
+    'Rim protection': interior, Screening: screening, Rebounding: rebounding };
+}
+
+/** A specialty comes from a group of related skills. The second strength earns a smaller share. */
+export function roleSkillOverall(attributes: Attributes, base: number, specialist: boolean): number {
+  let first = base, second = base;
+  const { Rebounding, ...roles } = playerSpecialties(attributes);
+  const skills = Object.values(roles);
+  if (specialist) skills.push(Rebounding);
+  for (const skill of skills) {
+    if (skill > first) { second = first; first = skill; }
+    else if (skill > second) second = skill;
+  }
+  if (!specialist) return base + Math.max(0, Math.min(6, (first - base - 3) * .23));
+  return base + Math.min(11, Math.max(0, first - base - 3) * .38 + Math.max(0, second - base - 5) * .10);
+}
+
+export function historicalReboundingCredit(role: HistoricalCourtRole | undefined): number {
+  if (role?.offensiveReboundRate == null || role.defensiveReboundRate == null) return 0;
+  const glass = role.offensiveReboundRate + role.defensiveReboundRate / 2;
+  return Math.max(0, Math.min(3, (glass - 20) * .22));
 }
 
 /** Uses the same effective ratings as the shot engine. Tendencies govern how often a skill can matter. */
-export function impactSkills(attributes: Attributes, season: PlayerSeason, shots: Record<ShotType, number>): ImpactSkills {
+export function impactSkills(attributes: Attributes, season: PlayerSeason, shots: Record<ShotType, number>, specialist = false): ImpactSkills {
   const { physical, offense, defense } = attributes;
   const { role } = season.tendencies;
   const usableWeight = (weight: number) => Number.isFinite(weight) ? Math.max(0, weight) : 0;
@@ -74,10 +96,11 @@ export function impactSkills(attributes: Attributes, season: PlayerSeason, shots
   const threeShare = THREE_POINT_TYPES.reduce((sum, type) => sum + usableWeight(shots[type]), 0) / Math.max(1, shotVolume);
   const shooting = (offense.threePoint * 2 + offense.catchAndShoot + (offense.corner3 + offense.aboveBreak3) / 2) / 4;
   return {
-    spacing: aboveBaseline(shooting, 55) * Math.min(1, threeShare * 2) * .30,
+    spacing: aboveBaseline(shooting, 55) * Math.min(1, threeShare * 2) * (specialist ? .36 : .30),
     screening: aboveBaseline((physical.strength * 2 + physical.balance + offense.offensiveIQ) / 4, 45)
-      * Math.min(1, usableWeight(role.pnrScreener) / 80) * .32,
-    rimHelp: aboveBaseline((defense.rimProtection * 2 + defense.helpDefense + defense.defensiveAwareness) / 4, 55) * .32,
+      * Math.min(1, usableWeight(role.pnrScreener) / 80) * (specialist ? .39 : .32),
+    rimHelp: aboveBaseline((defense.rimProtection * 2 + defense.helpDefense + defense.defensiveAwareness) / 4, 55) * (specialist ? .36 : .32),
+    ...(specialist ? { perimeterPressure: aboveBaseline((defense.perimeterDefense * 2 + defense.closeout + defense.defensiveAwareness) / 4, 62) * .22 } : {}),
   };
 }
 

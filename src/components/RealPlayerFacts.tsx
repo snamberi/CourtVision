@@ -4,7 +4,7 @@ import type { PlayerSeason } from '../simulation/types';
 import { formatSeasonYear } from '../simulation/calendar';
 import { ratingSourceLabel, ratingSourceTag } from '../history/datasetInfo';
 import { realDevelopmentStatus, seasonText } from '../history/realDevelopment';
-import { calibrateOverall } from '../simulation/engine/overall';
+import { calibrateOverall, displayRating } from '../simulation/engine/overall';
 import { awardIdFromLabel } from '../simulation/awardStudio';
 
 /** Provenance of a real player's rating and attributes, plus his Real Player Development status. */
@@ -20,7 +20,7 @@ export function RealPlayerFacts({ player, league }: { player: PlayerSeason; leag
           <tr>
             <td>Rating source</td>
             <td>
-              {seasonText(r.startYear)} reference Overall {calibrateOverall(r.ovr)} · {ratingSourceLabel(source)}
+              {seasonText(r.startYear)} reference Overall {displayRating(calibrateOverall(r.ovr))} · {ratingSourceLabel(source)}
               <span className="origin-tag est">{ratingSourceTag(source)}</span>
             </td>
           </tr>

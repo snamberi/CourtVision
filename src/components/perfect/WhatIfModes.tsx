@@ -1,3 +1,4 @@
+import { displayRating } from '../../simulation/engine/overall';
 import { ModeIcon } from '../ModeIcon';
 import { useMemo, useState } from 'react';
 import type { NbaHistory } from '../../history/nbaHistoryData';
@@ -56,7 +57,7 @@ function PlayerSearch({ h, onPick, placeholder, exclude = [] }: { h: NbaHistory;
 function SquadPreview({ h, ids, numbers, hybrid }: { h: NbaHistory; ids: string[]; numbers: boolean; hybrid?: Hybrid }) {
   const pool = cardPool(h);
   return <ol className="p820-prime-list">{ids.map(id => { const c = pool.byId.get(id); if (!c) return null; const me = hybrid && id === hybrid.base;
-    return <li key={id} className={`rarity-${c.rarity}`}><b>{me ? hybrid.name : c.name}</b><small>{me ? 'Your created player' : `${c.pos} · ${seasonLabel(c.end)} ${c.team}${numbers ? ` · ${c.ovr}` : ''} · ${c.ppg} ppg`}</small></li>; })}</ol>;
+    return <li key={id} className={`rarity-${c.rarity}`}><b>{me ? hybrid.name : c.name}</b><small>{me ? 'Your created player' : `${c.pos} · ${seasonLabel(c.end)} ${c.team}${numbers ? ` · ${displayRating(c.ovr)}` : ''} · ${c.ppg} ppg`}</small></li>; })}</ol>;
 }
 
 /** The setup panel for one What If / Fun mode. */
@@ -95,10 +96,10 @@ export function WhatIfSetup({ h, kind, records, numbers, onPlay }: { h: NbaHisto
     {kind === 'legends' && <label className="p820-whatif-year"><span>Franchise</span><select value={franchise} onChange={e => setFranchise(e.target.value)}>{franchises.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>}
 
     {kind === 'prime' && <ol className="p820-prime-list">{primeRoster(h, team).map(({ then, prime }) => <li key={then.playerId} className={`rarity-${prime.rarity}`}>
-      <b>{prime.name}</b><small>{prime.pos} · this year {numbers ? `${then.ovr} · ` : ''}{then.ppg} ppg</small>
-      <span className={prime.id === then.id ? 'p820-prime-same' : 'p820-prime-up'}>{prime.id === then.id ? 'Already his prime' : `Prime: ${seasonLabel(prime.end)} ${prime.team}${numbers ? ` · ${prime.ovr}` : ''} · ${prime.ppg} ppg`}</span></li>)}</ol>}
+      <b>{prime.name}</b><small>{prime.pos} · this year {numbers ? `${displayRating(then.ovr)} · ` : ''}{then.ppg} ppg</small>
+      <span className={prime.id === then.id ? 'p820-prime-same' : 'p820-prime-up'}>{prime.id === then.id ? 'Already his prime' : `Prime: ${seasonLabel(prime.end)} ${prime.team}${numbers ? ` · ${displayRating(prime.ovr)}` : ''} · ${prime.ppg} ppg`}</span></li>)}</ol>}
     {kind === 'rookies' && squad && <ol className="p820-prime-list">{squad.map(id => { const c = cardPool(h).byId.get(id)!; const first = rookieCard(h, c.playerId)?.id === id;
-      return <li key={id} className={`rarity-${c.rarity}`}><b>{c.name}</b><small>{c.pos} · {first ? 'rookie year' : 'first full season'}: {seasonLabel(c.end)} {c.team}{numbers ? ` · ${c.ovr}` : ''}</small></li>; })}</ol>}
+      return <li key={id} className={`rarity-${c.rarity}`}><b>{c.name}</b><small>{c.pos} · {first ? 'rookie year' : 'first full season'}: {seasonLabel(c.end)} {c.team}{numbers ? ` · ${displayRating(c.ovr)}` : ''}</small></li>; })}</ol>}
     {kind === 'legends' && <SquadPreview h={h} ids={franchiseLegends(h, franchise).map(c => c.id)} numbers={numbers} />}
     {kind === 'travel' && squad && <SquadPreview h={h} ids={squad} numbers={numbers} />}
 
@@ -116,13 +117,13 @@ export function WhatIfSetup({ h, kind, records, numbers, onPlay }: { h: NbaHisto
       {SKILL_PARTS.map(part => { const c = hy.parts[part.id]; return <div key={part.id} className="p820-create-row"><b>{part.label}</b><small>{part.blurb}</small>
         {c ? <span className="p820-chip">{c.name}'s {part.label.toLowerCase()} <button className="link-button" onClick={() => { const parts = { ...hy.parts }; delete parts[part.id]; setHy({ ...hy, parts }); }} aria-label={`Remove ${part.label}`}>remove</button></span>
           : <PlayerSearch h={h} onPick={p => setHy({ ...hy, parts: { ...hy.parts, [part.id]: p } })} placeholder={`Whose ${part.id === 'clutch' ? 'clutch & IQ' : part.label.toLowerCase()}? (or the base player's)`} />}</div>; })}
-      {hybridOvr != null && <p className="p820-create-ovr">{choice!.hybrid!.name}: <b>{hybridOvr}</b> overall{numbers ? '' : ' (as the game rates him)'}</p>}
+      {hybridOvr != null && <p className="p820-create-ovr">{choice!.hybrid!.name}: <b>{displayRating(hybridOvr)}</b> overall{numbers ? '' : ' (as the game rates him)'}</p>}
       {squad && <SquadPreview h={h} ids={squad} numbers={numbers} hybrid={choice!.hybrid} />}
     </div>}
 
     {kind === 'super' && <>
       <PlayerSearch h={h} onPick={c => setPicks(p => (p.length >= SQUAD || p.some(x => x.playerId === c.playerId) ? p : [...p, c]))} placeholder={`Add a player (${picks.length}/${SQUAD})`} exclude={picks.map(c => c.playerId)} />
-      {picks.length > 0 && <ol className="p820-prime-list">{picks.map(c => <li key={c.id} className={`rarity-${c.rarity}`}><b>{c.name}</b><small>{c.pos} · {seasonLabel(c.end)} {c.team}{numbers ? ` · ${c.ovr}` : ''}</small>
+      {picks.length > 0 && <ol className="p820-prime-list">{picks.map(c => <li key={c.id} className={`rarity-${c.rarity}`}><b>{c.name}</b><small>{c.pos} · {seasonLabel(c.end)} {c.team}{numbers ? ` · ${displayRating(c.ovr)}` : ''}</small>
         <button className="link-button" onClick={() => setPicks(p => p.filter(x => x.id !== c.id))}>remove</button></li>)}</ol>}
       {picks.length < 8 && <p className="hint-text">Pick at least 8 (up to {SQUAD}). Everyone comes at his best season.</p>}
     </>}

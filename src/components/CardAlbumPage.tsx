@@ -1,3 +1,4 @@
+import { displayRating } from '../simulation/engine/overall';
 import { useEffect, useMemo, useState } from 'react';
 import { loadAlbum, loadSets, packsWaiting, openPack, albumStats, ALBUM_EVENT, VARIANT_LABEL, type TradingCard, type Rarity } from '../cards/cards';
 import { PlayerAvatar } from './PlayerAvatar';
@@ -9,7 +10,7 @@ export function TradingCardView({ card, onOpen, flip = false }: { card: TradingC
   const Tag = onOpen ? 'button' : 'div';
   return <Tag className={`tcard tcard-${card.variant} rarity-${card.rarity}${flip ? ' tcard-flip' : ''}`} onClick={onOpen} style={{ ['--tc1' as string]: card.primary, ['--tc2' as string]: card.secondary }}
     aria-label={`${card.playerId}, ${formatSeasonYear(card.season)} ${card.teamName}, ${VARIANT_LABEL[card.variant]}`}>
-    <span className="tcard-top"><b>{card.abbr}</b><i>{card.ovr}</i></span>
+    <span className="tcard-top"><b>{card.abbr}</b><i>{displayRating(card.ovr)}</i></span>
     <span className="tcard-art"><PlayerAvatar playerId={card.playerId} teamId={card.teamId} size={72} jerseyNumber={card.jersey} age={card.age} primaryColor={card.primary} secondaryColor={card.secondary} />
       {card.variant === 'rookie' && <em className="tcard-rc">RC</em>}{card.variant === 'champion' && <em className="tcard-ring">◆</em>}</span>
     <span className="tcard-name">{card.playerId.replace(/ '\d+$/, '')}</span>
@@ -59,7 +60,7 @@ export function CardAlbumPage() {
       <div className="card-zoom-box"><TradingCardView card={open} />
         <div className="contest-actions"><ShareCardButton label="Share card" fileName={`card-${open.playerId.replace(/\W+/g, '-')}-${open.season}.png`} text={`${open.playerId} · ${VARIANT_LABEL[open.variant]} · Court Vision`}
           spec={{ kicker: `${formatSeasonYear(open.season)} · ${VARIANT_LABEL[open.variant].toUpperCase()}`, title: open.playerId.replace(/ '\d+$/, ''), subtitle: `${open.teamName} · ${open.pos}`,
-            stats: [{ label: 'OVR', value: String(open.ovr) }, { label: 'PTS', value: open.pts.toFixed(1) }, { label: 'REB', value: open.reb.toFixed(1) }, { label: 'AST', value: open.ast.toFixed(1) }],
+            stats: [{ label: 'OVR', value: String(displayRating(open.ovr)) }, { label: 'PTS', value: open.pts.toFixed(1) }, { label: 'REB', value: open.reb.toFixed(1) }, { label: 'AST', value: open.ast.toFixed(1) }],
             badge: open.rarity.toUpperCase(), avatar: { playerId: open.playerId, jersey: open.jersey ?? undefined, primary: open.primary, secondary: open.secondary },
             accent: open.rarity === 'legendary' ? 'gold' : open.rarity === 'epic' ? 'red' : open.rarity === 'rare' ? 'green' : 'orange' }} />
           <button onClick={() => setOpen(null)}>Close</button></div></div>

@@ -1,3 +1,4 @@
+import { displayRating } from '../../simulation/engine/overall';
 import { useState } from 'react';
 import { useAccount, supa } from '../../cloud/account';
 import { localGhost } from '../../cloud/pvp';
@@ -55,7 +56,7 @@ export function PlayerOneOnOne({ theirs, username, level }: { theirs: unknown; u
     const rec = one.loadOne(), won = g.winner === 0;
     noteHolidayFinish(won, one.eventTag(rec));
     one.saveOne(one.noteOne(rec, { kind: 'user', id: username }, won));
-    setOut({ score: g.score, won, me: `${mine.ovr}`, them: opp.ovr });
+    setOut({ score: g.score, won, me: String(displayRating(mine.ovr)), them: displayRating(opp.ovr) });
   };
   return <div className="friendly">
     <button onClick={() => void play()}>{out ? 'Run it back' : `Your player vs @${username}'s, 1v1`}</button>

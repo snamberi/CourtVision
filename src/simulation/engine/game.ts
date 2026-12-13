@@ -11,7 +11,7 @@ import { RNG } from './rng';
 import { godModeBurst, godModeLabel, isCareerGod, isCareerGrowth } from './godMode';
 import { resolveEffectivePlayer, onCourtRatingCap } from './effective';
 import { balanceCourtSkills, competitiveRatingGain } from './ratingBalance';
-import { historicalImpactFor, impactSkills, usesCurrentBalance, usesPlayerImpact } from './playerImpact';
+import { historicalImpactFor, impactSkills, usesCurrentBalance, usesPlayerImpact, usesSpecialistBalance } from './playerImpact';
 import { simulatePossession, type OnCourtPlayer, type PlayCall, type LastShotType, type PossessionResult } from './possession';
 import { shotFeet } from '../shotDistance';
 import { computeMatchups } from './matchups';
@@ -145,7 +145,7 @@ export function buildStaticOnCourt(season: PlayerSeason, customBadges: Badge[], 
     ballHandlerPriority: season.ballHandlerPriority,
     role: season.tendencies.role,
     shotTendencies,
-    ...(usesImpact ? { impact: impactSkills(eff.attributes, season, shotTendencies), historical: historicalImpactFor(season)?.role } : {}),
+    ...(usesImpact ? { impact: impactSkills(eff.attributes, season, shotTendencies, usesSpecialistBalance(balance)), historical: historicalImpactFor(season)?.role } : {}),
     ballDominance: season.tendencies.ballDominance,
     ...(ratingGain ? { roleUsageWeight: 1 + ratingGain * .04 } : {}),
     passing: season.tendencies.passing,

@@ -1,6 +1,6 @@
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
-import { calculateOverall } from '../simulation/engine/overall';
+import { displayOverall } from '../simulation/engine/overall';
 import { CapPlanner } from './CapPlanner';
 import { shortMoney } from '../lib/humanize';
 import { playerAfterDraft, stories50, tradeTree50 } from '../simulation/leagueStories50';
@@ -14,7 +14,7 @@ export function DynastyDesk({ league, extras, teamId, onExtras, onGo }: {
   if (!team) return null;
   const contracts = Object.values(extras.contracts).filter(deal => deal.teamId === teamId);
   const expiring = contracts.filter(deal => deal.yearsRemaining <= 1 || deal.yearsRemaining === 2 && (deal.teamOption || deal.playerOption));
-  const targets = [...extras.freeAgents].sort((a, b) => calculateOverall(b) - calculateOverall(a)).slice(0, 4);
+  const targets = [...extras.freeAgents].sort((a, b) => displayOverall(b) - displayOverall(a)).slice(0, 4);
   const need = extras.draftScoutNeeds?.[teamId];
   const budget = extras.draftMoveBudget?.[teamId] ?? 0;
   return <details className="franchise-disclosure">
@@ -40,7 +40,7 @@ export function DynastyDesk({ league, extras, teamId, onExtras, onGo }: {
     <button onClick={() => onGo('extensions')}>Review extensions</button>
     <button onClick={() => onGo('resignWaive')}>Review re-signings</button>
     <h4>Free-agent targets</h4>
-    {targets.length ? <ul>{targets.map(p => <li key={p.playerId}>{p.playerId} · {Math.round(calculateOverall(p))} OVR</li>)}</ul> : <p>Free-agent pool is empty.</p>}
+    {targets.length ? <ul>{targets.map(p => <li key={p.playerId}>{p.playerId} · {Math.round(displayOverall(p))} OVR</li>)}</ul> : <p>Free-agent pool is empty.</p>}
     <button onClick={() => onGo('freeAgency')}>Open Free Agency</button>
     <CapPlanner contracts={contracts} cap={extras.capSettings} />
   </details>;

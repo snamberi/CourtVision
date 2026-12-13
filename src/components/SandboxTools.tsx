@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
 import type { NbaHistory, HistPlayer } from '../history/nbaHistoryData';
-import { calculateOverall } from '../simulation/engine/overall';
+import { calculateOverall, displayRating, displayOverall } from '../simulation/engine/overall';
 import { setStick, isStuck, type StickRule } from '../simulation/sticky';
 import { PixelIcon } from './PixelIcon';
 
@@ -56,7 +56,7 @@ export function ImportHistoryPanel({ league, extras, onChange, onToast }: Props)
       </> : <div className="sandbox-import-form">
         <p><b>{picked.displayName}</b> <button className="link-button" onClick={() => setPicked(null)}>change</button></p>
         <label>Season <select value={end ?? ''} onChange={e => setEnd(Number(e.target.value))}>
-          {seasons.map(s => <option key={s.end} value={s.end}>{s.end} · {s.team} · age {s.age ?? '?'}{s.ovr != null ? ` · ${s.ovr} OVR` : ''}{s.ppg != null ? ` · ${s.ppg} ppg` : ''}</option>)}
+          {seasons.map(s => <option key={s.end} value={s.end}>{s.end} · {s.team} · age {s.age ?? '?'}{s.ovr != null ? ` · ${displayRating(s.ovr)}` : ''}{s.ppg != null ? ` · ${s.ppg} ppg` : ''}</option>)}
         </select></label>
         <label>Add to <select value={teamId} onChange={e => setTeamId(e.target.value)}>
           {league.teams.map(t => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}
@@ -87,7 +87,7 @@ export function StickyPanel({ league, extras, onChange, onToast }: Props) {
   return <section className="sandbox-tool">
     <h3><PixelIcon name="lock" /> Stick players</h3>
     <p className="hint-text">A player <b>stuck to a team</b> never leaves it (no trades, waivers or free agency) and won't retire. A player <b>stuck with another player</b> goes wherever that player goes, trades, signings and Historical rosters included, and won't retire either. Unstick to return to normal rules.</p>
-    <datalist id="sandbox-players">{everyone.map(e => <option key={e.p.playerId} value={e.p.playerId}>{e.team} · {calculateOverall(e.p)} OVR</option>)}</datalist>
+    <datalist id="sandbox-players">{everyone.map(e => <option key={e.p.playerId} value={e.p.playerId}>{e.team} · {displayOverall(e.p)} OVR</option>)}</datalist>
     <div className="sandbox-stick-form">
       <label>Player <input className="year-input" list="sandbox-players" value={who} onChange={e => setWho(e.target.value)} placeholder="Type a name" /></label>
       <label>Stick <select value={mode} onChange={e => { setMode(e.target.value as 'team' | 'player'); setTarget(''); }}><option value="team">to a team</option><option value="player">with a player</option></select></label>

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { plural } from '../lib/humanize';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
-import { calculateOverall } from '../simulation/engine/overall';
+import { displayOverall } from '../simulation/engine/overall';
 import { maxFor } from '../simulation/maxContracts';
 import { AGENTS, STYLE_BLURB, makeOffer, walkAway } from '../simulation/agents';
 import { extensionStance, openExtension, storeExtensionTalks, extensionMinimum, signExtension } from '../simulation/extensions';
@@ -26,7 +26,7 @@ export function ExtensionsPage({ league, extras, controlledTeamId, onChange, onS
   const [years, setYears] = useState(3);
   if (!team) return <p className="empty-state">Extensions are for the team you run.</p>;
   const eligible = team.seasons.filter(p => (extras.contracts[p.playerId]?.yearsRemaining ?? 99) <= 2 || extras.contracts[p.playerId]?.extension)
-    .sort((a, b) => calculateOverall(b) - calculateOverall(a));
+    .sort((a, b) => displayOverall(b) - displayOverall(a));
   const player = team.seasons.find(p => p.playerId === talkingTo);
   const talks = player ? openExtension(league, extras, player, team.teamId) : null;
 
@@ -52,7 +52,7 @@ export function ExtensionsPage({ league, extras, controlledTeamId, onChange, onS
       {eligible.map(p => { const c = extras.contracts[p.playerId]; const s = extensionStance(league, extras, p); const t = extras.extensionTalks?.[p.playerId]; const walked = !!t && t.season === league.season && t.status === 'walked';
         return <tr key={p.playerId}>
           <td className="col-name"><button className="link-button" onClick={() => onSelectPlayer(p.playerId)}>{p.playerId}</button>{p.contractYear && <span className="contract-year-tag" title="Playing for his next contract">CONTRACT YEAR</span>}</td>
-          <td>{calculateOverall(p)}</td><td>{p.age}</td>
+          <td>{displayOverall(p)}</td><td>{p.age}</td>
           <td>{c ? `${money(c.annualSalary)} · ${c.yearsRemaining} yr${c.yearsRemaining === 1 ? '' : 's'} left` : '—'}{c?.extension && <div className="hint-text">Extended: {c.extension.years} yrs at {money(c.extension.annualSalary)}</div>}</td>
           <td className="hint-text">{walked ? 'Talks broke down. He\'ll test free agency.' : s.open ? s.note : s.reason}</td>
           <td>{s.open && !walked && <button onClick={() => start(p.playerId)}>{t && t.season === league.season && t.status === 'open' ? 'Continue talks' : 'Open talks'}</button>}</td>
@@ -62,13 +62,13 @@ export function ExtensionsPage({ league, extras, controlledTeamId, onChange, onS
 
     {player && talks && <section className="negotiation-panel">
       <h3>Extension impact</h3>
-      <p>Currently #{[...team.seasons].sort((a, b) => calculateOverall(b) - calculateOverall(a)).findIndex(p => p.playerId === player.playerId) + 1} on the team by overall. The extension begins after the current contract.</p>
+      <p>Currently #{[...team.seasons].sort((a, b) => displayOverall(b) - displayOverall(a)).findIndex(p => p.playerId === player.playerId) + 1} on the team by overall. The extension begins after the current contract.</p>
       <p>{(() => {
         const startsIn = extras.contracts[player.playerId]?.yearsRemaining ?? 0;
         const retained = team.seasons.filter(p => p.playerId !== player.playerId && (
           (extras.contracts[p.playerId]?.yearsRemaining ?? 0) + (extras.contracts[p.playerId]?.extension?.years ?? 0) > startsIn
         ));
-        const ahead = retained.filter(p => calculateOverall(p) > calculateOverall(player)).length;
+        const ahead = retained.filter(p => displayOverall(p) > displayOverall(player)).length;
         return `If this extension starts in ${startsIn} year${startsIn === 1 ? '' : 's'}, the projected roster keeps ${retained.length} other contracted players and places ${player.playerId} #${ahead + 1} by current overall.`;
       })()}</p>
       <CapPlanner cap={extras.capSettings} contracts={Object.values(extras.contracts).filter(deal => deal.teamId === team.teamId)}

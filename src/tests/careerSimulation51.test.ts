@@ -9,7 +9,7 @@ import { simulateBackgroundGame } from '../simulation/engine/backgroundGame';
 import { buildStaticOnCourt, simulateGame } from '../simulation/engine/game';
 import { blendHistoricalOverall, impactOverall } from '../simulation/engine/playerImpact';
 import { computeMakeProbability } from '../simulation/engine/shot';
-import { calculateOverall, calibrateOverall, gameOverall, playerCaliber } from '../simulation/engine/overall';
+import { calculateOverall, calibrateOverall, displayOverall, displayRating, gameOverall, playerCaliber } from '../simulation/engine/overall';
 import { generateFullLeague } from '../simulation/leagueGenerator';
 import { simulateRoundPhased } from '../simulation/league';
 import { simulateCareerRound } from '../workers/careerRound';
@@ -62,13 +62,15 @@ it('retains manual custom OVR and identifies the recalibrated NBA bands', () => 
   expect(calibrateOverall(45)).toBe(50);
   expect(calibrateOverall(65)).toBe(68);
   expect(calibrateOverall(95)).toBe(95);
-  expect(playerCaliber(39)).toBe('Below NBA caliber');
-  expect(playerCaliber(40)).toBe('Fringe NBA player');
-  expect(playerCaliber(64)).toBe('Average starter / elite sixth man');
-  expect(playerCaliber(95)).toBe('Generational peak');
-  expect(playerCaliber(100)).toBe('Beyond historical NBA limits');
+  expect([40, 60, 80, 100, 120].map(displayRating)).toEqual([20, 40, 60, 80, 100]);
+  expect(playerCaliber(19)).toBe('Below NBA caliber');
+  expect(playerCaliber(20)).toBe('Fringe NBA player');
+  expect(playerCaliber(40)).toBe('Average starter / elite sixth man');
+  expect(playerCaliber(75)).toBe('Generational peak');
+  expect(playerCaliber(80)).toBe('Beyond historical NBA limits');
   const manual = { ...player, overall: { ...player.overall, mode: 'MANUAL' as const, manualOverall: 135 } };
   expect(calculateOverall(manual)).toBe(135);
+  expect(displayOverall(manual)).toBe(135);
   expect(buildStaticOnCourt(manual, [], false, 0)).toEqual(buildStaticOnCourt(player, [], false, 0));
 });
 
@@ -113,7 +115,13 @@ it('applies the current model to every generated roster and respects sandbox and
   expect(buildStaticOnCourt(legacyPlayer, [], false, 0).impact!.screening).toBe(0);
   expect(buildStaticOnCourt({ ...player, highRatings: true }, [], false, 0).impact).toBeUndefined();
   const game = { home, away, settings: { ...league.settings, seed: 522 }, capture: 'box' as const };
-  expect(simulateGame(game)).toEqual(simulateGame({ ...game, settings: { ...game.settings, ratingBalance: 'impact-v2' } }));
+  expect(simulateGame(game)).toEqual(simulateGame({ ...game, settings: { ...game.settings, ratingBalance: 'role-v3' } }));
+  const specialist = { ...player, attributes: { ...player.attributes, defense: {
+    ...player.attributes.defense, perimeterDefense: 95, contest: 95, closeout: 95, defensiveAwareness: 95,
+  }, physical: { ...player.attributes.physical, agility: 95 } } };
+  expect(gameOverall(specialist, 'role-v3')).toBeGreaterThan(gameOverall(specialist, 'impact-v2'));
+  expect(buildStaticOnCourt(specialist, [], false, 0).impact!.perimeterPressure).toBeGreaterThan(0);
+  expect(buildStaticOnCourt(specialist, [], false, 0, 'impact-v2').impact?.perimeterPressure).toBeUndefined();
   expect(buildStaticOnCourt(player, [], true, 0).impact).toBeUndefined();
   expect(player).toEqual(original);
   expect([0, 4, 8, 15, 22].map(impactOverall)).toEqual([40, 65, 82, 99, 99]);

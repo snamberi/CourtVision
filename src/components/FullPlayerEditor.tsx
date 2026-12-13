@@ -18,7 +18,7 @@ import { renamePlayer, movePlayerToTeam, updateContractDirect } from '../simulat
 import { perGameAverages } from '../simulation/careerStats';
 import { AppearancePanel } from './AppearancePanel';
 import { PlayerAvatar } from './PlayerAvatar';
-import { calculateOverall } from '../simulation/engine/overall';
+import { displayOverall, displayPotential, displayRating, OVERALL_OFFSET } from '../simulation/engine/overall';
 import { primaryPosition } from '../simulation/teamStatus';
 import { stat1, pct1 } from './statFormat';
 import { LOCKED_KEEPS_PLAYING } from '../simulation/realDevelopmentGate';
@@ -92,7 +92,7 @@ export function FullPlayerEditor({ season, onChange, sandboxMode, league, extras
 
   const positionSum = season.positions;
   const avg = perGameAverages(season.seasonStats);
-  const overall = calculateOverall(season);
+  const overall = displayOverall(season);
   const pos = primaryPosition(season);
   const groups = ratingGroups(season);
   const locked = new Set(season.lockedRatings ?? []);
@@ -108,7 +108,7 @@ export function FullPlayerEditor({ season, onChange, sandboxMode, league, extras
           <span className="badge-chip">{pos}</span>
           <span className="badge-chip">Age {season.age}</span>
           <span className="badge-chip">OVR {overall}</span>
-          <span className="badge-chip">POT {season.development.potential.toFixed(0)}</span>
+          <span className="badge-chip">POT {displayPotential(season)}</span>
           <span className="hint-text">{plural(avg.gamesPlayed, 'game')} played this season</span>
         </div>
         {avg.gamesPlayed > 0 ? (
@@ -268,7 +268,7 @@ export function FullPlayerEditor({ season, onChange, sandboxMode, league, extras
         <div className="dev-flags">
           <label className="create-check" title={sandboxMode ? undefined : 'Turn on Sandbox Mode to lock ratings'}>
             <input type="checkbox" checked={!!season.lockRatings} disabled={!sandboxMode} onChange={e => update({ lockRatings: e.target.checked || undefined })} />
-            <span><b>Lock ratings</b><small>His ratings stay exactly as they are every summer, even with Real Player Development on. While he is still good (Overall {LOCKED_KEEPS_PLAYING}+) he keeps playing at any age.{sandboxMode ? '' : ' Sandbox Mode only.'}</small></span>
+            <span><b>Lock ratings</b><small>His ratings stay exactly as they are every summer, even with Real Player Development on. While he is still good (Overall {displayRating(LOCKED_KEEPS_PLAYING)}+) he keeps playing at any age.{sandboxMode ? '' : ' Sandbox Mode only.'}</small></span>
           </label>
           <label className="create-check">
             <input type="checkbox" checked={!!season.ownDevelopment} onChange={e => update({ ownDevelopment: e.target.checked || undefined })} />
@@ -279,8 +279,8 @@ export function FullPlayerEditor({ season, onChange, sandboxMode, league, extras
         {!sandboxMode && <LockedNotice />}
         <AttributeGroupEditor
           title="" max={sandboxMode ? 200 : 99} disabled={!sandboxMode}
-          values={season.development as unknown as Record<string, number>}
-          onChange={(k, v) => update({ development: { ...season.development, [k]: v } })}
+          values={{ ...season.development as unknown as Record<string, number>, potential: displayRating(season.development.potential) }}
+          onChange={(k, v) => update({ development: { ...season.development, [k]: k === 'potential' ? Math.min(200, v + OVERALL_OFFSET) : v } })}
         />
       </Collapsible>
 
@@ -336,7 +336,7 @@ export function FullPlayerEditor({ season, onChange, sandboxMode, league, extras
             />
           </>
         )}
-        <p className="hint-text">Overall is a summary display only — it never drives the simulation directly.</p>
+        <p className="hint-text">Automatic OVR summarizes ability and specialties. Individual skills determine how a player performs on each possession.</p>
       </Collapsible>
     </div>
   );

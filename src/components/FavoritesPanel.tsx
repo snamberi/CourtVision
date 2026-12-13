@@ -1,3 +1,4 @@
+import { displayRating } from '../simulation/engine/overall';
 import { useEffect, useMemo, useState } from 'react';
 import { readFavorites, setFavorites, REAL_FRANCHISES, FAVORITES_EVENT, FAV_BOOST, type Favorites } from '../profile/favorites';
 import { TeamLogo } from './TeamLogo';
@@ -47,13 +48,13 @@ export function FavoritesPanel() {
       <div className="fav-field"><span>Favourite player</span>
         {fav.player ? <div className="fav-player-card">
           <span className="fav-player-art">{favName ? <PlayerAvatar playerId={favName} teamId={fav.playerTeam ?? favPlayer?.team} size={92} title={favName} /> : <span className="hint-text">Loading…</span>}</span>
-          <span className="fav-chosen"><b>{favName ?? 'Loading…'}</b>{favPlayer && <small>{RARITY[favPlayer.rarity]} · {favPlayer.ovr} OVR at his best ({favPlayer.end - 1}-{String(favPlayer.end).slice(2)})</small>}
+          <span className="fav-chosen"><b>{favName ?? 'Loading…'}</b>{favPlayer && <small>{RARITY[favPlayer.rarity]} · {displayRating(favPlayer.ovr)} OVR at his best ({favPlayer.end - 1}-{String(favPlayer.end).slice(2)})</small>}
             <button className="link-button" onClick={() => save({ team: fav.team })}>Change</button></span>
         </div>
           : <>
             <input className="year-input" value={query} placeholder={loading ? 'Loading every player…' : 'Search any player in NBA history'} onFocus={load} onChange={e => { setQuery(e.target.value); load(); }} aria-label="Search for your favourite player" />
             {hits.length > 0 && <ul className="fav-hits" role="listbox" aria-label="Players">{hits.map(p => <li key={p.id}><button role="option" aria-selected={false} onClick={() => { save({ ...fav, player: p.id, playerName: p.name, playerTeam: p.team }); setQuery(''); }}>
-              <PlayerAvatar playerId={p.name} teamId={p.team} mode="portrait" size={26} /><b>{p.name}</b><small>{RARITY[p.rarity]} · {p.ovr}</small></button></li>)}</ul>}
+              <PlayerAvatar playerId={p.name} teamId={p.team} mode="portrait" size={26} /><b>{p.name}</b><small>{RARITY[p.rarity]} · {displayRating(p.ovr)}</small></button></li>)}</ul>}
           </>}
         <small>When a Career Mode wheel or a League Hunt reel lands on his rarity, it is him {Math.round(FAV_BOOST * 100)}% more often, until you get him once in that run. The weekly career and the Daily Legend keep the same odds for everyone.</small>
       </div>

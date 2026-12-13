@@ -1,6 +1,6 @@
 import type { GameSettings, PlayerSeason } from '../types';
 import { heightOverallContribution } from './effective';
-import { blendHistoricalOverall, historicalImpactFor, roleSkillOverall, usesCurrentBalance } from './playerImpact';
+import { blendHistoricalOverall, historicalImpactFor, historicalReboundingCredit, roleSkillOverall, usesCurrentBalance, usesSpecialistBalance } from './playerImpact';
 
 export interface RatingBreakdown {
   overall: number;
@@ -29,10 +29,10 @@ export function calibrateOverall(raw: number): number {
 }
 
 const CALIBERS = [
-  [100, 'Beyond historical NBA limits'], [95, 'Generational peak'], [90, 'All-time GOAT candidate'],
-  [85, 'Legendary superstar'], [80, 'MVP caliber'], [75, 'All-NBA caliber'], [70, 'All-Star caliber'],
-  [65, 'High-quality starter'], [60, 'Average starter / elite sixth man'], [55, 'Reliable rotation player'],
-  [50, 'Bench player'], [40, 'Fringe NBA player'],
+  [80, 'Beyond historical NBA limits'], [75, 'Generational peak'], [70, 'All-time GOAT candidate'],
+  [65, 'Legendary superstar'], [60, 'MVP caliber'], [55, 'All-NBA caliber'], [50, 'All-Star caliber'],
+  [45, 'High-quality starter'], [40, 'Average starter / elite sixth man'], [35, 'Reliable rotation player'],
+  [30, 'Bench player'], [20, 'Fringe NBA player'],
 ] as const;
 
 export function playerCaliber(overall: number): string {
@@ -69,9 +69,13 @@ export function calculateRatings(season: PlayerSeason, balance?: GameSettings['r
   const manual = season.overall.mode === 'MANUAL' ? season.overall.manualOverall : undefined;
   let exactOverall = calibrateOverallExact(rawOverall);
   if (manual == null && usesCurrentBalance(balance) && !season.extendedCareerRatings && !season.highRatings && Number.isFinite(rawOverall)) {
-    exactOverall = roleSkillOverall(season.attributes, exactOverall);
+    const specialist = usesSpecialistBalance(balance);
+    exactOverall = roleSkillOverall(season.attributes, exactOverall, specialist);
     const historical = historicalImpactFor(season);
-    if (historical && rawOverall < 100) exactOverall = blendHistoricalOverall(exactOverall, historical, historical.skillOverall);
+    if (historical && rawOverall < 100) {
+      const rebounding = specialist ? historicalReboundingCredit(historical.role) : 0;
+      exactOverall = blendHistoricalOverall(exactOverall + rebounding, historical, historical.skillOverall);
+    }
   }
   exactOverall = manual ?? Math.max(25, Math.min(199, Number.isFinite(exactOverall) ? exactOverall : 25));
   const overall = manual ?? Math.round(exactOverall);
@@ -81,6 +85,26 @@ export function calculateRatings(season: PlayerSeason, balance?: GameSettings['r
 
 export function calculateOverall(season: PlayerSeason): number {
   return calculateRatings(season).overall;
+}
+
+/** Stored game values keep their common units across old saves and the new rating labels. */
+export const OVERALL_OFFSET = 20;
+export function displayRating(value: number): number {
+  return Number.isFinite(value) ? Math.max(0, Math.round(value - OVERALL_OFFSET)) : 0;
+}
+
+export function displayOverall(season: PlayerSeason): number {
+  return season.overall.mode === 'MANUAL' && season.overall.manualOverall != null
+    ? season.overall.manualOverall : displayRating(calculateOverall(season));
+}
+
+export function displayPotential(season: PlayerSeason): number {
+  return Math.max(displayOverall(season), displayRating(season.development?.potential ?? 0));
+}
+
+export function displayRatingRange(low: number, high: number): string {
+  const from = displayRating(low), to = displayRating(high);
+  return from === to ? String(from) : `${from}–${to}`;
 }
 
 export function gameOverall(season: PlayerSeason, balance: GameSettings['ratingBalance']): number {

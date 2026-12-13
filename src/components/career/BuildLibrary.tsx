@@ -1,3 +1,4 @@
+import { displayRating } from '../../simulation/engine/overall';
 import { useState } from 'react';
 import { loadBuildLibrary, readSharedBuild, saveBuildLibrary, type SavedBuild } from '../../career/buildLibrary';
 import { primeFromSandbox, primeOverall, suggestPosition, type SandboxBuild } from '../../career/create';
@@ -31,7 +32,7 @@ export function BuildLibrary({ build, locks, onLoad }: { build: SandboxBuild; lo
       {entries.length > 0 && <ul>{entries.map(entry => {
         const prime = primeFromSandbox(entry.build);
         const overall = primeOverall(prime, 'exact', suggestPosition(prime));
-        return <li key={entry.name}><b>{entry.name}</b> · {overall} starting OVR · {overall} prime OVR · {entry.locks.length} locks
+        return <li key={entry.name}><b>{entry.name}</b> · {displayRating(overall)} starting OVR · {displayRating(overall)} prime OVR · {entry.locks.length} locks
           <button type="button" onClick={() => load(entry)}>Load</button>
           <button type="button" aria-label={`Remove ${entry.name}`} onClick={() => save(entries.filter(saved => saved.name !== entry.name))}>Remove</button></li>;
       })}</ul>}

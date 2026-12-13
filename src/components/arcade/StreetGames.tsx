@@ -1,3 +1,4 @@
+import { displayRating } from '../../simulation/engine/overall';
 import { readLegendsRun, writeLegendsRun, readStreetBest, writeStreetBest, readTour, writeTour, type LegendsRun, type TourRun } from '../../arcade/streetRecords';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { NbaHistory } from '../../history/nbaHistoryData';
@@ -84,7 +85,7 @@ export function LegendsGame({ h }: { h: NbaHistory }) {
     <p className="hint-text">The AI bracket's champion this week: <b>{champ.name}</b>.</p>
     {!mine ? <>
       <input className="year-input" value={q} onChange={e => setQ(e.target.value)} placeholder="Find a legend" aria-label="Find a legend" />
-      <ul className="street-pick">{list.map(b => <li key={b.id}><button onClick={() => pick(b)}>{avatar(b, 40)}<b>{b.name}</b><small>#{field.indexOf(b) + 1} seed · {b.ovr}</small></button></li>)}</ul>
+      <ul className="street-pick">{list.map(b => <li key={b.id}><button onClick={() => pick(b)}>{avatar(b, 40)}<b>{b.name}</b><small>#{field.indexOf(b) + 1} seed · {displayRating(b.ovr)}</small></button></li>)}</ul>
     </> : <>
       <div className="street-path">{ROUND_NAMES.map((n, i) => <span key={n} className={i < run!.round ? 'won' : i === run!.round && run!.alive ? 'next' : !run!.alive && i === run!.round ? 'lost' : ''}>{n}</span>)}</div>
       {game && <LiveScore game={game.g} left={<>{avatar(mine)}<small>{mine.name}</small></>} right={<>{avatar(game.opp)}<small>{game.opp.name}</small></>} onDone={() => setRevealed(true)} />}
@@ -126,7 +127,7 @@ export function StreetGame({ h }: { h: NbaHistory }) {
     <p className="hint-text">Best run: <b>{best}</b> win{best === 1 ? '' : 's'} in a row.</p>
     {team.length < 2 ? <>
       <h3 className="hunt-subhead">Pick two legends ({team.length}/2)</h3>
-      <ul className="street-pick">{choices.map(b => <li key={b.id}><button aria-pressed={team.includes(b)} disabled={team.includes(b)} onClick={() => setTeam(t => [...t, b])}>{face(b, 40)}<b>{b.name}</b><small>{b.ovr}</small></button></li>)}</ul>
+      <ul className="street-pick">{choices.map(b => <li key={b.id}><button aria-pressed={team.includes(b)} disabled={team.includes(b)} onClick={() => setTeam(t => [...t, b])}>{face(b, 40)}<b>{b.name}</b><small>{displayRating(b.ovr)}</small></button></li>)}</ul>
     </> : <>
       <div className="street-team">{[me(), ...team].map(b => <span key={b.id}>{face(b)}<small>{b.name}</small></span>)}</div>
       {game && <LiveScore game={game.g} left={<span className="street-trio">{[me(), ...team].map(b => <span key={b.id}>{face(b, 34)}</span>)}</span>} right={<span className="street-trio">{game.crew.map(b => <span key={b.id}>{face(b, 34)}</span>)}</span>} onDone={() => setRevealed(true)} />}
@@ -175,7 +176,7 @@ export function GmTournament({ h }: { h: NbaHistory }) {
       <h3 className="hunt-subhead">Your draft ({picked.length}/{TOUR_PICKS}) · budget {teamCost(picked)}/{TOUR_BUDGET}</h3>
       <i className="tour-budget" aria-hidden="true"><i style={{ width: `${Math.min(100, teamCost(picked) / TOUR_BUDGET * 100)}%` }} /></i>
       <CourtLineup spots={THREE_SPOTS} players={assignToSpots(picked.map(onCourt), THREE_SPOTS)} active={picked.length < TOUR_PICKS ? assignToSpots(picked.map(onCourt), THREE_SPOTS).findIndex(p => !p) : undefined} label="Your three" />
-      <ul className="street-pick">{pool.map(b => { const on = picked.some(p => p.id === b.id); return <li key={b.id}><button aria-pressed={on} disabled={!on && !canAfford(pool, picked, b)} onClick={() => setPicked(cur => on ? cur.filter(p => p.id !== b.id) : [...cur, b])}>{face(b, 40)}<b>{b.name}</b><small>{b.ovr} OVR · costs {tourCost(b)}</small></button></li>; })}</ul>
+      <ul className="street-pick">{pool.map(b => { const on = picked.some(p => p.id === b.id); return <li key={b.id}><button aria-pressed={on} disabled={!on && !canAfford(pool, picked, b)} onClick={() => setPicked(cur => on ? cur.filter(p => p.id !== b.id) : [...cur, b])}>{face(b, 40)}<b>{b.name}</b><small>{displayRating(b.ovr)} OVR · costs {tourCost(b)}</small></button></li>; })}</ul>
       <button className="primary" disabled={picked.length !== TOUR_PICKS} onClick={lockIn}>Lock in my three</button>
       <p className="hint-text">Once you lock in, your team is set for the week. Stars cost more: you can't take three of the best.</p>
     </> : result && <>
@@ -198,5 +199,5 @@ export function GmTournament({ h }: { h: NbaHistory }) {
 /** A legend on the 3v3 court: guard, wing or big by height. */
 function onCourt(b: Baller): LineupPlayer {
   const c = teamColors(b.team);
-  return { id: b.id, name: b.name, pos: b.height <= 77 ? 'PG' : b.height <= 81 ? 'SF' : 'C', colors: [c.primary, c.secondary], sub: `${b.ovr} OVR` };
+  return { id: b.id, name: b.name, pos: b.height <= 77 ? 'PG' : b.height <= 81 ? 'SF' : 'C', colors: [c.primary, c.secondary], sub: `${displayRating(b.ovr)} OVR` };
 }

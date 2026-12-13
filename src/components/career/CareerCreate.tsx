@@ -14,7 +14,7 @@ import {
   primeShape, preDraftWorkout, type Prime, type Readiness, type Position, type Build, type PreDraftWorkout,
 } from '../../career/create';
 import { MyPlayerBoard, BodyBoard, type BoardCell } from './MyPlayerBoard';
-import { calculateOverall, playerCaliber } from '../../simulation/engine/overall';
+import { displayOverall, displayRating, playerCaliber } from '../../simulation/engine/overall';
 import type { CareerSetup } from '../../career/career';
 import { godModeLabel } from '../../simulation/engine/godMode';
 import { PlayerAvatar } from '../PlayerAvatar';
@@ -70,7 +70,7 @@ function Landed({ h, s, wheel, index, onTake, onBoost }: { h: NbaHistory; s: Whe
     <RevealSparks key={id} rarity={rolledRarity} active={!used} />
     {star && !used && <div className="cv-star-burst" aria-hidden="true">STAR!</div>}
     <div className="cv-landed-head"><PlayerAvatar playerId={c.name} primaryColor={teamColors(c.team).primary} secondaryColor={teamColors(c.team).secondary} size={56} pose={star ? 'raise' : 'stand'} />
-      <div><small>{careerRarity(h, c.id).toUpperCase()} · {c.pos}{star ? ` · +${STAR_BONUS} TO EVERY SKILL` : ''}</small><strong>{c.name}{boost && <span className="cv-boost-badge">{boost.mode === 'prime' ? 'PRIME' : 'SURGE'}</span>}</strong><span>{seasonLabel(c.end)} {c.teamName} · {Math.min(125,c.ovr+(wheel.ownerOvr??0))} OVR</span></div></div>
+      <div><small>{careerRarity(h, c.id).toUpperCase()} · {c.pos}{star ? ` · +${STAR_BONUS} TO EVERY SKILL` : ''}</small><strong>{c.name}{boost && <span className="cv-boost-badge">{boost.mode === 'prime' ? 'PRIME' : 'SURGE'}</span>}</strong><span>{seasonLabel(c.end)} {c.teamName} · {displayRating(Math.min(125, c.ovr + (wheel.ownerOvr ?? 0)))} OVR</span></div></div>
     {boost
       ? <p className="hint-text">{boost.mode === 'prime' ? `Prime Boost: +${PRIME_BOOST_POINTS} on ${boost.raised.length} ratings.` : `Already at his peak: ${boost.raised.length} skills up 10-20%.`} Height never changes; nothing passes {ELITE_MAX}.</p>
       : !used && <button className="cv-boost-btn" disabled={!canBoost} onClick={onBoost}
@@ -107,7 +107,7 @@ function WheelBoard({ h, s, settled, onTake }: { h: NbaHistory; s: WheelState; s
     return [cat.id, { value: '—', state: 'empty' }];
   })) as Record<CategoryId, BoardCell>;
   return <div className="cv-board-wrap"><h3><span>Your player</span><span>{filled}/10</span></h3>
-    <div className="cv-prime-calc" aria-live="polite"><div><small>PRIME OVR</small><b>{estOvr}</b></div><div><small>POSITION</small><b>{estPos}</b></div>
+    <div className="cv-prime-calc" aria-live="polite"><div><small>PRIME OVR</small><b>{displayRating(estOvr)}</b></div><div><small>POSITION</small><b>{estPos}</b></div>
       {s.picks.finishing && categoryScore(s.picks.finishing.values) >= PURE_SCORER_FROM && <div title="Finishing 105+: about 10-15% more points and that much fewer assists"><small>ABILITY</small><b>Pure Scorer</b></div>}
       <span>{filled === CATEGORIES.length ? 'His overall at his prime (balanced readiness).' : `Projected at his prime: the ${CATEGORIES.length - filled} empty categor${CATEGORIES.length - filled === 1 ? 'y counts' : 'ies count'} as plain 65s until you fill ${CATEGORIES.length - filled === 1 ? 'it' : 'them'}.`}</span></div>
     <BodyBoard heightIn={heightIn} name="" cells={cells} onSelect={offered ? onTake : undefined} label="Your player's build from the wheel" /></div>;
@@ -240,7 +240,7 @@ export function MyPlayerBuilder({ seed, onDone, onBack }: { seed: number; onDone
           {selected === 'body' && <label><span>Weight <b>{b.weightLbs} lb</b></span><input type="range" min={165} max={300} value={b.weightLbs} onChange={e => setB({ ...b, weightLbs: Number(e.target.value) })} /></label>}
         </div>}
         <ul className="mp-summary">{RATING_CATEGORIES.map(id => <li key={id} className={id === selected ? 'on' : ''}><button type="button" onClick={() => setSelected(id)}><span>{CATEGORIES.find(c => c.id === id)!.short}</span><b>{b.ratings[id]}</b></button></li>)}</ul>
-        <p>Suggested position: <b>{pos}</b> · prime overall about <b>{primeOverall(prime, 'balanced', pos)}</b></p>
+        <p>Suggested position: <b>{pos}</b> · prime overall about <b>{displayRating(primeOverall(prime, 'balanced', pos))}</b></p>
       </div>
     </div>
     <div className="contest-actions"><button className="primary" disabled={left < 0} onClick={() => onDone(prime)}>Next: name your player</button><button className="link-button" onClick={onBack}>Back</button></div>
@@ -270,7 +270,7 @@ export function SandboxBuilder({ draft, onDone, onBack }: {
   const lock = (paths: string[], on: boolean) => setLocked(prev => { const next = new Set(prev); for (const p of paths) { if (on) next.add(p); else next.delete(p); } return next; });
   const done = () => onDone(prime, Object.fromEntries([...locked].map(p => [p, prime[groups.find(g => g.paths.includes(p))!.id as CategoryId][p]])), { build: b, locked });
   const overall = primeOverall(prime, 'exact', pos);
-  const overallBadge = <><span>PRIME OVERALL</span><b>{overall}</b></>;
+  const overallBadge = <><span>PRIME OVERALL</span><b>{displayRating(overall)}</b></>;
   const godModeEnabled = !!b.godMode && b.godMode !== 'growth';
   return <section className="hunt-stage cv-builder cv-sandbox">
     <CreateSteps step={0} />
@@ -341,7 +341,7 @@ export function SandboxBuilder({ draft, onDone, onBack }: {
     <RatingGroupsEditor groups={groups} value={p => b.values[p] ?? SANDBOX_MIN} min={SANDBOX_MIN} max={cap}
       onSet={(paths, v) => setB(x => setSandbox(x, paths, v))} locked={locked} onLock={lock}
       lockHint="Locked: he keeps this number his whole career (no growth, no aging); the group slider skips it." />
-    <p>Suggested position: <b>{pos}</b> · prime overall <b>{overall}</b> <small className="hint-text">(over 99 a rating unlocks superstar effects: 110 athleticism plays all 48 minutes, 110 body owns the paint, 110 IQ lifts the team)</small></p>
+    <p>Suggested position: <b>{pos}</b> · prime overall <b>{displayRating(overall)}</b> <small className="hint-text">(over 99 a rating unlocks superstar effects: 110 athleticism plays all 48 minutes, 110 body owns the paint, 110 IQ lifts the team)</small></p>
     <div className="contest-actions"><button className="primary" onClick={done}>Next: name your player</button><button className="link-button" onClick={onBack}>Back</button></div>
   </section>;
 }
@@ -395,8 +395,8 @@ export function IdentityView({ prime, seed, onDone, onBack, ready, pct, rankedNo
   const [setup, setSetup] = useState<CareerSetup>();
   const [comparePlayers, setComparePlayers] = useState(false);
   const concern = preDraftWorkout(prime, seed, workout);
-  const rookie = calculateOverall(buildPlayer({ name: 'x', pos, jersey }, prime, startProgress(), readiness, String(setup?.seasonYear ?? 2026), setup?.age ?? START_AGE, seed, locks));
-  const primeOvr = primeOverall(prime, readiness, pos);
+  const rookie = displayOverall(buildPlayer({ name: 'x', pos, jersey }, prime, startProgress(), readiness, String(setup?.seasonYear ?? 2026), setup?.age ?? START_AGE, seed, locks));
+  const primeOvr = displayRating(primeOverall(prime, readiness, pos));
   const height = prime.size['physical.heightInches'];
   const shape = useMemo(() => primeShape(prime), [prime]);
   const teamId = setup?.teamId;

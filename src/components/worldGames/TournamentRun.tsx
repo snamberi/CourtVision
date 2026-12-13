@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PlayerSeason } from '../../simulation/types';
-import { calculateOverall } from '../../simulation/engine/overall';
+import { displayOverall, displayRating } from '../../simulation/engine/overall';
 import { playStep, playAll, podium, tournamentAwards, STEP_NAMES, ROSTER_SIZE, type NationalTeam, type WGState } from '../../worldGames/tournament';
 import { PixelIcon } from '../PixelIcon';
 import { CountryName, Flag, GameList, GroupTables, Knockouts, Leaders, Podium } from './WorldGamesViews';
 
 /** Pick your country's twelve from its players (empty spots go to home-league players). */
 export function PickTwelve({ country, pool, initial, onStart, note }: { country: string; pool: PlayerSeason[]; initial: string[]; onStart: (chosen: string[]) => void; note?: string }) {
-  const sorted = [...pool].sort((a, b) => calculateOverall(b) - calculateOverall(a));
+  const sorted = [...pool].sort((a, b) => displayOverall(b) - displayOverall(a));
   const [chosen, setChosen] = useState<string[]>(initial);
   const toggle = (id: string) => setChosen(c => (c.includes(id) ? c.filter(x => x !== id) : c.length >= ROSTER_SIZE ? c : [...c, id]));
   return <section className="wg-card wg-pick">
@@ -18,7 +18,7 @@ export function PickTwelve({ country, pool, initial, onStart, note }: { country:
       return <button key={p.playerId} className={`wg-pick-row ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => toggle(p.playerId)}>
         <i className="wg-check" aria-hidden="true" />
         <span><b>{p.playerId}</b><small>{p.age} yrs{p.teamId ? ` · ${p.teamId}` : ' · free agent'}</small></span>
-        <b className="ovr">{calculateOverall(p)}</b>
+        <b className="ovr">{displayOverall(p)}</b>
       </button>;
     })}</div>
     <div className="wg-actions">
@@ -50,7 +50,7 @@ export function TournamentRun({ initial, teams, mine, onDone, onSelectPlayer, so
           <button onClick={() => setS(x => playAll(x, teams))}>Play to the end</button>
         </div> : <span className="pixel-eyebrow">FINISHED</span>}
       </div>
-      {myTeam && <p className="hint-text"><CountryName country={myTeam.country} bold /> · strength {myTeam.strength} · {myTeam.players.length - myTeam.homeLeague} {sourceLabel}{myTeam.homeLeague ? `, ${myTeam.homeLeague} home-league` : ''}</p>}
+      {myTeam && <p className="hint-text"><CountryName country={myTeam.country} bold /> · strength {displayRating(myTeam.strength)} · {myTeam.players.length - myTeam.homeLeague} {sourceLabel}{myTeam.homeLeague ? `, ${myTeam.homeLeague} home-league` : ''}</p>}
       {p && <Podium gold={p.gold} silver={p.silver} bronze={p.bronze} final={s.games.find(g => g.stage === 'final')} />}
     </section>
     {p && (() => { const a = tournamentAwards(s); return <section className="wg-card"><Leaders lines={Object.values(s.lines).sort((x, y) => y.pts - x.pts)} mvp={a.mvp} allTournament={a.allTournament} onSelectPlayer={onSelectPlayer} /></section>; })()}

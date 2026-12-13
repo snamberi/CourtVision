@@ -1,3 +1,4 @@
+import { displayRating } from '../simulation/engine/overall';
 import { useMemo, useState } from 'react';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
@@ -83,7 +84,7 @@ export function FranchiseTimelinePage({ league, extras, controlledTeamId, onSele
       {picked.events.length > 0 ? <ul className="timeline-events">{picked.events.map((e, i) => <li key={i} className={`tl-${e.kind}`}><i><PixelIcon name={TIMELINE_ICON[e.kind]} size={18} /></i>{e.text}</li>)}</ul> : <p className="hint-text">A quiet season: no banners, big trades or awards.</p>}
       {picked.summary ? <div className="feature-table-scroll"><table className="db-table"><thead><tr><th className="col-name">Player</th><th>Pos</th><th>Age</th><th>OVR</th><th>GP</th><th>PTS</th><th>REB</th><th>AST</th><th>WS</th></tr></thead>
         <tbody>{picked.summary.roster.map(r => <tr key={r.playerId}><td className="col-name"><button className="prospect-name" onClick={() => onSelectPlayer(r.playerId)}><PlayerNameTag playerId={r.playerId} teamId={teamId} size={22} /></button></td>
-          <td>{r.position}</td><td>{r.age}</td><td>{r.overall}</td><td>{r.gp}</td><td>{r.pts.toFixed(1)}</td><td>{r.reb.toFixed(1)}</td><td>{r.ast.toFixed(1)}</td><td>{r.ws.toFixed(1)}</td></tr>)}</tbody></table></div>
+          <td>{r.position}</td><td>{r.age}</td><td>{displayRating(r.overall)}</td><td>{r.gp}</td><td>{r.pts.toFixed(1)}</td><td>{r.reb.toFixed(1)}</td><td>{r.ast.toFixed(1)}</td><td>{r.ws.toFixed(1)}</td></tr>)}</tbody></table></div>
         : <p className="hint-text">The season in progress: its box scores are in the Schedule and Game pages until it is archived here.</p>}
       {picked.summary && <p className="hint-text">Box scores are kept for the current season only; archived seasons keep the roster, records, awards and playoff series.</p>}
     </section>}
