@@ -12,7 +12,56 @@ In shared 5-on-5 games, the size of the OVR adjustment also gives ordinary playe
 
 Across 720 paired detailed games per historical team, the scoring gap fell from 9.95 to 9.17 points per 36 minutes for Curry and Livingston, from 19.61 to 15.64 for Jordan and Longley, and from 6.23 to 5.81 for LeBron and Chalmers. Across the three teams, scoring averaged 120.41 points before and 121.02 after. These were simulated games with the same historical rosters, matchups, and seeds.
 
-## Impact-based OVR trial
+## Historical calibration trial
+
+The historical replay uses the archive's player-season minutes, starts, and rates to set the rotation, shot mix, playmaking, and rebounding. Attempts, makes, assists, and rebounds still resolve through possessions. Defenders, fatigue, streaks, and shot context can change each result. We checked the common rules with 2007–08 Boston and 2017–18 Houston. After an initial validation run on Golden State, Chicago, and Miami, we reduced how strongly shooting volume steers possessions and reran the comparison with fresh seeds. The validation uses tracked players' real season rates as inputs and measures how closely the engine reproduces known seasons. Forecast accuracy would require prior-season inputs.
+
+The updated OVR uses historical box plus/minus, with bounded adjustments for exceptional rebounding and All-Defensive and All-Star selections. It blends in a smaller simulated replacement effect. Four same-position rotation players near −2 historical BPM serve as replacements at their actual ratings. The replacement stays in the original rotation slot. Less certain simulations carry less weight, and historical scores are capped at 99 to keep 100+ available for exceptional custom players. The calibration is available through the detailed-engine benchmark.
+
+Each row below uses eight paired runs of CourtVision's 82-game schedule with fixed rosters and injuries disabled. All versions use the same generated opponents and home and away fixtures.
+
+| Team | Before, average wins | Calibrated, average wins | Actual NBA record |
+| --- | ---: | ---: | ---: |
+| 2015–16 Golden State | 62.25 | 66.50 | 73–9 |
+| 1995–96 Chicago | 71.38 | 69.13 | 72–10 |
+| 2012–13 Miami | 72.13 | 65.38 | 66–16 |
+
+The Boston and Houston checks used four paired seasons each with the same seed offset. Boston moved from 62.25 to 61.00 mean wins against 66 actual wins. Houston moved from 62.75 to 68.25 against 65 actual wins.
+
+| Player and stat | Before | Calibrated | Actual |
+| --- | ---: | ---: | ---: |
+| Stephen Curry points | 20.24 | 26.91 | 30.06 |
+| Stephen Curry 3-point attempts | 6.71 | 10.23 | 11.22 |
+| Klay Thompson points | 21.56 | 27.05 | 22.14 |
+| Draymond Green assists | 3.58 | 6.34 | 7.38 |
+| Michael Jordan points | 27.53 | 35.09 | 30.38 |
+| Dennis Rodman rebounds | 6.65 | 15.88 | 14.88 |
+| LeBron James points | 23.77 | 27.25 | 26.79 |
+| Chris Bosh points | 10.42 | 12.69 | 16.65 |
+
+Across all 12 tracked players, mean absolute error per game fell from 3.72 to 2.43 points, 1.59 to 0.49 rebounds, and 0.85 to 0.55 assists. Minute error fell from 4.01 to 0.91 and 3-point-attempt error fell from 0.98 to 0.86. Scoring overshoots for Jordan and Thompson and undershoots for Curry and Bosh demonstrate the remaining shot-allocation error. Team wins moved closer for Golden State and Miami, and farther away for Chicago.
+
+| Player | Current OVR | First trial | Calibrated trial |
+| --- | ---: | ---: | ---: |
+| Stephen Curry | 91 | 130 | 99 |
+| Draymond Green | 65 | 82 | 85 |
+| Shaun Livingston | 61 | 95 | 56 |
+| Michael Jordan | 92 | 125 | 98 |
+| Dennis Rodman | 67 | 86 | 74 |
+| Steve Kerr | 65 | 91 | 71 |
+| LeBron James | 92 | 130 | 99 |
+| Chris Bosh | 67 | 91 | 63 |
+
+Run from the repository root. The third argument selects `GSW`, `CHI`, `MIA`, `BOS`, or `HOU`. The last argument adds the seed offset used for the fresh-seed check.
+
+```text
+node node_modules/rolldown/bin/cli.mjs scripts/bench/overallImpact.ts --platform node --file node_modules/.cache/bench/overall-impact.mjs --log-level silent
+node node_modules/.cache/bench/overall-impact.mjs 8 GSW 2300033
+node node_modules/.cache/bench/overall-impact.mjs 8 CHI 2300033
+node node_modules/.cache/bench/overall-impact.mjs 8 MIA 2300033
+```
+
+## First impact-based OVR trial
 
 The detailed-engine trial substitutes off-ball shooting gravity, pick-and-roll screening, and help at the rim for the generic calibrated attribute and star-efficiency boosts. It uses existing ability ratings and shot tendencies. The trial is enabled explicitly by the benchmark. Live ratings, saves, and Fast games use their existing rules.
 
@@ -43,12 +92,7 @@ Across the 12 paired schedule runs, the approximate 95% intervals for the change
 
 For impact estimates, the benchmark replays each trial game with one player swapped out at a time. Each swap uses one of four contemporary, same-position player profiles scaled to 40 OVR and placed in the same rotation slot. The benchmark divides the paired scoring-margin change by estimated possessions during the original player's minutes. The replacement and lineup context matter. For example, Livingston's estimate of +11.55 has an approximate 95% interval of ±3.09, while Green's +8.47 has an interval of ±1.71. The estimates overlap, and the initial mapping put multiple historical players past the 100 OVR reserved for exceptional custom players. These scores need independent calibration and validation across more lineups and eras before use in saves.
 
-To rerun from the repository root, use the commands below. Add `GSW`, `CHI`, or `MIA` after the number of repeats to run a single team.
-
-```text
-node node_modules/rolldown/bin/cli.mjs scripts/bench/overallImpact.ts --platform node --file node_modules/.cache/bench/overall-impact.mjs --log-level silent
-node node_modules/.cache/bench/overall-impact.mjs 12
-```
+The first trial was measured at commit `0ea00b4`.
 
 ## Reproducing the benchmarks
 

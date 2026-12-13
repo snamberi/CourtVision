@@ -7,7 +7,7 @@ import { buildHistoricalLeague, lastDraftYear, realDraftClasses } from '../histo
 import { prospectsFromSeeds } from '../history/realRollover';
 import { simulateBackgroundGame } from '../simulation/engine/backgroundGame';
 import { buildStaticOnCourt, simulateGame } from '../simulation/engine/game';
-import { impactOverall } from '../simulation/engine/impactPreview';
+import { historicalImpactOverall } from '../simulation/engine/impactPreview';
 import { computeMakeProbability } from '../simulation/engine/shot';
 import { calculateOverall, calibrateOverall, playerCaliber } from '../simulation/engine/overall';
 import { generateFullLeague } from '../simulation/leagueGenerator';
@@ -110,7 +110,14 @@ it('isolates the impact trial from normal games, sandbox games and saved ratings
   const sandbox = { ...game, settings: { ...game.settings, sandboxMode: true } };
   expect(simulateGame(sandbox)).toEqual(simulateGame({ ...sandbox, impactPreview: true }));
   expect(player).toEqual(original);
-  expect([0, 4, 8, 13, 16].map(impactOverall)).toEqual([40, 60, 80, 100, 110]);
+  expect([0, 4, 8, 15, 22].map(net => historicalImpactOverall(net, 0, null, 0))).toEqual([40, 65, 82, 99, 99]);
+  const strong = historicalImpactOverall(8, 2, 5, 2_400);
+  const uncertain = historicalImpactOverall(12, 9, -1, 1_000);
+  expect(strong).toBeGreaterThan(uncertain);
+  const withRole = buildStaticOnCourt(player, [], false, 0, 'calibrated-v1', true,
+    { shotRate: .5, assistRate: .2, twoAccuracy: .52, threeShare: .45, defensiveReboundRate: 21 });
+  expect(withRole.historical).toMatchObject({ shotRate: .5, threeShare: .45, defensiveReboundRate: 21 });
+  expect(withRole.historical!.neutralTwo).toBeGreaterThan(0);
 });
 
 it('uses the chosen age, season, team and progression in a customized Career', () => {

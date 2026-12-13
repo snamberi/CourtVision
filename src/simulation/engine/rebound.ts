@@ -8,6 +8,7 @@ export interface RebounderCandidate {
   attributes: Attributes;
   flags: AggregatedFlags;
   isOffense: boolean;
+  historicalRate?: number;
 }
 
 /** Calibrated so league-wide offensive rebound rate lands near the NBA's ~25% (it sat at ~47% without it). */
@@ -38,6 +39,10 @@ export function resolveRebound(
     // Superlinear so strong rebounders (usually bigs) clearly out-rebound guards, but not so steep that one big takes
     // every board: calibrated so the league leader lands near 13-14 per game and nobody averages 15+ (NBA 2023-24: 13.7).
     let w = (1 + Math.pow(Math.max(0, reb), 1.7) / 30 + vertical + threeBonus) * height;
+    if (c.historicalRate != null) {
+      const usualRate = c.isOffense ? 5 : 20;
+      w = .18 * w + .82 * 40 * Math.pow(c.historicalRate / usualRate, 1.2);
+    }
     w *= c.flags.reboundMultiplier * (1 + 5 * reboundPower(c));
     // Defenders start between their man and the rim (box-out position): real offenses win only ~1 in 4 misses.
     if (!c.isOffense) w *= DEFENSIVE_POSITION_EDGE;

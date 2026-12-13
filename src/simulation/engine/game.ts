@@ -11,7 +11,7 @@ import { RNG } from './rng';
 import { godModeBurst, godModeLabel, isCareerGod, isCareerGrowth } from './godMode';
 import { resolveEffectivePlayer, onCourtRatingCap } from './effective';
 import { balanceCourtSkills, competitiveRatingGain } from './ratingBalance';
-import { impactSkills, usesImpactPreview } from './impactPreview';
+import { historicalCourtRole, impactSkills, usesImpactPreview, type HistoricalRole } from './impactPreview';
 import { simulatePossession, type OnCourtPlayer, type PlayCall, type LastShotType, type PossessionResult } from './possession';
 import { shotFeet } from '../shotDistance';
 import { computeMatchups } from './matchups';
@@ -43,6 +43,8 @@ export interface TeamInput {
 export interface SimulateGameOptions {
   /** Side-by-side development trial for detailed games. Existing saves keep their current rules. */
   impactPreview?: boolean;
+  /** Season replay inputs for the historical calibration benchmark, indexed by real player ID. */
+  historicalRoles?: ReadonlyMap<string, HistoricalRole>;
   /** Headless output. Development retains the events used by training and season feats. */
   capture?: 'development' | 'simulation' | 'box';
   recordTargets50?: import('../replayStories50').RecordTarget50[];
@@ -109,7 +111,7 @@ export function possessionsPerQuarter(quarterLengthMinutes: number, pacePreset: 
 
 type StaticOnCourt = Omit<OnCourtPlayer, 'fatigue'>;
 export function buildStaticOnCourt(season: PlayerSeason, customBadges: Badge[], sandboxMode: boolean, chemistryModifier: number,
-  balance?: GameSettings['ratingBalance'], impactPreview?: boolean): StaticOnCourt {
+  balance?: GameSettings['ratingBalance'], impactPreview?: boolean, historicalRole?: HistoricalRole): StaticOnCourt {
   const eff = resolveEffectivePlayer(season, customBadges, sandboxMode);
   const usesImpact = usesImpactPreview(season, impactPreview, sandboxMode);
   const ratingGain = usesImpact ? 0 : competitiveRatingGain(season, sandboxMode, balance);
@@ -148,6 +150,7 @@ export function buildStaticOnCourt(season: PlayerSeason, customBadges: Badge[], 
     role: season.tendencies.role,
     shotTendencies,
     ...(usesImpact ? { impact: impactSkills(eff.attributes, season, shotTendencies) } : {}),
+    ...(usesImpact && historicalRole ? { historical: historicalCourtRole(historicalRole, eff.attributes, eff.flags, shotTendencies) } : {}),
     ballDominance: season.tendencies.ballDominance,
     ...(ratingGain ? { roleUsageWeight: 1 + ratingGain * .04 } : {}),
     passing: season.tendencies.passing,
@@ -280,7 +283,8 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
       let player = playerCache.get(id);
       if (!player) {
         const boost = chemistry + (side.boost?.[id] ?? 0) + (speechBoost[side.teamId]?.[id] ?? 0);
-        player = { ...buildStaticOnCourt(season, customBadges, settings.sandboxMode, boost, settings.ratingBalance, opts.impactPreview), fatigue: fatigue[id] };
+        const historicalRole = season.real && opts.historicalRoles?.get(season.real.id);
+        player = { ...buildStaticOnCourt(season, customBadges, settings.sandboxMode, boost, settings.ratingBalance, opts.impactPreview, historicalRole), fatigue: fatigue[id] };
         if (override?.playerId === id) {
           player.usageMultiplier = override.usageMultiplier;
           player.threePointMultiplier = override.threePointMultiplier;

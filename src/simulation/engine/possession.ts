@@ -4,7 +4,7 @@ import type { Attributes, PlayerId, PositionSuitability, RoleTendencies, Passing
 import type { AggregatedFlags } from './effective';
 import type { RNG } from './rng';
 import type { MilestonePerformance } from './milestonePerformance';
-import type { ImpactSkills } from './impactPreview';
+import type { HistoricalCourtRole, ImpactSkills } from './impactPreview';
 import { chooseBallHandler, computeBlockProbability, blockLength, createAnythingBlockPower, type BallHandlerCandidate } from './ballHandler';
 import { chooseShotType, rollContestLevel, resolveShot, resolveFreeThrow, foulDrawProbability, andOneProbability, createAnythingShotPower, THREE_POINT_TYPES, RIM_TYPES, type ShotType } from './shot';
 import { resolveTurnover, type TurnoverContext } from './turnover';
@@ -33,6 +33,7 @@ export interface OnCourtPlayer {
   usageMultiplier?: number;
   roleUsageWeight?: number;
   impact?: ImpactSkills;
+  historical?: HistoricalCourtRole;
   threePointMultiplier?: number;
   /** Pure Scorer (superstar.ts): the share more he scores and less he assists; absent for everyone else. */
   pureScorer?: number;
@@ -258,6 +259,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
     passFrequency -= Math.min(24, 4.5 * handlerForm.historic.volume + 8 * handlerForm.historic.pursuit + 8 * priority);
     if (handlerForm.historic.pursuit < .1 && offense.some(p => p !== bh && (input.performance?.get(p.playerId)?.historic?.pursuit ?? 0) > .5)) passFrequency += 13;
   }
+  if (bh.historical) passFrequency -= (bh.historical.shotRate - .42) * 20;
   passFrequency = Math.max(12, Math.min(90, passFrequency) - 51 * scoringPower(bh));
   // A called isolation, post-up or last shot stays with the man it was drawn up for (unless he's doubled).
   const keepIt = !!focus && focus === bh && !doubleTeamed && (call!.kind === 'iso' || call!.kind === 'post' || call!.kind === 'lastShot');
@@ -333,7 +335,8 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
       // Go-to scorers want it back: the swing pass finds the team's star more often (NBA top scorers use ~30% of trips).
       const weight = 1 + p.role.spotUpShooter * 0.35 + p.role.catchAndShoot * 0.35 + p.role.cutter * 0.15 + openness * 0.5 + Math.max(0, p.ballDominance - 50) * 0.7;
       const form = input.performance?.get(p.playerId);
-      const weighted = weight * (1 + 4 * scoringPower(p)) * (1 + (form?.usage ?? 0)) * (p.usageMultiplier ?? 1) * (p.roleUsageWeight ?? 1);
+      const opportunity = p.historical ? weight * (p.historical.shotRate / .38) ** 1.25 : weight;
+      const weighted = opportunity * (1 + 4 * scoringPower(p)) * (1 + (form?.usage ?? 0)) * (p.usageMultiplier ?? 1) * (p.roleUsageWeight ?? 1);
       return form?.historic ? weighted * (1 + 1.6 * form.historic.pursuit + (historicClutch ? historicClutchPriority(form) : 0)) : weighted;
     });
     shooter = calledReceiver ?? teammates[rng.weightedPick(weights)];
@@ -341,7 +344,12 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
     // The ball swings before the shot: about a third of the time the last pass comes from a teammate, not the man who
     // brought it up, so assists spread around and the lead guard lands near the NBA's 10-12 a game rather than 15-20.
     const swingers = teammates.filter(p => p !== shooter);
-    if (!calledReceiver && swingers.length && rng.chance(ASSIST_SWING * (1 - passingPower(bh)))) assistCandidate = swingers[rng.weightedPick(swingers.map(p => 1 + p.attributes.offense.passingIQ / 20 + p.role.secondaryBallHandler / 40))];
+    if (!calledReceiver && bh.historical) {
+      const feeders = [bh, ...swingers];
+      assistCandidate = feeders[rng.weightedPick(feeders.map(p => (.035 + (p.historical?.assistRate ?? .08)) ** 1.35 * (p === bh ? 1.15 : 1)))];
+    } else if (!calledReceiver && swingers.length && rng.chance(ASSIST_SWING * (1 - passingPower(bh)))) {
+      assistCandidate = swingers[rng.weightedPick(swingers.map(p => 1 + p.attributes.offense.passingIQ / 20 + p.role.secondaryBallHandler / 40))];
+    }
     if (narrate) events.push(`Pass to ${shooter.playerId}`);
   }
   const shooterDefender = defense[input.matchups[offense.indexOf(shooter)]] ?? primaryDefender;
@@ -351,7 +359,9 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
   const threeVolume = (shooterForm?.threeWeight ?? 1) * (shooter.threePointMultiplier ?? 1) * (input.historicEndgame?.threeWeight ?? 1);
   const overridden = applyThreePointOverride(rawShotWeights, shooter.threePointTarget, threeVolume);
   const adjustedShotWeights = call ? calledShotWeights(overridden as Record<ShotType, number>, call) : overridden;
-  const shotType = chooseShotType(adjustedShotWeights as any, shooter.attributes.offense, rng, mods.shotTypeWeight, Math.min(1, superFactor(bodyOf(shooter.attributes))));
+  const historical = shooter.historical;
+  const shotType = chooseShotType(adjustedShotWeights as any, shooter.attributes.offense, rng, mods.shotTypeWeight, Math.min(1, superFactor(bodyOf(shooter.attributes))),
+    call || shooter.threePointTarget != null ? undefined : historical?.threeShare, threeVolume);
   const isThree = THREE_POINT_TYPES.includes(shotType);
   const isRimShot = RIM_TYPES.includes(shotType) || shotType === 'postShot' || shotType === 'hook';
   let contestAdjustment = 0;
@@ -448,6 +458,8 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
       // His own shots are better picks; everyone gets better looks with him on the floor.
       superBoost: iqs[offense.indexOf(shooter)] * 0.05 + floorGeneral * 0.04,
       hotHandBonus: shooterForm?.historic?.accuracy,
+      historicalAccuracy: isThree ? historical?.threeAccuracy : historical?.twoAccuracy,
+      historicalNeutral: isThree ? historical?.neutralThree : historical?.neutralTwo,
       createdLook: 0.5 * creation,
       ruleMods: deep ? { ...mods.shot, threePointDifficulty: mods.shot.threePointDifficulty + FOUR_POINT_DIFFICULTY } : mods.shot,
     },
@@ -525,8 +537,8 @@ function resolveReboundStep(
   mods: RuleMods,
 ): { winnerId: PlayerId; credited: boolean } {
   const candidates: RebounderCandidate[] = [
-    ...offense.map((p) => ({ playerId: p.playerId, attributes: p.attributes, flags: p.flags, isOffense: true })),
-    ...defense.map((p) => ({ playerId: p.playerId, attributes: p.attributes, flags: p.flags, isOffense: false })),
+    ...offense.map((p) => ({ playerId: p.playerId, attributes: p.attributes, flags: p.flags, isOffense: true, historicalRate: p.historical?.offensiveReboundRate })),
+    ...defense.map((p) => ({ playerId: p.playerId, attributes: p.attributes, flags: p.flags, isOffense: false, historicalRate: p.historical?.defensiveReboundRate })),
   ];
   const winnerId = resolveRebound(candidates, wasThree, rng, mods.reboundOffense, mods.reboundDefense);
   const winnerIsOffense = offense.some((p) => p.playerId === winnerId);

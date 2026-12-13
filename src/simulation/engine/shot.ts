@@ -28,6 +28,8 @@ export interface ShotContext {
   ruleMods?: ShotRuleMods; // League Rules multipliers - see ruleMods.ts; omitted entirely => identical to pre-League-Rules behavior
   superBoost?: number; // IQ past 99 (superstar.ts): added to the make chance; 0 or omitted for ordinary players
   hotHandBonus?: number;
+  historicalAccuracy?: number;
+  historicalNeutral?: number;
   /** An extreme passer can create a much easier look for a teammate. */
   createdLook?: number;
 }
@@ -123,7 +125,8 @@ function shotTypeWeightMultiplier(type: ShotType, mods: ShotTypeWeightMods): num
  * toward shots the player is actually good at — a tendency to post up doesn't mean a bad post player
  * forces the issue there as often as the raw dial alone would imply.
  */
-export function chooseShotType(tendencies: ShotTendencies, offense: Attributes['offense'], rng: RNG, weightMods?: ShotTypeWeightMods, paint = 0): ShotType {
+export function chooseShotType(tendencies: ShotTendencies, offense: Attributes['offense'], rng: RNG, weightMods?: ShotTypeWeightMods, paint = 0,
+  historicalThreeShare?: number, threeVolume = 1): ShotType {
   const entries = Object.entries(tendencies) as [ShotType, number][];
   const weights = entries.map(([type, w]) => {
     const ability = abilityForType(offense, type);
@@ -135,6 +138,20 @@ export function chooseShotType(tendencies: ShotTendencies, offense: Attributes['
     const inside = paint > 0 && RIM_TYPES.includes(type) ? 1 + paint : 1;
     return Math.max(0, w) * qualityFactor * frequencyMult * era * inside;
   });
+  if (historicalThreeShare != null) {
+    let twos = 0, threes = 0;
+    for (const [i, [type]] of entries.entries()) {
+      if (THREE_POINT_TYPES.includes(type)) threes += weights[i];
+      else twos += weights[i];
+    }
+    if (threes > 0 && twos > 0) {
+      const share = historicalThreeShare;
+      const adjusted = share * threeVolume / (1 - share + share * threeVolume);
+      const desired = .90 * adjusted + .10 * threes / (twos + threes);
+      const scale = desired * twos / ((1 - desired) * threes);
+      for (const [i, [type]] of entries.entries()) if (THREE_POINT_TYPES.includes(type)) weights[i] *= scale;
+    }
+  }
   const idx = rng.weightedPick(weights);
   return entries[idx][0];
 }
@@ -240,6 +257,11 @@ export function computeMakeProbability(
   // A soft ceiling on threes: past 42% each extra point counts a quarter, so even a wide-open all-time shooter tops
   // out around 50% on a single look and near Curry's 43% over a season.
   if (category === 'three' && p > THREE_SOFT_CAP) p = THREE_SOFT_CAP + (p - THREE_SOFT_CAP) * 0.25;
+  if (ctx.historicalAccuracy != null && ctx.historicalNeutral != null) {
+    // Recorded shooting percentages include blocked attempts. The shot roll happens after the block check.
+    const target = ctx.historicalAccuracy / (category === 'three' ? .985 : .94);
+    p = .18 * p + .82 * (target + .65 * (p - ctx.historicalNeutral));
+  }
   const floor = category === 'rim' ? 0.12 : 0.06;
   const normal = Math.max(floor, Math.min(0.98, p));
   const power = createAnythingShotPower(flags, ctx.type);
