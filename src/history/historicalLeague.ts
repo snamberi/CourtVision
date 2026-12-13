@@ -3,7 +3,7 @@ import { seasonEraSettings } from '../simulation/eraRules';
 import { realMedals } from '../worldGames/data';
 import type { NbaHistory, HistSeasonRow, HistPlayer, HistTeamSeason } from './nbaHistoryData';
 import { needsHistoricalStyles, type HistoricalTeamStyle } from '../simulation/engine/teamMatchup';
-import { NBA_HISTORY_DATASET } from './datasetInfo';
+import { CURRENT_HISTORICAL_ATTRIBUTES, NBA_HISTORY_DATASET } from './datasetInfo';
 import { franchiseRatings } from './ratingSmoothing';
 import { buildRealPlayer, type HistoricalAttributeModel, type RealPlayerSeed, type RealProfile, type RatingFrame } from './realPlayers';
 import { seasonObservation } from './seasonSkills';
@@ -249,7 +249,7 @@ export function hydrateRetirees(h: NbaHistory, league: League): League {
 }
 
 /** Everything the builder needs for one real player at a given season END year. */
-export function seedFor(h: NbaHistory, p: HistPlayer, end: number, profileEnds: number[], attributeModel: HistoricalAttributeModel = 'season-v1'): RealPlayerSeed {
+export function seedFor(h: NbaHistory, p: HistPlayer, end: number, profileEnds: number[], attributeModel: HistoricalAttributeModel = CURRENT_HISTORICAL_ATTRIBUTES): RealPlayerSeed {
   const rows = (h.seasonsByPlayer.get(p.idx) ?? []).filter(r => NBA.has(r.league));
   const pick = (e: number) => { const rs = rows.filter(r => r.season === e); return rs.length ? [aggregateRow(rs)] : []; };
   const selected = pick(end)[0];
@@ -273,6 +273,15 @@ export function seedFor(h: NbaHistory, p: HistPlayer, end: number, profileEnds: 
         if (attempts > 0) observed.recentThrees = {
           attempts, pct: previous.reduce((total, r) => total + (r.stats.x3pa != null ? r.stats.x3p ?? 0 : 0), 0) / attempts,
         };
+      }
+      if (attributeModel === CURRENT_HISTORICAL_ATTRIBUTES && observed.freeThrowAttempts != null) {
+        let makes = 0, attempts = 0;
+        for (const row of [source.season - 1, source.season - 2].flatMap(pick)) {
+          if (row.stats.ft == null || row.stats.fta == null) continue;
+          makes += row.stats.ft;
+          attempts += row.stats.fta;
+        }
+        if (attempts > 0) observed.recentFreeThrows = { pct: makes / attempts, attempts };
       }
       profile.observed = observed;
     }
@@ -376,7 +385,7 @@ function prospectSeed(h: NbaHistory, p: HistPlayer | null, name: string, draft: 
 export const lastDraftYear = (h: NbaHistory) => h.drafts.reduce((m, d) => (NBA.has(d.league) && d.year > m ? d.year : m), 0);
 
 /** Real draft classes for draft years [from, to]: drafted players plus undrafted players who debuted the following season. */
-export function realDraftClasses(h: NbaHistory, from: number, to: number, usedIds: Set<string>, attributeModel: HistoricalAttributeModel = 'season-v1'): Record<string, RealPlayerSeed[]> {
+export function realDraftClasses(h: NbaHistory, from: number, to: number, usedIds: Set<string>, attributeModel: HistoricalAttributeModel = CURRENT_HISTORICAL_ATTRIBUTES): Record<string, RealPlayerSeed[]> {
   const out: Record<string, RealPlayerSeed[]> = {};
   for (let year = from; year <= Math.min(to, lastDraftYear(h)); year++) {
     const seeds: RealPlayerSeed[] = [];
@@ -483,7 +492,7 @@ export function hydrateHistoricalStyles(h: NbaHistory, league: League): League {
 /** Builds a playable league at the opening of `startYear`-(startYear+1). */
 export function buildHistoricalLeague(h: NbaHistory, startYear: number, opts: { realDevelopment: boolean; difficulty: TradeDifficulty; seed?: number; forceRosters?: boolean; userTeamToo?: boolean; allPlayers?: boolean; yearAccurate?: boolean; attributeModel?: HistoricalAttributeModel }): HistoricalLeagueResult {
   const E = startYear + 1; // END-year label of the start season in the data
-  const attributeModel = opts.attributeModel ?? 'season-v1';
+  const attributeModel = opts.attributeModel ?? CURRENT_HISTORICAL_ATTRIBUTES;
   const lastEnd = h.manifest.coverage.seasons[1];
   if (startYear < FIRST_START_YEAR || E > lastEnd) throw new Error(`Start year ${startYear} is outside the supported range ${FIRST_START_YEAR}–${lastEnd - 1}.`);
   const rng = new RNG(opts.seed ?? startYear * 7919);

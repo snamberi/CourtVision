@@ -9,6 +9,7 @@ import { noteFeaturedXp } from '../../retention/modeOfWeek';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { readFavorites } from '../../profile/favorites';
 import type { NbaHistory } from '../../history/nbaHistoryData';
+import { CURRENT_HISTORICAL_ATTRIBUTES } from '../../history/datasetInfo';
 import type { SeasonStatTotals } from '../../simulation/types';
 import { calculateOverall, displayOverall, displayRating, playerCaliber } from '../../simulation/engine/overall';
 import { needsHistoricalStyles } from '../../simulation/engine/teamMatchup';
@@ -323,12 +324,19 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
     preVersion.current++;
     pre.current?.cancel(); pre.current = null;
     let world = m.status === 'active' || isUniverseCareer(m) ? await loadWorld(m.id) : null;
-    if (world && needsHistoricalStyles(world.league)) {
-      const savedLeague = world.league;
-      const restored = await Promise.all([import('../../history/nbaHistoryData'), import('../../history/historicalLeague')])
-        .then(async ([data, history]) => history.hydrateHistoricalStyles(await data.loadNbaHistory(), savedLeague))
-        .catch(() => savedLeague);
-      world = { ...world, league: restored };
+    if (world?.league.historical) {
+      const saved = world;
+      const upgradeRatings = saved.league.historical?.attributeModel !== CURRENT_HISTORICAL_ATTRIBUTES;
+      if (upgradeRatings || needsHistoricalStyles(saved.league)) {
+        world = await Promise.all([import('../../history/nbaHistoryData'), import('../../history/historicalLeague'), import('../../history/upgradeHistoricalAttributes')])
+          .then(async ([data, history, ratings]) => {
+            const archive = await data.loadNbaHistory();
+            const league = history.hydrateHistoricalStyles(archive, saved.league);
+            if (!upgradeRatings) return { ...saved, league };
+            const upgrade = ratings.historicalAttributeUpgrade(archive);
+            return { ...saved, league: upgrade.league(league), extras: upgrade.extras(saved.extras) };
+          }).catch(() => saved);
+      }
     }
     autopilotEnabled.current = false;
     autoRetireEnabled.current = m.autoRetire !== false;

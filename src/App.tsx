@@ -136,6 +136,7 @@ import type { NbaHistory } from './history/nbaHistoryData';
 import { HistoricalSettingsCard } from './components/HistoricalSettingsCard';
 import { GameLengthCard } from './components/GameLengthPicker';
 import { migrateHistoricalLeague } from './history/migrateHistorical';
+import { CURRENT_HISTORICAL_ATTRIBUTES } from './history/datasetInfo';
 import { stripNameYears } from './history/nameYears';
 import { DEFAULT_CAP_SETTINGS, DEFAULT_TRADE_SETTINGS, DEFAULT_GM_FLAGS, generateDraftClass, pickDraftClassSize, buildTwoRoundDraftOrder, generateFutureDraftPicks, isTradeDeadlinePassed, simulateUntilTradeDeadline, waiveToFreeAgency, toggleTradeBlock, type GMLeagueExtras, type Contract, type TradeDifficulty, type TradeProposal } from './simulation/gm';
 import { RNG } from './simulation/engine/rng';
@@ -1116,7 +1117,7 @@ function App() {
     }).catch(() => { /* the next session can retry loading historical team data */ });
     return () => { cancelled = true; };
   }, [stylesMissing, historicalSeason, jobs.busy]);
-  const needsAttributeUpgrade = !!league.historical && !league.historical.attributeModel;
+  const needsAttributeUpgrade = !!league.historical && league.historical.attributeModel !== CURRENT_HISTORICAL_ATTRIBUTES;
   useEffect(() => {
     if (screen !== 'app' || !needsAttributeUpgrade || online || jobs.busy) return;
     let cancelled = false;

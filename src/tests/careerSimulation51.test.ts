@@ -77,7 +77,7 @@ it('retains manual custom OVR and identifies the recalibrated NBA bands', () => 
 
 it('translates the recalibrated rating gap into effective skills and usage for a historic role player', async () => {
   const history = await loadHistoryForTests();
-  const { league } = buildHistoricalLeague(history, 2015, { realDevelopment: false, difficulty: 'normal' });
+  const { league } = buildHistoricalLeague(history, 2015, { realDevelopment: false, difficulty: 'normal', attributeModel: 'season-v1' });
   const warriors = league.teams.find(team => team.teamId === 'GSW')!;
   const starter = warriors.seasons.find(player => player.real?.id === 'curryst01')!;
   const reserve = warriors.seasons.find(player => player.real?.id === 'livinsh01')!;

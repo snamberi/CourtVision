@@ -387,7 +387,7 @@ it('collects identical development and award-relevant feats without replay comme
 
 it('starts the selected version in a different era with custom minutes, usage and growth', async () => {
   const data = historicalFixture();
-  const custom = prepareHunt(data, { ...options, injuries: false, attributeModel: 'season-v1',
+  const custom = prepareHunt(data, { ...options, injuries: false, attributeModel: 'season-v2',
     careerStart: { seasonYear: 2005, teamId: 'LAL', age: 22, progression: 'fast' },
     playerTuning: { rotation: 'custom', customMinutes: 38, usage: 10, threePointVolume: 4, ignoreFatigue: true },
   });

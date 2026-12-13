@@ -229,7 +229,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
     addDelta(statDeltas, plannedFoul.foulerId, { pf: 1 });
     const freeThrowOutcomes: boolean[] = [];
     if (plannedFoul.bonus) for (let i = 0; i < 2; i++) {
-      freeThrowOutcomes.push(resolveFreeThrow(bh.attributes.offense.freeThrow, rng, mods.shot.freeThrowDifficulty, bh.flags));
+      freeThrowOutcomes.push(resolveFreeThrow(bh.attributes.offense.freeThrow, rng, mods.shot.freeThrowDifficulty, bh.flags, bh.historical?.freeThrows));
     }
     const points = freeThrowOutcomes.reduce((total, made) => total + Number(made), 0);
     if (plannedFoul.bonus) addDelta(statDeltas, bh.playerId, { fta: 2, ftm: points, points, possessionsUsed: 1,
@@ -322,7 +322,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
       const freeThrowOutcomes: boolean[] = [];
       let ftMakes = 0;
       for (let i = 0; i < 2; i++) {
-        const made = resolveFreeThrow(bh.attributes.offense.freeThrow, rng, mods.shot.freeThrowDifficulty, bh.flags);
+        const made = resolveFreeThrow(bh.attributes.offense.freeThrow, rng, mods.shot.freeThrowDifficulty, bh.flags, bh.historical?.freeThrows);
         freeThrowOutcomes.push(made);
         if (made) ftMakes++;
       }
@@ -433,14 +433,15 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
 
   // Shooting foul check: a foul here sends the shooter to the line without the shot counting
   // as a field goal attempt, matching real basketball scoring rules.
-  const foulProb = foulDrawProbability(shotType, contest, shooterDefender.attributes.mental.discipline, input.foulFrequencyMultiplier, mods.freeThrowFrequency);
+  const foulDrawing = historical?.shootingFoulMultiplier ?? 1;
+  const foulProb = foulDrawProbability(shotType, contest, shooterDefender.attributes.mental.discipline, input.foulFrequencyMultiplier, mods.freeThrowFrequency) * foulDrawing;
   if (rng.chance(foulProb)) {
     addDelta(statDeltas, shooterDefender.playerId, { pf: 1 });
     const ftAttempts = isThree ? 3 : 2;
     let ftMakes = 0;
     const freeThrowOutcomes: boolean[] = [];
     for (let i = 0; i < ftAttempts; i++) {
-      const made = resolveFreeThrow(shooter.attributes.offense.freeThrow, rng, mods.shot.freeThrowDifficulty, shooter.flags);
+      const made = resolveFreeThrow(shooter.attributes.offense.freeThrow, rng, mods.shot.freeThrowDifficulty, shooter.flags, historical?.freeThrows);
       freeThrowOutcomes.push(made);
       if (made) ftMakes++;
     }
@@ -475,6 +476,8 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
       hotHandBonus: shooterForm?.historic?.accuracy,
       historicalAccuracy: isThree ? historical?.threeAccuracy : historical?.twoAccuracy,
       historicalNeutral: isThree ? historical?.neutralThree : historical?.neutralTwo,
+      // Live contests, fatigue and blocks suppress makes more than the archive's neutral shot mix.
+      historicalCalibration: historical?.freeThrows ? (isThree ? .010 : .017) : undefined,
       teamShotQuality: input.teamShotQuality,
       passQuality: (assistCandidate?.impact?.playmaking ?? 0) * (contest === 'open' ? .004 : .009),
       createdLook: 0.5 * creation,
@@ -497,9 +500,9 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
     addDelta(statDeltas, shooter.playerId, { points, fgm: 1, tpm: isThree ? 1 : 0, clutchPoints: input.isClutch ? points : 0 });
 
     // And-1: made shot despite contact draws the foul for a bonus free throw.
-    if (rng.chance(andOneProbability(shotType, contest))) {
+    if (rng.chance(andOneProbability(shotType, contest) * (.5 + .5 * foulDrawing))) {
       addDelta(statDeltas, shooterDefender.playerId, { pf: 1 });
-      const bonusMade = resolveFreeThrow(shooter.attributes.offense.freeThrow, rng, mods.shot.freeThrowDifficulty, shooter.flags);
+      const bonusMade = resolveFreeThrow(shooter.attributes.offense.freeThrow, rng, mods.shot.freeThrowDifficulty, shooter.flags, historical?.freeThrows);
       freeThrowOutcomes.push(bonusMade);
       addDelta(statDeltas, shooter.playerId, { fta: 1, ftm: bonusMade ? 1 : 0, points: bonusMade ? 1 : 0 });
       if (bonusMade) points += 1;

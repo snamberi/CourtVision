@@ -472,16 +472,18 @@ export function autopilotOffseason(meta: CareerMeta, league: League, extras: GML
     const gone = removeFromLeague(league, extras, meta.playerId);
     return { meta: retire(meta, h, league.season ?? '', found.player.age), ...gone };
   }
-  let next = { ...meta, training: defaultTraining(meta.prime, meta.progress) };
+  const next = { ...meta, training: defaultTraining(meta.prime, meta.progress) };
   if (meta.autoRetire === false && found.player.age >= 37 && !meta.weekly && !isSandboxCareer(meta) && found.teamId) {
     league = { ...league, careerTraining: { playerId: meta.playerId, plan: 'recovery', until: addDays(seasonStartDate(league.season), 35) } };
   }
   const offers = freeAgentOffers(league, extras, next);
   if (offers.length) {
     const pick = (ovr >= 72 ? offers.find(o => o.kind === 'contender') : undefined) ?? offers.find(o => o.kind === 'home') ?? offers.find(o => o.kind === 'money') ?? offers[0];
-    const signed = signOffer(league, extras, next, pick);
-    next = { ...next, notes: [...next.notes, signed.note] };
-    return { meta: next, league: signed.league, extras: signed.extras };
+    for (const offer of [pick, ...offers.filter(o => o !== pick)]) {
+      const signed = signOffer(league, extras, next, offer);
+      if (signed.league === league) continue;
+      return { meta: { ...next, notes: [...next.notes, signed.note] }, league: signed.league, extras: signed.extras };
+    }
   }
   return { meta: next, league, extras };
 }

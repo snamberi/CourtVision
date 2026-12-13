@@ -8,7 +8,7 @@ import { LiveRotation } from './liveRotation';
 import { createMilestonePerformance, recordMilestoneShot } from './milestonePerformance';
 import { RNG } from './rng';
 import { computeRuleMods } from './ruleMods';
-import { computeMakeProbability, RIM_TYPES, THREE_POINT_TYPES, type ShotType } from './shot';
+import { computeMakeProbability, foulDrawingFromRecord, freeThrowMakeProbability, RIM_TYPES, THREE_POINT_TYPES, type ShotType } from './shot';
 import { athleticismOf } from './superstar';
 import { gameOverall } from './overall';
 import { addCompetitiveSkill, competitiveRatingGain } from './ratingBalance';
@@ -19,6 +19,7 @@ import { bondKey } from '../chemistryWeb';
 type Form = ReturnType<typeof createMilestonePerformance>;
 type Rules = ReturnType<typeof computeRuleMods>;
 const bounded = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
+const rimFoulWeight = (rim: boolean) => rim ? 1.44 : .65;
 
 /** A minutes-weighted rotation and a precomputed shot profile instead of live tactical possessions. */
 function teamProfile(team: TeamInput, opponent: TeamInput, input: SimulateGameOptions, rules: Rules, duration: number, rng: RNG, form: Form | undefined) {
@@ -58,7 +59,9 @@ function teamProfile(team: TeamInput, opponent: TeamInput, input: SimulateGameOp
       const context = { type, fatigueLevel: input.settings.fatigueEnabled ? .16 : 0,
         isClutch: false, isPlayoffs: false, shootingVariance: 0, defenderDefensiveIQ: defensiveIQ, ruleMods: rules.shot,
         historicalAccuracy: three ? historical?.threeAccuracy : historical?.twoAccuracy,
-        historicalNeutral: three ? historical?.neutralThree : historical?.neutralTwo };
+        historicalNeutral: three ? historical?.neutralThree : historical?.neutralTwo,
+        // The fast engine's shot and contest mix ran high from three against recorded percentages.
+        historicalCalibration: three && historical?.freeThrows ? -.018 : undefined };
       const open = computeMakeProbability(player.attributes, { ...context, contest: 'open' }, player.flags, .5);
       const light = computeMakeProbability(player.attributes, { ...context, contest: 'light' }, player.flags, .5);
       const contest = computeMakeProbability(player.attributes, { ...context, contest: 'contested' }, player.flags, .5);
@@ -76,11 +79,24 @@ function teamProfile(team: TeamInput, opponent: TeamInput, input: SimulateGameOp
       for (const shot of diet) if (shot.three) shot.weight *= scale;
       threeWeight *= scale;
     }
+    let foulDrawing = 1;
+    if (historical?.freeThrows) {
+      let attempts = 0, freeThrows = 0;
+      for (const shot of diet) {
+        const foul = .111 * rimFoulWeight(shot.rim);
+        attempts += shot.weight * (1 - foul);
+        freeThrows += shot.weight * foul * (shot.three ? 3 : 2);
+      }
+      foulDrawing = foulDrawingFromRecord(historical.freeThrows.attemptsPerFieldGoal, freeThrows / Math.max(.001, attempts));
+    }
     const scoringOption = team.scoringOptions?.[1] === season.playerId ? 1.17 : 1;
+    // Recorded attempt shares already include the extra possessions high-usage players take.
+    const recordedUsage = historical?.freeThrows ? historical.shotRate * (300 * .38 ** .2)
+      : historical ? 300 * historical.shotRate ** 1.2 : undefined;
     return {
       line, diet, threeWeight, otherWeight, season, player, form: form?.get(season.playerId),
-      overall,
-      usage: line.minutes * (historical ? 300 * historical.shotRate ** 1.2 :
+      overall, foulDrawing,
+      usage: line.minutes * (recordedUsage ??
         (25 + season.tendencies.ballDominance + offense.finishing * .3) * (1 + Math.max(0, scoringAbility - 65) / 23)) * scoringOption
         * (player.roleUsageWeight ?? 1),
       passing: line.minutes * (historical ? (.035 + historical.assistRate) ** 1.35 : (20 + offense.passing) * (20 + season.tendencies.passing.assistCreation) / (modernBalance ? 100000 : 1))
@@ -107,8 +123,8 @@ type Profile = ReturnType<typeof teamProfile>;
 type Participant = Profile['players'][number];
 type Weight = 'usage' | 'passing' | 'rebounding' | 'attackingGlass' | 'stealing' | 'blocking' | 'foul';
 
-function foulChance(rim: boolean, settings: SimulateGameOptions['settings'], rules: Rules): number {
-  return bounded(.111 * settings.foulFrequency * rules.freeThrowFrequency * (rim ? 1.44 : .65), 0, .7);
+function foulChance(rim: boolean, settings: SimulateGameOptions['settings'], rules: Rules, foulDrawing: number): number {
+  return bounded(.111 * settings.foulFrequency * rules.freeThrowFrequency * rimFoulWeight(rim) * foulDrawing, 0, .7);
 }
 
 function turnoverChance(shooter: Participant, opponent: Profile, settings: SimulateGameOptions['settings'], rules: Rules): number {
@@ -118,6 +134,8 @@ function turnoverChance(shooter: Participant, opponent: Profile, settings: Simul
 }
 
 function freeThrowChance(shooter: Participant, rules: Rules): number {
+  const historical = shooter.player.historical?.freeThrows;
+  if (historical) return freeThrowMakeProbability(shooter.player.attributes.offense.freeThrow, rules.shot.freeThrowDifficulty, shooter.player.flags, historical);
   return bounded((.46 + shooter.player.attributes.offense.freeThrow * .004) / Math.max(.1, rules.shot.freeThrowDifficulty), .05, .99);
 }
 
@@ -129,7 +147,7 @@ function expectedRating(team: Profile, opponent: Profile, settings: SimulateGame
     const ft = freeThrowChance(shooter, rules);
     let shotPoints = 0, weight = 0, miss = 0;
     for (const shot of shooter.diet) {
-      const foul = foulChance(shot.rim, settings, rules);
+      const foul = foulChance(shot.rim, settings, rules, shooter.foulDrawing);
       const made = bounded(shot.probability + team.creation * .020, 0, 1) * (shot.rim ? .922 : .968);
       shotPoints += shot.weight * (foul * ft + (1 - foul) * made) * (shot.three ? 3 : 2);
       miss += shot.weight * (1 - foul) * (1 - made);
@@ -234,7 +252,7 @@ export function simulateBackgroundGame(input: SimulateGameOptions, compact = fal
       const stats = owner.line;
       const shot = pickShot(owner, rng);
       let points = 0;
-      if (rng.chance(foulChance(shot.rim, settings, rules))) {
+      if (rng.chance(foulChance(shot.rim, settings, rules, owner.foulDrawing))) {
         pick(foe, 'foul', rng).line.pf++;
         const attempts = shot.three ? 3 : 2;
         stats.fta += attempts;

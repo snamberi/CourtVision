@@ -1,12 +1,13 @@
 import { realNationality } from '../worldGames/data';
-import type { PlayerSeason, PositionSuitability } from '../simulation/types';
+import type { Attributes, PlayerSeason, PositionSuitability } from '../simulation/types';
 import { makeDefaultSeason } from '../simulation/presets/samplePlayers';
-import { calculateOverall, calculateRatings, legacyOverall } from '../simulation/engine/overall';
+import { calculateOverall, calculateRatings, calibrateOverall, legacyOverall } from '../simulation/engine/overall';
 import { historicalCourtRole, type HistoricalImpactProfile, type HistoricalImpactSnapshot } from '../simulation/engine/playerImpact';
 import { resolveEffectivePlayer } from '../simulation/engine/effective';
 import { RNG } from '../simulation/engine/rng';
 import { syncPotential, compressElitePotential } from '../simulation/engine/potential';
-import { seasonSkills, threeRating, type SeasonObservation } from './seasonSkills';
+import { seasonSkills, threeRating, type RecordedSkillCeilings, type SeasonObservation } from './seasonSkills';
+import { CURRENT_HISTORICAL_ATTRIBUTES } from './datasetInfo';
 
 /* Real players as simulation players.
  * Their headline rating is Court Vision's own Overall computed from statistics by the dataset builder (each season's
@@ -22,7 +23,7 @@ export interface RealProfile {
   dbpm: number | null; obpm: number | null;
   observed?: SeasonObservation;
 }
-export type HistoricalAttributeModel = 'legacy' | 'season-v1';
+export type HistoricalAttributeModel = 'legacy' | 'season-v1' | typeof CURRENT_HISTORICAL_ATTRIBUTES;
 /** A reference point on Court Vision's Overall scale: [season start year, Overall, source]. */
 export type RatingFrame = [startYear: number, ovr: number, source: string];
 
@@ -42,7 +43,7 @@ export interface RealPlayerInfo {
   id: string; dataset: string;
   /** End year of the recorded season used for these attributes. */
   attributeSeason?: number;
-  attributeModel?: 'season-v1';
+  attributeModel?: Exclude<HistoricalAttributeModel, 'legacy'>;
   /** Difference between the starting skill fit and the reference curve when recorded skill ceilings limit the fit. */
   referenceOffset?: number;
   impact?: HistoricalImpactSnapshot;
@@ -56,7 +57,7 @@ export interface RealPlayerInfo {
   /** Season from which Court Vision development took over because the reference trajectory had ended. */
   fallbackSince?: string;
   /** Skill ceilings supported by the recorded rates, retained when applying the historical development curve. */
-  caps?: { block: number; dreb: number; oreb: number; three?: number; freeThrow?: number; passing?: number; steal?: number };
+  caps?: { block: number; dreb: number; oreb: number; three?: number; freeThrow?: number; passing?: number; steal?: number; recordedSkills?: RecordedSkillCeilings };
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -142,6 +143,24 @@ function capThrees(o: PlayerSeason['attributes']['offense'], cap: number, floor?
   for (const k of THREE_KEYS) o[k] = Math.min(o[k], Math.max(cap, floor?.[k] ?? 0));
 }
 
+function capRecordedSkills(attributes: Attributes, caps: RecordedSkillCeilings, floor?: Attributes) {
+  const { offense, defense } = attributes;
+  const limit = (value: number, maximum: number, existing = 0) => Math.min(value, Math.max(maximum, existing));
+  for (const key of ['finishing', 'closeShot', 'drivingLayup'] as const) offense[key] = limit(offense[key], caps.finishing, floor?.offense[key]);
+  for (const key of ['midrange', 'longMidrange'] as const) offense[key] = limit(offense[key], caps.midrange, floor?.offense[key]);
+  for (const key of ['postControl', 'postHook'] as const) offense[key] = limit(offense[key], caps.post, floor?.offense[key]);
+  offense.postFade = limit(offense.postFade, Math.round((caps.post + caps.midrange) / 2), floor?.offense.postFade);
+  offense.drivingDunk = limit(offense.drivingDunk, caps.drivingDunk, floor?.offense.drivingDunk);
+  offense.standingDunk = limit(offense.standingDunk, caps.standingDunk, floor?.offense.standingDunk);
+  offense.touch = limit(offense.touch, Math.round((caps.finishing + caps.midrange) / 2), floor?.offense.touch);
+  offense.ballSecurity = limit(offense.ballSecurity, caps.ballSecurity, floor?.offense.ballSecurity);
+  for (const key of ['perimeterDefense', 'closeout'] as const) defense[key] = limit(defense[key], caps.perimeter, floor?.defense[key]);
+  defense.interiorDefense = limit(defense.interiorDefense, caps.interior, floor?.defense.interiorDefense);
+  defense.contest = limit(defense.contest, Math.round((caps.perimeter + caps.interior) / 2), floor?.defense.contest);
+  defense.pickAndRollDefense = limit(defense.pickAndRollDefense, Math.round((caps.perimeter + caps.defensiveIQ) / 2), floor?.defense.pickAndRollDefense);
+  for (const key of ['defensiveIQ', 'defensiveAwareness', 'helpDefense'] as const) defense[key] = limit(defense[key], caps.defensiveIQ, floor?.defense[key]);
+}
+
 function build(seed: RealPlayerSeed, season: string, teamId: string | null, age: number, caliber: number,
   skills: ReturnType<typeof seasonSkills> | undefined, pos: PositionSuitability): PlayerSeason {
   const rng = new RNG(hash(seed.id));
@@ -177,6 +196,7 @@ function build(seed: RealPlayerSeed, season: string, teamId: string | null, age:
     d.defensiveRebounding = a(clamp(.46 + (ceil.dreb - 36) * .018, .47, 1.27));
     d.defensiveDiscipline = a(g.defensiveIQ * skills.defensiveDiscipline);
     d.blockIQ = Math.min(d.blockIQ, ceil.block + 10);
+    if (skills.caps.recordedSkills) capRecordedSkills(s.attributes, skills.caps.recordedSkills);
   }
   d.block = Math.min(d.block, ceil.block); d.blockTiming = Math.min(d.blockTiming, ceil.block); d.rimProtection = Math.min(d.rimProtection, ceil.block + 6);
   d.defensiveRebounding = Math.min(d.defensiveRebounding, ceil.dreb); o.offensiveRebounding = Math.min(o.offensiveRebounding, ceil.oreb);
@@ -251,23 +271,32 @@ function archetypeLabel(g: ReturnType<typeof groupsFrom>, pos: PositionSuitabili
 
 /** Fits skills to the reference Overall within the limits supported by the player's recorded rates. */
 export function buildRealPlayer(seed: RealPlayerSeed, season: string, teamId: string | null, age: number, targetCv: number, dataset: string): PlayerSeason {
-  const pos = positionsFrom(seed.pos, seed.heightIn ?? 78);
-  const skills = seed.attributeModel === 'season-v1' ? seasonSkills(seed.profile, pos) : undefined;
+  const heightIn = seed.heightIn ?? 78;
+  const pos = positionsFrom(seed.pos, heightIn);
+  const { attributeModel } = seed;
+  const revised = attributeModel === CURRENT_HISTORICAL_ATTRIBUTES;
+  const baseline = attributeModel && attributeModel !== 'legacy' ? seasonSkills(seed.profile, pos, false, heightIn, 0) : undefined;
+  const skills = revised ? seasonSkills(seed.profile, pos, true, heightIn, seed.impact?.defensiveHonors ?? 0) : baseline;
   let lo = 5, hi = 140;
   for (let i = 0; i < 20; i++) {
-    const mid = (lo + hi) / 2, p = build(seed, season, teamId, age, mid, skills, pos);
+    // A more precise skill estimate should never push up an unrelated rating just to hit the reference Overall.
+    const mid = (lo + hi) / 2, p = build(seed, season, teamId, age, mid, baseline, pos);
     if (legacyOverall(p) < targetCv) lo = mid; else hi = mid;
   }
   const best = build(seed, season, teamId, age, hi, skills, pos);
   const referenceOffset = skills ? Math.min(0, legacyOverall(best) - targetCv) : 0;
   best.real = { id: seed.id, dataset, rating: seed.rating, frames: seed.frames, appliedSeason: season, coverageEndYear: seed.frames.length ? seed.frames[seed.frames.length - 1][0] : seed.rating.startYear, caps: skills?.caps ?? rateCeilings(seed.profile),
-    ...(skills ? { attributeModel: 'season-v1', attributeSeason: seed.profile?.observed?.end, referenceOffset: referenceOffset || undefined } : {}) };
+    ...(attributeModel && attributeModel !== 'legacy' ? { attributeModel, attributeSeason: seed.profile?.observed?.end, referenceOffset: referenceOffset || undefined } : {}) };
   if (seed.impact) {
     const { role, ...profile } = seed.impact;
     const effective = role && resolveEffectivePlayer(best);
     best.real.impact = {
       ...profile, season, skillOverall: calculateRatings(best, 'impact-v2').exactOverall,
-      role: role && effective ? historicalCourtRole(role, effective.attributes, effective.flags, best.tendencies.shot) : undefined,
+      ...(revised && profile.bpm == null && seed.rating.source !== 'default' ? { productionOverall: calibrateOverall(targetCv) } : {}),
+      role: role && effective ? historicalCourtRole(
+        skills?.freeThrows && role.threeAccuracy != null ? { ...role, threeAccuracy: skills.rates.threePct } : role,
+        effective.attributes, effective.flags, best.tendencies.shot, skills?.freeThrows,
+      ) : undefined,
     };
   }
   // His real national team (for the World Games).
@@ -320,6 +349,7 @@ export function rescaleToOverall(p: PlayerSeason, targetCv: number, measureOvera
       if (caps.freeThrow != null) o.freeThrow = Math.min(o.freeThrow, Math.max(caps.freeThrow, src.offense.freeThrow));
       if (caps.passing != null) for (const key of PASS_KEYS) o[key] = Math.min(o[key], Math.max(caps.passing, src.offense[key]));
       if (caps.steal != null) for (const key of STEAL_KEYS) d[key] = Math.min(d[key], Math.max(caps.steal, src.defense[key]));
+      if (caps.recordedSkills) capRecordedSkills(next.attributes, caps.recordedSkills, src);
     }
     return next;
   };

@@ -2,21 +2,27 @@ import { blendHistoricalOverall, type HistoricalImpactProfile } from '../simulat
 import { calibrateOverallExact } from '../simulation/engine/overall';
 import type { HistSeasonRow, NbaHistory } from './nbaHistoryData';
 
-const honorsByArchive = new WeakMap<NbaHistory, Map<number, Map<number, number>>>();
+interface SeasonHonors { impact: number; defense: number }
+const honorsByArchive = new WeakMap<NbaHistory, Map<number, Map<number, SeasonHonors>>>();
 
-function honors(history: NbaHistory): Map<number, Map<number, number>> {
+function honors(history: NbaHistory): Map<number, Map<number, SeasonHonors>> {
   const cached = honorsByArchive.get(history);
   if (cached) return cached;
-  const indexed = new Map<number, Map<number, number>>();
-  const add = (year: number, player: number, value: number) => {
-    const season = indexed.get(year) ?? new Map<number, number>();
-    season.set(player, (season.get(player) ?? 0) + value);
+  const indexed = new Map<number, Map<number, SeasonHonors>>();
+  const add = (year: number, player: number, impact: number, defense = 0) => {
+    const season = indexed.get(year) ?? new Map<number, SeasonHonors>();
+    const previous = season.get(player);
+    season.set(player, { impact: (previous?.impact ?? 0) + impact, defense: (previous?.defense ?? 0) + defense });
     indexed.set(year, season);
   };
   for (const award of history.teamAwards) if (award.award === 'allDefense' && (award.rank === 1 || award.rank === 2)) {
-    add(award.season, award.player, award.rank === 1 ? 1.8 : 1);
+    const value = award.rank === 1 ? 1.8 : 1;
+    add(award.season, award.player, value, value);
   }
   for (const star of history.allStars) if (star.league === 'NBA' && !star.replaced) add(star.season, star.player, .65);
+  for (const award of history.awards) if (award.award === 'dpoy' && award.winner) {
+    add(award.season, award.player, 0, 1);
+  }
   honorsByArchive.set(history, indexed);
   return indexed;
 }
@@ -29,12 +35,13 @@ export function impactProfileFromSeason(history: NbaHistory, row: HistSeasonRow 
   const games = stats.g ?? 0;
   if (minutes <= 0 || games <= 0) return;
   const rebounding = Math.max(0, Math.min(2.2, ((adv?.trb_percent ?? 0) - 16) * .20));
-  const evidence = (honors(history).get(row.season)?.get(row.player) ?? 0) + rebounding;
+  const awards = honors(history).get(row.season)?.get(row.player);
+  const evidence = (awards?.impact ?? 0) + rebounding;
   const attempts = stats.fga ?? 0;
   const threes = stats.x3pa ?? 0;
   const twos = attempts - threes;
   return {
-    minutes, games, starts: stats.gs ?? 0, evidence, bpm: adv?.bpm ?? undefined,
+    minutes, games, starts: stats.gs ?? 0, evidence, bpm: adv?.bpm ?? undefined, defensiveHonors: awards?.defense,
     ...(minutes >= 80 && stats.fga != null && stats.ast != null ? { role: {
       shotRate: Math.max(.09, (attempts + .4 * (stats.fta ?? 0) + 38) / (minutes + 100)),
       assistRate: (stats.ast + 8) / (minutes + 100),

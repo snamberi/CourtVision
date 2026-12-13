@@ -1,4 +1,4 @@
-import { NBA_HISTORY_DATASET } from './datasetInfo';
+import { CURRENT_HISTORICAL_ATTRIBUTES, NBA_HISTORY_DATASET } from './datasetInfo';
 import { seedFor } from './historicalLeague';
 import type { NbaHistory } from './nbaHistoryData';
 import { buildRealPlayer, type RealPlayerSeed } from './realPlayers';
@@ -21,14 +21,14 @@ function matchesTemplate(saved: object, template: object): boolean {
 export function historicalAttributeUpgrade(h: NbaHistory) {
   const updatePlayer = (player: PlayerSeason, draft = false): PlayerSeason => {
     const real = player.real;
-    if (!real || real.attributeModel || real.dataset !== NBA_HISTORY_DATASET || real.fallbackSince || real.rating.kind === 'interpolated'
+    if (!real || real.attributeModel === CURRENT_HISTORICAL_ATTRIBUTES || real.dataset !== NBA_HISTORY_DATASET || real.fallbackSince || real.rating.kind === 'interpolated'
         || player.source !== 'historical' || player.lockRatings || player.lockedRatings?.length || player.ownDevelopment
         || player.overall.mode !== 'AUTO' || player.highRatings || player.extendedCareerRatings || player.pendingSeasonAttributes || player.deferredTraining) return player;
     const identity = h.byId.get(real.id);
     if (!identity) return player;
     const end = player.importedFrom?.season ?? real.rating.startYear + 1;
     const profileEnds = draft ? [end, end + 1] : player.importedFrom ? [end - 1, end, end - 2] : [end - 1, end - 2, end];
-    const base = seedFor(h, identity, end, profileEnds, 'legacy');
+    const base = seedFor(h, identity, end, profileEnds, real.attributeModel ?? 'legacy');
     // Draft-only profiles (no NBA minutes) may carry a draft-slot rating rather than a season reference.
     const build = (seed: RealPlayerSeed) => buildRealPlayer({ ...seed, rating: real.rating }, player.season, player.teamId, player.age, real.rating.ovr, real.dataset);
     const old = build(base);
@@ -42,20 +42,20 @@ export function historicalAttributeUpgrade(h: NbaHistory) {
     };
   };
   const updateSeed = <T extends RealPlayerSeed>(saved: T): T => {
-    if (saved.attributeModel === 'season-v1') return saved;
+    if (saved.attributeModel === CURRENT_HISTORICAL_ATTRIBUTES) return saved;
     const player = h.byId.get(saved.id);
     const end = saved.rating.startYear + 1;
     const profile = player && saved.profile ? seedFor(h, player, end, [end]).profile : null;
-    return { ...saved, profile, attributeModel: 'season-v1' };
+    return { ...saved, profile, attributeModel: CURRENT_HISTORICAL_ATTRIBUTES };
   };
   const updateSeeds = <T extends RealPlayerSeed>(groups: Record<string, T[]>): Record<string, T[]> =>
     Object.fromEntries(Object.entries(groups).map(([year, seeds]) => [year, seeds.map(updateSeed)]));
 
   return {
     league(league: League): League {
-      if (!league.historical || league.historical.attributeModel) return league;
+      if (!league.historical || league.historical.attributeModel === CURRENT_HISTORICAL_ATTRIBUTES) return league;
       return { ...league, teams: league.teams.map(team => ({ ...team, seasons: team.seasons.map(p => updatePlayer(p)) })),
-        historical: { ...league.historical, attributeModel: 'season-v1',
+        historical: { ...league.historical, attributeModel: CURRENT_HISTORICAL_ATTRIBUTES,
           futureClasses: updateSeeds(league.historical.futureClasses), futureDebuts: updateSeeds(league.historical.futureDebuts) } };
     },
     extras(extras: GMLeagueExtras): GMLeagueExtras {

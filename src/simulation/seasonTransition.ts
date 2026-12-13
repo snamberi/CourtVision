@@ -98,9 +98,10 @@ export function rollFreeAgentsForward(league: League, freeAgents: PlayerSeason[]
     if (fa.season === newSeason) { out.push(fa); continue; }
     const lastTeam = fa.seasonStints?.at(-1)?.teamId ?? priorTeamId(fa);
     const stats = fa.seasonStats;
-    const played = !!stats && (stats.gamesPlayed > 0 || (fa.playoffStats?.gamesPlayed ?? 0) > 0);
-    const archived: CareerSeasonRecord | null = played ? {
-      season: fa.season, teamId: lastTeam, age: fa.age, overall: calculateOverall(fa), // his own season label (older saves could be a year behind)
+    const played = (stats?.gamesPlayed ?? 0) > 0 || (fa.playoffStats?.gamesPlayed ?? 0) > 0;
+    // The Career timeline records seasons spent entirely unsigned as zero-game years.
+    const archived: CareerSeasonRecord | null = played || fa.careerPlayer ? {
+      season: fa.season, teamId: played ? lastTeam : null, age: fa.age, overall: calculateOverall(fa), // his own season label (older saves could be a year behind)
       stats: stats ?? emptySeasonStatTotals(), milestones: fa.seasonMilestones ?? emptySeasonMilestones(),
       ...(fa.playoffStats ? { playoffStats: fa.playoffStats } : {}),
       ...(advanced.get(fa.playerId) ? { advanced: advanced.get(fa.playerId) } : {}),

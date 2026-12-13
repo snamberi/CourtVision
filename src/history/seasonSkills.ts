@@ -2,6 +2,20 @@ import type { HistSeasonRow } from './nbaHistoryData';
 import type { RealProfile } from './realPlayers';
 import type { PositionSuitability } from '../simulation/types';
 
+export interface ShotSample { pct: number; attempts: number }
+
+export interface RecordedSkillCeilings {
+  finishing: number;
+  midrange: number;
+  post: number;
+  drivingDunk: number;
+  standingDunk: number;
+  ballSecurity: number;
+  perimeter: number;
+  interior: number;
+  defensiveIQ: number;
+}
+
 export interface SeasonObservation {
   end: number;
   minutes: number;
@@ -12,7 +26,8 @@ export interface SeasonObservation {
   reboundsPer36: number | null;
   foulsPer36: number | null;
   defensiveReboundPct: number | null;
-  recentThrees?: { pct: number; attempts: number };
+  recentThrees?: ShotSample;
+  recentFreeThrows?: ShotSample;
 }
 
 /** Preserve missing counts. An era without a recorded stat contributes no observations of that skill. */
@@ -39,19 +54,27 @@ export function threeRating(pct: number): number {
 }
 
 /** Estimate related skills from the same evidence and shrink short samples toward positional norms. */
-export function seasonSkills(profile: RealProfile | null, pos: PositionSuitability) {
+export function seasonSkills(profile: RealProfile | null, pos: PositionSuitability, revised: boolean, heightIn: number, defensiveHonors: number) {
   const observed = profile?.observed;
   const minutes = observed?.minutes;
   const big = pos.C >= 90 || pos.PF >= 90;
   const guard = pos.PG >= 90 || pos.SG >= 90;
-  const ftPct = adjust(profile?.ftPct, observed?.freeThrowAttempts, big ? .72 : guard ? .78 : .76, 24);
+  const ftPrior = big ? .72 : guard ? .78 : .76;
+  const ftAttempts = observed?.freeThrowAttempts ?? 0;
+  const recentFT = revised ? observed?.recentFreeThrows : undefined;
+  const previousFT = adjust(recentFT?.pct, recentFT?.attempts, ftPrior, 50);
+  const ftPct = adjust(profile?.ftPct, ftAttempts, previousFT, 24 + Math.min(85, (recentFT?.attempts ?? 0) * .25));
   const recent = observed?.recentThrees;
   const attempts = observed?.threeAttempts ?? 0;
   const priorThree = adjust(recent?.pct, recent?.attempts, big ? .31 : .33, 60);
   const usefulPast = Math.min(240, (recent?.attempts ?? 0) * .55) * Math.max(0, 1 - attempts / 180);
   const threePct = adjust(profile?.threePct, attempts, priorThree, 36 + usefulPast);
   // A few makes or misses say very little. With no attempts, use a conservative shooting prior and keep usage separate.
-  const three = rating(adjust(threeRating(threePct), attempts + usefulPast, big ? 44 : guard ? 58 : 53, 22));
+  // Leave room for elite percentages and reward sustaining a good percentage on a high shooting workload.
+  const threesPer36 = (36 * attempts + 300 * (big ? 1 : 3)) / ((minutes ?? 0) + 300);
+  const volumeCredit = clamp((threesPer36 - 4) * 1.3, 0, 8) * clamp((threePct - .32) / .07, 0, 1);
+  const threeSkill = revised ? rating(72 + (threePct - .35) * (threePct <= .35 ? 350 : 275) + volumeCredit) : threeRating(threePct);
+  const three = rating(adjust(threeSkill, attempts + usefulPast, big ? 44 : guard ? 58 : 53, 22));
   const ft = rating((ftPct - .445) / .0056);
   const astPrior = guard ? 22 : big ? 9 : 13;
   const trbPrior = big ? 15 : guard ? 7 : 10;
@@ -73,15 +96,38 @@ export function seasonSkills(profile: RealProfile | null, pos: PositionSuitabili
     dbpm: adjust(profile?.dbpm, minutes, 0, 330),
     obpm: adjust(profile?.obpm, minutes, 0, 330),
   };
+  const fieldGoalAttempts = (observed?.twoAttempts ?? 0) + (observed?.threeAttempts ?? 0);
+  const freeThrows = revised && observed?.freeThrowAttempts != null ? {
+    accuracy: ftPct,
+    attemptsPerFieldGoal: adjust(profile?.ftRate, fieldGoalAttempts, big ? .32 : .25, 85),
+    rating: ft,
+  } : undefined;
+  const dbpm = clamp(rates.dbpm, -3.5, 4.5);
+  const finishing = rating(70 + (rates.twoPct - .46) * 180 + (big ? 4 : 0) + (rates.ftRate - .25) * 15);
+  const drivingDunk = rating(finishing + (heightIn - 80) * 4.4);
+  const recordedSkills: RecordedSkillCeilings | undefined = revised ? {
+    // Overall has limited influence on skills where the archive gives separate evidence.
+    finishing,
+    midrange: rating(63 + (rates.twoPct - .455) * 123 + (ftPct - .73) * 59),
+    // Shot charts are unavailable. Post play and dunking use positional and size estimates.
+    post: rating(finishing + (big ? 2 : guard ? -25 : -11) + (heightIn - 78) * .65),
+    drivingDunk,
+    standingDunk: rating(drivingDunk + (big ? 5 : -11)),
+    ballSecurity: profile?.tovPct != null ? rating(82 + (13 + (usgPct - 19) * .18 - tovPct) * 2.4) : 99,
+    perimeter: rating(62 + (guard ? 7 : big ? -2 : 4) + (stlPct - (guard ? 1.65 : 1.35)) * 7 + dbpm * 3.9 + defensiveHonors * 5),
+    interior: rating(47 + (big ? 19 : guard ? -3 : 7) + (heightIn - 78) * 1.35 + (blkPct - (big ? 2 : .65)) * 3
+      + (drbPct - (big ? 20 : guard ? 11 : 15)) * .35 + dbpm * 3.25 + defensiveHonors * 3.8),
+    defensiveIQ: rating(67 + dbpm * 3.1 + defensiveHonors * 4),
+  } : undefined;
   return {
-    rates, ft, three, guard, big,
+    rates, ft, three, guard, big, freeThrows,
     ballSecurity: clamp(1 + (13 + (usgPct - 19) * .18 - tovPct) * .018, .78, 1.15),
     defensiveDiscipline: clamp(1 + ((big ? 3.8 : 3.1) - adjust(observed?.foulsPer36, minutes, big ? 3.8 : 3.1, 300)) * .042, .83, 1.12),
     caps: {
       three, freeThrow: ft, passing: rating(44 + astPct * 1.41),
       steal: rating(40 + stlPct * 16.5), block: rating(clamp(36 + blkPct * 12, 39, 99)),
       dreb: rating(clamp(36 + drbPct * 2.05, 43, 99)),
-      oreb: rating(clamp(34 + orbPct * 4.25, 38, 99)),
+      oreb: rating(clamp(34 + orbPct * 4.25, 38, 99)), recordedSkills,
     },
   };
 }

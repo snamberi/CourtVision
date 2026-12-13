@@ -1,6 +1,6 @@
 import type { Attributes, GameSettings, PlayerSeason } from '../types';
 import { isCareerGod } from './godMode';
-import { computeMakeProbability, THREE_POINT_TYPES, type ShotType } from './shot';
+import { andOneProbability, computeMakeProbability, foulDrawingFromRecord, foulDrawProbability, THREE_POINT_TYPES, type ShotType } from './shot';
 import type { AggregatedFlags } from './effective';
 
 export interface ImpactSkills {
@@ -26,6 +26,14 @@ export interface HistoricalRole {
 export interface HistoricalCourtRole extends HistoricalRole {
   neutralTwo: number;
   neutralThree: number;
+  freeThrows?: HistoricalFreeThrows;
+  shootingFoulMultiplier?: number;
+}
+
+export interface HistoricalFreeThrows {
+  accuracy: number;
+  rating: number;
+  attemptsPerFieldGoal: number;
 }
 
 export interface HistoricalImpactProfile {
@@ -34,6 +42,8 @@ export interface HistoricalImpactProfile {
   starts: number;
   bpm?: number;
   evidence: number;
+  defensiveHonors?: number;
+  productionOverall?: number;
   role?: HistoricalRole;
 }
 
@@ -126,23 +136,43 @@ export function impactOverall(impact: number): number {
 }
 
 export function blendHistoricalOverall(skill: number, profile: HistoricalImpactProfile, baseline = skill): number {
-  if (profile.bpm == null || profile.minutes <= 0) return skill;
-  const historical = impactOverall(profile.bpm + 2 + Math.max(0, Math.min(4, profile.evidence)));
+  const historical = profile.bpm == null ? profile.productionOverall
+    : impactOverall(profile.bpm + 2 + Math.max(0, Math.min(4, profile.evidence)));
+  if (historical == null || profile.minutes <= 0) return skill;
   const weight = Math.min(.84, profile.minutes / (profile.minutes + 500));
   return Math.min(99, skill + Math.max(-13, Math.min(24, (historical - baseline) * weight)));
 }
 
 export function historicalCourtRole(role: HistoricalRole, attributes: Attributes, flags: AggregatedFlags,
-  shots: Record<ShotType, number>): HistoricalCourtRole {
+  shots: Record<ShotType, number>, freeThrows?: HistoricalFreeThrows): HistoricalCourtRole {
   let twoTotal = 0, twoWeight = 0, threeTotal = 0, threeWeight = 0;
+  let twoFreeThrows = 0, threeFreeThrows = 0, twoFieldGoals = 0, threeFieldGoals = 0;
   for (const [type, tendency] of Object.entries(shots) as [ShotType, number][]) {
     if (tendency <= 0) continue;
     const context = { type, fatigueLevel: .18, isClutch: false, isPlayoffs: false, shootingVariance: 0 };
     const neutral = .25 * computeMakeProbability(attributes, { ...context, contest: 'open' }, flags, .5)
       + .40 * computeMakeProbability(attributes, { ...context, contest: 'light' }, flags, .5)
       + .35 * computeMakeProbability(attributes, { ...context, contest: 'contested' }, flags, .5);
-    if (THREE_POINT_TYPES.includes(type)) { threeTotal += neutral * tendency; threeWeight += tendency; }
+    const three = THREE_POINT_TYPES.includes(type);
+    if (three) { threeTotal += neutral * tendency; threeWeight += tendency; }
     else { twoTotal += neutral * tendency; twoWeight += tendency; }
+    if (freeThrows) {
+      const foul = .25 * foulDrawProbability(type, 'open', 60, 1)
+        + .4 * foulDrawProbability(type, 'light', 60, 1) + .35 * foulDrawProbability(type, 'contested', 60, 1);
+      const bonus = .25 * andOneProbability(type, 'open') + .4 * andOneProbability(type, 'light') + .35 * andOneProbability(type, 'contested');
+      const fga = (1 - foul) * tendency;
+      const fta = (foul * (three ? 3 : 2) + (1 - foul) * neutral * bonus) * tendency;
+      if (three) { threeFieldGoals += fga; threeFreeThrows += fta; }
+      else { twoFieldGoals += fga; twoFreeThrows += fta; }
+    }
   }
-  return { ...role, neutralTwo: twoWeight ? twoTotal / twoWeight : .50, neutralThree: threeWeight ? threeTotal / threeWeight : .35 };
+  const snapshot: HistoricalCourtRole = { ...role, neutralTwo: twoWeight ? twoTotal / twoWeight : .50, neutralThree: threeWeight ? threeTotal / threeWeight : .35 };
+  if (freeThrows) {
+    const share = role.threeShare ?? threeWeight / Math.max(1, twoWeight + threeWeight);
+    const neutralRate = (1 - share) * twoFreeThrows / Math.max(1, twoFieldGoals) + share * threeFreeThrows / Math.max(1, threeFieldGoals);
+    // Non-shooting bonus and intentional fouls retain their usual rules.
+    snapshot.shootingFoulMultiplier = foulDrawingFromRecord(Math.max(0, freeThrows.attemptsPerFieldGoal - .04), neutralRate);
+    snapshot.freeThrows = freeThrows;
+  }
+  return snapshot;
 }

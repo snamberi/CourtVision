@@ -55,10 +55,10 @@ describe('leagues from the first NBA history data version', () => {
   });
 });
 
-it('refreshes default historical attributes in a legacy save and preserves Sandbox edits', async () => {
+it.each(['legacy', 'season-v1'] as const)('refreshes default attributes from %s and preserves Sandbox edits', async (attributeModel) => {
   const history = await loadHistoryForTests();
-  const old = buildHistoricalLeague(history, 2016, { realDevelopment: true, difficulty: 'normal', attributeModel: 'legacy' });
-  delete old.league.historical!.attributeModel;
+  const old = buildHistoricalLeague(history, 2016, { realDevelopment: true, difficulty: 'normal', attributeModel });
+  if (attributeModel === 'legacy') delete old.league.historical!.attributeModel;
   const warriors = old.league.teams.find(team => team.teamId === 'GSW')!;
   const edited = warriors.seasons.find(p => p.playerId === 'Draymond Green')!;
   edited.attributes.offense.threePoint = 108;

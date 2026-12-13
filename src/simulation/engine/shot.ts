@@ -4,6 +4,7 @@ import type { Attributes, ShotTendencies } from '../types';
 import type { AggregatedFlags } from './effective';
 import type { RNG } from './rng';
 import type { ShotRuleMods, ShotTypeWeightMods } from './ruleMods';
+import type { HistoricalFreeThrows } from './playerImpact';
 
 export type ShotType =
   | 'rim' | 'close' | 'layup' | 'dunk'
@@ -30,6 +31,7 @@ export interface ShotContext {
   hotHandBonus?: number;
   historicalAccuracy?: number;
   historicalNeutral?: number;
+  historicalCalibration?: number;
   teamShotQuality?: number;
   passQuality?: number;
   /** An extreme passer can create a much easier look for a teammate. */
@@ -261,7 +263,7 @@ export function computeMakeProbability(
   if (category === 'three' && p > THREE_SOFT_CAP) p = THREE_SOFT_CAP + (p - THREE_SOFT_CAP) * 0.25;
   if (ctx.historicalAccuracy != null && ctx.historicalNeutral != null) {
     // Recorded shooting percentages include blocked attempts. The shot roll happens after the block check.
-    const target = ctx.historicalAccuracy / (category === 'three' ? .985 : .94);
+    const target = (ctx.historicalAccuracy + (ctx.historicalCalibration ?? 0)) / (category === 'three' ? .985 : .94);
     p = .18 * p + .82 * (target + .65 * (p - ctx.historicalNeutral));
   }
   p += (ctx.teamShotQuality ?? 0) + (ctx.passQuality ?? 0);
@@ -325,8 +327,19 @@ export function andOneProbability(type: ShotType, contest: ContestLevel): number
   return base[categoryOf(type)] * contestBoost[contest];
 }
 
-export function resolveFreeThrow(freeThrowRating: number, rng: RNG, difficultyMultiplier = 1, flags?: AggregatedFlags): boolean {
+export function foulDrawingFromRecord(attemptsPerFieldGoal: number, neutralRate: number): number {
+  return Math.max(.38, Math.min(2.45, .25 + .75 * attemptsPerFieldGoal / Math.max(.04, neutralRate)));
+}
+
+export function freeThrowMakeProbability(freeThrowRating: number, difficultyMultiplier = 1, flags?: AggregatedFlags, historical?: HistoricalFreeThrows): number {
   // An average rating lands near the NBA's ~78%; poor shooters sit in the 60s, specialists near 90%.
-  const p = Math.max(0.45, Math.min(0.95, 0.445 + freeThrowRating * 0.0056 * (2 - difficultyMultiplier)));
-  return rng.chance(p + (1 - p) * createAnythingPower(flags?.createAnythingRatings?.offense.freeThrow));
+  const liveSkill = freeThrowRating * 0.0056 * (2 - difficultyMultiplier);
+  const p = historical
+    ? Math.max(.04, Math.min(.985, historical.accuracy + liveSkill - historical.rating * .0056))
+    : Math.max(.45, Math.min(.95, .445 + liveSkill));
+  return p + (1 - p) * createAnythingPower(flags?.createAnythingRatings?.offense.freeThrow);
+}
+
+export function resolveFreeThrow(freeThrowRating: number, rng: RNG, difficultyMultiplier = 1, flags?: AggregatedFlags, historical?: HistoricalFreeThrows): boolean {
+  return rng.chance(freeThrowMakeProbability(freeThrowRating, difficultyMultiplier, flags, historical));
 }

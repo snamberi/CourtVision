@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadNbaHistory, type NbaHistory } from '../../history/nbaHistoryData';
+import { CURRENT_HISTORICAL_ATTRIBUTES } from '../../history/datasetInfo';
 import { attemptLimit, newHunt, rarity, runtimeLimit, type HuntState, type RecordedMatch } from '../../milestone/hunt';
 import { checkMilestone, describeMilestone, formatHuntRuntime, METRICS, newMilestone, UNITS, type Counts, type HuntConfig } from '../../milestone/model';
 import { inspectHuntGame, runHunt } from '../../milestone/runner';
@@ -202,7 +203,7 @@ export function MilestoneHunt({ onBack }: { onBack: () => void }) {
     {tab === 'setup' && <>
       {!data && !error && <p role="status">Loading the NBA player database…</p>}
       <MilestoneSetup history={data} config={config} change={change}
-        onStart={() => start(newHunt({ ...config, performance: 'historic-v2', ratingBalance: 'role-v4', attributeModel: 'season-v1' }))} />
+        onStart={() => start(newHunt({ ...config, performance: 'historic-v2', ratingBalance: 'role-v4', attributeModel: CURRENT_HISTORICAL_ATTRIBUTES }))} />
     </>}
     {viewing && <>
       <div className="milestone-controls">

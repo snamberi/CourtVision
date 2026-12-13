@@ -40,4 +40,11 @@ describe('unsigned free agents at the season rollover', () => {
     expect(rolled.retired.length).toBeGreaterThan(0);
     expect(rolled.freeAgents.length + rolled.retired.length).toBe(vets.length);
   });
+
+  it('records a zero-game year for a Career player who stays unsigned', () => {
+    const { league } = generateFullLeague(113, 4, 13, 10, '2026', { priorSeasons: false });
+    const careerPlayer = { ...league.teams[0].seasons[0], teamId: null, careerPlayer: true as const };
+    const rolled = rollFreeAgentsForward(league, [careerPlayer], '2026', '2027', 10);
+    expect(rolled.freeAgents[0].careerHistory?.at(-1)).toMatchObject({ season: '2026', teamId: null, stats: { gamesPlayed: 0 } });
+  });
 });
