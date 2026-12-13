@@ -3,15 +3,16 @@ import { developSummer, findPlayer, joinDraft, newCareerMeta, startOnTeam, type 
 import { CATEGORIES, categoryValues } from '../career/categories';
 import { startProgress, type Prime } from '../career/create';
 import { careerRankReason } from '../career/modes';
-import { buildHistoricalLeague, lastDraftYear, realDraftClasses } from '../history/historicalLeague';
+import { buildHistoricalLeague, hydrateHistoricalStyles, lastDraftYear, realDraftClasses } from '../history/historicalLeague';
 import { prospectsFromSeeds } from '../history/realRollover';
 import { simulateBackgroundGame } from '../simulation/engine/backgroundGame';
 import { buildStaticOnCourt, simulateGame } from '../simulation/engine/game';
 import { blendHistoricalOverall, impactOverall } from '../simulation/engine/playerImpact';
 import { computeMakeProbability } from '../simulation/engine/shot';
+import { teamMatchup } from '../simulation/engine/teamMatchup';
 import { calculateOverall, calibrateOverall, displayOverall, displayRating, gameOverall, playerCaliber } from '../simulation/engine/overall';
 import { generateFullLeague } from '../simulation/leagueGenerator';
-import { simulateRoundPhased } from '../simulation/league';
+import { simulateRoundPhased, teamGameInput } from '../simulation/league';
 import { simulateCareerRound } from '../workers/careerRound';
 import { runEngineJob } from '../workers/engineJob';
 import { loadHistoryForTests } from './helpers/nbaHistoryFixture';
@@ -115,13 +116,15 @@ it('applies the current model to every generated roster and respects sandbox and
   expect(buildStaticOnCourt(legacyPlayer, [], false, 0).impact!.screening).toBe(0);
   expect(buildStaticOnCourt({ ...player, highRatings: true }, [], false, 0).impact).toBeUndefined();
   const game = { home, away, settings: { ...league.settings, seed: 522 }, capture: 'box' as const };
-  expect(simulateGame(game)).toEqual(simulateGame({ ...game, settings: { ...game.settings, ratingBalance: 'role-v3' } }));
+  expect(simulateGame(game)).toEqual(simulateGame({ ...game, settings: { ...game.settings, ratingBalance: 'role-v4' } }));
   const specialist = { ...player, attributes: { ...player.attributes, defense: {
     ...player.attributes.defense, perimeterDefense: 95, contest: 95, closeout: 95, defensiveAwareness: 95,
   }, physical: { ...player.attributes.physical, agility: 95 } } };
   expect(gameOverall(specialist, 'role-v3')).toBeGreaterThan(gameOverall(specialist, 'impact-v2'));
   expect(buildStaticOnCourt(specialist, [], false, 0).impact!.perimeterPressure).toBeGreaterThan(0);
   expect(buildStaticOnCourt(specialist, [], false, 0, 'impact-v2').impact?.perimeterPressure).toBeUndefined();
+  expect(buildStaticOnCourt(specialist, [], false, 0, 'role-v3').impact?.playmaking).toBeUndefined();
+  expect(buildStaticOnCourt(specialist, [], false, 0, 'role-v4').impact?.playmaking).toBeDefined();
   expect(buildStaticOnCourt(player, [], true, 0).impact).toBeUndefined();
   expect(player).toEqual(original);
   expect([0, 4, 8, 15, 22].map(impactOverall)).toEqual([40, 65, 82, 99, 99]);
@@ -143,6 +146,29 @@ it('uses archived roles across a full league and falls back to attributes when n
   const evolved = { ...player, season: '2030' };
   expect(buildStaticOnCourt(evolved, [], false, 0).historical).toBeUndefined();
   expect(buildStaticOnCourt(evolved, [], false, 0).impact).toBeDefined();
+  const home = teamGameInput(league, 'GSW'), away = teamGameInput(league, 'PHI');
+  const settings = { ...league.settings, ratingBalance: 'role-v4' as const, seed: 173, injuriesEnabled: false };
+  expect(teamMatchup(home, away, settings).home).toBeGreaterThan(0);
+  expect(teamMatchup(home, away, settings).away).toBeLessThan(0);
+  expect(teamMatchup(home, away, settings, 20).home).toBeLessThan(teamMatchup(home, away, settings, 5).home);
+  const previousSave = { ...league, teams: league.teams.map(team => ({ ...team, historicalStyle: undefined })) };
+  expect(hydrateHistoricalStyles(history, previousSave).teams.find(team => team.teamId === 'GSW')?.historicalStyle).toEqual(home.historicalStyle);
+  const moved = { ...home, seasons: home.seasons.map(p => ({ ...p, season: '2030' })) };
+  expect(teamMatchup(moved, moved, settings)).toEqual({ home: 0, away: 0, pace: 1 });
+  const oldSettings = { ...settings, ratingBalance: 'role-v3' as const };
+  expect(teamMatchup(home, away, oldSettings)).toEqual({ home: 0, away: 0, pace: 1 });
+  const game = { home, away, settings, capture: 'box' as const };
+  const neutral = { ...game, home: { ...home, historicalStyle: undefined }, away: { ...away, historicalStyle: undefined } };
+  for (const simulate of [simulateGame, (game: Parameters<typeof simulateGame>[0]) => simulateBackgroundGame(game).result]) {
+    const changed = Array.from({ length: 12 }, (_, i) => settings.seed + i).some(seed => {
+      const seeded = { ...settings, seed };
+      const withStyle = simulate({ ...neutral, home, away, settings: seeded });
+      const without = simulate({ ...neutral, settings: seeded });
+      return withStyle.homeScore !== without.homeScore || withStyle.awayScore !== without.awayScore;
+    });
+    expect(changed).toBe(true);
+  }
+  expect(simulateGame({ ...game, settings: oldSettings })).toEqual(simulateGame({ ...neutral, settings: oldSettings }));
 });
 
 it('uses the chosen age, season, team and progression in a customized Career', () => {

@@ -11,6 +11,7 @@ import { readFavorites } from '../../profile/favorites';
 import type { NbaHistory } from '../../history/nbaHistoryData';
 import type { SeasonStatTotals } from '../../simulation/types';
 import { calculateOverall, displayOverall, displayRating, playerCaliber } from '../../simulation/engine/overall';
+import { needsHistoricalStyles } from '../../simulation/engine/teamMatchup';
 import { teamColors } from '../../simulation/teamColors';
 import { godModeLabel } from '../../simulation/engine/godMode';
 import { addDays, formatSeasonYear as fy, seasonStartDate } from '../../simulation/calendar';
@@ -321,7 +322,14 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
     // An existing career needs the CPU for its own seasons: drop the head start.
     preVersion.current++;
     pre.current?.cancel(); pre.current = null;
-    const world = m.status === 'active' || isUniverseCareer(m) ? await loadWorld(m.id) : null;
+    let world = m.status === 'active' || isUniverseCareer(m) ? await loadWorld(m.id) : null;
+    if (world && needsHistoricalStyles(world.league)) {
+      const savedLeague = world.league;
+      const restored = await Promise.all([import('../../history/nbaHistoryData'), import('../../history/historicalLeague')])
+        .then(async ([data, history]) => history.hydrateHistoricalStyles(await data.loadNbaHistory(), savedLeague))
+        .catch(() => savedLeague);
+      world = { ...world, league: restored };
+    }
     autopilotEnabled.current = false;
     autoRetireEnabled.current = m.autoRetire !== false;
     setActive({ meta: { ...m, autopilot: false }, world: world ?? null });

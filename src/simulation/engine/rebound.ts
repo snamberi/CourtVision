@@ -9,6 +9,7 @@ export interface RebounderCandidate {
   flags: AggregatedFlags;
   isOffense: boolean;
   historicalRate?: number;
+  glass?: number;
 }
 
 /** Calibrated so league-wide offensive rebound rate lands near the NBA's ~25% (it sat at ~47% without it). */
@@ -42,7 +43,7 @@ export function resolveRebound(
     if (c.historicalRate != null) {
       const usualRate = c.isOffense ? 5 : 20;
       w = .18 * w + .82 * 40 * Math.pow(c.historicalRate / usualRate, 1.2);
-    }
+    } else if (c.glass != null) w *= 1 + .24 * c.glass;
     w *= c.flags.reboundMultiplier * (1 + 5 * reboundPower(c));
     // Defenders start between their man and the rim (box-out position): real offenses win only ~1 in 4 misses.
     if (!c.isOffense) w *= DEFENSIVE_POSITION_EDGE;

@@ -202,7 +202,7 @@ export function MilestoneHunt({ onBack }: { onBack: () => void }) {
     {tab === 'setup' && <>
       {!data && !error && <p role="status">Loading the NBA player database…</p>}
       <MilestoneSetup history={data} config={config} change={change}
-        onStart={() => start(newHunt({ ...config, performance: 'historic-v2', ratingBalance: 'role-v3' }))} />
+        onStart={() => start(newHunt({ ...config, performance: 'historic-v2', ratingBalance: 'role-v4' }))} />
     </>}
     {viewing && <>
       <div className="milestone-controls">

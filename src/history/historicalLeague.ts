@@ -1,7 +1,8 @@
 import { withRingNight } from '../simulation/ringNight';
 import { seasonEraSettings } from '../simulation/eraRules';
 import { realMedals } from '../worldGames/data';
-import type { NbaHistory, HistSeasonRow, HistPlayer } from './nbaHistoryData';
+import type { NbaHistory, HistSeasonRow, HistPlayer, HistTeamSeason } from './nbaHistoryData';
+import { needsHistoricalStyles, type HistoricalTeamStyle } from '../simulation/engine/teamMatchup';
 import { NBA_HISTORY_DATASET } from './datasetInfo';
 import { franchiseRatings } from './ratingSmoothing';
 import { buildRealPlayer, type RealPlayerSeed, type RealProfile, type RatingFrame } from './realPlayers';
@@ -419,6 +420,41 @@ export function realSeasonShape(h: NbaHistory): { games: Record<string, number>;
 
 export interface HistoricalLeagueResult { league: League; extras: GMLeagueExtras; summary: { teams: number; rostered: number; freeAgents: number; importedSeasons: number; notes: string[] } }
 
+function historicalTeamStyles(h: NbaHistory, season: string, teams: HistTeamSeason[], byTeam: Map<string, HistSeasonRow[]>): Map<string, HistoricalTeamStyle> {
+  const efficiencies = teams.flatMap(t => t.ortg != null && t.drtg != null ? [t.ortg, t.drtg] : []);
+  const efficiency = efficiencies.reduce((sum, value) => sum + value, 0) / Math.max(1, efficiencies.length);
+  const paces = teams.flatMap(t => t.pace == null ? [] : [t.pace]);
+  const pace = paces.reduce((sum, value) => sum + value, 0) / Math.max(1, paces.length);
+  const styles = new Map<string, HistoricalTeamStyle>();
+  for (const team of teams) {
+    const rows = byTeam.get(team.abbr) ?? [];
+    const minutes = rows.reduce((total, row) => total + (row.stats.mp ?? 0), 0);
+    if (efficiency <= 0 || team.ortg == null || team.drtg == null || minutes <= 0) continue;
+    styles.set(team.abbr, { season, offense: team.ortg - efficiency, defense: team.drtg - efficiency,
+      pace: team.pace != null && pace > 0 ? team.pace / pace - 1 : 0,
+      minutes: Object.fromEntries(rows.map(row => [h.players[row.player].id, (row.stats.mp ?? 0) / minutes])),
+    });
+  }
+  return styles;
+}
+
+export function hydrateHistoricalStyles(h: NbaHistory, league: League): League {
+  if (!needsHistoricalStyles(league)) return league;
+  const end = Number(league.season) + 1;
+  const teams = h.teams.filter(team => team.season === end && NBA.has(team.league));
+  const byTeam = new Map<string, HistSeasonRow[]>();
+  for (const row of finalTeamRows(h, end).values()) {
+    const roster = byTeam.get(row.team) ?? [];
+    roster.push(row);
+    byTeam.set(row.team, roster);
+  }
+  const styles = historicalTeamStyles(h, String(league.season), teams, byTeam);
+  return styles.size ? { ...league, teams: league.teams.map(team => {
+    const historicalStyle = styles.get(team.teamId);
+    return historicalStyle ? { ...team, historicalStyle } : team;
+  }) } : league;
+}
+
 /** Builds a playable league at the opening of `startYear`-(startYear+1). */
 export function buildHistoricalLeague(h: NbaHistory, startYear: number, opts: { realDevelopment: boolean; difficulty: TradeDifficulty; seed?: number; forceRosters?: boolean; userTeamToo?: boolean; allPlayers?: boolean; yearAccurate?: boolean }): HistoricalLeagueResult {
   const E = startYear + 1; // END-year label of the start season in the data
@@ -445,6 +481,7 @@ export function buildHistoricalLeague(h: NbaHistory, startYear: number, opts: { 
   const finalTeam = finalTeamRows(h, E);
   const byTeam = new Map<string, HistSeasonRow[]>();
   for (const r of finalTeam.values()) { const list = byTeam.get(r.team) ?? []; list.push(r); byTeam.set(r.team, list); }
+  const teamStyles = historicalTeamStyles(h, season, teamRows, byTeam);
   const rosterIdx = new Map<number, string>(); // player idx -> team abbr
   const freeAgentIdx = new Set<number>();
   for (const [abbr, rows] of byTeam) {
@@ -481,6 +518,7 @@ export function buildHistoricalLeague(h: NbaHistory, startYear: number, opts: { 
     }
     return {
       teamId: t.abbr, name: t.name, seasons, identity: { abbreviation: t.abbr } as LeagueTeam['identity'],
+      historicalStyle: teamStyles.get(t.abbr),
       conferenceId: t.conference ?? undefined, divisionId: t.division ?? undefined, marketSize: 50,
       coach: defaultCoachTendencies(), chemistry: 65, coachIdentity: generateCoachIdentity(rng, season, usedCoachNames),
       expenseLevels: { scouting: 50, coaching: 50, health: 50, facilities: 50 },

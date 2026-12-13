@@ -80,6 +80,7 @@ export function defaultCoachTendencies(): CoachTendencies {
 }
 
 export interface LeagueTeam {
+  historicalStyle?: import('./engine/teamMatchup').HistoricalTeamStyle;
   savedRotations?: { name: string; policy: import('./coachingModel').RotationPolicy; minutes: Record<string, PlayerSeason['minutes']> }[];
   /** Ticket price, arena upgrades and their loans (see business.ts); set once the team's business is managed. */
   business?: import('./business').BusinessPlan;
@@ -694,13 +695,14 @@ export function delegatesTeamCoaching(league: League, teamId: string): boolean {
 }
 
 export function gameRotationInput(league: League, team: LeagueTeam, seasons: PlayerSeason[]) {
+  const historicalStyle = team.historicalStyle?.season === league.season ? team.historicalStyle : undefined;
   if (delegatesTeamCoaching(league, team.teamId)) {
     return {
       seasons: seasons.map(p => ({ ...p, rotationRole: undefined, minutes: { ...p.minutes, mode: 'AI' as const } })),
-      coach: defaultCoachTendencies(), rotationOrder: undefined, scoringOptions: undefined,
+      coach: defaultCoachTendencies(), rotationOrder: undefined, scoringOptions: undefined, historicalStyle,
     };
   }
-  return { seasons, coach: team.coach, rotationOrder: team.rotationOrder, scoringOptions: team.scoringOptions };
+  return { seasons, coach: team.coach, rotationOrder: team.rotationOrder, scoringOptions: team.scoringOptions, historicalStyle };
 }
 
 export function teamGameInput(league: League, teamId: string): PreparedGame['input']['home'] {

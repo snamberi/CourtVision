@@ -30,6 +30,8 @@ export interface ShotContext {
   hotHandBonus?: number;
   historicalAccuracy?: number;
   historicalNeutral?: number;
+  teamShotQuality?: number;
+  passQuality?: number;
   /** An extreme passer can create a much easier look for a teammate. */
   createdLook?: number;
 }
@@ -262,6 +264,7 @@ export function computeMakeProbability(
     const target = ctx.historicalAccuracy / (category === 'three' ? .985 : .94);
     p = .18 * p + .82 * (target + .65 * (p - ctx.historicalNeutral));
   }
+  p += (ctx.teamShotQuality ?? 0) + (ctx.passQuality ?? 0);
   const floor = category === 'rim' ? 0.12 : 0.06;
   const normal = Math.max(floor, Math.min(0.98, p));
   const power = createAnythingShotPower(flags, ctx.type);

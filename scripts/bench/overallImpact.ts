@@ -10,13 +10,14 @@ import { displayRating, gameOverall } from '../../src/simulation/engine/overall'
 import type { PlayerSeason } from '../../src/simulation/types';
 
 const seasons = [1995, 2012, 2015];
+const extraSeasons = [2007, 2017];
 const exampleIds = new Set(['curryst01', 'thompkl01', 'greendr01', 'livinsh01', 'jordami01', 'rodmade01',
   'kerrst01', 'longllu01', 'jamesle01', 'boshch01', 'battish01', 'chalmma01']);
 const repeats = Number(process.argv[2] ?? 3);
 const input = process.argv[3];
-const selected = input == null || input === '--fast' ? seasons : seasons.filter(year => year === Number(input));
+const selected = input == null || input === '--fast' ? seasons : [...seasons, ...extraSeasons].filter(year => year === Number(input));
 if (!Number.isSafeInteger(repeats) || repeats < 1 || (!selected.length && input !== 'generated')) {
-  throw new Error('Pass a positive repeat count and optionally 1995, 2012, 2015, or generated. Add --fast to use the background engine.');
+  throw new Error('Pass a positive repeat count and optionally 1995, 2007, 2012, 2015, 2017, or generated. Add --fast for the background engine.');
 }
 const fast = process.argv.includes('--fast');
 const history = input === 'generated' ? undefined : parseNbaHistory(readFileSync(`public/${NBA_HISTORY_URL}`));
@@ -28,20 +29,21 @@ function seasonLine(player: PlayerSeason, end: number): HistSeasonRow | undefine
 }
 
 function totals() {
-  return { games: 0, minutes: 0, points: 0, rebounds: 0, assists: 0, threes: 0 };
+  return { games: 0, minutes: 0, points: 0, rebounds: 0, assists: 0, threes: 0, steals: 0, blocks: 0, turnovers: 0 };
 }
 function rates(sum: ReturnType<typeof totals>) {
   const games = Math.max(1, sum.games);
   return { minutes: sum.minutes / games, points: sum.points / games, rebounds: sum.rebounds / games,
-    assists: sum.assists / games, threes: sum.threes / games };
+    assists: sum.assists / games, threes: sum.threes / games, steals: sum.steals / games,
+    blocks: sum.blocks / games, turnovers: sum.turnovers / games };
 }
-const metrics = ['minutes', 'points', 'rebounds', 'assists', 'threes'] as const;
+const metrics = ['minutes', 'points', 'rebounds', 'assists', 'threes', 'steals', 'blocks', 'turnovers'] as const;
 
 function audit(league: League, year: number) {
   const roster = league.teams.flatMap(team => team.seasons);
   const historicalRows = new Map(roster.map(player => [player.playerId, seasonLine(player, year + 1)]));
   const teams = new Map(league.teams.map(team => [team.teamId, teamGameInput(league, team.teamId)]));
-  const versions = (['impact-v2', 'role-v3'] as const).map(ratingBalance => ({
+  const versions = (['role-v3', 'role-v4'] as const).map(ratingBalance => ({
     ratingBalance, wins: new Map<string, number>(), players: new Map(roster.map(p => [p.playerId, totals()])), teamPoints: 0,
   }));
   const record = (version: typeof versions[number], box: TeamBoxScore) => {
@@ -52,6 +54,7 @@ function audit(league: League, year: number) {
       sum.games++;
       sum.minutes += line.minutes; sum.points += line.points; sum.rebounds += line.oreb + line.dreb;
       sum.assists += line.ast; sum.threes += line.tpa;
+      sum.steals += line.stl; sum.blocks += line.blk; sum.turnovers += line.tov;
     }
   };
   for (let run = 0; run < repeats; run++) for (const [i, game] of league.schedule.entries()) {
@@ -68,7 +71,7 @@ function audit(league: League, year: number) {
       record(version, result.awayBox);
     }
   }
-  const errors = versions.map(() => ({ minutes: 0, points: 0, rebounds: 0, assists: 0, threes: 0 }));
+  const errors = versions.map(() => totals());
   let compared = 0, ratingsMoved = 0;
   const players = roster.flatMap(player => {
     const overalls = versions.map(version => gameOverall(player, version.ratingBalance));
@@ -78,12 +81,13 @@ function audit(league: League, year: number) {
     const sims = lines.map(rates);
     const row = historicalRows.get(player.playerId);
     const actual = row && rates({ games: row.stats.g ?? 0, minutes: row.stats.mp ?? 0, points: row.stats.pts ?? 0,
-      rebounds: row.stats.trb ?? 0, assists: row.stats.ast ?? 0, threes: row.stats.x3pa ?? 0 });
+      rebounds: row.stats.trb ?? 0, assists: row.stats.ast ?? 0, threes: row.stats.x3pa ?? 0,
+      steals: row.stats.stl ?? 0, blocks: row.stats.blk ?? 0, turnovers: row.stats.tov ?? 0 });
     if (actual && (row?.stats.mp ?? 0) >= 400 && lines.every(line => line.games > 0)) {
       compared++;
       for (const [i, sim] of sims.entries()) for (const stat of metrics) errors[i][stat] += Math.abs(sim[stat] - actual[stat]);
     }
-    return exampleIds.has(player.real?.id ?? '') ? [{ name: player.playerId, overalls: [overalls[0], displayRating(overalls[1])],
+    return exampleIds.has(player.real?.id ?? '') ? [{ name: player.playerId, overalls: overalls.map(displayRating),
       specialtyGain: overalls[1] - overalls[0], sims, actual }] : [];
   });
   const results = league.teams.map(team => ({
@@ -97,7 +101,7 @@ function audit(league: League, year: number) {
     ratingsMoved, compared, teamWinError,
     meanAbsoluteError: errors.map(version => Object.fromEntries(metrics.map(stat => [stat, version[stat] / Math.max(1, compared)]))),
     teamPoints: versions.map(version => version.teamPoints / (2 * league.schedule.length * repeats)),
-    examples: results.filter(t => ['CHI', 'MIA', 'GSW'].includes(t.team)), players,
+    examples: results.filter(t => ['CHI', 'MIA', 'GSW', 'BOS', 'HOU'].includes(t.team)), players,
   }));
 }
 

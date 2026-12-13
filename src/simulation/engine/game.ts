@@ -11,7 +11,8 @@ import { RNG } from './rng';
 import { godModeBurst, godModeLabel, isCareerGod, isCareerGrowth } from './godMode';
 import { resolveEffectivePlayer, onCourtRatingCap } from './effective';
 import { balanceCourtSkills, competitiveRatingGain } from './ratingBalance';
-import { historicalImpactFor, impactSkills, usesCurrentBalance, usesPlayerImpact, usesSpecialistBalance } from './playerImpact';
+import { historicalImpactFor, impactSkills, usesCurrentBalance, usesMatchupBalance, usesPlayerImpact } from './playerImpact';
+import { historicalRotationMargin, teamMatchup, type HistoricalTeamStyle } from './teamMatchup';
 import { simulatePossession, type OnCourtPlayer, type PlayCall, type LastShotType, type PossessionResult } from './possession';
 import { shotFeet } from '../shotDistance';
 import { computeMatchups } from './matchups';
@@ -28,6 +29,7 @@ import { createMilestonePerformance, historicEndgame, recordMilestoneShot, updat
 
 export interface TeamInput {
   teamId: string;
+  historicalStyle?: HistoricalTeamStyle;
   rotationOrder?: string[];
   doubleTargetId?: string;
   /** 1st/2nd/3rd scoring options (scoringOptions.ts). */
@@ -145,7 +147,7 @@ export function buildStaticOnCourt(season: PlayerSeason, customBadges: Badge[], 
     ballHandlerPriority: season.ballHandlerPriority,
     role: season.tendencies.role,
     shotTendencies,
-    ...(usesImpact ? { impact: impactSkills(eff.attributes, season, shotTendencies, usesSpecialistBalance(balance)), historical: historicalImpactFor(season)?.role } : {}),
+    ...(usesImpact ? { impact: impactSkills(eff.attributes, season, shotTendencies, balance), historical: historicalImpactFor(season)?.role } : {}),
     ballDominance: season.tendencies.ballDominance,
     ...(ratingGain ? { roleUsageWeight: 1 + ratingGain * .04 } : {}),
     passing: season.tendencies.passing,
@@ -210,6 +212,9 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
   const customBadges = opts.customBadges ?? [];
   const rng = new RNG(settings.seed);
   const ruleMods = applyEraRules(computeRuleMods(opts.rules), settings);
+  const matchup = teamMatchup(home, away, settings, historicalRotationMargin(home, away, settings));
+  const trackShotVolume = usesMatchupBalance(settings.ratingBalance) && !settings.sandboxMode
+    && (home.seasons.some(player => historicalImpactFor(player)?.role) || away.seasons.some(player => historicalImpactFor(player)?.role));
   const homeCoach = home.coach ?? defaultCoachTendencies();
   const awayCoach = away.coach ?? defaultCoachTendencies();
   const paceModifier = (homeCoach.paceTendency + awayCoach.paceTendency) / 2;
@@ -339,7 +344,7 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
   periods50: for (let q = 0; q < numQuarters || (targetScore50 ? Math.max(homeBox.points, awayBox.points) < targetScore50 && q < numQuarters + 48 : homeBox.points === awayBox.points && q < numQuarters + 6); q++) {
     const periodMinutes = q < numQuarters ? qLen : Math.max(1, settings.era.overtimeLengthMinutes);
     const periodSeconds = Math.round(periodMinutes * 60);
-    const possessionsThisQuarter = possessionsPerQuarter(periodMinutes, settings.pacePreset, paceModifier, ruleMods.paceMultiplier * (settings.eraPace ?? 1));
+    const possessionsThisQuarter = possessionsPerQuarter(periodMinutes, settings.pacePreset, paceModifier, ruleMods.paceMultiplier * (settings.eraPace ?? 1) * matchup.pace);
     const averageDuration = periodSeconds / (possessionsThisQuarter * 2);
     let clock = periodSeconds;
     let poss = 0;
@@ -444,6 +449,16 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
       const doubling = liveDouble[defenseTeamId];
       const offenseBox = offenseIsHome ? homeBox : awayBox;
       const defenseBox = offenseIsHome ? awayBox : homeBox;
+      if (trackShotVolume) {
+        const rotation = offenseIsHome ? homeRotation : awayRotation;
+        for (const player of offenseOnCourt) {
+          if (!player.historical || player.usageMultiplier != null) continue;
+          const line = offenseBox.players[player.playerId];
+          const expected = player.historical.shotRate * rotation.seconds[player.playerId] / 60;
+          const difference = expected - (line.fga + .4 * line.fta);
+          player.shotOpportunity = 1 + Math.max(-.42, Math.min(.42, .9 * difference / Math.max(5, expected)));
+        }
+      }
       const doubleTargetId = !doubling || doubling === 'none' ? undefined
         : doubling === 'hot' ? [...offenseIds].sort((a, b) => (offenseBox.players[b]?.points ?? 0) - (offenseBox.players[a]?.points ?? 0))[0]
         : offenseIds.includes(doubling) ? doubling : undefined;
@@ -464,6 +479,7 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
           || (clock <= 120 && lateFouls[defendingSide] >= 1),
       } : undefined;
       const result = simulatePossession({
+        teamShotQuality: offenseIsHome ? matchup.home : matchup.away,
         performance,
         historicEndgame: endgame,
         intentionalFoul,

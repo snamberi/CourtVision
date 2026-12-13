@@ -8,6 +8,9 @@ export interface ImpactSkills {
   screening: number;
   rimHelp: number;
   perimeterPressure?: number;
+  playmaking?: number;
+  glass?: number;
+  ballPressure?: number;
 }
 
 export interface HistoricalRole {
@@ -41,7 +44,8 @@ export interface HistoricalImpactSnapshot extends Omit<HistoricalImpactProfile, 
 }
 
 export const usesCurrentBalance = (balance: GameSettings['ratingBalance']) => balance !== 'classic' && balance !== 'calibrated-v1';
-export const usesSpecialistBalance = (balance: GameSettings['ratingBalance']) => balance == null || balance === 'role-v3';
+export const usesMatchupBalance = (balance: GameSettings['ratingBalance']) => balance == null || balance === 'role-v4';
+export const usesSpecialistBalance = (balance: GameSettings['ratingBalance']) => usesMatchupBalance(balance) || balance === 'role-v3';
 
 export function historicalImpactFor(player: PlayerSeason): HistoricalImpactSnapshot | undefined {
   const impact = player.real?.impact;
@@ -88,19 +92,26 @@ export function historicalReboundingCredit(role: HistoricalCourtRole | undefined
 }
 
 /** Uses the same effective ratings as the shot engine. Tendencies govern how often a skill can matter. */
-export function impactSkills(attributes: Attributes, season: PlayerSeason, shots: Record<ShotType, number>, specialist = false): ImpactSkills {
+export function impactSkills(attributes: Attributes, season: PlayerSeason, shots: Record<ShotType, number>, balance: GameSettings['ratingBalance']): ImpactSkills {
   const { physical, offense, defense } = attributes;
   const { role } = season.tendencies;
   const usableWeight = (weight: number) => Number.isFinite(weight) ? Math.max(0, weight) : 0;
   const shotVolume = Object.values(shots).reduce((sum, weight) => sum + usableWeight(weight), 0);
   const threeShare = THREE_POINT_TYPES.reduce((sum, type) => sum + usableWeight(shots[type]), 0) / Math.max(1, shotVolume);
   const shooting = (offense.threePoint * 2 + offense.catchAndShoot + (offense.corner3 + offense.aboveBreak3) / 2) / 4;
+  const specialist = usesSpecialistBalance(balance);
   return {
     spacing: aboveBaseline(shooting, 55) * Math.min(1, threeShare * 2) * (specialist ? .36 : .30),
     screening: aboveBaseline((physical.strength * 2 + physical.balance + offense.offensiveIQ) / 4, 45)
       * Math.min(1, usableWeight(role.pnrScreener) / 80) * (specialist ? .39 : .32),
     rimHelp: aboveBaseline((defense.rimProtection * 2 + defense.helpDefense + defense.defensiveAwareness) / 4, 55) * (specialist ? .36 : .32),
     ...(specialist ? { perimeterPressure: aboveBaseline((defense.perimeterDefense * 2 + defense.closeout + defense.defensiveAwareness) / 4, 62) * .22 } : {}),
+    ...(usesMatchupBalance(balance) ? {
+      playmaking: aboveBaseline((offense.passing + offense.passingAccuracy + offense.passingIQ + offense.decisionMaking) / 4, 64) / 35,
+      glass: aboveBaseline(.35 * (offense.offensiveRebounding + defense.defensiveRebounding)
+        + .15 * (physical.strength + physical.balance), 66) / 33,
+      ballPressure: aboveBaseline((defense.perimeterDefense + defense.onBallSteal + defense.stealIQ + defense.passingLaneSteal) / 4, 64) / 35,
+    } : {}),
   };
 }
 

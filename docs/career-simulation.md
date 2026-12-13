@@ -12,6 +12,32 @@ In the earlier calibrated balance, the size of the OVR adjustment gave ordinary 
 
 Across 720 paired detailed games per historical team, the scoring gap fell from 9.95 to 9.17 points per 36 minutes for Curry and Livingston, from 19.61 to 15.64 for Jordan and Longley, and from 6.23 to 5.81 for LeBron and Chalmers. Across the three teams, scoring averaged 120.41 points before and 121.02 after. These were simulated games with the same historical rosters, matchups, and seeds.
 
+## Specialty stats and historical matchups
+
+The shared five-on-five engine gives playmakers a better chance to create made shots and cut passing turnovers. On-ball defenders can disrupt more possessions, and strong rebounders get extra weight when individual recorded rebounding rates are unavailable. Detailed historical games steer players toward their recorded shot volume through pass decisions and shot opportunities. Hot streaks, historic performances, and explicit usage settings can still increase opportunities.
+
+Historical starting rosters use their recorded offensive and defensive efficiencies and pace relative to their league. Both engines compare their own expected matchup margin with that historical context when enough data is available. Injuries and roster moves reduce its weight, and later simulated seasons use their active rosters. The simulation still decides the outcome possession by possession. Recorded wins and losses are used for the benchmark comparison.
+
+The benchmark commands below compare the preceding specialist balance with the current one. New Milestone Hunts save the newer balance in their config. Older seeded hunts use the version saved with the run.
+
+The comparison ran 7,298 games per engine and balance version over paired 1995–96, 2012–13, and 2015–16 schedules. It used fixed rosters, matching seeds, and injuries off. Stat errors include 1,048 player-seasons in Detailed and 801 in Fast with at least 400 recorded NBA minutes and appearances in both versions.
+
+| Mean absolute error | Detailed before → after | Fast before → after |
+| --- | ---: | ---: |
+| Team wins against the real record | 5.73 → 5.19 | 5.97 → 3.76 |
+| Player points per game | 2.08 → 1.87 | 1.15 → 1.12 |
+| Player rebounds per game | 1.00 → 0.98 | 0.50 → 0.48 |
+| Player assists per game | 0.52 → 0.54 | 0.50 → 0.44 |
+| Player three-point attempts per game | 0.55 → 0.47 | 0.23 → 0.23 |
+
+| Team | Detailed mean wins | Fast mean wins | NBA record |
+| --- | ---: | ---: | ---: |
+| 1995–96 Chicago | 67 → 72 | 60.5 → 61.5 | 72–10 |
+| 2012–13 Miami | 64 → 58.5 | 74 → 66.5 | 66–16 |
+| 2015–16 Golden State | 64 → 68.5 | 67 → 62.5 | 73–9 |
+
+In Detailed, Michael Jordan went from 34.59 to 30.81 PPG against 30.38 recorded, and Stephen Curry went from 25.64 to 27.74 PPG against 30.06. In Fast, Dennis Rodman went from 15.80 to 15.30 RPG against 14.88. Two additional checks used one matched season in 2007–08 and 2017–18. Average team-win error fell from 6.93 to 6.60 and from 7.67 to 7.53 in Detailed, and from 6.87 to 5.53 and from 5.73 to 4.67 in Fast, respectively.
+
 ## Overall scale and specialist ratings
 
 Automatic OVR and potential use the new scale across rosters, scouting, player profiles, Career history, and Milestone Hunt. At the same ability, old 60 is new 40, old 80 is new 60, and old 100 is new 80. Individual attributes still use their existing scale. Manual OVR uses the entered value. Existing saves and new saves share the same stored units for progression, scouting, thresholds, and historical records.
@@ -42,7 +68,7 @@ The original rollout audit at commit `c732865` ran two schedules per season acro
 
 In detailed games, the 2015–16 Warriors averaged 62.5 wins before and 64.5 after, compared with 73 in the NBA. Chicago moved from 72 to 69 against 72 real wins, and Miami moved from 70.5 to 61 against 66. Jordan's scoring remained high at 35.0 per game and Curry's remained low at 25.5. The audit used recorded player-season rates and fixed rosters, so it measures historical replay accuracy.
 
-For the current comparison, run the commands from the repository root. The benchmark compares the player impact rollout with the specialist model. It reports data coverage, rating changes beyond the 20-point conversion, standings accuracy, and per-game errors. Add a start year after the repeat count for one league. Use `generated` for a generated roster or `--fast` for the background engine.
+Run these commands from the repository root. The benchmark reports data coverage, standings accuracy, and per-game errors. Add a start year after the repeat count for one league. Use `generated` for a generated roster or `--fast` for the background engine.
 
 ```text
 node node_modules/rolldown/bin/cli.mjs scripts/bench/overallImpact.ts --platform node --file node_modules/.cache/bench/overall-impact.mjs --log-level silent

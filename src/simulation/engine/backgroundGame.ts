@@ -12,7 +12,8 @@ import { computeMakeProbability, RIM_TYPES, THREE_POINT_TYPES, type ShotType } f
 import { athleticismOf } from './superstar';
 import { gameOverall } from './overall';
 import { addCompetitiveSkill, competitiveRatingGain } from './ratingBalance';
-import { impactSkills, usesCurrentBalance, usesPlayerImpact, usesSpecialistBalance } from './playerImpact';
+import { impactSkills, usesCurrentBalance, usesMatchupBalance, usesPlayerImpact, usesSpecialistBalance } from './playerImpact';
+import { teamMatchup } from './teamMatchup';
 import { bondKey } from '../chemistryWeb';
 
 type Form = ReturnType<typeof createMilestonePerformance>;
@@ -33,7 +34,7 @@ function teamProfile(team: TeamInput, opponent: TeamInput, input: SimulateGameOp
   const gap = (defensiveIQ - 62) / 225;
   const rotation = new LiveRotation(team.seasons, duration * 60, coach, input.rules, rng, team.rotationOrder, false, opponent.seasons, !!form, ratingBalance);
   const impact = (season: TeamInput['seasons'][number]) => usesPlayerImpact(season, ratingBalance, sandboxMode)
-    ? impactSkills(season.attributes, season, season.tendencies.shot, specialists) : undefined;
+    ? impactSkills(season.attributes, season, season.tendencies.shot, ratingBalance) : undefined;
   const opposingImpact = modernBalance ? defense.map(({ p }) => impact(p)) : [];
   const opposingRimHelp = Math.max(0, ...opposingImpact.map(defender => defender?.rimHelp ?? 0));
   const perimeterPressure = specialists ? opposingImpact.reduce((sum, defender) => sum + (defender?.perimeterPressure ?? 0), 0)
@@ -82,26 +83,64 @@ function teamProfile(team: TeamInput, opponent: TeamInput, input: SimulateGameOp
       usage: line.minutes * (historical ? 300 * historical.shotRate ** 1.2 :
         (25 + season.tendencies.ballDominance + offense.finishing * .3) * (1 + Math.max(0, scoringAbility - 65) / 23)) * scoringOption
         * (player.roleUsageWeight ?? 1),
-      passing: line.minutes * (historical ? (.035 + historical.assistRate) ** 1.35 : (20 + offense.passing) * (20 + season.tendencies.passing.assistCreation) / (modernBalance ? 100000 : 1)),
-      rebounding: line.minutes * reboundWeight(defense.defensiveRebounding, historical?.defensiveReboundRate, 20),
-      attackingGlass: line.minutes * reboundWeight(offense.offensiveRebounding, historical?.offensiveReboundRate, 5),
+      passing: line.minutes * (historical ? (.035 + historical.assistRate) ** 1.35 : (20 + offense.passing) * (20 + season.tendencies.passing.assistCreation) / (modernBalance ? 100000 : 1))
+        * (1 + .18 * (player.impact?.playmaking ?? 0)),
+      rebounding: line.minutes * reboundWeight(defense.defensiveRebounding, historical?.defensiveReboundRate, 20, player.impact?.glass),
+      attackingGlass: line.minutes * reboundWeight(offense.offensiveRebounding, historical?.offensiveReboundRate, 5, player.impact?.glass),
       stealing: line.minutes * (20 + defense.steal) ** 2,
       blocking: line.minutes * (12 + defense.block) ** 2,
       foul: line.minutes,
       shots: {} as GameEvidence['shots'][string],
     };
   });
-  return { players, totals: weightTotals(players), points: 0, teamId: team.teamId, coach, defensiveIQ };
+  const creation = players.reduce((sum, p) => sum + p.line.minutes * (p.player.impact?.playmaking ?? 0), 0) / (duration * 5);
+  const disruption = players.reduce((sum, p) => sum + p.line.minutes * (p.player.impact?.ballPressure ?? 0), 0) / (duration * 5);
+  return { players, totals: weightTotals(players), points: 0, teamId: team.teamId, coach, defensiveIQ, creation, disruption };
 }
 
-function reboundWeight(skill: number, historicalRate: number | undefined, average: number): number {
+function reboundWeight(skill: number, historicalRate: number | undefined, average: number, glass = 0): number {
   const base = (20 + skill) ** 2;
-  return historicalRate == null ? base : .18 * base + .82 * 6400 * (historicalRate / average) ** 1.2;
+  return historicalRate == null ? base * (1 + .24 * glass) : .18 * base + .82 * 6400 * (historicalRate / average) ** 1.2;
 }
 
 type Profile = ReturnType<typeof teamProfile>;
 type Participant = Profile['players'][number];
 type Weight = 'usage' | 'passing' | 'rebounding' | 'attackingGlass' | 'stealing' | 'blocking' | 'foul';
+
+function foulChance(rim: boolean, settings: SimulateGameOptions['settings'], rules: Rules): number {
+  return bounded(.111 * settings.foulFrequency * rules.freeThrowFrequency * (rim ? 1.44 : .65), 0, .7);
+}
+
+function turnoverChance(shooter: Participant, opponent: Profile, settings: SimulateGameOptions['settings'], rules: Rules): number {
+  return bounded(.127 * settings.turnoverFrequencyMultiplier * rules.turnover.stealFrequency
+    * (1 + (opponent.defensiveIQ - shooter.player.attributes.offense.ballHandling) / 220)
+    * (1 - .065 * (shooter.player.impact?.playmaking ?? 0)) * (1 + .12 * opponent.disruption), 0, .6);
+}
+
+function freeThrowChance(shooter: Participant, rules: Rules): number {
+  return bounded((.46 + shooter.player.attributes.offense.freeThrow * .004) / Math.max(.1, rules.shot.freeThrowDifficulty), .05, .99);
+}
+
+/** Estimate the matchup's neutral scoring margin from the same shot diet and turnover rules used below. */
+function expectedRating(team: Profile, opponent: Profile, settings: SimulateGameOptions['settings'], rules: Rules): number {
+  let points = 0, usage = 0;
+  for (const shooter of team.players) {
+    if (!shooter.usage) continue;
+    const ft = freeThrowChance(shooter, rules);
+    let shotPoints = 0, weight = 0, miss = 0;
+    for (const shot of shooter.diet) {
+      const foul = foulChance(shot.rim, settings, rules);
+      const made = bounded(shot.probability + team.creation * .020, 0, 1) * (shot.rim ? .922 : .968);
+      shotPoints += shot.weight * (foul * ft + (1 - foul) * made) * (shot.three ? 3 : 2);
+      miss += shot.weight * (1 - foul) * (1 - made);
+      weight += shot.weight;
+    }
+    const attempts = weight - miss * bounded(.206 * rules.reboundOffense / Math.max(.1, rules.reboundDefense), 0, .65);
+    points += shooter.usage * (1 - turnoverChance(shooter, opponent, settings, rules)) * shotPoints / Math.max(.001, attempts);
+    usage += shooter.usage;
+  }
+  return 100 * points / Math.max(1, usage);
+}
 
 function weightTotals(players: ReadonlyArray<{ rebounding: number; attackingGlass: number; stealing: number; blocking: number; foul: number }>) {
   const totals = { rebounding: 0, attackingGlass: 0, stealing: 0, blocking: 0, foul: 0 };
@@ -171,18 +210,20 @@ export function simulateBackgroundGame(input: SimulateGameOptions, compact = fal
   const awayTeam = teamWithHistoricalRotation(input.away, settings);
   const home = teamProfile(homeTeam, awayTeam, input, rules, duration, rng, form);
   const away = teamProfile(awayTeam, homeTeam, input, rules, duration, rng, form);
+  const projection = usesMatchupBalance(settings.ratingBalance) && !settings.sandboxMode && homeTeam.historicalStyle && awayTeam.historicalStyle
+    ? expectedRating(home, away, settings, rules) - expectedRating(away, home, settings, rules) : undefined;
+  const matchup = teamMatchup(homeTeam, awayTeam, settings, projection);
   const records: GameEvidence = { shots: {}, defense: {}, handling: {} };
   const assistPairs: Record<string, number> = {};
   const injuries: GameResult['injuries'] = [];
   const pace = (home.coach.paceTendency + away.coach.paceTendency) / 2;
-  const paceMultiplier = rules.paceMultiplier * (settings.eraPace ?? 1);
+  const paceMultiplier = rules.paceMultiplier * (settings.eraPace ?? 1) * matchup.pace;
   const changes = (team: Profile, foe: Profile, homeCourt: number, clutch: boolean) => {
     const shooter = pick(team, 'usage', rng);
     const line = shooter.line;
     line.touches++;
     line.possessionsUsed++;
-    if (rng.chance(bounded(.127 * settings.turnoverFrequencyMultiplier * rules.turnover.stealFrequency
-      * (1 + (foe.defensiveIQ - shooter.player.attributes.offense.ballHandling) / 220), 0, .6))) {
+    if (rng.chance(turnoverChance(shooter, foe, settings, rules))) {
       line.tov++;
       if (rng.chance(.57)) { pick(foe, 'stealing', rng).line.stl++; if (!compact) line.turnoverBreakdown.steal = (line.turnoverBreakdown.steal ?? 0) + 1; }
       return;
@@ -193,11 +234,11 @@ export function simulateBackgroundGame(input: SimulateGameOptions, compact = fal
       const stats = owner.line;
       const shot = pickShot(owner, rng);
       let points = 0;
-      if (rng.chance(bounded(.111 * settings.foulFrequency * rules.freeThrowFrequency * (shot.rim ? 1.44 : .65), 0, .7))) {
+      if (rng.chance(foulChance(shot.rim, settings, rules))) {
         pick(foe, 'foul', rng).line.pf++;
         const attempts = shot.three ? 3 : 2;
         stats.fta += attempts;
-        const chance = bounded((.46 + owner.player.attributes.offense.freeThrow * .004) / Math.max(.1, rules.shot.freeThrowDifficulty), .05, .99);
+        const chance = freeThrowChance(owner, rules);
         for (let i = 0; i < attempts; i++) if (owner.player.flags.perfectShooter || rng.chance(chance)) { stats.ftm++; points++; }
       } else {
         stats.fga++;
@@ -210,7 +251,8 @@ export function simulateBackgroundGame(input: SimulateGameOptions, compact = fal
         blocker.line.blkAtt++;
         const blocked = rng.chance(bounded((shot.rim ? .078 : .032) * rules.blockFrequency * rules.blockSuccess
           * (1 + (blocker.player.attributes.defense.block - 55) / 110), 0, .5));
-        const made = !blocked && (owner.player.flags.perfectShooter || rng.chance(shot.probability + homeCourt + (clutch ? (owner.player.attributes.mental.clutch - 50) * .001 : 0)));
+        const made = !blocked && (owner.player.flags.perfectShooter || rng.chance(shot.probability + homeCourt + team.creation * .020
+          + (clutch ? (owner.player.attributes.mental.clutch - 50) * .001 : 0)));
         if (owner.form) recordMilestoneShot(owner.form, made);
         if (made) {
           stats.fgm++;
@@ -219,7 +261,7 @@ export function simulateBackgroundGame(input: SimulateGameOptions, compact = fal
           else if (shot.rim) stats.rimMakes++;
           else stats.midrangeMakes++;
           points = shot.three ? 3 : 2;
-          if (team.players.length > 1 && rng.chance(bounded((shot.three ? .69 : .48) * rules.assistFrequency, 0, 1))) {
+          if (team.players.length > 1 && rng.chance(bounded(((shot.three ? .69 : .48) + team.creation * .06) * rules.assistFrequency, 0, 1))) {
             const assist = pick(team, 'passing', rng, owner).line;
             assist.ast++;
             if (!compact) {
@@ -249,8 +291,8 @@ export function simulateBackgroundGame(input: SimulateGameOptions, compact = fal
     trips += count;
     for (let i = 0; i < count; i++) {
       const clutch = closing && i >= count * .68 && Math.abs(home.points - away.points) <= 5;
-      changes(home, away, court, clutch);
-      changes(away, home, 0, clutch);
+      changes(home, away, court + matchup.home, clutch);
+      changes(away, home, matchup.away, clutch);
     }
   };
   for (let q = 0; q < numberOfQuarters; q++) {

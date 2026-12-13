@@ -83,6 +83,7 @@ import { buildDemoTeam } from './simulation/presets/samplePlayers';
 import { simulateGame, type LiveCoachingCommand } from './simulation/engine/game';
 import { compactLeagueLogs } from './simulation/logPacking';
 import { DEFAULT_GAME_SETTINGS } from './simulation/types';
+import { needsHistoricalStyles } from './simulation/engine/teamMatchup';
 import type { GameResult } from './simulation/boxscore';
 import type { League, LeagueTeam } from './simulation/league';
 import { generateRoundRobinSchedule, simulateFullRound, simulateToRound, roundTargetForTeamGames, roundTargetForDays, sortUnplayedByRound, gamesRemainingForTeam, computeStandings, isAllStarBreakPending } from './simulation/league';
@@ -1106,6 +1107,15 @@ function App() {
   }, [league, extras]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const historicalSeason = league.historical ? league.season : null;
+  const stylesMissing = needsHistoricalStyles(league);
+  useEffect(() => {
+    if (!stylesMissing || jobs.busy) return;
+    let cancelled = false;
+    historyTools().then(({ h, hydrateHistoricalStyles }) => {
+      if (!cancelled) setLeague(l => hydrateHistoricalStyles(h, l));
+    }).catch(() => { /* the next session can retry loading historical team data */ });
+    return () => { cancelled = true; };
+  }, [stylesMissing, historicalSeason, jobs.busy]);
   // Older historical saves: load each real season's length and pace; leagues with Historical rosters on follow them.
   const needsSeasonShape = !!league.historical && (!league.historical.realSeasonGames || !league.historical.realThreeVolume);
   useEffect(() => {
