@@ -3,7 +3,7 @@ import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
 import type { NbaHistory } from '../history/nbaHistoryData';
 import { realVsYours, everyPlayer, driftLabel, type DriftCell } from '../history/realVsYours';
-import { seasonText } from '../history/realDevelopment';
+import { formatSeasonYear } from '../simulation/calendar';
 import { PixelIcon } from './PixelIcon';
 import '../improvements.css';
 
@@ -28,7 +28,7 @@ export function RealVsYoursPage({ league, extras, onSelectPlayer }: { league: Le
     : <span className="rvy-mark diff" title="Different from real history">changed</span>);
   return (
     <div className="rvy-page">
-      <div className="season-feature-header"><div><span className="pixel-eyebrow">SINCE {seasonText(league.historical.startYear).toUpperCase()}</span><h2>Real vs Yours</h2></div></div>
+      <div className="season-feature-header"><div><span className="pixel-eyebrow">SINCE {formatSeasonYear(league.historical.startYear).toUpperCase()}</span><h2>Real vs Yours</h2></div></div>
       <div className="rvy-score" role="status">
         <div className="rvy-meter" aria-hidden><span style={{ width: `${report.drift}%` }} /></div>
         <div><b>{report.compared ? `${report.drift}% rewritten` : '0% rewritten'}</b><span>{driftLabel(report.drift, report.compared)}</span>
@@ -38,7 +38,7 @@ export function RealVsYoursPage({ league, extras, onSelectPlayer }: { league: Le
         <div className="stat-table-scroll"><table className="db-table rvy-table">
           <thead><tr><th>Season</th><th className="col-name">Real champion</th><th className="col-name">Your champion</th><th className="col-name">Real MVP</th><th className="col-name">Your MVP</th><th className="col-name">Real #1 pick</th><th className="col-name">Your #1 pick</th></tr></thead>
           <tbody>{[...report.rows].reverse().map(r => <tr key={r.season}>
-            <td>{seasonText(Number(r.season))}</td>
+            <td>{formatSeasonYear(r.season)}</td>
             <td className="col-name">{r.champion.real ?? '—'}</td><td className="col-name">{show(r.champion, false)} {mark(r.champion)}</td>
             <td className="col-name">{r.mvp.real ?? '—'}</td><td className="col-name">{show(r.mvp, true)} {mark(r.mvp)}</td>
             <td className="col-name">{r.topPick.real ?? '—'}</td><td className="col-name">{show(r.topPick, true)} {mark(r.topPick)}</td>

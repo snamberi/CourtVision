@@ -14,6 +14,7 @@ import { gameOverall } from './overall';
 import { addCompetitiveSkill, competitiveRatingGain } from './ratingBalance';
 import { impactSkills, usesCurrentBalance, usesMatchupBalance, usesPlayerImpact, usesSpecialistBalance } from './playerImpact';
 import { teamMatchup } from './teamMatchup';
+import { withSoloOpponent } from './soloDifficulty';
 import { bondKey } from '../chemistryWeb';
 
 type Form = ReturnType<typeof createMilestonePerformance>;
@@ -232,7 +233,7 @@ export function simulateBackgroundGame(input: SimulateGameOptions, compact = fal
   const away = teamProfile(awayTeam, homeTeam, input, rules, duration, rng, form);
   const projection = usesMatchupBalance(settings.ratingBalance) && !settings.sandboxMode && homeTeam.historicalStyle && awayTeam.historicalStyle
     ? expectedRating(home, away, settings, rules) - expectedRating(away, home, settings, rules) : undefined;
-  const matchup = teamMatchup(homeTeam, awayTeam, settings, projection);
+  const matchup = withSoloOpponent(teamMatchup(homeTeam, awayTeam, settings, projection), input);
   const records: GameEvidence = { shots: {}, defense: {}, handling: {} };
   const assistPairs: Record<string, number> = {};
   const injuries: GameResult['injuries'] = [];

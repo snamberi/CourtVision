@@ -58,7 +58,7 @@ export function CardAlbumPage() {
       : <p className="empty-state">Team sets appear after your first finished season.</p>}</div>}
     {open && <div className="card-zoom" role="dialog" aria-modal="true" aria-label={open.playerId} onClick={e => { if (e.target === e.currentTarget) setOpen(null); }}>
       <div className="card-zoom-box"><TradingCardView card={open} />
-        <div className="contest-actions"><ShareCardButton label="Share card" fileName={`card-${open.playerId.replace(/\W+/g, '-')}-${open.season}.png`} text={`${open.playerId} · ${VARIANT_LABEL[open.variant]} · Court Vision`}
+        <div className="contest-actions"><ShareCardButton label="Share card" fileName={`card-${open.playerId.replace(/\W+/g, '-')}-${formatSeasonYear(open.season)}.png`} text={`${open.playerId} · ${VARIANT_LABEL[open.variant]} · Court Vision`}
           spec={{ kicker: `${formatSeasonYear(open.season)} · ${VARIANT_LABEL[open.variant].toUpperCase()}`, title: open.playerId.replace(/ '\d+$/, ''), subtitle: `${open.teamName} · ${open.pos}`,
             stats: [{ label: 'OVR', value: String(displayRating(open.ovr)) }, { label: 'PTS', value: open.pts.toFixed(1) }, { label: 'REB', value: open.reb.toFixed(1) }, { label: 'AST', value: open.ast.toFixed(1) }],
             badge: open.rarity.toUpperCase(), avatar: { playerId: open.playerId, jersey: open.jersey ?? undefined, primary: open.primary, secondary: open.secondary },

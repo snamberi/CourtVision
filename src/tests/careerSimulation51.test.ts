@@ -9,19 +9,58 @@ import { simulateBackgroundGame } from '../simulation/engine/backgroundGame';
 import { buildStaticOnCourt, simulateGame } from '../simulation/engine/game';
 import { blendHistoricalOverall, impactOverall } from '../simulation/engine/playerImpact';
 import { computeMakeProbability } from '../simulation/engine/shot';
+import { withSoloOpponent } from '../simulation/engine/soloDifficulty';
 import { teamMatchup } from '../simulation/engine/teamMatchup';
 import { calculateOverall, calibrateOverall, displayOverall, displayRating, gameOverall, playerCaliber } from '../simulation/engine/overall';
 import { generateFullLeague } from '../simulation/leagueGenerator';
-import { simulateRoundPhased, teamGameInput } from '../simulation/league';
+import { simulateRoundPhased, soloLeagueTeamId, teamGameInput } from '../simulation/league';
 import { simulateCareerRound } from '../workers/careerRound';
 import { runEngineJob } from '../workers/engineJob';
 import { loadHistoryForTests } from './helpers/nbaHistoryFixture';
 
 const makeLeague = () => generateFullLeague(124, 6, 11, 8, '2025', { priorSeasons: false });
 
+it('adds shot quality only to the CPU in a solo game and keeps neutral and sandbox seeds exact', () => {
+  const { league } = makeLeague();
+  const [home, away] = league.teams;
+  const input = { home, away, settings: { ...league.settings, seed: 42 }, capture: 'box' as const };
+  const matchup = { home: .01, away: -.01, pace: 1 };
+  const homeSolo = withSoloOpponent(matchup, { ...input, soloTeamId: home.teamId });
+  const awaySolo = withSoloOpponent(matchup, { ...input, soloTeamId: away.teamId });
+  expect(homeSolo.home).toBe(matchup.home);
+  expect(homeSolo.away).toBeGreaterThan(matchup.away);
+  expect(awaySolo.away).toBe(matchup.away);
+  expect(awaySolo.home).toBeGreaterThan(matchup.home);
+  expect(homeSolo.pace).toBe(matchup.pace);
+
+  const sandbox = { ...input, settings: { ...input.settings, sandboxMode: true } };
+  for (const sim of [simulateGame, simulateBackgroundGame]) {
+    expect(sim({ ...input, soloTeamId: 'absent-team' })).toEqual(sim(input));
+    expect(sim({ ...sandbox, soloTeamId: home.teamId })).toEqual(sim(sandbox));
+  }
+});
+
+it('resolves the human team from the current roster and leaves CPU and online matchups neutral', () => {
+  const { league } = makeLeague();
+  const [home, away, other] = league.teams;
+  const player = home.seasons[0];
+  const career = { ...league, soloPlayerId: player.playerId };
+  expect(soloLeagueTeamId(career, home.teamId, away.teamId)).toBe(home.teamId);
+  expect(soloLeagueTeamId(career, other.teamId, away.teamId)).toBeUndefined();
+
+  const teams = [{ ...home, seasons: home.seasons.slice(1) }, { ...away, seasons: [...away.seasons, player] }, other];
+  expect(soloLeagueTeamId({ ...career, teams }, home.teamId, away.teamId)).toBe(away.teamId);
+
+  const franchise = { ...league, coachingUserTeamId: home.teamId };
+  expect(soloLeagueTeamId(franchise, home.teamId, away.teamId)).toBe(home.teamId);
+  const online = { leagueId: 'test', code: 'test', humans: [home.teamId, away.teamId] };
+  expect(soloLeagueTeamId({ ...franchise, online }, home.teamId, away.teamId)).toBeUndefined();
+});
+
 it('keeps detailed results for an injured Career player’s team and counts every game once', async () => {
   const { league } = makeLeague();
   const { teamId, seasons: [player] } = league.teams[0];
+  league.soloPlayerId = player.playerId;
   league.injuries = { [player.playerId]: { playerId: player.playerId, teamId, gamesRemaining: 2, totalGames: 2, severity: 'minor' } };
   const detailed = await simulateRoundPhased(league, 55, async inputs => inputs.map(input => runEngineJob(input, false)));
   const fast = await simulateCareerRound(league, 55, player.playerId);

@@ -37,6 +37,7 @@ export interface SurvivalGame {
 }
 
 export interface SurvivalRun {
+  harderOpponents?: boolean;
   v: 1;
   seed: number;
   /** Relic luck when the run began (not in the Daily). */
@@ -94,7 +95,7 @@ export function dealLegends(h: NbaHistory, seed: number, luck = 0): string[] {
 export function newSurvivalRun(h: NbaHistory, seed: number, level: SurvivalLevel = 'pro', daily?: string, relics?: { ownerOvr?: number; secrets?: readonly string[]; luck?: number; ironWill?: boolean; pet?: string | null }): SurvivalRun {
   // The Daily Survival is the same for everyone: no relics there.
   const r = daily ? undefined : relics;
-  return { v: 1, seed, level, ...(daily ? { daily } : {}), ...(r?.luck ? { luck: r.luck } : {}), ...(r?.ownerOvr ? { ownerOvr: r.ownerOvr } : {}), dealt: dealLegends(h, seed, r?.luck ?? 0), roster: [], franchise: null, secondLife: r?.secrets?.includes('secondLife'), shields: 1 + ['winterGuard', 'playoffArmor'].filter(id => r?.secrets?.includes(id)).length + (r?.ironWill ? 1 : 0) + (r?.pet === 'dog' ? 1 : 0), games: [], faced: [], next: null, stage: 'draft' };
+  return { v: 1, seed, level, harderOpponents: true, ...(daily ? { daily } : {}), ...(r?.luck ? { luck: r.luck } : {}), ...(r?.ownerOvr ? { ownerOvr: r.ownerOvr } : {}), dealt: dealLegends(h, seed, r?.luck ?? 0), roster: [], franchise: null, secondLife: r?.secrets?.includes('secondLife'), shields: 1 + ['winterGuard', 'playoffArmor'].filter(id => r?.secrets?.includes(id)).length + (r?.ironWill ? 1 : 0) + (r?.pet === 'dog' ? 1 : 0), games: [], faced: [], next: null, stage: 'draft' };
 }
 
 /** Keep ten of the fourteen. */
@@ -164,7 +165,7 @@ export function playRound(h: NbaHistory, run: SurvivalRun): SurvivalRun {
   const home = round % 2 === 1;
   const us = { teamId: 'SURV', seasons: mine, coach: { ...eraCoach(era), rotationDepth: ROSTER }, chemistry: 70 };
   const them = { teamId: oppId, seasons: theirs, coach: { ...eraCoach(era), rotationDepth: ROSTER }, chemistry: 75 };
-  const r = simulateGame({ home: home ? us : them, away: home ? them : us, rules: eraRules(era),
+  const r = simulateGame({ soloTeamId: run.harderOpponents ? us.teamId : undefined, home: home ? us : them, away: home ? them : us, rules: eraRules(era),
     settings: { ...DEFAULT_GAME_SETTINGS, era: ERA_PRESETS[decadeOf(opp.end)] ?? DEFAULT_GAME_SETTINGS.era, seed: run.seed * 101 + round * 7919, injuriesEnabled: false, teamChemistryEnabled: false } });
   const ours = home ? r.homeScore : r.awayScore, theirsPts = home ? r.awayScore : r.homeScore;
   let top = { name: '', pts: -1 };

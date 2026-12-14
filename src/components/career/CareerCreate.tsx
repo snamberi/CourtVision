@@ -1,4 +1,5 @@
 import { teamColors } from '../../simulation/teamColors';
+import { formatSeasonYear } from '../../simulation/calendar';
 import { playerFinish } from '../presentation/cardFinish';
 import { RevealSparks } from '../presentation/PlayerFinish';
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
@@ -47,7 +48,7 @@ function Reel({ h, wheel, onSettled }: { h: NbaHistory; wheel: Wheel; onSettled:
     <div className="cv-reel-strip" onAnimationEnd={e => { if (e.animationName === 'cv-spin') onSettled(); }} style={{ transform: `translateX(${-(target * SLICE + SLICE / 2)}px)`, ['--from' as string]: `${-(START * SLICE + SLICE / 2)}px` }}>
       {strip.map((id, i) => { const c = pool.byId.get(id)!; return <div key={i} className={`cv-slice rarity-${careerRarity(h, c.id)} ${i === target ? 'on' : ''}`}>
         <PlayerAvatar playerId={c.name} mode="portrait" size={30} primaryColor={teamColors(c.team).primary} secondaryColor={teamColors(c.team).secondary} />
-        <span><b>{c.name}</b><small>'{String(c.end).slice(2)} · {Math.min(125,c.ovr+(wheel.ownerOvr??0))}</small></span>
+        <span><b>{c.name}</b><small>{c.end} · {Math.min(125,c.ovr+(wheel.ownerOvr??0))}</small></span>
       </div>; })}
     </div>
   </div>;
@@ -101,7 +102,7 @@ function WheelBoard({ h, s, settled, onTake }: { h: NbaHistory; s: WheelState; s
     const p = s.picks[cat.id];
     if (p) {
       const from = pool.byId.get(p.cardId);
-      return [cat.id, { value: short(cat.id, p.values), sub: from ? `${from.name} '${String(from.end).slice(2)}` : p.cardId === ULTRA_CARD ? 'Ultra Cheat' : undefined, state: 'filled' }];
+      return [cat.id, { value: short(cat.id, p.values), sub: from ? `${from.name} ${from.end}` : p.cardId === ULTRA_CARD ? 'Ultra Cheat' : undefined, state: 'filled' }];
     }
     if (offered) return [cat.id, { value: short(cat.id, offered[cat.id]), sub: 'Click to take', state: 'pickable' }];
     return [cat.id, { value: '—', state: 'empty' }];
@@ -373,7 +374,7 @@ function CustomStart({ h, setup, change }: { h: NbaHistory; setup: CareerSetup |
         change({ ...setup, seasonYear, teamId: validTeam ? setup.teamId : startingTeam ?? null });
       }}>
         {Array.from({ length: newest - first + 2 }, (_, i) => defaultYear - i).map(year =>
-          <option key={year} value={year}>{year}–{String(year + 1).slice(-2)}{year === defaultYear ? ' (through the draft)' : ''}</option>)}
+          <option key={year} value={year}>{formatSeasonYear(year)}{year === defaultYear ? ' (through the draft)' : ''}</option>)}
       </select></label>
       <label><span>Starting team</span><select value={setup.teamId ?? ''} onChange={event => change({ ...setup, teamId: event.target.value || null })}>
         {setup.seasonYear !== first && <option value="">Enter the draft</option>}

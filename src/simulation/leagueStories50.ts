@@ -1,4 +1,5 @@
 import type { League, RetiredPlayerRecord } from './league';
+import { formatSeasonYear } from './calendar';
 import type { GMLeagueExtras, TradeProposal, DraftProspect } from './gm';
 import type { PlayerSeason } from './types';
 import type { GameResult } from './boxscore';
@@ -15,6 +16,12 @@ export interface DuoSeason50 { a: string; b: string; season: string; teamId: str
 export interface PickRollover50 { from: string; to?: string; owner: string; note: string }
 export interface Stories50 { pickRollovers?: PickRollover50[]; trades: TradeReceipt50[]; drafts: DraftReceipt50[]; duos: DuoSeason50[] }
 export const stories50 = (league: League): Stories50 => league.stories50 ?? { trades: [], drafts: [], duos: [] };
+
+export function tradeAssetLabel50(asset: TradeAsset50): string {
+  if (asset.kind === 'player') return asset.label;
+  const match = /^(.+) (pick #\d+)$/.exec(asset.label);
+  return match ? `${formatSeasonYear(match[1])} ${match[2]}` : asset.label;
+}
 export function currentPickAsset(league: League, extras: GMLeagueExtras, slot: number): string { return extras.draftAssetIds?.[slot] ?? `${league.season ?? 'draft'}-slot-${slot}`; }
 export function recordTrade50(before: League, after: League, extras: GMLeagueExtras, p: TradeProposal): League {
   const s = stories50(before), names = new Map(before.teams.map(t => [t.teamId, t.name]));

@@ -41,7 +41,7 @@ export function bracketField(h: NbaHistory, key: string, era: BracketEra = 'all'
   return field.sort((a, b) => b.strength - a.strength || a.id.localeCompare(b.id));
 }
 
-export const teamLabel = (t: HuntTeam) => `${t.end - 1}-${String(t.end).slice(2)} ${t.name}`;
+export { teamLabel } from '../hunt/teams';
 
 /** The two teams in each slot, given the winners so far (by slot). `null` while a feeder slot is undecided. */
 export function slotTeams(field: HuntTeam[], winners: (string | null | undefined)[], slot: number): [string | null, string | null] {

@@ -729,9 +729,9 @@ function App() {
         const built = buildHistoricalLeague(h, c.year, { realDevelopment: true, difficulty: 'normal', seed: tmSeed, allPlayers: true });
         const moved = tm.applyTimeMachine(h, built.league, built.extras, c.from, c.replace, tmSeed);
         const ready = manageCoachRosters(moved.league, moved.extras, [moved.teamId]);
-        enterApp(ready.league, ready.extras, moved.teamId, `Time Machine: ${moved.league.timeMachine?.fromLabel ?? 'Your team'} in ${c.year}-${String(c.year + 1).slice(2)}`);
+        enterApp(ready.league, ready.extras, moved.teamId, `Time Machine: ${moved.league.timeMachine?.fromLabel ?? 'Your team'} in ${formatSeasonYear(c.year)}`);
         setTab('dashboard');
-        pushToast(`The ${moved.league.timeMachine?.fromLabel} have arrived in the ${c.year}-${String(c.year + 1).slice(2)} NBA. Good luck.`, 'success');
+        pushToast(`The ${moved.league.timeMachine?.fromLabel} have arrived in the ${formatSeasonYear(c.year)} NBA. Good luck.`, 'success');
         resolve();
       }, 30))).catch((err: unknown) => pushToast(`Time Machine failed: ${err instanceof Error ? err.message : String(err)}`, 'error')).finally(() => setMenuBusy(null));
       return;
@@ -763,7 +763,7 @@ function App() {
     if (mode === 'real' && real?.source === 'history') {
       // Built-in NBA history: load the reference data on demand, then pick a team like any new league.
       startFromOrigin({ kind: 'history', year: parseInt(year, 10), seed, difficulty, realDevelopment: real.realDevelopment, forceRosters: !!real.forceRosters, ...(real.forceRosters && real.userTeamToo ? { userTeamToo: true } : {}), allPlayers: !!real.allPlayers },
-        { name: leagueName || `NBA ${year}–${String(parseInt(year, 10) + 1).slice(2)}` });
+        { name: leagueName || `NBA ${formatSeasonYear(year)}` });
       return;
     }
     if (mode === 'random') {
@@ -2669,7 +2669,7 @@ function App() {
         {tab === 'dashboard' && controlledTeamId && league.frontOffice?.demand?.status === 'active' && league.frontOffice.demand.season === league.season && (() => { const d = league.frontOffice!.demand!, pr = demandProgress(league, d, controlledTeamId); return <div className="tm-banner demand-banner" role="note"><PixelIcon name="warning" size={16} /> <b>Owner's demand</b> Win {d.need} of {d.games}: {pr.won}-{pr.played - pr.won} so far, {d.games - pr.played} to play. <small>{d.text}</small></div>; })()}
         {tab === 'dashboard' && league.historical && !tourClosed && !historyTourDone() && <HistoryTour league={league} onClose={() => setTourClosed(true)}
           onNavigate={(t, sub) => { if (sub) setLeagueSettingsSub(sub); navigateFromMenu(t); }} />}
-        {tab === 'dashboard' && league.timeMachine && <div className="tm-banner" role="note"><PixelIcon name="clock" size={16} /> <b>Time Machine</b> The {league.timeMachine.fromLabel} in the {league.timeMachine.year}-{String(league.timeMachine.year + 1).slice(2)} NBA, in place of the {league.timeMachine.replaced}.</div>}
+        {tab === 'dashboard' && league.timeMachine && <div className="tm-banner" role="note"><PixelIcon name="clock" size={16} /> <b>Time Machine</b> The {league.timeMachine.fromLabel.replace(/^\d{4}[-–]\d{2}(?=\s)/, formatSeasonYear)} in the {formatSeasonYear(league.timeMachine.year)} NBA, in place of the {league.timeMachine.replaced}.</div>}
         {(tab === 'dashboard' || tab === 'database') && league.rebuildChallenge && <Suspense fallback={null}><ChallengeBanner league={league} contracts={extras.contracts} onMenu={() => setConfirmation('exit')} /></Suspense>}
         {tab === 'dashboard' && league.gmCareer && <GmCareerCard league={league} onTakeOffer={() => { const teamId = league.gmCareer?.offer?.teamId; if (teamId) { acceptOffer(teamId); setLeague(l => takeGmOffer(l)); } }} />}
         {tab === 'dashboard' && (

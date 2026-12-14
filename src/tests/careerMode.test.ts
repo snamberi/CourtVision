@@ -232,6 +232,12 @@ describe('Career Mode', () => {
       half = autoPlayToDraft(league, extras, null, DEFAULT_AWARD_SETTINGS, 100 + y);
       const landed = landSeason(meta, half.league, half.extras, half.partial.season);
       expect(landed.year).not.toBeNull();
+      if (y === 0) {
+        const record = half.league.franchiseHistory!.findLast(row => row.season === half.partial.season)!;
+        expect(landed.meta.years[0].competition?.races?.mvp?.map(row => row.playerId))
+          .toEqual(record.fullAwards!.ballots?.mvp?.map(row => row.playerId));
+        expect(landed.meta.years[0].competition?.rosters?.flatMap(team => team.players).length).toBeGreaterThan(0);
+      }
       const auto = autopilotOffseason(landed.meta, landed.league, landed.extras, h);
       meta = auto.meta;
       if (meta.status !== 'active') break;

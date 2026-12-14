@@ -45,13 +45,15 @@ export function ratingsBaller(r: Pick<MyRatings, 'skills' | 'height'>, id: strin
 export const myBaller = (): Baller => ratingsBaller(loadMyRatings(levelFor(totalXp()).level), '__me__', localName());
 
 /** Plays one game. `to` is the winning score (11 for 1v1, 21 for 3v3). */
-export function playStreet(a: Baller[], b: Baller[], to: number, seed: number): StreetGame {
+export function playStreet(a: Baller[], b: Baller[], to: number, seed: number, cpuOpponent?: 0 | 1): StreetGame {
   const rng = new RNG(seed);
   const teams = [a, b] as const;
   const formRng = new RNG(seed ^ 0x3c6ef372);
   const form = teams.map(team => team.map(player => createPlayerPerformance(player.three >= 88, formRng)));
   const score: [number, number] = [0, 0];
   const plays: StreetPlay[] = [];
+  // Shorter games need a slightly bigger edge to produce a similar shift in wins.
+  const cpuShotBonus = to === 11 ? .033 : .021;
   let ball: 0 | 1 = rng.next() < 0.5 ? 0 : 1;
   for (let trip = 0; trip < 400; trip++) {
     const off = teams[ball], def = teams[ball === 0 ? 1 : 0];
@@ -70,7 +72,8 @@ export function playStreet(a: Baller[], b: Baller[], to: number, seed: number): 
     const skill = shot === 'inside' ? shooter.inside : shot === 'mid' ? shooter.mid : shooter.three;
     const d = shot === 'inside' ? guard.intD + (guard.height - shooter.height) * 1.5 : guard.perD;
     const base = shot === 'inside' ? 0.56 : shot === 'mid' ? 0.44 : 0.36;
-    const made = rng.next() < Math.max(0.12, Math.min(0.85, base + (skill - d) / 180));
+    const shotQuality = base + (skill - d) / 180 + (ball === cpuOpponent ? cpuShotBonus : 0);
+    const made = rng.next() < Math.max(0.12, Math.min(0.85, shotQuality));
     recordMilestoneShot(shooterForm, made);
     const pts = made ? (shot === 'three' ? 2 : 1) : 0;
     score[ball] += pts;
@@ -133,5 +136,6 @@ export function opponentFor(field: Baller[], week: string, mine: Baller, round: 
   return rounds[round]?.[Math.floor(slot / 2 ** round) ^ 1] ?? null;
 }
 /** Your game in a round (seeded by the week, so everyone's Jordan-vs-Bird plays the same). */
-export const playRound = (week: string, round: number, mine: Baller, opp: Baller) => playStreet([mine], [opp], 11, gameSeed(week, round, mine.id, opp.id) ^ 0x5bd1);
+export const playRound = (week: string, round: number, mine: Baller, opp: Baller, harderOpponents = true) =>
+  playStreet([mine], [opp], 11, gameSeed(week, round, mine.id, opp.id) ^ 0x5bd1, harderOpponents ? 1 : undefined);
 export const ROUND_NAMES = ['Round of 64', 'Round of 32', 'Sweet 16', 'Elite 8', 'Final Four', 'Final'];

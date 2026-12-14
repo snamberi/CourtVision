@@ -138,7 +138,7 @@ export function LeagueHunt({ onExit, ranked, openDaily }: { onExit: () => void; 
     if (run && run.stage !== 'won' && run.stage !== 'lost' && !window.confirm(`${d.n} challenged you to a League Hunt duel. Start it? Your hunt in progress will be replaced.`)) return;
     setPlay(null);
     const deck = d.deck && d.deck in DECKS ? d.deck as DeckId : undefined, difficulty = d.diff && d.diff in DIFFICULTIES ? d.diff as Difficulty : undefined;
-    setRun({ ...newRun(h, d.s, { deck, difficulty, view: d.vw }), duel: encodeDuel(d) });
+    setRun({ ...newRun(h, d.s, { deck, difficulty, view: d.vw, harderOpponents: d.harderOpponents === true }), duel: encodeDuel(d) });
   }, [h]); // eslint-disable-line react-hooks/exhaustive-deps
   const header = <MenuHeading title={rankedWeek ? 'Ranked Hunt' : 'League Hunt'} onBack={onExit} backLabel={ranked ? 'Back to Ranked' : undefined} status={shown && shown.stage !== 'won' && shown.stage !== 'lost' ? <>
     {ranked && <span>Series {shown.seriesIndex + 1} / {shown.series.length} · {rankedHuntPoints(false, shown.seriesIndex)} pts so far</span>}
@@ -192,7 +192,7 @@ function SlotBoard({ h, run, series }: { h: NbaHistory; run: HuntRun; series?: H
       <span className="hunt-slot">{slot === '6TH' ? '6TH' : slot}</span>
       {c ? <><span className="hunt-squad-ovr">{displayRating(c.ovr)}</span>
         {b.bonus !== 0 ? <span className={`hunt-bonus ${b.bonus > 0 ? 'up' : 'down'}`} title={b.parts.join(', ')}>{b.bonus > 0 ? '+' : ''}{b.bonus}</span> : <span className="hunt-bonus" />}
-        <span className="hunt-squad-name">{c.name} <small>'{String(c.end).slice(2)} · {c.pos}{run.view?.colors === false ? '' : ` · ${RARITY_LABEL[c.rarity]}`}{run.training[c.id] ? ` · trained +${run.training[c.id]}` : ''}</small></span></>
+        <span className="hunt-squad-name">{c.name} <small>{c.end} · {c.pos}{run.view?.colors === false ? '' : ` · ${RARITY_LABEL[c.rarity]}`}{run.training[c.id] ? ` · trained +${run.training[c.id]}` : ''}</small></span></>
         : <span className="hunt-squad-name"><small>Waiting for the {slot === '6TH' ? 'sixth man' : slot} spin</small></span>}
     </li>; })}
       <li className={coach ? `rarity-${coachRarity(coach)}` : 'empty'}><span className="hunt-slot">COACH</span>
@@ -517,7 +517,7 @@ function RunOver({ h, run, records, onNew, onExit }: { h: NbaHistory; run: HuntR
     <RelicReward rewardKey={huntRewardKey(run)} />
     </div>
     {mvp && <MvpSpotlight name={mvp.name} label="HUNT MVP" team={run.squad.map(id => cardPool(h).byId.get(id)).find(c => matchesRunName(c, mvp.name))?.team} detail={`${per(mvp.pts, mvp.g)} PTS · ${per(mvp.reb, mvp.g)} REB · ${per(mvp.ast, mvp.g)} AST in ${mvp.g} games`} />}
-    <DuelPanel setup={{ m: 'hunt', s: run.seed, deck: run.deck, diff: run.difficulty, ...(run.view ? { vw: run.view } : {}) }} duel={run.duel}
+    <DuelPanel setup={{ m: 'hunt', s: run.seed, deck: run.deck, diff: run.difficulty, vw: run.view, harderOpponents: run.harderOpponents }} duel={run.duel}
       mine={{ score: huntScore({ won, stop: run.seriesIndex, wins: gamesWon, losses: gamesPlayed - gamesWon }), won, line: won ? `Beat the boss · ${gamesWon}-${gamesPlayed - gamesWon} in games` : `Reached series ${run.seriesIndex + 1} · ${gamesWon}-${gamesPlayed - gamesWon}` }} />
     <HuntClaim run={run} records={records} />
 

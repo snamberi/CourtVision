@@ -34,7 +34,7 @@ export function LegendChallenges({ h }: { h: NbaHistory }) {
       <header><ModeIcon mode={`legend-${s.id}`} size={48} /><b>{s.title}</b><Stars n={rec?.stars ?? 0} /></header>
       <p>{s.blurb}</p>
       <p className="hint-text">{s.format === 'game' ? 'One game' : s.start ? `Best of seven, starting ${s.start[0]}-${s.start[1]}` : 'Best of seven'} · ★★★ {s.bonus.text.toLowerCase()}{rec ? ` · best ${rec.best.toLocaleString()} pts` : ''}</p>
-      <button className="primary" onClick={() => { setLast(null); set({ scenarioId: s.id, games: [] }); }}>Play</button>
+      <button className="primary" onClick={() => { setLast(null); set({ scenarioId: s.id, games: [], harderOpponents: true }); }}>Play</button>
     </article>; })}</div>
   </div>;
 
@@ -64,7 +64,7 @@ export function LegendChallenges({ h }: { h: NbaHistory }) {
     {done ? <div className="legend-final">
       <b>{run.won() ? 'You did it.' : 'History held.'}</b><Stars n={stars} /><span>{score.toLocaleString()} points</span>
       <p className="hint-text">★★★ goal: {sc.bonus.text}.</p>
-      <div className="contest-actions"><button className="primary" onClick={() => { setLast(null); set({ scenarioId: sc.id, games: [] }); }}>Try again</button></div>
+      <div className="contest-actions"><button className="primary" onClick={() => { setLast(null); set({ scenarioId: sc.id, games: [], harderOpponents: true }); }}>Try again</button></div>
     </div> : <div className="legend-plan">
       <h4>Game plan</h4>
       <div className="legend-plans" role="radiogroup" aria-label="Game plan">{GAME_PLANS.map(p => <button key={p.id} role="radio" aria-checked={plan === p.id} className={plan === p.id ? 'active' : ''} onClick={() => setPlan(p.id)}><b>{p.label}</b><small>{p.note}</small></button>)}</div>

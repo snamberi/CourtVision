@@ -14,7 +14,7 @@ import { PixelIcon } from '../PixelIcon';
 import { LiveScore } from './StreetGames';
 
 type Opp = { b: Baller; kind: 'nba' | 'user'; id: string; label: string; sub: string };
-const seasonOf = (end: number) => `${end - 1}-${String(end).slice(2)}`;
+const seasonOf = (end: number) => String(end);
 const cleanUser = (s: string) => s.trim().replace(/^@/, '').slice(0, 30);
 
 /** Loads a GM's public player (their Closet ratings, as their profile publishes them). */
@@ -64,7 +64,7 @@ export function OneOnOne({ h }: { h: NbaHistory }) {
 
   const play = () => {
     if (!opp) return;
-    const g = playStreet([mine], [opp.b], 11, Math.floor(Math.random() * 1e9));
+    const g = playStreet([mine], [opp.b], 11, Math.floor(Math.random() * 1e9), opp.kind === 'nba' ? 1 : undefined);
     const won = g.winner === 0;
     noteHolidayFinish(won, eventTag(rec));
     const next = noteOne(rec, { kind: opp.kind, id: opp.id }, won);

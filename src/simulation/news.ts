@@ -205,7 +205,7 @@ export function generateNewsFeed(league: League, extras: GMLeagueExtras, maxItem
     const lastMeeting = past.eliminations.at(-1);
     add({ id: `rival-series:${series.id}`, category: 'Rivalries', teamId: series.teamAId, teamName: name(series.teamAId), postseason: true,
       headline: `Bad blood: ${name(series.teamAId)} and ${name(series.teamBId)} meet again in the ${stage}.`,
-      detail: `${level}. ${past.series} previous playoff series (${name(past.a)} ${past.seriesWinsA}–${past.seriesWinsB} ${name(past.b)})${lastMeeting ? `; ${name(lastMeeting.winner)} won the last one in ${lastMeeting.season}` : ''}. All-time regular season: ${past.winsA}–${past.winsB}.`,
+      detail: `${level}. ${past.series} previous playoff series (${name(past.a)} ${past.seriesWinsA}–${past.seriesWinsB} ${name(past.b)})${lastMeeting ? `; ${name(lastMeeting.winner)} won the last one in ${formatSeasonYear(lastMeeting.season)}` : ''}. All-time regular season: ${past.winsA}–${past.winsB}.`,
       order: 100_000 + roundIndex * 1000 - 1 });
   }));
   // Dynasties: the third title inside five seasons makes it official; every title after extends the run.

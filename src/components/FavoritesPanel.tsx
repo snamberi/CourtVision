@@ -48,7 +48,7 @@ export function FavoritesPanel() {
       <div className="fav-field"><span>Favourite player</span>
         {fav.player ? <div className="fav-player-card">
           <span className="fav-player-art">{favName ? <PlayerAvatar playerId={favName} teamId={fav.playerTeam ?? favPlayer?.team} size={92} title={favName} /> : <span className="hint-text">Loading…</span>}</span>
-          <span className="fav-chosen"><b>{favName ?? 'Loading…'}</b>{favPlayer && <small>{RARITY[favPlayer.rarity]} · {displayRating(favPlayer.ovr)} OVR at his best ({favPlayer.end - 1}-{String(favPlayer.end).slice(2)})</small>}
+          <span className="fav-chosen"><b>{favName ?? 'Loading…'}</b>{favPlayer && <small>{RARITY[favPlayer.rarity]} · {displayRating(favPlayer.ovr)} OVR at his best ({favPlayer.end})</small>}
             <button className="link-button" onClick={() => save({ team: fav.team })}>Change</button></span>
         </div>
           : <>

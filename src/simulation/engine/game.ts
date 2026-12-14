@@ -14,6 +14,7 @@ import { resolveEffectivePlayer, onCourtRatingCap } from './effective';
 import { balanceCourtSkills, competitiveRatingGain } from './ratingBalance';
 import { historicalImpactFor, impactSkills, usesCurrentBalance, usesMatchupBalance, usesPlayerImpact } from './playerImpact';
 import { historicalRotationMargin, teamMatchup, type HistoricalTeamStyle } from './teamMatchup';
+import { withSoloOpponent } from './soloDifficulty';
 import { simulatePossession, type OnCourtPlayer, type PlayCall, type LastShotType, type PossessionResult } from './possession';
 import { shotFeet } from '../shotDistance';
 import { computeMatchups } from './matchups';
@@ -50,6 +51,8 @@ export interface SimulateGameOptions {
   moraleImpact?: number;
   home: TeamInput;
   away: TeamInput;
+  /** Team controlled or represented by the solo player. Neutral games omit this. */
+  soloTeamId?: string | null;
   settings: GameSettings;
   customBadges?: Badge[];
   isPlayoffs?: boolean;
@@ -214,7 +217,7 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
   const customBadges = opts.customBadges ?? [];
   const rng = new RNG(settings.seed);
   const ruleMods = applyEraRules(computeRuleMods(opts.rules), settings);
-  const matchup = teamMatchup(home, away, settings, historicalRotationMargin(home, away, settings));
+  const matchup = withSoloOpponent(teamMatchup(home, away, settings, historicalRotationMargin(home, away, settings)), opts);
   const trackShotVolume = usesMatchupBalance(settings.ratingBalance) && !settings.sandboxMode
     && (home.seasons.some(player => historicalImpactFor(player)?.role) || away.seasons.some(player => historicalImpactFor(player)?.role));
   const homeCoach = home.coach ?? defaultCoachTendencies();

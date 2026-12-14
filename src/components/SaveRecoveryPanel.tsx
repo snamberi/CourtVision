@@ -1,3 +1,4 @@
+import { formatSeasonYear } from '../simulation/calendar';
 import { plural } from '../lib/humanize';
 import { useEffect, useRef, useState } from 'react';
 import { createRestorePoint, createSave, getSave, listRestorePoints, listSaves, loadRestorePoint, MAX_KEY_POINTS, MAX_RESTORE_POINTS, recoverRestorePoint, restorePointInfo, type RestorePoint, type SaveSummary } from '../storage/saves';
@@ -61,7 +62,7 @@ export function SaveRecoveryPanel({ saveId, beforeAction, onOpen }: {
     {busy && <p role="status">Working with your backup…</p>}
     {!visiblePoints.length ? <p className="hint-text">No restore points yet. Create one now or keep playing to let autosave make one.</p> : <ul className="backup-list">
       {visiblePoints.map(point => <li key={point.id}>
-        <div><strong>{point.label}</strong><small>{new Date(point.createdAt).toLocaleString()} · {restorePointInfo(point).season ?? 'Unknown season'} · {restorePointInfo(point).phase ?? 'regular season'} · {plural(restorePointInfo(point).games, 'game')} played</small></div>
+        <div><strong>{point.label}</strong><small>{new Date(point.createdAt).toLocaleString()} · {formatSeasonYear(restorePointInfo(point).season)} · {restorePointInfo(point).phase ?? 'regular season'} · {plural(restorePointInfo(point).games, 'game')} played</small></div>
         <button disabled={busy} onClick={() => void run(async () => { downloadSnapshot(await loadRestorePoint(point), `courtvision-restore-${point.createdAt}.json`); })}>Download</button>
         <button disabled={busy} onClick={() => void run(async () => { await onOpen(await recoverRestorePoint(current, point.id)); })}>Restore as New League</button>
       </li>)}

@@ -122,7 +122,7 @@ export function ProfileHub({ onExit, onCloset, initialTab = 'profile' }: { onExi
       <h2><PixelIcon name="chart" size={18} /> Rebuild Challenge</h2>
       <ul className="locker-achievements">{SCENARIOS.map(sc => { const r = rebuild[sc.id]; return <li key={sc.id} className={r?.titleIn ? 'got' : ''}>
         <PixelTrophy award="champion" size={30} dim={!r?.titleIn} />
-        <div><b>{sc.title}</b><small>{sc.team} {sc.startYear}-{String(sc.startYear + 1).slice(2)} · {r ? `${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)} · best ${r.best.toLocaleString()}${r.titleIn ? ` · title in year ${r.titleIn}` : ''}` : 'Not played yet'}</small></div>
+        <div><b>{sc.title}</b><small>{sc.team} {formatSeasonYear(sc.startYear)} · {r ? `${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)} · best ${r.best.toLocaleString()}${r.titleIn ? ` · title in year ${r.titleIn}` : ''}` : 'Not played yet'}</small></div>
       </li>; })}</ul>
     </section>
 

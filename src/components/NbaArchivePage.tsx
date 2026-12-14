@@ -3,7 +3,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
 import type { NbaHistory, HistPlayer, HistSeasonRow } from '../history/nbaHistoryData';
-import { seasonText } from '../history/realDevelopment';
+import { formatSeasonYear } from '../simulation/calendar';
 import { fx, NA } from './statFormat';
 import { DataCredits } from './DataCredits';
 import { preStartCount } from '../history/retirees';
@@ -21,7 +21,7 @@ const AWARDS: { key: string; label: string }[] = [
   { key: 'allStar', label: 'All-Star selections' }, { key: 'asgMvp', label: 'All-Star Game MVP' }, { key: 'coy', label: 'Coach of the Year' },
   { key: 'aba-mvp', label: 'ABA MVP' }, { key: 'aba-roy', label: 'ABA Rookie of the Year' },
 ];
-const label = (end: number) => seasonText(end - 1);
+const label = (end: number) => String(end);
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i').toLowerCase();
 
 interface CareerLine { p: HistPlayer; first: number; last: number; seasons: number; g: number; pts: number; trb: number | null; ast: number | null; teams: string[] }
@@ -44,7 +44,7 @@ export function NbaArchivePage({ league, extras, onSelectPlayer, initialQuery = 
   return (
     <div className="nba-archive">
       <div className="season-feature-header"><div><span className="pixel-eyebrow">REAL NBA · {lastEnd >= firstEnd ? `${label(firstEnd)} TO ${label(lastEnd)}` : 'NO SEASONS BEFORE THE START'}</span><h2>NBA History</h2></div></div>
-      <p className="hint-text">Real NBA/BAA history up to this league's start ({seasonText(meta.startYear)}). From then on this league's own results are its history — see Almanac and History. Teams are listed by city.</p>
+      <p className="hint-text">Real NBA/BAA history up to this league's start ({formatSeasonYear(meta.startYear)}). From then on this league's own results are its history — see Almanac and History. Teams are listed by city.</p>
       <DataCredits />
       {onLoadRetirees && <div className="archive-load-all">
         {loaded > 0
@@ -244,7 +244,7 @@ function AwardsView({ h, cutoff }: { h: NbaHistory; cutoff: number }) {
       <YearRange from={from} to={to} min={1947} max={cutoff - 1} onChange={(f, t) => { setFrom(f); setTo(t); }} />
       <input className="db-search" type="search" placeholder="Filter by name…" aria-label="Filter awards by name" value={query} onChange={e => setQuery(e.target.value)} />
     </div>
-    {body.length === 0 ? <p className="empty-state">No recipients in this range{award === 'clutch' ? ' (Clutch Player of the Year starts in 2022–23)' : award === 'fmvp' ? ' (Finals MVP starts in 1968–69)' : ''}.</p>
+    {body.length === 0 ? <p className="empty-state">No recipients in this range{award === 'clutch' ? ' (Clutch Player of the Year starts in the 2023 season)' : award === 'fmvp' ? ' (Finals MVP starts in the 1969 season)' : ''}.</p>
       : <div className="stat-table-scroll"><table className="db-table stat-line-table"><thead><tr><th>Season</th>{head.map(x => <th key={x} className={x === 'Winner' || x === 'Player' || x === 'Coach' ? 'col-name' : undefined}>{x}</th>)}</tr></thead>
         <tbody>{body.map((r, i) => <tr key={i}><td>{label(r.season)}</td>{r.cells.map((c, j) => <td key={j} className={head[j] === 'Winner' || head[j] === 'Player' || head[j] === 'Coach' ? 'col-name' : undefined}>{c}</td>)}</tr>)}</tbody></table></div>}
     <p className="hint-text">Co-winners are listed separately. Coach of the Year belongs to coach history and is never credited to a player.</p>
@@ -267,7 +267,7 @@ function CoverageView({ h }: { h: NbaHistory }) {
     <ul className="hint-text">
       <li>{m.ratingMethod.description}</li>
       <li>Check against real honours: MVPs rank #{m.ratingMethod.validation.mvpMedianRankNextSeason} (median) in the next season's ratings, {Math.round(m.ratingMethod.validation.mvpTop5Share * 100)}% of them in the top five; All-NBA First Team players rank #{m.ratingMethod.validation.allNbaFirstTeamMedianRankNextSeason}.</li>
-      <li>They measure box-score production, so defence-first players and seasons before 1973–74 are less certain. No video-game or publisher ratings are used.</li>
+      <li>They measure box-score production, so defence-first players and seasons before 1974 are less certain. No video-game or publisher ratings are used.</li>
     </ul>
     <p className="hint-text">Dataset {m.dataset} (schema {m.schema}), built {m.builtAt}.</p>
   </section>;

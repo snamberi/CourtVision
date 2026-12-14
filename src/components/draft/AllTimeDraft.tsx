@@ -25,7 +25,7 @@ import './draft.css';
 import { stat1 } from '../statFormat';
 
 type Base = { league: League; extras: GMLeagueExtras };
-const season = (end: number) => `${end - 1}-${String(end).slice(2)}`;
+const season = (end: number) => String(end);
 const POS: ('ALL' | 'G' | 'F' | 'C')[] = ['ALL', 'G', 'F', 'C'];
 /** The franchises the draft fills (fixed, so a saved draft resumes into the same league). */
 const BASE_SEED = 1;

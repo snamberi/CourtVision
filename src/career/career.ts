@@ -17,6 +17,8 @@ import { emptyResume, legacyScore, top100, top100Rank, type LegacyResume } from 
 import { seasonMoment, applyMomentChoice, storyLegacy, type BigMoment, type MomentPick } from './bigMoments';
 import type { NbaHistory } from '../history/nbaHistoryData';
 import { careerRankReason, isSandboxCareer, type CareerMode } from './modes';
+import { saveCompetitionHistory, seasonCompetition, type CareerCompetition } from './competition';
+import type { CareerMatchup } from './headToHead';
 
 /*
  * Career Mode: one player's whole career in a real league. The league plays every season with the main game's engine
@@ -45,6 +47,8 @@ export interface CareerYear {
   awards: CareerAward[]; training: CategoryId[]; note?: string;
   /** Single-game highs and double/triple-double counts that season. */
   highs?: SeasonMilestones;
+  competition?: CareerCompetition;
+  headToHead?: CareerMatchup[];
 }
 export interface CareerMeta {
   whatIf50?: { parentId: string; label: string; season: string };
@@ -442,9 +446,11 @@ export function removeFromLeague(league: League, extras: GMLeagueExtras, playerI
  * The league has just stopped at the draft after a season: record his year, then his summer of development.
  * Returns the updated career and league (the free-agency and trade choices come after, from the offseason screen).
  */
-export function landSeason(meta: CareerMeta, league: League, extras: GMLeagueExtras, season: string): { meta: CareerMeta; league: League; extras: GMLeagueExtras; year: CareerYear | null } {
-  const year = seasonRecord(league, extras, meta, season);
-  const withYear: CareerMeta = { ...meta, years: year ? [...meta.years, { ...year, ...(meta.notes.length ? { note: meta.notes.join(' ') } : {}) }] : meta.years, notes: [] };
+export function landSeason(meta: CareerMeta, league: League, extras: GMLeagueExtras, season: string, headToHead?: CareerMatchup[]): { meta: CareerMeta; league: League; extras: GMLeagueExtras; year: CareerYear | null } {
+  const result = seasonRecord(league, extras, meta, season);
+  const year = result && { ...result, competition: seasonCompetition(league.franchiseHistory?.findLast(entry => entry.season === season), meta.playerId), headToHead };
+  const history = saveCompetitionHistory(meta.years, league.franchiseHistory, meta.playerId);
+  const withYear: CareerMeta = { ...meta, years: year ? [...history, { ...year, ...(meta.notes.length ? { note: meta.notes.join(' ') } : {}) }] : history, notes: [] };
   const found = findPlayer(league, extras, meta.playerId);
   if (!found) return { meta: withYear, league, extras, year };
   const developed: CareerMeta = { ...withYear, progress: developSummer(withYear, found.player.age) };

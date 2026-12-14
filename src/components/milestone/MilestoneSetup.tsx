@@ -1,4 +1,5 @@
 import { displayRating } from '../../simulation/engine/overall';
+import { formatSeasonYear } from '../../simulation/calendar';
 import { useMemo, useState } from 'react';
 import { searchHistoryPlayers, importableSeasons } from '../../history/importPlayer';
 import type { NbaHistory } from '../../history/nbaHistoryData';
@@ -14,7 +15,6 @@ import { PlayerAvatar } from '../PlayerAvatar';
 
 const ATTEMPTS = [100, 1000, 10_000, 100_000, 1_000_000, 10_000_000];
 const RUNTIMES = [1, 5, 15, 30, 60, 120, 240, 480, 720, HARD_MINUTES, 'unlimited'] as const;
-const formatYear = (start: number) => `${start}–${String(start + 1).slice(-2)}`;
 
 function UnrealisticSettings({ current, onApply, onClose }: {
   current?: HuntPlayerTuning; onApply: (next: HuntPlayerTuning) => void; onClose: () => void;
@@ -166,7 +166,7 @@ export function MilestoneSetup({ history, config, change, onStart }: {
           {matches.map(p => <option key={p.id} value={p.id}>{p.displayName}</option>)}</select></label>
         <label>Season version <select disabled={!versions.length} value={config.endYear}
           onChange={event => changeConfig({ endYear: +event.target.value, careerStart: { ...config.careerStart, teamId: undefined } })}>
-          <option value={0}>Select a season</option>{versions.map(s => <option value={s.end} key={s.end}>{s.end - 1}–{String(s.end).slice(-2)} · {s.team}</option>)}
+          <option value={0}>Select a season</option>{versions.map(s => <option value={s.end} key={s.end}>{s.end} · {s.team}</option>)}
         </select></label>
       </div>
       {preview && <div className="milestone-preview">
@@ -233,7 +233,7 @@ export function MilestoneSetup({ history, config, change, onStart }: {
           changeStart({ seasonYear: event.target.value ? +event.target.value : undefined, teamId: undefined })}>
           <option value="">Use the season version</option>
           {history && Array.from({ length: history.manifest.coverage.supportedStartYears[1] - FIRST_START_YEAR + 1 }, (_, i) =>
-            history.manifest.coverage.supportedStartYears[1] - i).map(year => <option key={year} value={year}>{formatYear(year)}</option>)}
+            history.manifest.coverage.supportedStartYears[1] - i).map(year => <option key={year} value={year}>{formatSeasonYear(year)}</option>)}
         </select></label>
         <label>Starting team <select disabled={!preview} value={config.careerStart?.teamId ?? ''} onChange={event => changeStart({ teamId: event.target.value || undefined })}>
           <option value="">{originalTeam ? `Original franchise · ${originalTeam.name}` : 'Choose a team'}</option>

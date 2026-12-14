@@ -7,6 +7,7 @@ import { compactLeagueLogs } from '../simulation/logPacking';
 import type { GMLeagueExtras } from '../simulation/gm';
 import type { AwardSettings } from '../components/LeagueSettingsPage';
 import { captureUniverseSeason, type UniverseSeason } from '../career/universe';
+import { careerMatchups, type CareerMatchup } from '../career/headToHead';
 import { simulateCareerRound } from './careerRound';
 
 /*
@@ -27,14 +28,16 @@ export type CareerWorkerIn = {
   stopAtDecider?: boolean;
   /** `toDraft`: finish the playoffs already under way instead of starting them over. */
   continueBracket?: boolean;
-  /** Keep the tracked player's completed regular-season box scores for Universe. */
-  universePlayerId?: string;
+  /** Aggregate head-to-head stats before the completed season is cleared. */
+  careerPlayerId?: string;
+  /** Universe also keeps full box scores in its league archive. */
+  keepUniverseGames?: boolean;
   /** Use the background regular-season engine for other teams. Null before a player enters the league. */
   backgroundPlayerId?: string | null;
 };
 export type CareerWorkerOut =
   | { type: 'progress'; pct: number }
-  | { type: 'atDraft'; league: League; extras: GMLeagueExtras; partial: AutoPlayHalfSeason; draftPicks?: { playerId: string; teamId: string }[]; universeSeason?: UniverseSeason }
+  | { type: 'atDraft'; league: League; extras: GMLeagueExtras; partial: AutoPlayHalfSeason; draftPicks?: { playerId: string; teamId: string }[]; universeSeason?: UniverseSeason; headToHead?: CareerMatchup[] }
   | { type: 'inSeason'; league: League; extras: GMLeagueExtras; draftPicks: { playerId: string; teamId: string }[] }
   | { type: 'stretched'; league: League; extras: GMLeagueExtras }
   | { type: 'error'; message: string };
@@ -82,13 +85,18 @@ self.onmessage = async (e: MessageEvent<CareerWorkerIn>) => {
       return next;
     };
     const seed = msg.seed + 1;
-    const universePlayerId = msg.universePlayerId;
+    const playerId = msg.careerPlayerId;
     let universeSeason: UniverseSeason | undefined;
-    const captureSeason = universePlayerId ? (played: League) => { universeSeason = captureUniverseSeason(played, universePlayerId); } : undefined;
+    let headToHead: CareerMatchup[] | undefined;
+    const captureSeason = playerId ? (played: League) => {
+      const season = captureUniverseSeason(played, playerId);
+      headToHead = careerMatchups(season.games, playerId);
+      if (msg.keepUniverseGames) universeSeason = season;
+    } : undefined;
     const half = pool || background !== undefined || msg.continueBracket
       ? await autoPlayToDraftAsync(league, extras, null, msg.awardSettings, seed, round, msg.continueBracket, captureSeason)
       : autoPlayToDraft(league, extras, null, msg.awardSettings, seed, captureSeason);
-    post({ type: 'atDraft', league: compactLeagueLogs(half.league), extras: half.extras, partial: half.partial, ...(draftPicks ? { draftPicks } : {}), ...(universeSeason ? { universeSeason } : {}) });
+    post({ type: 'atDraft', league: compactLeagueLogs(half.league), extras: half.extras, partial: half.partial, draftPicks, universeSeason, headToHead });
   } catch (err) {
     post({ type: 'error', message: err instanceof Error ? err.message : String(err) });
   } finally {

@@ -47,7 +47,7 @@ export function historicalDraftClass(meta: HistoricalLeagueMeta, newSeason: stri
   if (seeds?.length) return { draftClass: prospectsFromSeeds(seeds, newSeason, year), meta: { ...meta, futureClasses }, real: true };
   const beyondData = year > meta.lastDataStartYear;
   const note = beyondData
-    ? `${year} draft onward: the NBA dataset ends with ${meta.lastDataStartYear}–${String((meta.lastDataStartYear + 1) % 100).padStart(2, '0')}, so draft classes are generated (fictional) players.`
+    ? `${year} draft onward: the NBA dataset ends with the ${meta.lastDataStartYear + 1} season, so draft classes are generated (fictional) players.`
     : `${year} draft: the real class was not loaded in time, so a generated (fictional) class was used.`;
   const notes = meta.notes.includes(note) || (beyondData && meta.notes.some(n => n.includes('draft classes are generated'))) ? meta.notes : [...meta.notes, note];
   return { draftClass: generate(), meta: { ...meta, futureClasses, notes }, real: false };
@@ -103,7 +103,7 @@ export function applyHistoricalRosters(league: League, extras: GMLeagueExtras, c
       if (p.importedFrom || p.stick) { kept.push(p); placed.add(p.playerId); continue; }
       const goes = p.real ? target.get(p.real.id) : undefined;
       if (goes === t.teamId) { kept.push(p); placed.add(p.playerId); }
-      else if (!goes) { delete contracts[p.playerId]; released.push(appendHistoryEvent({ ...p, teamId: null }, 'waived', `Released by ${t.name} (not on the real ${endYear - 1}-${String(endYear).slice(2)} roster)`, t.teamId)); }
+      else if (!goes) { delete contracts[p.playerId]; released.push(appendHistoryEvent({ ...p, teamId: null }, 'waived', `Released by ${t.name} (not on the real ${endYear} roster)`, t.teamId)); }
     }
     for (const id of plan[t.teamId].ids) {
       const p = pool.get(id);

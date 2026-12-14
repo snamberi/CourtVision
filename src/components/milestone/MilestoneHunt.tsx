@@ -59,7 +59,7 @@ function HuntResults({ hunt, running, name, onInspect, inFlight }: {
   const jointRate = fixed && hunt.config.mode === 'combined' ? rarity(hunt.jointSuccesses, hunt.attempts) : undefined;
   return <>
     <section className="arena-panel">
-      <div className="milestone-heading"><h2>{name} · {start}–{String(start + 1).slice(-2)}</h2><span>{status}</span></div>
+      <div className="milestone-heading"><h2>{name} · {formatSeasonYear(start)}</h2><span>{status}</span></div>
       <dl className="milestone-totals">
         <div><dt>Attempts</dt><dd>{n(hunt.attempts)}{Number.isFinite(maxAttempts) ? ` / ${n(maxAttempts)}` : ' · No limit'}</dd></div>
         <div><dt>Completed milestones</dt><dd>{complete} / {hunt.config.milestones.length}</dd></div>

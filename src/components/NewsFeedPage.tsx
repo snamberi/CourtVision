@@ -56,7 +56,7 @@ export function NewsFeedPage({ league, extras, onSelectPlayer, onGame, onPlayoff
       {filtered.length === 0 ? (
         <p className="empty-state">Nothing to show — try enabling more categories, or check back after simulating some games.</p>
       ) : (
-        <div className={paper ? 'newspaper50' : 'news-feed-grid'}>{paper && <header className="paper-masthead50"><b>The CourtVision Times</b><span>{seasonFilter === 'all' ? 'League archive' : formatSeasonYear(seasonFilter)} · {league.calendarDate ?? league.season} · {teamFilter === 'all' ? 'All franchises' : league.teams.find(t => t.teamId === teamFilter)?.name}</span></header>}
+        <div className={paper ? 'newspaper50' : 'news-feed-grid'}>{paper && <header className="paper-masthead50"><b>The CourtVision Times</b><span>{seasonFilter === 'all' ? 'League archive' : formatSeasonYear(seasonFilter)} · {league.calendarDate ?? formatSeasonYear(league.season)} · {teamFilter === 'all' ? 'All franchises' : league.teams.find(t => t.teamId === teamFilter)?.name}</span></header>}
           {filtered.map((item) => (
             <div key={item.id} className="news-card">
               <div className="news-card-header">

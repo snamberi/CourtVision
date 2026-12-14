@@ -39,7 +39,7 @@ const NICK: Record<string, string> = {
 };
 /** "Los Angeles Lakers", "Seattle SuperSonics": the city as the data has it plus that season's nickname. */
 export const fullTeamName = (t: Pick<HistTeamSeason, 'abbr' | 'name'>) => { const city = t.name.replace(/ \(.*\)$/, ''); return NICK[t.abbr] ? `${city} ${NICK[t.abbr]}` : city; };
-const seasonLabel = (end: number) => `${end - 1}-${String(end).slice(2)}`;
+const seasonLabel = (end: number) => String(end);
 const one = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
 
 /** Clues each level leans on: easy ones read like a box score, hard ones are trivia. */
@@ -89,7 +89,7 @@ export function cluesFor(h: NbaHistory, r: HistSeasonRow, t: HistTeamSeason): Cl
   if (jersey != null) out.push({ kind: 'jersey', label: `Jersey in ${season}`, text: `#${jersey}` });
   if (r.age != null) out.push({ kind: 'age', label: `Age in ${season}`, text: `${r.age} years old` });
   const seasonsPlayed = new Set(rows.map(x => x.season)).size;
-  if (seasonsPlayed) out.push({ kind: 'careerLength', label: 'Career length', text: `${seasonsPlayed} NBA season${seasonsPlayed === 1 ? '' : 's'}${p.firstSeason ? ` (${p.firstSeason - 1}–${String(p.lastSeason ?? p.firstSeason).slice(2)})` : ''}` });
+  if (seasonsPlayed) out.push({ kind: 'careerLength', label: 'Career length', text: `${seasonsPlayed} NBA season${seasonsPlayed === 1 ? '' : 's'}${p.firstSeason ? ` (${p.firstSeason}–${p.lastSeason ?? p.firstSeason})` : ''}` });
   const teams = new Set(rows.filter(x => !x.isAggregate).map(x => x.team)).size;
   if (teams) out.push({ kind: 'teams', label: 'Teams in his career', text: `${teams} team${teams === 1 ? '' : 's'}` });
   out.push({ kind: 'draft', label: 'Draft', text: p.draft ? (p.draft.pick ? `No. ${p.draft.pick} pick in ${p.draft.year}` : `Drafted in ${p.draft.year}`) : 'Undrafted' });

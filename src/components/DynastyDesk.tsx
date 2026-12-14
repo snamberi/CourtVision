@@ -1,3 +1,4 @@
+import { formatSeasonYear } from '../simulation/calendar';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
 import { displayOverall } from '../simulation/engine/overall';
@@ -52,7 +53,7 @@ export function TradeOutcomeReview({ league, extras, teamId }: { league: League;
     <h3>Trade outcomes</h3>
     {trades.length ? <ul>{trades.map(trade => {
       const other = trade.teamA === teamId ? trade.teamB : trade.teamA;
-      return <li key={trade.id}><strong>{trade.season}</strong> · {league.teams.find(t => t.teamId === other)?.name ?? other}
+      return <li key={trade.id}><strong>{formatSeasonYear(trade.season)}</strong> · {league.teams.find(t => t.teamId === other)?.name ?? other}
         {[teamId, other].map(owner => <section key={owner}><h4>{league.teams.find(t => t.teamId === owner)?.name ?? owner}</h4>
           <ul>{tradeTree50(league, trade, owner).map(node => {
           const id = node.drafted?.playerId ?? node.asset.id;
@@ -63,7 +64,7 @@ export function TradeOutcomeReview({ league, extras, teamId }: { league: League;
             {contract?.teamId === owner && ` · ${shortMoney(contract.annualSalary)} this season`}{path && path.awards.length > 0 && ` · ${path.awards.length} awards since the draft`}</li>;
           })}</ul>
           <ul>{(league.franchiseHistory ?? []).filter(row => !row.imported && (row.season ?? '') >= trade.season).slice(-4).flatMap(row => row.teamSeasons?.filter(team => team.teamId === owner).map(team =>
-            <li key={row.season}>{row.season} · {team.wins}–{team.losses} · {team.playoffFinish}</li>) ?? [])}</ul>
+            <li key={row.season}>{formatSeasonYear(row.season)} · {team.wins}–{team.losses} · {team.playoffFinish}</li>) ?? [])}</ul>
         </section>)}
       </li>;
     })}</ul> : <p>No trade receipts for this team.</p>}

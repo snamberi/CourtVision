@@ -88,6 +88,7 @@ export async function continueUniverseAfterRetirement(careerId: string, job?: Un
     ...hired,
     teams: coach ? hired.teams.map(team => team.teamId === job.teamId ? hireCoach(team, coach, hired.season ?? '') : team) : hired.teams,
     careerTraining: undefined,
+    soloPlayerId: undefined,
     universe: {
       careerId, playerId: meta.playerId, draft: meta.draft, retired: meta.retired, job,
       seasons: meta.years.map(({ season, teamId, teamName, finish, awards }) => ({ season, teamId, teamName, finish, awards })),

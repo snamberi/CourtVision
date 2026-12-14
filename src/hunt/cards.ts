@@ -36,7 +36,7 @@ export interface HuntCard {
 }
 
 const NBA = new Set(['BAA', 'NBA']);
-export const seasonLabel = (end: number) => `${end - 1}-${String(end).slice(2)}`;
+export const seasonLabel = (end: number) => String(end);
 
 export interface CardPool {
   cards: HuntCard[];

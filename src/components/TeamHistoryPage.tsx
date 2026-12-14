@@ -138,7 +138,7 @@ export function TeamHistoryPage({ league, extras, initialTeamId, onSelectPlayer,
         <thead><tr><th>Season</th><th>W</th><th>L</th><th>Win%</th><th>ORtg</th><th>DRtg</th><th>Playoffs</th><th className="col-name">Best player</th><th /></tr></thead>
         <tbody>{[...seasons].reverse().map(s => { const top = s.roster[0]; const isOpen = open === s.season; return <Fragment key={s.season}>
           <tr className={`${s.inProgress ? 'current-season-row' : ''} finish-${(s.finish ?? 'unknown').toLowerCase().replace(/\s/g, '-')}`}>
-            <td title={s.imported ? `Real NBA season ${s.season}–${String((Number(s.season) + 1) % 100).padStart(2, '0')} (imported)` : undefined}>{formatSeasonYear(s.season)}{s.inProgress && ' *'}{s.imported && s.teamName && s.teamName !== team.name ? <small> {s.teamName}</small> : null}</td><td>{s.wins ?? '—'}</td><td>{s.losses ?? '—'}</td>
+            <td title={s.imported ? `Real NBA season ${formatSeasonYear(s.season)} (imported)` : undefined}>{formatSeasonYear(s.season)}{s.inProgress && ' *'}{s.imported && s.teamName && s.teamName !== team.name ? <small> {s.teamName}</small> : null}</td><td>{s.wins ?? '—'}</td><td>{s.losses ?? '—'}</td>
             <td>{s.wins != null && s.losses != null && s.wins + s.losses > 0 ? (s.wins / (s.wins + s.losses)).toFixed(3).replace(/^0/, '') : '—'}</td>
             <td>{fx(s.ortg)}</td><td>{fx(s.drtg)}</td>
             <td className="history-finish">{s.finish === 'Champion' ? <><PixelIcon name="trophy" size={12} /> Champion</> : s.finish ?? '—'}{s.playoffRecord && <small> ({s.playoffRecord})</small>}</td>

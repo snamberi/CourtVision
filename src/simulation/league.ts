@@ -241,6 +241,8 @@ export interface League {
   timeMachine?: import('../history/timeMachine').TimeMachineInfo;
   coachingVersion?: 1;
   coachingUserTeamId?: string | null;
+  /** The player whose team takes on the solo challenge in Career or Story. */
+  soloPlayerId?: string;
   staffMarket?: CoachIdentity[];
   coachingSettings?: import('./coachingModel').CoachingSettings;
   newsArchive?: import('./news').NewsItem[];
@@ -680,6 +682,19 @@ export interface PreparedGame {
   homeAvailableIds: string[];
 }
 
+export function soloLeagueTeamId(league: League, homeId: string, awayId: string): string | undefined {
+  if (league.online) return;
+  const playerId = league.soloPlayerId;
+  if (playerId) {
+    return league.teams.find(team => (team.teamId === homeId || team.teamId === awayId)
+      && team.seasons.some(player => player.playerId === playerId))?.teamId;
+  }
+  const office = league.frontOffice;
+  if (office && office.status !== 'employed') return;
+  const managed = office ? office.teamId : league.coachingUserTeamId;
+  if (managed === homeId || managed === awayId) return managed;
+}
+
 /** True when no regular-season game can be played yet: the All-Star break or Trade Deadline Day is due. Roster sizes
  * never block a game: AI teams keep theirs inside the limits (coachRosters.ts) and yours can be short or long. */
 function gameBlocked(league: League, idx: number): boolean {
@@ -747,6 +762,7 @@ function prepareGame(league: League, idx: number, seedBase: number, injuries: Re
   awayAvailable = explosionRoster(awayAvailable, explosion, delegatesTeamCoaching(league, away.teamId) ? undefined : away.scoringOptions?.[1]);
   const input: PreparedGame['input'] = {
     ...(headless ? { capture: 'development' as const } : {}),
+    soloTeamId: soloLeagueTeamId(league, home.teamId, away.teamId),
     home: { teamId: home.teamId, ...gameRotationInput(league, home, homeAvailable), chemistry: home.chemistry, coachIdentity: gameStaffCoach(home), ...gameBoost(league, home, homeAvailable.map(s => s.playerId), true, g.id) },
     away: { teamId: away.teamId, ...gameRotationInput(league, away, awayAvailable), chemistry: away.chemistry, coachIdentity: gameStaffCoach(away), ...gameBoost(league, away, awayAvailable.map(s => s.playerId), false, g.id) },
     settings: { ...league.settings, seed: seedBase + idx },

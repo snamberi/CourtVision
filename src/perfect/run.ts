@@ -72,6 +72,7 @@ export interface PerfectSeries { round: number; opp: string; games: PerfectGame[
 export interface PerfectRoll { franchise: string; eraId: string }
 
 export interface PerfectRun {
+  harderOpponents?: boolean;
   v: 1;
   mode: PerfectMode;
   seed: number;
@@ -281,14 +282,14 @@ function rollFor(h: NbaHistory, run: PerfectRun, keep?: { franchise?: string; er
 
 // ---------------------------------------------------------------- starting and drafting
 
-export function newPerfectRun(h: NbaHistory, mode: PerfectMode, seed: number, daily?: string, opts: { ownerOvr?: number; secrets?: readonly string[]; level?: Level; view?: RunView; catOpts?: CategoryOptions; weekly?: string; custom?: string; rule?: EraRule; balancedRerolls?: boolean; /** Relic luck, The Extra Pick (relics.ts) and your pet (the Hamster's reroll); ignored by the Daily and the Weekly. */ luck?: number; extraPick?: boolean; pet?: string | null } = {}): PerfectRun {
+export function newPerfectRun(h: NbaHistory, mode: PerfectMode, seed: number, daily?: string, opts: { harderOpponents?: boolean; ownerOvr?: number; secrets?: readonly string[]; level?: Level; view?: RunView; catOpts?: CategoryOptions; weekly?: string; custom?: string; rule?: EraRule; balancedRerolls?: boolean; /** Relic luck, The Extra Pick (relics.ts) and your pet (the Hamster's reroll); ignored by the Daily and the Weekly. */ luck?: number; extraPick?: boolean; pet?: string | null } = {}): PerfectRun {
   // The Daily is the standard game for everyone.
   const level = daily ? 'pro' : opts.level ?? 'pro', view = daily ? STANDARD_VIEW : opts.view ?? STANDARD_VIEW;
   const shared = !!daily || !!opts.weekly;
   const extra = shared ? 0 : (opts.extraPick ? 1 : 0) + (opts.pet === 'hamster' ? 1 : 0);
   const allowance = !shared && opts.balancedRerolls ? (level === 'rookie' ? 4 : level === 'legend' ? 2 : SPIN_REROLLS) : SPIN_REROLLS;
   const rerolls = mode === 'quick' ? { team: 0, era: 0, prime: 0, spin: allowance + extra, lucky: LUCKY_SPINS } : { team: 0, era: 0, prime: mode === 'franchise' ? 1 : 0, roll: allowance + extra, lucky: LUCKY_SPINS };
-  const run: PerfectRun = { v: 1, mode, seed, daily, coachRerolls: shared ? 0 : ['trickOrTreat', 'allStarClipboard'].filter(id => opts.secrets?.includes(id)).length, stage: 'draft', squad: [], rolls: 0, rerolls, schedule: [], bosses: [], games: [], playoffs: [], ...(!shared && opts.luck ? { luck: opts.luck } : {}), ...(!shared && opts.ownerOvr ? { ownerOvr: opts.ownerOvr } : {}),
+  const run: PerfectRun = { v: 1, mode, seed, daily, harderOpponents: opts.harderOpponents ?? true, coachRerolls: shared ? 0 : ['trickOrTreat', 'allStarClipboard'].filter(id => opts.secrets?.includes(id)).length, stage: 'draft', squad: [], rolls: 0, rerolls, schedule: [], bosses: [], games: [], playoffs: [], ...(!shared && opts.luck ? { luck: opts.luck } : {}), ...(!shared && opts.ownerOvr ? { ownerOvr: opts.ownerOvr } : {}),
     ...(level !== 'pro' ? { level } : {}), ...(view.numbers !== STANDARD_VIEW.numbers || view.colors !== STANDARD_VIEW.colors ? { view } : {}) };
   if (isCategoryMode(mode)) {
     const catOpts = opts.catOpts && Object.values(opts.catOpts).some(Boolean) ? opts.catOpts : undefined;
@@ -405,7 +406,7 @@ export function categoryMultiplier(run: Pick<PerfectRun, 'tiers'>): number {
 export function newPerfectFromHunt(h: NbaHistory, seed: number, squad: string[], coach?: string): PerfectRun {
   const pool = cardPool(h);
   const ids = squad.filter(id => pool.byId.has(id)).slice(0, SQUAD);
-  return { v: 1, mode: 'quick', seed, from: 'hunt', stage: 'draft', squad: ids, ...(coach && COACH_BY_ID.has(coach) ? { coach } : {}), rolls: 0, rerolls: { team: 0, era: 0, prime: 0, spin: SPIN_REROLLS, lucky: LUCKY_SPINS }, schedule: [], bosses: [], games: [], playoffs: [] };
+  return { v: 1, mode: 'quick', seed, harderOpponents: true, from: 'hunt', stage: 'draft', squad: ids, ...(coach && COACH_BY_ID.has(coach) ? { coach } : {}), rolls: 0, rerolls: { team: 0, era: 0, prime: 0, spin: SPIN_REROLLS, lucky: LUCKY_SPINS }, schedule: [], bosses: [], games: [], playoffs: [] };
 }
 
 // ---------------------------------------------------------------- All in Their Prime
@@ -492,7 +493,8 @@ export function newWhatIfRun(h: NbaHistory, seed: number, choice: WhatIf, opts: 
   if (!squad) return null;
   if (w.year != null && !yearField(h, w.year, w.team).length) return null;
   const level = opts.level ?? 'pro', view = opts.view ?? STANDARD_VIEW;
-  const run: PerfectRun = { v: 1, mode: WHAT_IF_MODE[w.kind], seed, stage: 'coach', whatIf: w, squad, rolls: 0, rerolls: { team: 0, era: 0, prime: 0 }, schedule: [], bosses: [], games: [], playoffs: [],
+  const mode = WHAT_IF_MODE[w.kind];
+  const run: PerfectRun = { v: 1, mode, seed, harderOpponents: mode === 'whatif', stage: 'coach', whatIf: w, squad, rolls: 0, rerolls: { team: 0, era: 0, prime: 0 }, schedule: [], bosses: [], games: [], playoffs: [],
     ...(level !== 'pro' ? { level } : {}), ...(view.numbers !== STANDARD_VIEW.numbers || view.colors !== STANDARD_VIEW.colors ? { view } : {}) };
   return { ...run, coachOffer: coachOffer(run, h) };
 }
@@ -849,6 +851,7 @@ function playGame(h: NbaHistory, run: PerfectRun, oppId: string, salt: number, b
   const decade = `${Math.floor(Math.min(2020, Math.max(1960, team.end - 1)) / 10) * 10}s` as keyof typeof ERA_PRESETS;
   const result = simulateGame({
     capture: 'box',
+    soloTeamId: run.harderOpponents ? 'P820' : undefined,
     home: { teamId: 'P820', seasons: mine, coach: { ...ourCoach, rotationDepth: SQUAD }, chemistry: 70 },
     away: { teamId: oppAbbr, seasons: theirs, coach: base, chemistry: 75 },
     rules: eraRules(era),

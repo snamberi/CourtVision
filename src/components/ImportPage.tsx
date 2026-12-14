@@ -1,3 +1,4 @@
+import { formatSeasonYear } from '../simulation/calendar';
 import { useState } from 'react';
 import { parseCSV } from '../data/import/parser';
 import { normalizeImportBatch, type NormalizedImportRow, type ColumnMapping } from '../data/import/normalizer';
@@ -103,7 +104,7 @@ export function ImportPage({ teams, onAddToTeam, onBuildLeague }: Props) {
                   <tr key={`${r.playerId}-${index}`}>
                     <td><input aria-label={`Select ${r.displayName}`} type="checkbox" checked={selected.has(r.playerId)} onChange={() => toggle(r.playerId)} /></td>
                     <td>{r.displayName}</td>
-                    <td>{r.season.season}</td>
+                    <td>{formatSeasonYear(r.season.season)}</td>
                     <td>{r.season.attributes.offense.threePoint.toFixed(0)}</td>
                     <td className="hint-text">{r.warnings.join(' ')}</td>
                   </tr>

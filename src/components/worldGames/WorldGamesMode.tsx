@@ -61,11 +61,11 @@ export function WorldGamesMode({ games, country, onExit, onNew }: { games: Games
       </>
       : run ? <TournamentRun key={seed} initial={run.state} teams={run.teams} mine={country} onDone={done} sourceLabel="real players" />
       : <PickTwelve country={country} pool={pool} initial={lastChosen ?? pool.slice(0, 12).map(p => p.playerId)}
-        note={games === 'fantasy' ? `Every ${country} player in history at his best season.` : `${country}'s players as they were in ${games - 1}-${String(games).slice(2)}. ${host.city} hosts.`}
+        note={games === 'fantasy' ? `Every ${country} player in history at his best season.` : `${country}'s players as they were in the ${games} season. ${host.city} hosts.`}
         onStart={chosen => {
           setLastChosen(chosen);
           const teams = modeTeams(h, games, country, chosen, seed);
-          setRun({ state: startTournament([...teams.values()], year, host.city, host.country, seed), teams });
+          setRun({ state: startTournament([...teams.values()], year, host.city, host.country, seed, undefined, country), teams });
           track('mode_start', { mode: 'worldgames', games: String(games), country });
         }} />}
   </div>;

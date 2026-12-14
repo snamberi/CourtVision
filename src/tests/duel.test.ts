@@ -14,6 +14,8 @@ describe('Same-spin duels', () => {
     expect(link).toMatch(/^https:\/\/courtvisiongame\.com\/#\/duel\/[A-Za-z0-9_-]+$/);
     expect(duelFromHash(link.slice(link.indexOf('#')))).toEqual(duel);
     expect(decodeDuel(encodeDuel(duel))).toEqual(duel);
+    const harder = { ...duel, harderOpponents: true };
+    expect(decodeDuel(encodeDuel(harder))).toEqual(harder);
   });
   it('turns away broken or hand-made junk', () => {
     expect(decodeDuel('not-a-duel')).toBeNull();

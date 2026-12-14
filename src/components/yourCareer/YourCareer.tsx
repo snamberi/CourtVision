@@ -1,4 +1,5 @@
 import { displayRating } from '../../simulation/engine/overall';
+import { formatSeasonYear } from '../../simulation/calendar';
 import '../modeRooms.css';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import {
@@ -31,7 +32,6 @@ const TROPHY_ICON: [RegExp, string][] = [[/MVP|Player of the Year/, 'crown'], [/
 const trophyIcon = (t: string) => TROPHY_ICON.find(([re]) => re.test(t))?.[1] ?? 'medal';
 const inches = (cm: number) => Math.round(cm / 2.54);
 const feet = (cm: number) => `${Math.floor(inches(cm) / 12)}'${inches(cm) % 12}"`;
-const seasonLabel = (year: number) => `${year}-${String((year + 1) % 100).padStart(2, '0')}`;
 
 export function Flag({ nation, size = 18 }: { nation: string; size?: number }) {
   const n = nationOf(nation);
@@ -197,7 +197,7 @@ function Board({ s, onChange, onNew }: { s: YcState; onChange: (s: YcState) => v
         {s.done ? <CareerEnd s={s} onNew={onNew} />
           : s.pending[0] ? <Message d={s.pending[0]} more={s.pending.length - 1} s={s} onPick={pick} />
           : <div className="yc-message yc-tipoff">
-            <span className="yc-from"><PixelIcon name="calendar" size={16} /> {seasonLabel(START_YEAR + s.age - START_AGE)} season</span>
+            <span className="yc-from"><PixelIcon name="calendar" size={16} /> {formatSeasonYear(START_YEAR + s.age - START_AGE)} season</span>
             <h3>{club ? club.name : 'The season'} tips off</h3>
             <p>{s.focus ? `You spent the summer on your ${ATTR_LABEL[s.focus].toLowerCase()}.` : 'Everything is set.'} {s.role === 'star' ? 'This is your team.' : s.role === 'bench' ? 'You start on the bench.' : 'You are in the rotation.'}</p>
             <button className="primary" onClick={play}><PixelIcon name="play" size={14} /> Play the season</button>
@@ -249,7 +249,7 @@ function Message({ d, more, s, onPick }: { d: Decision; more: number; s: YcState
 
 function SeasonCards({ rows }: { rows: SeasonRow[] }) {
   return <ol className="yc-cards">{[...rows].reverse().map(r => <li key={r.age} style={{ '--club-a': r.club.colors[0], '--club-b': r.club.colors[1] } as CSSProperties}>
-    <span className="yc-card-band"><b>{r.club.abbr}</b><small>{seasonLabel(r.year)}</small></span>
+    <span className="yc-card-band"><b>{r.club.abbr}</b><small>{formatSeasonYear(r.year)}</small></span>
     <span className="yc-card-age">Age {r.age}</span>
     <b className={`yc-ovr-badge ${ovrClass(r.ovr)}`}>{displayRating(r.ovr)}</b>
     <span className="yc-card-club">{r.club.name}<small>{LEVEL_LABEL[r.club.level]} · {r.record}</small></span>
@@ -261,7 +261,7 @@ function SeasonCards({ rows }: { rows: SeasonRow[] }) {
 function SeasonList({ rows }: { rows: SeasonRow[] }) {
   return <div className="yc-list-scroll"><table className="db-table yc-list">
     <thead><tr><th>Season</th><th className="col-name">Team</th><th>G</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>OVR</th><th className="col-name">Honors</th></tr></thead>
-    <tbody>{rows.map(r => <tr key={r.age}><td>{seasonLabel(r.year)} <small>({r.age})</small></td><td className="col-name">{r.club.name} <small>{LEVEL_LABEL[r.club.level]}</small></td><td>{r.gp}</td><td>{r.mpg}</td><td>{r.ppg}</td><td>{r.rpg}</td><td>{r.apg}</td><td>{r.spg}</td><td>{r.bpg}</td><td>{displayRating(r.ovr)}</td><td className="col-name">{r.trophies.join(', ')}</td></tr>)}</tbody>
+    <tbody>{rows.map(r => <tr key={r.age}><td>{formatSeasonYear(r.year)} <small>({r.age})</small></td><td className="col-name">{r.club.name} <small>{LEVEL_LABEL[r.club.level]}</small></td><td>{r.gp}</td><td>{r.mpg}</td><td>{r.ppg}</td><td>{r.rpg}</td><td>{r.apg}</td><td>{r.spg}</td><td>{r.bpg}</td><td>{displayRating(r.ovr)}</td><td className="col-name">{r.trophies.join(', ')}</td></tr>)}</tbody>
   </table></div>;
 }
 

@@ -1,3 +1,4 @@
+import { formatSeasonYear } from './calendar';
 import type { League, ScheduledGame } from './league';
 import { computeStandings } from './league';
 import type { GMLeagueExtras } from './gm';
@@ -124,7 +125,7 @@ function rivalryGames(league: League, out: Storyline[]) {
     const line = TRASH[hash(`${g.round}|${r.a}|${r.b}`) % TRASH.length](name(speaker), name(target));
     out.push({ id: `rivalry:${r.a}:${r.b}:${g.round}`, kind: 'rivalry', teamIds: [r.a, r.b], weight: 40 + r.total,
       headline: `${r.level}: ${name(g.awayTeamId)} at ${name(g.homeTeamId)}`,
-      detail: `${last ? `${name(last.winner)} knocked them out in ${last.season}. ` : ''}Head to head: ${name(r.a)} ${r.winsA}–${r.winsB} ${name(r.b)}. ${line}` });
+      detail: `${last ? `${name(last.winner)} knocked them out in ${formatSeasonYear(last.season)}. ` : ''}Head to head: ${name(r.a)} ${r.winsA}–${r.winsB} ${name(r.b)}. ${line}` });
   }
 }
 

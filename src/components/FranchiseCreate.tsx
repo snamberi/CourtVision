@@ -6,7 +6,7 @@ import { lazy, Suspense, useState } from 'react';
 import type { TimeMachinePick } from './TimeMachinePicker';
 const TimeMachinePicker = lazy(() => import('./TimeMachinePicker').then(m => ({ default: m.TimeMachinePicker })));
 import type { TradeDifficulty } from '../simulation/gm';
-import { nbaHistoryYearRange } from '../simulation/calendar';
+import { formatSeasonYear as seasonName, nbaHistoryYearRange } from '../simulation/calendar';
 import { SCENARIOS, loadRebuildRecords } from '../simulation/rebuildChallenge';
 import { MOMENTS, momentById } from '../history/moments';
 import '../improvements.css';
@@ -55,7 +55,6 @@ const CHALLENGES: { id: Challenge; icon: string; title: string; blurb: string; t
 ];
 const NAMES = ['My Dynasty', 'The Pixel League', 'Banner Season', 'Hardwood Kings', 'Dynasty Mode', 'Court Vision League', 'The Long Rebuild', 'Ring Chasers', 'Next Era', 'Title Town'];
 
-const seasonName = (y: number) => `${y}–${String(y + 1).slice(2)}`;
 
 export function FranchiseCreate({ onBack, onStart, busy = null, initial = 'free' }: { onBack: () => void; onStart: (c: CreateChoice) => void; busy?: string | null; initial?: Challenge }) {
   const [challenge, setChallenge] = useState<Challenge>(initial);
@@ -164,7 +163,7 @@ export function FranchiseCreate({ onBack, onStart, busy = null, initial = 'free'
             {historical
               ? <select className="year-input" value={historyYear} onChange={e => { setHistoryYear(e.target.value); setMoment(null); }}>{HISTORY_START_YEARS.map(y => <option key={y} value={y}>{seasonName(y)}</option>)}</select>
               : <select className="year-input" value={randomYear} onChange={e => setRandomYear(e.target.value)}>{randomYears.map(y => <option key={y} value={y}>{seasonName(y)}</option>)}</select>}
-            <small>{historical ? `Every season from 1946–47 to ${seasonName(Number(historyYear) - 1)} is loaded as history; ${seasonName(Number(historyYear))} starts unplayed.` : 'Only sets the calendar: every player is new.'}</small>
+            <small>{historical ? (Number(historyYear) > 1946 ? `History begins in 1947 and runs through ${seasonName(Number(historyYear) - 1)}.` : 'This is the first season in the NBA archive.') : 'Only sets the calendar: every player is new.'}</small>
           </label>}
           <div className="create-field"><span>Difficulty</span>
             <DifficultyCards value={difficulty} onChange={setDifficulty} options={DIFFICULTIES.map((d, i) => ({ id: d.id, name: d.label, blurb: d.blurb, level: i + 1 + (i === 2 ? 1 : 0) }))} />
@@ -189,7 +188,7 @@ export function FranchiseCreate({ onBack, onStart, busy = null, initial = 'free'
           <Toggle on={realDevelopment} set={setRealDevelopment} title="Real player development" blurb={realDevelopment ? 'Real players rise and decline along their real careers.' : "Real players develop through Court Vision's own systems."} />
           <Toggle on={forceRosters} set={setForceRosters} title="Historical rosters" blurb={forceRosters ? 'Every AI team takes the floor with its real roster each season, real trades included, until the data runs out. They make no other trades.' : 'Rosters start real, then change through your league.'} />
           {forceRosters && <Toggle on={userTeamToo} set={setUserTeamToo} title="Your team too" blurb={userTeamToo ? 'Your team also resets to its real roster every season and makes its real trades. Your own signings and draft picks will not stay.' : 'Your team is yours: it keeps whoever you draft, sign and trade for.'} />}
-          <Toggle on={allPlayers} set={setAllPlayers} title="Every real player" blurb={allPlayers ? `Players who retired before ${historyYear} are in, with their careers and honours.` : 'Only players active at the start (and those to come).'} />
+          <Toggle on={allPlayers} set={setAllPlayers} title="Every real player" blurb={allPlayers ? `Players who retired before the ${seasonName(historyYear)} season are in, with their careers and honours.` : 'Only players active at the start (and those to come).'} />
         </div>
       </section>}
 
@@ -212,7 +211,7 @@ export function FranchiseCreate({ onBack, onStart, busy = null, initial = 'free'
     {challenge === 'rebuild' && <section className="create-step" aria-labelledby="create-step-rebuild">
       <h2 id="create-step-rebuild"><span className="create-num">2</span> Choose your rebuild</h2>
       <div className="rb-scenarios" role="radiogroup" aria-label="Rebuild scenarios">{SCENARIOS.map(s => { const rec = records[s.id]; return <button key={s.id} role="radio" aria-checked={scenario === s.id} className={`rb-scenario ${scenario === s.id ? 'selected' : ''}`} onClick={() => setScenario(s.id)}>
-        <small>{s.startYear}-{String(s.startYear + 1).slice(2)} · {s.team} · {s.seasons} seasons · {s.difficulty}</small><b>{s.title}</b><span>{s.blurb}</span>
+        <small>{seasonName(s.startYear)} · {s.team} · {s.seasons} seasons · {s.difficulty}</small><b>{s.title}</b><span>{s.blurb}</span>
         <small>{rec ? `${'★'.repeat(rec.stars)}${'☆'.repeat(3 - rec.stars)} · best ${rec.best.toLocaleString()}${rec.titleIn ? ` · title in year ${rec.titleIn}` : ''}` : 'Not played yet'}</small></button>; })}</div>
       <p className="hint-text">Real NBA history from that season: real rosters, real players on their real careers, real draft classes. A title scores 1,000 plus 250 for every season left; wins and playoff runs add up along the way. Settings are fixed so every score is fair.</p>
     </section>}
@@ -273,7 +272,7 @@ function SettingsDialog({ value, random, world = false, onDone, onCancel }: { va
         <small>{FEELS.find(f => f.id === s.feel)!.blurb}</small></div>
       {!random && <div className="create-setting wide"><b>Like real life, year by year</b>
         <label className="create-check"><input type="checkbox" checked={s.realYears} onChange={e => set('realYears', e.target.checked)} /> Each season plays its real length and pace</label>
-        <small>{s.realYears ? '72 games in 2020-21, 66 in the 2011-12 lockout, 48 in 1947-48, and faster 1960s games. After the last real season, 82 games at today\'s pace.' : 'Every season plays the length you pick below.'}</small></div>}
+        <small>{s.realYears ? '72 games in the 2021 season, 66 in the 2012 lockout season, 48 in the 1948 season, and faster 1960s games. After the last real season, 82 games at today\'s pace.' : 'Every season plays the length you pick below.'}</small></div>}
       <label className="create-setting"><b>Games a season</b>
         <select className="year-input" disabled={!random && s.realYears} value={s.games} onChange={e => set('games', Number(e.target.value))}>{[...new Set([...GAME_COUNTS, s.games])].sort((a, b) => b - a).map(g => <option key={g} value={g}>{g} games</option>)}</select>
         <small>{!random && s.realYears ? 'Set by each real season.' : 'Shorter seasons play faster.'}</small></label>

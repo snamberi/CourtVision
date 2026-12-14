@@ -7,7 +7,7 @@ import { PixelIcon } from '../PixelIcon';
 import './prototypeCard.css';
 
 type Engine = typeof import('../../career/prototype');
-const seasonOf = (end: number) => `${end - 1}-${String(end).slice(2)}`;
+const seasonOf = (end: number) => String(end);
 
 /**
  * Your prototype: the three real players a build is closest to. With a history at hand it shows right away; without

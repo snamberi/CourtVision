@@ -73,6 +73,7 @@ export interface SeriesResult { index: number; teamId: string; games: SeriesGame
 export interface HuntShop { cards: { id: string; slot: number }[]; coach?: string; items: ItemId[]; sold: string[]; lifeBought?: boolean }
 
 export interface HuntRun {
+  harderOpponents?: boolean;
   version: 3;
   seed: number;
   stage: HuntStage;
@@ -192,7 +193,7 @@ export const opponentRating = (h: NbaHistory, run: HuntRun, s: HuntSeries) => ro
 
 // ---------------------------------------------------------------- a new run
 
-export interface NewRunOptions { ownerOvr?: number; secrets?: readonly string[]; /** Relic luck (0-0.3), secret relics and your pet (the Cat's extra life, the Goldfish's coins); ignored by the Daily and the Weekly Hunt. */ luck?: number; secondWind?: boolean; goldenTouch?: boolean; pet?: string | null; deck?: DeckId; difficulty?: Difficulty; daily?: string; weekly?: string; ranked?: boolean; soloRecovery?: boolean; /** Your favourite player (Profile); ignored in the Daily Legend. */ fav?: string; /** Ratings / rarity colours on the spins (the Daily and the Weekly Hunt always use the standard view). */ view?: RunView }
+export interface NewRunOptions { harderOpponents?: boolean; ownerOvr?: number; secrets?: readonly string[]; /** Relic luck (0-0.3), secret relics and your pet (the Cat's extra life, the Goldfish's coins); ignored by the Daily and the Weekly Hunt. */ luck?: number; secondWind?: boolean; goldenTouch?: boolean; pet?: string | null; deck?: DeckId; difficulty?: Difficulty; daily?: string; weekly?: string; ranked?: boolean; soloRecovery?: boolean; /** Your favourite player (Profile); ignored in the Daily Legend. */ fav?: string; /** Ratings / rarity colours on the spins (the Daily and the Weekly Hunt always use the standard view). */ view?: RunView }
 
 function pickTeam(h: NbaHistory, teams: HuntTeam[], era: HuntEra, target: number, rng: RNG, used: Set<string>): HuntTeam {
   const free = teams.filter(t => !used.has(t.id));
@@ -231,7 +232,7 @@ export function newRun(h: NbaHistory, seed: number, opts: NewRunOptions = {}): H
     series.push({ teamId: t.id, eraId: eraOf(t.end).id, kind: semi ? 'semi' : 'normal', buffs: buffPool(semi || i >= 5 ? 2 : i >= 1 ? 1 : 0), lift: 0 });
   }
   series.push({ teamId: bossTeam.id, eraId: eraOf(bossTeam.end).id, kind: 'boss', buffs: buffPool(3), lift: 0 });
-  let run: HuntRun = { version: 3, seed, stage: 'draft', squad: SLOTS.map(() => ''), spin: 0, offer: [], reels: null, guarantees: { star: 0, great: 1 },
+  let run: HuntRun = { version: 3, seed, harderOpponents: opts.harderOpponents ?? true, stage: 'draft', squad: SLOTS.map(() => ''), spin: 0, offer: [], reels: null, guarantees: { star: 0, great: 1 },
     forbiddenPlaybook: !shared && opts.secrets?.includes('forbiddenPlaybook'),
     lives: diff.lives + (shared ? 0 : (opts.secondWind ? 1 : 0) + (opts.pet === 'cat' ? 1 : 0)), coins: START_COINS + diff.coinShift + deck.coins + (!shared && opts.soloRecovery && diff.id !== 'legend' ? 20 : 0) + (shared ? 0 : (opts.goldenTouch ? 30 : 0) + (opts.secrets?.includes('stockingStuffer') ? 20 : 0) + (opts.secrets?.includes('goldenEgg') ? 15 : 0) + (opts.pet === 'goldfish' ? 25 : 0)), ...(!shared && opts.luck ? { luck: opts.luck } : {}), ...(!shared && opts.ownerOvr ? { ownerOvr: opts.ownerOvr } : {}), items: [...deck.items], boosts: [], growth: { star: 0, sixth: 0, chemistry: 0, coach: 0 }, training: {},
     series, seriesIndex: 0, attempts: 0, results: [], deck: deck.id, difficulty: diff.id, ...(opts.daily ? { daily: opts.daily } : opts.weekly ? { weekly: opts.weekly, ...(opts.ranked ? { ranked: true } : {}) } : opts.fav ? { fav: opts.fav } : {}),
@@ -569,7 +570,7 @@ export function playSeries(h: NbaHistory, run: HuntRun): { run: HuntRun; play: S
     const mine = sixRotation(cards.map(({ card: c, bonus, defense }) => ownerSpinPlayer(defended(underEra(cardPlayer(h, c, 'HUNT', bonus), era), defense), run.daily || run.weekly || run.duel ? 0 : run.ownerOvr)));
     const tb = theirBonuses(run, s, st, theirCards.length);
     const theirs = sixRotation(theirCards.map((c, i) => defended(underEra(cardPlayer(h, c, team.abbr === 'HUNT' ? 'OPP' : team.abbr, tb.bonus[i]), era), tb.defense)));
-    const result = simulateGame({ capture: 'box', home: { teamId: 'HUNT', seasons: mine, coach: ourCoach, chemistry: 70 }, away: { teamId: team.abbr === 'HUNT' ? 'OPP' : team.abbr, seasons: theirs, coach: theirCoach, chemistry: 75 }, rules: eraRules(era),
+    const result = simulateGame({ capture: 'box', soloTeamId: run.harderOpponents ? 'HUNT' : undefined, home: { teamId: 'HUNT', seasons: mine, coach: ourCoach, chemistry: 70 }, away: { teamId: team.abbr === 'HUNT' ? 'OPP' : team.abbr, seasons: theirs, coach: theirCoach, chemistry: 75 }, rules: eraRules(era),
       settings: { ...DEFAULT_GAME_SETTINGS, era: ERA_PRESETS[decade] ?? DEFAULT_GAME_SETTINGS.era, seed: run.seed * 101 + run.seriesIndex * 7919 + run.attempts * 104729 + st.game * 17, injuriesEnabled: false, teamChemistryEnabled: false } });
     const won = result.homeScore > result.awayScore;
     let top = { name: '', pts: -1 };

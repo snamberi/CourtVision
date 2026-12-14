@@ -167,21 +167,15 @@
 .career-mode-tile .arena-chevron { position: absolute; inset: 17px 14px auto auto; }
 .career-mode-tile .career-mode-rank { font-size: .72rem; }
 :root .cv-arena .career-weekly-link { min-height: 72px; }
-.career-start-options,
 .career-sim-settings { padding: 0; }
-.career-start-options[open],
 .career-sim-settings[open] { padding-bottom: 12px; }
-.career-start-options .career-options-body,
+.career-start-options .career-options-body { padding: 12px 14px; }
 .career-sim-settings .career-options-body { align-items: start; padding: 12px 14px 0; border-top: 1px solid var(--menu-line); }
-.career-start-options summary,
 .career-sim-settings summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 11px 13px; list-style: none; }
-.career-start-options summary::-webkit-details-marker,
 .career-sim-settings summary::-webkit-details-marker { display: none; }
-.career-start-options summary::after,
 .career-sim-settings summary::after { content: ''; width: 7px; height: 7px; border-right: 1.5px solid; border-bottom: 1.5px solid; translate: 0 -2px; rotate: 45deg; color: var(--menu-muted); }
-.career-start-options[open] summary::after,
 .career-sim-settings[open] summary::after { translate: 0 2px; rotate: 225deg; }
-.career-start-options summary small, .career-sim-settings summary small { display: block; margin: 0; }
+.career-sim-settings summary small { display: block; margin: 0; }
 
 .career-sim-panel { display: grid; align-content: start; gap: 14px; padding: clamp(14px, 2vw, 20px); border: 1px solid var(--menu-line); border-radius: var(--menu-card-radius); background: var(--menu-surface); }
 .career-sim-heading,

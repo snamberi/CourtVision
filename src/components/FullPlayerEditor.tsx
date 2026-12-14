@@ -1,3 +1,4 @@
+import { formatSeasonYear } from '../simulation/calendar';
 import { OfficeArt } from './OfficeDisplay';
 import { HistoricalRatingsPreset } from './HistoricalRatingsPreset';
 import { PixelIcon } from './PixelIcon';
@@ -344,10 +345,8 @@ export function FullPlayerEditor({ season, onChange, sandboxMode, league, extras
 
 /** Season label + N years remaining → the single display year the contract runs through (rough label, not calendar-precise, just for display). */
 function seasonPlusYears(seasonLabel: string | undefined, years: number): string {
-  if (!seasonLabel) return '—';
-  const startYear = parseInt(seasonLabel.slice(0, 4), 10);
-  if (Number.isNaN(startYear)) return '—';
-  return `${startYear + Math.max(0, years - 1)}`;
+  const endYear = Number(formatSeasonYear(seasonLabel));
+  return Number.isFinite(endYear) ? String(endYear + Math.max(0, years - 1)) : '—';
 }
 
 function IdentityContractPanel({ season, onChange, league, extras, sandboxMode, onLeagueExtrasChange }: {

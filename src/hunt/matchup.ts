@@ -4,7 +4,7 @@ import type { GameResult } from '../simulation/boxscore';
 import type { PlayerSeason } from '../simulation/types';
 import { DEFAULT_GAME_SETTINGS, ERA_PRESETS } from '../simulation/types';
 import { cardPool, cardPlayer } from './cards';
-import { huntTeams, type HuntTeam } from './teams';
+import { huntTeams, teamLabel, type HuntTeam } from './teams';
 import { eraCoach, eraRules, underEra, type HuntEra } from './eras';
 import { withRotation } from './run';
 
@@ -18,7 +18,7 @@ export interface DreamGame { result: GameResult; home: { teamId: string; name: s
 const side = (h: NbaHistory, t: HuntTeam, era: HuntEra, id: string) => {
   const pool = cardPool(h);
   const cards = t.roster.map(c => pool.byId.get(c)!).filter(Boolean);
-  return { teamId: id, name: `${t.end - 1}-${String(t.end).slice(2)} ${t.name}`, seasons: withRotation(cards.map(c => underEra(cardPlayer(h, c, id), era))), coach: eraCoach(era), chemistry: 75 };
+  return { teamId: id, name: teamLabel(t), seasons: withRotation(cards.map(c => underEra(cardPlayer(h, c, id), era))), coach: eraCoach(era), chemistry: 75 };
 };
 
 export function dreamGame(h: NbaHistory, homeId: string, awayId: string, era: HuntEra, seed: number): DreamGame | null {

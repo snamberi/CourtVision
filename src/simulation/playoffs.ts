@@ -4,7 +4,7 @@ import { prepareCoachingForGame, finishCoachingGame } from './playerDevelopment'
 import { gameStaffCoach } from './staffManagement';
 import { recordCoachResult, driftRelationships } from './coaching';
 import type { League, InjuryRecord } from './league';
-import { computeStandings, computeConferenceStandings, hasConferenceStructure, tickInjuriesForTeam, gameBoost, delegatesTeamCoaching, gameRotationInput } from './league';
+import { computeStandings, computeConferenceStandings, hasConferenceStructure, tickInjuriesForTeam, gameBoost, delegatesTeamCoaching, gameRotationInput, soloLeagueTeamId } from './league';
 import { applyGameBonds } from './chemistryWeb';
 import { compactGameResult, type GameResult } from './boxscore';
 import { simulateGame } from './engine/game';
@@ -187,6 +187,7 @@ function playPostseasonGame(league: League, teamAId: string, teamBId: string, te
   };
   const result = simulateGame({
     ...(headless ? { capture: compact ? 'simulation' as const : 'development' as const } : { recordTargets50: recordTargets50(league, [teamA.teamId, teamB.teamId], true) }),
+    soloTeamId: soloLeagueTeamId(league, teamAId, teamBId),
     home: teamAHosts ? side(teamA, seasonsA, true) : side(teamB, seasonsB, true),
     away: teamAHosts ? side(teamB, seasonsB, false) : side(teamA, seasonsA, false),
     settings: { ...league.settings, seed },

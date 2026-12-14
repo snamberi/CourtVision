@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import update51Draft from '../../docs/UPDATE_51_RELEASE.md?raw';
 import { loadGiveawayReceipts, loadGiveaways, loadModeMilestones, loadOperationReport, type GiftReceipt, type Giveaways, type ModeMilestone, type OperationReport } from '../cloud/devExpansion';
 
 import { deskOwner } from '../cloud/communityDesk';
@@ -102,18 +103,7 @@ interface ReleaseDraft { version: string; title: string; notes: string; build: b
 const KEY = 'cv-dev-release-draft';
 const INITIAL: ReleaseDraft = {
   version: '51', title: 'Universe Generations', build: false, migration: false, preview: false,
-  notes: [
-    '- Ranked has its own spot on the Play screen. Enter one scored Ranked Hunt each week and play repeatable Clutch Calls for five standings points per win.',
-    '- Ranked wins earn private Ranked Pass XP. Complete 30 reward tiers, then unlock 15 original icons, name colors, and portrait frames in the After Hours cosmetic collection.',
-    '- Milestone Hunt lets you pick an NBA player version, set up to ten custom milestones, and test them with seeded simulations in a background worker.',
-    '- Hot hands draw more touches in new Milestone Hunts. Elite shooters can have rare high-volume nights, and stars stay on the floor longer in close games.',
-    '- Shared simulation improvements speed up Franchise, Career and challenges while keeping seeded scores and detailed replays intact.',
-    '- Ranked Season Recap shows your best recorded place, final placement, division, and points by mode for each month you played.',
-    '- Franchise Front Office gives you three roles. Pick Coach, GM, or Coach + GM to manage the roster and coach the team.',
-    '- Career Office brings training, coach meetings, injury return plans, and agent offers together. Retired Universe players can interview for a Franchise job in the same league.',
-    '- Saved leagues support folders, notes, archiving, and links to pending decisions. Backups show both save times when a conflict is found.',
-    '- Universe History lets you search your playing career and reopen saved box scores. Weekly Competition puts events, points, and rewards on one screen.',
-  ].join('\n'),
+  notes: update51Draft.replace(/^# [^\r\n]+\r?\n/, '').trim(),
 };
 
 export function ReleaseWorkspace() {

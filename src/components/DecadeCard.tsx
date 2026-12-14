@@ -1,3 +1,4 @@
+import { formatSeasonYear } from '../simulation/calendar';
 import { useEffect } from 'react';
 import type { League } from '../simulation/league';
 import { decadeView, noteDecadeBest, readDecadeBest, DECADE_STARS } from '../simulation/decadeChallenge';
@@ -17,12 +18,12 @@ export function DecadeCard({ league, teamId }: { league: League; teamId: string 
       <small>{v.titles} title{v.titles === 1 ? '' : 's'} · {next ? `${(next - v.score).toLocaleString()} to the next star` : 'all three stars'}{best ? ` · best ${best.score.toLocaleString()}` : ''}</small>
     </div>
     <i className="decade-bar" aria-hidden="true"><i style={{ width: `${(v.played / v.seasons) * 100}%` }} /></i>
-    {v.rows.length > 0 && <ol className="decade-seasons">{v.rows.map(r => <li key={r.season} className={r.finish === 'Champion' ? 'title' : ''} title={`${r.wins}-${r.losses} · ${r.finish}`}><small>{r.season}</small><b>{r.points}</b></li>)}</ol>}
+    {v.rows.length > 0 && <ol className="decade-seasons">{v.rows.map(r => <li key={r.season} className={r.finish === 'Champion' ? 'title' : ''} title={`${r.wins}-${r.losses} · ${r.finish}`}><small>{formatSeasonYear(r.season)}</small><b>{r.points}</b></li>)}</ol>}
     <p className="hint-text">Wins score 10 each; a title 1,000, the Finals 500, the conference finals 300. Stars at {DECADE_STARS.map(s => s.toLocaleString()).join(', ')}.</p>
     {v.done && <ShareCardButton fileName="ten-season-dynasty.png" text={`My 10-Season Dynasty in Court Vision: ${v.score.toLocaleString()} points, ${v.titles} title${v.titles === 1 ? '' : 's'}!`} spec={{
       kicker: '10-SEASON DYNASTY', title: `${v.score.toLocaleString()} points`, subtitle: `${v.titles} championship${v.titles === 1 ? '' : 's'} in ten seasons`, stars: v.stars, accent: 'gold',
       stats: [{ label: 'Titles', value: `${v.titles}` }, { label: 'Wins', value: `${v.rows.reduce((n, r) => n + r.wins, 0)}` }, { label: 'Playoffs', value: `${v.rows.filter(r => r.finish !== 'Missed Playoffs').length}/10` }],
-      lines: v.rows.map(r => `${r.season}: ${r.wins}-${r.losses} · ${r.finish}`).slice(0, 6),
+      lines: v.rows.map(r => `${formatSeasonYear(r.season)}: ${r.wins}-${r.losses} · ${r.finish}`).slice(0, 6),
     }} />}
   </section>;
 }

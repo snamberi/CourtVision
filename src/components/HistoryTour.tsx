@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { League } from '../simulation/league';
-import { seasonText } from '../history/realDevelopment';
+import { formatSeasonYear } from '../simulation/calendar';
 import '../improvements.css';
 
 /* A five-step tour of what makes a real-history league different, shown on the dashboard the first time you open one. */
@@ -21,9 +21,9 @@ export function HistoryTour({ league, onNavigate, onClose }: { league: League; o
       ? `Historical rosters is on: every AI team takes the floor with its real roster each season, real trades included.${meta.userTeamToo ? ' Your team follows its real roster too.' : ' Your team is yours.'}`
       : 'Rosters started real and now change through your league: trades, signings and drafts are up to the GMs, you included.', tab: 'roster', go: 'Roster' },
     { title: 'Each era plays like itself', text: league.settings.yearAccurate
-      ? 'Seasons take their real length and pace. With era rules on, there is no 3-point line before 1979-80, hand-checking until 2003-04, and as many threes as teams really took.'
+      ? 'Seasons take their real length and pace. With era rules on, there is no 3-point line before the 1980 season, hand-checking through 2004, and as many threes as teams really took.'
       : 'This league plays every season by today\'s rules.', tab: 'leagueSettings', sub: 'rules', go: 'Era settings' },
-    { title: 'History up to the start', text: `Everything before ${seasonText(meta.startYear)} is real: champions, awards, careers. Look it up in NBA History. From the first game on, your league writes its own.`, tab: 'nbaArchive', go: 'NBA History' },
+    { title: 'History up to the start', text: `Everything before ${formatSeasonYear(meta.startYear)} is real: champions, awards, careers. Look it up in NBA History. From the first game on, your league writes its own.`, tab: 'nbaArchive', go: 'NBA History' },
     { title: 'Real vs Yours', text: 'After each season, see how far your league has drifted from what really happened: champions, MVPs and #1 picks side by side.', tab: 'realVsYours', go: 'Real vs Yours' },
   ];
   const s = steps[step];

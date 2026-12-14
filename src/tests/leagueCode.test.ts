@@ -34,6 +34,6 @@ describe('league codes', () => {
     const { origin } = decodeLeagueCode(encodeLeagueCode({ kind: 'random', year: 2025, seed: 31337, difficulty: 'normal' }));
     const a = generateFullLeague(origin.seed, 30, 18, 82, String(origin.year)), b = generateFullLeague(31337, 30, 18, 82, '2025');
     expect(JSON.stringify(a.league.teams)).toBe(JSON.stringify(b.league.teams));
-    expect(describeOrigin(origin, 'Boston')).toBe('Random league, 2025-26 as Boston');
+    expect(describeOrigin(origin, 'Boston')).toBe('Random league, 2026 as Boston');
   });
 });

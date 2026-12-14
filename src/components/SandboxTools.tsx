@@ -40,7 +40,7 @@ export function ImportHistoryPanel({ league, extras, onChange, onToast }: Props)
     try {
       const r = tools.mod.importHistoricalPlayer(tools.h, picked.id, end, league, extras, teamId || null);
       onChange(r.league, r.extras);
-      onToast?.(`${r.playerId} (${end - 1}-${String(end).slice(2)}) joined ${teamId ? league.teams.find(t => t.teamId === teamId)?.name : 'free agency'}.`, 'success');
+      onToast?.(`${r.playerId} (${end}) joined ${teamId ? league.teams.find(t => t.teamId === teamId)?.name : 'free agency'}.`, 'success');
       setPicked(null); setQuery('');
     } catch (e) { onToast?.(e instanceof Error ? e.message : String(e), 'error'); }
   };

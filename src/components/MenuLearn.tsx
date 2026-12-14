@@ -13,7 +13,7 @@ export function MenuLearn() {
         Court Vision is a free basketball management and simulation game that runs in your browser. Build a roster,
         set a rotation, replay a historical matchup or follow one player's career, then watch the result play out
         possession by possession. In a league game, every point, rebound and assist in the box score comes from a simulated play, and
-        real NBA seasons back to 1946-47 are included.
+        real NBA seasons back to 1947 are included.
       </p>
       <p>New here? The guides explain each mode and the systems behind the game.</p>
       <ul>

@@ -18,7 +18,7 @@ function Squad({ h, g, title }: { h: NbaHistory; g: Ghost; title: ReactNode }) {
   const pool = cardPool(h);
   const coach = g.coach ? COACH_BY_ID.get(g.coach) : undefined;
   return <div className="pvp-squad"><h4>{title}</h4>
-    <ol>{g.squad.map((id, i) => { const c = pool.byId.get(id); return <li key={id}><small>{['PG', 'SG', 'SF', 'PF', 'C', '6TH'][i]}</small><b>{c ? c.name : id}</b><span>{c ? `'${String(c.end).slice(2)} · ${displayRating(c.ovr)}` : ''}</span></li>; })}</ol>
+    <ol>{g.squad.map((id, i) => { const c = pool.byId.get(id); return <li key={id}><small>{['PG', 'SG', 'SF', 'PF', 'C', '6TH'][i]}</small><b>{c ? c.name : id}</b><span>{c ? `${c.end} · ${displayRating(c.ovr)}` : ''}</span></li>; })}</ol>
     <small>{coach ? `Coach ${coach.name}` : 'No coach'} · {g.boosts.length} boost{g.boosts.length === 1 ? '' : 's'} · {g.items.length} item{g.items.length === 1 ? '' : 's'} · reached series {Math.min(10, g.reached + 1)}{g.reached >= 10 ? ' (won the hunt)' : ''}</small></div>;
 }
 

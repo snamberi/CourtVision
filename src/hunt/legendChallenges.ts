@@ -5,7 +5,7 @@ import type { PlayerSeason } from '../simulation/types';
 import { DEFAULT_GAME_SETTINGS, ERA_PRESETS } from '../simulation/types';
 import type { CoachTendencies } from '../simulation/league';
 import { cardPool, cardPlayer } from './cards';
-import { huntTeams, type HuntTeam } from './teams';
+import { huntTeams, teamLabel, type HuntTeam } from './teams';
 import { eraCoach, eraOf, eraRules, underEra } from './eras';
 import { withRotation } from './run';
 
@@ -62,7 +62,7 @@ export const LEGEND_SCENARIOS: LegendScenario[] = [
 export const legendScenario = (id: string) => LEGEND_SCENARIOS.find(s => s.id === id);
 
 export interface LegendGame { us: number; them: number; plan: GamePlan; home: boolean; seed: number }
-export interface LegendRunState { scenarioId: string; games: LegendGame[] }
+export interface LegendRunState { scenarioId: string; games: LegendGame[]; harderOpponents?: boolean }
 /** A run with its derived answers. */
 export interface LegendRun extends LegendRunState {
   scenario: () => LegendScenario; wins: () => number; losses: () => number; done: () => boolean; won: () => boolean;
@@ -110,7 +110,7 @@ export interface LegendSide { teamId: string; name: string; seasons: PlayerSeaso
 function side(h: NbaHistory, t: HuntTeam, id: string, bonus = 0): LegendSide {
   const pool = cardPool(h), era = eraOf(t.end);
   const cards = t.roster.map(c => pool.byId.get(c)!).filter(Boolean);
-  return { teamId: id, name: `${t.end - 1}-${String(t.end).slice(2)} ${t.name}`, seasons: withRotation(cards.map(c => underEra(cardPlayer(h, c, id, bonus), era))) };
+  return { teamId: id, name: teamLabel(t), seasons: withRotation(cards.map(c => underEra(cardPlayer(h, c, id, bonus), era))) };
 }
 export function legendTeams(h: NbaHistory, sc: LegendScenario): { you: LegendSide; opp: LegendSide } | null {
   const teams = huntTeams(h);
@@ -135,7 +135,7 @@ export function playLegendGame(h: NbaHistory, state: LegendRunState, plan: GameP
   const you = { ...sides.you, coach: planCoach(eraCoach(era), plan), chemistry: 78, ...(youHost ? { boost: boost(sides.you, HOME_EDGE) } : {}) };
   const opp = { ...sides.opp, coach: eraCoach(era), chemistry: 78, ...(youHost ? {} : { boost: boost(sides.opp, HOME_EDGE) }) };
   const decade = `${Math.floor(Math.min(2020, Math.max(1960, end)) / 10) * 10}s` as keyof typeof ERA_PRESETS;
-  const result = simulateGame({ home: youHost ? you : opp, away: youHost ? opp : you, isPlayoffs: true, rules: eraRules(era),
+  const result = simulateGame({ soloTeamId: state.harderOpponents ? you.teamId : undefined, home: youHost ? you : opp, away: youHost ? opp : you, isPlayoffs: true, rules: eraRules(era),
     settings: { ...DEFAULT_GAME_SETTINGS, era: ERA_PRESETS[decade] ?? DEFAULT_GAME_SETTINGS.era, seed, injuriesEnabled: false } });
   const us = youHost ? result.homeScore : result.awayScore, them = youHost ? result.awayScore : result.homeScore;
   return { result, home: youHost ? sides.you : sides.opp, away: youHost ? sides.opp : sides.you, state: { ...state, games: [...state.games, { us, them, plan, home: youHost, seed }] } };

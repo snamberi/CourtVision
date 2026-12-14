@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
-import { seasonText } from '../history/realDevelopment';
+import { formatSeasonYear } from '../simulation/calendar';
 import { DataCredits } from './DataCredits';
 import { parseTeamNameLines, MAX_TEAM_NAME as MAX_NAME } from '../history/teamNames';
 import { seasonEraSettings, eraSummary } from '../simulation/eraRules';
@@ -18,7 +18,7 @@ export function HistoricalSettingsCard({ league, extras, onChange }: { league: L
     <section className="settings-card">
       <h4>NBA history</h4>
       <p className="hint-text">
-        Started at the opening of {seasonText(meta.startYear)}. Imported history: {meta.startYear > 1946 ? `1946–47 to ${seasonText(meta.startYear - 1)}` : 'none (first season)'}; from {seasonText(meta.startYear)} on, this league’s own results are the history.
+        Started at the opening of {formatSeasonYear(meta.startYear)}. Imported history: {meta.startYear > 1946 ? `1947 to ${formatSeasonYear(meta.startYear - 1)}` : 'none (first season)'}; from {formatSeasonYear(meta.startYear)} on, this league’s own results are the history.
         Reference data: {meta.dataset}.
       </p>
       <label className="trade-value-toggle">
@@ -31,7 +31,7 @@ export function HistoricalSettingsCard({ league, extras, onChange }: { league: L
       </p>
       <p className="hint-text">
         {players.length} real players in the league · {following} on their reference this season · {fallback} past the end of their real data (developing through Court Vision).
-        Missed seasons between two reference points are interpolated and labelled. The data ends with {seasonText(meta.lastDataStartYear)}; after that, and after a player’s real career, Court Vision development, aging and retirement take over.
+        Missed seasons between two reference points are interpolated and labelled. The data ends with {formatSeasonYear(meta.lastDataStartYear)}; after that, and after a player’s real career, Court Vision development, aging and retirement take over.
       </p>
       {league.settings.yearAccurate && <>
         <label className="trade-value-toggle">
@@ -39,7 +39,7 @@ export function HistoricalSettingsCard({ league, extras, onChange }: { league: L
         </label>
         <p className="hint-text">
           {league.settings.eraRules !== false
-            ? `On: each season plays by its real rules. No 3-point line before 1979–80 (a shorter 22-foot line from 1994–95 to 1996–97), hand-checking until 2003–04, no zone defenses until 2001–02, and as many threes as teams really took that year.${league.settings.eraYear != null ? ` This season: ${eraSummary(league.settings.era, league.settings.eraThreeVolume)}.` : ''}`
+            ? `On: each season plays by its real rules. No 3-point line before the 1980 season (a shorter 22-foot line from 1995 through 1997), hand-checking through 2004, no zone defenses before 2002, and as many threes as teams really took that year.${league.settings.eraYear != null ? ` This season: ${eraSummary(league.settings.era, league.settings.eraThreeVolume)}.` : ''}`
             : 'Off: every season plays by today’s rules (the season length and pace still follow the real year).'}
         </p>
       </>}

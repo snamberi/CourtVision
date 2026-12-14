@@ -48,6 +48,13 @@ export function captureUniverseSeason(league: League, playerId: string): Univers
     }
   }
   games.sort((a, b) => a.round - b.round);
+  for (const [index, game] of (league.playoffBracket?.playIn ?? []).entries()) {
+    if (!game.result) continue;
+    const { homeBox: home, awayBox: away } = game.result;
+    if ((home.players[playerId]?.minutes ?? 0) > 0 || (away.players[playerId]?.minutes ?? 0) > 0) {
+      games.push({ id: game.id, stage: 'Play-in', round: index + 1, home, away });
+    }
+  }
   for (const series of league.playoffBracket?.rounds.flat() ?? []) {
     series.games.forEach((result, index) => {
       const { homeBox: home, awayBox: away } = result;

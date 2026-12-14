@@ -3,7 +3,7 @@ import type { League } from '../simulation/league';
 import type { PlayerSeason } from '../simulation/types';
 import { formatSeasonYear } from '../simulation/calendar';
 import { CURRENT_HISTORICAL_ATTRIBUTES, ratingSourceLabel, ratingSourceTag } from '../history/datasetInfo';
-import { realDevelopmentStatus, seasonText } from '../history/realDevelopment';
+import { realDevelopmentStatus } from '../history/realDevelopment';
 import { calibrateOverall, displayRating } from '../simulation/engine/overall';
 import { awardIdFromLabel } from '../simulation/awardStudio';
 
@@ -20,14 +20,14 @@ export function RealPlayerFacts({ player, league }: { player: PlayerSeason; leag
           <tr>
             <td>Rating source</td>
             <td>
-              {seasonText(r.startYear)} reference Overall {displayRating(calibrateOverall(r.ovr))} · {ratingSourceLabel(source)}
+              {formatSeasonYear(r.startYear)} reference Overall {displayRating(calibrateOverall(r.ovr))} · {ratingSourceLabel(source)}
               <span className="origin-tag est">{ratingSourceTag(source)}</span>
             </td>
           </tr>
           <tr>
             <td>Attributes</td>
             <td>{real.attributeSeason != null
-              ? `Base skills use ${seasonText(real.attributeSeason - 1)} stats. Small samples and skills the archive didn’t track use estimates.`
+              ? `Base skills use ${real.attributeSeason} stats. Small samples and skills the archive didn’t track use estimates.`
               : source === 'draft-slot' ? 'CourtVision estimates skills and potential from draft position and listed measurements.'
               : real.attributeModel ? 'CourtVision uses position-based estimates when season stats are unavailable.'
               : 'CourtVision estimates skills from shooting, playmaking, rebounding and defensive statistics.'} <span className="origin-tag est">Estimated</span></td>
@@ -53,7 +53,7 @@ export function AwardsByOrigin({ player, league, awardsHistory }: { player: Play
   const simulated = group(awardsHistory.filter(a => !imported.has(a.season) || edited(a.season, a.key)));
   return (
     <div className="awards-by-origin">
-      <h5>Real NBA{start != null ? ` · before ${seasonText(start)}` : ''} <span className="origin-tag real">Imported</span></h5>
+      <h5>Real NBA{start != null ? ` · before ${formatSeasonYear(start)}` : ''} <span className="origin-tag real">Imported</span></h5>
       {real.length ? (
         <div className="badge-grid">
           {real.map(g => <span key={g.label} className="badge-chip" tabIndex={0} title={g.items.map(i => `${formatSeasonYear(i.season)}${i.detail ? ` (${i.detail})` : ''}`).join(', ')}>{g.label}{g.items.length > 1 ? ` ×${g.items.length}` : ''}</span>)}

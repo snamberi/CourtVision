@@ -196,7 +196,7 @@ export function syncHero(s: StoryState, world: StoryWorld): StoryWorld {
   const found = n ? findPlayer(world.league, world.extras, n.playerId) : null;
   if (!n || !found) return world;
   const r = replacePlayer(world.league, world.extras, asLeaguePlayer(s, found.player));
-  return { ...world, league: r.league, extras: r.extras };
+  return { ...world, league: { ...r.league, soloPlayerId: n.playerId }, extras: r.extras };
 }
 
 /** One NBA summer: young players grow fast, the prime holds, then age takes the legs first and the skills later. */

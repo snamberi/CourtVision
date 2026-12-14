@@ -229,7 +229,7 @@ function PartialAdvancedStatRow({ label, advanced, milestones, summary }: { labe
 
 interface TeamStint { teamName: string; fromSeason: string; toSeason: string; }
 
-/** Collapses a season-by-season list into contiguous team stints, e.g. "Knicks: 2024-25 to 2026-27". */
+/** Collapses a season-by-season list into contiguous team stints, e.g. "Knicks: 2025 to 2027". */
 function buildTeamHistory(season: PlayerSeason, teamNameFor: (teamId: string | null) => string): TeamStint[] {
   const entries: { season: string; teamId: string | null }[] = [
     ...(season.careerHistory ?? []).map((h) => ({ season: h.season, teamId: h.teamId })),
@@ -445,7 +445,7 @@ function PlayerCard({ season, ratings, badgeNames, awardsHistory, league, family
             </tbody>
           </table>
         )}
-        {rows.some(r => r.imported) && <p className="hint-text">Shaded seasons are real NBA regular seasons imported from history; later seasons are simulated in this league. — = not recorded in that era (e.g. steals and blocks before 1973–74, three-pointers before 1979–80). * = career figure from the seasons that recorded it.</p>}
+        {rows.some(r => r.imported) && <p className="hint-text">Shaded seasons are real NBA regular seasons imported from history; later seasons are simulated in this league. — = not recorded in that era (e.g. steals and blocks before 1974, three-pointers before 1980). * = career figure from the seasons that recorded it.</p>}
       </section>
 
       <section>

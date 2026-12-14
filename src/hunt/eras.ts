@@ -16,7 +16,7 @@ export const ERAS: HuntEra[] = [
   { id: '70s', label: 'The 1970s', from: 1970, to: 1979, pace: 70, threes: 'none', handCheck: true, blurb: 'Still no three. Physical, fast, and all about the paint.' },
   { id: '80s', label: 'The 1980s', from: 1980, to: 1989, pace: 68, threes: 'rare', handCheck: true, blurb: 'The three arrives but nobody trusts it. Showtime and Celtic pride.' },
   { id: '90s', label: 'The 1990s', from: 1990, to: 1999, pace: 42, threes: 'rare', handCheck: true, blurb: 'Hand-checking, elbows, grind-it-out half-court. Defense wins.' },
-  { id: '00s', label: 'The 2000s', from: 2000, to: 2009, pace: 45, threes: 'normal', handCheck: false, blurb: 'Hand-checking gone in 2004-05; the drive-and-kick era begins.' },
+  { id: '00s', label: 'The 2000s', from: 2000, to: 2009, pace: 45, threes: 'normal', handCheck: false, blurb: 'Hand-checking gone in the 2005 season; the drive-and-kick era begins.' },
   { id: '10s', label: 'The 2010s', from: 2010, to: 2019, pace: 60, threes: 'heavy', handCheck: false, blurb: 'Pace and space. Threes rain down; shooters are gold.' },
   { id: '20s', label: 'Today', from: 2020, to: 2030, pace: 66, threes: 'heavy', handCheck: false, blurb: 'Everyone shoots. Fast, spaced and relentless.' },
 ];

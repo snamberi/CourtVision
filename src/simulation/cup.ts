@@ -1,7 +1,7 @@
 import type { GameResult } from './boxscore';
 import { packResult } from './logPacking';
 import type { League, ScheduledGame } from './league';
-import { hasConferenceStructure, teamGameInput } from './league';
+import { hasConferenceStructure, soloLeagueTeamId, teamGameInput } from './league';
 import type { PlayerStatLine, TeamBoxScore } from './boxscore';
 import { simulateGame } from './engine/game';
 import { RNG } from './engine/rng';
@@ -149,6 +149,7 @@ export function cupQualifiers(league: League, cup: CupState): { teamId: string; 
 function play(league: League, stage: CupStage, slot: number, home: string, away: string, seed: number, headless: boolean): CupGame {
   const r = simulateGame({
     ...(headless ? { capture: 'box' as const } : {}),
+    soloTeamId: soloLeagueTeamId(league, home, away),
     home: teamGameInput(league, home), away: teamGameInput(league, away),
     settings: { ...league.settings, seed, injuriesEnabled: false }, rules: league.rulesSettings, moraleImpact: league.coachingSettings?.moraleImpact,
   });

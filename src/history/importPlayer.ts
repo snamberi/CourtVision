@@ -51,7 +51,7 @@ export function importHistoricalPlayer(h: NbaHistory, realId: string, end: numbe
   const hp = h.byId.get(realId);
   if (!hp) throw new Error(`No player ${realId} in the NBA history data.`);
   const season = importableSeasons(h, hp).find(s => s.end === end);
-  if (!season) throw new Error(`${hp.displayName} did not play in ${end - 1}-${String(end).slice(2)}.`);
+  if (!season) throw new Error(`${hp.displayName} did not play in the ${end} season.`);
   const seed = { ...seedFor(h, hp, end, [end - 1, end, end - 2], attributeModel), frames: [] };
   const age = season.age ?? 27;
   const built = buildRealPlayer(seed, league.season ?? String(end - 1), teamId, age, seed.rating.ovr, NBA_HISTORY_DATASET);
@@ -65,7 +65,7 @@ export function importHistoricalPlayer(h: NbaHistory, realId: string, end: numbe
     ...built, playerId, firstName: built.firstName, lastName: built.lastName, teamId, jerseyNumber: jersey,
     importedFrom: { season: end, realId },
     real: built.real ? { ...built.real, frames: [], coverageEndYear: Number(league.season) } : built.real,
-  }, 'created', `Brought in from ${end - 1}-${String(end).slice(2)} (${season.team}) by Sandbox import`, teamId ?? undefined);
+  }, 'created', `Brought in from the ${end} season (${season.team}) by Sandbox import`, teamId ?? undefined);
   if (!team) return { league, extras: { ...extras, freeAgents: [...extras.freeAgents, player] }, playerId };
   const contracts = { ...extras.contracts, [playerId]: { playerId, teamId: team.teamId, annualSalary: computeAskingSalary(calculateOverall(player), extras.capSettings), yearsRemaining: 2, playerOption: false, teamOption: false } };
   return { league: { ...league, teams: league.teams.map(t => t.teamId === team.teamId ? { ...t, seasons: [...t.seasons, player] } : t) }, extras: { ...extras, contracts }, playerId };

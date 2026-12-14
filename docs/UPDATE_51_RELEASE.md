@@ -1,0 +1,68 @@
+# CourtVision Update 51 — Universe Generations
+
+## Universe Generations
+
+- **One league across careers.** Start a Universe career from Career Mode, or add a rookie before the first pick of an eligible solo Franchise draft. Later generations can enter the same league and build on its history.
+- **A job after retirement.** Interview for a position in your Universe and continue as a **Coach**, **GM**, or **Coach + GM**. Your former player joins the retirement records, and the next draft starts in the league you played in.
+- **Universe History and Film Room.** Revisit draft picks, trades, awards, and saved box scores. Bookmark a full replay or a single possession and search your film by player, team, season, or play type.
+- **Take the Court preview.** Pick a late possession in a saved replay and try a different shot, drive, or pass with the original lineups, score, and clock.
+
+## Milestone Hunt
+
+- **Set your own records to chase.** Pick an NBA player and a season version, then build up to **10 milestones** across games, seasons, playoff runs, and careers. Combine conditions and require a minimum number of games or attempts for averages and percentages.
+- **Choose how the goals count.** Independent hunts can complete each goal on a different attempt. Combined hunts check whether all the goals happen within one simulated timeline.
+- **See every result that matters.** Track attempts, the first success, the closest result, the latest eligible result, and the next closest attempt. Inspect saved game results and reopen earlier hunts from your device. Fixed samples show a success-rate estimate once enough attempts are in.
+- **Run at your pace.** Set an attempt or runtime limit, or choose no limit. Pause, resume, or stop from the dashboard. Background workers run the hunts while you use the controls, and local checkpoints preserve completed attempts.
+- **Try a different role.** Open **Unrealistic** to set a bench, sixth-man, starter, superstar, or custom rotation of **1–48 regulation minutes**. Set usage, change three-point volume, or switch off fatigue for your selected player.
+- **Historic scoring nights.** Hot shooters earn more touches, teammates feed players chasing a big night, and coaches can extend star minutes. Close games can bring quick threes, intentional fouls, and heavier workloads that still affect stamina.
+
+## Ranked
+
+- **Ranked has its own home under Play.** Find competitions, monthly standings, your division, and points by event. Enter one scored **Ranked Hunt** each week with the same starting conditions as other players. Each series win earns 12 points, up to 120 for a complete run.
+- **Clutch Calls.** Play unlimited rounds of five late-game decisions. Four correct calls win the round and earn **5 Ranked points** and **25 Ranked Pass XP**.
+- **Free monthly Ranked Pass.** Wins earn private Pass XP that only advances the pass. Claim rewards through **tier 30**, then unlock **15 original After Hours cosmetics** across tiers **31–45**, including icons, name colors, and portrait frames.
+- **Season Recap.** Review your best recorded place, latest or final finish, division, and points by mode for each tracked Ranked season.
+
+## Career
+
+- **A clearer Career dashboard.** Find your next decision, season recap, and career history in one place. Save and reuse builds in the **Build Library**, or share a build code.
+- **Custom starting points.** Choose a starting age and year, enter the draft or join a team, and set how quickly your player develops.
+- **Career Office.** Meet with your coach about minutes and shot opportunities, pick a weekly training plan, work with a veteran mentor, and choose an injury return plan. See how your role and your coach’s trust develop over time.
+- **Agent negotiations.** Counter for higher pay, more security, or a bigger role. Rank your preferred trade destinations and review contract counteroffers before accepting.
+- **Historical Career competition.** Choose a draft era to face its real NBA players. The Competition tab shows your next opponent, your teammates, and the MVP, Defensive Player, Rookie, Sixth Man, and Most Improved races. Revisit final ballots and teammate stats by season after retirement.
+- **Career head-to-head.** Search for any opponent you’ve faced and compare your stat lines and team record against them by season. Filter regular-season games or the play-in and playoffs. Each meeting counts when both players logged minutes on opposing teams.
+- **Career timeline fixes.** A season spent unsigned appears as a zero-game year. Autopilot can try another offer when its first choice falls through.
+
+## Franchise Front Office
+
+- **Coach, GM, or both.** The Coach view brings together rotations, tactics, training, and lineup comparisons. The GM view covers contracts, trades, cap room, and the draft. **Coach + GM** gives you both sets of controls.
+- **Trade Deadline Day.** See which teams are buying or selling, who is available, and when an offer expires. Compare packages and request a counteroffer before the clock runs out.
+- **Draft night and offseason planning.** Set scouting priorities, build a draft queue, and set how many picks you’re willing to trade to move up. Compare the remaining prospects, trade calls, and the rookie contract attached to your pick. The **Dynasty Desk** puts contract options, extensions, free-agent targets, and future cap room together.
+- **Playoff matchup plans.** Save a starting five, closing lineup, defensive scheme, and double-team target for each opponent.
+- **See how your trades turned out.** Follow traded picks to the players selected with them. Review those players’ rotation minutes, contracts, and awards alongside later team results.
+
+## Simulation and ratings
+
+- **Tougher solo opponents.** CPU teams have a small shooting edge against you in Franchise, Career, Story Mode, League Hunt (including Ranked Hunt), 82–0, Category Draft, What If, Survival, World Games, and the on-court arcade modes. Seeded matchups averaged about 9% fewer player wins. Your Career’s title odds are 10% lower each season.
+- **Faster seasons and career runs.** In Career and Milestone Hunt, Fast keeps detailed games for the tracked player’s team and the postseason. Background box scores feed standings, awards, and development. Milestone Hunt’s **Lightweight** option reduces replay and history work. In a desktop benchmark, three full seasons with playoffs took about **20 seconds**, down from **29** with the earlier path.
+- **A new displayed Overall scale.** The old **60, 80, and 100 OVR** are now displayed as **40, 60, and 80** at the same level of ability. Standout shooting, creation, defense, or rebounding can raise a specialist’s Overall.
+- **Historical ratings and tendencies.** NBA player versions use the selected season’s shooting, passing, rebounding, and defensive evidence. The sim uses that season’s shot mix, offensive role, foul-drawing rate, and free-throw accuracy. Specific shot locations, clutch, and physical traits without measurements use estimates.
+- **2026 draft class.** The prospect pool includes the 2026 picks with their listed positions and measurements. CourtVision estimates their starting skills and development.
+- **More distinct player styles.** A shooter’s mix can favor spot-up looks or pull-ups, while a driver or post scorer looks for different shots. Spacing, screening, perimeter pressure, and rim protection have more influence on five-on-five possessions and historical matchups account for the league’s pace and team efficiencies.
+- **Cleaner player profiles.** The portrait header is simpler, with shooting and defense available in the ratings section.
+
+## Saves, navigation, and sharing
+
+- **Season years.** Season pickers, box scores, career histories, and the NBA archive use the year the season ended. The 2015–16 season appears as **2016**.
+
+- **Get back to the next decision.** Open pending choices directly from your inbox. Use **Sim to next decision**, see your latest checkpoint, and use **Pause and save** during a run. If an autosave fails, choose **Retry save**.
+- **Organize your saves.** Use folders, notes, favorites, and archives to find a league. Backup conflicts show both save times so you can choose a version or keep both.
+- **Easier browsing on phones.** Scroll wide box scores with player names in view. Roster, scouting, and trade screens remember your filters and scroll position when you return from a profile.
+- **Share a challenge.** Export or import scenario codes for eligible solo Franchise setups. The Weekly Competition hub brings current events, points, and rewards together.
+- **Less repeat loading.** Leaderboards reuse recent requests, detailed career stats load when opened, and account sync can send changed progress in place of a full upload.
+
+## Community and Dev Panel
+
+- **Feedback conversations.** Search and prioritize messages, use saved replies, and see the full conversation history. Players can read replies from Feedback & Support.
+- **Poll and giveaway reports.** Preview polls, schedule their closing time, and review turnout and votes over time. Preview giveaway eligibility and track delivery, claims, and reported failures.
+- **Activity and release tools.** See returning players, where people stop in each mode, simulation timings, and save recovery. The **Release Workspace** can draft and preview announcements, pull in shipped poll ideas, and track build, migration, and preview checks.

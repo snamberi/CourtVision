@@ -6,9 +6,10 @@ const STREET_KEY = 'cv-street-best';
 
 export interface LegendsRun {
   week: string; legend: string; round: number; alive: boolean;
+  harderOpponents?: boolean;
   results: { opp: string; score: [number, number]; won: boolean }[];
 }
-export interface TourRun { week: string; picks: string[]; revealed: number }
+export interface TourRun { week: string; picks: string[]; revealed: number; harderOpponents?: boolean }
 
 function readWeekly<T extends { week: string }>(key: string, week: string): T | null {
   try {

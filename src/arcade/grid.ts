@@ -162,7 +162,7 @@ export function gridCandidates(h: NbaHistory): { id: string; name: string; years
   const hit = candCache.get(h);
   if (hit) return hit;
   const fame = fameMap(h);
-  const out = h.players.filter(p => fame.has(p.id)).map(p => ({ id: p.id, name: p.displayName, years: `${p.firstSeason ?? '?'}-${String(p.lastSeason ?? p.firstSeason ?? '').slice(2)}`, f: fame.get(p.id)! }))
+  const out = h.players.filter(p => fame.has(p.id)).map(p => ({ id: p.id, name: p.displayName, years: `${p.firstSeason ?? '?'}–${p.lastSeason ?? p.firstSeason ?? '?'}`, f: fame.get(p.id)! }))
     .sort((a, b) => b.f - a.f).map(({ id, name, years }) => ({ id, name, years }));
   candCache.set(h, out);
   return out;

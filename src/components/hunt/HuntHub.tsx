@@ -74,7 +74,7 @@ function NewHunt({ records, onStart }: { records: HuntRecords; onStart: (opts: N
         <li><b>Cards are player-seasons.</b> 1996 Jordan and 2003 Jordan are different cards, ranked within their season so every era is fair.</li>
         <li><b>Team rating, 0-100.</b> 70 is about 40 wins, 90 a 55-62 win team, 100 a 68-win all-time great. Your players play +{SQUAD_EDGE} above their cards; every team you face plays {ENEMY_EDGE} above its rating.</li>
         <li><b>Boosts and the shop.</b> Pick a boost after a series win ({MAX_BOOSTS} per hunt). The shop sells players, coaches, training and shop boosts ({MAX_ITEMS} per hunt).</li>
-        <li><b>Era rules and chemistry.</b> No three-point line before 1979-80, hand-checking in the 90s. Real teammates and rivals play better together.</li>
+        <li><b>Era rules and chemistry.</b> No three-point line before the 1980 season, hand-checking in the 90s. Real teammates and rivals play better together.</li>
       </ul></details>
   </div>;
 }

@@ -16,7 +16,7 @@ export const WHAT_IF_INFO: { kind: WhatIfKind; group: 'whatif' | 'fun'; name: st
 ];
 export const whatIfInfo = (k: WhatIfKind) => WHAT_IF_INFO.find(x => x.kind === k)!;
 
-/** A one-line name for a What If run ("Time Travel: 1995-96 Chicago in 2015-16"). */
+/** A one-line name for a What If run ("Time Travel: 1996 Chicago in 2016"). */
 export function whatIfTitle(h: NbaHistory, w: WhatIf, teamName: (id: string) => string): string {
   const yr = w.year != null ? seasonLabel(w.year) : 'all of history';
   const team = w.team ? teamName(w.team) : '';
