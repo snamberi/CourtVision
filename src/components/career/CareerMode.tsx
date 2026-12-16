@@ -567,7 +567,7 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
               const w = active.world!;
               const f = findPlayer(w.league, w.extras, active.meta.playerId);
               const years = saveCompetitionHistory(active.meta.years, w.league.franchiseHistory, active.meta.playerId);
-              const done = retire({ ...active.meta, years }, h, w.league.season ?? '', f?.player.age ?? active.meta.years.at(-1)?.age ?? 0);
+              const done = retire({ ...active.meta, years }, h, w.league.season ?? '', f?.player.age ?? active.meta.years.at(-1)?.age ?? 0, f?.player);
               if (done.retired && countsForCareerRewards(done)) noteFeaturedXp('career', `career-${done.id}`, 150 + done.retired.legacy + (done.retired.hallOfFame !== 'no' ? 150 : 0));
               persist(done, isUniverseCareer(done) ? recordUniverseRetirement(w, done) : null);
             }}

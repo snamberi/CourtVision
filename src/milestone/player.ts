@@ -32,6 +32,13 @@ export function huntOriginalTeam(h: NbaHistory, originalAbbr: string, season: nu
   return huntStartingTeams(h, season).find(team => team.abbr === teamId);
 }
 
+export function huntDefaultStartYear(h: NbaHistory, config: HuntConfig): number {
+  if (!config.careerPlayer) return config.endYear - 1;
+  const [first, last] = h.manifest.coverage.supportedStartYears;
+  const savedYear = Number.parseInt(config.careerPlayer.season, 10);
+  return Number.isFinite(savedYear) ? Math.max(first, Math.min(savedYear, last)) : last;
+}
+
 function recordedWorld(h: NbaHistory, config: HuntConfig) {
   const start = config.endYear - 1;
   const attributeModel = config.attributeModel ?? 'legacy';
@@ -95,6 +102,42 @@ function placeInDifferentSeason(h: NbaHistory, config: HuntConfig, start: number
   };
 }
 
+function placeCareerPlayer(h: NbaHistory, config: HuntConfig, start: number, teamId: string, build: NonNullable<HuntConfig['careerPlayer']>['build']) {
+  const world = buildHistoricalLeague(h, start, {
+    realDevelopment: false, difficulty: config.difficulty, attributeModel: config.attributeModel ?? 'legacy',
+  });
+  const playerId = uniquePlayerId(build.playerId, collectPlayerIds(world.league, world.extras));
+  const { league, extras } = openRosterSpot(world.league, world.extras, teamId, playerId);
+  const player: PlayerSeason = {
+    ...structuredClone(build), playerId, season: String(start), teamId: null, source: 'user', highRatings: true,
+    minutes: { ...build.minutes, target: build.minutes.baselineTarget ?? build.minutes.target, baselineTarget: undefined },
+  };
+  const signed = signFreeAgent(league, { ...extras, freeAgencyOpen: true, freeAgents: [...extras.freeAgents, player] }, playerId, teamId,
+    { annualSalary: computeAskingSalary(calculateOverall(player), extras.capSettings), yearsRemaining: 2, playerOption: false, teamOption: false });
+  if (findPlayer(signed.league, signed.extras, playerId)?.teamId !== teamId) {
+    throw new Error('The Career player could not be signed to the starting team.');
+  }
+  return { league: signed.league, extras: { ...signed.extras, freeAgencyOpen: extras.freeAgencyOpen }, playerId };
+}
+
+function startingWorld(h: NbaHistory, config: HuntConfig, start: number) {
+  if (config.careerPlayer) {
+    const savedTeam = config.careerPlayer.teamId;
+    const teamId = config.careerStart?.teamId ?? (savedTeam ? huntOriginalTeam(h, savedTeam, start)?.abbr : undefined);
+    if (!teamId) throw new Error('Choose a starting team for your Career player.');
+    return { ...placeCareerPlayer(h, config, start, teamId, config.careerPlayer.build), teamId };
+  }
+  const original = recordedWorld(h, config);
+  const sameSeason = start === config.endYear - 1;
+  const teamId = config.careerStart?.teamId ?? (sameSeason ? original.teamId : huntOriginalTeam(h, original.teamId, start)?.abbr);
+  if (!teamId) throw new Error('The original franchise did not play in this era. Choose a starting team.');
+  if (!sameSeason) return { ...placeInDifferentSeason(h, config, start, teamId, original.player), teamId };
+  const playerId = original.player.playerId;
+  if (teamId === original.teamId) return { league: original.league, extras: original.extras, playerId, teamId };
+  const { league, extras } = openRosterSpot(original.league, original.extras, teamId, playerId);
+  return { ...movePlayerToTeam(league, extras, playerId, teamId), playerId, teamId };
+}
+
 function gameOverride(config: HuntConfig, playerId: string): GameSettings['playerGameOverride'] {
   const tune = config.playerTuning;
   if (!tune) return;
@@ -111,17 +154,9 @@ function gameOverride(config: HuntConfig, playerId: string): GameSettings['playe
 }
 
 export function prepareHunt(h: NbaHistory, config: HuntConfig): HuntWorld {
-  const original = recordedWorld(h, config);
-  const start = config.careerStart?.seasonYear ?? config.endYear - 1;
-  const teamId = config.careerStart?.teamId ?? (start === config.endYear - 1 ? original.teamId : huntOriginalTeam(h, original.teamId, start)?.abbr);
-  if (!teamId) throw new Error('The original franchise did not play in this era. Choose a starting team.');
-  let { league, extras, playerId } = start === config.endYear - 1
-    ? { league: original.league, extras: original.extras, playerId: original.player.playerId }
-    : placeInDifferentSeason(h, config, start, teamId, original.player);
-  if (start === config.endYear - 1 && teamId !== original.teamId) {
-    ({ league, extras } = openRosterSpot(league, extras, teamId, playerId));
-    ({ league, extras } = movePlayerToTeam(league, extras, playerId, teamId));
-  }
+  if (config.playerSource === 'career' && !config.careerPlayer) throw new Error('Select a saved Career player.');
+  const start = config.careerStart?.seasonYear ?? huntDefaultStartYear(h, config);
+  let { league, extras, playerId, teamId } = startingWorld(h, config, start);
   const age = config.careerStart?.age, progression = config.careerStart?.progression;
   if (age !== undefined || progression) {
     const found = findPlayer(league, extras, playerId);
@@ -131,7 +166,7 @@ export function prepareHunt(h: NbaHistory, config: HuntConfig): HuntWorld {
     ({ league, extras } = replacePlayer(league, extras, {
       ...player, age: pickedAge,
       ...(age != null && player.real ? { real: { ...player.real, frames: [] } } : {}),
-      development: { ...player.development, progressionMultiplier: progression ? CAREER_PROGRESSION[progression] ?? 1 : undefined },
+      development: { ...player.development, progressionMultiplier: progression ? CAREER_PROGRESSION[progression] ?? 1 : player.development.progressionMultiplier },
     }));
   }
   const games = config.seasonGames;

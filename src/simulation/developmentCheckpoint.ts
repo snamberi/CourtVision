@@ -3,7 +3,8 @@ import { keepLockedRatings } from './ratingLocks';
 import { calculateOverall } from './engine/overall';
 /** Archive/develop in summer, reveal the rating change once preseason finishes. */
 export function deferDevelopment(before: PlayerSeason, after: PlayerSeason): PlayerSeason {
-  return {...after, attributes:before.attributes, pendingSeasonAttributes:after.attributes, previousOverall:before.previousOverall, previousFullOverall:before.previousFullOverall};
+  return {...after, attributes:before.attributes, pendingSeasonAttributes:after.attributes, previousOverall:before.previousOverall, previousFullOverall:before.previousFullOverall,
+    ...(!before.careerPlayer && before.careerGodMode === 'growth' ? { careerGrowthSeasons: (before.careerGrowthSeasons ?? 0) + 1 } : {})};
 }
 export function finishDevelopment(p: PlayerSeason): PlayerSeason {
   if (p.developmentAppliedSeason === p.season || (!p.pendingSeasonAttributes && !p.deferredTraining)) return p;

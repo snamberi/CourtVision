@@ -10,6 +10,7 @@
 ## Milestone Hunt
 
 - **Set your own records to chase.** Pick an NBA player and a season version, then build up to **10 milestones** across games, seasons, playoff runs, and careers. Combine conditions and require a minimum number of games or attempts for averages and percentages.
+- **Hunt with your Career player.** Select **My Career players** to bring an active or retired build into a new scenario. Your hunt saves a copy of the build for replays.
 - **Choose how the goals count.** Independent hunts can complete each goal on a different attempt. Combined hunts check whether all the goals happen within one simulated timeline.
 - **See every result that matters.** Track attempts, the first success, the closest result, the latest eligible result, and the next closest attempt. Inspect saved game results and reopen earlier hunts from your device. Fixed samples show a success-rate estimate once enough attempts are in.
 - **Run at your pace.** Set an attempt or runtime limit, or choose no limit. Pause, resume, or stop from the dashboard. Background workers run the hunts while you use the controls, and local checkpoints preserve completed attempts.

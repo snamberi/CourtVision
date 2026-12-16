@@ -1,11 +1,14 @@
-import { displayRating } from '../../simulation/engine/overall';
+import { calculateOverall, displayRating } from '../../simulation/engine/overall';
 import { formatSeasonYear } from '../../simulation/calendar';
-import { useMemo, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useState } from 'react';
+import type { CareerMeta } from '../../career/career';
+import { listCareers } from '../../career/storage';
 import { searchHistoryPlayers, importableSeasons } from '../../history/importPlayer';
 import type { NbaHistory } from '../../history/nbaHistoryData';
 import { FIRST_START_YEAR } from '../../history/historicalLeague';
 import { primaryPosition } from '../../simulation/teamStatus';
-import { huntOriginalTeam, huntStartingTeams, playerPreview } from '../../milestone/player';
+import { huntDefaultStartYear, huntOriginalTeam, huntStartingTeams, playerPreview } from '../../milestone/player';
+import { loadCareerPlayerForHunt } from '../../milestone/careerPlayer';
 import { HARD_MINUTES } from '../../milestone/hunt';
 import { checkMilestone, defaultCondition, formatHuntRuntime, HUNT_ROTATIONS, METRICS, metricFor, newMilestone, OPERATORS, UNITS,
   type Condition, type HuntConfig, type HuntPlayerTuning, type Milestone, type Operator, type Unit } from '../../milestone/model';
@@ -116,25 +119,58 @@ export function MilestoneSetup({ history, config, change, onStart }: {
   const [position, setPosition] = useState('');
   const [decade, setDecade] = useState(0);
   const [unrealistic, setUnrealistic] = useState(false);
+  const careerSource = config.playerSource === 'career' || !!config.careerPlayer;
+  const [careers, setCareers] = useState<CareerMeta[]>();
+  const [careerLoadError, setCareerLoadError] = useState('');
   const fixedSampleLabel = !config.continuous ? 'Complete a fixed sample'
     : config.minutes === 'unlimited' ? 'Run until stopped' : 'Run until the time limit';
   const changeConfig = (patch: Partial<HuntConfig>) => change({ ...config, ...patch });
   const changeStart = (patch: NonNullable<HuntConfig['careerStart']>) =>
     changeConfig({ careerStart: { ...config.careerStart, ...patch } });
-  const selected = history?.byId.get(config.player);
+  const applyCareerPlayer = useEffectEvent((id: string, careerPlayer: NonNullable<HuntConfig['careerPlayer']>) => {
+    if (careerSource && config.player === id && !config.careerPlayer) changeConfig({ careerPlayer });
+  });
+  useEffect(() => {
+    if (!careerSource) return;
+    let live = true;
+    void listCareers().then(saves => { if (live) setCareers(saves); });
+    return () => { live = false; };
+  }, [careerSource]);
+  const selectedSave = careerSource && !config.careerPlayer ? careers?.find(save => save.id === config.player) : undefined;
+  useEffect(() => {
+    if (!selectedSave) return;
+    let live = true;
+    void loadCareerPlayerForHunt(selectedSave).then(player => {
+      if (live) applyCareerPlayer(selectedSave.id, player);
+    }, () => {
+      if (live) setCareerLoadError(selectedSave.id);
+    });
+    return () => { live = false; };
+  }, [selectedSave]);
+  const chooseSource = (source: HuntConfig['playerSource'], player = '') => {
+    setCareerLoadError('');
+    changeConfig({ playerSource: source, careerPlayer: undefined, player, endYear: 0, careerStart: undefined });
+  };
+  const selected = careerSource ? undefined : history?.byId.get(config.player);
   const matches = useMemo(() => {
-    if (!history) return [];
+    if (!history || careerSource) return [];
     const found = query.trim().length >= 2 ? searchHistoryPlayers(history, query, history.players.length) : history.players;
     return found.filter(p => (!position || p.pos?.split(/[^A-Z]+/).includes(position))
       && (!decade || (history.seasonsByPlayer.get(p.idx) ?? []).some(s => s.league !== 'ABA' && s.season >= decade && s.season < decade + 10))).slice(0, 45);
-  }, [history, query, position, decade]);
+  }, [history, query, position, decade, careerSource]);
   const versions = history && selected ? importableSeasons(history, selected).filter(s => s.end - 1 >= FIRST_START_YEAR).toReversed() : [];
-  const preview = useMemo(() => history && config.player && config.endYear ? playerPreview(history, config.player, config.endYear) : undefined,
-    [history, config.player, config.endYear]);
-  const start = config.careerStart?.seasonYear ?? config.endYear - 1;
-  const teams = history && preview ? huntStartingTeams(history, start) : [];
-  const recordedTeam = preview?.version.team.split('/').at(-1);
-  const originalTeam = history && recordedTeam && huntOriginalTeam(history, recordedTeam, start);
+  const nbaPreview = useMemo(() => history && !careerSource && config.player && config.endYear ? playerPreview(history, config.player, config.endYear) : undefined,
+    [history, careerSource, config.player, config.endYear]);
+  const savedPlayer = config.careerPlayer;
+  const preview = savedPlayer ? {
+    name: savedPlayer.name, ratings: { ...savedPlayer.build, season: savedPlayer.season, teamId: savedPlayer.teamId, source: 'user' as const, highRatings: true },
+    team: savedPlayer.teamId,
+  } : nbaPreview && { name: nbaPreview.player.displayName, ratings: nbaPreview.ratings, team: nbaPreview.version.team };
+  const defaultStart = history ? huntDefaultStartYear(history, config) : undefined;
+  const start = config.careerStart?.seasonYear ?? defaultStart;
+  const teams = history && preview && start !== undefined ? huntStartingTeams(history, start) : [];
+  const recordedTeam = preview?.team?.split('/').at(-1);
+  const originalTeam = history && recordedTeam && start !== undefined ? huntOriginalTeam(history, recordedTeam, start) : undefined;
   const teamId = config.careerStart?.teamId ?? (originalTeam ? originalTeam.abbr : undefined);
   const invalidStart = !!preview && !teams.some(team => team.abbr === teamId);
   const tuning = config.playerTuning;
@@ -144,7 +180,27 @@ export function MilestoneSetup({ history, config, change, onStart }: {
   const impossible = config.mode === 'combined' ? checks.some(c => c.impossible) : checks.every(c => c.impossible);
   return <div className="milestone-setup">
     <section className="arena-panel">
-      <h2>Player version</h2>
+      <h2>Player</h2>
+      <div className="milestone-settings">
+        <label>Player source <select value={careerSource ? 'career' : 'nba'} onChange={event => chooseSource(event.target.value === 'career' ? 'career' : undefined)}>
+          <option value="nba">NBA archive</option><option value="career">My Career players</option>
+        </select></label>
+        {careerSource && <label>Career save <select value={config.player} disabled={!careers?.length && !savedPlayer}
+          onChange={event => chooseSource('career', event.target.value)}>
+          <option value="">Select a Career player</option>
+          {savedPlayer && !careers?.some(save => save.id === config.player) && <option value={config.player}>{savedPlayer.name} · Hunt snapshot</option>}
+          {careers?.map(save => <option key={save.id} value={save.id}>
+            {save.identity.name} · {save.status === 'retired' ? 'Retired' : 'Active'} · {formatSeasonYear(save.retired?.season ?? save.years.at(-1)?.season ?? save.startSeason)} · {new Date(save.updatedAt).toLocaleDateString()}
+          </option>)}
+        </select></label>}
+      </div>
+      {careerSource ? <>
+        {!careers && !savedPlayer && <p role="status">Loading Career saves…</p>}
+        {careers?.length === 0 && !savedPlayer && <p className="hint-text">Create or restore a Career save on this device to use your player.</p>}
+        {selectedSave && careerLoadError !== selectedSave.id && <p role="status">Loading player build…</p>}
+        {config.player && !savedPlayer && (careerLoadError === config.player || (careers && !selectedSave)) &&
+          <p role="alert">This Career save could not be loaded. Choose another save or reopen Career Mode.</p>}
+      </> : <>
       <div className="milestone-settings">
         <label>Search players <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Player name" /></label>
         <label>Position <select value={position} onChange={event => setPosition(event.target.value)}>
@@ -169,11 +225,15 @@ export function MilestoneSetup({ history, config, change, onStart }: {
           <option value={0}>Select a season</option>{versions.map(s => <option value={s.end} key={s.end}>{s.end} · {s.team}</option>)}
         </select></label>
       </div>
+      </>}
       {preview && <div className="milestone-preview">
         <div className="milestone-preview-player">
-          <PlayerAvatar playerId={preview.player.id} teamId={teamId ?? recordedTeam} age={config.careerStart?.age ?? preview.ratings.age} size={76} />
-          <div><strong>{preview.player.displayName}</strong><p>{primaryPosition(preview.ratings)} · {teamId ?? preview.version.team} · Age {config.careerStart?.age ?? preview.ratings.age}</p></div>
-          <div className="milestone-preview-overall"><b>{displayRating(preview.overall)}</b><small>OVR</small></div>
+          <PlayerAvatar playerId={savedPlayer ? preview.ratings.playerId : config.player} teamId={teamId ?? recordedTeam}
+            age={config.careerStart?.age ?? preview.ratings.age} jerseyNumber={savedPlayer ? preview.ratings.jerseyNumber : undefined}
+            appearance={savedPlayer ? preview.ratings.appearance : undefined} size={76} />
+          <div><strong>{preview.name}</strong><p>{primaryPosition(preview.ratings)} · {teamId ?? preview.team ?? 'Choose a team'} · Age {config.careerStart?.age ?? preview.ratings.age}</p>
+            {savedPlayer && <p className="hint-text">{savedPlayer.reconstructed ? 'Rebuilt from Career save' : 'Saved Career build'} · {formatSeasonYear(savedPlayer.season)}</p>}</div>
+          <div className="milestone-preview-overall"><b>{displayRating(calculateOverall(preview.ratings))}</b><small>OVR</small></div>
         </div>
         <details><summary>Attributes</summary><div className="milestone-settings">
           {Object.entries(preview.ratings.attributes).map(([category, values]) => <div key={category}>
@@ -231,7 +291,7 @@ export function MilestoneSetup({ history, config, change, onStart }: {
         </select></label>
         <label>Starting season <select disabled={!preview} value={config.careerStart?.seasonYear ?? ''} onChange={event =>
           changeStart({ seasonYear: event.target.value ? +event.target.value : undefined, teamId: undefined })}>
-          <option value="">Use the season version</option>
+          <option value="">{savedPlayer && defaultStart !== undefined ? `Archive default · ${formatSeasonYear(defaultStart)}` : 'Use the season version'}</option>
           {history && Array.from({ length: history.manifest.coverage.supportedStartYears[1] - FIRST_START_YEAR + 1 }, (_, i) =>
             history.manifest.coverage.supportedStartYears[1] - i).map(year => <option key={year} value={year}>{formatSeasonYear(year)}</option>)}
         </select></label>
@@ -240,18 +300,20 @@ export function MilestoneSetup({ history, config, change, onStart }: {
           {teams.map(team => <option key={team.abbr} value={team.abbr}>{team.name}</option>)}
         </select></label>
         <label>Starting age <select disabled={!preview} value={config.careerStart?.age ?? ''} onChange={event => changeStart({ age: event.target.value ? +event.target.value : undefined })}>
-          <option value="">{preview ? `Recorded age · ${preview.ratings.age}` : 'Recorded age'}</option>
+          <option value="">{preview ? `${savedPlayer ? 'Saved' : 'Recorded'} age · ${preview.ratings.age}` : 'Recorded age'}</option>
           {Array.from({ length: 28 }, (_, i) => i + 18).map(age => <option key={age} value={age}>{age}</option>)}
         </select></label>
-        <label>Offseason progression <select value={config.careerStart?.progression ?? 'normal'} onChange={event =>
-          changeStart({ progression: event.target.value as NonNullable<HuntConfig['careerStart']>['progression'] })}>
+        <label>Offseason progression <select value={config.careerStart?.progression ?? (savedPlayer ? '' : 'normal')} onChange={event =>
+          changeStart({ progression: (event.target.value || undefined) as NonNullable<HuntConfig['careerStart']>['progression'] })}>
+          {savedPlayer && <option value="">Use saved progression</option>}
           <option value="normal">Standard</option><option value="slow">Slow (0.5×)</option>
           <option value="fast">Fast (1.5×)</option><option value="fixed">No offseason growth or decline</option>
         </select></label>
       </div>
       {invalidStart && <p role="status">Choose a starting team that played in this season.</p>}
       {config.simulationDetail === 'fast' && <p className="hint-text">Your player’s team and the playoffs use the full engine. Other regular-season games use box-score simulation.</p>}
-      <p className="hint-text">Milestone totals count simulated seasons. All-time rankings include eligible seasons from the player’s real career.</p>
+      <p className="hint-text">{savedPlayer ? 'The hunt copies your build and starts with a fresh stat line.'
+        : 'Milestone totals count simulated seasons. All-time rankings include eligible seasons from the player’s real career.'}</p>
     </section>
     <div className="milestone-heading"><h2>Milestones</h2>
       <button type="button" className="arena-secondary" disabled={config.milestones.length >= 10} onClick={() => changeConfig({
@@ -260,7 +322,7 @@ export function MilestoneSetup({ history, config, change, onStart }: {
     {config.milestones.map((item, index) => <MilestoneBuilder key={item.id} item={item} index={index} count={config.milestones.length} seasonGames={config.seasonGames}
       change={next => changeConfig({ milestones: config.milestones.map(m => m.id === next.id ? next : m) })}
       remove={() => changeConfig({ milestones: config.milestones.filter(m => m.id !== item.id) })} />)}
-    <div><button className="arena-gold" type="button" disabled={!preview || invalidStart || !Number.isSafeInteger(config.seed) || impossible || checks.some(c => c.error)}
+    <div><button className="arena-gold" type="button" disabled={!history || !preview || invalidStart || !Number.isSafeInteger(config.seed) || impossible || checks.some(c => c.error)}
       onClick={onStart}>Start hunt</button>
       {impossible && <p role="status">Change the impossible conditions before starting this hunt.</p>}</div>
     {unrealistic && <UnrealisticSettings current={tuning} onClose={() => setUnrealistic(false)} onApply={next => {

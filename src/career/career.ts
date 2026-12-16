@@ -27,6 +27,8 @@ import type { CareerMatchup } from './headToHead';
  * may ask for a trade, and eventually retires.
  */
 
+import { captureCareerPlayerBuild, type CareerPlayerBuild } from './playerBuild';
+
 export { isSandboxCareer, type CareerMode } from './modes';
 /** Your Player careers (your own player from the Closet, simmed): XP and rewards count, the leaderboards don't. */
 export const isYourPlayerCareer = (m: { mode?: string }) => m.mode === 'yourplayer';
@@ -86,6 +88,7 @@ export interface CareerMeta {
   pendingMoment?: BigMoment;
   bigMoments?: MomentPick[];
   retired?: { age: number; season: string; legacy: number; rank: number | null; hallOfFame: 'first-ballot' | 'yes' | 'no'; jerseys?: string[] };
+  retiredBuild?: CareerPlayerBuild;
   /** Rookie grows faster and ages slower; Legend the other way (absent = Pro). Rookie careers stay off the online boards. */
   difficulty?: Level;
   /** Create Anything: ratings locked at the value they were built with ("group.field" → value); no growth, no aging. */
@@ -373,9 +376,10 @@ export function careerResume(meta: Pick<CareerMeta, 'years' | 'bigMoments'>): Le
 /** Hall of Fame by Legacy Score (real Hall of Famers mostly score 45+; the inner circle 90+). */
 export const hallOfFame = (legacy: number): 'first-ballot' | 'yes' | 'no' => (legacy >= 90 ? 'first-ballot' : legacy >= 45 ? 'yes' : 'no');
 
-export function retire(meta: CareerMeta, h: NbaHistory, season: string, age: number): CareerMeta {
+export function retire(meta: CareerMeta, h: NbaHistory, season: string, age: number, player?: PlayerSeason): CareerMeta {
   const legacy = legacyScore(careerResume(meta));
-  return { ...meta, status: 'retired', updatedAt: Date.now(), retired: { age, season, legacy, rank: top100Rank(top100(h), legacy), hallOfFame: hallOfFame(legacy), jerseys: retiredJerseys(meta) } };
+  return { ...meta, status: 'retired', updatedAt: Date.now(), retiredBuild: player ? captureCareerPlayerBuild(player) : meta.retiredBuild,
+    retired: { age, season, legacy, rank: top100Rank(top100(h), legacy), hallOfFame: hallOfFame(legacy), jerseys: retiredJerseys(meta) } };
 }
 
 /** Teams that retire his number: five seasons there, and three All-Star years, a title or an MVP with them. */
@@ -476,7 +480,7 @@ export function autopilotOffseason(meta: CareerMeta, league: League, extras: GML
   const ovr = calculateOverall(found.player);
   if (meta.autoRetire !== false && autopilotRetires(found.player.age, ovr)) {
     const gone = removeFromLeague(league, extras, meta.playerId);
-    return { meta: retire(meta, h, league.season ?? '', found.player.age), ...gone };
+    return { meta: retire(meta, h, league.season ?? '', found.player.age, found.player), ...gone };
   }
   const next = { ...meta, training: defaultTraining(meta.prime, meta.progress) };
   if (meta.autoRetire === false && found.player.age >= 37 && !meta.weekly && !isSandboxCareer(meta) && found.teamId) {

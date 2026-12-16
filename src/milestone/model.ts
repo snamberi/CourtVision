@@ -1,4 +1,5 @@
 import type { CareerSetup } from '../career/career';
+import type { CareerPlayerBuild } from '../career/playerBuild';
 import type { GameSettings } from '../simulation/types';
 import type { HistoricalAttributeModel } from '../history/realPlayers';
 
@@ -40,8 +41,18 @@ export interface HuntPlayerTuning {
   ignoreFatigue?: boolean;
 }
 
+export interface HuntCareerPlayer {
+  name: string;
+  season: string;
+  teamId: string | null;
+  build: CareerPlayerBuild;
+  reconstructed?: boolean;
+}
+
 export interface HuntConfig {
   player: string;
+  playerSource?: 'career';
+  careerPlayer?: HuntCareerPlayer;
   endYear: number;
   seed: number;
   mode: 'independent' | 'combined';

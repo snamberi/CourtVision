@@ -18,6 +18,10 @@ import type { PlayerSeason } from '../simulation/types';
 import { generateFullLeague } from '../simulation/leagueGenerator';
 import { gameFeatsRecord } from '../simulation/gameFeats';
 import { gameEvidence } from '../simulation/playerDevelopment';
+import { findPlayer, newCareerMeta, removeFromLeague, retire, startOnTeam } from '../career/career';
+import { primeFromSandbox, sandboxBuild, startProgress } from '../career/create';
+import { careerPlayerForHunt } from '../milestone/careerPlayer';
+import { emptySeasonStatTotals } from '../simulation/types';
 
 const goal = (id: number, unit: Milestone['unit'], metric: string, value: number): Milestone =>
   ({ id, unit, groups: [[{ metric, op: '>=', value, minimum: 1 }]] });
@@ -30,6 +34,50 @@ const options: HuntConfig = {
 };
 const observation: Observation = { unit: 'season', key: '2026:season', season: '2026', detail: '', team: 'Team',
   stats: { 'avg.points': 40.5, 'avg.ast': 10, tpPct: 50, tpa: 19, games: 60 } };
+
+it('replays an imported Career build with its own attributes and fresh stats', async () => {
+  const data = historicalFixture();
+  const base = prepareHunt(data, options);
+  const identity = { name: 'Stephen Curry', pos: 'PG' as const, jersey: 7 };
+  const meta = newCareerMeta('career-1', 3, 'sandbox', identity, primeFromSandbox(sandboxBuild(88)), 'exact',
+    identity.name, '2040', startProgress());
+  meta.extendedRatings = true;
+  meta.locks = { 'offense.threePoint': 250 };
+  const source = removeFromLeague(base.league, base.extras, base.playerId);
+  const custom = startOnTeam(source.league, source.extras, meta, 'BOS');
+  const player = findPlayer(custom.league, custom.extras, meta.playerId)!.player;
+  player.season = '2040';
+  player.seasonStats = { ...emptySeasonStatTotals(), points: 999, gamesPlayed: 10 };
+  const snapshot = careerPlayerForHunt(meta, { ...custom, id: meta.id, phase: 'inSeason' });
+  const careerConfig: HuntConfig = {
+    ...options, player: meta.id, playerSource: 'career', endYear: 0, careerPlayer: snapshot,
+    careerStart: { teamId: 'LAL', age: 24, progression: 'fixed' }, playerTuning: { rotation: 'starter' },
+  };
+  const hunt = prepareHunt(data, careerConfig);
+  const imported = findPlayer(hunt.league, hunt.extras, hunt.playerId)!.player;
+  const original = hunt.league.teams.flatMap(team => team.seasons).find(p => p.real?.id === options.player);
+  expect(hunt.start).toBe(data.manifest.coverage.supportedStartYears[1]);
+  expect(imported.playerId).not.toBe(original?.playerId);
+  expect(original).toBeDefined();
+  expect(imported).toMatchObject({ teamId: 'LAL', age: 24, attributes: player.attributes, tendencies: player.tendencies,
+    extendedCareerRatings: true, development: { progressionMultiplier: 0 } });
+  expect(imported.attributes.offense.threePoint).toBe(250);
+  expect(imported.careerPlayer).toBeUndefined();
+  expect(imported.seasonStats).toBeUndefined();
+  expect(imported.careerHistory).toBeUndefined();
+  expect(player.seasonStats.points).toBe(999);
+  const goals = [goal(1, 'game', 'minutes', 1)];
+  const attempt = await simulateHuntAttempt(hunt, 'game', 76, goals);
+  const record = attempt.matches[1]!;
+  expect(record.success).toBe(true);
+  const reloaded = prepareHunt(data, JSON.parse(JSON.stringify(careerConfig)) as HuntConfig);
+  const replay = await simulateHuntAttempt(reloaded, 'game', 76, goals, { inspect: record.observation.key });
+  expect(replay.matches).toEqual(attempt.matches);
+  expect(replay.box?.homeBox.players[hunt.playerId] ?? replay.box?.awayBox.players[hunt.playerId]).toBeDefined();
+  const retired = retire(meta, data, player.season, player.age, player);
+  expect(careerPlayerForHunt(retired).build).toEqual(snapshot.build);
+  expect(careerPlayerForHunt({ ...retired, retiredBuild: undefined }).reconstructed).toBe(true);
+}, 60_000);
 
 describe('Milestone Hunt conditions', () => {
   it('keeps AND conditions in one observation and applies the denominator for each OR branch', () => {

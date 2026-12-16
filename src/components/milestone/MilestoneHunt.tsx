@@ -24,6 +24,8 @@ const initialConfig = (): HuntConfig => ({
   attempts: 1000, minutes: 15, continuous: false, resources: 2, injuries: true, pace: 'realistic', difficulty: 'normal', seasonGames: 0, simulationDetail: 'fast',
   milestones: [newMilestone(1)],
 });
+const huntPlayerName = (config: HuntConfig, data: NbaHistory | null) =>
+  config.careerPlayer?.name ?? data?.byId.get(config.player)?.displayName ?? (config.player || 'Selected player');
 
 function successCount(hunt: HuntState) {
   return Object.values(hunt.config.mode === 'combined' ? hunt.jointFirst ?? {} : hunt.milestones).filter(value =>
@@ -215,13 +217,13 @@ export function MilestoneHunt({ onBack }: { onBack: () => void }) {
         }}>Stop</button>}
         {!running && <button type="button" className="arena-secondary" onClick={() => start(newHunt(hunt.config))}>Restart</button>}
       </div>
-      <HuntResults hunt={hunt} running={running} inFlight={inFlight} name={data?.byId.get(hunt.config.player)?.displayName ?? 'Selected player'}
+      <HuntResults hunt={hunt} running={running} inFlight={inFlight} name={huntPlayerName(hunt.config, data)}
         onInspect={match => setInspection({ config: hunt.config, match })} />
     </>}
     {tab === 'history' && <section className="arena-panel"><h2>Previous hunts</h2>
       {!history.length && <p>No finished hunts on this device yet.</p>}
       {history.map(entry => <div key={entry.id} className="milestone-history-row">
-        <div><strong>{data?.byId.get(entry.config.player)?.displayName ?? entry.config.player}</strong>
+        <div><strong>{huntPlayerName(entry.config, data)}</strong>
           <p>{new Date(entry.started).toLocaleDateString()} · {n(entry.attempts)} attempts · {elapsed(entry.elapsed)} · {successCount(entry)}/{entry.config.milestones.length} completed</p>
           <ul>{entry.config.milestones.map(m => {
             const result = entry.milestones[m.id];
@@ -237,7 +239,7 @@ export function MilestoneHunt({ onBack }: { onBack: () => void }) {
       </div>)}
     </section>}
     {tab === 'history' && archive && <HuntResults hunt={archive} running={false}
-      name={data?.byId.get(archive.config.player)?.displayName ?? archive.config.player}
+      name={huntPlayerName(archive.config, data)}
       onInspect={match => setInspection({ config: archive.config, match })} />}
     {inspection && <ResultDetail {...inspection} close={() => setInspection(null)} />}
   </main>;
