@@ -7,9 +7,10 @@ import { calculateOverall, displayRating } from '../../simulation/engine/overall
 import type { League, LeagueTeam } from '../../simulation/league';
 import { statsWithTeam } from '../../simulation/stints';
 import { primaryPosition } from '../../simulation/teamStatus';
+import { PlayerAvatar } from '../PlayerAvatar';
 
 function Roster({ name, players }: { name: string; players: CareerTeammate[] }) {
-  return <div className="feature-table-scroll"><table className="db-table">
+  return <div className="feature-table-scroll"><table className="db-table career-data-table">
     <caption>{name}</caption>
     <thead><tr><th>Player</th><th>POS</th><th>OVR</th><th>GP</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th></tr></thead>
     <tbody>{players.map(p => <tr key={p.playerId}>
@@ -50,25 +51,33 @@ export function CareerCompetition({ meta, league, live = false }: {
   const opponent = nextGame && league?.teams.find(t => t.teamId === (nextGame.homeTeamId === team?.teamId ? nextGame.awayTeamId : nextGame.homeTeamId));
   const rosters = showingLive ? (team ? [{ teamId: team.teamId, teamName: team.name, players: currentRoster(team, meta.playerId) }] : []) : archived?.rosters ?? [];
   const votePoints = !showingLive && candidates.some(row => row.points != null);
-  return <section className="cv-panel" aria-label="Career competition">
-    <h3>Career competition</h3>
-    {selection ? <>
+  return <section className="cv-panel career-stat-panel" aria-label="Career competition">
+    <header className="career-section-heading career-data-controls">
+      <h3>Career competition</h3>
+      {selection &&
       <label>Season <select value={selection} onChange={event => setChoice(event.target.value)}>
         {canShowLive && <option value="live">{formatSeasonYear(league?.season)} · Current season</option>}
         {years.map(row => <option key={row.season} value={row.season}>{formatSeasonYear(row.season)} · {row.teamName}</option>)}
-      </select></label>
+      </select></label>}
+    </header>
+    {selection ? <>
       {opponent && <section>
-        <h4>Next opponent · {opponent.name}</h4>
-        <ul>{currentRoster(opponent, meta.playerId).slice(0, 5).map(p => <li key={p.playerId}>{p.playerId} · {p.position} · {displayRating(p.overall)} OVR</li>)}</ul>
+        <div className="career-section-heading"><h4>Next opponent</h4><p>{opponent.name}</p></div>
+        <ul className="career-opponent-list">{currentRoster(opponent, meta.playerId).slice(0, 5).map(p => <li key={p.playerId}>
+          <span aria-hidden="true"><PlayerAvatar playerId={p.playerId} teamId={opponent.teamId} size={32} /></span>
+          <div><strong>{p.playerId}</strong><small>{p.position} · {displayRating(p.overall)} OVR</small></div>
+        </li>)}</ul>
       </section>}
-      <section>
-        <h4>{showingLive ? 'Award races' : 'Final award results'}</h4>
-        <label>Award <select value={award} onChange={event => setAward(event.target.value as RaceKey)}>
-          {CAREER_RACES.map(key => <option key={key} value={key}>{RACE_LABELS[key]}</option>)}
-        </select></label>
-        {candidates.length ? <div className="feature-table-scroll"><table className="db-table">
+      <div className="career-competition-grid"><section>
+        <header className="career-section-heading career-data-controls">
+          <h4>{showingLive ? 'Award races' : 'Final award results'}</h4>
+          <label>Award <select value={award} onChange={event => setAward(event.target.value as RaceKey)}>
+            {CAREER_RACES.map(key => <option key={key} value={key}>{RACE_LABELS[key]}</option>)}
+          </select></label>
+        </header>
+        {candidates.length ? <div className="feature-table-scroll"><table className="db-table career-data-table">
           <thead><tr><th>Rank</th><th>Player</th><th>Team</th>{votePoints && <th>Ballot points</th>}</tr></thead>
-          <tbody>{candidates.map((row, index) => <tr key={row.playerId}>
+          <tbody>{candidates.map((row, index) => <tr key={row.playerId} className={row.playerId === meta.playerId ? 'career-your-row' : undefined}>
             <td>{votePoints && row.points != null ? candidates.findIndex(other => other.points === row.points) + 1 : index + 1}</td>
             <th scope="row">{row.playerId}{row.playerId === meta.playerId && ' (you)'}</th><td>{row.teamName}</td>
             {votePoints && <td>{row.points ?? '—'}</td>}
@@ -76,11 +85,11 @@ export function CareerCompetition({ meta, league, live = false }: {
         </table></div> : <p>{showingLive ? 'No eligible players yet.' : 'No ballot was saved for this award.'}</p>}
       </section>
       <section>
-        <h4>Teammates</h4>
+        <div className="career-section-heading"><h4>Teammates</h4></div>
         {rosters.some(roster => roster.players.length) ? rosters.filter(roster => roster.players.length)
           .map(roster => <Roster key={roster.teamId} name={roster.teamName} players={roster.players} />)
           : <p>{showingLive ? 'No teammates on the current roster.' : 'No teammate stats were saved for this season.'}</p>}
-      </section>
+      </section></div>
     </> : <p>Play a season to see award results and teammate stats.</p>}
   </section>;
 }

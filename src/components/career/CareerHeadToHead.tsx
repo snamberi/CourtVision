@@ -4,11 +4,14 @@ import { careerMatchups, matchupTotals, type CareerMatchup, type MatchupStage, t
 import { captureUniverseSeason, type UniverseSeason } from '../../career/universe';
 import { formatSeasonYear } from '../../simulation/calendar';
 import type { League } from '../../simulation/league';
+import { PlayerAvatar } from '../PlayerAvatar';
 
 function StatLine({ line, games }: { line: MatchupTotals['player']; games: number }) {
-  const avg = (value: number) => (value / games).toFixed(1);
-  return <>{avg(line.pts)} / {avg(line.reb)} / {avg(line.ast)} / {avg(line.stl)} / {avg(line.blk)}
-    <small> · FG {line.fga ? `${(100 * line.fgm / line.fga).toFixed(1)}%` : '—'}</small></>;
+  const stats = [['PTS', line.pts], ['REB', line.reb], ['AST', line.ast], ['STL', line.stl], ['BLK', line.blk]] as const;
+  return <dl className="career-matchup-line">
+    {stats.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{(value / games).toFixed(1)}</dd></div>)}
+    <div><dt>FG%</dt><dd>{line.fga ? (100 * line.fgm / line.fga).toFixed(1) : '—'}</dd></div>
+  </dl>;
 }
 
 export function CareerHeadToHead({ playerId, years, liveLeague, lastSeason, earlierSeasons }: Pick<CareerMeta, 'playerId' | 'years'> & {
@@ -33,13 +36,18 @@ export function CareerHeadToHead({ playerId, years, liveLeague, lastSeason, earl
     .sort((a, b) => a.localeCompare(b)), [seasons]);
   const matches = opponents.filter(name => name.toLowerCase().includes(search.trim().toLowerCase()));
   const selected = matches.includes(opponent) ? opponent : matches.length === 1 ? matches[0] : '';
+  const results = seasons.map(year => {
+    const matchup = year.matchups?.find(entry => entry.opponentId === selected);
+    return { season: year.season, available: year.matchups != null, stats: matchup && matchupTotals(matchup, stage) };
+  });
+  const played = results.filter(row => row.stats != null);
+  const missing = results.filter(row => row.stats == null);
 
-  return <section aria-label="Career head-to-head">
-    <h4>Head-to-head</h4>
+  return <section className="cv-panel career-stat-panel" aria-label="Career head-to-head">
+    <div className="career-section-heading"><h3>Head-to-head</h3></div>
     {opponents.length ? <>
-      <p className="hint-text">Stats come from games where both players logged minutes on opposing teams.</p>
-      <div className="career-actions">
-        <label>Find an opponent <input type="search" value={search} onChange={event => setSearch(event.target.value)} /></label>
+      <div className="career-data-controls career-matchup-controls">
+        <label>Find an opponent <input type="search" placeholder="Search by name" value={search} onChange={event => setSearch(event.target.value)} /></label>
         <label>Opponent <select value={selected} onChange={event => setOpponent(event.target.value)}>
           <option value="">{matches.length ? 'Choose a player' : 'No matching players'}</option>
           {matches.map(name => <option key={name} value={name}>{name}</option>)}
@@ -48,19 +56,31 @@ export function CareerHeadToHead({ playerId, years, liveLeague, lastSeason, earl
           <option value="all">All games</option><option value="regular">Regular season</option><option value="postseason">Play-in and playoffs</option>
         </select></label>
       </div>
-      {selected && <div className="feature-table-scroll"><table className="db-table">
-        <caption>Per game · PTS / REB / AST / STL / BLK</caption>
-        <thead><tr><th scope="col">Season</th><th scope="col">GP</th><th scope="col">Your W–L</th><th scope="col">{playerId}</th><th scope="col">{selected}</th></tr></thead>
-        <tbody>{seasons.map(year => {
-          const row = year.matchups?.find(entry => entry.opponentId === selected);
-          const stats = row && matchupTotals(row, stage);
-          return <tr key={year.season}><th scope="row">{formatSeasonYear(year.season)}</th>
-            {stats ? <><td>{stats.games}</td><td>{stats.wins}–{stats.games - stats.wins}</td>
-              <td><StatLine line={stats.player} games={stats.games} /></td><td><StatLine line={stats.opponent} games={stats.games} /></td></>
-              : <td colSpan={4}>{year.matchups ? 'No meetings' : 'Box scores unavailable'}</td>}
+      {selected && (played.length ? <div className="feature-table-scroll"><table role="table" className="db-table career-data-table career-matchup-table">
+        <caption>Per-game stats from shared games on opposing teams</caption>
+        <thead><tr><th scope="col">Season</th><th scope="col">GP</th><th scope="col">Your W–L</th>
+          {[playerId, selected].map(name => <th scope="col" key={name}>
+            <span className="career-matchup-player"><span aria-hidden="true"><PlayerAvatar playerId={name} size={28} /></span>{name}</span>
+          </th>)}
+        </tr></thead>
+        <tbody role="rowgroup">{played.map(year => {
+          const stats = year.stats!;
+          return <tr role="row" className="career-matchup-entry" key={year.season}><th scope="row">{formatSeasonYear(year.season)}</th>
+              <td className="career-matchup-games">{stats.games}<span className="career-matchup-mobile-label" aria-hidden="true"> GP</span></td>
+              <td className="career-matchup-record"><span className="career-matchup-mobile-label" aria-hidden="true">Your W–L </span>{stats.wins}–{stats.games - stats.wins}</td>
+              <td className="career-matchup-box"><strong className="career-matchup-mobile-label" aria-hidden="true">{playerId}</strong>
+                <StatLine line={stats.player} games={stats.games} /></td>
+              <td className="career-matchup-box"><strong className="career-matchup-mobile-label" aria-hidden="true">{selected}</strong>
+                <StatLine line={stats.opponent} games={stats.games} /></td>
           </tr>;
         })}</tbody>
-      </table></div>}
+      </table></div> : <p className="hint-text">No recorded meetings for this game filter.</p>)}
+      {selected && missing.length > 0 && <details className="career-options">
+        <summary>Seasons without results <small>{missing.length}</small></summary>
+        <ul className="career-matchup-missing">{missing.map(year => <li key={year.season}>
+          <strong>{formatSeasonYear(year.season)}</strong> {year.available ? 'No meetings' : 'Box scores unavailable'}
+        </li>)}</ul>
+      </details>}
     </> : <p>{seasons.some(year => !year.matchups)
       ? 'Head-to-head stats require box scores. Older seasons in this save have no matchup archive.'
       : 'Your head-to-head stats appear after you play against an opponent.'}</p>}

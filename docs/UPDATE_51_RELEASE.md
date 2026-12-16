@@ -31,6 +31,7 @@
 - **Agent negotiations.** Counter for higher pay, more security, or a bigger role. Rank your preferred trade destinations and review contract counteroffers before accepting.
 - **Historical Career competition.** Choose a draft era to face its real NBA players. The Competition tab shows your next opponent, your teammates, and the MVP, Defensive Player, Rookie, Sixth Man, and Most Improved races. Revisit final ballots and teammate stats by season after retirement.
 - **Career head-to-head.** Search for any opponent you’ve faced and compare your stat lines and team record against them by season. Filter regular-season games or the play-in and playoffs. Each meeting counts when both players logged minutes on opposing teams.
+- **Retirement records.** Revisit single-game career highs and all-time regular-season ranks from a retired player’s legacy page. The rankings cover points, rebounds, assists, steals, and blocks.
 - **Career timeline fixes.** A season spent unsigned appears as a zero-game year. Autopilot can try another offer when its first choice falls through.
 
 ## Franchise Front Office

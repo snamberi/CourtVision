@@ -32,7 +32,7 @@ import {
   OFFER_LABEL, careerStopReason, startOnTeam, type CareerMeta, type CareerMode as Mode, type CareerYear, type CareerContractTerms, type TradeWish,
 } from '../../career/career';
 import { legacyScore, top100, top100Rank } from '../../career/legacy';
-import { superstarTraits, seasonGoals, gradeGoals, goalRecord, leagueRanks, careerHighs, allTimeRanks, draftRival, type DraftRival } from '../../career/insights';
+import { superstarTraits, seasonGoals, gradeGoals, leagueRanks, draftRival, type DraftRival } from '../../career/insights';
 import { listCareers, loadWorld, saveCareer, setCareerAutoRetire, dropWorld, deleteCareer, type CareerWorld } from '../../career/storage';
 import { runCareerStep } from '../../career/runner';
 import { careerRankReason, countsForCareerRewards, isUniverseCareer } from '../../career/modes';
@@ -47,6 +47,7 @@ import { OverallChart } from './CareerChart';
 import { CareerCard } from './CareerCard';
 import { CareerCompetition } from './CareerCompetition';
 import { CareerHeadToHead } from './CareerHeadToHead';
+import { CareerRecords } from './CareerRecords';
 import { TrophyShelf } from '../TrophyShelf';
 import { ShareCardButton } from '../ShareCardButton';
 import { weeklyCareer, loadWeeklyRecords, recordWeekly, weekEndsAt, type WeeklyCareer } from '../../retention/weekly';
@@ -842,14 +843,14 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
   const [destination, setDestination] = useState('');
   const planRef = useRef<HTMLElement>(null);
   if (meta.status === 'retired') return <>
-    {isUniverseCareer(meta) && <>
-      <UniverseJobs key={meta.id} meta={meta} world={world} onOpen={onOpenUniverse} />
-      {world && <UniverseLeague league={world.league} lastUniverseSeason={world.lastUniverseSeason} earlierSeasons={world.earlierUniverseSeasons} playerId={meta.playerId} draft={meta.draft} timeline={meta.years} />}
-    </>}
+    {isUniverseCareer(meta) && <UniverseJobs key={meta.id} meta={meta} world={world} onOpen={onOpenUniverse} />}
     <Legacy h={h} meta={meta} onNew={onNew} />
-    {meta.years.length > 0 && <CareerCompetition meta={meta} league={world?.league} />}
-    {meta.years.length > 0 && <div className="cv-panel"><CareerHeadToHead playerId={meta.playerId} years={meta.years}
-      lastSeason={world?.lastUniverseSeason} earlierSeasons={world?.earlierUniverseSeasons} /></div>}
+    {meta.years.length > 0 && <div className="career-competition-stack">
+      <CareerHeadToHead playerId={meta.playerId} years={meta.years} lastSeason={world?.lastUniverseSeason} earlierSeasons={world?.earlierUniverseSeasons} />
+      <CareerCompetition meta={meta} league={world?.league} />
+    </div>}
+    {world && isUniverseCareer(meta) && <UniverseLeague league={world.league} lastUniverseSeason={world.lastUniverseSeason}
+      earlierSeasons={world.earlierUniverseSeasons} playerId={meta.playerId} draft={meta.draft} timeline={meta.years} />}
   </>;
   if (!world) return <p className="empty-state">This career's league could not be loaded from this browser.</p>;
   const found = findPlayer(world.league, world.extras, meta.playerId);
@@ -1015,12 +1016,12 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
         <PrototypeCard shape={primeShape(meta.prime)} h={h} />
       </aside>
     </div>}
-    {current === 'history' && <><OverallChart years={meta.years} />{meta.years.length ? <><YearsTable years={meta.years} /><RivalPanel r={draftRival(world.league, world.extras, meta.playerId)} /><CareerExtras h={h} years={meta.years} /><CareerMilestones meta={meta} world={world} /></> : <p className="empty-state">No seasons played yet.</p>}</>}
-    {current === 'competition' && <>
-      <div className="cv-panel"><CareerHeadToHead key={meta.id} playerId={meta.playerId} years={meta.years}
-        liveLeague={offseason ? undefined : world.league} lastSeason={world.lastUniverseSeason} earlierSeasons={world.earlierUniverseSeasons} /></div>
-      <CareerCompetition key={meta.id} meta={meta} league={world.league} live={!offseason} />
-    </>}
+    {current === 'history' && <><OverallChart years={meta.years} />{meta.years.length ? <><YearsTable years={meta.years} /><RivalPanel r={draftRival(world.league, world.extras, meta.playerId)} /><CareerRecords history={h} years={meta.years} /><CareerMilestones meta={meta} world={world} /></> : <p className="empty-state">No seasons played yet.</p>}</>}
+    {current === 'competition' && <div className="career-competition-stack" key={meta.id}>
+      <CareerHeadToHead playerId={meta.playerId} years={meta.years}
+        liveLeague={offseason ? undefined : world.league} lastSeason={world.lastUniverseSeason} earlierSeasons={world.earlierUniverseSeasons} />
+      <CareerCompetition meta={meta} league={world.league} live={!offseason} />
+    </div>}
     {current === 'universe' && <>
       <UniverseLeague league={world.league} lastUniverseSeason={world.lastUniverseSeason} earlierSeasons={world.earlierUniverseSeasons} playerId={meta.playerId} draft={meta.draft} timeline={meta.years} />
       {world.league.universe && <UniverseArchive league={world.league} />}
@@ -1068,21 +1069,6 @@ function RivalPanel({ r }: { r: DraftRival | null }) {
       <tbody>{row(r.you, 'You')}{row(r.rival, 'Rival')}</tbody></table></div></div>;
 }
 
-function CareerExtras({ h, years }: { h: NbaHistory; years: CareerYear[] }) {
-  const hi = careerHighs(years), goals = goalRecord(years), all = allTimeRanks(h, years);
-  return <div className="cv-extras">
-    <div className="cv-panel"><h3 className="hunt-subhead">Career highs <small>(one game)</small></h3>
-      <div className="hunt-over-stats cv-line">
-        <div><small>PTS</small><b>{hi.points}</b></div><div><small>REB</small><b>{hi.rebounds}</b></div><div><small>AST</small><b>{hi.assists}</b></div>
-        <div><small>STL</small><b>{hi.steals}</b></div><div><small>BLK</small><b>{hi.blocks}</b></div><div><small>DBL-DBL</small><b>{hi.doubleDoubles}</b></div><div><small>TRP-DBL</small><b>{hi.tripleDoubles}</b></div>
-        <div><small>GOALS</small><b>{goals.hit}/{goals.total}</b></div>
-      </div></div>
-    <div className="cv-panel"><h3 className="hunt-subhead">All-time NBA ranks <small>(regular season, every player since 1946)</small></h3>
-      <ul className="cv-alltime">{all.map(r => <li key={r.stat}><b>#{r.rank.toLocaleString()}</b> in {r.stat.toLowerCase()} <small>({r.total.toLocaleString()})</small>
-        {r.next && <span className="hint-text"> · {(r.next.total - r.total + 1).toLocaleString()} more to pass {r.next.name}</span>}{r.rank === 1 && <span className="cv-elite"> · the all-time leader</span>}</li>)}</ul></div>
-  </div>;
-}
-
 function Moments({ moments, title = 'Moments' }: { moments: Moment[]; title?: string }) {
   if (!moments.length) return null;
   return <div className="cv-moments"><span className="pixel-eyebrow">{title.toUpperCase()}</span>
@@ -1104,24 +1090,32 @@ function Legacy({ h, meta, onNew }: { h: NbaHistory; meta: CareerMeta; onNew: ()
   const share = [`${meta.playerId}: ${plural(meta.years.length, 'season')}, ${per(r.pts, g)} PPG / ${per(r.reb, g)} RPG / ${per(r.ast, g)} APG`,
     shelf.filter(([k]) => r[k] > 0).map(([k, l]) => `${r[k]}x ${l}`).join(', '),
     `Hall of Fame: ${ret.hallOfFame === 'first-ballot' ? 'first ballot' : ret.hallOfFame === 'yes' ? 'yes' : 'no'} · ${rank ? `#${rank} all time` : 'outside the all-time Top 100'} (Court Vision Career Mode)`].filter(Boolean).join('\n');
-  return <section className="hunt-stage hunt-over won cv-page">
-    <div className="cv-legacy-card"><CareerCard meta={meta} overall={meta.years.reduce((m, y) => Math.max(m, y.overall), 0)} teamName={meta.years.at(-1)?.teamName ?? ''} /></div>
-    {countsForCareerRewards(meta) && <><RelicReward rewardKey={careerRewardKey(meta)} />
-    <RelicCase /></>}
-    <div className="hunt-over-banner result-hero"><ResultCrest celebrateWin={ret.hallOfFame !== 'no'} label="COURT VISION · CAREER LEGACY" /><span className="pixel-eyebrow">RETIRED AT {ret.age} · {fy(ret.season)}</span><h2>The legacy of {meta.playerId}</h2>
-      <div className="hunt-over-stats">
-        <div><small>ALL-TIME RANK</small><b>{rank ? `#${rank}` : '—'}</b></div>
-        <div><small>HALL OF FAME</small><b>{ret.hallOfFame === 'first-ballot' ? 'First ballot' : ret.hallOfFame === 'yes' ? 'Inducted' : 'No'}</b></div>
-        <div><small>LEGACY SCORE</small><b><ResultCount value={Number(score)} decimals={1} /></b></div>
-        <div><small>SEASONS</small><b>{meta.years.length}</b></div>
-      </div></div>
+  return <section className="hunt-stage hunt-over cv-page career-retirement">
+    <div className="cv-panel career-retirement-hero">
+      <div className="cv-legacy-card"><CareerCard meta={meta} overall={meta.years.reduce((m, y) => Math.max(m, y.overall), 0)} teamName={meta.years.at(-1)?.teamName ?? ''} /></div>
+      <div className="career-retirement-copy">
+        <header className="career-retirement-title">
+          <div><span>Retired at {ret.age} · {fy(ret.season)}</span><h2>{meta.playerId}</h2></div>
+          {ret.hallOfFame !== 'no' && <div aria-hidden="true"><ResultCrest celebrateWin label="" /></div>}
+        </header>
+        <dl className="career-record-grid">
+          <div className="career-record"><dt>Legacy rank</dt><dd>{rank ? `#${rank}` : '—'}</dd></div>
+          <div className="career-record"><dt>Hall of Fame</dt><dd>{ret.hallOfFame === 'first-ballot' ? 'First ballot' : ret.hallOfFame === 'yes' ? 'Inducted' : 'No'}</dd></div>
+          <div className="career-record"><dt>Legacy score</dt><dd><ResultCount value={Number(score)} decimals={1} /></dd></div>
+          <div className="career-record"><dt>Seasons</dt><dd>{meta.years.length}</dd></div>
+        </dl>
+      </div>
+    </div>
+    {meta.years.length > 0 && <CareerRecords history={h} years={meta.years} retired />}
+    {countsForCareerRewards(meta) && <><RelicReward rewardKey={careerRewardKey(meta)} /><RelicCase /></>}
     {careerRankReason(meta)
       ? <p className="hint-text">{careerRankReason(meta)}</p>
       : <ClaimRankCard id={`career:${meta.id}`} board={{ kind: 'players' }} score={Math.round(ret.legacy)} scored={`Your career scored ${ret.legacy.toFixed(1)}`} where="globally" />}
     <h3 className="hunt-subhead">Career</h3>
     <div className="hunt-over-stats cv-line">
       <div><small>GAMES</small><b><ResultCount value={g} /></b></div><div><small>POINTS</small><b><ResultCount value={r.pts} /></b></div><div><small>REBOUNDS</small><b><ResultCount value={r.reb} /></b></div><div><small>ASSISTS</small><b><ResultCount value={r.ast} /></b></div>
-      <div><small>PPG</small><b>{per(r.pts, g)}</b></div><div><small>RPG</small><b>{per(r.reb, g)}</b></div><div><small>APG</small><b>{per(r.ast, g)}</b></div><div><small>STL+BLK</small><b>{(r.stl + r.blk).toLocaleString()}</b></div>
+      <div><small>PPG</small><b>{per(r.pts, g)}</b></div><div><small>RPG</small><b>{per(r.reb, g)}</b></div><div><small>APG</small><b>{per(r.ast, g)}</b></div>
+      <div><small>STEALS</small><b>{r.stl.toLocaleString()}</b></div><div><small>BLOCKS</small><b>{r.blk.toLocaleString()}</b></div>
     </div>
     {ret.jerseys && ret.jerseys.length > 0 && <div className="hunt-result won cv-jersey"><span className="pixel-eyebrow">JERSEY RETIREMENT</span><h2>#{meta.identity.jersey} hangs in the rafters</h2><p>Retired by {ret.jerseys.join(' and ')}.</p></div>}
     <h3 className="hunt-subhead">Trophy shelf</h3>
