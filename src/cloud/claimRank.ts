@@ -1,3 +1,4 @@
+import type { PerfectWeeklyBoard } from '../perfect/rules';
 import { supa } from './account';
 
 /*
@@ -11,7 +12,7 @@ import { supa } from './account';
 
 export type ClaimBoard =
   | { kind: 'players' }
-  | { kind: 'weekly'; board: 'career' | 'hunt' | 'perfect' | 'category' | 'rebuild' | 'guess' | 'hilo' | 'bracket'; week: string }
+  | { kind: 'weekly'; board: 'career' | 'hunt' | PerfectWeeklyBoard | 'rebuild' | 'guess' | 'hilo' | 'bracket'; week: string }
   | { kind: 'daily'; day: string }
   | { kind: 'code'; code: string };
 

@@ -9,6 +9,7 @@ import { cloudEnabled, useAccount, signOut, deleteAccount, updateProfile } from 
 import { syncNow } from '../../cloud/sync';
 import { loadProfile, loadProfileCareers, setFollow, report, achievementRarity, type BoardSpec } from '../../cloud/boards';
 import { currentSeason, seasonLabel, tierFor, TIERS } from '../../cloud/ranked';
+import { PERFECT_LEGACY_MILESTONE_WINS, perfectHardWeek, perfectLegacyWeeks, perfectWeeklyBoard } from '../../perfect/rules';
 import { weekKey } from '../../retention/week';
 import { weeklyRebuild, weeklyCareer } from '../../retention/weekly';
 import { LeaderHistory } from './LeaderHistory';
@@ -88,10 +89,13 @@ function SignInStrip() {
 function Boards({ onUser }: { onUser: (u: string) => void }) {
   const [board, setBoard] = useState<BoardId>('gms');
   const [lastWeek, setLastWeek] = useState(false);
+  const [legacyWeek, setLegacyWeek] = useState('');
   const [weeklyPlayers, setWeeklyPlayers] = useState(false);
   const [yesterday, setYesterday] = useState(false);
   const [weeks] = useState(() => ({ now: weekKey(), last: weekKey(new Date(Date.now() - 7 * 86_400_000)) }));
-  const week = lastWeek ? weeks.last : weeks.now;
+  const perfectWeekly = board === 'w820' || board === 'wcat';
+  const showLegacyOption = perfectWeekly && perfectHardWeek(weeks.now);
+  const week = showLegacyOption && legacyWeek ? legacyWeek : lastWeek ? weeks.last : weeks.now;
   let spec: BoardSpec, label: string, blurb: string;
   switch (board) {
     case 'trophies': spec = { kind: 'trophies' }; label = 'Trophies'; blurb = 'Total Trophy Road trophies from synced progress. Top-three finishes earn permanent titles.'; break;
@@ -101,12 +105,12 @@ function Boards({ onUser }: { onUser: (u: string) => void }) {
     case 'playtime': spec = { kind: 'playtime' }; label = 'Hours'; blurb = 'Every GM by time played: hours in the game with the tab open, on every device you sync.'; break;
     case 'players': spec = { kind: 'players', week: weeklyPlayers ? weeks.now : null }; label = 'Legacy'; blurb = weeklyPlayers ? `Career of the Week (${weeklyCareer().draftYear ?? 2026} draft): the best careers this week.` : 'The greatest created players from every GM, by Legacy Score (the same scale as the all-time Top 100).'; break;
     case 'whunt': spec = { kind: 'weekly', board: 'hunt', week }; label = 'Score'; blurb = 'The same hunt for everyone this week, as many tries as you like: your best counts. The top 10% when the week ends win the Weekly Hunter title and aura.'; break;
-    case 'w820': spec = { kind: 'weekly', board: 'perfect', week }; label = 'Score'; blurb = 'Everyone gets the same 82-0 spins each day. Your best day of the week counts: wins, margins, bosses beaten and the playoffs.'; break;
+    case 'w820': spec = { kind: 'weekly', board: perfectWeeklyBoard('perfect', week), week }; label = 'Score'; blurb = 'Everyone gets the same 82-0 spins each day. Your best day of the week counts: wins, margins, bosses beaten and the playoffs.'; break;
     case 'wrebuild': spec = { kind: 'weekly', board: 'rebuild', week }; label = 'Score'; blurb = `${weeklyRebuild(week).scenario.title} · ${weeklyRebuild(week).twist.label}. Scored from your season records.`; break;
     case 'wcareer': spec = { kind: 'weekly', board: 'career', week }; label = 'Legacy'; blurb = 'The same wheel and draft class for everyone this week.'; break;
     case 'wguess': spec = { kind: 'weekly', board: 'guess', week }; label = 'Points'; blurb = 'The daily Guess the Player, added up over the week: 600 for a first-guess solve, 100 less for each extra guess.'; break;
     case 'whilo': spec = { kind: 'weekly', board: 'hilo', week }; label = 'Streak'; blurb = 'Your best Higher or Lower streak this week.'; break;
-    case 'wcat': spec = { kind: 'weekly', board: 'category', week }; label = 'Score'; blurb = 'The same starting category for everyone this week (Category Roll). Your best try counts.'; break;
+    case 'wcat': spec = { kind: 'weekly', board: perfectWeeklyBoard('category', week), week }; label = 'Score'; blurb = 'The same starting category for everyone this week (Category Roll). Your best try counts.'; break;
     case 'wbracket': spec = { kind: 'weekly', board: 'bracket', week }; label = 'Points'; blurb = 'The same sixteen all-time teams for everyone this week. 10, 20, 40 and 80 points a right pick by round; 320 is perfect.'; break;
     case 'daily': spec = { kind: 'daily', day: yesterday ? day(1) : day(0) }; label = 'Score'; blurb = 'Everyone plays the same hunt each day. Winning it beats everything; then how far you got.'; break;
     case 'friends': spec = { kind: 'friends' }; label = 'Court Score'; blurb = 'You and the GMs you follow.'; break;
@@ -114,7 +118,7 @@ function Boards({ onUser }: { onUser: (u: string) => void }) {
   const current = BOARDS.find(b => b.id === board)!;
   return <section className="locker-bay boards-layout">
     <label className="menu-picker">Leaderboard
-      <select value={board} onChange={e => setBoard(e.target.value as BoardId)}>
+      <select value={board} onChange={e => { setBoard(e.target.value as BoardId); setLegacyWeek(''); }}>
         {BOARD_GROUPS.map(group => <optgroup key={group} label={group}>
           {BOARDS.filter(board => board.group === group).map(board => <option key={board.id} value={board.id}>{board.label}</option>)}
         </optgroup>)}
@@ -123,11 +127,16 @@ function Boards({ onUser }: { onUser: (u: string) => void }) {
     <div className="board-main">
     <header className="board-head"><span className="board-head-icon"><PixelIcon name={current.icon} size={18} /></span><div><h2>{current.label}</h2><small>{current.group} · Ranked by {label}</small></div>
     <div className="board-options">
-      {(board === 'wrebuild' || board === 'wcareer' || board === 'whunt' || board === 'w820' || board === 'wcat' || board === 'wguess' || board === 'whilo' || board === 'wbracket') && <button aria-pressed={lastWeek} onClick={() => setLastWeek(v => !v)}>{lastWeek ? `Last week (${weeks.last})` : `This week (${weeks.now})`}</button>}
+      {(board === 'wrebuild' || board === 'wcareer' || board === 'whunt' || board === 'w820' || board === 'wcat' || board === 'wguess' || board === 'whilo' || board === 'wbracket') && <button aria-pressed={lastWeek} onClick={() => { setLegacyWeek(''); setLastWeek(v => !v); }}>{lastWeek ? `Last week (${weeks.last})` : `This week (${weeks.now})`}</button>}
+      {showLegacyOption && <label>Legacy board <select value={legacyWeek} onChange={e => setLegacyWeek(e.target.value)}>
+        <option value="">Pick an original-rules week</option>
+        {perfectLegacyWeeks().map(w => <option key={w} value={w}>{w}</option>)}
+      </select></label>}
       {board === 'players' && <button aria-pressed={weeklyPlayers} onClick={() => setWeeklyPlayers(v => !v)}>{weeklyPlayers ? 'This week' : 'All time'}</button>}
       {board === 'daily' && <button aria-pressed={yesterday} onClick={() => setYesterday(v => !v)}>{yesterday ? 'Yesterday' : 'Today'}</button>}
     </div></header>
-    <p className="board-blurb">{blurb}</p>
+    <p className="board-blurb">{blurb} {perfectWeekly && (perfectHardWeek(week) ? 'Tougher opponent rules.' : 'Original opponent rules.')}</p>
+    {(board === 'w820' || board === 'perfect') && <p className="board-blurb"><b>Legacy milestone: {PERFECT_LEGACY_MILESTONE_WINS} wins</b> under the original opponent rules.</p>}
     {current.group === 'All time' && board !== 'friends' && !(board === 'players' && weeklyPlayers) && <LeaderHistory key={board} board={board} onUser={onUser} />}
     <BoardTable spec={spec} scoreLabel={label} onUser={onUser} empty={board === 'friends' ? 'Follow GMs from their profile or the Friends tab to fill this board.' : 'No one on this board yet. Be the first.'} />
     </div>

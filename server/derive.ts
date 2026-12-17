@@ -7,10 +7,11 @@ import { TIERS } from '../src/cloud/ranked';
 import { readLegacy, legacyTotals } from '../src/storage/gmLegacy';
 import { totalTrophies } from '../src/profile/trophyRoad';
 import { loadRecords, huntScore } from '../src/hunt/storage';
-import { loadPerfectRecords, perfectWeeks } from '../src/perfect/storage';
+import { loadPerfectRecords, perfectCategoryWeeks, perfectWeeks } from '../src/perfect/storage';
 import { loadRebuildRecords } from '../src/simulation/rebuildChallenge';
 import { SCENARIOS, scoreResults, FINISH_POINTS, type ScoredSeason } from '../src/simulation/rebuildScenarios';
 import { loadWeeklyRecords, weeklyRebuild } from '../src/retention/weekly';
+import { perfectWeeklyBoard, type PerfectWeeklyBoard } from '../src/perfect/rules';
 import { weekKey } from '../src/retention/week';
 import { decodeLeagueCode } from '../src/retention/leagueCode';
 import { codeScore } from '../src/retention/codeResults';
@@ -42,7 +43,7 @@ import { isClean } from '../src/lib/names';
  * here and anything implausible is dropped: the browser's copy is never trusted as-is.
  */
 
-export type WeeklyBoard = 'rebuild' | 'career' | 'hunt' | 'perfect' | 'category' | 'guess' | 'hilo' | 'bracket';
+export type WeeklyBoard = 'rebuild' | 'career' | 'hunt' | PerfectWeeklyBoard | 'guess' | 'hilo' | 'bracket';
 /** The quick games' boards (added later: a database without them yet keeps the others). */
 export const ARCADE_BOARDS: readonly WeeklyBoard[] = ['guess', 'hilo', 'bracket'];
 
@@ -148,12 +149,12 @@ export function derive(blob: ProgressBlob, now = new Date(), boostedXp = 0, rank
   const p82 = loadPerfectRecords(read);
   for (const [week, d] of Object.entries(perfectWeeks(p82))) {
     if (!/^\d{4}-W\d{2}$/.test(week) || week < FIRST_WEEK || week > thisWeek || !int(d.score, 0, 60_000) || !int(d.w, 0, 82) || !int(d.l, 0, 82) || d.w + d.l > 82 || !int(d.pw, 0, 16) || !int(d.pl, 0, 12)) continue;
-    weekly.push({ board: 'perfect', week, score: d.score, detail: `${d.w}-${d.l}${d.pw + d.pl ? ` · playoffs ${d.pw}-${d.pl}` : ''}${d.champion ? ' · champions' : ''}` });
+    weekly.push({ board: perfectWeeklyBoard('perfect', week), week, score: d.score, detail: `${d.w}-${d.l}${d.pw + d.pl ? ` · playoffs ${d.pw}-${d.pl}` : ''}${d.champion ? ' · champions' : ''}` });
   }
   // The Weekly Category Challenge: your best try each week (Category Draft scores run higher: tiers pay up to ×1.75).
-  for (const [week, d] of Object.entries(p82.weekCat ?? {})) {
+  for (const [week, d] of Object.entries(perfectCategoryWeeks(p82))) {
     if (!/^\d{4}-W\d{2}$/.test(week) || week < FIRST_WEEK || week > thisWeek || !d || !int(d.score, 0, 60_000) || !int(d.w, 0, 82) || !int(d.l, 0, 82) || d.w + d.l > 82 || !int(d.pw, 0, 16) || !int(d.pl, 0, 12)) continue;
-    weekly.push({ board: 'category', week, score: d.score, detail: `${d.w}-${d.l}${d.pw + d.pl ? ` · playoffs ${d.pw}-${d.pl}` : ''}${d.champion ? ' · champions' : ''}` });
+    weekly.push({ board: perfectWeeklyBoard('category', week), week, score: d.score, detail: `${d.w}-${d.l}${d.pw + d.pl ? ` · playoffs ${d.pw}-${d.pl}` : ''}${d.champion ? ' · champions' : ''}` });
   }
   // The quick games: Guess the Player (the week's days), Higher or Lower (best streak), the Bracket Challenge.
   const arcade = readArcade(read);

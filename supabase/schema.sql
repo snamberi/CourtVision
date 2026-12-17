@@ -98,7 +98,7 @@ create table if not exists public.weekly_scores (
 create index if not exists weekly_scores_rank on public.weekly_scores (board, week, score desc);
 -- The Weekly Hunt board joined the weekly boards later.
 alter table public.weekly_scores drop constraint if exists weekly_scores_board_check;
-alter table public.weekly_scores add constraint weekly_scores_board_check check (board in ('rebuild', 'career', 'hunt', 'perfect', 'category', 'guess', 'hilo', 'bracket'));
+alter table public.weekly_scores add constraint weekly_scores_board_check check (board in ('rebuild', 'career', 'hunt', 'perfect', 'category', 'guess', 'hilo', 'bracket', 'perfect_hard', 'category_hard'));
 
 create table if not exists public.daily_legend (
   day date not null,
@@ -1010,7 +1010,7 @@ create table if not exists public.weekly_scores (
 create index if not exists weekly_scores_rank on public.weekly_scores (board, week, score desc);
 -- The Weekly Hunt board joined the weekly boards later.
 alter table public.weekly_scores drop constraint if exists weekly_scores_board_check;
-alter table public.weekly_scores add constraint weekly_scores_board_check check (board in ('rebuild', 'career', 'hunt', 'perfect', 'category', 'guess', 'hilo', 'bracket'));
+alter table public.weekly_scores add constraint weekly_scores_board_check check (board in ('rebuild', 'career', 'hunt', 'perfect', 'category', 'guess', 'hilo', 'bracket', 'perfect_hard', 'category_hard'));
 
 create table if not exists public.daily_legend (
   day date not null,
@@ -1763,7 +1763,9 @@ create view public.lb_players with (security_invoker = on) as
 drop view if exists public.lb_weekly;
 create view public.lb_weekly with (security_invoker = on) as
   select w.*, p.username, p.title, p.icon, p.color, p.avatar from public.weekly_scores w join public.profiles p on p.id = w.user_id
-  where p.username is not null and not p.banned and p.role is distinct from 'owner';
+  where p.username is not null and not p.banned and p.role is distinct from 'owner'
+    and (w.board not in ('perfect', 'category') or w.week < '2026-W52')
+    and (w.board not in ('perfect_hard', 'category_hard') or w.week >= '2026-W52');
 
 drop view if exists public.lb_daily;
 create view public.lb_daily with (security_invoker = on) as
@@ -1809,6 +1811,8 @@ create view public.lb_club_weekly with (security_invoker = on) as
   with s as (
     select w.board, w.week, w.user_id, w.score, max(w.score) over (partition by w.board, w.week) as top
     from public.weekly_scores w join public.profiles p on p.id = w.user_id where not p.banned and p.role is distinct from 'owner'
+    and (w.board not in ('perfect', 'category') or w.week < '2026-W52')
+    and (w.board not in ('perfect_hard', 'category_hard') or w.week >= '2026-W52')
   )
   select m.club_id, c.name, c.tag, c.badge, c.color, s.week,
     sum(round(100.0 * greatest(s.score, 0) / greatest(s.top, 1)))::int as points, count(distinct s.user_id)::int as players, c.flag
@@ -1820,6 +1824,8 @@ create view public.lb_club_members with (security_invoker = on) as
   with s as (
     select w.board, w.week, w.user_id, w.score, max(w.score) over (partition by w.board, w.week) as top
     from public.weekly_scores w join public.profiles p on p.id = w.user_id where not p.banned and p.role is distinct from 'owner'
+    and (w.board not in ('perfect', 'category') or w.week < '2026-W52')
+    and (w.board not in ('perfect_hard', 'category_hard') or w.week >= '2026-W52')
   )
   select m.club_id, m.user_id, m.joined_at, p.username, p.title, p.icon, p.color, p.avatar, p.level, p.xp, s.week,
     coalesce(sum(round(100.0 * greatest(s.score, 0) / greatest(s.top, 1))), 0)::int as points
@@ -1832,3 +1838,9 @@ grant select on public.lb_clubs, public.lb_club_weekly, public.lb_club_members t
 
 -- The Support Shop was removed on 2026-11-12: drop its table if an older schema created it.
 drop table if exists public.entitlements;
+
+-- Ruleset guard for 82-0 weekly competitions.
+alter table public.weekly_scores drop constraint if exists weekly_scores_perfect_rules_week_check;
+alter table public.weekly_scores add constraint weekly_scores_perfect_rules_week_check
+  check ((board not in ('perfect', 'category') or week < '2026-W52')
+     and (board not in ('perfect_hard', 'category_hard') or week >= '2026-W52')) not valid;

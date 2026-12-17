@@ -13,6 +13,7 @@ import { addBox, addHighs, type RunLine, type GameHighs } from '../hunt/statLine
 import { challengeMultiplier, STANDARD_VIEW, type Level, type RunView } from '../retention/challenge';
 import type { PlayerStatLine } from '../simulation/boxscore';
 import { luckMultiplier } from '../relics/relics';
+import { perfectDayWeek, perfectHardWeek } from './rules';
 import { hybridPlayer, validHybrid, type Hybrid } from './hybrid';
 import { categories, categoryById, mixedCategory, weeklyCategory, TIER_MULTIPLIER, type CategoryInfo, type Tier } from './categories';
 
@@ -286,10 +287,12 @@ export function newPerfectRun(h: NbaHistory, mode: PerfectMode, seed: number, da
   // The Daily is the standard game for everyone.
   const level = daily ? 'pro' : opts.level ?? 'pro', view = daily ? STANDARD_VIEW : opts.view ?? STANDARD_VIEW;
   const shared = !!daily || !!opts.weekly;
+  const competitionWeek = daily ? perfectDayWeek(daily) : opts.weekly;
+  const harderOpponents = opts.harderOpponents ?? (!competitionWeek || perfectHardWeek(competitionWeek));
   const extra = shared ? 0 : (opts.extraPick ? 1 : 0) + (opts.pet === 'hamster' ? 1 : 0);
   const allowance = !shared && opts.balancedRerolls ? (level === 'rookie' ? 4 : level === 'legend' ? 2 : SPIN_REROLLS) : SPIN_REROLLS;
   const rerolls = mode === 'quick' ? { team: 0, era: 0, prime: 0, spin: allowance + extra, lucky: LUCKY_SPINS } : { team: 0, era: 0, prime: mode === 'franchise' ? 1 : 0, roll: allowance + extra, lucky: LUCKY_SPINS };
-  const run: PerfectRun = { v: 1, mode, seed, daily, harderOpponents: opts.harderOpponents ?? true, coachRerolls: shared ? 0 : ['trickOrTreat', 'allStarClipboard'].filter(id => opts.secrets?.includes(id)).length, stage: 'draft', squad: [], rolls: 0, rerolls, schedule: [], bosses: [], games: [], playoffs: [], ...(!shared && opts.luck ? { luck: opts.luck } : {}), ...(!shared && opts.ownerOvr ? { ownerOvr: opts.ownerOvr } : {}),
+  const run: PerfectRun = { v: 1, mode, seed, daily, harderOpponents, coachRerolls: shared ? 0 : ['trickOrTreat', 'allStarClipboard'].filter(id => opts.secrets?.includes(id)).length, stage: 'draft', squad: [], rolls: 0, rerolls, schedule: [], bosses: [], games: [], playoffs: [], ...(!shared && opts.luck ? { luck: opts.luck } : {}), ...(!shared && opts.ownerOvr ? { ownerOvr: opts.ownerOvr } : {}),
     ...(level !== 'pro' ? { level } : {}), ...(view.numbers !== STANDARD_VIEW.numbers || view.colors !== STANDARD_VIEW.colors ? { view } : {}) };
   if (isCategoryMode(mode)) {
     const catOpts = opts.catOpts && Object.values(opts.catOpts).some(Boolean) ? opts.catOpts : undefined;

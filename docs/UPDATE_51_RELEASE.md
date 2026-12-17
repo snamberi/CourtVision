@@ -46,6 +46,7 @@
 ## Simulation and ratings
 
 - **Tougher solo opponents.** CPU teams have a small shooting edge against you in Franchise, Career, Story Mode, League Hunt (including Ranked Hunt), 82–0, Category Draft, What If, Survival, World Games, and the on-court arcade modes. Seeded matchups averaged about 9% fewer player wins. Your Career’s title odds are 10% lower each season.
+- **Fairer 82–0 leaderboards.** Daily 82–0 and Weekly Category Challenge switch to separate tougher-opponent standings at the Monday UTC reset on December 21. Your old saves keep their rules, and the legacy records stay visible. The online boards require the corresponding backend update.
 - **Faster seasons and career runs.** In Career and Milestone Hunt, Fast keeps detailed games for the tracked player’s team and the postseason. Background box scores feed standings, awards, and development. Milestone Hunt’s **Lightweight** option reduces replay and history work. In a desktop benchmark, three full seasons with playoffs took about **20 seconds**, down from **29** with the earlier path.
 - **A new displayed Overall scale.** The old **60, 80, and 100 OVR** are now displayed as **40, 60, and 80** at the same level of ability. Standout shooting, creation, defense, or rebounding can raise a specialist’s Overall.
 - **Historical ratings and tendencies.** NBA player versions use the selected season’s shooting, passing, rebounding, and defensive evidence. The sim uses that season’s shot mix, offensive role, foul-drawing rate, and free-throw accuracy. Specific shot locations, clutch, and physical traits without measurements use estimates.
@@ -68,3 +69,9 @@
 - **Feedback conversations.** Search and prioritize messages, use saved replies, and see the full conversation history. Players can read replies from Feedback & Support.
 - **Poll and giveaway reports.** Preview polls, schedule their closing time, and review turnout and votes over time. Preview giveaway eligibility and track delivery, claims, and reported failures.
 - **Activity and release tools.** See returning players, where people stop in each mode, simulation timings, and save recovery. The **Release Workspace** can draft and preview announcements, pull in shipped poll ideas, and track build, migration, and preview checks.
+
+## 82–0 board rollout (release operator)
+
+The shared opponent cutover is set to **2026-W52**, Monday December 21 at 00:00 UTC. Ship the SQL migration, sync API and client together before that boundary. If the full stack will miss it, move the cutoff to the first Monday at or after the planned coordinated deployment **before applying the migration**: update `src/perfect/rules.ts`, the migration and schema predicates, release notes and boundary fixtures, then regenerate the sync bundle. Do not launch the new boards partway through a week and count it as a full competition.
+
+Old board rows are never deleted. The database rejects new wrong-period scores, and public and club views exclude any wrong-period rows already stored. Old clients can still sync player progress, but must update before they can place on the tougher boards. Do not roll the sync API back independently after the cutover: its older merge code cannot preserve the new score fields in cloud progress.

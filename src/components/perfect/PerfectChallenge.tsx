@@ -25,7 +25,8 @@ import {
 } from '../../perfect/run';
 import { categories, categoryById, weeklyCategory, scoutTag, comboSize, TIER_LABEL, TIER_MULTIPLIER, MIN_CATEGORY, type CategoryInfo } from '../../perfect/categories';
 import { CourtAudio } from '../../audio/courtAudio';
-import { loadPerfectRun, savePerfectRun, loadPerfectRecords, recordPerfect, dailyPerfect, perfectWeeks, type PerfectRecords } from '../../perfect/storage';
+import { loadPerfectRun, savePerfectRun, loadPerfectRecords, recordPerfect, dailyPerfect, legacyPerfectWins, perfectCategoryBest, perfectDailyBest, perfectWeeks, type PerfectRecords } from '../../perfect/storage';
+import { perfectDayWeek, perfectHardWeek, perfectRunCountsForWeek, perfectWeeklyBoard } from '../../perfect/rules';
 import { weekKey } from '../../retention/week';
 import { ClaimRankCard } from '../cloud/ClaimRankCard';
 import { DuelPanel, DuelBanner } from '../hunt/DuelPanel';
@@ -196,8 +197,8 @@ function Hub({ h, records, onStart, onWhatIf, onBattle }: { h: NbaHistory; recor
   const [whatIf, setWhatIf] = useState<WhatIfKind | null>(null);
   const [catOpts, setCatOptsState] = useState<CategoryOptions>(readCatOpts);
   const setCatOpts = (o: CategoryOptions) => { setCatOptsState(o); try { localStorage.setItem(CAT_OPTS_KEY, JSON.stringify(o)); } catch { /* storage blocked */ } };
-  const week = weekKey(), weekCat = weeklyCategory(h, week), weekBest = records.weekCat?.[week], weekRule = weeklyRule(week);
-  const today = todayUtc(), daily = dailyPerfect(today), todayBest = records.daily?.[today];
+  const week = weekKey(), weekCat = weeklyCategory(h, week), weekBest = perfectCategoryBest(records, week), weekRule = weeklyRule(week);
+  const today = todayUtc(), daily = dailyPerfect(today), todayBest = perfectDailyBest(records, today);
   const [prefs, setPrefs] = useState(() => challengePrefs('perfect'));
   const set = (p: Partial<typeof prefs>) => { const next = { ...prefs, ...p }; setPrefs(next); saveChallengePrefs('perfect', next); };
   const mult = challengeMultiplier(prefs.level, prefs.view);
@@ -220,7 +221,7 @@ function Hub({ h, records, onStart, onWhatIf, onBattle }: { h: NbaHistory; recor
       <button className="p820-mode p820-weekly" onClick={() => onStart('category', weekSeed(week), undefined, { weekly: week, catOpts })}>
         <span className="p820-new-tag">THIS WEEK</span>
         <span className="hunt-mode-icon"><ModeIcon mode="perfect-weekly" size={64} /></span><b>Weekly Category Challenge</b>
-        <small>Everyone's starters come from <strong>{weekCat.name}</strong> (tier {weekCat.tier}, ×{TIER_MULTIPLIER[weekCat.tier]}). Same bench rolls for everyone; your best try counts on the weekly board.</small>
+        <small>Everyone's starters come from <strong>{weekCat.name}</strong> (tier {weekCat.tier}, ×{TIER_MULTIPLIER[weekCat.tier]}). Same bench rolls for everyone; your best try counts on the weekly board. {perfectHardWeek(week) ? 'Tougher opponents.' : 'Original opponent rules.'}</small>
         <em>{weekBest ? `Best this week: ${weekBest.w}-${weekBest.l} · ${weekBest.score.toLocaleString()}` : 'Play this week'}</em></button>
       <button className="p820-mode p820-weekly" onClick={() => onStart('quick', Math.floor(Math.random() * 1_000_000_000), undefined, { ...prefs, rule: weekRule })}>
         <span className="p820-new-tag">WEEKLY RULE</span>
@@ -241,7 +242,7 @@ function Hub({ h, records, onStart, onWhatIf, onBattle }: { h: NbaHistory; recor
         <em>{battles.played ? `${battles.won}-${battles.played - battles.won} in battles` : 'Start'}</em></button>
       <button className="p820-mode p820-daily" onClick={() => onStart(daily.mode, daily.seed, today)}>
         <span className="hunt-mode-icon"><ModeIcon mode="perfect-daily" size={64} /></span><b>Daily 82-0</b>
-        <small>Today: {MODE_INFO[daily.mode].name}. The same spins for everyone; your best try counts on the weekly board.</small>
+        <small>Today: {MODE_INFO[daily.mode].name}. The same spins for everyone; your best try counts on the weekly board. {perfectHardWeek(week) ? 'Tougher opponents.' : 'Original opponent rules.'}</small>
         <em>{todayBest ? `Best today: ${todayBest.w}-${todayBest.l} · ${todayBest.score.toLocaleString()}` : 'Play today'}</em></button>
     </div>
     {building && <CustomBuilder h={h} onPlay={custom => onStart('category', Math.floor(Math.random() * 1_000_000_000), undefined, { ...prefs, catOpts, custom })} />}
@@ -249,7 +250,9 @@ function Hub({ h, records, onStart, onWhatIf, onBattle }: { h: NbaHistory; recor
     {whatIf && <WhatIfSetup key={whatIf} h={h} kind={whatIf} records={records} numbers={!!prefs.view?.numbers} onPlay={w => onWhatIf(w, prefs)} />}
     </details>
     <div className="p820-records">
-      <span><b>{records.best ? `${records.best.w}-${records.best.l}` : '—'}</b><small>Best record</small></span>
+      <span><b>{records.best ? `${records.best.w}-${records.best.l}` : '—'}</b><small>Best record (all rules)</small></span>
+      {legacyPerfectWins(records) > 0 && <span><b>{legacyPerfectWins(records)} wins</b><small>Your legacy record</small></span>}
+      {!!records.harderBestWins && <span><b>{records.harderBestWins} wins</b><small>Your tougher-rules best</small></span>}
       <span><b>{records.best?.score.toLocaleString() ?? '—'}</b><small>Best score</small></span>
       <span><b>{records.titles}</b><small>Titles</small></span>
       <span><b>{records.perfectSeasons}</b><small>82-0 seasons</small></span>
@@ -809,9 +812,10 @@ function RunMvps({ run, h }: { run: PerfectRun; h: NbaHistory }) {
 /** The guest pitch: a Daily 82-0 counts for the week's board (your best day of the week); other runs get the plain pitch. */
 function PerfectClaim({ run, records, score }: { run: PerfectRun; records: PerfectRecords; score: number }) {
   const id = `perfect:${run.seed}:${run.daily ?? run.mode}`;
-  if (run.daily) {
-    const week = weekKey(new Date(`${run.daily}T12:00:00Z`)), best = perfectWeeks(records)[week]?.score ?? score;
-    return <ClaimRankCard id={id} board={{ kind: 'weekly', board: 'perfect', week }} score={best} scored={`Your Daily 82-0 scored ${best.toLocaleString()}`} where="on this week's 82-0 board" />;
+  const week = run.daily ? perfectDayWeek(run.daily) : undefined;
+  if (week && perfectRunCountsForWeek(run, week)) {
+    const best = perfectWeeks(records)[week]?.score ?? score;
+    return <ClaimRankCard id={id} board={{ kind: 'weekly', board: perfectWeeklyBoard('perfect', week), week }} score={best} scored={`Your Daily 82-0 scored ${best.toLocaleString()}`} where={perfectHardWeek(week) ? 'on the tougher-rules 82-0 board' : 'on the original-rules 82-0 board'} />;
   }
   return <ClaimRankCard id={id} board={{ kind: 'players' }} score={0} scored={`Your 82-0 run scored ${score.toLocaleString()}`} where="" pitchOnly />;
 }
@@ -823,6 +827,9 @@ function Finished({ h, run, records, onAgain }: { h: NbaHistory; run: PerfectRun
   const lastSeries = run.playoffs.at(-1);
   const report = reportOf(h, run);
   const free = isFreeMode(run.mode);
+  const competitionWeek = run.daily ? perfectDayWeek(run.daily) : run.weekly;
+  const boardNote = !competitionWeek ? '' : !perfectRunCountsForWeek(run, competitionWeek) ? ' · Saved to your records; these rules do not count for this week’s board.'
+    : perfectHardWeek(competitionWeek) ? ' · Counts on the tougher-rules board.' : ' · Counts on the original-rules board.';
   const frame = free ? null : s.perfectSeason && s.perfectPlayoffs ? 'perfectGold' : s.perfectSeason ? 'undefeated' : null;
   return <section className="p820-done">
     <div className={`p820-final result-hero fx-pop ${s.champion ? 'champ fx-shine' : ''}`}>
@@ -852,7 +859,7 @@ function Finished({ h, run, records, onAgain }: { h: NbaHistory; run: PerfectRun
       <tr className="total"><td>Score</td><td><ResultCount value={s.score} /></td></tr>
     </tbody></table>
     <BestComparison current={s.score} best={records.best?.score} />
-    <p className="hint-text">Best ever: {records.best ? `${records.best.w}-${records.best.l}, ${records.best.score.toLocaleString()} points` : '—'} · {records.titles} title{records.titles === 1 ? '' : 's'} · {records.perfectSeasons} perfect season{records.perfectSeasons === 1 ? '' : 's'}{run.daily ? ' · Daily 82-0: your best try today counts on the weekly board.' : ''}</p>
+    <p className="hint-text">Best ever: {records.best ? `${records.best.w}-${records.best.l}, ${records.best.score.toLocaleString()} points` : '—'} · {records.titles} title{records.titles === 1 ? '' : 's'} · {records.perfectSeasons} perfect season{records.perfectSeasons === 1 ? '' : 's'}{boardNote}</p>
     <SquadPanel h={h} run={run} />
     <RunStatsTable lines={run.lines} title="Regular season stats" />
     <RunStatsTable lines={run.playoffLines} title="Playoff stats" />
