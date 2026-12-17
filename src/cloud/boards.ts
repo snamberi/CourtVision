@@ -1,3 +1,4 @@
+import type { PerfectWeeklyBoard } from '../perfect/rules';
 import { supa, getAccount } from './account';
 import { AREA_LABEL, formatPlayTime, type PlayArea } from '../retention/playTime';
 import { requestCache } from './requestCache';
@@ -14,7 +15,7 @@ export type BoardSpec =
   | { kind: 'gms' }
   | { kind: 'trophies' | 'hunt' | 'perfect' }
   | { kind: 'players'; week?: string | null }
-  | { kind: 'weekly'; board: 'rebuild' | 'career' | 'hunt' | 'perfect' | 'category' | 'guess' | 'hilo' | 'bracket'; week: string }
+  | { kind: 'weekly'; board: 'rebuild' | 'career' | 'hunt' | PerfectWeeklyBoard | 'guess' | 'hilo' | 'bracket'; week: string }
   | { kind: 'daily'; day: string }
   | { kind: 'rebuild'; scenario: string }
   | { kind: 'ranked'; season: string }
@@ -198,7 +199,7 @@ export function achievementRarity(): Promise<Record<string, number>> {
 }
 
 export interface ActivityItem { at: string; username: string; icon?: string; color?: string; text: string }
-const BOARD_NAME: Record<string, string> = { hunt: 'the Weekly Hunt', perfect: 'the 82-0 Challenge', category: 'the Weekly Category Challenge', career: 'Career of the Week', rebuild: 'Rebuild of the Week', guess: 'Guess the Player', hilo: 'Higher or Lower', bracket: 'the Bracket Challenge' };
+const BOARD_NAME: Record<string, string> = { hunt: 'the Weekly Hunt', perfect: 'the 82-0 Challenge', category: 'the original Weekly Category Challenge', perfect_hard: 'the tougher Daily 82-0', category_hard: 'the tougher Weekly Category Challenge', career: 'Career of the Week', rebuild: 'Rebuild of the Week', guess: 'Guess the Player', hilo: 'Higher or Lower', bracket: 'the Bracket Challenge' };
 /** What the GMs you follow have been up to: their latest weekly-board results and Daily Legend runs, newest first. */
 export async function friendActivity(limit = 20): Promise<ActivityItem[]> {
   const me = getAccount().userId;
@@ -219,7 +220,7 @@ export async function friendActivity(limit = 20): Promise<ActivityItem[]> {
   return items.sort((a, b) => b.at.localeCompare(a.at)).slice(0, limit);
 }
 
-const WEEKLY_LABEL: Record<string, string> = { hunt: 'Weekly Hunt', perfect: 'Daily 82-0', rebuild: 'Rebuild of the Week', career: 'Career of the Week', guess: 'Guess the Player', hilo: 'Higher or Lower', bracket: 'Bracket Challenge', category: 'Category Challenge' };
+const WEEKLY_LABEL: Record<string, string> = { hunt: 'Weekly Hunt', perfect: 'Daily 82-0 (original rules)', perfect_hard: 'Daily 82-0 (tougher rules)', category_hard: 'Category Challenge (tougher rules)', rebuild: 'Rebuild of the Week', career: 'Career of the Week', guess: 'Guess the Player', hilo: 'Higher or Lower', bracket: 'Bracket Challenge', category: 'Category Challenge' };
 
 /** A GM's place on each weekly board they are on this week, best first. */
 export async function loadWeeklyRanks(userId: string, week: string): Promise<{ board: string; label: string; rank: number; of: number }[]> {

@@ -2356,6 +2356,13 @@ const DEFAULT_DPOY_WEIGHTS = {
 	defensiveWinShares: 1.8
 };
 ({ ...DEFAULT_MVP_WEIGHTS }), { ...DEFAULT_DPOY_WEIGHTS };
+const RACE_LABELS = {
+	mvp: "MVP",
+	dpoy: "Defensive Player",
+	roy: "Rookie of the Year",
+	smoy: "Sixth Man",
+	mip: "Most Improved"
+};
 //#endregion
 //#region src/history/jerseyNumbers.ts
 const TABLE$1 = {
@@ -4817,7 +4824,7 @@ const ERAS$1 = [
 		pace: 45,
 		threes: "normal",
 		handCheck: false,
-		blurb: "Hand-checking gone in 2004-05; the drive-and-kick era begins."
+		blurb: "Hand-checking gone in the 2005 season; the drive-and-kick era begins."
 	},
 	{
 		id: "10s",
@@ -6470,6 +6477,20 @@ function mergeStreak(a, b) {
 }
 const streakTrophies = (s) => STREAK_REWARDS.filter((r) => s.best >= r.days).reduce((n, r) => n + r.trophies, 0);
 const streakTitles = (best) => STREAK_REWARDS.filter((r) => r.title && best >= r.days).map((r) => r.title);
+//#endregion
+//#region src/perfect/rules.ts
+/** First Monday UTC on the tougher shared rules. Legacy boards keep their original IDs and rows. */
+const PERFECT_HARD_FIRST_WEEK = "2026-W52";
+const LAST_LEGACY_MONDAY = weekStart(PERFECT_HARD_FIRST_WEEK).getTime() - 6048e5;
+weekKey(new Date(LAST_LEGACY_MONDAY));
+const perfectHardWeek = (week) => week >= PERFECT_HARD_FIRST_WEEK;
+function perfectDayWeek(day) {
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
+	const date = /* @__PURE__ */ new Date(`${day}T12:00:00Z`);
+	if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== day) return;
+	return weekKey(date);
+}
+const perfectWeeklyBoard = (kind, week) => perfectHardWeek(week) ? kind === "perfect" ? "perfect_hard" : "category_hard" : kind;
 const player = (c, x) => x.h.byId.get(c.playerId);
 const decade = (from) => (c) => c.end - 1 >= from && c.end - 1 < from + 10;
 [...[
@@ -6624,33 +6645,37 @@ function loadPerfectRecords(read = localRead) {
 }
 /** A title beats no title; then more wins. */
 const bestCategory = (a, b) => !a ? b : b.champion && !a.champion || b.champion === a.champion && b.w > a.w ? b : a;
-/** Best of both devices. */
-function mergePerfectRecords(a, b) {
-	const daily = { ...b.daily ?? {} };
-	for (const [day, x] of Object.entries(a.daily ?? {})) {
-		const y = daily[day];
-		daily[day] = !y ? x : {
+/** Untagged pre-update saves had only the original rules. */
+const legacyPerfectWins = (r) => r.legacyBestWins ?? r.bestWins;
+const perfectDailyDays = (r) => (/* @__PURE__ */ new Set([...Object.keys(r.daily ?? {}), ...Object.keys(r.harderDaily ?? {})])).size;
+function mergeScores(a, b) {
+	if (!a && !b) return;
+	const out = { ...b };
+	for (const [date, x] of Object.entries(a ?? {})) {
+		const y = out[date];
+		out[date] = !y ? x : {
 			...x.score >= y.score ? x : y,
 			tries: Math.max(x.tries, y.tries)
 		};
 	}
+	return out;
+}
+/** Best of both devices, without letting one ruleset overwrite the other. */
+function mergePerfectRecords(a, b) {
 	const best = !a.best ? b.best : !b.best ? a.best : a.best.score >= b.best.score ? a.best : b.best;
 	const huntSquadBest = !a.huntSquadBest ? b.huntSquadBest : !b.huntSquadBest ? a.huntSquadBest : a.huntSquadBest.score >= b.huntSquadBest.score ? a.huntSquadBest : b.huntSquadBest;
 	const categories = { ...b.categories ?? {} };
 	for (const [id, x] of Object.entries(a.categories ?? {})) categories[id] = bestCategory(categories[id], x);
 	const whatIf = { ...b.whatIf ?? {} };
 	for (const [id, x] of Object.entries(a.whatIf ?? {})) whatIf[id] = bestCategory(whatIf[id], x);
-	const weekCat = { ...b.weekCat ?? {} };
-	for (const [wk, x] of Object.entries(a.weekCat ?? {})) {
-		const y = weekCat[wk];
-		weekCat[wk] = !y ? x : {
-			...x.score >= y.score ? x : y,
-			tries: Math.max(x.tries, y.tries)
-		};
-	}
 	return {
 		...Object.keys(categories).length ? { categories } : {},
-		...Object.keys(weekCat).length ? { weekCat } : {},
+		weekCat: mergeScores(a.weekCat, b.weekCat),
+		harderWeekCat: mergeScores(a.harderWeekCat, b.harderWeekCat),
+		daily: mergeScores(a.daily, b.daily),
+		harderDaily: mergeScores(a.harderDaily, b.harderDaily),
+		legacyBestWins: Math.max(legacyPerfectWins(a), legacyPerfectWins(b)),
+		harderBestWins: Math.max(a.harderBestWins ?? 0, b.harderBestWins ?? 0),
 		...Object.keys(whatIf).length ? { whatIf } : {},
 		runs: Math.max(a.runs, b.runs),
 		titles: Math.max(a.titles, b.titles),
@@ -6658,17 +6683,15 @@ function mergePerfectRecords(a, b) {
 		perfect98: Math.max(a.perfect98, b.perfect98),
 		bestWins: Math.max(a.bestWins, b.bestWins),
 		...best ? { best } : {},
-		...huntSquadBest ? { huntSquadBest } : {},
-		...Object.keys(daily).length ? { daily } : {}
+		...huntSquadBest ? { huntSquadBest } : {}
 	};
 }
 /** Your best Daily 82-0 score in each week (the online weekly board). */
 function perfectWeeks(r) {
 	const out = {};
-	for (const [day, d] of Object.entries(r.daily ?? {})) {
-		const t = Date.parse(`${day}T12:00:00Z`);
-		if (!Number.isFinite(t)) continue;
-		const wk = weekKey(new Date(t));
+	for (const [hard, scores] of [[false, r.daily], [true, r.harderDaily]]) for (const [day, d] of Object.entries(scores ?? {})) {
+		const wk = perfectDayWeek(day);
+		if (!wk || perfectHardWeek(wk) !== hard || !d) continue;
 		if (!out[wk] || d.score > out[wk].score) out[wk] = {
 			score: d.score,
 			w: d.w,
@@ -6680,6 +6703,10 @@ function perfectWeeks(r) {
 		};
 	}
 	return out;
+}
+/** Eligible Weekly Category results, kept separate by the week's rules. */
+function perfectCategoryWeeks(r) {
+	return Object.fromEntries([...Object.entries(r.weekCat ?? {}).filter(([week]) => !perfectHardWeek(week)), ...Object.entries(r.harderWeekCat ?? {}).filter(([week]) => perfectHardWeek(week))]);
 }
 /** Trophy Road points: your best season, your titles and the perfect seasons. */
 const perfectTrophies = (r) => r.bestWins * 10 + Math.min(r.titles, 50) * 60 + r.perfectSeasons * 1500 + r.perfect98 * 3e3 + categoryTitles(r) * 100;
@@ -9898,7 +9925,7 @@ function xpParts(read = localRead, boosted = read === localRead ? rewardBonusXp(
 	const c = careerCache(read);
 	const weeks = Object.values(loadWeeklyRecords(read)).reduce((n, w) => n + (w.rebuild ? 1 : 0) + (w.career ? 1 : 0), 0);
 	const goals = dailyGoalXp(read);
-	const p820 = loadPerfectRecords(read), p820Days = Object.keys(p820.daily ?? {}).length;
+	const p820 = loadPerfectRecords(read), p820Days = perfectDailyDays(p820);
 	const bonus = bonusXp(readBonusLog(read));
 	const arcade = arcadeXp(readArcade(read));
 	const missions = readMissions(read), done = missionsClaimed(missions);
@@ -11840,6 +11867,7 @@ const emptyResume = () => ({
 //#endregion
 //#region src/career/bigMoments.ts
 const storyLegacy = (picks) => (picks ?? []).reduce((n, p) => n + (p.legacy ?? 0), 0);
+Object.keys(RACE_LABELS);
 //#endregion
 //#region src/career/career.ts
 function careerResume(meta) {
@@ -12127,16 +12155,16 @@ function derive(blob, now = /* @__PURE__ */ new Date(), boostedXp = 0, rank) {
 	for (const [week, d] of Object.entries(perfectWeeks(p82))) {
 		if (!/^\d{4}-W\d{2}$/.test(week) || week < FIRST_WEEK || week > thisWeek || !int(d.score, 0, 6e4) || !int(d.w, 0, 82) || !int(d.l, 0, 82) || d.w + d.l > 82 || !int(d.pw, 0, 16) || !int(d.pl, 0, 12)) continue;
 		weekly.push({
-			board: "perfect",
+			board: perfectWeeklyBoard("perfect", week),
 			week,
 			score: d.score,
 			detail: `${d.w}-${d.l}${d.pw + d.pl ? ` · playoffs ${d.pw}-${d.pl}` : ""}${d.champion ? " · champions" : ""}`
 		});
 	}
-	for (const [week, d] of Object.entries(p82.weekCat ?? {})) {
+	for (const [week, d] of Object.entries(perfectCategoryWeeks(p82))) {
 		if (!/^\d{4}-W\d{2}$/.test(week) || week < FIRST_WEEK || week > thisWeek || !d || !int(d.score, 0, 6e4) || !int(d.w, 0, 82) || !int(d.l, 0, 82) || d.w + d.l > 82 || !int(d.pw, 0, 16) || !int(d.pl, 0, 12)) continue;
 		weekly.push({
-			board: "category",
+			board: perfectWeeklyBoard("category", week),
 			week,
 			score: d.score,
 			detail: `${d.w}-${d.l}${d.pw + d.pl ? ` · playoffs ${d.pw}-${d.pl}` : ""}${d.champion ? " · champions" : ""}`

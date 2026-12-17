@@ -1,6 +1,6 @@
 import { localRead, type Read } from '../lib/kv';
 import { loadRecords } from '../hunt/storage';
-import { loadPerfectRecords } from '../perfect/storage';
+import { loadPerfectRecords, perfectDailyDone } from '../perfect/storage';
 import { readArcade, GUESS_TRIES } from '../arcade/storage';
 
 /*
@@ -28,7 +28,7 @@ export const challengeFor = (day: string): ChallengeMode => CHALLENGE_ROTATION[(
 export function challengeDone(day: string, read: Read = localRead): boolean {
   const mode = challengeFor(day);
   if (mode === 'hunt') return !!loadRecords(read).daily?.[day];
-  if (mode === 'perfect') return !!loadPerfectRecords(read).daily?.[day];
+  if (mode === 'perfect') return perfectDailyDone(loadPerfectRecords(read), day);
   const a = readArcade(read);
   if (mode === 'grid') return (a.grid?.[day]?.used ?? 0) >= 9 || (a.grid?.[day]?.cells?.filter(Boolean).length ?? 0) >= 9;
   const g = a.guess?.[day];

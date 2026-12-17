@@ -3,6 +3,7 @@ import { cloudEnabled, useAccount } from '../cloud/account';
 import { loadBoard } from '../cloud/boards';
 import { readWeekLog, lastWeekKey, recapWorthy, recapLines } from '../retention/weekLog';
 import { formatPlayTime } from '../retention/playTime';
+import { perfectWeeklyBoard } from '../perfect/rules';
 import { PixelIcon } from './PixelIcon';
 
 const SEEN_KEY = 'cv-recap-seen';
@@ -19,7 +20,7 @@ export function WeeklyRecap() {
   useEffect(() => {
     if (hidden || !cloudEnabled || a.status !== 'signedIn') return;
     let live = true;
-    void Promise.all(BOARDS.map(([board, label]) => loadBoard({ kind: 'weekly', board, week }, 1).then(r => (r.you ? `#${r.you.rank} of ${r.total.toLocaleString()} on the ${label}` : null), () => null)))
+    void Promise.all(BOARDS.map(([board, label]) => loadBoard({ kind: 'weekly', board: board === 'perfect' ? perfectWeeklyBoard(board, week) : board, week }, 1).then(r => (r.you ? `#${r.you.rank} of ${r.total.toLocaleString()} on the ${label}` : null), () => null)))
       .then(list => { if (live) setRanks(list.filter((x): x is string => !!x)); });
     return () => { live = false; };
   }, [hidden, a.status, week]);

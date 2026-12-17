@@ -35,7 +35,7 @@ describe('weekly rival', () => {
       { user_id: 'r', username: 'r', score: 50, board: 'perfect' },
       { user_id: 'me', username: 'me', score: 10, board: 'career' }, { user_id: 'r', username: 'r', score: 10, board: 'career' },
     ];
-    const h = headToHead('me', 'r', rows);
+    const h = headToHead('me', 'r', rows, '2026-W51');
     expect(h.wins).toBe(1);
     expect(h.losses).toBe(1);
     expect(h.boards.find(b => b.board === 'career')).toMatchObject({ mine: 10, theirs: 10 });

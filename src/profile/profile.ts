@@ -10,7 +10,7 @@ import { avatarItem, type AvatarCategory } from './avatar';
 import { loadRecords } from '../hunt/storage';
 import { loadRebuildRecords } from '../simulation/rebuildChallenge';
 import { loadWeeklyRecords } from '../retention/weekly';
-import { loadPerfectRecords } from '../perfect/storage';
+import { loadPerfectRecords, perfectDailyDays } from '../perfect/storage';
 import { readBonusLog, bonusXp } from '../retention/modeOfWeek';
 import { dailyGoalXp } from './dailyGoals';
 import { readArcade, arcadeXp } from '../arcade/storage';
@@ -85,7 +85,7 @@ export function xpParts(read: Read = localRead, boosted = read === localRead ? r
   const c = careerCache(read);
   const weeks = Object.values(loadWeeklyRecords(read)).reduce((n, w) => n + (w.rebuild ? 1 : 0) + (w.career ? 1 : 0), 0);
   const goals = dailyGoalXp(read);
-  const p820 = loadPerfectRecords(read), p820Days = Object.keys(p820.daily ?? {}).length;
+  const p820 = loadPerfectRecords(read), p820Days = perfectDailyDays(p820);
   const bonus = bonusXp(readBonusLog(read));
   const arcade = arcadeXp(readArcade(read));
   const missions = readMissions(read), done = missionsClaimed(missions);
