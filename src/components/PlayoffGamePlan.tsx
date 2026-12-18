@@ -1,5 +1,5 @@
 import type { League } from '../simulation/league';
-import { playoffPlanKey, type PlayoffMatchupPlan } from '../simulation/playoffPlans';
+import { playoffPlanKey, suggestPlayoffPlan, type PlayoffMatchupPlan } from '../simulation/playoffPlans';
 
 export function PlayoffGamePlan({ league, teamId, opponentId, onChange }: {
   league: League; teamId: string; opponentId: string; onChange: (league: League) => void;
@@ -13,8 +13,13 @@ export function PlayoffGamePlan({ league, teamId, opponentId, onChange }: {
     teamId, opponentId, season: league.season ?? '', starters: [], closing: [], scheme: team.coach?.defensiveScheme ?? 'man',
   };
   const update = (patch: Partial<PlayoffMatchupPlan>) => onChange({ ...league, playoffPlans: { ...league.playoffPlans, [key]: { ...plan, ...patch } } });
+  const suggestion = suggestPlayoffPlan(league, team, opponent);
   return <details className="franchise-disclosure">
     <summary>Matchup plan vs. {opponent.name}</summary>
+    <div className="playoff-plan-suggestion">
+      <button type="button" onClick={() => update(suggestion.plan)}>{existing?.season === (league.season ?? '') ? 'Replace with suggested plan' : 'Use suggested plan'}</button>
+      <ul className="hint-text">{suggestion.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
+    </div>
     <div className="coach-row">
       <label>Defense <select value={plan.scheme} onChange={e => update({ scheme: e.target.value as PlayoffMatchupPlan['scheme'] })}>
         <option value="man">Man</option><option value="switch">Switch</option><option value="zone">Zone</option><option value="pressure">Pressure</option><option value="drop">Drop</option>

@@ -6,6 +6,8 @@
 - **A job after retirement.** Interview for a position in your Universe and continue as a **Coach**, **GM**, or **Coach + GM**. Your former player joins the retirement records, and the next draft starts in the league you played in.
 - **Universe History and Film Room.** Revisit draft picks, trades, awards, and saved box scores. Bookmark a full replay or a single possession and search your film by player, team, season, or play type.
 - **Take the Court preview.** Pick a late possession in a saved replay and try a different shot, drive, or pass with the original lineups, score, and clock.
+- **Play out the rest.** After your new call in Take the Court, play the rest of the period with the same ten players. The final score shows next to the original and says whether your call flips the result or sends the game to overtime. The saved game doesn't change.
+- **Film Room notes, tags and clip codes.** Add a note and tags to any bookmark, tap a tag to find the clips that share it, and search by note or tag. Copy a clip code for a friend to paste under **Shared clips**, where it shows the teams, score, clock and play-by-play of that possession (not a full replay).
 
 ## Milestone Hunt
 
@@ -18,6 +20,7 @@
 - **Historic scoring nights.** Hot shooters earn more touches, teammates feed players chasing a big night, and coaches can extend star minutes. Close games can bring quick threes, intentional fouls, and heavier workloads that still affect stamina.
 - **Quick goals.** Tap a starter goal such as a 50-point game, a triple-double season, 50/40/90, MVP, a title with Finals MVP, 30,000 career points, or the Hall of Fame. Each one becomes an ordinary milestone you can edit.
 - **Hunt codes.** Copy a code with the player, settings, milestones, and seed from setup or from a finished hunt in History. A friend can paste it into setup to run the same hunt. Codes for Career players carry the saved build.
+- **Rerun missed goals.** In History, a finished hunt that completed some goals but not all can run again with only the goals it missed, using the same player and settings.
 
 ## Ranked
 
@@ -28,11 +31,14 @@
 - **Reset times and the next division.** The Ranked Hunt and the monthly standings show the date and time they reset in your time zone, beside the countdown. Under your division, the points to the next one also show about how many Clutch Call wins would cover them, or that you have reached the top division.
 - **Next Pass reward.** The Ranked home shows your next Ranked Pass reward, the XP still needed to reach it, and how many rewards are ready to claim. Tap it to open the pass.
 - **Clutch Calls streak.** See how many rounds you have won in a row and your best streak. Streaks are kept on this device for each account.
+- **Clutch Calls round review.** When a round ends, all five calls show again: the situation, what you picked when you missed, and the best call with its reason.
+- **Season Recap month by month.** A line of your Ranked points for up to the last 12 monthly seasons, colored by division, with the change from the month before and whether you moved up or down a division.
 
 ## Career
 
 - **A clearer Career dashboard.** Find your next decision, season recap, and career history in one place. Save and reuse builds in the **Build Library**, or share a build code.
 - **Build Library sorting.** Favorite builds to keep them at the top, duplicate a build to try a variation, and sort by newest, highest Overall, or name.
+- **Compare builds.** Pick any two saved builds to see their prime Overall, position and each rating category side by side, with the higher value marked.
 - **Custom starting points.** Choose a starting age and year, enter the draft or join a team, and set how quickly your player develops.
 - **Career Office.** Meet with your coach about minutes and shot opportunities, pick a weekly training plan, work with a veteran mentor, and choose an injury return plan. See how your role and your coach’s trust develop over time.
 - **Agent negotiations.** Counter for higher pay, more security, or a bigger role. Rank your preferred trade destinations and review contract counteroffers before accepting.
@@ -49,7 +55,9 @@
 - **Trade Deadline Day.** See which teams are buying or selling, who is available, and when an offer expires. Compare packages and request a counteroffer before the clock runs out.
 - **Draft night and offseason planning.** Set scouting priorities, build a draft queue, and set how many picks you’re willing to trade to move up. Compare the remaining prospects, trade calls, and the rookie contract attached to your pick. The **Dynasty Desk** puts contract options, extensions, free-agent targets, and future cap room together.
 - **Playoff matchup plans.** Save a starting five, closing lineup, defensive scheme, and double-team target for each opponent.
+- **Suggested matchup plan.** Each matchup plan offers a starting plan built from the opponent's season: a double-team on a top scorer who carries their offense, Switch against teams that shoot many threes or Drop against teams that don't, your five best players to start and the best defenders for that defense to close. Use it as is or change any part.
 - **See how your trades turned out.** Follow traded picks to the players selected with them. Review those players’ rotation minutes, contracts, and awards alongside later team results.
+- **Trade grades.** Each past trade in Trade outcomes is graded Won, Lost, Even or Too early to call. The grade compares the players both teams received (Overall now above a replacement level, plus awards since the trade), follows picks to the players drafted with them, and counts assets traded on again by what they brought back.
 
 ## Simulation and ratings
 

@@ -135,3 +135,14 @@
 .summer-box { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 12px; margin-top: 10px; overflow-x: auto; }
 @media (max-width: 640px) { .summer-box { grid-template-columns: 1fr; } }
 .fo-achievements li.got.void { filter: grayscale(.85); opacity: .7; border-style: dashed; }
+
+.film-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+.film-tag { padding: 1px 8px; border-radius: 999px; font-size: 12px; background: var(--menu-raised, var(--c-bg-ffffff14, rgba(255, 255, 255, 0.08))); }
+.film-notes, .film-shared { margin-top: 6px; }
+.film-notes label, .film-shared label { display: grid; gap: 4px; margin: 6px 0; }
+.film-status { overflow-wrap: anywhere; }
+
+.trade-grade { font-weight: 700; }
+.trade-grade-won { color: var(--c-fg-55c878, #55c878); }
+.trade-grade-lost { color: var(--c-fg-e85d5d, #e85d5d); }
+.trade-grade-even, .trade-grade-early { color: var(--menu-muted, var(--c-fg-94a0b2, #94a0b2)); }

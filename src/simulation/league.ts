@@ -291,6 +291,8 @@ export interface League {
   recordBook?: import('./records').RecordBook;
   scenarioChallenge?: import('../retention/scenarioCode').ScenarioChallenge;
   filmRoom?: import('./filmRoom').FilmBookmark[];
+  /** Clips friends shared with you by code. */
+  sharedFilm?: import('./filmRoom').SharedClip[];
   playoffPlans?: Record<string, import('./playoffPlans').PlayoffMatchupPlan>;
   careerTraining?: { playerId: string; plan: 'skills' | 'film' | 'recovery'; until: string };
   filmGames?: Record<string, import('./filmRoom').FilmGame>;

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadNbaHistory, type NbaHistory } from '../../history/nbaHistoryData';
 import { CURRENT_HISTORICAL_ATTRIBUTES } from '../../history/datasetInfo';
-import { attemptLimit, newHunt, rarity, runtimeLimit, type HuntState, type RecordedMatch } from '../../milestone/hunt';
+import { attemptLimit, newHunt, rarity, rerunMissedConfig, runtimeLimit, type HuntState, type RecordedMatch } from '../../milestone/hunt';
 import { checkMilestone, describeMilestone, formatHuntRuntime, METRICS, newMilestone, UNITS, type Counts, type HuntConfig } from '../../milestone/model';
 import { inspectHuntGame, runHunt } from '../../milestone/runner';
 import { readHunts, saveCheckpoint, writeHunts } from '../../milestone/storage';
@@ -245,6 +245,11 @@ export function MilestoneHunt({ onBack }: { onBack: () => void }) {
           <button type="button" className="arena-secondary" onClick={() => setArchive(entry)}>View results</button>
           <button type="button" className="arena-secondary" onClick={() => reuse(entry)}>Reuse settings</button>
           <button type="button" className="arena-secondary" onClick={() => start(newHunt(entry.config))}>Replay hunt</button>
+          {(() => {
+            const missed = rerunMissedConfig(entry);
+            return missed && <button type="button" className="arena-secondary" title="Same player and settings, only the goals this hunt didn't complete"
+              onClick={() => start(newHunt(missed))}>Rerun {missed.milestones.length} missed {missed.milestones.length === 1 ? 'goal' : 'goals'}</button>;
+          })()}
           <button type="button" className="arena-secondary" onClick={() => { void copyCode(entry); }}>Copy hunt code</button>
         </div>
         {codeStatus?.id === entry.id && <p role="status">{codeStatus.text}</p>}

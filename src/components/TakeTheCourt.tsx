@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { clutchPossessions, runClutchPossession, type CourtMoment } from '../simulation/takeTheCourt';
+import { clutchPossessions, playOutRest, runClutchPossession, type CourtMoment, type PlayOut } from '../simulation/takeTheCourt';
 import { formatGameClock } from '../simulation/highlights';
 import type { GameResult } from '../simulation/boxscore';
 import type { LeagueRulesSettings } from '../simulation/leagueRules';
@@ -36,7 +36,9 @@ function PlayPossession({ game, home, away, moment, settings, rules }: Props & {
   const handler = moment.offense.find(p => p.playerId === moment.entry.ballHandlerId) ?? moment.offense[0];
   const teammates = moment.offense.filter(p => p !== handler);
   const [receiver, chooseReceiver] = useState(teammates[0].playerId);
-  const [outcome, setOutcome] = useState<ReturnType<typeof runClutchPossession> | null>(null);
+  const [outcome, setOutcomeState] = useState<ReturnType<typeof runClutchPossession> | null>(null);
+  const [rest, setRest] = useState<PlayOut | null>(null);
+  const setOutcome = (next: ReturnType<typeof runClutchPossession>) => { setOutcomeState(next); setRest(null); };
   const homeBall = home.teamId === moment.entry.offenseTeamId;
   const homeScore = moment.score.home + (homeBall ? outcome?.pointsScored ?? 0 : 0);
   const awayScore = moment.score.away + (!homeBall ? outcome?.pointsScored ?? 0 : 0);
@@ -50,5 +52,13 @@ function PlayPossession({ game, home, away, moment, settings, rules }: Props & {
       <button onClick={() => setOutcome(runClutchPossession(game, moment, handler.playerId, 'pass', receiver, settings, rules))}>Pass to teammate</button>
     </div>
     {outcome && <p aria-live="polite">{outcome.pointsScored ? `+${outcome.pointsScored} points. ` : ''}{outcome.events.join(' · ')}</p>}
+    {outcome && !rest && <button type="button" onClick={() => setRest(playOutRest(game, moment, outcome, settings, rules))}>Play out the rest</button>}
+    {rest && <section aria-label="Play-out result" aria-live="polite">
+      <p><strong>Final {away.name} {rest.away} · {home.name} {rest.home}</strong> · original {rest.originalAway}–{rest.originalHome}</p>
+      <p>{rest.verdict === 'flipped' ? 'Your call flips the result.' : rest.verdict === 'overtime' ? 'Your call sends it to overtime.' : 'The same team still wins.'}</p>
+      {rest.trips.length > 0 && <ol className="hint-text">{rest.trips.map((trip, i) => <li key={i}>
+        {formatGameClock(moment.entry.quarter, trip.clock, game.regulationPeriods)} · {trip.teamId === home.teamId ? home.name : away.name}
+        {trip.points ? ` +${trip.points}` : ''} · {trip.events.join(' · ')}</li>)}</ol>}
+    </section>}
   </div>;
 }

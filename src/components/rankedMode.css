@@ -186,3 +186,42 @@
 .ranked-reset { margin: 0; opacity: .8; }
 .ranked-next-division { margin: 4px 0 0; }
 .ranked-streak { display: flex; gap: 12px; flex-wrap: wrap; margin: 0; }
+
+.ranked-call-review {
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  background: var(--menu-raised);
+}
+
+.ranked-call-review ol {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+
+.ranked-call-review p {
+  margin: 0;
+}
+
+.ranked-trend {
+  margin: 12px 0;
+}
+
+.ranked-trend svg {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  margin: 6px 0;
+}
+
+.ranked-trend-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}

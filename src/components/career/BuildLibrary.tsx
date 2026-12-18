@@ -1,6 +1,7 @@
 import { displayRating } from '../../simulation/engine/overall';
 import { useState } from 'react';
 import { duplicateBuild, loadBuildLibrary, readSharedBuild, saveBuildLibrary, sortBuilds, type BuildSort, type SavedBuild } from '../../career/buildLibrary';
+import { compareBuilds } from '../../career/buildCompare';
 import { primeFromSandbox, primeOverall, suggestPosition, type SandboxBuild } from '../../career/create';
 
 export function BuildLibrary({ build, locks, onLoad }: { build: SandboxBuild; locks: ReadonlySet<string>; onLoad: (entry: SavedBuild) => void }) {
@@ -9,6 +10,7 @@ export function BuildLibrary({ build, locks, onLoad }: { build: SandboxBuild; lo
   const [code, setCode] = useState('');
   const [status, setStatus] = useState('');
   const [sort, setSort] = useState<BuildSort>('newest');
+  const [compare, setCompare] = useState<[string, string]>(['', '']);
   const current = (): SavedBuild => ({ name: name.trim() || 'My build', build, locks: [...locks] });
   const overallOf = (entry: SavedBuild) => {
     const prime = primeFromSandbox(entry.build);
@@ -51,6 +53,7 @@ export function BuildLibrary({ build, locks, onLoad }: { build: SandboxBuild; lo
             onClick={() => { const copy = duplicateBuild(entries, entry); save([copy, ...entries]); setStatus(`Saved ${copy.name}.`); }}>Duplicate</button>
           <button type="button" aria-label={`Remove ${entry.name}`} onClick={() => save(entries.filter(saved => saved.name !== entry.name))}>Remove</button></li>;
       })}</ul>}
+      {entries.length > 1 && <BuildCompare entries={entries} picked={compare} onPick={setCompare} />}
       <label>Build code <textarea rows={2} value={code} onChange={e => setCode(e.target.value)} /></label>
       <button type="button" disabled={!code.trim()} onClick={() => {
         const entry = readSharedBuild(code);
@@ -59,5 +62,27 @@ export function BuildLibrary({ build, locks, onLoad }: { build: SandboxBuild; lo
       }}>Load build code</button>
       {status && <p role="status">{status}</p>}
     </div>
+  </details>;
+}
+
+function BuildCompare({ entries, picked, onPick }: { entries: SavedBuild[]; picked: [string, string]; onPick: (next: [string, string]) => void }) {
+  const a = entries.find(entry => entry.name === picked[0]) ?? entries[0];
+  const b = entries.find(entry => entry.name === picked[1] && entry.name !== a.name) ?? entries.find(entry => entry.name !== a.name)!;
+  const rows = compareBuilds(a, b);
+  const pick = (side: 0 | 1, name: string) => onPick(side === 0 ? [name, b.name === name ? a.name : b.name] : [a.name, name]);
+  return <details className="build-compare">
+    <summary>Compare two builds</summary>
+    <div className="career-actions">
+      <label>Build A <select value={a.name} onChange={e => pick(0, e.target.value)}>{entries.map(entry => <option key={entry.name}>{entry.name}</option>)}</select></label>
+      <label>Build B <select value={b.name} onChange={e => pick(1, e.target.value)}>{entries.filter(entry => entry.name !== a.name).map(entry => <option key={entry.name}>{entry.name}</option>)}</select></label>
+    </div>
+    <table className="compare-table">
+      <thead><tr><th scope="col">At their prime</th><th scope="col">{a.name}</th><th scope="col">{b.name}</th></tr></thead>
+      <tbody>{rows.map(row => <tr key={row.label}>
+        <th scope="row">{row.label}</th>
+        <td className={row.gap > 0 ? 'build-compare-better' : undefined}>{row.a}</td>
+        <td className={row.gap < 0 ? 'build-compare-better' : undefined}>{row.b}</td>
+      </tr>)}</tbody>
+    </table>
   </details>;
 }

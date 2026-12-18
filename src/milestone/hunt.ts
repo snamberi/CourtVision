@@ -134,3 +134,22 @@ export function rarity(successes: number, total: number) {
   const radius = z * Math.sqrt((rate * (1 - rate) + z * z / (4 * total)) / total) / (1 + z * z / total);
   return { rate, low: Math.max(0, midpoint - radius), high: Math.min(1, midpoint + radius) };
 }
+
+/** The goals a finished hunt never completed. In a combined hunt, goals that never happened even on their own come first;
+ *  if each one happened alone but never together, all of them still count as missed. */
+export function missedGoals(state: HuntState): number[] {
+  const ids = state.config.milestones.map(m => m.id);
+  if (state.config.mode === 'combined') {
+    if (state.jointSuccesses > 0) return [];
+    const never = ids.filter(id => !state.milestones[id]?.first);
+    return never.length ? never : ids;
+  }
+  return ids.filter(id => !state.milestones[id]?.first);
+}
+
+/** Same player and settings, keeping only the goals you missed. Null when nothing was missed or every goal was. */
+export function rerunMissedConfig(state: HuntState): HuntConfig | null {
+  const missed = new Set(missedGoals(state));
+  if (!missed.size || missed.size === state.config.milestones.length) return null;
+  return { ...state.config, milestones: state.config.milestones.filter(m => missed.has(m.id)) };
+}

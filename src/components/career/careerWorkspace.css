@@ -460,3 +460,7 @@
 @media (prefers-reduced-motion: reduce) {
   .career-workspace .cv-busy progress[value]::-webkit-progress-value { transition: none; }
 }
+
+.build-compare { margin: 8px 0; }
+.build-compare table { width: 100%; margin-top: 6px; }
+.build-compare-better { font-weight: 700; color: var(--c-fg-55c878, #55c878); }

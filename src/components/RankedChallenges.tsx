@@ -1,8 +1,20 @@
 import { useEffect, useState } from 'react';
 import { callClutch, type ClutchRound } from '../cloud/rankedChallenges';
 import { openSignIn } from '../cloud/signIn';
+import { addReviewCall, type ClutchReviewCall } from '../retention/clutchReview';
 import { readClutchStreak, recordClutchRound, saveClutchStreak } from '../retention/clutchStreak';
 import { PixelIcon } from './PixelIcon';
+
+function RoundReview({ calls }: { calls: ClutchReviewCall[] }) {
+  return <details className="ranked-call-review" open>
+    <summary>Round review · {calls.filter(call => call.correct).length} of {calls.length} correct</summary>
+    <ol>{calls.map((call, index) => <li key={index}>
+      <p><strong>{call.correct ? 'Correct' : 'Missed'}</strong> · {call.situation}</p>
+      {!call.correct && call.picked && <p>You picked: {call.picked}</p>}
+      <p>Best call: {call.answer}. {call.explanation}</p>
+    </li>)}</ol>
+  </details>;
+}
 
 const errorText = (failure: unknown) => failure instanceof Error ? failure.message : 'Could not connect to Ranked. Try again.';
 
@@ -12,6 +24,8 @@ export function ClutchCalls({ accountId, enabled, onScored }: { accountId: strin
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<ClutchRound['last']>(null);
   const [error, setError] = useState('');
+  // The calls made this round, kept on screen so a finished round can be reviewed.
+  const [review, setReview] = useState<{ round: string; calls: ClutchReviewCall[] }>({ round: '', calls: [] });
   const [streak, setStreak] = useState(() => accountId ? readClutchStreak(accountId) : { current: 0, best: 0 });
   useEffect(() => {
     if (!accountId) return;
@@ -29,6 +43,11 @@ export function ClutchCalls({ accountId, enabled, onScored }: { accountId: strin
       const next = await callClutch(action, round?.question && pick != null ? { round: round.id, step: round.step, pick } : undefined);
       setRound(next);
       setFeedback(action === 'answer' ? next?.last ?? null : null);
+      if (action === 'start') setReview({ round: next?.id ?? '', calls: [] });
+      if (action === 'answer' && round?.question && pick != null && next?.last) {
+        const call = { situation: round.question.situation, picked: round.question.choices[pick] ?? '', ...next.last };
+        setReview(current => addReviewCall(current, round.id, call));
+      }
       if (action === 'answer' && accountId && next && !next.question) {
         const updated = recordClutchRound(streak, next.id, next.points > 0);
         if (updated !== streak) { setStreak(updated); saveClutchStreak(accountId, updated); }
@@ -63,6 +82,7 @@ export function ClutchCalls({ accountId, enabled, onScored }: { accountId: strin
           </fieldset>
           : <>
             {round && <p role="status"><strong>{round.points ? '+5 Ranked points confirmed' : 'Round complete'}</strong>{round.points ? ' · +25 Ranked Pass XP' : ' · Four correct calls earn points.'}</p>}
+            {round && review.round === round.id && review.calls.length > 0 && <RoundReview calls={review.calls} />}
             <button type="button" className="arena-gold" disabled={busy || !!error} onClick={() => void play('start')}>
               {busy ? 'Starting…' : round ? 'Play again' : 'Start round'}
             </button>

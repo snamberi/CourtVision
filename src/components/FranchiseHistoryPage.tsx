@@ -47,7 +47,7 @@ export function FranchiseHistoryPage({ league, extras, controlledTeamId, onChang
           </tbody>
         </table>
       )}
-      {onWatchFilm && onChange && <FilmRoom league={league} onWatch={onWatchFilm}
+      {onWatchFilm && onChange && <FilmRoom league={league} onWatch={onWatchFilm} onChange={onChange}
         onRemove={id => onChange(removeFilmMoment(league, id))} />}
       {league.frontOffice && <section className="franchise-gm-career">
         <h3>Your GM career</h3>

@@ -5,6 +5,7 @@ import { displayOverall } from '../simulation/engine/overall';
 import { CapPlanner } from './CapPlanner';
 import { shortMoney } from '../lib/humanize';
 import { playerAfterDraft, stories50, tradeTree50 } from '../simulation/leagueStories50';
+import { gradeTrade, TRADE_GRADE_LABEL } from '../simulation/tradeGrade';
 
 const NEEDS = { rim: 'Rim protection', shooting: 'Shooting', passing: 'Playmaking', rebounding: 'Rebounding' } as const;
 
@@ -51,9 +52,13 @@ export function TradeOutcomeReview({ league, extras, teamId }: { league: League;
   const trades = stories50(league).trades.filter(t => t.teamA === teamId || t.teamB === teamId).slice(-8).reverse();
   return <section aria-label="Trade outcomes">
     <h3>Trade outcomes</h3>
+    <p className="hint-text">Each grade compares what both teams got: the players' Overall now plus awards won since the trade. Picks count once they become players.</p>
     {trades.length ? <ul>{trades.map(trade => {
       const other = trade.teamA === teamId ? trade.teamB : trade.teamA;
+      const grade = gradeTrade(league, extras, trade, teamId);
       return <li key={trade.id}><strong>{formatSeasonYear(trade.season)}</strong> · {league.teams.find(t => t.teamId === other)?.name ?? other}
+        {' · '}<span className={`trade-grade trade-grade-${grade.grade}`} title="Players' Overall now plus awards since the trade, following picks to the players drafted">
+          {TRADE_GRADE_LABEL[grade.grade]} · {grade.yours}–{grade.theirs}{grade.pendingPicks ? ` · ${grade.pendingPicks} pick${grade.pendingPicks === 1 ? '' : 's'} still to use` : ''}</span>
         {[teamId, other].map(owner => <section key={owner}><h4>{league.teams.find(t => t.teamId === owner)?.name ?? owner}</h4>
           <ul>{tradeTree50(league, trade, owner).map(node => {
           const id = node.drafted?.playerId ?? node.asset.id;
