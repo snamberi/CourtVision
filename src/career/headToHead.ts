@@ -71,3 +71,19 @@ export function matchupTotals(row: CareerMatchup, stage: MatchupStage | 'all'): 
   }
   return total;
 }
+
+export interface CareerRival { opponentId: string; games: number; wins: number }
+
+/** The opponents faced most often across seasons, ties broken by name. */
+export function topRivals(seasons: readonly (readonly CareerMatchup[] | undefined)[], limit = 3): CareerRival[] {
+  const totals = new Map<string, CareerRival>();
+  for (const rows of seasons) for (const row of rows ?? []) {
+    const games = (row.regular?.games ?? 0) + (row.postseason?.games ?? 0);
+    if (!games) continue;
+    const entry = totals.get(row.opponentId) ?? { opponentId: row.opponentId, games: 0, wins: 0 };
+    entry.games += games;
+    entry.wins += (row.regular?.wins ?? 0) + (row.postseason?.wins ?? 0);
+    totals.set(row.opponentId, entry);
+  }
+  return [...totals.values()].sort((a, b) => b.games - a.games || a.opponentId.localeCompare(b.opponentId)).slice(0, limit);
+}

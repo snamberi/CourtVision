@@ -12,6 +12,8 @@ import { loadCareerPlayerForHunt } from '../../milestone/careerPlayer';
 import { HARD_MINUTES } from '../../milestone/hunt';
 import { checkMilestone, defaultCondition, formatHuntRuntime, HUNT_ROTATIONS, METRICS, metricFor, newMilestone, OPERATORS, UNITS,
   type Condition, type HuntConfig, type HuntPlayerTuning, type Milestone, type Operator, type Unit } from '../../milestone/model';
+import { addTemplate, MILESTONE_TEMPLATES } from '../../milestone/templates';
+import { makeHuntCode, readHuntCode } from '../../milestone/shareCode';
 import { Modal } from '../Modal';
 import { PixelIcon } from '../PixelIcon';
 import { PlayerAvatar } from '../PlayerAvatar';
@@ -63,6 +65,48 @@ function UnrealisticSettings({ current, onApply, onClose }: {
         onClick={() => onApply(tuning)}>Apply overrides</button>
     </div>
   </Modal>;
+}
+
+const untouched = (m: Milestone) => JSON.stringify(m) === JSON.stringify(newMilestone(m.id));
+
+function QuickGoals({ milestones, onChange }: { milestones: Milestone[]; onChange: (next: Milestone[]) => void }) {
+  const full = milestones.length >= 10 && !(milestones.length === 1 && untouched(milestones[0]));
+  return <section className="arena-panel milestone-templates">
+    <h3>Quick goals</h3>
+    <p className="hint-text">Tap a goal to add it. You can edit it like any other milestone.</p>
+    <div className="milestone-template-row">
+      {MILESTONE_TEMPLATES.map(template => <button key={template.id} type="button" className="arena-secondary" disabled={full}
+        onClick={() => onChange(addTemplate(milestones, template, untouched))}>{template.label}</button>)}
+    </div>
+    {full && <p className="hint-text">You already have 10 milestones. Remove one to add a quick goal.</p>}
+  </section>;
+}
+
+function HuntCodePanel({ config, onLoad }: { config: HuntConfig; onLoad: (next: HuntConfig) => void }) {
+  const [input, setInput] = useState('');
+  const [message, setMessage] = useState('');
+  const copy = async () => {
+    let code: string;
+    try { code = makeHuntCode(config); } catch (failure) { setMessage((failure as Error).message); return; }
+    try { await navigator.clipboard.writeText(code); setMessage('Hunt code copied. A friend can paste it here to run the same hunt.'); }
+    catch { setInput(code); setMessage('Copy the code from the box by hand.'); }
+  };
+  const load = () => {
+    try { onLoad(readHuntCode(input)); setInput(''); setMessage('Hunt code loaded. Check the settings, then start the hunt.'); }
+    catch (failure) { setMessage((failure as Error).message); }
+  };
+  return <section className="arena-panel milestone-share">
+    <h3>Share code</h3>
+    <p className="hint-text">The code holds the player, settings, milestones and seed, so the same hunt plays out the same way.</p>
+    <div className="milestone-controls">
+      <button type="button" className="arena-secondary" disabled={!config.player} onClick={() => { void copy(); }}>Copy hunt code</button>
+    </div>
+    <label>Paste a hunt code <input value={input} onChange={event => setInput(event.target.value)} placeholder="CVH1." spellCheck={false} /></label>
+    <div className="milestone-controls">
+      <button type="button" className="arena-secondary" disabled={!input.trim()} onClick={load}>Load code</button>
+    </div>
+    {message && <p role="status">{message}</p>}
+  </section>;
 }
 
 function MilestoneBuilder({ item, index, count, seasonGames, change, remove }: {
@@ -319,12 +363,14 @@ export function MilestoneSetup({ history, config, change, onStart }: {
       <button type="button" className="arena-secondary" disabled={config.milestones.length >= 10} onClick={() => changeConfig({
         milestones: [...config.milestones, newMilestone(Math.max(...config.milestones.map(m => m.id)) + 1)],
       })}>Add milestone</button></div>
+    <QuickGoals milestones={config.milestones} onChange={milestones => changeConfig({ milestones })} />
     {config.milestones.map((item, index) => <MilestoneBuilder key={item.id} item={item} index={index} count={config.milestones.length} seasonGames={config.seasonGames}
       change={next => changeConfig({ milestones: config.milestones.map(m => m.id === next.id ? next : m) })}
       remove={() => changeConfig({ milestones: config.milestones.filter(m => m.id !== item.id) })} />)}
     <div><button className="arena-gold" type="button" disabled={!history || !preview || invalidStart || !Number.isSafeInteger(config.seed) || impossible || checks.some(c => c.error)}
       onClick={onStart}>Start hunt</button>
       {impossible && <p role="status">Change the impossible conditions before starting this hunt.</p>}</div>
+    <HuntCodePanel config={config} onLoad={next => { setCareerLoadError(''); change(next); }} />
     {unrealistic && <UnrealisticSettings current={tuning} onClose={() => setUnrealistic(false)} onApply={next => {
       changeConfig({ playerTuning: next });
       setUnrealistic(false);

@@ -182,3 +182,7 @@
   padding: 0;
   font-weight: 650;
 }
+
+.ranked-reset { margin: 0; opacity: .8; }
+.ranked-next-division { margin: 4px 0 0; }
+.ranked-streak { display: flex; gap: 12px; flex-wrap: wrap; margin: 0; }

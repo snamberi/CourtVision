@@ -32,6 +32,7 @@ import {
   OFFER_LABEL, careerStopReason, startOnTeam, type CareerMeta, type CareerMode as Mode, type CareerYear, type CareerContractTerms, type TradeWish,
 } from '../../career/career';
 import { legacyScore, top100, top100Rank } from '../../career/legacy';
+import { HallOfFameMeter } from './HallOfFameMeter';
 import { superstarTraits, seasonGoals, gradeGoals, leagueRanks, draftRival, type DraftRival } from '../../career/insights';
 import { listCareers, loadWorld, saveCareer, setCareerAutoRetire, dropWorld, deleteCareer, type CareerWorld } from '../../career/storage';
 import { runCareerStep } from '../../career/runner';
@@ -895,6 +896,7 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
             <div><dt>Prime OVR</dt><dd>{displayRating(prime)}</dd></div>
           </dl>
           {overall != null && <p className="career-caliber">{playerCaliber(overall)}</p>}
+          {meta.years.length > 0 && <HallOfFameMeter legacy={legacyScore(careerResume(meta))} />}
           {meta.godMode && <p className="career-caliber">{godModeLabel(meta.godMode)} active</p>}
           {meta.draft && <p className="career-draft-info">{meta.draft.pick ? `Drafted #${meta.draft.pick} by ${meta.draft.teamName}` : `Undrafted in ${fy(meta.draft.season)}`}</p>}
         </div>

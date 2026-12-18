@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { CareerMeta } from '../../career/career';
-import { careerMatchups, matchupTotals, type CareerMatchup, type MatchupStage, type MatchupTotals } from '../../career/headToHead';
+import { careerMatchups, matchupTotals, topRivals, type CareerMatchup, type MatchupStage, type MatchupTotals } from '../../career/headToHead';
 import { captureUniverseSeason, type UniverseSeason } from '../../career/universe';
 import { formatSeasonYear } from '../../simulation/calendar';
 import type { League } from '../../simulation/league';
@@ -34,6 +34,7 @@ export function CareerHeadToHead({ playerId, years, liveLeague, lastSeason, earl
   }, [playerId, years, liveLeague, lastSeason, earlierSeasons]);
   const opponents = useMemo(() => [...new Set(seasons.flatMap(year => year.matchups?.map(row => row.opponentId) ?? []))]
     .sort((a, b) => a.localeCompare(b)), [seasons]);
+  const rivals = useMemo(() => topRivals(seasons.map(year => year.matchups)), [seasons]);
   const matches = opponents.filter(name => name.toLowerCase().includes(search.trim().toLowerCase()));
   const selected = matches.includes(opponent) ? opponent : matches.length === 1 ? matches[0] : '';
   const results = seasons.map(year => {
@@ -46,6 +47,15 @@ export function CareerHeadToHead({ playerId, years, liveLeague, lastSeason, earl
   return <section className="cv-panel career-stat-panel" aria-label="Career head-to-head">
     <div className="career-section-heading"><h3>Head-to-head</h3></div>
     {opponents.length ? <>
+      {rivals.length > 0 && <div className="career-rivals" role="group" aria-label="Most-faced opponents">
+        <h4>Rivals</h4>
+        <div className="career-rival-row">{rivals.map(rival => <button type="button" key={rival.opponentId}
+          className="arena-secondary career-rival" aria-pressed={selected === rival.opponentId}
+          onClick={() => { setSearch(''); setOpponent(rival.opponentId); }}>
+          <span aria-hidden="true"><PlayerAvatar playerId={rival.opponentId} size={24} /></span>
+          <span><strong>{rival.opponentId}</strong><small>{rival.games} {rival.games === 1 ? 'game' : 'games'} · {rival.wins}–{rival.games - rival.wins}</small></span>
+        </button>)}</div>
+      </div>}
       <div className="career-data-controls career-matchup-controls">
         <label>Find an opponent <input type="search" placeholder="Search by name" value={search} onChange={event => setSearch(event.target.value)} /></label>
         <label>Opponent <select value={selected} onChange={event => setOpponent(event.target.value)}>

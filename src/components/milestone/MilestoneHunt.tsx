@@ -10,6 +10,7 @@ import { formatSeasonYear } from '../../simulation/calendar';
 import { BoxScoreTable } from '../BoxScoreTable';
 import { MenuHeading } from '../menu/MenuScreen';
 import { Modal } from '../Modal';
+import { makeHuntCode } from '../../milestone/shareCode';
 import { MilestoneSetup } from './MilestoneSetup';
 import './milestoneHunt.css';
 
@@ -193,6 +194,15 @@ export function MilestoneHunt({ onBack }: { onBack: () => void }) {
     if (!writeHunts({ ...latest, config: value })) setError('This browser could not save the hunt settings locally.');
   };
   const reuse = (entry: HuntState) => { change(entry.config); setTab('setup'); };
+  const [codeStatus, setCodeStatus] = useState<{ id: string; text: string } | null>(null);
+  const copyCode = async (entry: HuntState) => {
+    try {
+      await navigator.clipboard.writeText(makeHuntCode(entry.config));
+      setCodeStatus({ id: entry.id, text: 'Hunt code copied.' });
+    } catch (failure) {
+      setCodeStatus({ id: entry.id, text: failure instanceof Error && failure.message.startsWith('Choose') ? failure.message : 'This browser could not copy the code.' });
+    }
+  };
   const viewing = hunt && tab === 'hunt';
   return <main className="milestone-hunt">
     <MenuHeading title="Milestone Hunt" backLabel="Main Menu" onBack={onBack} />
@@ -235,7 +245,9 @@ export function MilestoneHunt({ onBack }: { onBack: () => void }) {
           <button type="button" className="arena-secondary" onClick={() => setArchive(entry)}>View results</button>
           <button type="button" className="arena-secondary" onClick={() => reuse(entry)}>Reuse settings</button>
           <button type="button" className="arena-secondary" onClick={() => start(newHunt(entry.config))}>Replay hunt</button>
+          <button type="button" className="arena-secondary" onClick={() => { void copyCode(entry); }}>Copy hunt code</button>
         </div>
+        {codeStatus?.id === entry.id && <p role="status">{codeStatus.text}</p>}
       </div>)}
     </section>}
     {tab === 'history' && archive && <HuntResults hunt={archive} running={false}

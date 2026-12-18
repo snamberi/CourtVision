@@ -22,6 +22,10 @@ function timeLeft(end: number, now: number) {
   return hours >= 24 ? `${Math.floor(hours / 24)}d ${hours % 24}h` : hours ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
 }
 
+const resetTime = (end: number) => new Date(end).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+/** Clutch Call wins (5 points each) that would cover a points gap. */
+const clutchWinsFor = (points: number) => Math.max(1, Math.ceil(points / 5));
+
 type Load<T> = { key: string; value: T } | { key: string; error: true };
 
 export function RankedMode({ inHunt, onBack, onHunt, onLeaveHunt, onDaily, onRebuild, onCareer, onUser }: {
@@ -118,6 +122,7 @@ export function RankedMode({ inHunt, onBack, onHunt, onLeaveHunt, onDaily, onReb
           <div className="ranked-heading"><h2 id="ranked-hunt-heading"><PixelIcon name="podium" size={20} /> Ranked Hunt</h2>
             <small className="arena-clock"><PixelIcon name="clock" size={14} /> {timeLeft(weekEndsAt(date), now)} left</small></div>
           <p>{DECKS[deck].name} · {DIFFICULTIES[difficulty].name} · One scored run each week</p>
+          <p className="ranked-reset"><small>New Hunt {resetTime(weekEndsAt(date))}</small></p>
           {huntSeason && huntSeason !== season && <p>This week’s Hunt scores count toward the {seasonLabel(huntSeason)} standings.</p>}
           <ol className="ranked-series" aria-label="Ranked Hunt series cleared">
             {Array.from({ length: SERIES_COUNT }, (_, i) => {
@@ -136,11 +141,14 @@ export function RankedMode({ inHunt, onBack, onHunt, onLeaveHunt, onDaily, onReb
         </section>
         <section className="arena-panel ranked-season" aria-labelledby="ranked-season-heading">
           <div className="ranked-heading"><h2 id="ranked-season-heading">{seasonLabel(season)}</h2><small className="arena-clock">{timeLeft(seasonEndsAt(date), now)} left</small></div>
+          <p className="ranked-reset"><small>Standings reset {resetTime(seasonEndsAt(date))}</small></p>
           {id && seasonRows ? <>
             <dl className="ranked-totals"><div><dt>Season points</dt><dd>{points.toLocaleString()}</dd></div>
               <div><dt>Division</dt><dd style={{ color: tier.tier.color }}>{tier.tier.name}</dd></div>
               <div><dt>Place</dt><dd>{place ? `#${place.rank.toLocaleString()}` : '—'}</dd>{place && <small>of {place.total.toLocaleString()}</small>}</div></dl>
-            {tier.next && <><progress aria-label={`Progress to ${tier.next.name}`} value={tier.into} max={tier.next.min - tier.tier.min} /><small>{(tier.next.min - points).toLocaleString()} points to {tier.next.name}</small></>}
+            {tier.next && <><progress aria-label={`Progress to ${tier.next.name}`} value={tier.into} max={tier.next.min - tier.tier.min} /><p className="ranked-next-division"><strong>{(tier.next.min - points).toLocaleString()} points to {tier.next.name}</strong>
+              <small> · about {clutchWinsFor(tier.next.min - points).toLocaleString()} Clutch Call {clutchWinsFor(tier.next.min - points) === 1 ? 'win' : 'wins'}</small></p></>}
+            {!tier.next && <p className="ranked-next-division"><strong>Top division reached</strong></p>}
             <dl className="ranked-breakdown" aria-label="Points by source">{RANKED_SOURCES.map(source =>
               <div key={source.prefix}><dt>{source.label}</dt><dd>{seasonRows.filter(row => row.event.startsWith(`${source.prefix}:`)).reduce((total, row) => total + row.points, 0).toLocaleString()}</dd></div>)}</dl>
             <div className="ranked-season-actions">

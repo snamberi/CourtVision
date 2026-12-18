@@ -111,3 +111,7 @@
   .milestone-condition { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .milestone-condition label:first-of-type { grid-column: 1 / -1; }
 }
+
+.milestone-template-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.milestone-share { display: grid; gap: 8px; }
+.milestone-share input { width: 100%; font-family: inherit; }

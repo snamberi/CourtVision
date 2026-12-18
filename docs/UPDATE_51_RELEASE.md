@@ -16,6 +16,8 @@
 - **Run at your pace.** Set an attempt or runtime limit, or choose no limit. Pause, resume, or stop from the dashboard. Background workers run the hunts while you use the controls, and local checkpoints preserve completed attempts.
 - **Try a different role.** Open **Unrealistic** to set a bench, sixth-man, starter, superstar, or custom rotation of **1–48 regulation minutes**. Set usage, change three-point volume, or switch off fatigue for your selected player.
 - **Historic scoring nights.** Hot shooters earn more touches, teammates feed players chasing a big night, and coaches can extend star minutes. Close games can bring quick threes, intentional fouls, and heavier workloads that still affect stamina.
+- **Quick goals.** Tap a starter goal such as a 50-point game, a triple-double season, 50/40/90, MVP, a title with Finals MVP, 30,000 career points, or the Hall of Fame. Each one becomes an ordinary milestone you can edit.
+- **Hunt codes.** Copy a code with the player, settings, milestones, and seed from setup or from a finished hunt in History. A friend can paste it into setup to run the same hunt. Codes for Career players carry the saved build.
 
 ## Ranked
 
@@ -23,15 +25,20 @@
 - **Clutch Calls.** Play unlimited rounds of five late-game decisions. Four correct calls win the round and earn **5 Ranked points** and **25 Ranked Pass XP**.
 - **Free monthly Ranked Pass.** Wins earn private Pass XP that only advances the pass. Claim rewards through **tier 30**, then unlock **15 original After Hours cosmetics** across tiers **31–45**, including icons, name colors, and portrait frames.
 - **Season Recap.** Review your best recorded place, latest or final finish, division, and points by mode for each tracked Ranked season.
+- **Reset times and the next division.** The Ranked Hunt and the monthly standings show the date and time they reset in your time zone, beside the countdown. Under your division, the points to the next one also show about how many Clutch Call wins would cover them, or that you have reached the top division.
+- **Clutch Calls streak.** See how many rounds you have won in a row and your best streak. Streaks are kept on this device for each account.
 
 ## Career
 
 - **A clearer Career dashboard.** Find your next decision, season recap, and career history in one place. Save and reuse builds in the **Build Library**, or share a build code.
+- **Build Library sorting.** Favorite builds to keep them at the top, duplicate a build to try a variation, and sort by newest, highest Overall, or name.
 - **Custom starting points.** Choose a starting age and year, enter the draft or join a team, and set how quickly your player develops.
 - **Career Office.** Meet with your coach about minutes and shot opportunities, pick a weekly training plan, work with a veteran mentor, and choose an injury return plan. See how your role and your coach’s trust develop over time.
 - **Agent negotiations.** Counter for higher pay, more security, or a bigger role. Rank your preferred trade destinations and review contract counteroffers before accepting.
 - **Historical Career competition.** Choose a draft era to face its real NBA players. The Competition tab shows your next opponent, your teammates, and the MVP, Defensive Player, Rookie, Sixth Man, and Most Improved races. Revisit final ballots and teammate stats by season after retirement.
 - **Career head-to-head.** Search for any opponent you’ve faced and compare your stat lines and team record against them by season. Filter regular-season games or the play-in and playoffs. Each meeting counts when both players logged minutes on opposing teams.
+- **Rivals.** The three opponents you have faced most appear at the top of head-to-head with games played and your record. Tap one to open the matchup.
+- **Hall of Fame meter.** The Career dashboard shows your Legacy Score against the Hall of Fame line (45) and the first-ballot line (90) as the career goes on.
 - **Retirement records.** Revisit single-game career highs and all-time regular-season ranks from a retired player’s legacy page. The rankings cover points, rebounds, assists, steals, and blocks.
 - **Career timeline fixes.** A season spent unsigned appears as a zero-game year. Autopilot can try another offer when its first choice falls through.
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { callClutch, type ClutchRound } from '../cloud/rankedChallenges';
 import { openSignIn } from '../cloud/signIn';
+import { readClutchStreak, recordClutchRound, saveClutchStreak } from '../retention/clutchStreak';
 import { PixelIcon } from './PixelIcon';
 
 const errorText = (failure: unknown) => failure instanceof Error ? failure.message : 'Could not connect to Ranked. Try again.';
@@ -11,6 +12,7 @@ export function ClutchCalls({ accountId, enabled, onScored }: { accountId: strin
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<ClutchRound['last']>(null);
   const [error, setError] = useState('');
+  const [streak, setStreak] = useState(() => accountId ? readClutchStreak(accountId) : { current: 0, best: 0 });
   useEffect(() => {
     if (!accountId) return;
     let active = true;
@@ -27,6 +29,10 @@ export function ClutchCalls({ accountId, enabled, onScored }: { accountId: strin
       const next = await callClutch(action, round?.question && pick != null ? { round: round.id, step: round.step, pick } : undefined);
       setRound(next);
       setFeedback(action === 'answer' ? next?.last ?? null : null);
+      if (action === 'answer' && accountId && next && !next.question) {
+        const updated = recordClutchRound(streak, next.id, next.points > 0);
+        if (updated !== streak) { setStreak(updated); saveClutchStreak(accountId, updated); }
+      }
       if (action === 'answer' && next?.points && !round?.points) {
         onScored();
         void import('../cloud/sync').then(module => module.syncSoon(1_000, true));
@@ -43,6 +49,8 @@ export function ClutchCalls({ accountId, enabled, onScored }: { accountId: strin
       : loading ? <p role="status">Checking your round…</p>
       : <>
         {error && <p role="alert">{error} <button className="arena-secondary" type="button" disabled={busy} onClick={() => void play('status')}>Refresh round</button></p>}
+        <p className="ranked-streak" aria-label="Clutch Calls streak"><span>Win streak <strong>{streak.current}</strong></span>
+          <span>Best <strong>{streak.best}</strong></span></p>
         {round && <p className="ranked-call-progress">{round.step} / 5 calls answered · {round.correct} correct</p>}
         {feedback && <div className="ranked-call-feedback" role="status"><strong>{feedback.correct ? 'Correct call' : 'Best call'}</strong>
           <p>{feedback.answer}. {feedback.explanation}</p></div>}
