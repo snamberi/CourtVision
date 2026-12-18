@@ -71,11 +71,15 @@
 - **Share a challenge.** Export or import scenario codes for eligible solo Franchise setups. The Weekly Competition hub brings current events, points, and rewards together.
 - **Less repeat loading.** Leaderboards reuse recent requests, detailed career stats load when opened, and account sync can send changed progress in place of a full upload.
 
-## Community and Dev Panel
+## Profile awards
 
-- **GM of the Week, Month, and Year.** Each award goes to the one GM who gained the most profile XP in that period, from any part of the game. GM of the Week is given every Monday at the weekly reset, GM of the Month on the 1st, and GM of the Year on December 30. Winners keep the award on their profile, and everyone sees the new winners the next time they open CourtVision. The awards need the backend update.
+- **GM of the Week, Month, and Year.** Each award goes to the one GM who gained the most profile XP in that period, from any part of the game. GM of the Week is given every Monday at the weekly reset, GM of the Month on the 1st, and GM of the Year on December 30. Winners keep the award on their profile, and everyone sees the new winners the next time they open CourtVision.
 - **All-GM Teams.** On December 30, the top 15 GMs by XP gained that year make the All-GM First, Second, and Third Teams, five GMs each in order. GM of the Year leads the First Team.
 - **Legacy Maker.** On the 1st of each month, the GM whose Career player retired that month with the highest Legacy Score wins. Careers that stay off the Legacy board don't count.
+- **Always on your profile.** Every award you win shows on your public profile and your own card for good. New winners appear in a pop-up the next time anyone opens CourtVision. The awards need the backend update.
+
+## Community and Dev Panel
+
 - **Feedback conversations.** Search and prioritize messages, use saved replies, and see the full conversation history. Players can read replies from Feedback & Support.
 - **Poll and giveaway reports.** Preview polls, schedule their closing time, and review turnout and votes over time. Preview giveaway eligibility and track delivery, claims, and reported failures.
 - **Activity and release tools.** See returning players, where people stop in each mode, simulation timings, and save recovery. The **Release Workspace** can draft and preview announcements, pull in shipped poll ideas, and track build, migration, and preview checks.
