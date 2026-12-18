@@ -11,7 +11,7 @@ import { formatSeasonYear } from '../../simulation/calendar';
 import { BoxScoreTable } from '../BoxScoreTable';
 import { MenuHeading } from '../menu/MenuScreen';
 import { Modal } from '../Modal';
-import { makeHuntCode } from '../../milestone/shareCode';
+import { encodeHuntChallenge } from '../../milestone/challenges';
 import { MilestoneSetup } from './MilestoneSetup';
 import './milestoneHunt.css';
 
@@ -212,8 +212,8 @@ export function MilestoneHunt({ onBack }: { onBack: () => void }) {
   const [codeStatus, setCodeStatus] = useState<{ id: string; text: string } | null>(null);
   const copyCode = async (entry: HuntState) => {
     try {
-      await navigator.clipboard.writeText(makeHuntCode(entry.config));
-      setCodeStatus({ id: entry.id, text: 'Hunt code copied.' });
+      await navigator.clipboard.writeText(encodeHuntChallenge(entry.config));
+      setCodeStatus({ id: entry.id, text: 'Challenge code copied.' });
     } catch (failure) {
       setCodeStatus({ id: entry.id, text: failure instanceof Error && failure.message.startsWith('Choose') ? failure.message : 'This browser could not copy the code.' });
     }
@@ -267,7 +267,7 @@ export function MilestoneHunt({ onBack }: { onBack: () => void }) {
             return missed && <button type="button" className="arena-secondary" title="Same player and settings, only the goals this hunt didn't complete"
               onClick={() => start(newHunt(missed))}>Rerun {missed.milestones.length} missed {missed.milestones.length === 1 ? 'goal' : 'goals'}</button>;
           })()}
-          <button type="button" className="arena-secondary" onClick={() => { void copyCode(entry); }}>Copy hunt code</button>
+          <button type="button" className="arena-secondary" onClick={() => { void copyCode(entry); }}>Copy challenge code</button>
         </div>
         {codeStatus?.id === entry.id && <p role="status">{codeStatus.text}</p>}
       </div>)}

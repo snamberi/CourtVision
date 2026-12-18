@@ -14,14 +14,13 @@
 - **Set your own records to chase.** Pick an NBA player and a season version, then build up to **10 milestones** across games, seasons, playoff runs, and careers. Combine conditions and require a minimum number of games or attempts for averages and percentages.
 - **Hunt with your Career player.** Select **My Career players** to bring an active or retired build into a new scenario. Your hunt saves a copy of the build for replays.
 - **Chase basketball records and streaks.** Add a real record preset, require consecutive stat lines, or narrow the goal to a named opponent, a top-five rated defense, road games, or a playoff opponent with home-court advantage.
-- **Compare builds and share hunts.** Pin a build, then run it against your current setup with paired seeds. Share a code with the build, seed, and milestones. Results show which conditions missed, and the record book tracks personal highs across hunts on your device.
+- **Compare builds and share hunts.** Pin a build, then run it against your current setup with paired seeds. Share a challenge code with the build, seed, and milestones from setup, or copy one from a finished hunt in History. Results show which conditions missed, and the record book tracks personal highs across hunts on your device.
 - **Choose how the goals count.** Independent hunts can complete each goal on a different attempt. Combined hunts check whether all the goals happen within one simulated timeline.
 - **See every result that matters.** Track attempts, the first success, the closest result, the latest eligible result, and the next closest attempt. Inspect saved game results and reopen earlier hunts from your device. Fixed samples show a success-rate estimate once enough attempts are in.
 - **Run at your pace.** Set an attempt or runtime limit, or choose no limit. Pause, resume, or stop from the dashboard. Background workers run the hunts while you use the controls, and local checkpoints preserve completed attempts.
 - **Try a different role.** Open **Unrealistic** to set a bench, sixth-man, starter, superstar, or custom rotation of **1–48 regulation minutes**. Set usage, change three-point volume, or switch off fatigue for your selected player.
 - **Historic scoring nights.** Hot shooters earn more touches, teammates feed players chasing a big night, and coaches can extend star minutes. Close games can bring quick threes, intentional fouls, and heavier workloads that still affect stamina.
 - **Quick goals.** Tap a starter goal such as a 50-point game, a triple-double season, 50/40/90, MVP, a title with Finals MVP, 30,000 career points, or the Hall of Fame. Each one becomes an ordinary milestone you can edit.
-- **Hunt codes.** Copy a code with the player, settings, milestones, and seed from setup or from a finished hunt in History. A friend can paste it into setup to run the same hunt. Codes for Career players carry the saved build.
 - **Rerun missed goals.** In History, a finished hunt that completed some goals but not all can run again with only the goals it missed, using the same player and settings.
 
 ## Ranked

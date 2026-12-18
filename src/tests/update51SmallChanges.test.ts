@@ -4,7 +4,6 @@ import { sandboxBuild } from '../career/create';
 import { topRivals, type CareerMatchup } from '../career/headToHead';
 import { hallOfFameProgress } from '../components/career/HallOfFameMeter';
 import { checkMilestone, metricFor, newMilestone, type HuntConfig, type Milestone } from '../milestone/model';
-import { makeHuntCode, readHuntCode } from '../milestone/shareCode';
 import { addTemplate, MILESTONE_TEMPLATES } from '../milestone/templates';
 import { recordClutchRound } from '../retention/clutchStreak';
 
@@ -25,18 +24,6 @@ describe('Update 51 Milestone Hunt quick goals and codes', () => {
     expect(two.map(m => m.id)).toEqual([1, 2]);
     const ten = Array.from({ length: 10 }, (_, i): Milestone => ({ id: i + 1, unit: 'game', groups: [[{ metric: 'points', op: '>=', value: 30 + i, minimum: 1 }]] }));
     expect(addTemplate(ten, MILESTONE_TEMPLATES[0], untouched)).toHaveLength(10);
-  });
-
-  it('round-trips a hunt code and rejects broken codes', () => {
-    const config: HuntConfig = { player: 'jordami01', endYear: 1996, seed: 42, mode: 'independent', sample: 'first', attempts: 1000, minutes: 15,
-      continuous: false, resources: 2, injuries: true, pace: 'realistic', difficulty: 'normal', seasonGames: 0, simulationDetail: 'fast',
-      milestones: [newMilestone(1)] };
-    const code = makeHuntCode(config);
-    expect(code.startsWith('CVH1.')).toBe(true);
-    expect(readHuntCode(` ${code}\n`)).toEqual(config);
-    expect(() => readHuntCode('CVH1.abc')).toThrow(/Could not open/);
-    expect(() => readHuntCode('hello')).toThrow(/valid CourtVision hunt code/);
-    expect(() => makeHuntCode({ ...config, player: '' })).toThrow(/Choose a player/);
   });
 });
 
