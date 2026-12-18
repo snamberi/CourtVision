@@ -16,7 +16,7 @@ const stats = (storage: Record<string, unknown>) => derive(blob(storage), NOW).p
 describe('bio and banner', () => {
   it('a bio is short, clean and has no links', () => {
     expect(bioProblem('Rebuilding the Kings, one pick at a time.')).toBeNull();
-    expect(bioProblem('x'.repeat(81))).toMatch(/80/);
+    expect(bioProblem('x'.repeat(161))).toMatch(/160/);
     expect(bioProblem('join www.spam.com')).toMatch(/links/);
     expect(bioProblem('what the fuck')).toMatch(/different/);
     expect(cleanBio('  two   spaces  ')).toBe('two spaces');

@@ -17,7 +17,6 @@ import { PixelIcon } from '../PixelIcon';
 import { PlayerAvatar } from '../PlayerAvatar';
 import { HallOfFame } from '../career/CareerMode';
 import { LegacyPanel } from '../FrontOfficePanels';
-import { FavoritesPanel } from '../FavoritesPanel';
 import { ProfilePanel } from '../ProfilePanel';
 import { TrophyCase } from '../TrophyCase';
 import { RelicShelf } from '../relics/RelicShelf';
@@ -79,7 +78,7 @@ export function ProfileHub({ onExit, onCloset, initialTab = 'profile' }: { onExi
     <SectionLinks label="Profile sections" options={TABS} current={tab} onSelect={setTab} />
     <PageJumps />
 
-    {tab === 'profile' && <ProfilePanel onCloset={onCloset} extras={<><div className="profile-extras"><LegacyPanel legacy={legacy} compact /><FavoritesPanel /></div><TrophyCase /><RelicShelf /></>} />}
+    {tab === 'profile' && <ProfilePanel onCloset={onCloset} extras={<><div className="profile-extras"><LegacyPanel legacy={legacy} compact /></div><TrophyCase /><RelicShelf /></>} />}
     {tab === 'achievements' && <ModeAchievements stats={modes} rarity={rarity} />}
 
     {tab === 'trophies' && <>

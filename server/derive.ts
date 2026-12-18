@@ -1,4 +1,4 @@
-import { readFavorites, REAL_FRANCHISES } from '../src/profile/favorites';
+import { readFavorites, favoritePlayers, REAL_FRANCHISES } from '../src/profile/favorites';
 import { objectRead } from '../src/lib/kv';
 import { cleanName } from '../src/lib/names';
 import { xpParts, totalXp, levelFor, careerCacheOf, type CareerXpCache } from '../src/profile/profile';
@@ -212,6 +212,7 @@ export function derive(blob: ProgressBlob, now = new Date(), boostedXp = 0, rank
   const favorites = readFavorites(read);
   const stats = {
     favoriteTeam: REAL_FRANCHISES.find(t => t.id === favorites.team)?.city ?? '', favoritePlayer: favorites.playerName ?? favorites.player ?? '',
+    favoritePlayers: favoritePlayers(favorites).map(p => cleanName(p.name, 40)).filter((n): n is string => !!n),
     ranked: bySeason, rankedBest: tierFor(rankedBest).tier.id,
     seasons: gm.seasons, wins: gm.wins, titles: gm.titles, achievements: gm.achievements,
     trophies: Math.max(0, Math.floor(totalTrophies(readWithCareers))), perfectTitles: p82.titles, perfect98: p82.perfect98,
@@ -245,7 +246,7 @@ function publicExtras(read: (k: string) => string | null, level: number, gmAchie
   const activity = readActivity(read).filter(a => isClean(a.line) && !/[<>]/.test(a.line)).slice(0, 5).map(a => ({ at: a.at, kind: a.kind.slice(0, 20), line: a.line.slice(0, 120) }));
   const areas = readPlayTime(read).areas;
   const playAreas = Object.fromEntries(Object.entries(areas).filter(([k, v]) => k in AREA_LABEL && Number.isFinite(v) && (v ?? 0) >= 60).map(([k, v]) => [k, Math.floor(v!)]));
-  return { featured, bio: pick.bio ?? null, banner: pick.banner ?? 'none', activity, playAreas };
+  return { featured, bio: pick.bio ?? null, banner: pick.banner ?? 'none', era: pick.era ?? null, gmStyle: pick.style ?? null, favoriteMode: pick.mode ?? null, activity, playAreas };
 }
 
 /** Time played for the profile and the Time played board: never more than the time since the game's first day. */

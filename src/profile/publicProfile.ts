@@ -10,7 +10,26 @@ import { REAL_FRANCHISES } from './favorites';
 
 export const PUBLIC_PROFILE_KEY = 'cv-profile-public';
 export const PUBLIC_PROFILE_EVENT = 'courtvision:public-profile';
-export const BIO_MAX = 80;
+export const BIO_MAX = 160;
+
+/** The short picks on the profile's About card: a fixed list each, so nothing typed goes on show but the bio. */
+export const ERAS = [
+  { id: '60s', name: '1960s' }, { id: '70s', name: '1970s' }, { id: '80s', name: '1980s' }, { id: '90s', name: '1990s' },
+  { id: '00s', name: '2000s' }, { id: '10s', name: '2010s' }, { id: '20s', name: '2020s' },
+] as const;
+export const GM_STYLES = [
+  { id: 'rebuilder', name: 'Rebuilder' }, { id: 'win-now', name: 'Win now' }, { id: 'trader', name: 'Trade machine' },
+  { id: 'draft', name: 'Draft and develop' }, { id: 'analytics', name: 'Analytics' }, { id: 'old-school', name: 'Old school' },
+  { id: 'defense', name: 'Defense first' }, { id: 'pace', name: 'Pace and space' },
+] as const;
+export const FAVORITE_MODES = [
+  { id: 'gm', name: 'GM Mode' }, { id: 'career', name: 'Career' }, { id: 'hunt', name: 'League Hunt' }, { id: 'milestone', name: 'Milestone Hunt' },
+  { id: 'ranked', name: 'Ranked' }, { id: 'perfect', name: '82-0 Challenge' }, { id: 'draft', name: 'All-Time Draft' }, { id: 'rebuild', name: 'Rebuild' },
+  { id: 'clutch', name: 'Clutch Calls' }, { id: 'arcade', name: 'Quick games' },
+] as const;
+const pickOf = (list: readonly { id: string }[]) => (raw: unknown) => (typeof raw === 'string' && list.some(x => x.id === raw) ? raw : undefined);
+export const cleanEra = pickOf(ERAS), cleanStyle = pickOf(GM_STYLES), cleanMode = pickOf(FAVORITE_MODES);
+export const nameOf = (list: readonly { id: string; name: string }[], id: string | undefined) => list.find(x => x.id === id)?.name;
 
 export type Banner = 'none' | 'clan' | `team:${string}`;
 export interface PublicProfile {
@@ -18,6 +37,10 @@ export interface PublicProfile {
   featured?: string;
   bio?: string;
   banner?: Banner;
+  /** Favourite era (ERAS), GM style (GM_STYLES) and favourite mode (FAVORITE_MODES). */
+  era?: string;
+  style?: string;
+  mode?: string;
 }
 
 /** Why a bio can't be shown, or null when it can (an empty bio is fine). */
@@ -49,6 +72,10 @@ export function readPublicProfile(read: Read = localRead): PublicProfile {
     if (featured) out.featured = featured;
     if (bio) out.bio = bio;
     if (banner !== 'none') out.banner = banner;
+    const era = cleanEra(r.era), style = cleanStyle(r.style), mode = cleanMode(r.mode);
+    if (era) out.era = era;
+    if (style) out.style = style;
+    if (mode) out.mode = mode;
     return out;
   } catch { return {}; }
 }

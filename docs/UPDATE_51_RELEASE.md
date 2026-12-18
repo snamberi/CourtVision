@@ -96,6 +96,14 @@ Update 51 lets one league run across generations of careers, gives Ranked its ow
 - **Share a challenge.** Export or import scenario codes for eligible solo Franchise setups. The Weekly Competition hub brings current events, points, and rewards together.
 - **Less repeat loading.** Leaderboards reuse recent requests, detailed career stats load when opened, and account sync can send changed progress in place of a full upload.
 
+## Profile edit mode
+
+- **About card.** The Profile tab shows an About card under your card: your bio, favourite team, favourite players, favourite era, GM style, favourite mode and featured trophy.
+- **Edit profile.** One Edit profile button changes all of it at once, with Save and Cancel. The bio now holds up to 160 characters, with no links or blocked words. The server checks the bio again before it shows on your public profile.
+- **Favourite players.** Pick up to five players from all of NBA history and put them in order. Your top pick is the one Career Mode wheels and League Hunt reels favour, as before.
+- **New picks.** Favourite era (1960s to 2020s), GM style (such as Rebuilder, Win now or Analytics) and favourite mode come from fixed lists. They show on your public profile with your favourite players.
+- **GM name once every 30 days.** Signed-in players can change their GM name in edit mode once every 30 days, and the edit mode shows when the next change opens. Your first pick in place of the generated playerNNNNNNN name is free and doesn't start the wait. The database enforces the limit and refuses blocked words, so every way of renaming follows it. The game owner's player tools aren't limited. Players who aren't signed in change only their name on this device. This needs the backend update `20261218180000_profile_name_changes.sql`.
+
 ## Profile awards
 
 - **GM of the Week, Month, and Year.** Each award goes to the GM with the best award score in that period: 45% profile XP gained, 45% trophies gained, 8% Ranked points gained, and 2% weekly board wins, each measured against the period's best. GM of the Week is given every Monday at the weekly reset, GM of the Month on the 1st, and GM of the Year on December 30.

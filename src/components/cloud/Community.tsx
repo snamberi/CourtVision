@@ -16,6 +16,7 @@ import { LeaderHistory } from './LeaderHistory';
 import { ACHIEVEMENT_BY_ID } from '../../simulation/frontOffice';
 import { TITLES, levelFor, totalXp, rankTitles, equip, equipped } from '../../profile/profile';
 import { usernameProblem } from '../../lib/names';
+import { ERAS, GM_STYLES, FAVORITE_MODES, nameOf } from '../../profile/publicProfile';
 import { FindGm } from './FriendsPage';
 import { BoardTable } from './BoardTable';
 import { PvpArena } from './PvpArena';
@@ -225,6 +226,7 @@ function Me({ onUser }: { onUser: (u: string) => void }) {
     <h3 className="hunt-subhead">Title on the boards</h3>
     <select className="year-input" value={p?.title ?? ''} onChange={e => { equip({ title: e.target.value }); void updateProfile({ title: e.target.value }); }} aria-label="Title">{titles.map(t => <option key={t} value={t}>{t}</option>)}</select>
     <h3 className="hunt-subhead">Change your GM name</h3>
+    <p className="hint-text">You can change your GM name once every 30 days. Your first pick in place of a generated name is free.</p>
     <form className="signin-email" onSubmit={e => { e.preventDefault(); void rename(); }}><div><input className="year-input" value={name} maxLength={18} onChange={e => setName(e.target.value)} placeholder={p?.username ?? ''} /><button type="submit" disabled={name.trim().length < 3}>Change</button></div></form>
     {msg && <p className={`backup-msg ${msg.ok ? 'ok' : 'err'}`} role="status">{msg.text}</p>}
     <div className="contest-actions account-danger">
@@ -289,7 +291,11 @@ function ProfileView({ username, onUser }: { username: string; onUser: (u: strin
         {(() => { const seen = isMe ? 'Online now' : lastSeenLabel(s.lastSeen); return seen && <p className={`last-seen ${seen === 'Online now' ? 'online' : ''}`}><i aria-hidden="true" /> {seen === 'Online now' ? 'Online now' : `Last seen ${seen}`}</p>; })()}
         <ul className="showcase-list">
           {typeof s.favoriteTeam === 'string' && s.favoriteTeam && <li><small>FAVOURITE TEAM</small><b>{s.favoriteTeam}</b></li>}
-          {typeof s.favoritePlayer === 'string' && s.favoritePlayer && <li><small>FAVOURITE PLAYER</small><b>{s.favoritePlayer}</b></li>}
+          {Array.isArray(s.favoritePlayers) && s.favoritePlayers.length > 1 ? <li className="showcase-wide"><small>FAVOURITE PLAYERS</small><b>{(s.favoritePlayers as unknown[]).filter((n): n is string => typeof n === 'string').slice(0, 5).join(' · ')}</b></li>
+            : typeof s.favoritePlayer === 'string' && s.favoritePlayer && <li><small>FAVOURITE PLAYER</small><b>{s.favoritePlayer}</b></li>}
+          {typeof s.era === 'string' && nameOf(ERAS, s.era) && <li><small>FAVOURITE ERA</small><b>{nameOf(ERAS, s.era)}</b></li>}
+          {typeof s.gmStyle === 'string' && nameOf(GM_STYLES, s.gmStyle) && <li><small>GM STYLE</small><b>{nameOf(GM_STYLES, s.gmStyle)}</b></li>}
+          {typeof s.favoriteMode === 'string' && nameOf(FAVORITE_MODES, s.favoriteMode) && <li><small>FAVOURITE MODE</small><b>{nameOf(FAVORITE_MODES, s.favoriteMode)}</b></li>}
           <li><small>TROPHIES</small><b>{Number(s.trophies ?? 0).toLocaleString()}</b></li>
           <li><small>82-0 CHAMPIONSHIPS</small><b>{Number(s.perfectTitles ?? 0).toLocaleString()}</b></li>
           <li><small>PERFECT 98-0 RUNS</small><b>{Number(s.perfect98 ?? 0).toLocaleString()}</b></li>
