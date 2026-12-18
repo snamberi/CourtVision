@@ -352,7 +352,9 @@ export function SandboxBuilder({ draft, onDone, onBack }: {
 const FIRST = ['Marcus', 'Jalen', 'Andre', 'Tyrese', 'Devin', 'Malik', 'Isaiah', 'Caleb', 'Darius', 'Jordan', 'Cam', 'Trey', 'Xavier', 'Elijah', 'Kobe', 'Zion'];
 const LAST = ['Carter', 'Hayes', 'Brooks', 'Walker', 'Ellis', 'Grant', 'Mitchell', 'Reed', 'Coleman', 'Vaughn', 'Porter', 'Banks', 'Fields', 'Harlan', 'Stokes', 'Monroe'];
 
-export interface IdentityChoice { name: string; pos: Position; jersey: number; readiness: Readiness; workout?: PreDraftWorkout; setup?: CareerSetup }
+import { COUNTRIES } from '../../worldGames/data';
+
+export interface IdentityChoice { name: string; pos: Position; jersey: number; nationality?: string; readiness: Readiness; workout?: PreDraftWorkout; setup?: CareerSetup }
 
 function CustomStart({ h, setup, change }: { h: NbaHistory; setup: CareerSetup | undefined; change: (start?: CareerSetup) => void }) {
   const [first, newest] = h.manifest.coverage.supportedStartYears;
@@ -391,6 +393,7 @@ export function IdentityView({ prime, seed, onDone, onBack, ready, pct, rankedNo
   const [name, setName] = useState(() => `${FIRST[seed % FIRST.length]} ${LAST[Math.floor(seed / 7) % LAST.length]}`);
   const [pos, setPos] = useState<Position>(() => suggestPosition(prime));
   const [jersey, setJersey] = useState(() => (seed % 50) + 1);
+  const [nationality, setNationality] = useState('USA');
   const [readiness, setReadiness] = useState<Readiness>(sandbox ? 'exact' : 'balanced');
   const [workout, setWorkout] = useState<PreDraftWorkout>('skip');
   const [setup, setSetup] = useState<CareerSetup>();
@@ -410,6 +413,9 @@ export function IdentityView({ prime, seed, onDone, onBack, ready, pct, rankedNo
           <label><span>Name</span><input className="year-input" value={name} maxLength={28} onChange={e => setName(e.target.value)} /></label>
           <label><span>Position <small>Suggested {suggestPosition(prime)}</small></span><select value={pos} onChange={e => setPos(e.target.value as Position)}>{(['PG', 'SG', 'SF', 'PF', 'C'] as Position[]).map(p => <option key={p}>{p}</option>)}</select></label>
           <label><span>Jersey number</span><input className="year-input" type="number" min={0} max={99} value={jersey} onChange={e => setJersey(Math.max(0, Math.min(99, Number(e.target.value) || 0)))} /></label>
+          {allowCustomStart && <label><span>National team</span><select value={nationality} onChange={e => setNationality(e.target.value)}>
+            {COUNTRIES.map(country => <option key={country.name} value={country.name}>{country.name}</option>)}
+          </select></label>}
         </div>
         <fieldset className="career-readiness">
           <legend>Rookie readiness</legend>
@@ -448,7 +454,7 @@ export function IdentityView({ prime, seed, onDone, onBack, ready, pct, rankedNo
       </div>
       <div className="career-actions">
         <button className="arena-secondary" onClick={onBack}>Back</button>
-        <button className="arena-gold" disabled={!name.trim()} onClick={() => onDone({ name: name.trim(), pos, jersey, readiness, setup, ...(allowWorkout && !teamId ? { workout } : {}) })}>{teamId ? 'Start career' : 'Enter the draft'}</button>
+        <button className="arena-gold" disabled={!name.trim()} onClick={() => onDone({ name: name.trim(), pos, jersey, nationality, readiness, setup, ...(allowWorkout && !teamId ? { workout } : {}) })}>{teamId ? 'Start career' : 'Enter the draft'}</button>
       </div>
     </div>
   </section>;

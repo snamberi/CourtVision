@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import { parseNbaHistory } from '../history/nbaHistoryData';
 import type { Counts, HuntConfig, Milestone } from '../milestone/model';
+import { huntScenario } from '../milestone/model';
 import type { Task, RecordedMatch } from '../milestone/hunt';
 import { prepareHunt, type HuntWorld } from '../milestone/player';
 import { simulateHuntAttempt, type Attempt } from '../milestone/simulate';
@@ -15,6 +16,7 @@ export type HuntWorkerOut =
 
 let config: HuntConfig | undefined;
 let world: HuntWorld | undefined;
+let comparison: HuntWorld | undefined;
 const activeGoals = new Map<string, Milestone[]>();
 const post = (message: HuntWorkerOut) => self.postMessage(message);
 
@@ -24,7 +26,9 @@ self.onmessage = async (event: MessageEvent<HuntWorkerIn>) => {
     if (message.kind === 'init') {
       config = message.config;
       activeGoals.clear();
-      world = prepareHunt(parseNbaHistory(new Uint8Array(message.data)), config);
+      const history = parseNbaHistory(new Uint8Array(message.data));
+      world = prepareHunt(history, config);
+      comparison = config.comparison ? prepareHunt(history, { ...config, ...huntScenario(config.comparison) }) : undefined;
       post({ kind: 'ready' });
     } else if (world && config) {
       if (message.kind === 'run') for (const task of message.tasks) {
@@ -34,9 +38,12 @@ self.onmessage = async (event: MessageEvent<HuntWorkerIn>) => {
           active = config.milestones.filter(m => task.ids.includes(m.id));
           activeGoals.set(key, active);
         }
-        post({ kind: 'attempt', task, result: await simulateHuntAttempt(world, task.scope, task.seed, active, {
+        const result = await simulateHuntAttempt(world, task.scope, task.seed, active, {
+          records: config.recordBook,
           onProgress: counts => post({ kind: 'work', attempt: task.attempt, counts }),
-        }) });
+        });
+        if (comparison) result.comparison = await simulateHuntAttempt(comparison, task.scope, task.seed, active, { records: config.recordBook });
+        post({ kind: 'attempt', task, result });
       }
       else post({ kind: 'inspection', result: await simulateHuntAttempt(world, message.match.scope, message.match.seed, config.milestones,
         { inspect: message.match.observation.key }) });

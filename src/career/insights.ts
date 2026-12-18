@@ -160,7 +160,15 @@ function historyTotals(h: NbaHistory): Map<number, Total> {
 }
 
 export interface AllTimeRank { stat: typeof RANK_STATS[number][0]; total: number; rank: number | null; next: { name: string; total: number } | null }
-export function allTimeRanks(h: NbaHistory, years: CareerYear[]): AllTimeRank[] {
+export interface CareerRecordTarget { stat: AllTimeRank['stat']; name: string; total: number }
+
+export function careerRecordTotal(stat: AllTimeRank['stat'], years: Pick<CareerYear, 'stats'>[], live?: SeasonStatTotals) {
+  const value = (s: SeasonStatTotals) => stat === 'Points' ? s.points : stat === 'Rebounds' ? s.oreb + s.dreb
+    : stat === 'Assists' ? s.ast : stat === 'Steals' ? s.stl ?? 0 : s.blk ?? 0;
+  return years.reduce((sum, year) => sum + value(year.stats), live ? value(live) : 0);
+}
+
+export function allTimeRanks(h: NbaHistory, years: Pick<CareerYear, 'stats'>[]): AllTimeRank[] {
   const totals = historyTotals(h);
   const mine = emptyTotals();
   for (const { stats } of years) {
@@ -180,6 +188,21 @@ export function allTimeRanks(h: NbaHistory, years: CareerYear[]): AllTimeRank[] 
       if (!next || t[k] < next.total) next = { name: names.get(idx) ?? 'a legend', total: t[k] };
     }
     return { stat, total: mine[k], rank, next };
+  });
+}
+
+export function careerRecordChases(h: NbaHistory, years: CareerYear[], live?: SeasonStatTotals) {
+  const latest = live && live.gamesPlayed >= 5 ? live : years.findLast(y => y.stats.gamesPlayed > 0)?.stats;
+  const last = years.at(-1);
+  const before = allTimeRanks(h, years.slice(0, -1));
+  const archived = allTimeRanks(h, years);
+  const totals = live?.gamesPlayed ? allTimeRanks(h, [...years, { stats: live }]) : archived;
+  const amount = latest ? [latest.points, latest.oreb + latest.dreb, latest.ast, latest.stl, latest.blk] : [];
+  return totals.map((row, i) => {
+    const remaining = row.next ? row.next.total - row.total + 1 : 0;
+    const rate = latest?.gamesPlayed ? (amount[i] ?? 0) / latest.gamesPlayed : 0;
+    const passed = last?.stats.gamesPlayed && before[i].next && archived[i].total > before[i].next!.total ? before[i].next?.name : undefined;
+    return { ...row, remaining, games: rate && remaining ? Math.ceil(remaining / rate) : undefined, passed };
   });
 }
 

@@ -34,6 +34,7 @@ export type CareerWorkerIn = {
   keepUniverseGames?: boolean;
   /** Use the background regular-season engine for other teams. Null before a player enters the league. */
   backgroundPlayerId?: string | null;
+  partnerId?: string;
 };
 export type CareerWorkerOut =
   | { type: 'progress'; pct: number }
@@ -50,7 +51,7 @@ self.onmessage = async (e: MessageEvent<CareerWorkerIn>) => {
   try {
     let league = msg.league, extras = msg.extras;
     const background = msg.backgroundPlayerId;
-    const runRound = (l: League, seed: number) => background !== undefined ? simulateCareerRound(l, seed, background)
+    const runRound = (l: League, seed: number) => background !== undefined ? simulateCareerRound(l, seed, background, false, false, msg.partnerId)
       : pool ? simulateRoundPhased(l, seed, inputs => pool.run(inputs, false)) : Promise.resolve(simulateFullRound(l, seed));
     let draftPicks: { playerId: string; teamId: string }[] | undefined;
     if (msg.type === 'stretch' || msg.type === 'playoffs') {

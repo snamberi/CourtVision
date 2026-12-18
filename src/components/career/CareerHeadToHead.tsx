@@ -39,7 +39,7 @@ export function CareerHeadToHead({ playerId, years, liveLeague, lastSeason, earl
   const selected = matches.includes(opponent) ? opponent : matches.length === 1 ? matches[0] : '';
   const results = seasons.map(year => {
     const matchup = year.matchups?.find(entry => entry.opponentId === selected);
-    return { season: year.season, available: year.matchups != null, stats: matchup && matchupTotals(matchup, stage) };
+    return { season: year.season, available: year.matchups != null, stats: matchup && matchupTotals(matchup, stage), matchup };
   });
   const played = results.filter(row => row.stats != null);
   const missing = results.filter(row => row.stats == null);
@@ -85,6 +85,14 @@ export function CareerHeadToHead({ playerId, years, liveLeague, lastSeason, earl
           </tr>;
         })}</tbody>
       </table></div> : <p className="hint-text">No recorded meetings for this game filter.</p>)}
+      {selected && results.some(row => row.matchup?.best) && <details className="career-options">
+        <summary>Rivalry history vs. {selected}</summary>
+        <ul className="career-matchup-missing">{results.filter(row => row.matchup?.best).map(({ season, matchup }) => {
+          const best = matchup!.best!;
+          return <li key={season}><strong>{formatSeasonYear(season)}</strong> · Best scoring game {best.player} PTS vs. {best.opponent} PTS · {best.score}
+            {best.stage && ` · ${best.stage}`}{matchup?.series && ` · Eliminated them ${matchup.series.won} time(s) · Eliminated by them ${matchup.series.lost} time(s)`}</li>;
+        })}</ul>
+      </details>}
       {selected && missing.length > 0 && <details className="career-options">
         <summary>Seasons without results <small>{missing.length}</small></summary>
         <ul className="career-matchup-missing">{missing.map(year => <li key={year.season}>

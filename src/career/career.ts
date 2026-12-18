@@ -12,13 +12,15 @@ import type { TrophyKey } from '../simulation/trophies';
 import { signingDecision } from '../simulation/freeAgentDecision';
 import { primaryPosition } from '../simulation/teamStatus';
 import { CATEGORIES, categoryScore, withCategory, type CategoryId } from './categories';
-import { buildPlayer, withLocks, tendenciesFor, valuesAt, primeOverall, MAX_PROGRESS, START_AGE, type Identity, type Prime, type Progress, type Readiness, type PreDraftWorkout, preDraftWorkout } from './create';
+import { buildPlayer, withLocks, valuesAt, primeOverall, MAX_PROGRESS, START_AGE, type Identity, type Prime, type Progress, type Readiness, type PreDraftWorkout, preDraftWorkout } from './create';
 import { emptyResume, legacyScore, top100, top100Rank, type LegacyResume } from './legacy';
 import { seasonMoment, applyMomentChoice, storyLegacy, type BigMoment, type MomentPick } from './bigMoments';
 import type { NbaHistory } from '../history/nbaHistoryData';
 import { careerRankReason, isSandboxCareer, type CareerMode } from './modes';
 import { saveCompetitionHistory, seasonCompetition, type CareerCompetition } from './competition';
 import type { CareerMatchup } from './headToHead';
+import { withCareerPlaystyle, type CareerPlaystyle } from './playstyle';
+import type { CareerRecordTarget } from './insights';
 
 /*
  * Career Mode: one player's whole career in a real league. The league plays every season with the main game's engine
@@ -77,6 +79,11 @@ export interface CareerMeta {
   autopilotSeason?: number;
   autopilotPause?: string;
   roleConversation?: string;
+  playstyle?: CareerPlaystyle;
+  recordTarget?: CareerRecordTarget;
+  mentee?: { playerId: string; season: string; baseline: Record<string, number>; latest: Record<string, number> };
+  duo?: { playerId: string; years: CareerYear[] };
+  international?: { year: number; country: string; games: number; points: number; medal?: 'gold' | 'silver' | 'bronze' }[];
   roleHistory?: { season: string; date?: string; text: string }[];
   tradePreferences?: string[];
   agentOffer?: { teamId: string; terms: CareerContractTerms; salary: number; years: number };
@@ -220,7 +227,7 @@ export function applyProgress(league: League, extras: GMLeagueExtras, meta: Care
   let p = found.player;
   for (const c of CATEGORIES) p = withCategory(p, vals[c.id]);
   p = withLocks(p, meta.locks);
-  p = { ...p, tendencies: tendenciesFor(p), careerPlayer: true };
+  p = withCareerPlaystyle({ ...p, careerPlayer: true }, meta.playstyle);
   if (p.careerGodMode === 'growth') p.careerGrowthSeasons = meta.years.length;
   const overall = calculateOverall(p);
   const prime = primeOverall(meta.prime, meta.readiness, meta.identity.pos);
@@ -241,9 +248,9 @@ const AWARD_KEYS = new Set<string>(['champion', 'fmvp', 'mvp', 'dpoy', 'roy', 'm
 
 /** His line for the season that just ended (the league has rolled over into the next one). */
 export function seasonRecord(league: League, extras: GMLeagueExtras, meta: Pick<CareerMeta, 'playerId'> & { training?: CategoryId[] }, season: string): CareerYear | null {
-  const found = findPlayer(league, extras, meta.playerId);
-  const rec = found?.player.careerHistory?.findLast(r => r.season === season);
-  if (!found || !rec) return null;
+  const player = findPlayer(league, extras, meta.playerId)?.player ?? league.retiredPlayers?.find(row => row.playerId === meta.playerId)?.finalSeasonData;
+  const rec = player?.careerHistory?.findLast(r => r.season === season);
+  if (!rec) return null;
   const hist = league.franchiseHistory?.findLast(r => r.season === season);
   const teamId = rec.teamId;
   const ts = hist?.teamSeasons?.find(t => t.teamId === teamId);
@@ -454,7 +461,9 @@ export function landSeason(meta: CareerMeta, league: League, extras: GMLeagueExt
   const result = seasonRecord(league, extras, meta, season);
   const year = result && { ...result, competition: seasonCompetition(league.franchiseHistory?.findLast(entry => entry.season === season), meta.playerId), headToHead };
   const history = saveCompetitionHistory(meta.years, league.franchiseHistory, meta.playerId);
-  const withYear: CareerMeta = { ...meta, years: year ? [...history, { ...year, ...(meta.notes.length ? { note: meta.notes.join(' ') } : {}) }] : history, notes: [] };
+  const partner = meta.duo && seasonRecord(league, extras, meta.duo, season);
+  const duo = meta.duo && partner && !meta.duo.years.some(y => y.season === season) ? { ...meta.duo, years: [...meta.duo.years, partner] } : meta.duo;
+  const withYear: CareerMeta = { ...meta, duo, years: year ? [...history, { ...year, ...(meta.notes.length ? { note: meta.notes.join(' ') } : {}) }] : history, notes: [] };
   const found = findPlayer(league, extras, meta.playerId);
   if (!found) return { meta: withYear, league, extras, year };
   const developed: CareerMeta = { ...withYear, progress: developSummer(withYear, found.player.age) };

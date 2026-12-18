@@ -10,13 +10,14 @@ import { primaryPosition } from '../../simulation/teamStatus';
 import { huntDefaultStartYear, huntOriginalTeam, huntStartingTeams, playerPreview } from '../../milestone/player';
 import { loadCareerPlayerForHunt } from '../../milestone/careerPlayer';
 import { HARD_MINUTES } from '../../milestone/hunt';
-import { checkMilestone, defaultCondition, formatHuntRuntime, HUNT_ROTATIONS, METRICS, metricFor, newMilestone, OPERATORS, UNITS,
+import { checkMilestone, defaultCondition, formatHuntRuntime, huntScenario, HUNT_ROTATIONS, METRICS, metricFor, newMilestone, OPERATORS, UNITS,
   type Condition, type HuntConfig, type HuntPlayerTuning, type Milestone, type Operator, type Unit } from '../../milestone/model';
 import { addTemplate, MILESTONE_TEMPLATES } from '../../milestone/templates';
 import { makeHuntCode, readHuntCode } from '../../milestone/shareCode';
 import { Modal } from '../Modal';
 import { PixelIcon } from '../PixelIcon';
 import { PlayerAvatar } from '../PlayerAvatar';
+import { decodeHuntChallenge, encodeHuntChallenge, RECORD_CHALLENGES } from '../../milestone/challenges';
 
 const ATTEMPTS = [100, 1000, 10_000, 100_000, 1_000_000, 10_000_000];
 const RUNTIMES = [1, 5, 15, 30, 60, 120, 240, 480, 720, HARD_MINUTES, 'unlimited'] as const;
@@ -122,8 +123,24 @@ function MilestoneBuilder({ item, index, count, seasonGames, change, remove }: {
       {count > 1 && <button type="button" className="arena-secondary" onClick={remove} aria-label={`Remove milestone ${index + 1}`}>Remove</button>}</div>
     <label>Category <select value={item.unit} onChange={event => {
       const unit = event.target.value as Unit;
-      change({ ...item, unit, groups: [[{ ...defaultCondition(), value: unit === 'career' ? 20_000 : unit === 'season' ? 1000 : 40 }]] });
+      change({ ...item, unit, streak: undefined, opponent: undefined,
+        groups: [[{ ...defaultCondition(), value: unit === 'career' ? 20_000 : unit === 'season' ? 1000 : 40 }]] });
     }}>{Object.entries(UNITS).map(([value, unit]) => <option value={value} key={value}>{unit.label}</option>)}</select></label>
+    {(item.unit === 'game' || item.unit === 'playoffGame') && <details className="career-options" open={(item.streak ?? 1) > 1 || undefined}>
+      <summary>Streak and opponent filters</summary>
+      <div className="milestone-settings">
+        <label>Consecutive games <input type="number" min={1} max={100} value={item.streak ?? 1} onChange={e => change({ ...item, streak: +e.target.value })} /></label>
+        <label>Opponent player <input maxLength={120} placeholder="Full player name" value={item.opponent?.player ?? ''}
+          onChange={e => change({ ...item, opponent: { ...item.opponent, player: e.target.value || undefined } })} /></label>
+        <label className="milestone-checkbox"><input type="checkbox" checked={!!item.opponent?.topFiveDefense}
+          onChange={e => change({ ...item, opponent: { ...item.opponent, topFiveDefense: e.target.checked } })} /> Top-five rated defense</label>
+        <label className="milestone-checkbox"><input type="checkbox" checked={!!item.opponent?.away}
+          onChange={e => change({ ...item, opponent: { ...item.opponent, away: e.target.checked } })} /> Road games only</label>
+        {item.unit === 'playoffGame' && <label className="milestone-checkbox"><input type="checkbox" checked={!!item.opponent?.homeCourtAdvantage}
+          onChange={e => change({ ...item, opponent: { ...item.opponent, homeCourtAdvantage: e.target.checked } })} /> Opponent has home-court advantage</label>}
+      </div>
+      <p className="hint-text">Streaks count consecutive appearances in one regular season or playoff run. A named opponent must play in the game.</p>
+    </details>}
     {item.groups.map((group, g) => <fieldset key={g} className="milestone-conditions">
       {item.groups.length > 1 && <legend>{g === 0 ? 'First group' : `OR group ${g + 1}`}</legend>}
       {group.map((condition, i) => {
@@ -163,6 +180,8 @@ export function MilestoneSetup({ history, config, change, onStart }: {
   const [position, setPosition] = useState('');
   const [decade, setDecade] = useState(0);
   const [unrealistic, setUnrealistic] = useState(false);
+  const [challenge, setChallenge] = useState('');
+  const [challengeMessage, setChallengeMessage] = useState('');
   const careerSource = config.playerSource === 'career' || !!config.careerPlayer;
   const [careers, setCareers] = useState<CareerMeta[]>();
   const [careerLoadError, setCareerLoadError] = useState('');
@@ -238,6 +257,31 @@ export function MilestoneSetup({ history, config, change, onStart }: {
           </option>)}
         </select></label>}
       </div>
+      <details className="career-options">
+        <summary>Same-seed comparison and challenge codes</summary>
+        <p className="hint-text">Pin one setup, then change the player or their settings. Both setups run the same attempt seeds with the same milestones.</p>
+        {config.comparison ? <div className="milestone-controls">
+          <span>Comparison player · {config.comparison.careerPlayer?.name ?? history?.byId.get(config.comparison.player)?.displayName ?? config.comparison.player}</span>
+          <button type="button" className="arena-secondary" onClick={() => changeConfig({ comparison: undefined })}>Remove comparison</button>
+        </div> : <button type="button" className="arena-secondary" disabled={!preview || invalidStart}
+          onClick={() => changeConfig({ comparison: huntScenario(config), sample: 'fixed' })}>Pin this setup for comparison</button>}
+        <label>Challenge code <textarea rows={3} maxLength={48000} value={challenge} onChange={event => setChallenge(event.target.value)} /></label>
+        <div className="milestone-controls">
+          <button type="button" className="arena-secondary" disabled={!preview || invalidStart} onClick={() => {
+            try { setChallenge(encodeHuntChallenge(config)); setChallengeMessage('Code ready to copy. It includes the selected build and setup.'); }
+            catch (error) { setChallengeMessage((error as Error).message); }
+          }}>Generate code</button>
+          <button type="button" className="arena-secondary" disabled={!challenge.trim()} onClick={async () => {
+            try { await navigator.clipboard.writeText(challenge); setChallengeMessage('Challenge code copied.'); }
+            catch { setChallengeMessage('Select and copy the code from the text box.'); }
+          }}>Copy code</button>
+          <button type="button" className="arena-secondary" disabled={!challenge.trim()} onClick={() => {
+            try { change(decodeHuntChallenge(challenge)); setChallengeMessage('Challenge loaded. Review the setup to start.'); }
+            catch (error) { setChallengeMessage((error as Error).message); }
+          }}>Load challenge</button>
+        </div>
+        {challengeMessage && <p role="status">{challengeMessage}</p>}
+      </details>
       {careerSource ? <>
         {!careers && !savedPlayer && <p role="status">Loading Career saves…</p>}
         {careers?.length === 0 && !savedPlayer && <p className="hint-text">Create or restore a Career save on this device to use your player.</p>}
@@ -298,7 +342,7 @@ export function MilestoneSetup({ history, config, change, onStart }: {
         <label>Hunt type <select value={config.mode} onChange={event => changeConfig({ mode: event.target.value as HuntConfig['mode'] })}>
           <option value="independent">Independent Hunt</option><option value="combined">Combined Hunt</option>
         </select></label>
-        <label>Stop rule <select value={config.sample} onChange={event => changeConfig({ sample: event.target.value as HuntConfig['sample'] })}>
+        <label>Stop rule <select value={config.comparison ? 'fixed' : config.sample} disabled={!!config.comparison} onChange={event => changeConfig({ sample: event.target.value as HuntConfig['sample'] })}>
           <option value="first">Stop when milestones are met</option><option value="fixed">{fixedSampleLabel}</option>
         </select></label>
         <label>Maximum attempts <select value={config.continuous ? 'unlimited' : config.attempts} onChange={event => {
@@ -364,6 +408,12 @@ export function MilestoneSetup({ history, config, change, onStart }: {
         milestones: [...config.milestones, newMilestone(Math.max(...config.milestones.map(m => m.id)) + 1)],
       })}>Add milestone</button></div>
     <QuickGoals milestones={config.milestones} onChange={milestones => changeConfig({ milestones })} />
+    <label>Real record preset <select value="" disabled={config.milestones.length >= 10} onChange={event => {
+      const preset = RECORD_CHALLENGES[+event.target.value];
+      if (!preset || !event.target.value) return;
+      const id = Math.max(...config.milestones.map(item => item.id)) + 1;
+      changeConfig({ milestones: [...config.milestones, { id, unit: preset.unit, groups: [preset.conditions] }] });
+    }}><option value="">Add a record to chase</option>{RECORD_CHALLENGES.map((preset, i) => <option key={preset.label} value={i}>{preset.label}</option>)}</select></label>
     {config.milestones.map((item, index) => <MilestoneBuilder key={item.id} item={item} index={index} count={config.milestones.length} seasonGames={config.seasonGames}
       change={next => changeConfig({ milestones: config.milestones.map(m => m.id === next.id ? next : m) })}
       remove={() => changeConfig({ milestones: config.milestones.filter(m => m.id !== item.id) })} />)}

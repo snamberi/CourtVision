@@ -1,6 +1,6 @@
 import type { GameResult, PlayerStatLine } from '../simulation/boxscore';
 import type { SeasonStatTotals } from '../simulation/types';
-import { AWARDS, COUNTING, DOUBLES, FEATS, HIGHS, RATE_STATS, metricFor, type Milestone, type Operator, type Unit } from './model';
+import { AWARDS, COUNTING, DOUBLES, FEATS, HIGHS, RATE_STATS, metricFor, type Condition, type Milestone, type Operator, type Unit } from './model';
 
 export interface Observation {
   unit: Unit;
@@ -9,8 +9,9 @@ export interface Observation {
   team: string;
   detail: string;
   stats: Record<string, number>;
+  opponent?: { players: string[]; topFiveDefense: boolean; away: boolean; homeCourtAdvantage?: boolean };
 }
-export interface Match { observation: Observation; distance: number; success: boolean }
+export interface Match { observation: Observation; distance: number; success: boolean; streak?: number }
 
 function matches(actual: number, op: Operator, target: number) {
   switch (op) {
@@ -22,20 +23,32 @@ function matches(actual: number, op: Operator, target: number) {
   }
 }
 
+export function conditionPasses(unit: Unit, condition: Condition, observation: Observation) {
+  const metric = metricFor(unit, condition.metric);
+  const value = observation.stats[condition.metric];
+  if (!metric || !Number.isFinite(value) || (metric.sample && (observation.stats[metric.sample] ?? 0) < condition.minimum)) return undefined;
+  return matches(value, condition.op, condition.value);
+}
+
 export function evaluate(milestone: Milestone, observation: Observation): Match | undefined {
   if (milestone.unit !== observation.unit) return undefined;
+  const filter = milestone.opponent;
+  const opponentName = filter?.player?.trim().toLowerCase();
+  if (opponentName && !observation.opponent?.players.some(name => name.toLowerCase() === opponentName)) return undefined;
+  if (filter?.topFiveDefense && !observation.opponent?.topFiveDefense) return undefined;
+  if (filter?.away && !observation.opponent?.away) return undefined;
+  if (filter?.homeCourtAdvantage && !observation.opponent?.homeCourtAdvantage) return undefined;
   let distance = Infinity;
   for (const group of milestone.groups) {
     let gap = 0;
     for (const condition of group) {
-      const metric = metricFor(milestone.unit, condition.metric);
+      const pass = conditionPasses(milestone.unit, condition, observation);
       const value = observation.stats[condition.metric];
-      if (!metric || !Number.isFinite(value)
-        || (metric.sample && (observation.stats[metric.sample] ?? 0) < condition.minimum)) {
+      if (pass === undefined) {
         gap = Infinity;
         break;
       }
-      if (!matches(value, condition.op, condition.value)) gap += Math.max(1e-6, Math.abs(value - condition.value) / Math.max(1, Math.abs(condition.value)));
+      if (!pass) gap += Math.max(1e-6, Math.abs(value - condition.value) / Math.max(1, Math.abs(condition.value)));
     }
     if (gap === 0) return { observation, distance: 0, success: true };
     distance = Math.min(distance, gap);
