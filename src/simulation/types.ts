@@ -315,6 +315,7 @@ export interface PlayerSeason {
   contractYear?: boolean;
   /** Career Mode's player: he retires only when his career says so, never on the league's random rolls. */
   careerPlayer?: boolean;
+  careerDefense?: 'creator' | 'scorer';
   /** An unlocked Create Anything career uses the extended rating cap on court. */
   extendedCareerRatings?: true;
   /** An unranked Create Anything player with God Mode enabled. */

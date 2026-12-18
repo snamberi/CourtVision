@@ -22,13 +22,14 @@ function game(id: string, { home = true, stage, dnp = false, teammate = false, s
 
 it('compares shared games from either court side and excludes teammates and DNPs', () => {
   const rows = careerMatchups([
-    game('r1'), game('r2', { home: false }), game('pi', { stage: 'Play-in' }),
+    game('r1'), game('r2', { home: false }), { ...game('pi', { stage: 'Playoffs' }), series: { id: 'series1', winner: 'BOS' } },
     game('r3', { dnp: true }), game('r4', { teammate: true }), game('r5', { sits: true }),
   ], 'Rookie');
   expect(rows.map(row => row.opponentId)).toEqual(['Stephen Curry']);
   expect(matchupTotals(rows[0], 'regular')).toMatchObject({ games: 2, wins: 1, player: { pts: 50, reb: 12, ast: 16 }, opponent: { pts: 60, fgm: 24 } });
   expect(matchupTotals(rows[0], 'postseason')).toMatchObject({ games: 1, wins: 1 });
   expect(matchupTotals(rows[0], 'all')).toMatchObject({ games: 3, wins: 2, player: { pts: 80 } });
+  expect(rows[0]).toMatchObject({ best: { player: 30, opponent: 25 }, series: { won: 1, lost: 0 } });
 });
 
 it('shows saved season splits after retirement and uses game archives for older Universe seasons', () => {

@@ -99,7 +99,7 @@ export function setDevelopmentPlan(league:League,playerId:string,patch:Partial<D
   if(team.seasons.filter(s=>s.playerId!==playerId&&s.training?.plan.mentorId===plan.mentorId).length>=2)return {league,message:'Each mentor can effectively guide at most two players.'};}
  if(training.plan.mentorId!==plan.mentorId)training.mentorBond=50;
  training.plan=plan;
- if(p.careerPlayer&&'mentorId' in patch)training.manualCareerMentor=true;
+ if('mentorId' in patch&&(p.careerPlayer||team.seasons.some(s=>s.careerPlayer&&s.playerId===plan.mentorId)||training.manualCareerMentor))training.manualCareerMentor=true;
  return {league:{...league,teams:league.teams.map(t=>t.teamId===team.teamId?{...t,seasons:t.seasons.map(s=>s.playerId===playerId?{...s,training}:s)}:t)},message:'Development plan saved. Focusing here leaves less practice time for other skills.'};
 }
 export function setPlayerProject(league:League,playerId:string,key:ProjectKey|null,actor:string|null,sandbox=false):League{

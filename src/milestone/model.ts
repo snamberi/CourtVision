@@ -20,10 +20,18 @@ export const OPERATORS: Operator[] = ['>=', '>', '=', '<=', '<'];
 
 export interface Counts { games: number; seasons: number; careers: number }
 export const emptyCounts = (): Counts => ({ games: 0, seasons: 0, careers: 0 });
+export const HUNT_RECORD_STATS = { points: 'Points', rebounds: 'Rebounds', ast: 'Assists', stl: 'Steals', blk: 'Blocks', tpm: 'Threes' } as const;
+export type HuntRecords = Partial<Record<keyof typeof HUNT_RECORD_STATS, { value: number; season: string; detail: string; playoff: boolean }>>;
 
 export interface Condition { metric: string; op: Operator; value: number; minimum: number }
 /** OR between groups, AND inside a group. Every condition in a group shares one observation. */
-export interface Milestone { id: number; unit: Unit; groups: Condition[][] }
+export interface HuntOpponent {
+  player?: string;
+  topFiveDefense?: boolean;
+  away?: boolean;
+  homeCourtAdvantage?: boolean;
+}
+export interface Milestone { id: number; unit: Unit; groups: Condition[][]; streak?: number; opponent?: HuntOpponent }
 export const HUNT_ROTATIONS = {
   realistic: { label: 'Realistic (Default)', description: 'Original rotation', range: undefined, role: undefined },
   bench: { label: 'Bench player', description: '10–18 minutes', range: [10, 18], role: 'bench' },
@@ -73,6 +81,14 @@ export interface HuntConfig {
   careerStart?: Partial<Omit<CareerSetup, 'teamId'>> & { teamId?: string };
   playerTuning?: HuntPlayerTuning;
   milestones: Milestone[];
+  comparison?: HuntScenario;
+  recordBook?: boolean;
+}
+
+export type HuntScenario = Pick<HuntConfig, 'player' | 'playerSource' | 'careerPlayer' | 'endYear' | 'careerStart' | 'playerTuning'>;
+
+export function huntScenario({ player, playerSource, careerPlayer, endYear, careerStart, playerTuning }: HuntScenario): HuntScenario {
+  return { player, playerSource, careerPlayer, endYear, careerStart, playerTuning };
 }
 
 interface Metric { id: string; label: string; min?: number; max?: number; integer?: boolean; sample?: 'games' | string }
@@ -143,15 +159,24 @@ export function formatHuntRuntime(minutes: HuntConfig['minutes']) {
 }
 
 export function describeMilestone(m: Milestone) {
-  return m.groups.map(group => group.map(c => {
+  const conditions = m.groups.map(group => group.map(c => {
     const metric = metricFor(m.unit, c.metric);
     const sample = !metric?.sample ? '' : ` (min. ${c.minimum} ${metric.sample === 'games' ? 'games' : 'attempts'})`;
     return `${metric?.label ?? c.metric} ${c.op} ${c.value}${sample}`;
   }).join(' AND ')).join(' OR ');
+  const opponent = [m.opponent?.player && `vs. ${m.opponent.player}`, m.opponent?.topFiveDefense && 'vs. a top-five defense',
+    m.opponent?.away && 'away', m.opponent?.homeCourtAdvantage && 'opponent has home-court advantage'].filter(Boolean).join(' · ');
+  return conditions + (m.streak && m.streak > 1 ? ` · ${m.streak} consecutive games` : '') + (opponent ? ` · ${opponent}` : '');
 }
 
 export function checkMilestone(m: Milestone, seasonGames: number): { error?: string; impossible: boolean } {
   if (!UNITS[m.unit] || !m.groups.length || m.groups.some(g => !g.length)) return { error: 'Add at least one supported condition.', impossible: false };
+  const gameUnit = m.unit === 'game' || m.unit === 'playoffGame';
+  if (m.streak !== undefined && (!gameUnit || !Number.isSafeInteger(m.streak) || m.streak < 1 || m.streak > 100))
+    return { error: 'Use 1–100 consecutive games for a game milestone.', impossible: false };
+  if (m.opponent && !gameUnit) return { error: 'Opponent filters require a game milestone.', impossible: false };
+  if (m.opponent?.homeCourtAdvantage && m.unit !== 'playoffGame') return { error: 'Home-court advantage requires a playoff game milestone.', impossible: false };
+  if (m.unit === 'game' && seasonGames && (m.streak ?? 1) > seasonGames) return { impossible: true };
   for (const c of m.groups.flat()) {
     if (!metricFor(m.unit, c.metric) || !OPERATORS.includes(c.op)) return { error: 'Choose a supported statistic and comparison.', impossible: false };
     if (!Number.isFinite(c.value) || !Number.isSafeInteger(c.minimum) || c.minimum < 1)
@@ -184,13 +209,14 @@ export function checkMilestone(m: Milestone, seasonGames: number): { error?: str
 
 export function planHunt(config: HuntConfig): { scope: Scope; ids: number[] }[] {
   const possible = config.milestones.filter(m => !checkMilestone(m, config.seasonGames).impossible);
-  const scopes = new Set(possible.map(m => UNITS[m.unit].scope));
+  const scopeFor = (m: Milestone) => m.unit === 'game' && (m.streak ?? 1) > 1 ? 'season' : UNITS[m.unit].scope;
+  const scopes = new Set(possible.map(scopeFor));
   if (config.mode === 'combined') {
     const scope = SCOPES.findLast(candidate => scopes.has(candidate));
     return scope && possible.length === config.milestones.length ? [{ scope, ids: possible.map(m => m.id) }] : [];
   }
   return SCOPES.filter(scope => scopes.has(scope) && !(scope === 'season' && scopes.has('playoffs'))).map(scope => ({
     scope,
-    ids: possible.filter(m => UNITS[m.unit].scope === scope || (scope === 'playoffs' && m.unit === 'season')).map(m => m.id),
+    ids: possible.filter(m => scopeFor(m) === scope || (scope === 'playoffs' && scopeFor(m) === 'season')).map(m => m.id),
   }));
 }

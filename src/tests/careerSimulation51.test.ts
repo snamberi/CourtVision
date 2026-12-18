@@ -1,7 +1,14 @@
 import { expect, it } from 'vitest';
-import { developSummer, findPlayer, joinDraft, newCareerMeta, startOnTeam, type CareerMeta } from '../career/career';
+import { developSummer, findPlayer, joinDraft, landSeason, newCareerMeta, startOnTeam, type CareerMeta } from '../career/career';
 import { CATEGORIES, categoryValues } from '../career/categories';
-import { startProgress, type Prime } from '../career/create';
+import { primeFromSandbox, sandboxBuild, startProgress, type Prime } from '../career/create';
+import { withCareerPlaystyle } from '../career/playstyle';
+import { answerCareerInvitation, careerWorldInvitation, chooseCareerMentee, createCareerDuo, currentMentee } from '../career/seasonChoices';
+import type { CareerWorld } from '../career/storage';
+import { buildTeams } from '../worldGames/league';
+import { computeMatchups } from '../simulation/engine/matchups';
+import { autoPlayToDraft } from '../simulation/autoPlay';
+import { DEFAULT_AWARD_SETTINGS } from '../simulation/awards';
 import { careerRankReason } from '../career/modes';
 import { buildHistoricalLeague, hydrateHistoricalStyles, lastDraftYear, realDraftClasses } from '../history/historicalLeague';
 import { prospectsFromSeeds } from '../history/realRollover';
@@ -19,6 +26,53 @@ import { runEngineJob } from '../workers/engineJob';
 import { loadHistoryForTests } from './helpers/nbaHistoryFixture';
 
 const makeLeague = () => generateFullLeague(124, 6, 11, 8, '2025', { priorSeasons: false });
+
+it('creates a separate duo career and applies the chosen playstyle on court', () => {
+  const base = makeLeague();
+  const identity = { name: 'Test Rookie', pos: 'PG' as const, jersey: 3, nationality: 'Canada' };
+  const meta = newCareerMeta('first', 51, 'myplayer', identity, primeFromSandbox(sandboxBuild(80)), 'exact', identity.name, '2025', startProgress());
+  const started = startOnTeam(base.league, base.extras, meta, base.league.teams[0].teamId);
+  const world: CareerWorld = { ...started, id: meta.id, phase: 'inSeason' };
+  const partnerTeam = world.league.teams[1].teamId;
+  const duo = createCareerDuo(meta, world, 'Second Rookie', partnerTeam, 'wing', 'duo');
+  expect(duo.meta).toMatchObject({ id: 'duo', mode: 'universe', duo: { playerId: 'Second Rookie', years: [] } });
+  expect(findPlayer(world.league, world.extras, 'Second Rookie')).toBeNull();
+  expect(findPlayer(duo.world.league, duo.world.extras, 'Second Rookie')?.teamId).toBe(partnerTeam);
+  const player = findPlayer(world.league, world.extras, meta.playerId)!.player;
+  const assignment = withCareerPlaystyle(player, { offense: 'shooter', defense: 'creator' });
+  expect(assignment.tendencies.shot.corner3).toBeGreaterThan(player.tendencies.shot.corner3);
+  expect(assignment.attributes).toBe(player.attributes);
+  const opposition = [{ ...player, playerId: 'Finisher', ballDominance: 30 }, { ...player, playerId: 'Creator', ballDominance: 90 }];
+  expect(computeMatchups(opposition, [assignment, player])).toEqual([1, 0]);
+  const end = autoPlayToDraft(duo.world.league, duo.world.extras, null, DEFAULT_AWARD_SETTINGS, 31, undefined, true);
+  const landed = landSeason(duo.meta, end.league, end.extras, end.partial.season);
+  expect(landed.meta.duo?.years).toHaveLength(1);
+  expect(landed.meta.duo?.years[0].stats.gamesPlayed).toBeGreaterThan(0);
+}, 30_000);
+
+it('assigns a veteran to the selected teammate and honors a World Games decision', () => {
+  const base = makeLeague();
+  const identity = { name: 'Test Veteran', pos: 'PG' as const, jersey: 10, nationality: 'USA' };
+  const meta = newCareerMeta('veteran', 54, 'myplayer', identity, primeFromSandbox(sandboxBuild(115)), 'exact', identity.name, '2025', startProgress());
+  const teamId = base.league.teams[0].teamId;
+  meta.setup = { age: 29, teamId, seasonYear: 2025, progression: 'normal' };
+  const started = startOnTeam(base.league, base.extras, meta, teamId);
+  const team = started.league.teams[0];
+  const prospect = team.seasons.find(p => p.playerId !== meta.playerId)!;
+  prospect.age = 21;
+  const world: CareerWorld = { ...started, id: meta.id, phase: 'atDraft',
+    league: { ...started.league, calendarDate: '2028-06-25' } };
+  const assigned = chooseCareerMentee(world, meta, prospect.playerId);
+  expect(findPlayer(assigned.league, started.extras, prospect.playerId)?.player.training?.plan.mentorId).toBe(meta.playerId);
+  expect(currentMentee({ ...world, league: assigned.league }, { ...meta, mentee: assigned.mentee })).toMatchObject({
+    playerId: prospect.playerId, baseline: { Shooting: prospect.attributes.offense.threePoint },
+  });
+  expect(careerWorldInvitation(world, meta)).toMatchObject({ year: 2028, country: 'USA' });
+  const accepted = answerCareerInvitation(world, meta, 2028, true);
+  const rested = answerCareerInvitation(world, meta, 2028, false);
+  expect(buildTeams(accepted.league, world.extras.freeAgents, 2028, 33).teams.get('USA')?.picked).toContain(meta.playerId);
+  expect(buildTeams(rested.league, world.extras.freeAgents, 2028, 33).teams.get('USA')?.picked).not.toContain(meta.playerId);
+});
 
 it('adds shot quality only to the CPU in a solo game and keeps neutral and sandbox seeds exact', () => {
   const { league } = makeLeague();

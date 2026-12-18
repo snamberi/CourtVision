@@ -16,6 +16,8 @@ export interface CareerMatchup {
   opponentId: string;
   regular?: MatchupTotals;
   postseason?: MatchupTotals;
+  series?: { won: number; lost: number };
+  best?: { player: number; opponent: number; score: string; stage?: string };
 }
 
 const zeroLine = (): MatchupLine => ({ pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, fgm: 0, fga: 0 });
@@ -34,6 +36,7 @@ function addLine(total: MatchupLine, line: PlayerStatLine) {
 /** Count box scores only when both players logged minutes on opposing teams. */
 export function careerMatchups(games: readonly UniverseGame[], playerId: string): CareerMatchup[] {
   const byOpponent = new Map<string, CareerMatchup>();
+  const seriesSeen = new Map<string, Set<string>>();
   for (const game of games) {
     const atHome = (game.home.players[playerId]?.minutes ?? 0) > 0;
     const team = atHome ? game.home : game.away;
@@ -53,6 +56,19 @@ export function careerMatchups(games: readonly UniverseGame[], playerId: string)
       if (team.points > opponent.points) totals.wins++;
       addLine(totals.player, player);
       addLine(totals.opponent, line);
+      if (!row.best || player.points > row.best.player) {
+        row.best = { player: player.points, opponent: line.points, score: `${team.teamId} ${team.points}–${opponent.points} ${opponent.teamId}`, stage: game.stage };
+      }
+      if (game.series) {
+        const seen = seriesSeen.get(game.series.id) ?? new Set<string>();
+        if (!seen.has(line.playerId)) {
+          const series = row.series ??= { won: 0, lost: 0 };
+          if (game.series.winner === team.teamId) series.won++;
+          else series.lost++;
+          seen.add(line.playerId);
+          seriesSeen.set(game.series.id, seen);
+        }
+      }
     }
   }
   return [...byOpponent.values()];

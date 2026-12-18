@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { loadNbaHistory, type NbaHistory } from '../../history/nbaHistoryData';
 import { CURRENT_HISTORICAL_ATTRIBUTES } from '../../history/datasetInfo';
 import { attemptLimit, newHunt, rarity, runtimeLimit, type HuntState, type RecordedMatch } from '../../milestone/hunt';
-import { checkMilestone, describeMilestone, formatHuntRuntime, METRICS, newMilestone, UNITS, type Counts, type HuntConfig } from '../../milestone/model';
+import { checkMilestone, describeMilestone, formatHuntRuntime, HUNT_RECORD_STATS, METRICS, newMilestone, UNITS, type Counts, type HuntConfig } from '../../milestone/model';
 import { inspectHuntGame, runHunt } from '../../milestone/runner';
-import { readHunts, saveCheckpoint, writeHunts } from '../../milestone/storage';
+import { readHuntRecords, readHunts, saveCheckpoint, writeHunts } from '../../milestone/storage';
+import { huntDefaultStartYear } from '../../milestone/player';
 import type { GameResult } from '../../simulation/boxscore';
 import { formatSeasonYear } from '../../simulation/calendar';
 import { BoxScoreTable } from '../BoxScoreTable';
@@ -47,14 +48,15 @@ function ComparisonResult({ label, result, targets, onInspect }: {
   </section>;
 }
 
-function HuntResults({ hunt, running, name, onInspect, inFlight }: {
+function HuntResults({ hunt, running, name, onInspect, inFlight, data }: {
+  data: NbaHistory | null;
   hunt: HuntState; running: boolean; name: string; onInspect: (match: RecordedMatch) => void; inFlight?: Counts;
 }) {
   const complete = successCount(hunt);
   const maxAttempts = attemptLimit(hunt.config);
   const maxRuntime = runtimeLimit(hunt.config);
   const runtime = Number.isFinite(maxRuntime) ? `Runtime limit ${formatHuntRuntime(maxRuntime / 60_000)}` : formatHuntRuntime('unlimited');
-  const start = hunt.config.careerStart?.seasonYear ?? hunt.config.endYear - 1;
+  const start = hunt.config.careerStart?.seasonYear ?? (data ? huntDefaultStartYear(data, hunt.config) : undefined);
   const status = running ? 'Running' : hunt.reason === 'achieved' ? 'Milestones met' : hunt.reason === 'sample' ? 'Attempt limit reached'
     : hunt.reason === 'time' ? 'Runtime limit reached' : hunt.reason === 'stopped' ? 'Stopped' : 'Paused';
   const fixed = hunt.config.sample === 'fixed' && hunt.reason === 'sample';
@@ -76,6 +78,8 @@ function HuntResults({ hunt, running, name, onInspect, inFlight }: {
         ? `All milestones were met together on attempt ${n(Object.values(hunt.jointFirst)[0].attempt)}.`
         : 'Individual hits count as previews until every milestone is met in one timeline.'}</p>}
       {jointRate && <p>Combined sample · {hunt.jointSuccesses} of {n(hunt.attempts)} timelines · {percent(jointRate.rate)} (95% interval {percent(jointRate.low)}–{percent(jointRate.high)})</p>}
+      {hunt.jointPaired && <p>All goals met on the same timeline · Current setup {n(hunt.jointPaired.primary + hunt.jointPaired.both)} hits
+        · Comparison {n(hunt.jointPaired.comparison + hunt.jointPaired.both)} hits · Both {n(hunt.jointPaired.both)} hits</p>}
       <p className="hint-text">{hunt.config.simulationDetail === 'fast' ? 'Fast league simulation' : 'Full league simulation'} · {runtime}. Browsers may suspend work in background tabs.</p>
     </section>
     <div className="milestone-results-grid">{hunt.config.milestones.map((m, index) => {
@@ -91,12 +95,23 @@ function HuntResults({ hunt, running, name, onInspect, inFlight }: {
         <div className="milestone-heading"><h3>{index + 1}. {UNITS[m.unit].label}</h3><strong>{label}</strong></div>
         <p>{describeMilestone(m)}</p>
         <p>Evaluated {n(result.evaluated)} attempts{result.eligible < result.evaluated && ` · ${n(result.eligible)} with eligible results`}</p>
+        {result.paired && <p>Same-seed results across {n(result.paired.attempts)} pairs · Current setup {n(result.paired.primary + result.paired.both)} hits
+          · Comparison {n(result.paired.comparison + result.paired.both)} hits · Both {n(result.paired.both)} hits</p>}
+        {!!result.conditions && <details className="career-options"><summary>Miss breakdown</summary>
+          <p className="hint-text">One closest eligible result per attempt. A sole miss means every other condition in that group passed.</p>
+          <ul>{m.groups.flatMap((group, g) => group.map((condition, i) => {
+            const row = result.conditions?.[g]?.[i];
+            return row && <li key={`${g}-${i}`}>{m.groups.length > 1 && `Group ${g + 1} · `}{METRICS[m.unit].find(metric => metric.id === condition.metric)?.label}
+              {' '}{condition.op} {condition.value} · {n(row.failed)}/{n(row.checked)} misses · {n(row.onlyMiss)} sole misses</li>;
+          }))}</ul>
+        </details>}
         {result.first && <p>First success on attempt {n(result.first.scopeAttempt ?? result.first.attempt)}
           {result.first.scopeAttempt != null && result.first.scopeAttempt !== result.first.attempt && ` for this scope · hunt attempt ${n(result.first.attempt)}`} · {elapsed(result.first.elapsed)}</p>}
         {won && hunt.config.mode === 'combined' && <p>Combined result on attempt {n(won.attempt)} · {elapsed(won.elapsed)}</p>}
         {best && <>
           <h4>{won ? 'Successful result' : best.success ? 'Best individual hit' : 'Closest result'}</h4>
           <p>Attempt {n(best.attempt)} · {best.observation.team} · {formatSeasonYear(best.observation.season)} · {best.observation.detail}</p>
+          {best.streak !== undefined && <p>Streak · {best.streak} of {m.streak} consecutive games</p>}
           <dl className="milestone-totals">
             {METRICS[m.unit].filter(metric => targets.includes(metric.id) && Number.isFinite(best.observation.stats[metric.id])).map(metric =>
               <div key={metric.id}><dt>{metric.label}</dt><dd>{n(best.observation.stats[metric.id])}</dd></div>)}
@@ -148,7 +163,7 @@ export function MilestoneHunt({ onBack }: { onBack: () => void }) {
   const [config, setConfig] = useState(() => saved.checkpoint?.config ?? saved.config ?? initialConfig());
   const [hunt, setHunt] = useState<HuntState | null>(saved.checkpoint ?? null);
   const [history, setHistory] = useState(saved.history);
-  const [tab, setTab] = useState<'setup' | 'hunt' | 'history'>(saved.checkpoint ? 'hunt' : 'setup');
+  const [tab, setTab] = useState<'setup' | 'hunt' | 'history' | 'records'>(saved.checkpoint ? 'hunt' : 'setup');
   const [data, setData] = useState<NbaHistory | null>(null);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
@@ -200,12 +215,14 @@ export function MilestoneHunt({ onBack }: { onBack: () => void }) {
       <button type="button" className="arena-secondary" aria-pressed={tab === 'setup'} disabled={running} onClick={() => setTab('setup')}>Setup</button>
       <button type="button" className="arena-secondary" aria-pressed={tab === 'hunt'} disabled={!hunt} onClick={() => setTab('hunt')}>Current hunt</button>
       <button type="button" className="arena-secondary" aria-pressed={tab === 'history'} disabled={running} onClick={() => setTab('history')}>History</button>
+      <button type="button" className="arena-secondary" aria-pressed={tab === 'records'} disabled={running} onClick={() => setTab('records')}>Record book</button>
     </nav>
     {error && <p role="alert">{error} {!data && <button type="button" className="arena-secondary" onClick={() => { setError(''); setRevision(r => r + 1); }}>Retry data load</button>}</p>}
     {tab === 'setup' && <>
       {!data && !error && <p role="status">Loading the NBA player database…</p>}
       <MilestoneSetup history={data} config={config} change={change}
-        onStart={() => start(newHunt({ ...config, performance: 'historic-v2', ratingBalance: 'role-v4', attributeModel: CURRENT_HISTORICAL_ATTRIBUTES }))} />
+        onStart={() => start(newHunt({ performance: 'historic-v2', ratingBalance: 'role-v4', attributeModel: CURRENT_HISTORICAL_ATTRIBUTES,
+          ...config, recordBook: true }))} />
     </>}
     {viewing && <>
       <div className="milestone-controls">
@@ -217,7 +234,7 @@ export function MilestoneHunt({ onBack }: { onBack: () => void }) {
         }}>Stop</button>}
         {!running && <button type="button" className="arena-secondary" onClick={() => start(newHunt(hunt.config))}>Restart</button>}
       </div>
-      <HuntResults hunt={hunt} running={running} inFlight={inFlight} name={huntPlayerName(hunt.config, data)}
+      <HuntResults hunt={hunt} running={running} inFlight={inFlight} name={huntPlayerName(hunt.config, data)} data={data}
         onInspect={match => setInspection({ config: hunt.config, match })} />
     </>}
     {tab === 'history' && <section className="arena-panel"><h2>Previous hunts</h2>
@@ -239,8 +256,25 @@ export function MilestoneHunt({ onBack }: { onBack: () => void }) {
       </div>)}
     </section>}
     {tab === 'history' && archive && <HuntResults hunt={archive} running={false}
-      name={huntPlayerName(archive.config, data)}
+      name={huntPlayerName(archive.config, data)} data={data}
       onInspect={match => setInspection({ config: archive.config, match })} />}
+    {tab === 'records' && <HuntRecordBook data={data} />}
     {inspection && <ResultDetail {...inspection} close={() => setInspection(null)} />}
   </main>;
+}
+
+function HuntRecordBook({ data }: { data: NbaHistory | null }) {
+  const records = readHuntRecords();
+  return <section className="arena-panel">
+    <h2>Personal record book</h2>
+    {!records.length && <p>Play a hunt to start collecting single-game records on this device.</p>}
+    {records.map(row => <details className="career-options" key={row.id}>
+      <summary>{row.career ? row.name : data?.byId.get(row.name)?.displayName ?? row.name}</summary>
+      <dl className="milestone-totals">{Object.entries(HUNT_RECORD_STATS).map(([stat, label]) => {
+        const record = row.records[stat as keyof typeof HUNT_RECORD_STATS];
+        return record && <div key={stat}><dt>{label}</dt><dd>{n(record.value)}</dd>
+          <dd><small>{formatSeasonYear(record.season)} · {record.playoff ? 'Postseason' : 'Regular season'} · {record.detail}</small></dd></div>;
+      })}</dl>
+    </details>)}
+  </section>;
 }

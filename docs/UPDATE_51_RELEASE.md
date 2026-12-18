@@ -11,6 +11,8 @@
 
 - **Set your own records to chase.** Pick an NBA player and a season version, then build up to **10 milestones** across games, seasons, playoff runs, and careers. Combine conditions and require a minimum number of games or attempts for averages and percentages.
 - **Hunt with your Career player.** Select **My Career players** to bring an active or retired build into a new scenario. Your hunt saves a copy of the build for replays.
+- **Chase basketball records and streaks.** Add a real record preset, require consecutive stat lines, or narrow the goal to a named opponent, a top-five rated defense, road games, or a playoff opponent with home-court advantage.
+- **Compare builds and share hunts.** Pin a build, then run it against your current setup with paired seeds. Share a code with the build, seed, and milestones. Results show which conditions missed, and the record book tracks personal highs across hunts on your device.
 - **Choose how the goals count.** Independent hunts can complete each goal on a different attempt. Combined hunts check whether all the goals happen within one simulated timeline.
 - **See every result that matters.** Track attempts, the first success, the closest result, the latest eligible result, and the next closest attempt. Inspect saved game results and reopen earlier hunts from your device. Fixed samples show a success-rate estimate once enough attempts are in.
 - **Run at your pace.** Set an attempt or runtime limit, or choose no limit. Pause, resume, or stop from the dashboard. Background workers run the hunts while you use the controls, and local checkpoints preserve completed attempts.
@@ -29,6 +31,9 @@
 - **A clearer Career dashboard.** Find your next decision, season recap, and career history in one place. Save and reuse builds in the **Build Library**, or share a build code.
 - **Custom starting points.** Choose a starting age and year, enter the draft or join a team, and set how quickly your player develops.
 - **Career Office.** Meet with your coach about minutes and shot opportunities, pick a weekly training plan, work with a veteran mentor, and choose an injury return plan. See how your role and your coach’s trust develop over time.
+- **Make more career decisions.** Compare free-agent offers by projected minutes, shots, teammates, and title chances. Change your offensive role and defensive assignment, mentor a younger teammate, and accept a national-team invitation or rest during the summer.
+- **Follow rivalries and records.** See your best scoring game and playoff series against each rival. Track your pace toward the next player on the all-time lists.
+- **Start a two-player Career.** Before your rookie debut, create a separate save and put a second rookie on your team or another team. Follow both players in the same league.
 - **Agent negotiations.** Counter for higher pay, more security, or a bigger role. Rank your preferred trade destinations and review contract counteroffers before accepting.
 - **Historical Career competition.** Choose a draft era to face its real NBA players. The Competition tab shows your next opponent, your teammates, and the MVP, Defensive Player, Rookie, Sixth Man, and Most Improved races. Revisit final ballots and teammate stats by season after retirement.
 - **Career head-to-head.** Search for any opponent you’ve faced and compare your stat lines and team record against them by season. Filter regular-season games or the play-in and playoffs. Each meeting counts when both players logged minutes on opposing teams.

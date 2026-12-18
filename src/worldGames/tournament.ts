@@ -56,6 +56,7 @@ export interface PickOptions {
   declines?: (p: PlayerSeason) => boolean;
   /** Ids to take first, in this order (your own picks). */
   chosen?: string[];
+  invited?: string;
 }
 
 /** A country's twelve: its best available players, then home-league players for any spots left. */
@@ -63,10 +64,11 @@ export function pickTeam(country: string, pool: PlayerSeason[], o: PickOptions):
   const byId = new Map(pool.map(p => [p.playerId, p]));
   const declined: string[] = [];
   const team: PlayerSeason[] = [];
-  for (const id of o.chosen ?? []) { const p = byId.get(id); if (p && team.length < ROSTER_SIZE && !team.includes(p)) team.push(p); }
+  for (const id of o.chosen ?? (o.invited ? [o.invited] : [])) { const p = byId.get(id); if (p && team.length < ROSTER_SIZE && !team.includes(p)) team.push(p); }
   if (!o.chosen?.length) {
     for (const p of [...pool].sort((a, b) => gameOverall(b, o.ratingBalance) - gameOverall(a, o.ratingBalance))) {
       if (team.length >= ROSTER_SIZE) break;
+      if (o.invited === p.playerId && team.includes(p)) continue;
       if (o.declines?.(p)) { declined.push(p.playerId); continue; }
       team.push(p);
     }

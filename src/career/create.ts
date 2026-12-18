@@ -19,7 +19,7 @@ export type Progress = Record<CategoryId, number>;
 export const MAX_PROGRESS = 1.15;
 export const START_AGE = 19;
 
-export interface Identity { name: string; pos: Position; jersey: number; hometown?: string }
+export interface Identity { name: string; pos: Position; jersey: number; hometown?: string; nationality?: string }
 /** How much of his prime a rookie brings: late bloomers start further back and peak a little higher. */
 export type Readiness = 'raw' | 'balanced' | 'ready' | 'exact';
 export const READINESS: Record<Readiness, { name: string; blurb: string; start: number; primeBonus: number }> = {
@@ -103,7 +103,7 @@ export function buildPlayer(id: Identity, prime: Prime, progress: Progress, read
   p = withLocks(p, locks);
   const rng = new RNG(seed);
   const positions = positionsFrom(id.pos, prime.size['physical.heightInches']);
-  p = { ...p, positions, jerseyNumber: id.jersey, source: 'user', firstName: id.name.split(' ')[0], lastName: id.name.split(' ').slice(1).join(' ') || id.name,
+  p = { ...p, positions, jerseyNumber: id.jersey, source: 'user', nationality: id.nationality, firstName: id.name.split(' ')[0], lastName: id.name.split(' ').slice(1).join(' ') || id.name,
   };
   p = { ...p, tendencies: tendenciesFor(p), ballHandlerPriority: clamp(categoryScore(vals.playmaking) - 10 + rng.nextInt(5), 5, 95) };
   const overall = calculateOverall(p);

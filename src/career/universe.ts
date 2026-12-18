@@ -7,6 +7,7 @@ export interface UniverseGame {
   id: string;
   round: number;
   stage?: string;
+  series?: { id: string; winner: string };
   home: TeamBoxScore;
   away: TeamBoxScore;
 }
@@ -59,7 +60,8 @@ export function captureUniverseSeason(league: League, playerId: string): Univers
     series.games.forEach((result, index) => {
       const { homeBox: home, awayBox: away } = result;
       if ((home.players[playerId]?.minutes ?? 0) > 0 || (away.players[playerId]?.minutes ?? 0) > 0) {
-        games.push({ id: `${series.id}-${index}`, stage: `Playoffs · Round ${series.round + 1}`, round: index + 1, home, away });
+        games.push({ id: `${series.id}-${index}`, stage: `Playoffs · Round ${series.round + 1}`, round: index + 1, home, away,
+          series: series.winnerTeamId ? { id: series.id, winner: series.winnerTeamId } : undefined });
       }
     });
   }

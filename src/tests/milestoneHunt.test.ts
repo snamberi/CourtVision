@@ -22,6 +22,7 @@ import { findPlayer, newCareerMeta, removeFromLeague, retire, startOnTeam } from
 import { primeFromSandbox, sandboxBuild, startProgress } from '../career/create';
 import { careerPlayerForHunt } from '../milestone/careerPlayer';
 import { emptySeasonStatTotals } from '../simulation/types';
+import { decodeHuntChallenge, encodeHuntChallenge, RECORD_CHALLENGES } from '../milestone/challenges';
 
 const goal = (id: number, unit: Milestone['unit'], metric: string, value: number): Milestone =>
   ({ id, unit, groups: [[{ metric, op: '>=', value, minimum: 1 }]] });
@@ -71,6 +72,7 @@ it('replays an imported Career build with its own attributes and fresh stats', a
   const record = attempt.matches[1]!;
   expect(record.success).toBe(true);
   const reloaded = prepareHunt(data, JSON.parse(JSON.stringify(careerConfig)) as HuntConfig);
+  expect(decodeHuntChallenge(encodeHuntChallenge(careerConfig)).careerPlayer?.build.attributes).toEqual(player.attributes);
   const replay = await simulateHuntAttempt(reloaded, 'game', 76, goals, { inspect: record.observation.key });
   expect(replay.matches).toEqual(attempt.matches);
   expect(replay.box?.homeBox.players[hunt.playerId] ?? replay.box?.awayBox.players[hunt.playerId]).toBeDefined();
@@ -78,6 +80,48 @@ it('replays an imported Career build with its own attributes and fresh stats', a
   expect(careerPlayerForHunt(retired).build).toEqual(snapshot.build);
   expect(careerPlayerForHunt({ ...retired, retiredBuild: undefined }).reconstructed).toBe(true);
 }, 60_000);
+
+it('round-trips record challenges and tallies paired attempts and sole misses', () => {
+  const preset = RECORD_CHALLENGES[2];
+  const milestone = { id: 1, unit: preset.unit, groups: [preset.conditions] };
+  const config: HuntConfig = { ...options, seed: 52, milestones: [milestone], comparison: { player: 'jordami01', endYear: 1988 } };
+  expect(decodeHuntChallenge(encodeHuntChallenge(config))).toEqual(config);
+  expect(() => decodeHuntChallenge('CVH1.bad!')).toThrow(/valid/);
+  const scenario = newHunt(config, 'pair');
+  const task = nextTasks(scenario, 1)[0];
+  const a = evaluate(milestone, { ...observation, stats: { mvp: 1, dpoy: 0 } })!;
+  const b = evaluate(milestone, { ...observation, stats: { mvp: 1, dpoy: 1 } })!;
+  const counts = { games: 100, seasons: 1, careers: 0 };
+  const result = acceptAttempt(scenario, task, {
+    matches: { 1: a }, counts,
+    comparison: { matches: { 1: b }, counts },
+  }, 30);
+  expect(result.config.sample).toBe('fixed');
+  expect(result.counts.games).toBe(200);
+  expect(result.milestones[1].paired).toEqual({ attempts: 1, both: 0, primary: 0, comparison: 1 });
+  expect(result.milestones[1].conditions?.[0]).toEqual([
+    { checked: 1, failed: 0, onlyMiss: 0 }, { checked: 1, failed: 1, onlyMiss: 1 },
+  ]);
+});
+
+it('evaluates consecutive appearances inside a season and keeps unrelated game records', async () => {
+  const milestone = { ...goal(1, 'game', 'minutes', 0.1), streak: 2 };
+  const { league, extras } = generateFullLeague(354, 4, 10, 8, '2025', { priorSeasons: false });
+  const team = league.teams[0];
+  const playerId = team.seasons[0].playerId;
+  const world: HuntWorld = { league: { ...league, settings: { ...league.settings, injuriesEnabled: false } }, extras,
+    playerId, teamId: team.teamId, start: 2025, simulationDetail: 'fast' };
+  expect(planHunt({ ...options, milestones: [milestone] })).toEqual([{ scope: 'season', ids: [1] }]);
+  const result = await simulateHuntAttempt(world, 'season', 43, [milestone], { records: true });
+  expect(result.matches[1]).toMatchObject({ success: true, streak: 2 });
+  expect(result.records?.points?.value).toBeGreaterThan(0);
+  const awayGoal = { ...goal(2, 'playoffGame', 'points', 20), opponent: { player: 'Opponent', away: true, homeCourtAdvantage: true } };
+  const game = { ...observation, unit: 'playoffGame' as const, stats: { points: 25 },
+    opponent: { players: ['Opponent'], away: true, topFiveDefense: false, homeCourtAdvantage: true } };
+  expect(evaluate(awayGoal, game)?.success).toBe(true);
+  expect(evaluate(awayGoal, { ...game, opponent: { ...game.opponent, players: [] } })).toBeUndefined();
+  expect(evaluate(awayGoal, { ...game, opponent: { ...game.opponent, homeCourtAdvantage: false } })).toBeUndefined();
+}, 30_000);
 
 describe('Milestone Hunt conditions', () => {
   it('keeps AND conditions in one observation and applies the denominator for each OR branch', () => {

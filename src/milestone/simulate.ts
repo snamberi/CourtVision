@@ -13,7 +13,7 @@ import { autoGeneratePlayoffBracket, simulateFullPlayoffs } from '../simulation/
 import { emptySeasonStatTotals, type PlayerSeason } from '../simulation/types';
 import { simulateCareerRound } from '../workers/careerRound';
 import { cannotRecover, evaluate, lineFor, numbersFor, permanentCareerGoal, type Match, type Observation } from './evaluate';
-import { AWARDS, DOUBLES, emptyCounts, FEATS, HIGHS, metricFor, type Counts, type Milestone, type Scope, type Unit } from './model';
+import { AWARDS, DOUBLES, emptyCounts, FEATS, HIGHS, HUNT_RECORD_STATS, metricFor, type Counts, type HuntRecords, type Milestone, type Scope, type Unit } from './model';
 import type { HuntWorld } from './player';
 
 export interface Attempt {
@@ -21,8 +21,12 @@ export interface Attempt {
   latestMatches?: Partial<Record<number, Match>>;
   counts: Counts;
   box?: GameResult;
+  records?: HuntRecords;
+  comparison?: Attempt;
 }
+const recordKeys = Object.keys(HUNT_RECORD_STATS) as (keyof HuntRecords)[];
 const gameSetups = new WeakMap<HuntWorld, { games: ScheduledGame[]; teams: Map<string, ReturnType<typeof teamGameInput>> }>();
+const defenseRanks = new WeakMap<League['teams'], Set<string>>();
 const milestonePlans = new WeakMap<Milestone[], ReturnType<typeof compileMilestones>>();
 
 function compileMilestones(milestones: Milestone[]) {
@@ -71,11 +75,17 @@ function addGame(total: ReturnType<typeof emptySeasonStatTotals>, line: NonNulla
 }
 
 export async function simulateHuntAttempt(world: HuntWorld, scope: Scope, seed: number, milestones: Milestone[],
-  opts: { detailed?: boolean; inspect?: string; onProgress?: (counts: Counts) => void } = {}): Promise<Attempt> {
+  opts: { detailed?: boolean; inspect?: string; records?: boolean; onProgress?: (counts: Counts) => void } = {}): Promise<Attempt> {
   const { playerId, teamId } = world;
   const matches: Record<number, Match> = {};
   const latestMatches: Record<number, Match> | undefined = scope === 'game' ? undefined : {};
   const counts = emptyCounts();
+  const records: HuntRecords | undefined = opts.records ? {} : undefined;
+  const streaks = new Map<number, number>();
+  const needsPlayers = milestones.some(m => m.opponent?.player);
+  const needsDefense = milestones.some(m => m.opponent?.topFiveDefense);
+  const needsOpponent = milestones.some(m => m.opponent);
+  let ratingLeague = world.league;
   const headless = !opts.detailed && !opts.inspect;
   const compact = headless && world.lightweight !== false;
   let plan = milestonePlans.get(milestones);
@@ -91,20 +101,50 @@ export async function simulateHuntAttempt(world: HuntWorld, scope: Scope, seed: 
   const hit = (observation: Observation) => {
     for (const milestone of byUnit.get(observation.unit) ?? []) {
       if (matches[milestone.id]?.success) continue;
-      const result = evaluate(milestone, observation);
+      let result = evaluate(milestone, observation);
+      const goal = milestone.streak ?? 1;
+      if (goal > 1) {
+        const streak = result?.success ? (streaks.get(milestone.id) ?? 0) + 1 : 0;
+        streaks.set(milestone.id, streak);
+        if (result) result = { ...result, streak, success: streak >= goal, distance: Math.max(0, goal - streak) + Math.min(0.99, result.distance) };
+      }
       if (!result) continue;
       if (latestMatches) latestMatches[milestone.id] = result;
       if (!matches[milestone.id] || result.distance < matches[milestone.id].distance) matches[milestone.id] = result;
     }
   };
-  const game = (result: GameResult, unit: 'game' | 'playoffGame', season: string, id: string, league: League) => {
+  const game = (result: GameResult, unit: 'game' | 'playoffGame', season: string, id: string, league: League, advantage?: string | null) => {
     const key = `${season}:${unit}:${id}`;
     if (key === opts.inspect) box = result;
-    if (checked(unit)) return;
+    if (checked(unit) && !records) return;
     const side = lineFor(result, playerId);
     if (!side) return;
+    const detail = `${result.awayTeamId} ${result.awayScore} · ${result.homeTeamId} ${result.homeScore}`;
+    if (records) for (const stat of recordKeys) {
+      const value = stat === 'rebounds' ? side.line.oreb + side.line.dreb : side.line[stat];
+      if (value > (records[stat]?.value ?? -1)) records[stat] = { value, season, detail, playoff: unit === 'playoffGame' };
+    }
+    if (checked(unit)) return;
+    const away = side.team === result.awayTeamId;
+    const opponentBox = away ? result.homeBox : result.awayBox;
+    let topFiveDefense = false;
+    if (needsDefense) {
+      let ranks = defenseRanks.get(ratingLeague.teams);
+      if (!ranks) {
+        ranks = new Set(ratingLeague.teams.map(t => ({ id: t.teamId, defense: t.seasons.map(p => {
+          const d = p.attributes.defense;
+          return (d.perimeterDefense + d.interiorDefense + d.helpDefense + d.defensiveAwareness) / 4;
+        }).sort((a, b) => b - a).slice(0, 8) })).map(({ id, defense }) =>
+          ({ id, rating: defense.reduce((sum, rating) => sum + rating, 0) / Math.max(1, defense.length) }))
+          .sort((a, b) => b.rating - a.rating).slice(0, 5).map(t => t.id));
+        defenseRanks.set(ratingLeague.teams, ranks);
+      }
+      topFiveDefense = ranks.has(opponentBox.teamId);
+    }
     const team = league.teams.find(t => t.teamId === side.team)?.name ?? side.team;
-    hit({ unit, key, season, team, detail: `${result.awayTeamId} ${result.awayScore} · ${result.homeTeamId} ${result.homeScore}`,
+    hit({ unit, key, season, team, detail, ...(needsOpponent ? { opponent: { away, topFiveDefense,
+      homeCourtAdvantage: advantage === opponentBox.teamId, players: needsPlayers
+        ? Object.values(opponentBox.players).filter(p => p.minutes > 0).map(p => p.playerId) : [] } } : {}),
       stats: { ...numbersFor(side.line, undefined, selectStats(unit)),
         win: Number(side.team === (result.homeScore > result.awayScore ? result.homeTeamId : result.awayTeamId)), margin: side.margin } });
   };
@@ -129,7 +169,7 @@ export async function simulateHuntAttempt(world: HuntWorld, scope: Scope, seed: 
     });
     counts.games++;
     game(result, 'game', league.season ?? String(world.start), picked.id, league);
-    return { matches, counts, box };
+    return { matches, counts, box, ...(records ? { records } : {}) };
   }
 
   const summarizeSeason = (league: League, awards?: SeasonAwards) => {
@@ -143,8 +183,9 @@ export async function simulateHuntAttempt(world: HuntWorld, scope: Scope, seed: 
     counts.seasons++;
     counts.games += league.schedule.filter(g => g.played).length + postseason.reduce((n, series) => n + series.games.length, 0)
       + playIn.filter(g => g.result).length;
-    if (!checked('game') || opts.inspect) for (const g of league.schedule) {
-      if (g.result && (g.homeTeamId === playerTeam?.teamId || g.awayTeamId === playerTeam?.teamId)) game(g.result, 'game', season, g.id, league);
+    streaks.clear();
+    if (!checked('game') || opts.inspect || records) for (const g of league.schedule) {
+      if (g.result) game(g.result, 'game', season, g.id, league);
     }
     const champion = Number(!!bracket?.championTeamId && bracket.championTeamId === playerTeam?.teamId);
     const finals = bracket?.rounds.at(-1)?.[0];
@@ -161,11 +202,11 @@ export async function simulateHuntAttempt(world: HuntWorld, scope: Scope, seed: 
         ...(awards ? awardFlags(awards, playerId) : {}), champion, fmvp,
       } });
     }
-    if (!playerTeam || (checked('playoffs') && checked('series') && checked('playoffGame') && !opts.inspect)) return;
+    if (!playerTeam || (checked('playoffs') && checked('series') && checked('playoffGame') && !opts.inspect && !records)) return;
     const teamPostseason = postseason.filter(s => s.teamAId === playerTeam.teamId || s.teamBId === playerTeam.teamId);
     const teamPlayIn = playIn.filter(g => g.result && (g.teamAId === playerTeam.teamId || g.teamBId === playerTeam.teamId));
     let wins = 0, losses = 0, margin = 0, seriesWins = 0;
-    for (const entry of teamPlayIn) game(entry.result!, 'playoffGame', season, entry.id, league);
+    for (const entry of teamPlayIn) game(entry.result!, 'playoffGame', season, entry.id, league, entry.teamAId);
     for (const series of teamPostseason) {
       if (!series.games.length || !series.winnerTeamId) continue;
       const a = series.teamAId === playerTeam.teamId;
@@ -174,7 +215,7 @@ export async function simulateHuntAttempt(world: HuntWorld, scope: Scope, seed: 
       const total = emptySeasonStatTotals();
       let seriesMargin = 0;
       series.games.forEach((result, i) => {
-        game(result, 'playoffGame', season, `${series.id}:${i}`, league);
+        game(result, 'playoffGame', season, `${series.id}:${i}`, league, series.teamAId);
         if (!checked('series')) {
           const side = lineFor(result, playerId);
           if (side) addGame(total, side.line);
@@ -214,12 +255,12 @@ export async function simulateHuntAttempt(world: HuntWorld, scope: Scope, seed: 
     const result = needsPostseason
       ? simulateFullPlayoffs(autoGeneratePlayoffBracket(regular), regular, seed + 1000, headless, compact).league : regular;
     summarizeSeason(result, units.has('season') && AWARDS.some(([id]) => wants('season', id)) ? computeSeasonAwards(result, awardOptions(undefined)) : undefined);
-    return { matches, latestMatches, counts, box };
+    return { matches, latestMatches, counts, box, ...(records ? { records } : {}) };
   }
 
   let { league, extras } = world;
   const stableGoals = compact ? (byUnit.get('career') ?? []).map(permanentCareerGoal) : [];
-  const canFinishEarly = stableGoals.length > 0 && stableGoals.every(m => m.groups.length > 0);
+  const canFinishEarly = !milestones.some(m => (m.streak ?? 1) > 1) && stableGoals.length > 0 && stableGoals.every(m => m.groups.length > 0);
   const awardGoals = canFinishEarly && stableGoals.some(m => m.groups.some(group =>
     group.some(condition => AWARDS.some(([id]) => id === condition.metric))));
   const careerToDate = (player: PlayerSeason) => careerSummary({
@@ -242,6 +283,7 @@ export async function simulateHuntAttempt(world: HuntWorld, scope: Scope, seed: 
   // The cap protects the browser from custom rules or an exceptionally long non-retiring career.
   for (let year = 0; year < 55; year++) {
     const yearSeed = seed + year * 101_111;
+    ratingLeague = league;
     const openingPlayer = canFinishEarly ? findPlayer(league, extras, playerId)?.player : undefined;
     const awardsSoFar = awardGoals && openingPlayer ? countAwards(league, openingPlayer, world.start) : {};
     let stoppedEarly = false;
@@ -253,7 +295,7 @@ export async function simulateHuntAttempt(world: HuntWorld, scope: Scope, seed: 
         const g = current.schedule[scanned++];
         if (!g.result || !lineFor(g.result, playerId)) continue;
         playedByTarget = true;
-        if (!checked('game')) game(g.result, 'game', current.season ?? String(world.start), g.id, current);
+        if (!checked('game') || records) game(g.result, 'game', current.season ?? String(world.start), g.id, current);
       }
       if (playedByTarget) {
         const p = findPlayer(current, extras, playerId)?.player;
@@ -322,5 +364,5 @@ export async function simulateHuntAttempt(world: HuntWorld, scope: Scope, seed: 
     ({ league, extras } = next);
     if (!findPlayer(league, extras, playerId)) break;
   }
-  return { matches, latestMatches, counts, box };
+  return { matches, latestMatches, counts, box, ...(records ? { records } : {}) };
 }

@@ -6,6 +6,7 @@ import { buildRealPlayer } from '../history/realPlayers';
 import { calculateOverall } from '../simulation/engine/overall';
 import { computeAskingSalary, hasRosterRoom, movePlayerToTeam, signFreeAgent, waiveToFreeAgency, type GMLeagueExtras } from '../simulation/gm';
 import { CAREER_PROGRESSION, findPlayer, replacePlayer } from '../career/career';
+import { captureCareerPlayerBuild } from '../career/playerBuild';
 import { collectPlayerIds, uniquePlayerId } from '../simulation/playerIds';
 import { generateSeasonSchedule, type League } from '../simulation/league';
 import type { GameSettings, PlayerSeason } from '../simulation/types';
@@ -109,7 +110,7 @@ function placeCareerPlayer(h: NbaHistory, config: HuntConfig, start: number, tea
   const playerId = uniquePlayerId(build.playerId, collectPlayerIds(world.league, world.extras));
   const { league, extras } = openRosterSpot(world.league, world.extras, teamId, playerId);
   const player: PlayerSeason = {
-    ...structuredClone(build), playerId, season: String(start), teamId: null, source: 'user', highRatings: true,
+    ...structuredClone(captureCareerPlayerBuild(build)), playerId, season: String(start), teamId: null, source: 'user', highRatings: true,
     minutes: { ...build.minutes, target: build.minutes.baselineTarget ?? build.minutes.target, baselineTarget: undefined },
   };
   const signed = signFreeAgent(league, { ...extras, freeAgencyOpen: true, freeAgents: [...extras.freeAgents, player] }, playerId, teamId,

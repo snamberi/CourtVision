@@ -1,8 +1,9 @@
-import type { Match } from './evaluate';
-import { emptyCounts, planHunt, type Counts, type HuntConfig, type Scope } from './model';
+import { conditionPasses, type Match } from './evaluate';
+import { emptyCounts, planHunt, type Counts, type HuntConfig, type HuntRecords, type Scope } from './model';
 import type { Attempt } from './simulate';
 
 export interface RecordedMatch extends Match { attempt: number; scopeAttempt?: number; seed: number; scope: Scope; elapsed: number }
+interface PairedCounts { attempts: number; both: number; primary: number; comparison: number }
 interface MilestoneStatus {
   evaluated: number;
   eligible: number;
@@ -11,6 +12,8 @@ interface MilestoneStatus {
   best?: RecordedMatch;
   nextClosest?: RecordedMatch;
   latest?: RecordedMatch;
+  conditions?: { checked: number; failed: number; onlyMiss: number }[][];
+  paired?: PairedCounts;
 }
 export interface HuntState {
   version: 1;
@@ -25,6 +28,9 @@ export interface HuntState {
   milestones: Record<number, MilestoneStatus>;
   jointSuccesses: number;
   jointFirst?: Record<number, RecordedMatch>;
+  records?: HuntRecords;
+  comparisonRecords?: HuntRecords;
+  jointPaired?: PairedCounts;
   reason?: 'achieved' | 'sample' | 'time' | 'stopped';
 }
 export interface Task { attempt: number; lane: number; ordinal: number; scope: Scope; seed: number; ids: number[] }
@@ -46,12 +52,42 @@ function huntSeed(base: number, ordinal: number, scope: Scope): number {
 }
 
 export function newHunt(config: HuntConfig, id: string = crypto.randomUUID(), started = Date.now()): HuntState {
+  if (config.comparison) config = { ...config, sample: 'fixed' };
   return {
     version: 1, id, started, config, attempts: 0, counts: emptyCounts(), elapsed: 0, nextLane: 0,
     lanes: planHunt(config).map(lane => ({ ...lane, attempts: 0 })),
     milestones: Object.fromEntries(config.milestones.map(m => [m.id, { evaluated: 0, eligible: 0, successes: 0 }])),
     jointSuccesses: 0,
   };
+}
+
+export function mergeHuntRecords(previous?: HuntRecords, current?: HuntRecords): HuntRecords | undefined {
+  if (!current) return previous;
+  const merged = { ...previous };
+  for (const stat of Object.keys(current) as (keyof HuntRecords)[]) {
+    const line = current[stat]!;
+    if (line.value > (merged[stat]?.value ?? -1)) merged[stat] = line;
+  }
+  return merged;
+}
+
+function conditionCounts(state: MilestoneStatus, match: Match | undefined, milestone: HuntConfig['milestones'][number]) {
+  if (!match) return state.conditions;
+  return milestone.groups.map((group, g) => {
+    const passed = group.map(condition => conditionPasses(milestone.unit, condition, match.observation));
+    const misses = passed.filter(value => value !== true).length;
+    return group.map((_, i) => {
+      const old = state.conditions?.[g]?.[i] ?? { checked: 0, failed: 0, onlyMiss: 0 };
+      return { checked: old.checked + Number(passed[i] !== undefined), failed: old.failed + Number(passed[i] === false),
+        onlyMiss: old.onlyMiss + Number(passed[i] === false && misses === 1) };
+    });
+  });
+}
+
+function pairedCounts(previous: PairedCounts | undefined, a: boolean, b: boolean): PairedCounts {
+  const old = previous ?? { attempts: 0, both: 0, primary: 0, comparison: 0 };
+  return { attempts: old.attempts + 1, both: old.both + Number(a && b),
+    primary: old.primary + Number(a && !b), comparison: old.comparison + Number(b && !a) };
 }
 
 function activeIds(state: HuntState, ids: number[]) {
@@ -99,6 +135,7 @@ export function acceptAttempt(state: HuntState, task: Task, result: Attempt, ela
     const nextClosest = improved ? old.best : recorded && (!old.nextClosest || recorded.distance < old.nextClosest.distance)
       ? recorded : old.nextClosest;
     if (recorded?.success) joint[id] = recorded;
+    const goal = state.config.milestones.find(m => m.id === id)!;
     milestones[id] = {
       evaluated: old.evaluated + 1, eligible: old.eligible + Number(!!match),
       successes: old.successes + Number(!!match?.success),
@@ -106,13 +143,19 @@ export function acceptAttempt(state: HuntState, task: Task, result: Attempt, ela
       best: improved ? recorded : old.best,
       nextClosest,
       latest: latest && latest !== match ? record(latest) : recorded ?? old.latest,
+      conditions: conditionCounts(old, match, goal),
+      ...(result.comparison ? { paired: pairedCounts(old.paired, !!match?.success, !!result.comparison.matches[id]?.success) } : {}),
     };
   }
   const completedTogether = state.config.mode === 'combined' && Object.keys(joint).length === state.config.milestones.length;
   const next = {
-    ...state, milestones, attempts: task.attempt, elapsed,
-    counts: { games: state.counts.games + result.counts.games, seasons: state.counts.seasons + result.counts.seasons,
-      careers: state.counts.careers + result.counts.careers },
+    ...state, milestones, attempts: task.attempt, elapsed, records: mergeHuntRecords(state.records, result.records),
+    comparisonRecords: mergeHuntRecords(state.comparisonRecords, result.comparison?.records),
+    jointPaired: result.comparison && state.config.mode === 'combined' ? pairedCounts(state.jointPaired, completedTogether,
+      state.config.milestones.every(m => result.comparison?.matches[m.id]?.success)) : state.jointPaired,
+    counts: { games: state.counts.games + result.counts.games + (result.comparison?.counts.games ?? 0),
+      seasons: state.counts.seasons + result.counts.seasons + (result.comparison?.counts.seasons ?? 0),
+      careers: state.counts.careers + result.counts.careers + (result.comparison?.counts.careers ?? 0) },
     nextLane: (task.lane + 1) % state.lanes.length,
     lanes: state.lanes.map((lane, i) => i === task.lane ? { ...lane, attempts: task.ordinal } : lane),
     jointSuccesses: state.jointSuccesses + Number(completedTogether),
