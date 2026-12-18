@@ -3,7 +3,7 @@ import { duplicateBuild, sortBuilds, type SavedBuild } from '../career/buildLibr
 import { sandboxBuild } from '../career/create';
 import { topRivals, type CareerMatchup } from '../career/headToHead';
 import { hallOfFameProgress } from '../components/career/HallOfFameMeter';
-import { checkMilestone, metricFor, newMilestone, type HuntConfig, type Milestone } from '../milestone/model';
+import { checkMilestone, metricFor, newMilestone, type Milestone } from '../milestone/model';
 import { addTemplate, MILESTONE_TEMPLATES } from '../milestone/templates';
 import { recordClutchRound } from '../retention/clutchStreak';
 

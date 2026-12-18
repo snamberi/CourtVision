@@ -64,7 +64,7 @@ it('opens the most recent completed month and shows live placement when switchin
   expect(await within(recap).findByText('Final place')).toBeTruthy();
   expect(within(recap).getByText('#12')).toBeTruthy();
   expect(within(recap).getByText('#3')).toBeTruthy();
-  expect(within(recap).getByText('Gold')).toBeTruthy();
+  expect(within(recap).getAllByText('Gold').some(element => element.tagName === 'DD')).toBe(true);
   expect(within(recap).getByText('Ranked Hunt · Clutch Calls')).toBeTruthy();
   fireEvent.change(within(recap).getByRole('combobox', { name: 'Season' }), { target: { value: active } });
   expect(within(recap).getByText('Latest place')).toBeTruthy();
