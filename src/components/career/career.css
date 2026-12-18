@@ -340,7 +340,7 @@ div.mp-callout { cursor: default; }
 
 .career-hof-meter { display: grid; gap: 4px; margin-top: 8px; max-width: 320px; }
 .career-hof-heading { display: flex; justify-content: space-between; gap: 8px; margin: 0; }
-.career-hof-bar { position: relative; height: 10px; border-radius: 5px; background: rgba(255, 255, 255, .14); overflow: hidden; }
-.career-hof-bar > i { display: block; height: 100%; background: #f47b20; }
-.career-hof-bar > i[data-status='yes'], .career-hof-bar > i[data-status='first-ballot'] { background: #ffd166; }
-.career-hof-mark { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255, 255, 255, .7); }
+.career-hof-bar { position: relative; height: 10px; border-radius: 5px; background: var(--c-bg-ffffff24, rgba(255, 255, 255, .14)); overflow: hidden; }
+.career-hof-bar > i { display: block; height: 100%; background: var(--c-bg-f47b20, #f47b20); }
+.career-hof-bar > i[data-status='yes'], .career-hof-bar > i[data-status='first-ballot'] { background: var(--c-bg-ffd166, #ffd166); }
+.career-hof-mark { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--c-bg-ffffffb3, rgba(255, 255, 255, .7)); }

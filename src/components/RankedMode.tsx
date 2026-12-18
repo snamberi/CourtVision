@@ -9,7 +9,7 @@ import { weekEndsAt, weekKey } from '../retention/week';
 import { Ranked } from './cloud/Community';
 import { MenuHeading } from './menu/MenuScreen';
 import { ClutchCalls } from './RankedChallenges';
-import { RankedPass } from './RankedPass';
+import { NextPassReward, RankedPass } from './RankedPass';
 import { RankedRecap } from './RankedRecap';
 import { PixelIcon } from './PixelIcon';
 import './rankedMode.css';
@@ -161,6 +161,7 @@ export function RankedMode({ inHunt, onBack, onHunt, onLeaveHunt, onDaily, onReb
       <section className="arena-panel" aria-labelledby="ranked-events-heading">
         <h2 id="ranked-events-heading">More ways to score</h2>
         <div className="ranked-events">
+          <NextPassReward accountId={id} enabled={cloudEnabled} season={season} syncAt={account.sync.publishedAt ?? null} onOpen={() => setTab('pass')} />
           <button className="arena-row" type="button" onClick={() => setTab('clutch')}><PixelIcon name="clock" size={18} /><span className="arena-row-copy"><strong>Clutch Calls</strong><small>5 points per win · Unlimited rounds</small></span></button>
           <button className="arena-row" type="button" onClick={onDaily}><PixelIcon name="calendar" size={18} /><span className="arena-row-copy"><strong>Daily Legend</strong><small>Up to 40 points per day</small></span></button>
           <button className="arena-row" type="button" onClick={onRebuild}><PixelIcon name="hammer" size={18} /><span className="arena-row-copy"><strong>Weekly Rebuild</strong><small>Up to 100 points per week</small></span></button>

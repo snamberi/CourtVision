@@ -26,6 +26,46 @@ function CosmeticPreview({ id }: { id: string }) {
   return <span>Profile cosmetic</span>;
 }
 
+/** What the next Ranked Pass tier gives, as one line. */
+export function rewardLine(reward: RankedPassReward) {
+  if (reward.cosmetic) {
+    const item = [...PASS_ICONS, ...PASS_NAME_COLORS, ...PASS_FRAMES].find(entry => entry.id === reward.cosmetic);
+    const kind = PASS_ICONS.some(entry => entry.id === reward.cosmetic) ? 'profile icon' : PASS_NAME_COLORS.some(entry => entry.id === reward.cosmetic) ? 'name color' : PASS_FRAMES.some(entry => entry.id === reward.cosmetic) ? 'portrait frame' : 'profile cosmetic';
+    return item ? `${item.name} ${kind}` : 'A profile cosmetic';
+  }
+  return describeReward(reward) || 'A reward';
+}
+
+/** The next tier still locked, the XP it needs and how many tiers wait to be claimed. */
+export function nextPassStep(pass: RankedPassState) {
+  const unlocked = pass.rewards.filter(reward => reward.xp <= pass.xp);
+  const next = pass.rewards.filter(reward => reward.xp > pass.xp).sort((a, b) => a.xp - b.xp)[0] ?? null;
+  return { next, xpToGo: next ? next.xp - pass.xp : 0, ready: unlocked.filter(reward => !reward.claimed).length };
+}
+
+/** The Ranked home's line about the pass: the next reward, the XP it still needs and anything ready to claim. */
+export function NextPassReward({ accountId, enabled, season, syncAt, onOpen }: {
+  accountId: string | null; enabled: boolean; season: string; syncAt: number | null; onOpen: () => void;
+}) {
+  const [pass, setPass] = useState<{ key: string; value: RankedPassState | null } | null>(null);
+  const key = `${accountId}:${season}:${syncAt ?? ''}`;
+  useEffect(() => {
+    if (!enabled || !accountId) return;
+    let active = true;
+    void Promise.resolve().then(() => (active ? rankedPass(season) : null)).then(value => { if (active) setPass({ key, value: value ?? null }); }, () => { if (active) setPass({ key, value: null }); });
+    return () => { active = false; };
+  }, [accountId, enabled, season, key]);
+  if (!enabled || !accountId || !pass?.value) return null;
+  const { next, xpToGo, ready } = nextPassStep(pass.value);
+  return <button className="arena-row ranked-next-pass" type="button" onClick={onOpen}>
+    <PixelIcon name="trophy" size={18} />
+    <span className="arena-row-copy">
+      <strong>{next ? `Next Pass reward · Tier ${next.tier}: ${rewardLine(next)}` : 'Ranked Pass complete'}</strong>
+      <small>{next ? `${xpToGo.toLocaleString()} XP to go` : `All 45 tiers unlocked for ${seasonLabel(season)}`}{ready > 0 ? ` · ${ready} ready to claim` : ''}</small>
+    </span>
+  </button>;
+}
+
 const errorText = (failure: unknown) => failure instanceof Error ? failure.message : 'Could not connect to Ranked. Try again.';
 const REWARD_TIERS = 30;
 

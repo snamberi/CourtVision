@@ -5,13 +5,13 @@
 .gm-award-badge b { font-weight: 800; }
 .gm-award-badge small { color: var(--menu-muted, inherit); font-size: .78em; }
 .gm-award-badge em { font-style: normal; font-weight: 800; color: var(--gm-award-color, var(--menu-accent)); }
-.gm-award-year { --gm-award-color: #ffd166; --gm-award-line: color-mix(in srgb, #ffd166 55%, var(--menu-line)); }
-.gm-award-month { --gm-award-color: #c9d6e3; --gm-award-line: color-mix(in srgb, #c9d6e3 45%, var(--menu-line)); }
-.gm-award-all-gm-1, .gm-award-all-gm-2, .gm-award-all-gm-3 { --gm-award-color: #7fc8ff; --gm-award-line: color-mix(in srgb, #7fc8ff 45%, var(--menu-line)); }
-.gm-award-legacy { --gm-award-color: #c18cff; --gm-award-line: color-mix(in srgb, #c18cff 45%, var(--menu-line)); }
-.gm-award-week { --gm-award-color: #e0975a; --gm-award-line: color-mix(in srgb, #e0975a 45%, var(--menu-line)); }
+.gm-award-year { --gm-award-color: var(--c-any-ffd166, #ffd166); --gm-award-line: color-mix(in srgb, var(--c-border-ffd166, #ffd166) 55%, var(--menu-line)); }
+.gm-award-month { --gm-award-color: var(--c-any-c9d6e3, #c9d6e3); --gm-award-line: color-mix(in srgb, var(--c-border-c9d6e3, #c9d6e3) 45%, var(--menu-line)); }
+.gm-award-all-gm-1, .gm-award-all-gm-2, .gm-award-all-gm-3 { --gm-award-color: var(--c-any-7fc8ff, #7fc8ff); --gm-award-line: color-mix(in srgb, var(--c-border-7fc8ff, #7fc8ff) 45%, var(--menu-line)); }
+.gm-award-legacy { --gm-award-color: var(--c-any-c18cff, #c18cff); --gm-award-line: color-mix(in srgb, var(--c-border-c18cff, #c18cff) 45%, var(--menu-line)); }
+.gm-award-week { --gm-award-color: var(--c-any-e0975a, #e0975a); --gm-award-line: color-mix(in srgb, var(--c-border-e0975a, #e0975a) 45%, var(--menu-line)); }
 :root .gm-award-modal > .gm-award-panel { width: min(640px, 100%); padding: clamp(24px, 6vw, 48px) clamp(16px, 5vw, 40px); text-align: center; }
-.gm-award-emblem { display: grid; place-items: center; color: #ffd166; }
+.gm-award-emblem { display: grid; place-items: center; color: var(--c-fg-ffd166, #ffd166); }
 .gm-award-source { margin: .4rem 0 0; color: var(--menu-muted, inherit); font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; }
 .gm-award-winners { display: grid; gap: .6rem; margin: 1rem 0; padding: 0; list-style: none; text-align: left; }
 .gm-award-winners > li { display: grid; gap: .35rem; padding: .6rem .75rem; border: 1px solid var(--gm-award-line, var(--menu-line)); border-radius: var(--menu-control-radius); background: var(--menu-raised); }

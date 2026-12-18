@@ -26,6 +26,7 @@
 - **Free monthly Ranked Pass.** Wins earn private Pass XP that only advances the pass. Claim rewards through **tier 30**, then unlock **15 original After Hours cosmetics** across tiers **31–45**, including icons, name colors, and portrait frames.
 - **Season Recap.** Review your best recorded place, latest or final finish, division, and points by mode for each tracked Ranked season.
 - **Reset times and the next division.** The Ranked Hunt and the monthly standings show the date and time they reset in your time zone, beside the countdown. Under your division, the points to the next one also show about how many Clutch Call wins would cover them, or that you have reached the top division.
+- **Next Pass reward.** The Ranked home shows your next Ranked Pass reward, the XP still needed to reach it, and how many rewards are ready to claim. Tap it to open the pass.
 - **Clutch Calls streak.** See how many rounds you have won in a row and your best streak. Streaks are kept on this device for each account.
 
 ## Career
