@@ -2,29 +2,44 @@ import { cloudEnabled, supa } from './account';
 import { requestCache } from './requestCache';
 
 /*
- * GM of the Week, Month and Year (supabase/migrations/20261218110000_gm_awards.sql). The server gives each one to the
- * GM who gained the most profile XP in that period: the week on Monday 00:00 UTC, the month on the 1st and the year on
- * 30 December. Awards belong to the profile and stay on it.
+ * Profile awards (supabase/migrations/20261218110000_gm_awards.sql), kept on the winner's profile for good:
+ * - GM of the Week, Month and Year: the GM who gained the most profile XP in that period. The week is given on Monday
+ *   00:00 UTC, the month on the 1st and the year on 30 December.
+ * - All-GM First, Second and Third Teams: places 1-5, 6-10 and 11-15 by XP gained that year, given with GM of the Year.
+ * - Legacy Maker: the GM whose Career player retired that month with the highest Legacy score, given on the 1st.
  */
 
-export type GmAwardKind = 'year' | 'month' | 'week';
-export const GM_AWARD_KINDS: readonly GmAwardKind[] = ['year', 'month', 'week'];
-export const GM_AWARD_NAME: Record<GmAwardKind, string> = { year: 'GM of the Year', month: 'GM of the Month', week: 'GM of the Week' };
-export const GM_AWARD_ICON: Record<GmAwardKind, string> = { year: 'crown', month: 'trophy', week: 'medal' };
+export type GmAwardKind = 'year' | 'all-gm-1' | 'all-gm-2' | 'all-gm-3' | 'month' | 'legacy' | 'week';
+export const GM_AWARD_KINDS: readonly GmAwardKind[] = ['year', 'all-gm-1', 'all-gm-2', 'all-gm-3', 'month', 'legacy', 'week'];
+export const GM_AWARD_NAME: Record<GmAwardKind, string> = {
+  year: 'GM of the Year', 'all-gm-1': 'All-GM First Team', 'all-gm-2': 'All-GM Second Team', 'all-gm-3': 'All-GM Third Team',
+  month: 'GM of the Month', legacy: 'Legacy Maker', week: 'GM of the Week',
+};
+export const GM_AWARD_ICON: Record<GmAwardKind, string> = { year: 'crown', 'all-gm-1': 'star', 'all-gm-2': 'star', 'all-gm-3': 'star', month: 'trophy', legacy: 'medal', week: 'medal' };
+/** Teams have five winners; every other award has one. */
+export const isTeamAward = (kind: GmAwardKind) => kind.startsWith('all-gm-');
+
+type PeriodKind = 'year' | 'month' | 'week';
+const periodKind = (kind: GmAwardKind): PeriodKind => (kind === 'week' ? 'week' : kind === 'month' || kind === 'legacy' ? 'month' : 'year');
 
 export interface GmAward {
   kind: GmAwardKind;
   period: string;
+  /** 1 for single awards; 1-5 on an All-GM team. */
+  place: number;
   userId: string;
   username: string;
   title?: string;
   icon?: string;
   color?: string;
-  xpGained: number;
+  /** XP gained in the period, or the Legacy score for Legacy Maker. */
+  value: number;
+  /** Legacy Maker: the Career player's name. */
+  detail?: string;
   awardedAt: string;
 }
 
-const PERIOD: Record<GmAwardKind, RegExp> = { year: /^\d{4}$/, month: /^\d{4}-(0[1-9]|1[0-2])$/, week: /^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$/ };
+const PERIOD: Record<PeriodKind, RegExp> = { year: /^\d{4}$/, month: /^\d{4}-(0[1-9]|1[0-2])$/, week: /^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$/ };
 const text = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
 
 /** One row of lb_gm_awards, or null when it doesn't look right. */
@@ -32,16 +47,19 @@ export function readGmAward(row: unknown): GmAward | null {
   if (!row || typeof row !== 'object') return null;
   const r = row as Record<string, unknown>;
   const kind = r.kind as GmAwardKind;
-  if (!GM_AWARD_KINDS.includes(kind) || typeof r.period !== 'string' || !PERIOD[kind].test(r.period)) return null;
-  const xp = Number(r.xp_gained);
-  if (typeof r.user_id !== 'string' || !r.user_id || typeof r.username !== 'string' || !r.username || !Number.isFinite(xp) || xp <= 0) return null;
-  return { kind, period: r.period, userId: r.user_id, username: r.username, title: text(r.title), icon: text(r.icon), color: text(r.color), xpGained: Math.round(xp), awardedAt: typeof r.awarded_at === 'string' ? r.awarded_at : '' };
+  if (!GM_AWARD_KINDS.includes(kind) || typeof r.period !== 'string' || !PERIOD[periodKind(kind)].test(r.period)) return null;
+  const value = Number(r.value), place = r.place == null ? 1 : Number(r.place);
+  if (!Number.isInteger(place) || place < 1 || place > (isTeamAward(kind) ? 5 : 1)) return null;
+  if (typeof r.user_id !== 'string' || !r.user_id || typeof r.username !== 'string' || !r.username || !Number.isFinite(value) || value <= 0) return null;
+  return { kind, period: r.period, place, userId: r.user_id, username: r.username, title: text(r.title), icon: text(r.icon), color: text(r.color),
+    value: Math.round(value), detail: kind === 'legacy' ? text(r.detail)?.slice(0, 60) : undefined, awardedAt: typeof r.awarded_at === 'string' ? r.awarded_at : '' };
 }
 
 /** "2026", "December 2026" or "Week 51, 2026". */
 export function gmAwardPeriod(kind: GmAwardKind, period: string): string {
-  if (kind === 'year') return period;
-  if (kind === 'month') {
+  const p = periodKind(kind);
+  if (p === 'year') return period;
+  if (p === 'month') {
     const [y, m] = period.split('-').map(Number);
     return new Date(Date.UTC(y, m - 1, 1)).toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   }
@@ -49,13 +67,21 @@ export function gmAwardPeriod(kind: GmAwardKind, period: string): string {
   return `Week ${Number(w)}, ${y}`;
 }
 
+/** What the winner did: "+5,300 XP that year" or "Legacy 142 with Jay Cole". */
+export function gmAwardFeat(a: GmAward): string {
+  if (a.kind === 'legacy') return `Legacy ${a.value.toLocaleString()}${a.detail ? ` with ${a.detail}` : ''}`;
+  return `+${a.value.toLocaleString()} XP that ${periodKind(a.kind)}`;
+}
+
 export const gmAwardKey = (a: Pick<GmAward, 'kind' | 'period'>) => `${a.kind}:${a.period}`;
 
-/** The latest winner of each award: Year, then Month, then Week. */
-export function currentGmAwards(awards: readonly GmAward[]): GmAward[] {
+export interface GmAwardGroup { kind: GmAwardKind; period: string; winners: GmAward[] }
+/** The latest winners of each award, in GM_AWARD_KINDS order. A team lists its five in place order. */
+export function currentGmAwards(awards: readonly GmAward[]): GmAwardGroup[] {
   return GM_AWARD_KINDS.flatMap(kind => {
-    const latest = awards.filter(a => a.kind === kind).sort((a, b) => b.period.localeCompare(a.period))[0];
-    return latest ? [latest] : [];
+    const mine = awards.filter(a => a.kind === kind);
+    const period = mine.map(a => a.period).sort().at(-1);
+    return period ? [{ kind, period, winners: mine.filter(a => a.period === period).sort((a, b) => a.place - b.place) }] : [];
   });
 }
 
@@ -70,8 +96,8 @@ export function gmAwardsOf(awards: readonly GmAward[], userId: string | null | u
 }
 
 /** The current winners this device hasn't been shown yet. */
-export function unseenGmAwards(awards: readonly GmAward[], seen: ReadonlySet<string>): GmAward[] {
-  return currentGmAwards(awards).filter(a => !seen.has(gmAwardKey(a)));
+export function unseenGmAwards(awards: readonly GmAward[], seen: ReadonlySet<string>): GmAwardGroup[] {
+  return currentGmAwards(awards).filter(g => !seen.has(gmAwardKey(g)));
 }
 
 const SEEN_KEY = 'cv-gm-awards-seen-v1';
@@ -81,20 +107,20 @@ export function readSeenGmAwards(): Set<string> {
     return new Set(Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : []);
   } catch { return new Set(); }
 }
-export function markGmAwardsSeen(awards: readonly GmAward[]) {
-  const ids = new Set([...readSeenGmAwards(), ...awards.map(gmAwardKey)]);
-  try { localStorage.setItem(SEEN_KEY, JSON.stringify([...ids].slice(-200))); } catch { /* shown again next time */ }
+export function markGmAwardsSeen(groups: readonly GmAwardGroup[]) {
+  const ids = new Set([...readSeenGmAwards(), ...groups.map(gmAwardKey)]);
+  try { localStorage.setItem(SEEN_KEY, JSON.stringify([...ids].slice(-300))); } catch { /* shown again next time */ }
 }
 
 const cache = requestCache<GmAward[]>(60_000, 1);
-/** Every award given so far (a few dozen rows a year). */
+/** Every award given so far (a few hundred rows a year at most). */
 export function loadGmAwards(): Promise<GmAward[]> {
   if (!cloudEnabled) return Promise.resolve([]);
   return cache.get('all', async () => {
     const client = await supa();
     const { data, error } = await client.from('lb_gm_awards')
-      .select('kind,period,user_id,username,title,icon,color,xp_gained,awarded_at')
-      .order('awarded_at', { ascending: false }).limit(1000);
+      .select('kind,period,place,user_id,username,title,icon,color,value,detail,awarded_at')
+      .order('awarded_at', { ascending: false }).limit(2000);
     if (error) throw error;
     return ((data ?? []) as unknown[]).map(readGmAward).filter((a): a is GmAward => a !== null);
   });

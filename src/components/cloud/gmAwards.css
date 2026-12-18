@@ -7,13 +7,20 @@
 .gm-award-badge em { font-style: normal; font-weight: 800; color: var(--gm-award-color, var(--menu-accent)); }
 .gm-award-year { --gm-award-color: #ffd166; --gm-award-line: color-mix(in srgb, #ffd166 55%, var(--menu-line)); }
 .gm-award-month { --gm-award-color: #c9d6e3; --gm-award-line: color-mix(in srgb, #c9d6e3 45%, var(--menu-line)); }
+.gm-award-all-gm-1, .gm-award-all-gm-2, .gm-award-all-gm-3 { --gm-award-color: #7fc8ff; --gm-award-line: color-mix(in srgb, #7fc8ff 45%, var(--menu-line)); }
+.gm-award-legacy { --gm-award-color: #c18cff; --gm-award-line: color-mix(in srgb, #c18cff 45%, var(--menu-line)); }
 .gm-award-week { --gm-award-color: #e0975a; --gm-award-line: color-mix(in srgb, #e0975a 45%, var(--menu-line)); }
 :root .gm-award-modal > .gm-award-panel { width: min(640px, 100%); padding: clamp(24px, 6vw, 48px) clamp(16px, 5vw, 40px); text-align: center; }
 .gm-award-emblem { display: grid; place-items: center; color: #ffd166; }
 .gm-award-source { margin: .4rem 0 0; color: var(--menu-muted, inherit); font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; }
 .gm-award-winners { display: grid; gap: .6rem; margin: 1rem 0; padding: 0; list-style: none; text-align: left; }
-.gm-award-winners li { display: grid; grid-template-columns: 1fr auto; gap: .25rem .75rem; align-items: center; padding: .6rem .75rem; border: 1px solid var(--gm-award-line, var(--menu-line)); border-radius: var(--menu-control-radius); background: var(--menu-raised); }
-.gm-award-winners small { grid-column: 1 / -1; color: var(--gm-award-color, var(--menu-accent)); font-weight: 800; letter-spacing: .04em; }
-.gm-award-winners span { grid-column: 1; color: var(--menu-muted, inherit); font-size: .85rem; }
-.gm-award-winners button { grid-column: 2; grid-row: 2 / span 2; }
+.gm-award-winners > li { display: grid; gap: .35rem; padding: .6rem .75rem; border: 1px solid var(--gm-award-line, var(--menu-line)); border-radius: var(--menu-control-radius); background: var(--menu-raised); }
+.gm-award-winners small { color: var(--gm-award-color, var(--menu-accent)); font-weight: 800; letter-spacing: .04em; }
+.gm-award-winners ol { display: grid; gap: .3rem; margin: 0; padding: 0; list-style: none; }
+.gm-award-team ol { counter-reset: gm-place; }
+.gm-award-team ol > li::before { counter-increment: gm-place; content: counter(gm-place); min-width: 1.2em; color: var(--gm-award-color, var(--menu-accent)); font-weight: 800; }
+.gm-award-winners ol > li { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; }
+.gm-award-winners span { color: var(--menu-muted, inherit); font-size: .85rem; }
+.gm-award-winner { padding: .15rem .35rem; border: 0; background: none; color: inherit; cursor: pointer; text-align: left; }
+.gm-award-winner:hover, .gm-award-winner:focus-visible { text-decoration: underline; }
 .gm-award-how { color: var(--menu-muted, inherit); font-size: .85rem; }

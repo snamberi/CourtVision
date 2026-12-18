@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAccount } from '../../cloud/account';
-import { GM_AWARD_ICON, GM_AWARD_NAME, gmAwardKey, gmAwardPeriod, gmAwardsOf, loadGmAwards, markGmAwardsSeen, readSeenGmAwards, unseenGmAwards, type GmAward } from '../../cloud/gmAwards';
+import { GM_AWARD_ICON, GM_AWARD_NAME, gmAwardFeat, gmAwardKey, gmAwardPeriod, gmAwardsOf, isTeamAward, loadGmAwards, markGmAwardsSeen, readSeenGmAwards, unseenGmAwards, type GmAward } from '../../cloud/gmAwards';
 import { Modal } from '../Modal';
 import { NameTag } from '../ProfileIcon';
 import { PixelIcon } from '../PixelIcon';
@@ -22,7 +22,7 @@ export function GmAwardBadges({ userId }: { userId: string | null | undefined })
   const shelf = gmAwardsOf(awards ?? [], userId);
   if (!shelf.length) return null;
   return <ul className="gm-award-badges" aria-label="GM awards">
-    {shelf.map(s => <li key={s.kind} className={`gm-award-badge gm-award-${s.kind}`} title={s.periods.map(p => gmAwardPeriod(s.kind, p)).join(', ')}>
+    {shelf.map(s => <li key={s.kind} className={`gm-award-badge gm-award-${s.kind}`} title={s.kind === 'legacy' ? gmAwardFeat(s.latest) : s.periods.map(p => gmAwardPeriod(s.kind, p)).join(', ')}>
       <PixelIcon name={GM_AWARD_ICON[s.kind]} size={18} />
       <span><b>{GM_AWARD_NAME[s.kind]}</b><small>{gmAwardPeriod(s.kind, s.latest.period)}</small></span>
       {s.count > 1 && <em aria-label={`won ${s.count} times`}>×{s.count}</em>}
@@ -30,7 +30,7 @@ export function GmAwardBadges({ userId }: { userId: string | null | undefined })
   </ul>;
 }
 
-/** Announces new GM award winners once on each device, when the game opens or a new award is given. */
+/** Announces new award winners once on each device, when the game opens or a new award is given. */
 export function GmAwardsAnnouncement() {
   const { userId } = useAccount();
   const awards = useGmAwards();
@@ -52,21 +52,25 @@ export function GmAwardsAnnouncement() {
 
   if (!fresh.length || !clear) return null;
   const close = () => { markGmAwardsSeen(fresh); setSeen(readSeenGmAwards()); };
-  const mine = fresh.find(a => a.userId === userId);
-  const heading = mine ? `You are ${GM_AWARD_NAME[mine.kind]}!` : fresh.length === 1 ? `${GM_AWARD_NAME[fresh[0].kind]}` : 'The GM awards';
+  const open = (a: GmAward) => { close(); window.location.hash = `#/u/${encodeURIComponent(a.username)}`; };
+  const mine = fresh.find(g => g.winners.some(a => a.userId === userId));
+  const heading = mine ? `You made ${GM_AWARD_NAME[mine.kind]}!` : fresh.length === 1 ? GM_AWARD_NAME[fresh[0].kind] : 'The GM awards';
   return <Modal className="gm-award-modal" panelClassName="gm-award-panel" label={heading} onClose={close} dismissOnBackdrop={false}>
     <div className="gm-award-emblem"><PixelIcon name={GM_AWARD_ICON[(mine ?? fresh[0]).kind]} size={58} /></div>
     <p className="gm-award-source">GM awards</p>
     <h2>{heading}</h2>
     <ul className="gm-award-winners">
-      {fresh.map(a => <li key={gmAwardKey(a)} className={`gm-award-${a.kind}`}>
-        <small>{GM_AWARD_NAME[a.kind].toUpperCase()} · {gmAwardPeriod(a.kind, a.period)}</small>
-        <NameTag name={`@${a.username}`} icon={a.icon} color={a.color} title={a.title} accountId={a.userId} />
-        <span>+{a.xpGained.toLocaleString()} XP that {a.kind}</span>
-        <button type="button" onClick={() => { close(); window.location.hash = `#/u/${encodeURIComponent(a.username)}`; }}>View profile</button>
+      {fresh.map(g => <li key={gmAwardKey(g)} className={`gm-award-${g.kind}${isTeamAward(g.kind) ? ' gm-award-team' : ''}`}>
+        <small>{GM_AWARD_NAME[g.kind].toUpperCase()} · {gmAwardPeriod(g.kind, g.period)}</small>
+        <ol>{g.winners.map(a => <li key={a.place}>
+          <button type="button" className="gm-award-winner" onClick={() => open(a)} aria-label={`View @${a.username}'s profile`}>
+            <NameTag name={`@${a.username}`} icon={a.icon} color={a.color} title={a.title} accountId={a.userId} />
+          </button>
+          <span>{gmAwardFeat(a)}</span>
+        </li>)}</ol>
       </li>)}
     </ul>
-    <p className="gm-award-how">The GM who gains the most profile XP wins. GM of the Week is given every Monday, GM of the Month on the 1st and GM of the Year on 30 December. Winners keep the award on their profile.</p>
+    <p className="gm-award-how">GM awards go by profile XP gained: GM of the Week every Monday, GM of the Month on the 1st, and GM of the Year with the All-GM First, Second and Third Teams on 30 December. Legacy Maker goes each month to the retired Career player with the highest Legacy. Winners keep their awards on their profile.</p>
     <div className="dialog-actions"><button className="primary" data-dialog-focus onClick={close}>Nice</button></div>
   </Modal>;
 }
