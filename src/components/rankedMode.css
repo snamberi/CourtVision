@@ -185,6 +185,8 @@
 
 .ranked-reset { margin: 0; opacity: .8; }
 .ranked-next-division { margin: 4px 0 0; }
+.ranked-pace { margin: 2px 0 0; color: var(--c-fg-94a0b2, #94a0b2); }
+.ranked-record { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; font-size: .9em; }
 .ranked-streak { display: flex; gap: 12px; flex-wrap: wrap; margin: 0; }
 
 .ranked-call-review {

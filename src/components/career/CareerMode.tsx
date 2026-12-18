@@ -33,6 +33,7 @@ import {
 } from '../../career/career';
 import { legacyScore, top100, top100Rank } from '../../career/legacy';
 import { HallOfFameMeter } from './HallOfFameMeter';
+import { bestSeason, seasonChange } from '../../career/seasonMarks';
 import { superstarTraits, seasonGoals, gradeGoals, leagueRanks, draftRival, careerRecordTotal, type DraftRival } from '../../career/insights';
 import { listCareers, loadWorld, saveCareer, setCareerAutoRetire, dropWorld, deleteCareer, type CareerWorld } from '../../career/storage';
 import { runCareerStep } from '../../career/runner';
@@ -835,14 +836,22 @@ function StatLine({ s }: { s: SeasonStatTotals }) {
   </div>;
 }
 
+/** A per-game change from the season before, such as +2.4, beside the stat. */
+function Change({ value }: { value: number | null }) {
+  if (value == null || value === 0) return null;
+  return <small className={`cv-change ${value > 0 ? 'is-up' : 'is-down'}`} aria-label={`${value > 0 ? 'up' : 'down'} ${Math.abs(value)} from the season before`}>
+    {value > 0 ? '+' : '−'}{Math.abs(value).toFixed(1)}</small>;
+}
+
 function YearsTable({ years }: { years: CareerYear[] }) {
   if (!years.length) return null;
+  const best = bestSeason(years);
   const tot = years.reduce((t, y) => ({ g: t.g + y.stats.gamesPlayed, pts: t.pts + y.stats.points, reb: t.reb + y.stats.oreb + y.stats.dreb, ast: t.ast + y.stats.ast, stl: t.stl + y.stats.stl, blk: t.blk + y.stats.blk }), { g: 0, pts: 0, reb: 0, ast: 0, stl: 0, blk: 0 });
   return <><CareerDetailedStats years={years} /><div className="feature-table-scroll"><table className="db-table cv-years">
     <thead><tr><th className="col-name">Season</th><th>Age</th><th className="col-name">Team</th><th>OVR</th><th>GP</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>FG%</th><th>3P%</th><th className="col-name">Team result</th><th className="col-name">Awards</th></tr></thead>
-    <tbody>{years.map(y => { const s = y.stats, g = s.gamesPlayed; return <tr key={y.season}>
-      <td className="col-name">{fy(y.season)}</td><td>{y.age}</td><td className="col-name">{y.teamName}</td><td>{displayRating(y.overall)}</td><td>{g}</td>
-      <td>{per(s.points, g)}</td><td>{per(s.oreb + s.dreb, g)}</td><td>{per(s.ast, g)}</td><td>{per(s.stl, g)}</td><td>{per(s.blk, g)}</td><td>{pct(s.fgm, s.fga)}</td><td>{pct(s.tpm, s.tpa)}</td>
+    <tbody>{years.map((y, i) => { const s = y.stats, g = s.gamesPlayed; return <tr key={y.season} className={y.season === best ? 'cv-best-season' : undefined}>
+      <td className="col-name">{fy(y.season)}{y.season === best && <small className="cv-best-badge" title="Highest points, rebounds, assists, steals and blocks per game">Best season</small>}</td><td>{y.age}</td><td className="col-name">{y.teamName}</td><td>{displayRating(y.overall)}</td><td>{g}</td>
+      <td>{per(s.points, g)}<Change value={seasonChange(years, i, 'pts')} /></td><td>{per(s.oreb + s.dreb, g)}<Change value={seasonChange(years, i, 'reb')} /></td><td>{per(s.ast, g)}<Change value={seasonChange(years, i, 'ast')} /></td><td>{per(s.stl, g)}</td><td>{per(s.blk, g)}</td><td>{pct(s.fgm, s.fga)}</td><td>{pct(s.tpm, s.tpa)}</td>
       <td className="col-name">{y.record ? `${y.record.w}-${y.record.l}` : ''} {y.finish ?? ''}</td>
       <td className="col-name cv-award-cell">{y.awards.map(a => a.label).join(' · ')}</td>
     </tr>; })}

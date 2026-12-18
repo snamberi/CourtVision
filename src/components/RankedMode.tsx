@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { cloudEnabled, useAccount } from '../cloud/account';
 import { currentSeason, rankedHuntEvent, rankedHuntPoints, rankedHuntSeason, RANKED_SOURCES, seasonEndsAt, seasonLabel, tierFor, type RankedEvent } from '../cloud/ranked';
 import { loadRankedLedger, loadSeasonPlace } from '../cloud/rankedLedger';
+import { earnedNow, seasonPace } from '../cloud/rankedPace';
 import { openSignIn } from '../cloud/signIn';
 import { loadRankedRun, localRankedResult, rankedHunt } from '../hunt/storage';
 import { DECKS, DIFFICULTIES, SERIES_COUNT } from '../hunt/run';
@@ -77,6 +78,12 @@ export function RankedMode({ inHunt, onBack, onHunt, onLeaveHunt, onDaily, onReb
   const seasonRows = rows?.filter(event => event.season === season);
   const points = seasonRows?.reduce((total, row) => total + row.points, 0) ?? 0;
   const tier = tierFor(points);
+  const pace = seasonRows ? seasonPace(points, date) : null;
+  const earned = rows ? new Map(earnedNow(rows, date).map(row => [row.prefix, row])) : null;
+  const earnedText = (prefix: 'dl' | 'wr' | 'wc') => {
+    const row = earned?.get(prefix);
+    return row ? ` · ${row.earned >= row.max ? 'All' : row.earned} of ${row.max} earned ${row.period}` : '';
+  };
   const { deck, difficulty } = rankedHunt(week);
   const refresh = async () => {
     setSyncing(true);
@@ -149,6 +156,8 @@ export function RankedMode({ inHunt, onBack, onHunt, onLeaveHunt, onDaily, onReb
             {tier.next && <><progress aria-label={`Progress to ${tier.next.name}`} value={tier.into} max={tier.next.min - tier.tier.min} /><p className="ranked-next-division"><strong>{(tier.next.min - points).toLocaleString()} points to {tier.next.name}</strong>
               <small> · about {clutchWinsFor(tier.next.min - points).toLocaleString()} Clutch Call {clutchWinsFor(tier.next.min - points) === 1 ? 'win' : 'wins'}</small></p></>}
             {!tier.next && <p className="ranked-next-division"><strong>Top division reached</strong></p>}
+            {pace && <p className="ranked-pace"><small>On pace for about <strong>{pace.projected.toLocaleString()} points</strong> by the reset
+              {pace.tier.id !== tier.tier.id ? <> · <span style={{ color: pace.tier.color }}>{pace.tier.name}</span></> : null}</small></p>}
             <dl className="ranked-breakdown" aria-label="Points by source">{RANKED_SOURCES.map(source =>
               <div key={source.prefix}><dt>{source.label}</dt><dd>{seasonRows.filter(row => row.event.startsWith(`${source.prefix}:`)).reduce((total, row) => total + row.points, 0).toLocaleString()}</dd></div>)}</dl>
             <div className="ranked-season-actions">
@@ -163,9 +172,9 @@ export function RankedMode({ inHunt, onBack, onHunt, onLeaveHunt, onDaily, onReb
         <div className="ranked-events">
           <NextPassReward accountId={id} enabled={cloudEnabled} season={season} syncAt={account.sync.publishedAt ?? null} onOpen={() => setTab('pass')} />
           <button className="arena-row" type="button" onClick={() => setTab('clutch')}><PixelIcon name="clock" size={18} /><span className="arena-row-copy"><strong>Clutch Calls</strong><small>5 points per win · Unlimited rounds</small></span></button>
-          <button className="arena-row" type="button" onClick={onDaily}><PixelIcon name="calendar" size={18} /><span className="arena-row-copy"><strong>Daily Legend</strong><small>Up to 40 points per day</small></span></button>
-          <button className="arena-row" type="button" onClick={onRebuild}><PixelIcon name="hammer" size={18} /><span className="arena-row-copy"><strong>Weekly Rebuild</strong><small>Up to 100 points per week</small></span></button>
-          <button className="arena-row" type="button" onClick={onCareer}><PixelIcon name="user" size={18} /><span className="arena-row-copy"><strong>Career of the Week</strong><small>Up to 100 points per week</small></span></button>
+          <button className="arena-row" type="button" onClick={onDaily}><PixelIcon name="calendar" size={18} /><span className="arena-row-copy"><strong>Daily Legend</strong><small>Up to 40 points per day{earnedText('dl')}</small></span></button>
+          <button className="arena-row" type="button" onClick={onRebuild}><PixelIcon name="hammer" size={18} /><span className="arena-row-copy"><strong>Weekly Rebuild</strong><small>Up to 100 points per week{earnedText('wr')}</small></span></button>
+          <button className="arena-row" type="button" onClick={onCareer}><PixelIcon name="user" size={18} /><span className="arena-row-copy"><strong>Career of the Week</strong><small>Up to 100 points per week{earnedText('wc')}</small></span></button>
         </div>
       </section>
     </> : tab === 'pass' ? <RankedPass key={`${id}:${season}`} accountId={id} enabled={cloudEnabled} season={season} previous={previous} syncAt={account.sync.publishedAt ?? null} />

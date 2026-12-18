@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAccount } from '../../cloud/account';
-import { GM_AWARD_ICON, GM_AWARD_NAME, gmAwardFeat, gmAwardKey, gmAwardPeriod, gmAwardsOf, isTeamAward, loadGmAwards, markGmAwardsSeen, readSeenGmAwards, unseenGmAwards, type GmAward } from '../../cloud/gmAwards';
+import { GM_AWARD_ICON, GM_AWARD_NAME, gmAwardFeat, gmAwardKey, gmAwardPeriod, gmAwardsOf, isTeamAward, loadGmAwards, markGmAwardsSeen, nextGmAwardTimes, recentGmAwards, readSeenGmAwards, unseenGmAwards, type GmAward, type GmAwardKind } from '../../cloud/gmAwards';
 import { Modal } from '../Modal';
 import { NameTag } from '../ProfileIcon';
 import { PixelIcon } from '../PixelIcon';
@@ -73,4 +73,39 @@ export function GmAwardsAnnouncement() {
     <p className="gm-award-how">GM awards go by award score: 45% XP gained, 45% trophies gained, 8% Ranked points and 2% weekly board wins, each against the period's best. GM of the Week is given every Monday, GM of the Month on the 1st, and GM of the Year with the All-GM First, Second and Third Teams on 30 December. Legacy Maker goes each month to the retired Career player with the highest Legacy. Winners keep their awards on their profile.</p>
     <div className="dialog-actions"><button className="primary" data-dialog-focus onClick={close}>Nice</button></div>
   </Modal>;
+}
+
+const awardTime = (at: number) => new Date(at).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+function daysUntil(at: number, now: number) {
+  const hours = Math.max(1, Math.ceil((at - now) / 3_600_000));
+  return hours >= 48 ? `in ${Math.round(hours / 24)} days` : hours >= 24 ? 'in 1 day' : `in ${hours} ${hours === 1 ? 'hour' : 'hours'}`;
+}
+/** Award names for one award time: the three All-GM Teams read as one. */
+const kindsLabel = (kinds: GmAwardKind[]) => kinds.filter(kind => kind !== 'all-gm-2' && kind !== 'all-gm-3')
+  .map(kind => kind === 'all-gm-1' ? 'the All-GM Teams' : GM_AWARD_NAME[kind]).join(', ');
+
+/** When the next GM awards are given, and who won the recent ones. */
+export function GmAwardsBoard() {
+  const awards = useGmAwards();
+  const [now] = useState(() => Date.now());
+  const recent = recentGmAwards(awards ?? [], 4);
+  const open = (a: GmAward) => { window.location.hash = `#/u/${encodeURIComponent(a.username)}`; };
+  return <details className="gm-awards-board">
+    <summary><PixelIcon name="trophy" size={16} /> GM awards · next and recent winners</summary>
+    <h3>Next awards</h3>
+    <ul className="gm-awards-next">{nextGmAwardTimes(new Date(now)).map(next => <li key={next.at}>
+      <strong>{kindsLabel(next.kinds)}</strong> <span>{awardTime(next.at)} · {daysUntil(next.at, now)}</span>
+    </li>)}</ul>
+    <h3>Recent winners</h3>
+    {awards == null ? <p role="status">Loading winners…</p> : !recent.length ? <p>No GM awards have been given yet.</p>
+      : <ul className="gm-award-winners">{recent.map(g => <li key={gmAwardKey(g)} className={`gm-award-${g.kind}${isTeamAward(g.kind) ? ' gm-award-team' : ''}`}>
+        <small>{GM_AWARD_NAME[g.kind].toUpperCase()} · {gmAwardPeriod(g.kind, g.period)}</small>
+        <ol>{g.winners.map(a => <li key={a.place}>
+          <button type="button" className="gm-award-winner" onClick={() => open(a)} aria-label={`View @${a.username}'s profile`}>
+            <NameTag name={`@${a.username}`} icon={a.icon} color={a.color} title={a.title} accountId={a.userId} />
+          </button>
+          <span>{gmAwardFeat(a)}</span>
+        </li>)}</ol>
+      </li>)}</ul>}
+  </details>;
 }

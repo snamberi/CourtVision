@@ -24,3 +24,9 @@
 .gm-award-winner { padding: .15rem .35rem; border: 0; background: none; color: inherit; cursor: pointer; text-align: left; }
 .gm-award-winner:hover, .gm-award-winner:focus-visible { text-decoration: underline; }
 .gm-award-how { color: var(--menu-muted, inherit); font-size: .85rem; }
+.gm-awards-board { margin-block: .6rem; padding: .5rem .75rem; border: 1px solid var(--menu-line); border-radius: var(--menu-control-radius); background: var(--menu-raised); color: var(--menu-text); }
+.gm-awards-board summary { display: flex; align-items: center; gap: .45rem; cursor: pointer; font-weight: 800; }
+.gm-awards-board h3 { margin: .7rem 0 .35rem; font-size: .9rem; }
+.gm-awards-next { display: grid; gap: .3rem; margin: 0; padding: 0; list-style: none; }
+.gm-awards-next li { display: flex; flex-wrap: wrap; gap: .25rem .6rem; }
+.gm-awards-next span { color: var(--menu-muted, inherit); font-size: .85rem; }

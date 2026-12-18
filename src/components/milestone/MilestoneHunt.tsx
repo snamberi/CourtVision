@@ -4,7 +4,8 @@ import { CURRENT_HISTORICAL_ATTRIBUTES } from '../../history/datasetInfo';
 import { attemptLimit, newHunt, rarity, rerunMissedConfig, runtimeLimit, type HuntState, type RecordedMatch } from '../../milestone/hunt';
 import { checkMilestone, describeMilestone, formatHuntRuntime, HUNT_RECORD_STATS, METRICS, newMilestone, UNITS, type Counts, type HuntConfig } from '../../milestone/model';
 import { inspectHuntGame, runHunt } from '../../milestone/runner';
-import { readHuntRecords, readHunts, saveCheckpoint, writeHunts } from '../../milestone/storage';
+import { deleteSavedHunt, markSavedHunt, readHuntRecords, readHunts, saveCheckpoint, writeHunts } from '../../milestone/storage';
+import { HISTORY_LIMIT, LABEL_MAX, PIN_LIMIT, pinnedFirst } from '../../milestone/historyEdit';
 import { huntDefaultStartYear } from '../../milestone/player';
 import type { GameResult } from '../../simulation/boxscore';
 import { formatSeasonYear } from '../../simulation/calendar';
@@ -210,6 +211,12 @@ export function MilestoneHunt({ onBack }: { onBack: () => void }) {
   };
   const reuse = (entry: HuntState) => { change(entry.config); setTab('setup'); };
   const [codeStatus, setCodeStatus] = useState<{ id: string; text: string } | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const mark = (entry: HuntState, marks: Parameters<typeof markSavedHunt>[1], done: string) => {
+    const next = markSavedHunt(entry.id, marks);
+    if (next) setHistory(next);
+    setCodeStatus({ id: entry.id, text: next ? done : marks.pinned ? `You can pin up to ${PIN_LIMIT} hunts. Unpin one first.` : 'Could not save the change on this device.' });
+  };
   const copyCode = async (entry: HuntState) => {
     try {
       await navigator.clipboard.writeText(encodeHuntChallenge(entry.config));
@@ -249,8 +256,9 @@ export function MilestoneHunt({ onBack }: { onBack: () => void }) {
     </>}
     {tab === 'history' && <section className="arena-panel"><h2>Previous hunts</h2>
       {!history.length && <p>No finished hunts on this device yet.</p>}
-      {history.map(entry => <div key={entry.id} className="milestone-history-row">
-        <div><strong>{huntPlayerName(entry.config, data)}</strong>
+      {history.length > 0 && <p className="hint-text">Pinned hunts stay at the top and are kept for good. The {HISTORY_LIMIT} newest unpinned hunts are kept.</p>}
+      {pinnedFirst(history).map(entry => <div key={entry.id} className={`milestone-history-row${entry.pinned ? ' is-pinned' : ''}`}>
+        <div>{entry.pinned && <small className="milestone-pinned">Pinned</small>}<strong>{entry.label ?? huntPlayerName(entry.config, data)}</strong>{entry.label && <small> · {huntPlayerName(entry.config, data)}</small>}
           <p>{new Date(entry.started).toLocaleDateString()} · {n(entry.attempts)} attempts · {elapsed(entry.elapsed)} · {successCount(entry)}/{entry.config.milestones.length} completed</p>
           <ul>{entry.config.milestones.map(m => {
             const result = entry.milestones[m.id];
@@ -268,7 +276,14 @@ export function MilestoneHunt({ onBack }: { onBack: () => void }) {
               onClick={() => start(newHunt(missed))}>Rerun {missed.milestones.length} missed {missed.milestones.length === 1 ? 'goal' : 'goals'}</button>;
           })()}
           <button type="button" className="arena-secondary" onClick={() => { void copyCode(entry); }}>Copy challenge code</button>
+          <button type="button" className="arena-secondary" aria-pressed={!!entry.pinned} onClick={() => mark(entry, { pinned: !entry.pinned }, entry.pinned ? 'Hunt unpinned.' : 'Hunt pinned.')}>
+            {entry.pinned ? 'Unpin' : 'Pin'}</button>
+          {deleting === entry.id
+            ? <><button type="button" className="arena-secondary" onClick={() => { const next = deleteSavedHunt(entry.id); if (next) { setHistory(next); if (archive?.id === entry.id) setArchive(null); } setDeleting(null); }}>Delete for good</button>
+              <button type="button" className="arena-secondary" onClick={() => setDeleting(null)}>Keep it</button></>
+            : <button type="button" className="arena-secondary" onClick={() => setDeleting(entry.id)}>Delete</button>}
         </div>
+        <HuntName key={`${entry.id}:${entry.label ?? ''}`} label={entry.label} onSave={label => mark(entry, { label }, label.trim() ? 'Hunt named.' : 'Name cleared.')} />
         {codeStatus?.id === entry.id && <p role="status">{codeStatus.text}</p>}
       </div>)}
     </section>}
@@ -294,4 +309,13 @@ function HuntRecordBook({ data }: { data: NbaHistory | null }) {
       })}</dl>
     </details>)}
   </section>;
+}
+
+function HuntName({ label, onSave }: { label?: string; onSave: (label: string) => void }) {
+  const [value, setValue] = useState(label ?? '');
+  return <details className="milestone-hunt-name">
+    <summary>{label ? 'Rename hunt' : 'Name this hunt'}</summary>
+    <label>Hunt name <input maxLength={LABEL_MAX} value={value} placeholder="Wilt's 100 chase" onChange={e => setValue(e.target.value)} /></label>
+    <button type="button" className="arena-secondary" onClick={() => onSave(value)}>Save name</button>
+  </details>;
 }

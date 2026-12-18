@@ -7,7 +7,7 @@ import { ACHIEVEMENT_BY_ID } from '../simulation/frontOffice';
 import { earnedModeAchievements, MODE_ACHIEVEMENT_BY_ID } from '../profile/modeAchievements';
 import { PlayTimeBar } from './cloud/ProfileExtras';
 import { ActiveRewardMultipliers, DeveloperTitle, useOwnDeveloperTitle } from './cloud/DeveloperRewards';
-import { GmAwardBadges } from './cloud/GmAwards';
+import { GmAwardBadges, GmAwardsBoard } from './cloud/GmAwards';
 import { REWARD_XP_EVENT } from '../profile/rewardMultipliers';
 import { readPlayTime, formatPlayTime, topArea, AREA_LABEL, type PlayArea } from '../retention/playTime';
 import { eventPieceHidden } from '../retention/holiday';
@@ -27,7 +27,7 @@ import { FramePicker } from './FramePicker';
 import { STREAK_REWARDS } from '../retention/streak';
 import { PASS_REWARDS } from '../retention/pass';
 import { MISSION_TITLES } from '../retention/missions';
-import { useAccount } from '../cloud/account';
+import { cloudEnabled, useAccount } from '../cloud/account';
 import { ThemeSection } from './ThemePicker';
 import { PetSprite } from './locker/PetSprite';
 import './locker/playerPets.css';
@@ -245,6 +245,7 @@ export function ProfilePanel({ extras, onCloset }: { /** Shown right under your 
       {signedIn && <SyncChip />}
       {!signedIn && <label className="profile-name-edit"><span>Profile name</span><input className="year-input" value={localName() === 'You' ? '' : localName()} placeholder="You" maxLength={18} onChange={e => setLocalName(e.target.value)} /><small>Sign in to claim a GM name on the boards.</small></label>}
     </div>
+    {cloudEnabled && <GmAwardsBoard />}
     <ActiveRewardMultipliers />
     <PublicProfileEditor ctx={ctx} level={p.level} signedIn={signedIn} />
     {extras}

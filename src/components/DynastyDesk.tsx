@@ -5,7 +5,7 @@ import { displayOverall } from '../simulation/engine/overall';
 import { CapPlanner } from './CapPlanner';
 import { shortMoney } from '../lib/humanize';
 import { playerAfterDraft, stories50, tradeTree50 } from '../simulation/leagueStories50';
-import { gradeTrade, TRADE_GRADE_LABEL } from '../simulation/tradeGrade';
+import { gradeTrade, TRADE_GRADE_LABEL, tradeRecord } from '../simulation/tradeGrade';
 
 const NEEDS = { rim: 'Rim protection', shooting: 'Shooting', passing: 'Playmaking', rebounding: 'Rebounding' } as const;
 
@@ -49,9 +49,13 @@ export function DynastyDesk({ league, extras, teamId, onExtras, onGo }: {
 }
 
 export function TradeOutcomeReview({ league, extras, teamId }: { league: League; extras: GMLeagueExtras; teamId: string }) {
-  const trades = stories50(league).trades.filter(t => t.teamA === teamId || t.teamB === teamId).slice(-8).reverse();
+  const all = stories50(league).trades.filter(t => t.teamA === teamId || t.teamB === teamId);
+  const trades = all.slice(-8).reverse();
+  const record = all.length ? tradeRecord(league, extras, all, teamId) : null;
   return <section aria-label="Trade outcomes">
     <h3>Trade outcomes</h3>
+    {record && <p className="trade-record" aria-label="Trade record"><strong>Your trade record</strong> · {record.won} won · {record.lost} lost · {record.even} even
+      {record.early ? ` · ${record.early} too early to call` : ''}{all.length > trades.length ? ` · ${all.length} trades, latest 8 below` : ''}</p>}
     <p className="hint-text">Each grade compares what both teams got: the players' Overall now plus awards won since the trade. Picks count once they become players.</p>
     {trades.length ? <ul>{trades.map(trade => {
       const other = trade.teamA === teamId ? trade.teamB : trade.teamA;

@@ -1,5 +1,7 @@
 # CourtVision Update 51 — Universe Generations
 
+Update 51 lets one league run across generations of careers, gives Ranked its own home, turns Milestone Hunt into a full record chaser, and adds profile awards for the best GMs. It also deepens Career and the Franchise Front Office, rebuilds the player ratings on real season data, and makes saves and sharing easier.
+
 ## Universe Generations
 
 - **One league across careers.** Start a Universe career from Career Mode, or add a rookie before the first pick of an eligible solo Franchise draft. Later generations can enter the same league and build on its history.
@@ -8,6 +10,7 @@
 - **Take the Court preview.** Pick a late possession in a saved replay and try a different shot, drive, or pass with the original lineups, score, and clock.
 - **Play out the rest.** After your new call in Take the Court, play the rest of the period with the same ten players. The final score shows next to the original and says whether your call flips the result or sends the game to overtime. The saved game doesn't change.
 - **Film Room notes, tags and clip codes.** Add a note and tags to any bookmark, tap a tag to find the clips that share it, and search by note or tag. Copy a clip code for a friend to paste under **Shared clips**, where it shows the teams, score, clock and play-by-play of that possession (not a full replay).
+- **Sort your film.** Sort bookmarks by newest or oldest saved, by the latest season, or by player name. Search still works on the sorted list.
 
 ## Milestone Hunt
 
@@ -22,6 +25,8 @@
 - **Historic scoring nights.** Hot shooters earn more touches, teammates feed players chasing a big night, and coaches can extend star minutes. Close games can bring quick threes, intentional fouls, and heavier workloads that still affect stamina.
 - **Quick goals.** Tap a starter goal such as a 50-point game, a triple-double season, 50/40/90, MVP, a title with Finals MVP, 30,000 career points, or the Hall of Fame. Each one becomes an ordinary milestone you can edit.
 - **Rerun missed goals.** In History, a finished hunt that completed some goals but not all can run again with only the goals it missed, using the same player and settings.
+- **Pin hunts.** Pin a finished hunt in History to keep it at the top for good. Up to 12 hunts can be pinned, and the 12 newest unpinned hunts are kept as before.
+- **Name and delete hunts.** Give a finished hunt your own name, which shows in History above the player's name. Delete a hunt you no longer want, with a second tap to confirm.
 
 ## Ranked
 
@@ -34,12 +39,16 @@
 - **Clutch Calls streak.** See how many rounds you have won in a row and your best streak. Streaks are kept on this device for each account.
 - **Clutch Calls round review.** When a round ends, all five calls show again: the situation, what you picked when you missed, and the best call with its reason.
 - **Season Recap month by month.** A line of your Ranked points for up to the last 12 monthly seasons, colored by division, with the change from the month before and whether you moved up or down a division.
+- **Season pace.** Under your division, the Ranked home shows about how many points you're on pace for by the monthly reset, at the rate you've earned so far, and the division that would reach when it's a different one. It starts after the first day of the season.
+- **Points earned so far.** When you are signed in, the Daily Legend row shows how many of its 40 points you've earned today, and the Weekly Rebuild and Career of the Week rows show how many of their 100 points you've earned this week.
+- **Clutch Calls record.** Next to the streak, see how many rounds you've played and won and the share of calls you got right. The record is kept on this device for each account.
 
 ## Career
 
 - **A clearer Career dashboard.** Find your next decision, season recap, and career history in one place. Save and reuse builds in the **Build Library**, or share a build code.
 - **Build Library sorting.** Favorite builds to keep them at the top, duplicate a build to try a variation, and sort by newest, highest Overall, or name.
 - **Compare builds.** Pick any two saved builds to see their prime Overall, position and each rating category side by side, with the higher value marked.
+- **Build notes.** Add a note to any saved build, such as what it's for or what to try next. Saving a build again under the same name and duplicating it keep the note. Notes stay on your device and aren't part of build codes.
 - **Custom starting points.** Choose a starting age and year, enter the draft or join a team, and set how quickly your player develops.
 - **Career Office.** Meet with your coach about minutes and shot opportunities, pick a weekly training plan, work with a veteran mentor, and choose an injury return plan. See how your role and your coach’s trust develop over time.
 - **Make more career decisions.** Compare free-agent offers by projected minutes, shots, teammates, and title chances. Change your offensive role and defensive assignment, mentor a younger teammate, and accept a national-team invitation or rest during the summer.
@@ -50,6 +59,8 @@
 - **Career head-to-head.** Search for any opponent you’ve faced and compare your stat lines and team record against them by season. Filter regular-season games or the play-in and playoffs. Each meeting counts when both players logged minutes on opposing teams.
 - **Rivals.** The three opponents you have faced most appear at the top of head-to-head with games played and your record. Tap one to open the matchup.
 - **Hall of Fame meter.** The Career dashboard shows your Legacy Score against the Hall of Fame line (45) and the first-ballot line (90) as the career goes on.
+- **Best season.** Career stats marks your best season, the one with the most points, rebounds, assists, steals, and blocks per game among seasons of at least 20 games. It shows once you've played two seasons.
+- **Season-to-season change.** Each season's points, rebounds, and assists per game show how much they rose or fell from the season before.
 - **Retirement records.** Revisit single-game career highs and all-time regular-season ranks from a retired player’s legacy page. The rankings cover points, rebounds, assists, steals, and blocks.
 - **Career timeline fixes.** A season spent unsigned appears as a zero-game year. Autopilot can try another offer when its first choice falls through.
 
@@ -62,6 +73,7 @@
 - **Suggested matchup plan.** Each matchup plan offers a starting plan built from the opponent's season: a double-team on a top scorer who carries their offense, Switch against teams that shoot many threes or Drop against teams that don't, your five best players to start and the best defenders for that defense to close. Use it as is or change any part.
 - **See how your trades turned out.** Follow traded picks to the players selected with them. Review those players’ rotation minutes, contracts, and awards alongside later team results.
 - **Trade grades.** Each past trade in Trade outcomes is graded Won, Lost, Even or Too early to call. The grade compares the players both teams received (Overall now above a replacement level, plus awards since the trade), follows picks to the players drafted with them, and counts assets traded on again by what they brought back.
+- **Your trade record.** Trade outcomes opens with your record across every trade your team has made: won, lost, even, and too early to call. The list below still shows the latest 8.
 
 ## Simulation and ratings
 
@@ -90,6 +102,8 @@
 - **All-GM Teams.** On December 30, the top 15 GMs by award score that year make the All-GM First, Second, and Third Teams, five GMs each in order. GM of the Year leads the First Team.
 - **Legacy Maker.** On the 1st of each month, the GM whose Career player retired that month with the highest Legacy Score wins. Careers that stay off the Legacy board don't count.
 - **Always on your profile.** Every award you win shows on your public profile and your own card for good. New winners appear in a pop-up the next time anyone opens CourtVision. The awards need the backend update.
+- **Next awards.** Your card has a **GM awards** panel with the date and time of the next GM of the Week, the next GM of the Month and Legacy Maker, and the next GM of the Year and All-GM Teams, in your time zone, with how long is left. The awards are given within the hour after those times.
+- **Recent winners.** The same panel lists the last four winners of each award, with what they did. Tap a winner to open their profile.
 
 ## Community and Dev Panel
 

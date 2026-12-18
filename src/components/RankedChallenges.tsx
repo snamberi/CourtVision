@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { callClutch, type ClutchRound } from '../cloud/rankedChallenges';
 import { openSignIn } from '../cloud/signIn';
 import { addReviewCall, type ClutchReviewCall } from '../retention/clutchReview';
+import { clutchAccuracy, readClutchRecord, recordClutchResult, saveClutchRecord } from '../retention/clutchRecord';
 import { readClutchStreak, recordClutchRound, saveClutchStreak } from '../retention/clutchStreak';
 import { PixelIcon } from './PixelIcon';
 
@@ -27,6 +28,7 @@ export function ClutchCalls({ accountId, enabled, onScored }: { accountId: strin
   // The calls made this round, kept on screen so a finished round can be reviewed.
   const [review, setReview] = useState<{ round: string; calls: ClutchReviewCall[] }>({ round: '', calls: [] });
   const [streak, setStreak] = useState(() => accountId ? readClutchStreak(accountId) : { current: 0, best: 0 });
+  const [record, setRecord] = useState(() => accountId ? readClutchRecord(accountId) : { rounds: 0, wins: 0, calls: 0, correct: 0 });
   useEffect(() => {
     if (!accountId) return;
     let active = true;
@@ -51,6 +53,8 @@ export function ClutchCalls({ accountId, enabled, onScored }: { accountId: strin
       if (action === 'answer' && accountId && next && !next.question) {
         const updated = recordClutchRound(streak, next.id, next.points > 0);
         if (updated !== streak) { setStreak(updated); saveClutchStreak(accountId, updated); }
+        const tally = recordClutchResult(record, next.id, next.step, next.correct, next.points > 0);
+        if (tally !== record) { setRecord(tally); saveClutchRecord(accountId, tally); }
       }
       if (action === 'answer' && next?.points && !round?.points) {
         onScored();
@@ -70,6 +74,8 @@ export function ClutchCalls({ accountId, enabled, onScored }: { accountId: strin
         {error && <p role="alert">{error} <button className="arena-secondary" type="button" disabled={busy} onClick={() => void play('status')}>Refresh round</button></p>}
         <p className="ranked-streak" aria-label="Clutch Calls streak"><span>Win streak <strong>{streak.current}</strong></span>
           <span>Best <strong>{streak.best}</strong></span></p>
+        {record.rounds > 0 && <p className="ranked-record" aria-label="Clutch Calls record"><span>Rounds <strong>{record.rounds.toLocaleString()}</strong></span>
+          <span>Won <strong>{record.wins.toLocaleString()}</strong></span><span>Calls right <strong>{clutchAccuracy(record)}%</strong></span></p>}
         {round && <p className="ranked-call-progress">{round.step} / 5 calls answered · {round.correct} correct</p>}
         {feedback && <div className="ranked-call-feedback" role="status"><strong>{feedback.correct ? 'Correct call' : 'Best call'}</strong>
           <p>{feedback.answer}. {feedback.explanation}</p></div>}

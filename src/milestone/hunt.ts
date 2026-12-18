@@ -32,6 +32,9 @@ export interface HuntState {
   comparisonRecords?: HuntRecords;
   jointPaired?: PairedCounts;
   reason?: 'achieved' | 'sample' | 'time' | 'stopped';
+  /** History only: kept past the history limit, and your own name for the hunt. */
+  pinned?: boolean;
+  label?: string;
 }
 export interface Task { attempt: number; lane: number; ordinal: number; scope: Scope; seed: number; ids: number[] }
 export const HARD_ATTEMPTS = 10_000_000;

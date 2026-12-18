@@ -153,3 +153,15 @@ export function addSharedClip(league: League, clip: SharedClip): League {
 export function removeSharedClip(league: League, id: string): League {
   return { ...league, sharedFilm: league.sharedFilm?.filter(clip => clip.id !== id) };
 }
+
+export type FilmSort = 'newest' | 'oldest' | 'season' | 'player';
+export const FILM_SORT_LABEL: Record<FilmSort, string> = { newest: 'Newest saved', oldest: 'Oldest saved', season: 'Latest season', player: 'Player name' };
+
+/** Bookmarks in the chosen order. The collection is stored newest saved first, which breaks ties in every order. */
+export function sortFilm<T extends Pick<FilmBookmark, 'season' | 'playerId'>>(films: readonly T[], sort: FilmSort): T[] {
+  if (sort === 'newest') return [...films];
+  if (sort === 'oldest') return [...films].reverse();
+  const order = new Map(films.map((film, index) => [film, index]));
+  return [...films].sort((a, b) => (sort === 'season' ? b.season.localeCompare(a.season) : a.playerId.localeCompare(b.playerId))
+    || order.get(a)! - order.get(b)!);
+}

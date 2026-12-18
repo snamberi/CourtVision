@@ -53,3 +53,12 @@ export function gradeTrade(league: League, extras: GMLeagueExtras | undefined, t
 }
 
 export const TRADE_GRADE_LABEL: Record<TradeGrade, string> = { won: 'Won', lost: 'Lost', even: 'Even', early: 'Too early to call' };
+
+export type TradeRecord = Record<TradeGrade, number>;
+
+/** How every trade a team made has graded so far: won, lost, even and too early to call. */
+export function tradeRecord(league: League, extras: GMLeagueExtras | undefined, trades: readonly TradeReceipt50[], teamId: string): TradeRecord {
+  const record: TradeRecord = { won: 0, lost: 0, even: 0, early: 0 };
+  for (const trade of trades) if (trade.teamA === teamId || trade.teamB === teamId) record[gradeTrade(league, extras, trade, teamId).grade]++;
+  return record;
+}

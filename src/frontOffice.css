@@ -145,4 +145,5 @@
 .trade-grade { font-weight: 700; }
 .trade-grade-won { color: var(--c-fg-55c878, #55c878); }
 .trade-grade-lost { color: var(--c-fg-e85d5d, #e85d5d); }
+.trade-record { margin: 4px 0 8px; }
 .trade-grade-even, .trade-grade-early { color: var(--menu-muted, var(--c-fg-94a0b2, #94a0b2)); }

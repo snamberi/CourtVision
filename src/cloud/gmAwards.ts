@@ -147,3 +147,28 @@ export function loadGmAwards(): Promise<GmAward[]> {
     return ((data ?? []) as unknown[]).map(readGmAward).filter((a): a is GmAward => a !== null);
   });
 }
+
+export interface NextGmAward { kinds: GmAwardKind[]; at: number }
+/** When the next awards are given, soonest first: GM of the Week on Monday 00:00 UTC, GM of the Month and Legacy Maker on the
+ *  1st at 00:00 UTC, and GM of the Year with the All-GM Teams on 30 December at 00:00 UTC. The server gives them within the hour. */
+export function nextGmAwardTimes(now: Date): NextGmAward[] {
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const week = today + (8 - (new Date(today).getUTCDay() || 7)) * 86_400_000;
+  const month = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1);
+  const thisYear = Date.UTC(now.getUTCFullYear(), 11, 30);
+  const year = now.getTime() < thisYear ? thisYear : Date.UTC(now.getUTCFullYear() + 1, 11, 30);
+  return [
+    { kinds: ['week'] as GmAwardKind[], at: week },
+    { kinds: ['month', 'legacy'] as GmAwardKind[], at: month },
+    { kinds: ['year', 'all-gm-1', 'all-gm-2', 'all-gm-3'] as GmAwardKind[], at: year },
+  ].sort((a, b) => a.at - b.at);
+}
+
+/** Past winners of each award, newest period first: up to `perKind` periods of each, in GM_AWARD_KINDS order. */
+export function recentGmAwards(awards: readonly GmAward[], perKind = 4): GmAwardGroup[] {
+  return GM_AWARD_KINDS.flatMap(kind => {
+    const mine = awards.filter(a => a.kind === kind);
+    const periods = [...new Set(mine.map(a => a.period))].sort().reverse().slice(0, perKind);
+    return periods.map(period => ({ kind, period, winners: mine.filter(a => a.period === period).sort((a, b) => a.place - b.place) }));
+  });
+}

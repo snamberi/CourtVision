@@ -1,3 +1,4 @@
+import { carryMarks, keepHistory, markHunt, type HistoryMarks } from './historyEdit';
 import { mergeHuntRecords, type HuntState } from './hunt';
 import type { HuntConfig, HuntRecords, HuntScenario } from './model';
 
@@ -15,7 +16,7 @@ export function readHunts(): SavedHunts {
 }
 
 export function writeHunts(value: SavedHunts): boolean {
-  try { localStorage.setItem(KEY, JSON.stringify({ ...value, history: value.history.slice(0, 12) })); return true; }
+  try { localStorage.setItem(KEY, JSON.stringify({ ...value, history: keepHistory(value.history) })); return true; }
   catch { return false; }
 }
 
@@ -25,7 +26,7 @@ export function saveCheckpoint(state: HuntState): boolean {
   if (state.config.comparison && state.comparisonRecords && Object.keys(state.comparisonRecords).length)
     saveHuntRecords(state.config.comparison, state.comparisonRecords);
   return writeHunts({ config: state.config, checkpoint: state.reason ? undefined : state,
-    history: state.reason ? [state, ...current.history.filter(hunt => hunt.id !== state.id)] : current.history });
+    history: state.reason ? [carryMarks(state, current.history.find(hunt => hunt.id === state.id)), ...current.history.filter(hunt => hunt.id !== state.id)] : current.history });
 }
 
 const RECORDS_KEY = 'cv-milestone-records-v1';
@@ -45,4 +46,17 @@ function saveHuntRecords(config: HuntScenario, records: HuntRecords) {
     records: mergeHuntRecords(previous?.records, records) };
   try { localStorage.setItem(RECORDS_KEY, JSON.stringify([next, ...rows.filter(row => row.id !== id)].slice(0, 100))); }
   catch { /* The hunt checkpoint can still be saved separately. */ }
+}
+
+/** Pins, unpins or names a finished hunt in History. Returns the new history, or null when it can't be saved. */
+export function markSavedHunt(id: string, marks: HistoryMarks): HuntState[] | null {
+  const current = readHunts();
+  const history = markHunt(current.history, id, marks);
+  return history && writeHunts({ ...current, history }) ? readHunts().history : null;
+}
+
+/** Removes a finished hunt from History. */
+export function deleteSavedHunt(id: string): HuntState[] | null {
+  const current = readHunts();
+  return writeHunts({ ...current, history: current.history.filter(hunt => hunt.id !== id) }) ? readHunts().history : null;
 }

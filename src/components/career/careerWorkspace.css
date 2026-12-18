@@ -464,3 +464,6 @@
 .build-compare { margin: 8px 0; }
 .build-compare table { width: 100%; margin-top: 6px; }
 .build-compare-better { font-weight: 700; color: var(--c-fg-55c878, #55c878); }
+.career-build-note { margin: 4px 0 0; color: var(--c-fg-94a0b2, #94a0b2); font-size: .9em; white-space: pre-wrap; }
+.career-build-note-edit { margin: 4px 0 0; }
+.career-build-note-edit textarea { width: 100%; }

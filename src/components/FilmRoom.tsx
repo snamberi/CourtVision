@@ -1,8 +1,8 @@
 import { formatSeasonYear } from '../simulation/calendar';
 import { useState } from 'react';
 import {
-  addSharedClip, canWatchFilm, filmGameKey, makeClipCode, parseFilmTags, readClipCode, removeSharedClip, setFilmNotes,
-  type FilmBookmark, type SharedClip,
+  addSharedClip, canWatchFilm, FILM_SORT_LABEL, filmGameKey, makeClipCode, parseFilmTags, readClipCode, removeSharedClip, setFilmNotes, sortFilm,
+  type FilmBookmark, type FilmSort, type SharedClip,
 } from '../simulation/filmRoom';
 import type { League } from '../simulation/league';
 
@@ -16,13 +16,14 @@ export function FilmRoom({ league, onWatch, onRemove, onChange }: {
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
   const [pasted, setPasted] = useState('');
+  const [sort, setSort] = useState<FilmSort>('newest');
   const terms = query.trim().toLowerCase().split(/\s+/);
   const bookmarks = league.filmRoom ?? [];
   const shared = league.sharedFilm ?? [];
   function teamName(film: FilmBookmark) {
     return league.teams.find(t => t.teamId === film.teamId)?.name ?? film.teamId;
   }
-  const filtered = bookmarks.filter(film => {
+  const filtered = sortFilm(bookmarks, sort).filter(film => {
     const text = [film.title, film.playerId, teamName(film), film.teamId, film.kind, formatSeasonYear(film.season), film.note ?? '', ...(film.tags ?? [])]
       .join(' ').toLowerCase();
     return terms.every(term => text.includes(term));
@@ -48,6 +49,9 @@ export function FilmRoom({ league, onWatch, onRemove, onChange }: {
     <h3>Film Room</h3>
     {bookmarks.length ? <>
       <label>Find film <input type="search" placeholder="Title, player, team, season, play, note or tag" value={query} onChange={e => setQuery(e.target.value)} /></label>
+      {bookmarks.length > 1 && <label>Sort film <select value={sort} onChange={e => setSort(e.target.value as FilmSort)}>
+        {(Object.keys(FILM_SORT_LABEL) as FilmSort[]).map(key => <option key={key} value={key}>{FILM_SORT_LABEL[key]}</option>)}
+      </select></label>}
       {filtered.length ? <ul>{filtered.map(film => <li key={film.id}>
         <p><strong>{film.title}</strong> · {film.playerId} · {teamName(film)} · {film.kind}<br />
           <small>{formatSeasonYear(film.season)} · {film.clock}</small></p>

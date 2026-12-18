@@ -1,6 +1,6 @@
 import { displayRating } from '../../simulation/engine/overall';
 import { useState } from 'react';
-import { duplicateBuild, loadBuildLibrary, readSharedBuild, saveBuildLibrary, sortBuilds, type BuildSort, type SavedBuild } from '../../career/buildLibrary';
+import { BUILD_NOTE_MAX, cleanBuildNote, duplicateBuild, loadBuildLibrary, readSharedBuild, saveBuildLibrary, sortBuilds, type BuildSort, type SavedBuild } from '../../career/buildLibrary';
 import { compareBuilds } from '../../career/buildCompare';
 import { primeFromSandbox, primeOverall, suggestPosition, type SandboxBuild } from '../../career/create';
 
@@ -30,7 +30,7 @@ export function BuildLibrary({ build, locks, onLoad }: { build: SandboxBuild; lo
         <button type="button" disabled={!name.trim()} onClick={() => {
           const entry = current();
           const previous = entries.find(saved => saved.name === entry.name);
-          save([{ ...entry, savedAt: Date.now(), ...(previous?.favorite ? { favorite: true } : {}) },
+          save([{ ...entry, savedAt: Date.now(), ...(previous?.favorite ? { favorite: true } : {}), ...(previous?.note ? { note: previous.note } : {}) },
             ...entries.filter(saved => saved.name !== entry.name)].slice(0, 50));
         }}>Save build</button>
         <button type="button" onClick={() => {
@@ -51,7 +51,9 @@ export function BuildLibrary({ build, locks, onLoad }: { build: SandboxBuild; lo
             onClick={() => save(update(entry, { favorite: !entry.favorite }))}>{entry.favorite ? 'Unfavorite' : 'Favorite'}</button>
           <button type="button" disabled={entries.length >= 50} aria-label={`Duplicate ${entry.name}`}
             onClick={() => { const copy = duplicateBuild(entries, entry); save([copy, ...entries]); setStatus(`Saved ${copy.name}.`); }}>Duplicate</button>
-          <button type="button" aria-label={`Remove ${entry.name}`} onClick={() => save(entries.filter(saved => saved.name !== entry.name))}>Remove</button></li>;
+          <button type="button" aria-label={`Remove ${entry.name}`} onClick={() => save(entries.filter(saved => saved.name !== entry.name))}>Remove</button>
+          {entry.note && <p className="career-build-note">{entry.note}</p>}
+          <BuildNote key={`${entry.name}:${entry.note ?? ''}`} entry={entry} onSave={note => save(update(entry, { note: cleanBuildNote(note) }))} /></li>;
       })}</ul>}
       {entries.length > 1 && <BuildCompare entries={entries} picked={compare} onPick={setCompare} />}
       <label>Build code <textarea rows={2} value={code} onChange={e => setCode(e.target.value)} /></label>
@@ -62,6 +64,16 @@ export function BuildLibrary({ build, locks, onLoad }: { build: SandboxBuild; lo
       }}>Load build code</button>
       {status && <p role="status">{status}</p>}
     </div>
+  </details>;
+}
+
+function BuildNote({ entry, onSave }: { entry: SavedBuild; onSave: (note: string) => void }) {
+  const [note, setNote] = useState(entry.note ?? '');
+  return <details className="career-build-note-edit">
+    <summary>{entry.note ? 'Edit note' : 'Add a note'}</summary>
+    <label>Note for {entry.name} <textarea rows={2} maxLength={BUILD_NOTE_MAX} value={note} placeholder="What this build is for, what to try next"
+      onChange={e => setNote(e.target.value)} /></label>
+    <button type="button" onClick={() => onSave(note)}>Save note</button>
   </details>;
 }
 

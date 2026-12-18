@@ -1,6 +1,10 @@
 import { SANDBOX_HEIGHT, SANDBOX_MIN, SANDBOX_WEIGHT, sandboxBuild, sandboxRatingCap, type SandboxBuild } from './create';
 
-export interface SavedBuild { name: string; build: SandboxBuild; locks: string[]; favorite?: boolean; savedAt?: number }
+export interface SavedBuild { name: string; build: SandboxBuild; locks: string[]; favorite?: boolean; savedAt?: number; note?: string }
+/** Longest note kept on a saved build. */
+export const BUILD_NOTE_MAX = 280;
+/** A build note as stored: trimmed, cut to the limit, and left off when empty. */
+export const cleanBuildNote = (note: unknown) => typeof note === 'string' && note.trim() ? note.trim().slice(0, BUILD_NOTE_MAX) : undefined;
 const KEY = 'cv-create-anything-builds';
 const paths = Object.keys(sandboxBuild().values);
 const inRange = (input: unknown, fallback: number, low: number, high: number) =>
@@ -19,6 +23,7 @@ function readBuild(value: unknown): SavedBuild | null {
   for (const path of paths) build.values[path] = inRange(raw.values[path], 75, SANDBOX_MIN, sandboxRatingCap(build));
   return { name: entry.name.trim().slice(0, 60), build, locks: Array.isArray(entry.locks) ? paths.filter(path => entry.locks!.includes(path)) : [],
     ...(entry.favorite === true ? { favorite: true } : {}),
+    ...(cleanBuildNote(entry.note) ? { note: cleanBuildNote(entry.note) } : {}),
     ...(typeof entry.savedAt === 'number' && Number.isFinite(entry.savedAt) ? { savedAt: entry.savedAt } : {}) };
 }
 
@@ -39,7 +44,7 @@ export function duplicateBuild(entries: readonly SavedBuild[], entry: SavedBuild
   const base = `${entry.name.slice(0, 50)} copy`;
   let name = base;
   for (let n = 2; names.has(name); n++) name = `${base} ${n}`;
-  return { name, build: structuredClone(entry.build), locks: [...entry.locks], savedAt: now };
+  return { name, build: structuredClone(entry.build), locks: [...entry.locks], savedAt: now, ...(entry.note ? { note: entry.note } : {}) };
 }
 
 export function loadBuildLibrary(): SavedBuild[] {

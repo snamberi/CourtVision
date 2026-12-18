@@ -77,6 +77,9 @@
 .milestone-result[data-status="Impossible"], .milestone-impossible { color: var(--c-fg-e85d5d, #e85d5d); }
 .milestone-result[data-status="Paused"] .milestone-heading, .milestone-result[data-status="Incomplete"] .milestone-heading { color: var(--menu-muted); }
 .milestone-history-row { padding: 12px 0; border-top: 1px solid var(--menu-line); }
+.milestone-history-row.is-pinned { border-left: 3px solid var(--c-border-ffd166, #ffd166); padding-left: 10px; }
+.milestone-pinned { display: block; color: var(--c-fg-ffd166, #ffd166); font-size: .72em; font-weight: 700; text-transform: uppercase; }
+.milestone-hunt-name { margin-top: 6px; }
 .milestone-detail { width: min(94vw, 850px); max-height: 88vh; overflow: auto; }
 .milestone-unrealistic { display: grid; gap: 12px; color: var(--menu-text); }
 .milestone-unrealistic p { margin: 0; }
