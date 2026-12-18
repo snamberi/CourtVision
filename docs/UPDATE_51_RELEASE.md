@@ -73,8 +73,8 @@
 
 ## Profile awards
 
-- **GM of the Week, Month, and Year.** Each award goes to the one GM who gained the most profile XP in that period, from any part of the game. GM of the Week is given every Monday at the weekly reset, GM of the Month on the 1st, and GM of the Year on December 30.
-- **All-GM Teams.** On December 30, the top 15 GMs by XP gained that year make the All-GM First, Second, and Third Teams, five GMs each in order. GM of the Year leads the First Team.
+- **GM of the Week, Month, and Year.** Each award goes to the GM with the best award score in that period: 45% profile XP gained, 45% trophies gained, 8% Ranked points gained, and 2% weekly board wins, each measured against the period's best. GM of the Week is given every Monday at the weekly reset, GM of the Month on the 1st, and GM of the Year on December 30.
+- **All-GM Teams.** On December 30, the top 15 GMs by award score that year make the All-GM First, Second, and Third Teams, five GMs each in order. GM of the Year leads the First Team.
 - **Legacy Maker.** On the 1st of each month, the GM whose Career player retired that month with the highest Legacy Score wins. Careers that stay off the Legacy board don't count.
 - **Always on your profile.** Every award you win shows on your public profile and your own card for good. New winners appear in a pop-up the next time anyone opens CourtVision. The awards need the backend update.
 

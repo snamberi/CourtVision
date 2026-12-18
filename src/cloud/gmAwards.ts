@@ -3,9 +3,11 @@ import { requestCache } from './requestCache';
 
 /*
  * Profile awards (supabase/migrations/20261218110000_gm_awards.sql), kept on the winner's profile for good:
- * - GM of the Week, Month and Year: the GM who gained the most profile XP in that period. The week is given on Monday
+ * - GM of the Week, Month and Year: the GM with the best award score in that period. The week is given on Monday
  *   00:00 UTC, the month on the 1st and the year on 30 December.
- * - All-GM First, Second and Third Teams: places 1-5, 6-10 and 11-15 by XP gained that year, given with GM of the Year.
+ * - All-GM First, Second and Third Teams: places 1-5, 6-10 and 11-15 by award score that year, given with GM of the Year.
+ * - Award score (0-100): 45% profile XP gained, 45% trophies gained, 8% Ranked points gained, 2% weekly board wins,
+ *   each scored against the period's best.
  * - Legacy Maker: the GM whose Career player retired that month with the highest Legacy score, given on the 1st.
  */
 
@@ -32,11 +34,21 @@ export interface GmAward {
   title?: string;
   icon?: string;
   color?: string;
-  /** XP gained in the period, or the Legacy score for Legacy Maker. */
+  /** Award score x 100 (1-10000), or the Legacy score for Legacy Maker. */
   value: number;
   /** Legacy Maker: the Career player's name. */
   detail?: string;
+  /** Other awards: what the winner gained in the period. */
+  gains?: GmAwardGains;
   awardedAt: string;
+}
+
+export interface GmAwardGains { xp: number; trophies: number; ranked: number; weeklyWins: number }
+/** "xp=5300;tr=12000;rp=40;ww=1", as the server writes it. */
+export function readGains(detail: unknown): GmAwardGains | undefined {
+  if (typeof detail !== 'string') return undefined;
+  const m = /^xp=(\d{1,12});tr=(\d{1,12});rp=(\d{1,12});ww=(\d{1,6})$/.exec(detail);
+  return m ? { xp: Number(m[1]), trophies: Number(m[2]), ranked: Number(m[3]), weeklyWins: Number(m[4]) } : undefined;
 }
 
 const PERIOD: Record<PeriodKind, RegExp> = { year: /^\d{4}$/, month: /^\d{4}-(0[1-9]|1[0-2])$/, week: /^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$/ };
@@ -51,8 +63,11 @@ export function readGmAward(row: unknown): GmAward | null {
   const value = Number(r.value), place = r.place == null ? 1 : Number(r.place);
   if (!Number.isInteger(place) || place < 1 || place > (isTeamAward(kind) ? 5 : 1)) return null;
   if (typeof r.user_id !== 'string' || !r.user_id || typeof r.username !== 'string' || !r.username || !Number.isFinite(value) || value <= 0) return null;
+  if (kind !== 'legacy' && value > 10_000) return null;
+  const legacy = kind === 'legacy';
   return { kind, period: r.period, place, userId: r.user_id, username: r.username, title: text(r.title), icon: text(r.icon), color: text(r.color),
-    value: Math.round(value), detail: kind === 'legacy' ? text(r.detail)?.slice(0, 60) : undefined, awardedAt: typeof r.awarded_at === 'string' ? r.awarded_at : '' };
+    value: Math.round(value), detail: legacy ? text(r.detail)?.slice(0, 60) : undefined, gains: legacy ? undefined : readGains(r.detail),
+    awardedAt: typeof r.awarded_at === 'string' ? r.awarded_at : '' };
 }
 
 /** "2026", "December 2026" or "Week 51, 2026". */
@@ -67,10 +82,17 @@ export function gmAwardPeriod(kind: GmAwardKind, period: string): string {
   return `Week ${Number(w)}, ${y}`;
 }
 
-/** What the winner did: "+5,300 XP that year" or "Legacy 142 with Jay Cole". */
+/** What the winner did: "Score 87.4 · +5,300 XP · +12,000 trophies · +40 Ranked · 1 weekly win" or "Legacy 142 with Jay Cole". */
 export function gmAwardFeat(a: GmAward): string {
   if (a.kind === 'legacy') return `Legacy ${a.value.toLocaleString()}${a.detail ? ` with ${a.detail}` : ''}`;
-  return `+${a.value.toLocaleString()} XP that ${periodKind(a.kind)}`;
+  const g = a.gains, parts = [`Score ${(a.value / 100).toFixed(1)}`];
+  if (g) {
+    if (g.xp) parts.push(`+${g.xp.toLocaleString()} XP`);
+    if (g.trophies) parts.push(`+${g.trophies.toLocaleString()} trophies`);
+    if (g.ranked) parts.push(`+${g.ranked.toLocaleString()} Ranked`);
+    if (g.weeklyWins) parts.push(`${g.weeklyWins} weekly win${g.weeklyWins === 1 ? '' : 's'}`);
+  }
+  return parts.join(' · ');
 }
 
 export const gmAwardKey = (a: Pick<GmAward, 'kind' | 'period'>) => `${a.kind}:${a.period}`;

@@ -1,19 +1,25 @@
 begin;
 
 -- GM awards, kept on the winner's profile for good:
---   GM of the Week, Month and Year: one GM each, by the profile XP gained in that period (the same XP the GM board
---   ranks by, so every mode counts).
---   All-GM First, Second and Third Teams: five GMs each, places 1-5, 6-10 and 11-15 by XP gained that year.
+--   GM of the Week, Month and Year: one GM each, by award score in that period.
+--   All-GM First, Second and Third Teams: five GMs each, places 1-5, 6-10 and 11-15 by award score that year.
+--   Award score (0-100): 45% profile XP gained, 45% trophies gained, 8% Ranked points gained and 2% weekly board wins.
+--   Each part is scored against the period's best: the top XP gainer gets the full 45, half as much XP gets 22.5.
 --   Legacy Maker: one GM each month, whose Career player first reached the server that month with the highest Legacy.
 create extension if not exists pg_cron with schema pg_catalog;
 create schema if not exists cv_dev_private;
 
--- Each GM's profile XP at the first run of every UTC day. Two marks give the XP gained between them. A GM who has no
--- mark before the period starts counts from their first mark inside it, so progress brought in from before doesn't count.
+-- Each GM's totals at the first run of every UTC day: profile XP, trophies, Ranked points (all seasons, so Clutch
+-- Calls' monthly row counts too) and #1 finishes on finished weekly boards. Two marks give what was gained between
+-- them. A GM who has no mark before the period starts counts from their first mark inside it, so progress brought in
+-- from before doesn't count.
 create table cv_dev_private.gm_xp_marks (
   day date not null,
   user_id uuid not null references public.profiles(id) on delete cascade,
   xp bigint not null,
+  trophies bigint not null default 0,
+  ranked bigint not null default 0,
+  weekly_wins bigint not null default 0,
   primary key (day, user_id)
 );
 create index gm_xp_marks_user on cv_dev_private.gm_xp_marks (user_id, day);
@@ -41,9 +47,9 @@ create table public.gm_awards (
   period text not null,
   place int not null default 1 check (place between 1 and 5),
   user_id uuid not null references public.profiles(id) on delete cascade,
-  -- XP gained in the period, or the Legacy score for Legacy Maker.
+  -- Award score x 100 (1-10000), or the Legacy score for Legacy Maker.
   value bigint not null check (value > 0),
-  -- Legacy Maker: the Career player's name.
+  -- Legacy Maker: the Career player's name. Other awards: what was gained, as "xp=5300;tr=12000;rp=40;ww=1".
   detail text,
   starts_on date not null,
   ends_on date not null,
@@ -66,37 +72,72 @@ grant select on public.lb_gm_awards to anon, authenticated;
 
 create function cv_dev_private.mark_gm_xp(p_day date)
 returns void
-language sql
+language plpgsql
 set search_path = ''
 as $$
-  insert into cv_dev_private.gm_xp_marks (day, user_id, xp)
-  select p_day, g.id, coalesce(g.xp, 0)::bigint from public.lb_gms g
-  on conflict (day, user_id) do nothing;
+declare
+  this_week text := pg_catalog.to_char(p_day, 'IYYY-"W"IW');
+begin
   insert into cv_dev_private.career_first_seen (user_id, career_id, first_seen)
   select c.user_id, c.career_id, now() from public.created_players c where c.user_id is not null
   on conflict do nothing;
+  if exists (select 1 from cv_dev_private.gm_xp_marks m where m.day = p_day) then return; end if;
+  -- A weekly win is a #1 score (ties share it) on a finished week's board with at least 3 GMs, as the honors count it.
+  with boards as (
+    select w.board, w.week, max(w.score) as top
+    from public.lb_weekly w join public.lb_gms g on g.id = w.user_id
+    where w.week < this_week
+    group by w.board, w.week having count(*) >= 3
+  ), wins as (
+    select w.user_id, count(*)::bigint as n
+    from public.lb_weekly w join boards b on b.board = w.board and b.week = w.week and w.score = b.top
+    group by w.user_id
+  ), ranked as (
+    select e.user_id, sum(e.points)::bigint as n from public.ranked_events e group by e.user_id
+  )
+  insert into cv_dev_private.gm_xp_marks (day, user_id, xp, trophies, ranked, weekly_wins)
+  select p_day, g.id, coalesce(g.xp, 0)::bigint,
+         case when jsonb_typeof(g.stats -> 'trophies') = 'number' then greatest(0, floor((g.stats ->> 'trophies')::numeric))::bigint else 0 end,
+         coalesce(r.n, 0), coalesce(w.n, 0)
+  from public.lb_gms g
+  left join ranked r on r.user_id = g.id
+  left join wins w on w.user_id = g.id
+  on conflict (day, user_id) do nothing;
+end;
 $$;
 
--- XP gained from p_from to p_to, best first. The GM board (lb_gms) leaves out banned accounts and the owner. Ties go
--- to the higher total XP, then the account id.
-create function cv_dev_private.gm_xp_gains(p_from date, p_to date)
-returns table (user_id uuid, gained bigint, pos bigint)
+-- Award scores from p_from to p_to, best first. The GM board (lb_gms) leaves out banned accounts and the owner. Ties go
+-- to the larger XP gain, then the account id.
+create function cv_dev_private.gm_award_scores(p_from date, p_to date)
+returns table (user_id uuid, score numeric, detail text, pos bigint)
 language sql
 stable
 set search_path = ''
 as $$
-  with gains as (
-    select e.user_id, e.xp,
-      e.xp - coalesce(
-        (select b.xp from cv_dev_private.gm_xp_marks b where b.user_id = e.user_id and b.day <= p_from order by b.day desc limit 1),
-        (select b.xp from cv_dev_private.gm_xp_marks b where b.user_id = e.user_id and b.day > p_from and b.day <= p_to order by b.day limit 1)
-      ) as gained
+  with ends as (
+    select e.*, coalesce(
+      (select b from cv_dev_private.gm_xp_marks b where b.user_id = e.user_id and b.day <= p_from order by b.day desc limit 1),
+      (select b from cv_dev_private.gm_xp_marks b where b.user_id = e.user_id and b.day > p_from and b.day <= p_to order by b.day limit 1)
+    ) as base
     from cv_dev_private.gm_xp_marks e
     join public.lb_gms g on g.id = e.user_id
     where e.day = p_to
+  ), gains as (
+    select user_id,
+      greatest(0, xp - (base).xp) as xp, greatest(0, trophies - (base).trophies) as tr,
+      greatest(0, ranked - (base).ranked) as rp, greatest(0, weekly_wins - (base).weekly_wins) as ww
+    from ends
+  ), best as (
+    select max(xp) as xp, max(tr) as tr, max(rp) as rp, max(ww) as ww from gains
+  ), scored as (
+    select g.user_id, g.xp,
+      coalesce(45 * g.xp::numeric / nullif(b.xp, 0), 0) + coalesce(45 * g.tr::numeric / nullif(b.tr, 0), 0)
+        + coalesce(8 * g.rp::numeric / nullif(b.rp, 0), 0) + coalesce(2 * g.ww::numeric / nullif(b.ww, 0), 0) as score,
+      'xp=' || g.xp || ';tr=' || g.tr || ';rp=' || g.rp || ';ww=' || g.ww as detail
+    from gains g cross join best b
   )
-  select g.user_id, g.gained, row_number() over (order by g.gained desc, g.xp desc, g.user_id)
-  from gains g where g.gained > 0;
+  select s.user_id, s.score, s.detail, row_number() over (order by s.score desc, s.xp desc, s.user_id)
+  from scored s where s.score > 0;
 $$;
 
 create function cv_dev_private.give_gm_award(p_kind text, p_period text, p_from date, p_to date)
@@ -104,21 +145,21 @@ returns void
 language sql
 set search_path = ''
 as $$
-  insert into public.gm_awards (kind, period, place, user_id, value, starts_on, ends_on)
-  select p_kind, p_period, 1, g.user_id, g.gained, p_from, p_to
-  from cv_dev_private.gm_xp_gains(p_from, p_to) g where g.pos = 1
+  insert into public.gm_awards (kind, period, place, user_id, value, detail, starts_on, ends_on)
+  select p_kind, p_period, 1, g.user_id, greatest(1, round(g.score * 100))::bigint, g.detail, p_from, p_to
+  from cv_dev_private.gm_award_scores(p_from, p_to) g where g.pos = 1
   on conflict do nothing;
 $$;
 
--- All-GM teams need 15 GMs with XP gained; a short year fills the teams it can, in order.
+-- All-GM teams need 15 GMs with an award score; a short year fills the teams it can, in order.
 create function cv_dev_private.give_all_gm_teams(p_period text, p_from date, p_to date)
 returns void
 language sql
 set search_path = ''
 as $$
-  insert into public.gm_awards (kind, period, place, user_id, value, starts_on, ends_on)
-  select 'all-gm-' || ((g.pos - 1) / 5 + 1), p_period, ((g.pos - 1) % 5 + 1)::int, g.user_id, g.gained, p_from, p_to
-  from cv_dev_private.gm_xp_gains(p_from, p_to) g where g.pos <= 15
+  insert into public.gm_awards (kind, period, place, user_id, value, detail, starts_on, ends_on)
+  select 'all-gm-' || ((g.pos - 1) / 5 + 1), p_period, ((g.pos - 1) % 5 + 1)::int, g.user_id, greatest(1, round(g.score * 100))::bigint, g.detail, p_from, p_to
+  from cv_dev_private.gm_award_scores(p_from, p_to) g where g.pos <= 15
   on conflict do nothing;
 $$;
 
@@ -168,7 +209,7 @@ end;
 $$;
 
 revoke all on function cv_dev_private.mark_gm_xp(date) from public, anon, authenticated;
-revoke all on function cv_dev_private.gm_xp_gains(date, date) from public, anon, authenticated;
+revoke all on function cv_dev_private.gm_award_scores(date, date) from public, anon, authenticated;
 revoke all on function cv_dev_private.give_gm_award(text, text, date, date) from public, anon, authenticated;
 revoke all on function cv_dev_private.give_all_gm_teams(text, date, date) from public, anon, authenticated;
 revoke all on function cv_dev_private.give_legacy_maker(text, date, date) from public, anon, authenticated;

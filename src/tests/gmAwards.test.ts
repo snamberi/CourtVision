@@ -24,9 +24,12 @@ describe('GM awards', () => {
     expect(gmAwardPeriod('month', '2026-12')).toBe('December 2026');
     expect(gmAwardPeriod('legacy', '2026-12')).toBe('December 2026');
     expect(gmAwardPeriod('week', '2026-W05')).toBe('Week 5, 2026');
-    const [legacy, year] = read(row('legacy', '2026-12', 'a', 142, 1, 'Jay Cole'), row('year', '2026', 'b', 5300));
+    const [legacy, year, week] = read(row('legacy', '2026-12', 'a', 142, 1, 'Jay Cole'), row('year', '2026', 'b', 8740, 1, 'xp=5300;tr=12000;rp=40;ww=1'), row('week', '2026-W51', 'c', 4500, 1, 'xp=0;tr=900;rp=0;ww=2'));
     expect(gmAwardFeat(legacy)).toBe('Legacy 142 with Jay Cole');
-    expect(gmAwardFeat(year)).toBe('+5,300 XP that year');
+    expect(gmAwardFeat(year)).toBe('Score 87.4 · +5,300 XP · +12,000 trophies · +40 Ranked · 1 weekly win');
+    expect(gmAwardFeat(week)).toBe('Score 45.0 · +900 trophies · 2 weekly wins');
+    expect(readGmAward(row('year', '2026', 'b', 10_001))).toBeNull();
+    expect(readGmAward(row('year', '2026', 'b', 100, 1, 'xp=1;tr=x'))?.gains).toBeUndefined();
   });
 
   it('keeps the latest winners of each award, teams in place order', () => {

@@ -70,7 +70,7 @@ export function GmAwardsAnnouncement() {
         </li>)}</ol>
       </li>)}
     </ul>
-    <p className="gm-award-how">GM awards go by profile XP gained: GM of the Week every Monday, GM of the Month on the 1st, and GM of the Year with the All-GM First, Second and Third Teams on 30 December. Legacy Maker goes each month to the retired Career player with the highest Legacy. Winners keep their awards on their profile.</p>
+    <p className="gm-award-how">GM awards go by award score: 45% XP gained, 45% trophies gained, 8% Ranked points and 2% weekly board wins, each against the period's best. GM of the Week is given every Monday, GM of the Month on the 1st, and GM of the Year with the All-GM First, Second and Third Teams on 30 December. Legacy Maker goes each month to the retired Career player with the highest Legacy. Winners keep their awards on their profile.</p>
     <div className="dialog-actions"><button className="primary" data-dialog-focus onClick={close}>Nice</button></div>
   </Modal>;
 }
