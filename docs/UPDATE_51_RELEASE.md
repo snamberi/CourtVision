@@ -73,6 +73,7 @@
 
 ## Community and Dev Panel
 
+- **GM of the Week, Month, and Year.** Each award goes to the one GM who gained the most profile XP in that period, from any part of the game. GM of the Week is given every Monday at the weekly reset, GM of the Month on the 1st, and GM of the Year on December 30. Winners keep the award on their profile, and everyone sees the new winners the next time they open CourtVision. The awards need the backend update.
 - **Feedback conversations.** Search and prioritize messages, use saved replies, and see the full conversation history. Players can read replies from Feedback & Support.
 - **Poll and giveaway reports.** Preview polls, schedule their closing time, and review turnout and votes over time. Preview giveaway eligibility and track delivery, claims, and reported failures.
 - **Activity and release tools.** See returning players, where people stop in each mode, simulation timings, and save recovery. The **Release Workspace** can draft and preview announcements, pull in shipped poll ideas, and track build, migration, and preview checks.

@@ -7,6 +7,7 @@ import { ACHIEVEMENT_BY_ID } from '../simulation/frontOffice';
 import { earnedModeAchievements, MODE_ACHIEVEMENT_BY_ID } from '../profile/modeAchievements';
 import { PlayTimeBar } from './cloud/ProfileExtras';
 import { ActiveRewardMultipliers, DeveloperTitle, useOwnDeveloperTitle } from './cloud/DeveloperRewards';
+import { GmAwardBadges } from './cloud/GmAwards';
 import { REWARD_XP_EVENT } from '../profile/rewardMultipliers';
 import { readPlayTime, formatPlayTime, topArea, AREA_LABEL, type PlayArea } from '../retention/playTime';
 import { eventPieceHidden } from '../retention/holiday';
@@ -236,6 +237,7 @@ export function ProfilePanel({ extras, onCloset }: { /** Shown right under your 
       <div className="profile-card-id">
         <NameTag name={signedIn ? `@${name}` : name} icon={null} color={eq.color} title={eq.title} titleColor={eq.titleColor} className="profile-card-name" />
         <DeveloperTitle title={developerTitle} />
+        {signedIn && <GmAwardBadges userId={account.userId} />}
         <div className="hunt-cap-bar"><i style={{ width: `${p.need ? p.into / p.need * 100 : 100}%` }} /></div>
         <small>Level {p.level} · {p.xp.toLocaleString()} XP{p.need ? ` · ${(p.need - p.into).toLocaleString()} to level ${p.level + 1}` : ' · max level'}{specials ? ` · ${specials} special title${specials === 1 ? '' : 's'}` : ''}</small>
         <PlayTimeLine />
