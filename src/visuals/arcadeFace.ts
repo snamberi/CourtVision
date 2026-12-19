@@ -9,13 +9,20 @@ export const coversCrown = (hat: string | null | undefined) =>
   !!hat && /^(cap|capBack|beanie|beanieCuffed|skullCap|bucket|durag|propeller|santaHat|elfHat|chefHat|strawHat|wizardHat|witchHat|topHat|vikingHelmet|guardMask|pumpkinHead)$/.test(hat);
 
 /** Headwear follows the same side turn and low brow as the reference face. */
-export function drawClassicHeadwear(r: Rect, id: string, color: string, hair: string) {
+export function drawClassicHeadwear(r: Rect, id: string, color: string, hair: string, cut?: string) {
   const dark = mix(color, PLAYER_INK, .34), light = mix(color, IVORY, .2);
   if (id === 'headband' || id === 'headbandWide' || id === 'visor') {
-    const height = id === 'headbandWide' ? 5 : 3;
-    r(34, 21, 34, height, dark); r(36, 21, 29, height - 1, color);
-    r(37, 21, 12, 1, light);
-    if (id === 'visor') { r(53, 23, 20, 3, dark); r(58, 23, 12, 1, color); }
+    // Wrap the temples rather than floating a fixed strip in front of the hair.
+    const extra = cut === 'afroLarge' ? 6 : cut === 'afroMedium' ? 4
+      : cut?.startsWith('dreads') || cut === 'boxBraids' ? 4
+      : cut?.startsWith('afro') || cut === 'twists' || cut === 'curlyMedium' ? 2 : 0;
+    const left = 33 - extra, right = 66 + extra, height = id === 'headbandWide' ? 6 : 4;
+    if (extra) r(left + 2, 19, right - left - 4, 1, dark);
+    r(left, 20, right - left, height, dark);
+    r(left + 2, 20, right - left - 4, height - 1, color);
+    r(left + 4, 20, 12, 1, light);
+    r(left, 23, 5, height - 2, dark); r(left + 1, 22, 5, height - 2, color);
+    if (id === 'visor') { r(53, 22, 20, 3, dark); r(55, 22, 16, 1, color); }
     return;
   }
   if (id === 'beanie' || id === 'beanieCuffed' || id === 'skullCap') {
@@ -45,7 +52,7 @@ export function drawClassicHeadwear(r: Rect, id: string, color: string, hair: st
     r(32, 14, 35, 8, color); r(59, 11, 6, 10, dark);
     r(38, 10, 9, 2, light); r(34, 21, 32, 2, dark);
     if (id === 'capBack') {
-      r(27, 21, 19, 3, dark); r(54, 18, 8, 3, hair);
+      r(27, 21, 19, 3, dark); r(54, 18, 8, 3, cut === 'bald' ? dark : hair);
     } else {
       r(52, 21, 18, 3, color); r(59, 23, 15, 2, dark); r(50, 13, 3, 3, IVORY);
     }

@@ -71,6 +71,9 @@ it('starts in broadcast and remembers camera and zoom choices',()=>{
  fireEvent.click(screen.getByRole('button',{name:'Follow ball: Off'}));
  expect(container.querySelector('.watch-court')!.getAttribute('viewBox')).not.toBe(full);
  expect(localStorage.getItem('cv-court-camera')).toBe('follow');
+ fireEvent.change(screen.getByLabelText('Camera zoom'),{target:{value:'200'}});
+ expect(localStorage.getItem('cv-watch-zoom')).toBe('2');
+ expect(Number(view()?.split(' ')[2])).toBeLessThan(500);
  fireEvent.click(screen.getByRole('button',{name:'Full court'}));
  expect(container.querySelector('.watch-court')!.getAttribute('viewBox')).toBe(full);
  localStorage.removeItem('cv-court-camera');

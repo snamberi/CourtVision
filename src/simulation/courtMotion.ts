@@ -94,7 +94,9 @@ function shotAnimation(plan: CourtPlan, play: PossessionPlayback, salt: number):
 }
 
 const rim = {x:900,y:310};
-const FLOOR = 3, CHEST = 11, OVERHEAD = 23, RIM_HEIGHT = 34;
+const FLOOR = 3, CHEST = 11, RELEASE_HEIGHT = 21, RIM_HEIGHT = 34;
+const BOARD_JUMP = 15;
+const riseTime = (seconds:number) => limit(.4/seconds,.03,.045);
 type Scene = ReturnType<typeof prepare>;
 
 function prepare(entry: PossessionLogEntry, homeId: string, awayId: string, regulation: number,
@@ -153,19 +155,22 @@ function transfer(a: CourtBall, b: CourtBall, t: number): CourtBall {
   return {...courtLerp(a,b,u),z:a.z + (b.z-a.z)*u,spin:a.spin + (b.spin-a.spin)*u};
 }
 
-function passPoints(plan: CourtPlan, p: Pass) {
+function passPoints(plan: CourtPlan, p: Pass, release = p.start, catchAt = p.end) {
   const from = plan.at(p.from,p.start), to = plan.at(p.to,p.end);
   const dir = from.x > to.x ? -1 : 1;
-  const start = {...hand(plan,p.from,p.start,dir*(p.kind === 'overheadPass'?8:10)),z:p.kind === 'overheadPass'?OVERHEAD:CHEST,spin:0};
-  const end = {...hand(plan,p.to,p.end,-dir*10),z:CHEST,spin:0};
+  const start = {...hand(plan,p.from,release,dir*10),z:p.kind === 'overheadPass'?RELEASE_HEIGHT:CHEST,spin:0};
+  const end = {...hand(plan,p.to,catchAt,-dir*10),z:CHEST,spin:0};
   return {start,end};
 }
 
-/** A short parabola per dribble, with a sharp reversal only at floor contact. */
+/** Integrating distance as well as time keeps the bounce in phase when a
+ * standing dribble accelerates into a drive. The hand pushes it slightly out. */
 function dribble(plan: CourtPlan, id: string, q: number, seconds: number, direction = 1): CourtBall {
-  const phase = q*seconds*2.22;
+  const p = plan.at(id,q);
+  const phase = q*seconds*1.62 + p.travel*.00385;
   const t = phase + .5 - Math.floor(phase+.5);
-  return {...hand(plan,id,q,12*direction),z:FLOOR+5.5*4*t*(1-t),spin:phase*160};
+  const height = 4*t*(1-t);
+  return {x:p.x+direction*(13-2*height),y:p.y,z:FLOOR+5.5*height,spin:phase*160};
 }
 
 interface Action {
@@ -202,22 +207,40 @@ function control(s: Scene, q: number): Action {
     : q >= .501 && !s.lost ? plan.drive ? 'Drive & gather' : 'Set for the shot'
     : q >= .35 ? SETS[plan.set] : q >= .28 ? 'Work the ball'
     : entry.secondChance ? 'Second chance' : plan.fast ? 'Push it' : 'Bring it up';
-  let ball = dribble(plan,holder,q,seconds);
+  // A quick return pass, inbound or catch-and-shoot goes directly into
+  // the next motion. Keep the catch attached to the moving receiver.
+  const cradle = next?.phase === 'Inbound' || (last && (next ? next.start-last.end < .04 : last.end >= .49));
+  let ball = cradle ? {...hand(plan,holder,q),z:CHEST,spin:0} : dribble(plan,holder,q,seconds);
   if (move && holder === plan.creator && q >= .39 && q <= .475) {
-    const t = fraction(q,.39,.475), w = Math.sin(Math.PI*t);
+    const t = fraction(q,.39,.475);
     const flip = move === 'spin' || move === 'crossover' || move === 'behindBack';
-    const target = {...hand(plan,holder,q,flip ? -10 : 9), z:flip ? FLOOR : move === 'pumpFake' ? OVERHEAD : CHEST, spin:t*320};
-    ball = transfer(ball,target,w);
+    if (flip) {
+      // Two distinct bounces on the way across and back. The ball meets the
+      // other hand at the midpoint, rather than sliding along the floor.
+      const cross = 1-Math.abs(2*t-1);
+      const bounce = Math.abs(2*cross-1);
+      const target = { ...hand(plan,holder,q,11-22*ease(cross)), z:FLOOR+5.5*bounce*(2-bounce), spin:ball.spin };
+      ball = transfer(ball,target,cross*4);
+    } else {
+      const target = {...hand(plan,holder,q,9), z:move === 'pumpFake' ? RELEASE_HEIGHT : CHEST, spin:ball.spin};
+      ball = transfer(ball,target, Math.sin(Math.PI*t));
+    }
   }
-  if (last) ball = transfer(passPoints(plan,last).end,ball,fraction(q,last.end,last.end+.016));
-  else if (origin) ball = transfer(origin,ball,fraction(q,pickup,pickup+.022));
+  if (last) ball = transfer(passPoints(plan,last,last.start,q).end,ball,fraction(q,last.end,last.end+.016));
+  else if (origin && q < pickup+.022) {
+    const progress = fraction(q,pickup,pickup+.022);
+    const gathered = transfer(origin,ball,progress);
+    // Scoop a loose ball in towards the hip before bringing it up. Otherwise
+    // the inbounder leaves it suspended behind him on a fast change of pace.
+    ball = plan.loose ? {...gathered,...courtLerp(origin,ball,ease(progress*1.7))} : gathered;
+  }
   if (next) {
-    const target = passPoints(plan,next).start;
-    ball = transfer(ball,{...target,...hand(plan,holder,q,target.x-plan.at(holder,next.start).x)},fraction(q,next.start-.017,next.start));
+    const target = passPoints(plan,next,q).start;
+    ball = transfer(ball,target,fraction(q,Math.max(last?.end ?? pickup,next.start-.017),next.start));
   }
   if (q >= .511 && !s.lost) {
     const jump = s.dunk ? 0 : s.three ? 15 : 13;
-    const height = s.foul || s.dunk ? CHEST : 25 + jump/1.65;
+    const height = s.foul || s.dunk ? CHEST : RELEASE_HEIGHT + jump/1.65;
     ball = transfer(ball,{...hand(plan,holder,q),z:height,spin:0},fraction(q,.511,RELEASE));
   }
   if ((s.lost || s.foul) && q > .47) ball = transfer(ball,{...hand(plan,holder,q),z:CHEST,spin:0},fraction(q,.47,.5));
@@ -228,7 +251,7 @@ function turnover(s: Scene,q: number): Action {
   const {plan,play,charge,seconds} = s;
   const thief = play.stealerId;
   const from = hand(plan,plan.handler,.5);
-  const to = thief ? hand(plan,thief,.62,-12) : plan.spot(944,155);
+  const to = thief ? hand(plan,thief,.62,-12) : plan.deadBall;
   let ball = ballFlight(from,to,fraction(q,.5,.62),CHEST,thief?8:FLOOR,.3);
   if (q > .62 && thief) ball = transfer({...ball,...hand(plan,thief,q,-12)},dribble(plan,thief,q,seconds,-1),fraction(q,.62,.64));
   const callout: CourtCallout = {text:thief?'STEAL!':charge?'CHARGE!':'TURNOVER',x:to.x,y:to.y-48,t:fraction(q,.5,.85),tone:thief||charge?'defense':'neutral'};
@@ -236,15 +259,21 @@ function turnover(s: Scene,q: number): Action {
 }
 
 function rebound(s: Scene, q: number, from: CourtPoint, z: number, start: number): Action {
-  const {plan,play,salt} = s;
+  const {plan,play} = s;
   if (play.rebounderId) {
     const id = play.rebounderId;
-    if (q < BOARD) return {phase:'Off the rim', ...flight(from,hand(plan,id,BOARD,0),fraction(q,start,BOARD),z,33,.32)};
-    const t = fraction(q,BOARD,.965);
-    const ball = transfer({...hand(plan,id,q,0),z:33,spin:0},{...hand(plan,id,q,plan.teams.get(id) === s.entry.offenseTeamId?10:-10),z:CHEST,spin:0},t);
+    // Catch to one side of the head. The ball rides the same vertical
+    // displacement as the rebounder, then settles at chest height.
+    const side = plan.teams.get(id) === s.entry.offenseTeamId ? 10 : -10;
+    const peak = RELEASE_HEIGHT+BOARD_JUMP/1.65;
+    if (q < BOARD) return {phase:'Off the rim', ...flight(from,hand(plan,id,BOARD,side),fraction(q,start,BOARD),z,peak,.32)};
+    const rise = riseTime(s.seconds);
+    const tuck = ease(fraction(q,BOARD,BOARD+rise+.012));
+    const height = RELEASE_HEIGHT+(CHEST-RELEASE_HEIGHT)*tuck+jumpAt(q,BOARD,rise,BOARD_JUMP)/1.65;
+    const ball = {...hand(plan,id,q,side),z:height,spin:0};
     return {phase:'Rebound',carrier:id,ball};
   }
-  const to = play.outOfBounds ? salt%3 ? plan.spot(955,144) : plan.spot(780,240) : plan.spot(846,80);
+  const to = play.outOfBounds ? plan.deadBall : plan.spot(846,80);
   const u = fraction(q,start,1);
   const ball = u < .46 ? ballFlight(from,courtLerp(from,to,.6),u/.46,z,FLOOR,.32)
     : {...courtLerp(courtLerp(from,to,.6),to,fraction(u,.46,1)),z:FLOOR+bouncing(fraction(u,.46,1),10),spin:540*u};
@@ -256,7 +285,7 @@ function rebound(s: Scene, q: number, from: CourtPoint, z: number, start: number
 function fieldGoal(s: Scene,q: number): Action {
   const {plan,play,dunk,three,kind,entry} = s;
   const start = hand(plan,plan.shooter,RELEASE);
-  const z = dunk ? CHEST : 25+(three?15:13)/1.65;
+  const z = dunk ? CHEST : RELEASE_HEIGHT+(three?15:13)/1.65;
   const style = signatureShot(play.shooterId,play.shotType);
   const phase = dunk ? 'At the rim' : three ? 'Three-point attempt' : 'Shot in the air';
   const time = fraction(q,RELEASE,RIM);
@@ -274,7 +303,8 @@ function fieldGoal(s: Scene,q: number): Action {
   if (q < RIM) {
     if (dunk) {
       const lift = ease(fraction(q,RELEASE,.661)), drop = ease(fraction(q,.685,RIM));
-      return {phase,carrier:plan.shooter,ball:{...courtLerp(start,rim,lift),z:CHEST+(38-CHEST)*lift-4*drop,spin:time*70}};
+      const peak = 42;
+      return {phase,carrier:plan.shooter,ball:{...courtLerp(start,rim,lift),z:CHEST+(peak-CHEST)*lift-(peak-RIM_HEIGHT)*drop,spin:time*70}};
     }
     return {phase,...flight(start,rim,time,z,RIM_HEIGHT,arc)};
   }
@@ -303,10 +333,10 @@ function freeThrow(s: Scene, attempt: number, t: number): Action {
   const phase = `Free throw ${attempt+1} of ${count}`;
   if (t < .25) {
     const dribble = CHEST-(CHEST-FLOOR)*Math.sin(Math.PI*fraction(t,0,.14));
-    const z = dribble+(25-CHEST)*ease(fraction(t,.14,.25));
+    const z = dribble+(RELEASE_HEIGHT-CHEST)*ease(fraction(t,.14,.25));
     return {phase,carrier:plan.shooter,ball:{...start,z,spin:0}};
   }
-  if (t < .75) return {phase,...flight(start,rim,fraction(t,.25,.75),25,RIM_HEIGHT,.92)};
+  if (t < .75) return {phase,...flight(start,rim,fraction(t,.25,.75),RELEASE_HEIGHT,RIM_HEIGHT,.92)};
   const u = fraction(t,.75,1), returning = attempt < count-1;
   const v = returning ? limit(u/.52) : u;
   const made = outcomes[attempt], end = made ? rim : plan.spot(838,54);
@@ -322,7 +352,12 @@ function action(s: Scene, q: number, attempt: number, ft: number): Action {
   if (s.lost && q >= .5) return turnover(s,q);
   if (s.foul && q >= .5) {
     const point = hand(s.plan,s.plan.shooter,q);
-    return {phase:'Whistle',ball:{...point,z:CHEST,spin:0},carrier:s.plan.shooter,
+    // A player knocked down on the whistle cannot keep dribbling in midair.
+    const down = s.salt%3===0 && q>.51 && q<.70;
+    const u = fraction(q,.51,.70);
+    const z = !down ? CHEST : u<.26 ? CHEST-(CHEST-FLOOR)*(u/.26)**2
+      : u<.71 ? FLOOR+bouncing((u-.26)/.45,4,2) : FLOOR+(CHEST-FLOOR)*ease((u-.71)/.29);
+    return {phase:'Whistle',ball:{...point,z,spin:0},carrier:down?undefined:s.plan.shooter,
       callout:{text:'FOUL',x:point.x,y:point.y-52,t:fraction(q,.5,1),tone:'neutral'}};
   }
   if (s.play.shooterId && q >= RELEASE) return fieldGoal(s,q);
@@ -332,27 +367,41 @@ function action(s: Scene, q: number, attempt: number, ft: number): Action {
 function gaitFor(vx:number, vy:number, facing:number, defense:boolean): CourtGait | undefined {
   const speed = Math.hypot(vx,vy);
   if (speed < 12) return undefined;
-  if (defense && speed < 106 && Math.abs(vy) > Math.abs(vx)*.8) return 'slide';
-  if (speed < 80 && vx*facing < -8) return 'backpedal';
+  // Use the direction of travel relative to the basket. A skip pass across
+  // a moving defender shouldn't turn a retreating stride into a forward run.
+  if (defense && speed < 108) {
+    if (Math.abs(vy) > Math.abs(vx)*.8) return 'slide';
+    if (vx > 0) return 'backpedal';
+  }
+  if (!defense && speed < 64 && facing > 0 && vx < -speed*.78) return 'backpedal';
   return speed < 49 ? 'walk' : speed < 118 ? 'run' : 'sprint';
+}
+
+/** Align the apex with the recorded contact. Use replay seconds for the
+ * duration so a long possession doesn't leave a defender hanging in the air. */
+function jumpAt(time:number, peak:number, rise:number, height:number) {
+  const u = (time-peak)/rise;
+  return Math.max(0, 1-u*u)*height;
 }
 
 /** Feet use distance travelled; sampled poses are independent of display frame rate. */
 function cast(s: Scene, q: number, progress: number, action: Action, ft: number): CourtActor[] {
   const {plan,seconds,entry,play,foul,lost,move,dunk,kind} = s;
   const tick = Math.floor(progress*s.duration*16)/16;
-  const time = limit(tick/seconds), dt = .085/seconds;
+  const time = limit(tick/seconds), halfStep = .13, dt = halfStep/seconds;
   const players: CourtActor[] = [];
   const line = ft >= 0;
   const offense = entry.offenseTeamId;
+  const contestPeak = play.blockerId ? BLOCK : dunk ? .65 : RELEASE;
+  const rise = riseTime(seconds);
   for (const [id,teamId] of plan.teams) {
     const defense = teamId !== offense, scorer = id === plan.shooter;
     const {x,y} = plan.at(id,q), sampled = plan.at(id,time), before = plan.at(id,time-dt), after = plan.at(id,time+dt);
-    const vx = line ? 0 : (after.x-before.x)/.17, vy = line ? 0 : (after.y-before.y)/.17;
-    const momentum = line ? 0 : limit((after.travel-2*sampled.travel+before.travel)/(.085*.085),-200,200);
+    const vx = line ? 0 : (after.x-before.x)/(2*halfStep), vy = line ? 0 : (after.y-before.y)/(2*halfStep);
+    const momentum = line ? 0 : limit((after.travel-2*sampled.travel+before.travel)/(halfStep*halfStep),-200,200);
     let facing = defense ? -1 : 1;
     if (Math.abs(action.ball.x-x)>6 && action.carrier!==id) facing = Math.sign(action.ball.x-x);
-    const gait = gaitFor(vx,vy,facing,defense);
+    const gait = gaitFor(vx,vy,facing,defense && (!lost || time<.5));
     if ((gait==='run' || gait==='sprint') && Math.abs(vx)>26) facing = Math.sign(vx);
     let pose: CourtPose = defense && (!gait || gait==='slide') ? 'guard' : gait ? 'run' : 'idle';
     let anim: CourtActor['anim'], jump = 0;
@@ -364,10 +413,11 @@ function cast(s: Scene, q: number, progress: number, action: Action, ft: number)
         pose = ft < .15 ? 'dribble' : ft < .75 ? 'shoot' : 'idle';
         anim = {kind:'ft',t:ft};
       } else pose = 'idle';
-    } else if (play.rebounderId === id && plan.miss && time >= .825 && time < .978) {
+    } else if (play.rebounderId === id && plan.miss && time >= BOARD-rise-.015 && time < .978) {
       pose = 'rebound';
-      anim = {kind:'rebound',t:fraction(time,.825,.978)};
-      jump = Math.sin(Math.PI*fraction(q,.825,.96))*15;
+      const phase = time < BOARD ? .4*fraction(time,BOARD-rise-.015,BOARD) : .4+.6*fraction(time,BOARD,.978);
+      anim = {kind:'rebound',t:phase};
+      jump = jumpAt(q,BOARD,rise,BOARD_JUMP);
     } else if (lost && id === play.stealerId && time >= .425 && time < .59) {
       anim = {kind:'steal',t:fraction(time,.425,.59)};
     } else if (s.charge && id === plan.screenGuard && time >= .493 && time < .79) {
@@ -397,10 +447,10 @@ function cast(s: Scene, q: number, progress: number, action: Action, ft: number)
       anim = {kind:'land',t:fraction(time,.74,.82)};
     } else if (!defense && play.shotMade && !s.count && time >= .86 && (!gait || gait === 'walk')) {
       anim = {kind:'clap',t:fraction(time,.86,1)};
-    } else if (id === plan.contest && play.shooterId && !lost && !foul && time >= .51 && time < .725 && (play.blockerId || entry.debug?.contest !== 'open')) {
+    } else if (id === plan.contest && play.shooterId && !lost && !foul && Math.abs(time-contestPeak)<rise*1.6 && (play.blockerId || entry.debug?.contest !== 'open')) {
       const block = play.blockerId === id;
-      anim = {kind:block?'block':'contest',t:fraction(time,.51,.725)};
-      jump = Math.sin(Math.PI*fraction(q,.535,.702))*(block ? 19 : 11);
+      anim = {kind:block?'block':'contest',t:fraction(time,contestPeak-rise*1.6,contestPeak+rise*1.6)};
+      jump = jumpAt(q,contestPeak,rise,block ? 19 : 11);
       pose = 'reach'; facing = -1;
     } else if (plan.miss && defense && time >= .727 && time < .889 && x > 808) {
       pose = 'boxout';
@@ -411,15 +461,15 @@ function cast(s: Scene, q: number, progress: number, action: Action, ft: number)
     } else if (receiving) {
       facing = plan.at(receiving.from,receiving.start).x < x ? -1 : 1;
       anim = {kind:'catch',t:fraction(time,receiving.end-.022,receiving.end+.017)};
-    } else if (plan.screener === id && time >= .356 && time < plan.screenEnd) {
+    } else if (plan.screener === id && time >= plan.screenStart && time < plan.screenEnd && Math.hypot(vx,vy) < 24) {
       pose = 'screen';
     } else if (id === action.carrier) {
       facing = teamId === offense ? 1 : -1;
       pose = action.ball.z < CHEST ? 'dribble' : pose;
       if (move && id === plan.creator && time >= .39 && time < .475) anim = {kind:move,t:fraction(time,.39,.475)};
     }
-    const onBall = defense && action.carrier === plan.creator && id === plan.screenGuard && !line && time < .52;
-    const cycle = gait ? sampled.travel / 59 : tick * .67;
+    const onBall = defense && !!action.carrier && !line && time < .52 && Math.hypot(x-action.ball.x,y-action.ball.y)<72;
+    const cycle = gait ? sampled.cycle : tick * .67;
     players.push({id,teamId,...plan.mirror({x,y}),pose,anim,gait,jump,cycle,momentum,
       stride:gait?Math.sin(cycle*2*Math.PI):0, onBall,vx:s.right?vx:-vx,vy,facing:s.right?facing:-facing});
   }

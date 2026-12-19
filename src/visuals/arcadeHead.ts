@@ -1,4 +1,4 @@
-import { drawClassicBeard, drawClassicHair } from './arcadeHair';
+import { drawClassicBeard, drawFittedHair } from './arcadeHair';
 import { coversCrown, drawArcadeEyewear, drawClassicHeadwear, PLAYER_INK } from './arcadeFace';
 import { mix, type playerTraits } from './playerSprite';
 import { pixelShape } from './pixelShapes';
@@ -42,16 +42,9 @@ export function drawPlayerHead(r: Rect, traits: Traits, age?: number, eyeColor?:
   r(33,32,3,1,shadow); r(35,33,1,2,shadow); r(32,31,2,1,light);
 
   const covered = coversCrown(hatStyle);
-  const cut = covered && hairStyle !== 'bald' ? 'lowFade' : hairStyle;
   const fade = mix(hair, skin, .56);
-  drawClassicHair(r, cut, hair, hairLight, fade);
-  if (covered && cut !== hairStyle) {
-    drawClassicHair((x,y,w,h,color) => {
-      const top = Math.max(y,26);
-      if (y+h>top) r(x,top,w,y+h-top,color);
-    }, hairStyle,hair,hairLight,fade);
-  }
-  if (cut !== 'bald' && age != null && age >= 36) r(36,23,2,3,age >= 43 ? '#c6bec4' : '#a79caa');
+  drawFittedHair(r, hairStyle, hair, hairLight, fade, covered);
+  if (hairStyle !== 'bald' && age != null && age >= 36) r(36,23,2,3,age >= 43 ? '#c6bec4' : '#a79caa');
   drawEyes(r, traits, lip, eyeColor);
   r(57,33,1,3,shadow); r(55,36,2,1,shadow);
   if (traits.expression === 'grin') {
@@ -63,5 +56,5 @@ export function drawPlayerHead(r: Rect, traits: Traits, age?: number, eyeColor?:
   }
   drawClassicBeard(r, beardStyle, hair, hairLight, mix(hair,skin,beardStyle==='stubbleLight' ? .5 : .32));
   if (traits.goggles) drawArcadeEyewear(r,'goggles');
-  if (hatStyle) drawClassicHeadwear(r,hatStyle,traits.hatColor,hair);
+  if (hatStyle) drawClassicHeadwear(r,hatStyle,traits.hatColor,hair,hairStyle);
 }

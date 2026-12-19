@@ -1,26 +1,38 @@
 import type { ActionLook, CourtView } from './actionSprites';
 import { coversCrown, drawClassicHeadwear, PLAYER_INK } from './arcadeFace';
-import { drawClassicBeard, drawClassicHair } from './arcadeHair';
+import { drawClassicBeard, drawFittedHair } from './arcadeHair';
 import { PLAYER_PIXELS, PLAYER_NECK_Y } from './pixelPlayer';
 import { pixelShape } from './pixelShapes';
 import { buildPlayerGrid, mix, playerTraits, type SpriteGrid } from './playerSprite';
 import type { WardrobeRect } from './wardrobeFit';
 
-/** The portrait is already drawn in three-quarter view. Other angles keep
- * that jersey (including its lettering), hair recipes and custom palette.
- * Only the head and back collar need different silhouettes on court. */
+/** Preserve the native colors and digits. At broadcast scale a one-cell
+ * stroke is less than a screen pixel, so expand the lettering into the
+ * spare fabric on either side without resampling the player's face. */
+function courtNumber(grid:SpriteGrid, left:boolean) {
+  const x = left ? 40 : 45;
+  const rows = grid.slice(54,61).map(r=>r.slice(x,x+11));
+  const columns = [0,0,1,2,3,4,4,5,5,6,6,7,8,9,10,10];
+  [0,0,1,2,3,3,4,5,6,6].forEach((row,y)=>{
+    const cells = rows[row];
+    columns.forEach((column,i)=>{grid[54+y][x-2+i]=cells[column];});
+  });
+}
+
+/** Face landmarks turn with the head. The avatar provides the jersey, hair,
+ * accessories, palette and three-quarter face in both directions. */
 export function courtTorso(look: ActionLook, view: CourtView): SpriteGrid {
   const base = { ...look, view, pose: 'none' as const, legs: false };
-  if (view === 'frontLeft' || view === 'frontRight') return buildPlayerGrid(base);
-
   const t = playerTraits(look.playerId, look.appearance);
   const grid = buildPlayerGrid({...base, appearance: {...look.appearance, beardStyle: 'none'}});
-  const left = view === 'left' || view === 'backLeft';
+  const left = view === 'left' || view.endsWith('Left');
+  const angled = view === 'frontLeft' || view === 'frontRight';
   const profile = view === 'right' || view === 'left';
   const back = view.startsWith('back');
-  for (let y = 0; y < PLAYER_NECK_Y; y++) grid[y].fill(null);
+  if(look.jerseyNumber!=null || look.jerseyLabel) courtNumber(grid,left);
+  if(!angled) for (let y = 0; y < PLAYER_NECK_Y; y++) grid[y].fill(null);
   // Center the kit when seen straight on, without reversing the digits.
-  if (!profile) {
+  if (!profile && !angled) {
     const shift = left ? -2 : 2;
     for (let y = PLAYER_NECK_Y; y < grid.length; y++) {
       const row = grid[y];
@@ -34,6 +46,18 @@ export function courtTorso(look: ActionLook, view: CourtView): SpriteGrid {
   const { skin, hair, hairStyle, hatStyle } = t;
   const shade = mix(skin, '#442329', .39), lip = mix(skin, PLAYER_INK, .69);
   const fade = mix(hair, skin, .56), glint = mix(hair, '#77606b', .34);
+  // Keep the whole beard attached to the jaw, even when it turns. The
+  // longest cuts taper over the collar and stop above the jersey number.
+  const beard: WardrobeRect = (x, y, w, height, color) => {
+    const edge = (n:number) => angled ? n : profile ? Math.round(56+(n-51)*.8)
+      : n-(w<16 && x>=49 && x<60 && y<43 ? 5 : 2);
+    stamp(edge(x),y,edge(x+w)-edge(x),height,color);
+  };
+  const facialHair = () => drawClassicBeard(beard,t.beardStyle,hair,glint,mix(hair,skin,.32));
+  if (angled) {
+    facialHair();
+    return grid;
+  }
   stamp(44, 41, 10, 6, shade);
   if (back) {
     const kit = grid[52][48]!, trim = grid[67][48]!;
@@ -70,7 +94,7 @@ export function courtTorso(look: ActionLook, view: CourtView): SpriteGrid {
       const w = cut === 'mohawkThin' ? 6 : 12;
       stamp(49 - w / 2, 15, w, 23, hair);
     }
-    drawClassicHair(stamp, cut, hair, glint, fade);
+    drawFittedHair(stamp, hairStyle, hair, glint, fade, coversCrown(hatStyle));
     if (look.age != null && look.age >= 36) stamp(36, 23, 2, 3, look.age >= 43 ? '#c6bec4' : '#a79caa');
   }
   if (profile) {
@@ -104,16 +128,12 @@ export function courtTorso(look: ActionLook, view: CourtView): SpriteGrid {
     stamp(mouth, 39, 8, 2, lip);
     if (t.expression === 'grin') stamp(mouth + 1, 39, 6, 1, '#fbeaca');
     if (t.expression === 'smile') stamp(mouth, 38, 2, 1, lip);
-    const beard: WardrobeRect = (x, y, w, height, color) => {
-      const shift = w >= 16 || x < 49 ? 0 : profile ? 3 : -5;
-      stamp(x + shift, y, w, height, color);
-    };
-    drawClassicBeard(beard, t.beardStyle, hair, glint, mix(hair, skin, .32));
+    facialHair();
   }
   if (t.goggles) {
     if (back || profile) stamp(profile ? 34 : 32, 30, profile ? 21 : 33, 2, '#343047');
     else stamp(48, 30, 3, 2, '#343047');
   }
-  if (hatStyle) drawClassicHeadwear(stamp, hatStyle, t.hatColor, hair);
+  if (hatStyle) drawClassicHeadwear(stamp, hatStyle, t.hatColor, hair, hairStyle);
   return grid;
 }

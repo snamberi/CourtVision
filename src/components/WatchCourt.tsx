@@ -3,7 +3,7 @@ import type { PlayerSeason } from '../simulation/types';
 import type { CourtActor, CourtBall, CourtFrame, CourtShot } from '../simulation/courtMotion';
 import { resolveTeamIdentity, type TeamIdentity } from '../simulation/teamIdentity';
 import { useTeamIdentity } from '../visuals/TeamIdentityContext';
-import { presentAthlete, ballHeight } from '../visuals/courtPresentation';
+import { presentAthlete, ballHeight, fitRimContact } from '../visuals/courtPresentation';
 import { DEPTH, projectFloor, useWatchCamera, type CourtCamera } from '../visuals/watchCamera';
 import type { Cutaway } from '../visuals/watchTimeline';
 import { CoachFigure, type CoachPose } from './CoachFigure';
@@ -100,8 +100,8 @@ export function WatchCourt({
     const side = (t: string) => rosters.filter(p => p.teamId===t && !court.has(p.playerId));
     return [side(home.teamId), side(away.teamId)];
   }, [rosters, onCourt, home.teamId, away.teamId]);
-  const { svg, viewBox, tight } = useWatchCamera(frame, camera, zoom, elapsed);
   const timeout = change?.timeout;
+  const { svg, viewBox, tight } = useWatchCamera(frame, timeout ? 'full' : camera, zoom, elapsed);
   const players = (change ? beforePlay(frame.players, home.teamId, change) : frame.players)
     .map(projectFloor).sort((a,b)=>a.y-b.y);
   const ball = projectFloor(frame.ball), hoop = projectFloor(frame.hoop);
@@ -121,10 +121,15 @@ export function WatchCourt({
     if (call?.tone==='make' || call?.tone==='defense') return reactionFor(teamId) ? 'up' : 'cross';
     return frame.offenseTeamId===teamId ? (Math.floor(ball.x/155)%2?'point':'down') : 'cross';
   };
-  const visuals = new Map(players.map(a=>[a.id, presentAthlete(a, ball, hoop, a.id===carrier, rosterById.get(a.id)?.attributes.physical.heightInches)]));
+  const visuals = new Map(players.map(a=>[a.id,fitRimContact(
+    presentAthlete(a,ball,hoop,a.id===carrier,rosterById.get(a.id)?.attributes.physical.heightInches),sprites,
+  )]));
   const athlete = (a: CourtActor) => <Athlete actor={a} player={rosterById.get(a.id)} identity={a.teamId===home.teamId?homeKit:ai}
     hot={a.id===hotId} visual={visuals.get(a.id)!} sprites={sprites}/>;
   const handler = players.find(a=>a.id===carrier);
+  const finishing = handler?.anim?.kind==='dunk'||handler?.anim?.kind==='alleyOop';
+  const ballDepth = frame.net>0&&ball.z>16 ? hoop.y-.1
+    : handler&&finishing&&ball.z>=34 ? Math.max(handler.y,hoop.y)+.1 : (handler?.y??ball.y)+.1;
   const depthLayers = [
     ...players.map(a=>({key:a.id, y:a.y, node:athlete(a)})),
     ...[100,900].map(x=>({key:'hoop-'+x, y:hoop.y, node:<g transform={`translate(0,${hoop.y-310})`}>
@@ -132,7 +137,7 @@ export function WatchCourt({
         shotClock={bug?.shotClock} clock={bug?.clock}/>
     </g>})),
     // The near lip and moving mesh sit in front of a ball dropping through the hoop.
-    ...(!timeout ? [{key:'ball', y:frame.net>0 && ball.z>16 ? hoop.y-.1 : (handler?.y ?? ball.y)+.1, node:<Ball ball={ball}/>}]:[]),
+    ...(!timeout ? [{key:'ball', y:ballDepth, node:<Ball ball={ball}/>}]:[]),
   ].sort((a,b)=>a.y-b.y);
   const center = players.reduce((s,a)=>s+a.x,0)/Math.max(1, players.length);
   const sideline = 500 + (center-500)*.84;

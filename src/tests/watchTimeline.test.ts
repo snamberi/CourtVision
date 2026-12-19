@@ -5,7 +5,8 @@ import { simulateGame } from '../simulation/engine/game';
 import { courtFrame, courtShot, type CourtFrame } from '../simulation/courtMotion';
 import { RELEASE } from '../simulation/courtPlaybook';
 import { advanceCursor, broadcastClocks, broadcastScore, sampleSegment, watchTimeline } from '../visuals/watchTimeline';
-import { cameraView, trackCamera, type CameraPosition } from '../visuals/watchCamera';
+import { cameraView, trackCamera, MAX_ZOOM, DEPTH, type CameraPosition } from '../visuals/watchCamera';
+import { ballHeight } from '../visuals/courtPresentation';
 
 const home = buildDemoTeam('H', 'Home'), away = buildDemoTeam('A', 'Away');
 const game = simulateGame({home, away, settings:{...DEFAULT_GAME_SETTINGS,seed:37,injuriesEnabled:false}});
@@ -13,6 +14,23 @@ const log = game.possessionLog;
 const get = (i:number, p:number) => courtFrame(log[i],p,'H','A',4,log[i-1]);
 
 describe('replay timeline', () => {
+  it('keeps high arcs and both corners in frame at maximum zoom', () => {
+    const corner=log.findIndex(e=>e.playback?.shotType==='corner3');
+    expect(corner).toBeGreaterThanOrEqual(0);
+    for(const mode of ['broadcast','follow'] as const){
+      let last:CameraPosition|undefined;
+      for(const i of [0,1,corner,corner+1])for(let t=0;t<=100;t++){
+        const f=get(i,t/100);
+        last=trackCamera(f,mode,MAX_ZOOM,(i*101+t)*100,last);
+        const [x,y,w,h]=cameraView(last).split(' ').map(Number);
+        const cy=f.ball.y*DEPTH-ballHeight(f.ball.z);
+        expect(f.ball.x).toBeGreaterThan(x+6);
+        expect(f.ball.x).toBeLessThan(x+w-6);
+        expect(cy).toBeGreaterThan(y+6);
+        expect(cy).toBeLessThan(y+h-6);
+      }
+    }
+  });
   it('plays an entire overtime game without changing outcomes, lineups, shots or possession boundaries', () => {
     const before = JSON.stringify(game);
     expect(log.at(-1)!.quarter).toBeGreaterThan(4);

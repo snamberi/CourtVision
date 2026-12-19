@@ -1,6 +1,7 @@
 import {describe,it,expect} from 'vitest';
-import {courtView,presentAthlete,reachBall,labelOffsets,ballHeight,RIM_HEIGHT} from '../visuals/courtPresentation';
-import {ANIMATIONS,actionSprite,mirrorPose,rasterizePoseGrid,ORIGIN_X,ORIGIN_Y,unprojectRigPoint,type CourtView} from '../visuals/actionSprites';
+import {courtView,presentAthlete,reachBall,labelOffsets,ballHeight,RIM_HEIGHT,fitRimContact,chibiView,CHIBI_RATIO,RIM_GRIP} from '../visuals/courtPresentation';
+import {ANIMATIONS,actionSprite,mirrorPose,rasterizePoseGrid,ORIGIN_X,ORIGIN_Y,unprojectRigPoint,upperHand,type CourtView} from '../visuals/actionSprites';
+import {chibiUpperHand} from '../visuals/chibiSprite';
 import { PLAYER_SHOULDER_Y } from '../visuals/pixelPlayer';
 import {playerTraits} from '../visuals/playerSprite';
 import type {CourtActor} from '../simulation/courtMotion';
@@ -49,6 +50,21 @@ describe('court presentation',()=>{
   expect(near.contact).toBeGreaterThan(.9);expect(Math.abs(near.offsetX)).toBeLessThanOrEqual(35);
   expect(far.offsetX).toBe(0);expect(JSON.stringify(a)).toBe(before);
  });
+ it('anchors the shortened dunk hand to either rim on both sprite grids',()=>{
+  for(const facing of [1,-1])for(const height of [72,85]){
+   const rim={x:500+facing*22,y:310};
+   const a={...actor,facing,anim:{kind:'dunk' as const,t:.69},jump:19};
+   const v=presentAthlete(a,{...rim,z:34,spin:0},rim,false,height);
+   const native=upperHand(v.pose,facing,v.view);
+   const small=fitRimContact(v,'v2');
+   expect(v.view).toBe(facing===1?'frontRight':'frontLeft');
+   const chibi=chibiUpperHand(v.pose,chibiView(v.view),facing);
+   expect(a.x+v.offsetX+native[0]*v.scale).toBeCloseTo(rim.x-facing*RIM_GRIP);
+   expect(a.y-v.lift+native[1]*v.scale).toBeCloseTo(rim.y-RIM_HEIGHT);
+   expect(a.x+small.offsetX+chibi[0]*v.scale*CHIBI_RATIO).toBeCloseTo(rim.x-facing*RIM_GRIP);
+   expect(a.y-small.lift+chibi[1]*v.scale*CHIBI_RATIO).toBeCloseTo(rim.y-RIM_HEIGHT);
+  }
+ });
  it('keeps the rendered pixel hand at the carried ball at either end of the court',()=>{
   for(const facing of [-1,1]){
    const a={...actor,pose:'dribble' as const,stride:0,vx:0,facing};
@@ -57,8 +73,10 @@ describe('court presentation',()=>{
    const grid=rasterizePoseGrid(visual.pose,{playerId:a.id,primary:'#1d428a',secondary:'#ffc72c'},visual.facing,visual.view);
    const x=Math.floor((ORIGIN_X+(b.x-a.x-visual.offsetX)/visual.scale));
    const y=Math.floor((ORIGIN_Y+(b.y-ballHeight(b.z)-a.y+visual.lift)/visual.scale));
-   const near=grid.slice(y-3,y+4).flatMap(row=>row.slice(x-3,x+4));
+   // A 12-cell ball should meet the palm on its upper surface.
+   const near=grid.slice(y-14,y-6).flatMap(row=>row.slice(x-6,x+7));
    expect(near).toContain(playerTraits(a.id).skin);
+   expect(grid[y][x]).toBeNull();
    expect(96*visual.scale).toBeGreaterThan(40);
    expect(96*visual.scale).toBeLessThan(44);
   }

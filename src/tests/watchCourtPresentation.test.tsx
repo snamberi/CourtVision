@@ -27,7 +27,7 @@ it('keeps shadows below the scene, the carried ball in front of its player, and 
  const labels=[...container.querySelectorAll('.court-player-label')];expect(labels).toHaveLength(1);
  expect(labels[0].textContent).toBe('CURRY');
  expect(container.querySelectorAll('[data-testid="ball-handler"]')).toHaveLength(1);
- expect(container.querySelector('.court-player')?.getAttribute('data-view')).toBe('right');
+ expect(container.querySelector('.court-player')?.getAttribute('data-view')).toBe('frontRight');
 });
 it('makes extra ball trails opt-in and keeps contact cues small',()=>{
  const flight={...frame,flightTrail:[{x:510,y:307,z:20,spin:0}],carrier:undefined};

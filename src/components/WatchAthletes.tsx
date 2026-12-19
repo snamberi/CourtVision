@@ -2,20 +2,14 @@ import { memo } from 'react';
 import type { CourtActor, CourtBall } from '../simulation/courtMotion';
 import type { TeamIdentity } from '../simulation/teamIdentity';
 import type { PlayerSeason } from '../simulation/types';
-import { actionSprite, headTop, rigPoint, ORIGIN_X, ORIGIN_Y, type CourtView } from '../visuals/actionSprites';
-import { chibiSprite, chibiHeadTop, CHIBI_ORIGIN_X, CHIBI_ORIGIN_Y, type CourtView as ChibiView } from '../visuals/chibiSprite';
-import { ballHeight, type presentAthlete } from '../visuals/courtPresentation';
-import { PLAYER_CENTER_X, PLAYER_PIXEL_SCALE } from '../visuals/pixelPlayer';
+import { actionSprite, headTop, rigPoint, ORIGIN_X, ORIGIN_Y } from '../visuals/actionSprites';
+import { chibiSprite, chibiHeadTop, CHIBI_ORIGIN_X, CHIBI_ORIGIN_Y } from '../visuals/chibiSprite';
+import { ballHeight, chibiView, CHIBI_RATIO, type presentAthlete } from '../visuals/courtPresentation';
+import { PLAYER_CENTER_X } from '../visuals/pixelPlayer';
 import { gridToPaths, type SpritePath } from '../visuals/playerSprite';
 import type { CourtSprites } from './WatchCourt';
 
 type AthleteFrame = ReturnType<typeof presentAthlete>;
-const chibiView = (view: CourtView): ChibiView => {
-  if (view === 'left' || view === 'right') return 'side';
-  if (view.startsWith('back')) return 'back';
-  return view === 'front' ? 'front' : 'angled';
-};
-
 // The pose is cached by identity, kit and frame. Only the transform changes
 // between two animation ticks, so the actual artwork can stay mounted.
 const Pixels = memo(function Pixels({ paths }: { paths: SpritePath[] }) {
@@ -38,7 +32,7 @@ export function Athlete({ actor, player, identity, hot, visual, sprites = 'nativ
     jerseyNumber: player?.jerseyNumber, age: player?.age,
     jerseyStyle: identity.jerseyStyle, appearance: player?.appearance,
   };
-  const ratio = PLAYER_PIXEL_SCALE * 1.38;
+  const ratio = CHIBI_RATIO;
   const scale = v2 ? visual.scale * ratio : visual.scale;
   const contact = v2 && visual.target ? {
     x: Math.round(visual.target[0] * facing / ratio), y: Math.round(visual.target[1] / ratio), both: visual.twoHands,

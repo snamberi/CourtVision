@@ -6,6 +6,7 @@ export interface Waypoint extends CourtPoint { t: number }
 export interface Route {
   id: string;
   keys: Waypoint[];
+  defense: boolean;
   /** Hold important spots (screen, shot, pickup) while other players make room. */
   anchors: [number, number][];
 }
@@ -42,7 +43,23 @@ export function follow(keys: Waypoint[], t: number): CourtPoint {
 const DEPTH = .75;
 const SPACE = 35;
 const STEP_RATE = 12;
-interface Sample extends CourtPoint { freedom: number; travel: number }
+interface Sample extends CourtPoint {
+  freedom: number; travel: number; cycle: number;
+  tx: number; ty: number;
+}
+
+// A stride is a full left-right cycle. Integrate the *change* in steps along
+// the path so a player switching from a sprint to a shuffle never swaps feet.
+function strideLength(dx: number, dy: number, speed: number, defense: boolean) {
+  const run = 26 + 16*ease(fraction(speed,20,80)) + 10*ease(fraction(speed,80,155));
+  if (!defense || speed >= 130) return run;
+  const lateral = Math.abs(dy) / Math.max(1, Math.abs(dx) + Math.abs(dy));
+  return run + (30-run)*ease(fraction(lateral,.36,.62))*(1-ease(fraction(speed,88,130)));
+}
+
+// Smooth the 12 Hz planning grid into a continuous path. Monotone tangents
+// keep a shoe inside the boundary and stop a planted player on the exact mark.
+const tangent = (l: number, r: number) => l*r > 0 ? 2*l*r/(l+r) : 0;
 
 /**
  * Solve the whole possession once, not ten independent repulsion forces every animation
@@ -50,23 +67,23 @@ interface Sample extends CourtPoint { freedom: number; travel: number }
  * At a crossing, the previous sample steers the next contact around the other body.
  * Endpoints are solved independently so seeking to a new possession is lossless.
  */
-function separate(row: Sample[], before?: Sample[]) {
+function separate(row: Sample[], before?: Sample[], space = SPACE) {
   for (let i = 0; i < row.length; i++) {
     const a = row[i];
     for (let j = 0; j < i; j++) {
       const b = row[j];
       let dx = b.x - a.x, dy = (b.y - a.y) * DEPTH;
-      if (Math.abs(dx) >= SPACE || Math.abs(dy) >= SPACE) continue;
+      if (Math.abs(dx) >= space || Math.abs(dy) >= space) continue;
       const d = Math.sqrt(dx * dx + dy * dy);
-      if (d >= SPACE) continue;
-      if (before && d < SPACE * .7) {
+      if (d >= space) continue;
+      if (before && d < space * .7) {
         const ox = before[j].x - before[i].x, oy = (before[j].y - before[i].y) * DEPTH;
-        const bias = (.7 - d / SPACE) * .85;
+        const bias = (.7 - d / space) * .85;
         dx += ox * bias;
         dy += oy * bias;
       }
       if (!dx && !dy) dx = 1;
-      const shift = (SPACE - d) / (Math.sqrt(dx * dx + dy * dy) * (a.freedom + b.freedom));
+      const shift = (space - d) / (Math.sqrt(dx * dx + dy * dy) * (a.freedom + b.freedom));
       dx *= shift;
       dy *= shift / DEPTH;
       a.x -= dx * a.freedom;
@@ -86,7 +103,7 @@ export function solveRoutes(routes: Route[], seconds: number) {
   const rows = Array.from({length: steps + 1}, (_, k) => routes.map(r => {
     const t = k / steps, p = follow(r.keys, t);
     const planted = r.anchors.some(([start, end]) => t >= start && t <= end);
-    return {x: p.x, y: p.y, freedom: planted ? .015 : 1, travel: 0};
+    return {x: p.x, y: p.y, freedom: planted ? .015 : 1, travel: 0, cycle: 0, tx: 0, ty: 0};
   }));
 
   // Use the same boundary solution for starts and finishes, including seek without history.
@@ -122,17 +139,48 @@ export function solveRoutes(routes: Route[], seconds: number) {
     }
   }
 
+  // A hard separation or an anchor can concentrate a turn into a single
+  // planning step. Spread that change over the approach and exit steps.
+  // Protect both endpoints so scrubbing and crossing possessions agree.
+  for (let pass = 0; pass < 3; pass++) {
+    for (let n = 1; n < steps; n++) {
+      const k = pass%2 ? steps-n : n;
+      for (let i = 0; i < routes.length; i++) {
+        const a = rows[k-1][i], b = rows[k][i], c = rows[k+1][i];
+        const dx = a.x + c.x - 2*b.x, dy = a.y + c.y - 2*b.y;
+        const w = .31*clamp((dx*dx + dy*dy)/13);
+        b.x += dx*w;
+        b.y += dy*w;
+      }
+      // Preserve enough silhouette clearance when smoothing inside a bend.
+      separate(rows[k], undefined, SPACE-4);
+    }
+  }
+
   const paths = new Map<string, Sample[]>();
   for (const [i, r] of routes.entries()) {
     const path = rows.map(row => row[i]);
-    for (let k = 1; k <= steps; k++) path[k].travel = path[k-1].travel + distance(path[k], path[k-1]);
+    for (let k = 1; k <= steps; k++) {
+      const a = path[k-1], b = path[k], c = path[k+1];
+      const dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx*dx + dy*dy);
+      b.travel = a.travel + d;
+      b.cycle = a.cycle + d / strideLength(dx,dy,d * steps / seconds,r.defense);
+      // Keep fast boundary segments at running speed, rather than braking
+      // and surging again on the first or final sample of a possession.
+      b.tx = c ? tangent(dx, c.x-b.x) : dx;
+      b.ty = c ? tangent(dy, c.y-b.y) : dy;
+      if (k === 1) { a.tx = dx; a.ty = dy; }
+    }
     paths.set(r.id, path);
   }
   return (id: string, t: number) => {
     const path = paths.get(id);
-    if (!path) return { x: 500, y: 310, travel: 0 };
+    if (!path) return { x: 500, y: 310, travel: 0, cycle: 0 };
     const cursor = clamp(t) * steps, k = Math.min(steps - 1, Math.floor(cursor)), u = cursor - k;
     const a = path[k], b = path[k+1];
-    return {x: a.x + (b.x - a.x)*u, y: a.y + (b.y - a.y)*u, travel: a.travel + (b.travel - a.travel)*u};
+    const blend = u*u*(3-2*u), left = u*(1-u)*(1-u), right = -u*u*(1-u);
+    const x = a.x + (b.x-a.x)*blend + left*a.tx + right*b.tx;
+    const y = a.y + (b.y-a.y)*blend + left*a.ty + right*b.ty;
+    return { x, y, travel: a.travel + (b.travel-a.travel)*u, cycle: a.cycle + (b.cycle-a.cycle)*u };
   };
 }

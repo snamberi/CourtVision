@@ -10,7 +10,7 @@ import type { GameResult } from '../simulation/boxscore';
 import type { PlayerSeason } from '../simulation/types';
 import { hotHand, playbackClock, playbackForEntry } from '../simulation/gamePlayback';
 import { advanceCursor, broadcastClocks, broadcastScore, sampleSegment, watchTimeline } from '../visuals/watchTimeline';
-import { limitZoom } from '../visuals/watchCamera';
+import { limitZoom, MAX_ZOOM } from '../visuals/watchCamera';
 import { courtFrame, courtShot, replayDuration, type CourtFrame } from '../simulation/courtMotion';
 import type { PossessionLogEntry, PossessionPlayback } from '../simulation/boxscore';
 import { PixelIcon } from './PixelIcon';
@@ -474,7 +474,7 @@ export function WatchGame({game,home,away,homeRoster=EMPTY_ROSTER,awayRoster=EMP
       <button type="button" onClick={() => setBookmark(null)}>Cancel</button>
     </form>}
     <details className="watch-options"><summary>Camera & display</summary><div><label>Camera<select aria-label="Court camera" value={camera} onChange={e=>setCamera(e.target.value as CourtCamera)}><option value="follow">Close-up (follows the ball)</option><option value="broadcast">Broadcast (TV)</option><option value="full">Full court</option></select></label>
-      <label>Zoom <input aria-label="Camera zoom" type="range" min="90" max="125" step="5" value={Math.round(zoom*100)} disabled={camera==='full'} onChange={e=>setZoom(+e.target.value/100)}/>
+      <label>Zoom <input aria-label="Camera zoom" type="range" min="90" max={MAX_ZOOM*100} step="5" value={Math.round(zoom*100)} disabled={camera==='full'} onChange={e=>setZoom(+e.target.value/100)}/>
       <output>{camera==='full'?'Fixed':Math.round(zoom*100)+'%'}</output></label>
       <label>Players<select aria-label="Player style" value={sprites} onChange={e=>setSprites(e.target.value as CourtSprites)}><option value="native">Pixel players (96 px)</option><option value="v2">v2 characters (44 px chibi)</option></select></label><label><input type="checkbox" checked={bigCam} onChange={e=>{setBigCam(e.target.checked);if(!e.target.checked)setBigmo(null);}}/> Big-moment replays</label><label><input type="checkbox" checked={shotChart} onChange={e=>setShotChart(e.target.checked)}/> Shot chart</label><label><input type="checkbox" checked={labels} onChange={e=>setLabels(e.target.checked)}/> Ball handler name</label><label><input type="checkbox" checked={statStrip} onChange={e=>setStatStrip(e.target.checked)}/> Player stats</label><label><input type="checkbox" checked={trail} onChange={e=>setTrail(e.target.checked)}/> Ball trail</label><button onClick={async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(screen.current?.requestFullscreen)await screen.current.requestFullscreen();else setScreenMessage('Fullscreen is unavailable in this browser.');}catch{setScreenMessage('Your browser could not enter fullscreen.');}}}>Toggle Fullscreen</button></div>{screenMessage&&<p role="status">{screenMessage}</p>}</details>
     <div className="watch-call" aria-live="polite" aria-atomic="true"><span className="pixel-eyebrow">COURTSIDE CALL</span><p><TeamText text={commentary ?? ''} /></p>{run&&<strong className="watch-run">{run.home?home.name:away.name} · {run.points}–0 RUN</strong>}{hot&&<strong className="hot-hand">ON FIRE · {hot.playerId} — {hot.threes} straight made threes</strong>}{finished&&!reel&&reelPlays.length>0&&<button className="primary watch-final-reel" onClick={startReel}><PixelIcon name="play" size={14}/> Watch the {reelPlays.length}-play highlight reel</button>}</div>
