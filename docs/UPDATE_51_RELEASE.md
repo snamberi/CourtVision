@@ -7,6 +7,13 @@
 - **Universe History and Film Room.** Revisit draft picks, trades, awards, and saved box scores. Bookmark a full replay or a single possession and search your film by player, team, season, or play type.
 - **Take the Court preview.** Pick a late possession in a saved replay and try a different shot, drive, or pass with the original lineups, score, and clock.
 
+## Watch Mode
+
+- **Follow the play.** The broadcast camera tracks the action from sideline to sideline. Adjust the zoom, follow the ball more closely, or switch to a fixed view of the entire court.
+- **See how the play develops.** Players fill transition lanes, set screens, cut, close out, and box out. Directional pixel sprites keep their custom looks and jerseys. Watch the ball leave the shooter's hand, hit the rim, or pull the net down.
+- **Read the game at a glance.** A compact scoreboard and player stat strip leave the floor clear. Turn on ball-handler names, shot charts, or trails in Camera & display. Both benches, the crowd, and the officials react to the recorded game.
+- **Replay the same result.** Scores change on made baskets and individual free throws. Watch substitutions and timeout huddles with the clock stopped. Saved games keep their original results.
+
 ## Milestone Hunt
 
 - **Set your own records to chase.** Pick an NBA player and a season version, then build up to **10 milestones** across games, seasons, playoff runs, and careers. Combine conditions and require a minimum number of games or attempts for averages and percentages.

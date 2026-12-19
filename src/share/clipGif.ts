@@ -38,7 +38,7 @@ function wrap(g: CanvasRenderingContext2D, text: string, max: number): string[] 
 /** A GIF being made: `add` captures the stage's court and score bug as the next frame. */
 export function startClip(width = CLIP_WIDTH, vertical?: VerticalClip): ClipWriter {
   const W = vertical ? 540 : width;
-  const courtH = Math.round(W * 0.6), bugH = Math.round(W * 0.05);
+  const courtH = Math.round(W * 9 / 16), bugH = Math.round(W * 0.05);
   const canvas = document.createElement('canvas');
   canvas.width = W; canvas.height = vertical ? 960 : courtH + bugH;
   const courtY = vertical ? 330 : 0;

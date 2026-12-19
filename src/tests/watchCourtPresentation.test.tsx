@@ -17,22 +17,24 @@ it('prints the ending year on championship banners made from older saves', () =>
   </TeamIdentityProvider>);
   expect(container.querySelector('[data-testid="championship-rafters"]')?.textContent).toBe('CHAMPION2000');
 });
-it('keeps shadows below the scene, the carried ball in front of its player, and labels above it',()=>{
+it('keeps shadows below the scene, the carried ball in front of its player, and a single contextual label above it',()=>{
  const {container}=render(<WatchCourt frame={frame} home={{teamId:'GSW',name:'Golden State'}} away={{teamId:'CLE',name:'Cleveland'}} rosters={[]}/>);
  expect(container.querySelectorAll('.court-player')).toHaveLength(2);
  expect(container.querySelectorAll('[data-testid="player-ground"]')).toHaveLength(2);
  const layers=[...container.querySelectorAll('[data-depth-layer]')].map(n=>n.getAttribute('data-depth-layer'));
  expect(layers.indexOf('ball')).toBeGreaterThan(layers.indexOf('Stephen Curry'));
  expect(layers.indexOf('ball')).toBeLessThan(layers.indexOf('Klay Thompson'));
- const labels=[...container.querySelectorAll('.court-player-label')];expect(labels).toHaveLength(2);
- expect(labels[0].getAttribute('transform')).not.toBe(labels[1].getAttribute('transform'));
+ const labels=[...container.querySelectorAll('.court-player-label')];expect(labels).toHaveLength(1);
+ expect(labels[0].textContent).toBe('CURRY');
+ expect(container.querySelectorAll('[data-testid="ball-handler"]')).toHaveLength(1);
  expect(container.querySelector('.court-player')?.getAttribute('data-view')).toBe('right');
 });
 it('makes extra ball trails opt-in and keeps contact cues small',()=>{
  const flight={...frame,flightTrail:[{x:510,y:307,z:20,spin:0}],carrier:undefined};
  const props={frame:flight,home:{teamId:'GSW',name:'Golden State'},away:{teamId:'CLE',name:'Cleveland'},rosters:[]};
  const {container,rerender}=render(<WatchCourt {...props}/>);
- const count=container.querySelectorAll('.court-play-effects rect').length;
+ expect(container.querySelectorAll('.court-ball-trail')).toHaveLength(0);
  rerender(<WatchCourt {...props} trail/>);
- expect(container.querySelectorAll('.court-play-effects rect').length).toBeGreaterThan(count);
+ expect(container.querySelectorAll('.court-ball-trail')).toHaveLength(1);
+ expect(container.querySelectorAll('[data-testid="ball-shadow"]')).toHaveLength(1);
 });

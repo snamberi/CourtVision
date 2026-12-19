@@ -387,8 +387,11 @@ const REST = { lE: -3, lH: -5, rE: 3, rH: 5, lK: -1, lF: -1, rK: 1, rF: 1 };
 const ARM_K = .85;
 
 interface Projected { body: V; lean: number; lie: number; air: boolean; lS: V; rS: V; lE: V; lH: V; rE: V; rH: V; lHip: V; rHip: V; lK: V; lF: V; rK: V; rF: V }
+/** Position relative to the foot anchor in v2 cells, before facing is applied. */
+export interface ChibiContact { x: number; y: number; both: boolean }
+
 /** A classic pose (40 × 52, facing right) in v2 pixels for one view, still facing right. */
-export function projectPose(p: Pose, view: CourtView): Projected {
+export function projectPose(p: Pose, view: CourtView, contact?: ChibiContact): Projected {
   const J = JOINTS[view], L = LENS[view];
   const body: V = [Math.round(p.body[0] * .85), Math.round(p.body[1] * .85)];
   const lie = p.lie ?? 0;
@@ -406,7 +409,7 @@ export function projectPose(p: Pose, view: CourtView): Projected {
     const fwd = q[0] - hip[0] - rest;
     return [to[0] + rest * L.lat + fwd * L.fwd, to[1] + (q[1] - hip[1]) - Math.abs(fwd) * L.rise * .5];
   };
-  return {
+  const result: Projected = {
     body, lean: Math.round((p.lean ?? 0) * .85), lie, air: !!p.air,
     lS: J.lS, rS: J.rS,
     lE: limb(p.lE, OLD.lS, J.lS, REST.lE, ARM_K), lH: limb(p.lH, OLD.lS, J.lS, REST.lH, ARM_K),
@@ -415,6 +418,24 @@ export function projectPose(p: Pose, view: CourtView): Projected {
     lK: leg(p.lK, OLD.lHip, J.lHip, REST.lK), lF: leg(p.lF, OLD.lHip, J.lHip, REST.lF),
     rK: leg(p.rK, OLD.rHip, J.rHip, REST.rK), rF: leg(p.rF, OLD.rHip, J.rHip, REST.rF),
   };
+  if (contact && !lie) {
+    // The side view foreshortens the shoulders. Resolve the reach after that
+    // projection so a change of sprite set cannot move the ball or the torso.
+    const x = 22 + contact.x - Math.round(result.lean / 3), y = 44 + contact.y;
+    for (const side of ['l','r'] as const) {
+      if (!contact.both && (side === 'l') !== (contact.x < 0)) continue;
+      const shoulder = side === 'l' ? J.lS : J.rS;
+      const sx = shoulder[0] + body[0], sy = shoulder[1] + body[1];
+      const dx = x - sx, dy = y - sy, d = Math.hypot(dx, dy);
+      if (d > 34 || d < 1) continue;
+      const reach = Math.min(25, d), bend = Math.sqrt(Math.max(0, 11*11 - reach*reach/4)) * (side === 'l' ? -1 : 1);
+      const h: V = [sx + dx * reach/d, sy + dy * reach/d];
+      const e: V = [(sx + h[0])/2 - dy * bend/d, (sy + h[1])/2 + dx * bend/d];
+      if (side === 'l') { result.lH = h; result.lE = e; }
+      else { result.rH = h; result.rE = e; }
+    }
+  }
+  return result;
 }
 
 /** How far above the feet the highest hand reaches, in v2 pixels (for meeting the rim on a dunk). */
@@ -428,9 +449,9 @@ export const chibiHeadTop = (p: Pose) => FOOT - 4 - Math.round(p.body[1] * .85);
 // ---------------------------------------------------------------- the rasterizer
 
 /** Draws one pose for one player from one direction, as run-length SVG paths. `facing` -1 turns him to the left. */
-export function rasterizeChibi(pose: Pose, look: ActionLook, view: CourtView = 'side', facing = 1): SpritePath[] {
+export function rasterizeChibi(pose: Pose, look: ActionLook, view: CourtView = 'side', facing = 1, contact?: ChibiContact): SpritePath[] {
   const t = playerTraits(look.playerId, look.appearance);
-  const q = projectPose(pose, view);
+  const q = projectPose(pose, view, contact);
   const left = facing < 0;
   const grid: SpriteGrid = Array.from({ length: CHIBI_H }, () => Array(CHIBI_W).fill(null));
   const part: number[][] = Array.from({ length: CHIBI_H }, () => Array(CHIBI_W).fill(-1));
@@ -567,12 +588,13 @@ export function rasterizeChibi(pose: Pose, look: ActionLook, view: CourtView = '
 
 const cache = new Map<string, SpritePath[]>();
 /** One player in one frame, view and facing, drawn once and reused. */
-export function chibiSprite(frameId: string, pose: Pose, look: ActionLook, view: CourtView = 'side', facing = 1): SpritePath[] {
-  const key = `${frameId}|${view}|${facing < 0 ? 'L' : 'R'}|${lookKey(look)}`;
+export function chibiSprite(frameId: string, pose: Pose, look: ActionLook, view: CourtView = 'side', facing = 1, contact?: ChibiContact): SpritePath[] {
+  const reach = contact ? `${contact.x},${contact.y},${contact.both}` : '';
+  const key = `${frameId}|${view}|${facing < 0 ? 'L' : 'R'}|${reach}|${lookKey(look)}`;
   let hit = cache.get(key);
   if (!hit) {
-    if (cache.size > 5000) cache.clear();
-    hit = rasterizeChibi(pose, look, view, facing);
+    if (cache.size >= 2800) cache.delete(cache.keys().next().value!);
+    hit = rasterizeChibi(pose, look, view, facing, contact);
     cache.set(key, hit);
   }
   return hit;

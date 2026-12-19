@@ -2,7 +2,8 @@ import { buildPlayerGrid, outlineGrid, gridToPaths, playerTraits, type Appearanc
 import { drawPlayerShoe, PLAYER_PIXELS, PLAYER_CENTER_X, PLAYER_FEET_Y, PLAYER_NECK_Y, PLAYER_SHOULDER_Y, PLAYER_HIP_Y, RIG_X_SCALE, RIG_Y_SCALE, RIG_HEAD_SCALE, RIG_LEAN_SCALE, type PlayerView } from './pixelPlayer';
 import { PLAYER_INK } from './arcadeFace';
 import { arcadeSkinShade } from './wardrobeFit';
-import { paintSpriteRect, SPRITE_CELL } from './spriteGrid';
+import { SPRITE_CELL } from './spriteGrid';
+import { courtTorso } from './courtFacing';
 
 /*
  * Frame-by-frame court animations for the players everyone already knows: the head, face, hair, beard, headwear and
@@ -397,9 +398,16 @@ const gaitFrame = (name: AnimationName, cycle: number) => frameOf(name, Math.flo
 
 /** The pose model and a stable id for this moment of this player's action (`flip` turns him the other way: the spin). */
 export function pickFrame(a: AnimInput): { id: string; pose: Pose; flip?: boolean } {
-  const level = a.ballZ > 20 ? 0 : a.ballZ > 11 ? 1 : 2;
+  const level = a.ballZ > 7 ? 0 : a.ballZ > 5 ? 1 : 2;
   const runAt = Math.floor(frac(a.cycle ?? 0) * RUN8.length);
-  const runDribble = () => ({id:`RD${level}${runAt}`,pose:{...RUN8[runAt],lE:[8,31] as P,lH:[5,33] as P,rE:DRIBBLE_HAND[level][0],rH:DRIBBLE_HAND[level][1]}});
+  const runDribble = () => {
+    // Ball control stays with the same hand while foot cadence follows the
+    // chosen gait. A walking ball handler no longer takes sprinting strides.
+    const gait = a.gait ?? 'run';
+    const legs = gaitFrame(gait, a.cycle ?? 0);
+    return {id:gait === 'run' ? `RD${level}${runAt}` : `D${level}${legs.id}`,
+      pose:{...legs.pose,lE:[8,31] as P,lH:[5,33] as P,rE:DRIBBLE_HAND[level][0],rH:DRIBBLE_HAND[level][1]}};
+  };
   const cyc6 = Math.floor(frac(a.cycle ?? 0) * 6) % 6;
   if (a.anim) {
     const t = a.anim.t;
@@ -407,7 +415,7 @@ export function pickFrame(a: AnimInput): { id: string; pose: Pose; flip?: boolea
       // The shot frames keep their timing: the release lands with the ball leaving the hand.
       case 'jumper': { const i = step(t, [.12, .3, .45, .58, .85]); return { id: `J${i}`, pose: JUMPER[i] }; }
       case 'layup': { const i = step(t, [.1, .2, .3, .5, .8]); return { id: `L${i}`, pose: LAYUP6[i] }; }
-      case 'dunk': { const i = step(t, [.12, .35, .55, .78, .9]); return { id: `K${i}`, pose: DUNK6[i] }; }
+      case 'dunk': { const i = step(t, [.19, .35, .55, .84, .93]); return { id: `K${i}`, pose: DUNK6[i] }; }
       case 'ft': { const i = step(t, [.08, .15, .22, .4, .75]); return frameOf('ft', i); }
       case 'pass': case 'chestPass': return frameOf('chestPass', at6(t));
       case 'rebound': return frameOf('rebound', at6(t));
@@ -420,10 +428,10 @@ export function pickFrame(a: AnimInput): { id: string; pose: Pose; flip?: boolea
     case 'shoot': return { id: 'J3', pose: JUMPER[3] };
     case 'reach': return { id: 'R', pose: REACH };
     case 'rebound': return { id: 'B0', pose: REBOUND[0] };
-    case 'screen': return frameOf('screen', Math.floor(frac(a.cycle ?? 0) * 3) % 3);
+    case 'screen': return frameOf('screen', cyc6);
     case 'celebrate': return { id: 'C1', pose: CELEBRATE[1] };
     case 'pass': return { id: 'P1', pose: PASS[1] };
-    case 'boxout': return frameOf('boxOut', cyc6 % 2);
+    case 'boxout': return frameOf('boxOut', cyc6);
     case 'guard': {
       if (a.moving || a.gait === 'slide' || a.onBall) return frameOf('slide', cyc6);
       const i = Math.floor(frac(a.cycle ?? 0) * 2) % 2; return { id: `G${i}`, pose: GUARD[i] };
@@ -483,38 +491,107 @@ function mix(a: string, b: string, t: number): string {
 export type CourtView = PlayerView;
 export interface ActionLook { playerId: string; primary: string; secondary: string; jerseyNumber?: number | null; jerseyLabel?: string; age?: number; jerseyStyle?: 'classic' | 'stripe' | 'split'; appearance?: Appearance }
 
-const upperCache = new Map<string, SpriteGrid>();
+type Run = readonly [x: number, y: number, length: number, color: string];
+const upperCache = new Map<string, Run[]>();
 const lookKey = (l: ActionLook) => `${l.playerId}|${l.primary}|${l.secondary}|${l.jerseyLabel ?? l.jerseyNumber ?? ''}|${l.age ?? ''}|${l.jerseyStyle ?? ''}|${l.appearance ? JSON.stringify(l.appearance) : ''}`;
-function upperBody(look: ActionLook, facing: number): SpriteGrid {
-  const view = facing < 0 ? 'left' : 'right';
+function upperBody(look: ActionLook, view: CourtView): Run[] {
   const key = `${view}|${lookKey(look)}`;
-  let grid=upperCache.get(key);
-  if(!grid){
-    if(upperCache.size>600)upperCache.clear();
-    grid=buildPlayerGrid({...look,view,pose:'none',legs:false});upperCache.set(key,grid);
+  const cached = upperCache.get(key);
+  if (cached) return cached;
+  // Stamp horizontal color runs instead of scanning 9,216 portrait cells
+  // for every new limb pose. Evict one old view at a time during long games.
+  const runs: Run[] = [];
+  courtTorso(look, view).forEach((row, y) => {
+    for (let x = 0; x < row.length;) {
+      const color = row[x];
+      let end = x + 1;
+      while (end < row.length && row[end] === color) end++;
+      if (color) runs.push([x, y, end - x, color]);
+      x = end;
+    }
+  });
+  if (upperCache.size >= 280) upperCache.delete(upperCache.keys().next().value!);
+  upperCache.set(key, runs);
+  return runs;
+}
+
+/** The smaller on-court sprite needs a two-cell contour to remain legible at
+ * broadcast scale. Grow each occupied run, then paint the interiors above
+ * the outline. This avoids testing twelve neighbours per occupied cell. */
+function courtOutline(grid: SpriteGrid): SpriteGrid {
+  const out: SpriteGrid = grid.map(row => Array(row.length).fill(null));
+  for (let y = 0; y < grid.length; y++) {
+    const row = grid[y];
+    for (let x = 0; x < row.length;) {
+      if (!row[x]) { x++; continue; }
+      let end = x + 1;
+      while (row[end]) end++;
+      for (let dy = -2; dy <= 2; dy++) {
+        const pad = 2 - Math.abs(dy);
+        out[y + dy]?.fill(PLAYER_INK, Math.max(0, x - pad), end + pad);
+      }
+      x = end;
+    }
   }
-  return grid;
+  for (let y = 0; y < grid.length; y++) {
+    const row = grid[y];
+    for (let x = 0; x < row.length; x++) if (row[x]) out[y][x] = row[x];
+  }
+  return out;
+}
+
+/** Extend identical runs down through adjacent rows. This cuts down the SVG
+ * commands to parse, paint and cache for the solid regions of a jersey. */
+function courtPaths(grid: SpriteGrid): SpritePath[] {
+  type Band = { x: number; top: number; bottom: number; w: number; fill: string };
+  const byColor = new Map<string, Band[]>();
+  const latest: Band[] = [];
+  for (let y = 0; y < grid.length; y++) {
+    const row = grid[y];
+    for (let x = 0; x < row.length;) {
+      const fill = row[x];
+      if (!fill) { x++; continue; }
+      let end = x + 1;
+      while (row[end] === fill) end++;
+      const band = latest[x];
+      if (band && band.bottom === y && band.fill === fill && band.w === end - x) {
+        band.bottom++;
+      } else {
+        const b = { x, top: y, bottom: y + 1, w: end - x, fill };
+        latest[x] = b;
+        const list = byColor.get(fill);
+        if (list) list.push(b);
+        else byColor.set(fill, [b]);
+      }
+      x = end;
+    }
+  }
+  return [...byColor].map(([fill, bands]) => ({
+    fill, d: bands.map(b => `M${b.x} ${b.top}h${b.w}v${b.bottom-b.top}h-${b.w}z`).join(''),
+  }));
 }
 
 /** Every frame is rasterized once to integer cells. A rigid head/torso keeps the
  * character's silhouette intact; only arms and legs change between drawn poses. */
-export function rasterizePose(input: Pose, look: ActionLook, facing = 1): SpritePath[] {
-  return gridToPaths(rasterizePoseGrid(input,look,facing), SPRITE_CELL);
+export function rasterizePose(input: Pose, look: ActionLook, facing = 1, view?: CourtView): SpritePath[] {
+  const grid = rasterizePoseGrid(input,look,facing,view);
+  return view ? courtPaths(grid) : gridToPaths(grid, SPRITE_CELL);
 }
-export function rasterizePoseGrid(input: Pose, look: ActionLook, facing = 1): SpriteGrid {
+export function rasterizePoseGrid(input: Pose, look: ActionLook, facing = 1, view?: CourtView): SpriteGrid {
   const p=facing<0?mirrorPose(input):input,t=playerTraits(look.playerId,look.appearance);
   const width = SPRITE_W / SPRITE_CELL, height = SPRITE_H / SPRITE_CELL;
   const grid: SpriteGrid = Array.from({ length: height }, () => Array(width).fill(null));
   const put = (x: number, y: number, color: string) => {
     if (y >= 0 && y < height && x >= 0 && x < width) grid[y][x] = color;
   };
-  if (!input.lean && !input.lie && JOINTS.every(joint => input[joint] === STAND[joint])) {
+  if (!view && !input.lean && !input.lie && JOINTS.every(joint => input[joint] === STAND[joint])) {
     const still = buildPlayerGrid({ ...look, view: facing < 0 ? 'left' : 'right' });
     still.forEach((row, y) => row.forEach((cell, x) => { if (cell) put(x + PAD_X / SPRITE_CELL, y + PAD_TOP / SPRITE_CELL, cell); }));
     return outlineGrid(grid);
   }
   const rect = (x: number, y: number, w: number, h: number, color: string) => {
-    paintSpriteRect(x + PAD_X, y + PAD_TOP, w, h, (column, row) => put(column, row, color));
+    const x0 = x + PAD_X, y0 = y + PAD_TOP;
+    for (let i = y0; i < y0 + h; i++) grid[i]?.fill(color, Math.max(0, x0), x0 + w);
   };
   // Integer Bresenham strokes: small square brushes, deliberately stepped edges.
   const line=(a:P,b:P,w:number,c:string)=>{
@@ -532,46 +609,61 @@ export function rasterizePoseGrid(input: Pose, look: ActionLook, facing = 1): Sp
   const leg=(hip:P,k:P,f:P)=>{
     const knee=rigPoint(k),foot=rigPoint(f),ankle:P=[foot[0],foot[1]-5];
     line(hip,knee,9,skin);line(knee,ankle,7,skin);
-    line([knee[0]+2,knee[1]],[ankle[0]+2,ankle[1]],1,dark);
+    line([knee[0]+2,knee[1]],[ankle[0]+2,ankle[1]],view?2:1,dark);
     rect(ankle[0]-4,ankle[1]-1,8,5,WHITE);rect(ankle[0]-4,ankle[1]-1,8,1,trim);
-    drawPlayerShoe(rect,foot[0],foot[1],kit,kitDark,trim,facing);
+    const direction = view === 'back' || view === 'front' ? (foot[0]<PLAYER_CENTER_X?-1:1) : facing;
+    drawPlayerShoe(rect,foot[0],foot[1],kit,kitDark,trim,direction);
   };
   leg(place(39,PLAYER_HIP_Y),p.lK,p.lF);leg(place(57,PLAYER_HIP_Y),p.rK,p.rF);
   const arm=(shoulder:P,e:P,h:P,sleeve:boolean,band:boolean)=>{
     const sh=place(...shoulder),el=p.lie?rigPoint(e):joint(e),hand=p.lie?rigPoint(h):joint(h);
     const a=sleeve?WHITE:skin,shade=sleeve?'#b9bdc9':dark;
     line(sh,el,8,a);line(el,hand,6,a);
+    if (view) {
+      line([sh[0]+2,sh[1]],[el[0]+2,el[1]],2,shade);
+      line([el[0]+1,el[1]],[hand[0]+1,hand[1]],2,shade);
+    }
     if(band)rect(hand[0]-3,hand[1]-5,7,3,trim);
     rect(hand[0]-3,hand[1]-2,7,5,skin);
     rect(hand[0]-2,hand[1]+3,5,1,shade);
     rect(hand[0]-3,hand[1]-3,3,2,skin);
     rect(hand[0]+2,hand[1],2,3,shade);
   };
-  // Far arm behind the body in profile, then the head/jersey, then the near arm.
+  // A defender facing us shows both palms. Arms reaching toward the far
+  // sideline disappear behind the jersey, then emerge above the shoulders.
   const leftNear=facing<0;
-  const left=()=>arm([38,PLAYER_SHOULDER_Y],p.lE,p.lH,t.sleeve,t.seed%3===0);
-  const right=()=>arm([60,PLAYER_SHOULDER_Y],p.rE,p.rH,false,t.seed%4<2);
-  (leftNear?right:left)();
-  const up=upperBody(look,facing);
-  up.forEach((row, y) => row.forEach((cell, x) => {
-    if (!cell) return;
-    const [px, py] = place((x + .5) * SPRITE_CELL, (y + .5) * SPRITE_CELL);
-    put(Math.floor((px + PAD_X) / SPRITE_CELL), Math.floor((py + PAD_TOP) / SPRITE_CELL), cell);
-  }));
-  (leftNear?left:right)();
-  return outlineGrid(grid);
+  const back=view?.startsWith('back') ?? false;
+  const left=()=>arm([38,PLAYER_SHOULDER_Y],p.lE,p.lH,!!t.sleeve&&!back,t.seed%3===0);
+  const right=()=>arm([60,PLAYER_SHOULDER_Y],p.rE,p.rH,!!t.sleeve&&back,t.seed%4<2);
+  const leftFront=view==='front'||(!back&&leftNear);
+  const rightFront=view==='front'||(!back&&!leftNear);
+  if (!leftFront) left();
+  if (!rightFront) right();
+  const up=upperBody(look, view ?? (facing < 0 ? 'frontLeft' : 'frontRight'));
+  for (const [x, y, len, color] of up) {
+    if (!p.lie) {
+      const start = x + bx + lean + PAD_X;
+      grid[y + by + PAD_TOP]?.fill(color, start, start + len);
+    } else for (let i = 0; i < len; i++) {
+      const [px, py] = place(x + i + .5, y + .5);
+      put(Math.floor(px + PAD_X), Math.floor(py + PAD_TOP), color);
+    }
+  }
+  if (leftFront) left();
+  if (rightFront) right();
+  return view ? courtOutline(grid) : outlineGrid(grid);
 }
 
 // ---------------------------------------------------------------- cache
 
 const cache = new Map<string, SpritePath[]>();
 /** One player in one frame (and facing), drawn once and reused. */
-export function actionSprite(frameId: string, pose: Pose, look: ActionLook, facing = 1): SpritePath[] {
-  const key = `${frameId}|${facing < 0 ? 'L' : 'R'}|${lookKey(look)}`;
+export function actionSprite(frameId: string, pose: Pose, look: ActionLook, facing = 1, view?: CourtView): SpritePath[] {
+  const key = `${frameId}|${view ?? ''}|${facing < 0 ? 'L' : 'R'}|${lookKey(look)}`;
   let hit = cache.get(key);
   if (!hit) {
-    if (cache.size >= 4000) cache.delete(cache.keys().next().value!);
-    hit = rasterizePose(pose, look, facing);
+    if (cache.size >= 2800) cache.delete(cache.keys().next().value!);
+    hit = rasterizePose(pose, look, facing, view);
     cache.set(key, hit);
   }
   return hit;

@@ -2,13 +2,19 @@ import type { CourtActor, CourtBall, CourtPoint } from '../simulation/courtMotio
 import { hashPlayerId } from './playerSprite';
 import { likenessKey } from './likeness';
 import { smoothFrame, mirrorPose, upperHand, unprojectRigPoint, rigOffset, type CourtView, type P, type Pose } from './actionSprites';
-import { PLAYER_CENTER_X, PLAYER_FEET_Y, PLAYER_PIXEL_SCALE } from './pixelPlayer';
+import { PLAYER_CENTER_X, PLAYER_FEET_Y, PLAYER_SHOULDER_Y } from './pixelPlayer';
 
 const clamp = (v:number,lo=0,hi=1)=>Math.max(lo,Math.min(hi,v));
 const ease = (v:number)=>{const t=clamp(v);return t*t*(3-2*t);};
-export const RIM_HEIGHT = 70;
-/** Continuous display projection: dribbles stay low and high passes don't leap above the rim. */
-export const ballHeight = (z:number) => z<=28 ? z : z<=34 ? 28+(z-28)*7 : RIM_HEIGHT+(z-34)*1.6;
+/** One linear vertical scale preserves parabolic flight and a uniform drop
+ * through the net. A rim is 34 height units above the floor in courtMotion. */
+export const ballHeight = (z:number) => z * 1.65;
+export const RIM_HEIGHT = ballHeight(34);
+const ATHLETE_SCALE = 41 / PLAYER_FEET_Y;
+const shoulders = {
+  l: unprojectRigPoint([38, PLAYER_SHOULDER_Y]),
+  r: unprojectRigPoint([60, PLAYER_SHOULDER_Y]),
+};
 
 export function courtView(dx:number,dy:number):CourtView {
   if(Math.hypot(dx,dy)<4)return 'front';
@@ -22,11 +28,11 @@ export function reachBall(input:Pose,target:P,facing:number,twoHands=false):Pose
   if(p.lie)return input;
   const offset=rigOffset(p);
   const local=unprojectRigPoint([target[0]-offset[0]+PLAYER_CENTER_X,target[1]-offset[1]+PLAYER_FEET_Y]);
-  const nearest=Math.hypot(local[0]-11,local[1]-27)<Math.hypot(local[0]-29,local[1]-27)?'l':'r';
+  const nearest=local[0] < 20?'l':'r';
   for(const side of twoHands?['l','r'] as const:[nearest] as const){
-    const shoulder:P=[side==='l'?11:29,27],dx=local[0]-shoulder[0],dy=local[1]-shoulder[1],distance=Math.hypot(dx,dy);
-    if(distance>27)continue; // Never stretch an arm to a ball that's already been released.
-    const d=clamp(distance,4,23),nx=dx/(distance||1),ny=dy/(distance||1);
+    const shoulder=shoulders[side],dx=local[0]-shoulder[0],dy=local[1]-shoulder[1],distance=Math.hypot(dx,dy);
+    if(distance>33)continue; // Never stretch an arm to a ball that's already been released.
+    const d=clamp(distance,4,25.5),nx=dx/(distance||1),ny=dy/(distance||1);
     const h:P=[Math.round(shoulder[0]+nx*d),Math.round(shoulder[1]+ny*d)];
     const bend=Math.sqrt(Math.max(0,12*12-d*d/4))*(side==='l'?-1:1);
     const e:P=[Math.round((shoulder[0]+h[0])/2-ny*bend),Math.round((shoulder[1]+h[1])/2+nx*bend)];
@@ -37,11 +43,19 @@ export function reachBall(input:Pose,target:P,facing:number,twoHands=false):Pose
 
 /** A render pose has no effect on saved games, stats or simulation RNG. */
 export function presentAthlete(actor:CourtActor,ball:CourtBall,hoop:CourtPoint,carrier:boolean,height=79){
-  const scale=.96/PLAYER_PIXEL_SCALE*clamp(height/79,.9,1.1),speed=Math.hypot(actor.vx??0,actor.vy??0);
+  const scale=ATHLETE_SCALE*clamp(height/79,.91,1.09),speed=Math.hypot(actor.vx??0,actor.vy??0);
   const moving=speed>14||actor.stride!==0;
   const f=smoothFrame({pose:actor.pose,anim:actor.anim,cycle:actor.cycle,carrier,moving,ballZ:ball.z,gait:actor.gait,onBall:actor.onBall});
   let pose:Pose={...f.pose};
-  const facing=(actor.facing<0?-1:1)*(f.flip?-1:1),t=actor.anim?.t??0;
+  const t=actor.anim?.t??0;
+  const shooting=actor.anim && ['jumper','stepback','fadeaway','floater','layup','dunk','alleyOop','ft'].includes(actor.anim.kind);
+  // The dribble crosses the body without turning the head. Players tracking
+  // a loose ball turn with it, while shooters keep their eyes on the rim.
+  const running=moving&&!actor.anim&&actor.gait!=='slide'&&actor.gait!=='backpedal';
+  const dx=shooting?hoop.x-actor.x:running?actor.vx??actor.facing*30:carrier?actor.facing*30:ball.x-actor.x;
+  const dy=shooting?hoop.y-actor.y:running?actor.vy??0:carrier?0:ball.y-actor.y;
+  const facing=(Math.abs(dx)>4?Math.sign(dx):actor.facing<0?-1:1)*(f.flip?-1:1);
+  const view=f.flip?'back':courtView(dx,dy);
   const style=hashPlayerId(actor.id)%3,key=likenessKey(actor.id);
   // Individual release forms, rather than changing the player's face or proportions.
   if(actor.anim&&['jumper','stepback','fadeaway','ft'].includes(actor.anim.kind)&&t>.15&&t<.85){
@@ -73,26 +87,32 @@ export function presentAthlete(actor:CourtActor,ball:CourtBall,hoop:CourtPoint,c
     if(style===2)pose={...pose,rE:[33,20],rH:[37,8]}; // point to the crowd
   }
   const slam=actor.anim?.kind==='dunk'||actor.anim?.kind==='alleyOop';
-  const contact=slam?ease((t-.35)/.16)*(1-ease((t-.68)/.18)):0;
-  const hand=upperHand(pose,facing);
+  const contact=slam?ease((t-.26)/.16)*(1-ease((t-.76)/.18)):0;
   // Contact correction only near the basket: never pull a player across the court.
   const reach=contact*(1-ease((Math.abs(hoop.x-actor.x)-45)/50));
-  const offsetX=clamp(hoop.x-actor.x-hand[0]*scale,-35,35)*reach;
-  const targetLift=actor.y-hoop.y+RIM_HEIGHT+hand[1]*scale;
-  const lift=actor.jump+(clamp(targetLift,0,42)-actor.jump)*reach;
+  const hand=slam?upperHand(pose,facing):[0,0];
+  // Carry the ball up above the rim, then hang from the rim itself once the
+  // release is recorded. A shorter shooter rises a few pixels higher to meet
+  // the same launch point. Neither adjustment touches the court coordinates.
+  const soaring=carrier&&slam&&Math.abs(hoop.x-ball.x)<20;
+  const anchorX=soaring?ball.x:hoop.x;
+  const offsetX=clamp(anchorX-actor.x-hand[0]*scale,-35,35)*reach;
+  const targetLift=actor.y-(soaring?ball.y-ballHeight(ball.z):hoop.y-RIM_HEIGHT)+hand[1]*scale;
+  const jump=actor.jump+Math.max(0,(ATHLETE_SCALE-scale)*PLAYER_FEET_Y)*ease(actor.jump/12);
+  const lift=jump+(clamp(targetLift,0,42)-jump)*reach;
   const target:P=[(ball.x-actor.x-offsetX)/scale,(ball.y-ballHeight(ball.z)-actor.y+lift)/scale];
   if(actor.anim&&['jumper','layup','dunk','floater','alleyOop','fadeaway','stepback','land'].includes(actor.anim.kind)&&t>.82&&lift<5){
     pose={...pose,air:false,body:[pose.body[0],Math.max(3,pose.body[1])],lK:[pose.lK[0]-1,46],rK:[pose.rK[0]+1,46],lF:[pose.lF[0],49],rF:[pose.rF[0],49]};
   }
-  const touching=carrier||(actor.anim&&['catch','rebound','chestPass','bouncePass','overheadPass','dunk','alleyOop','jumper','layup','floater','stepback','fadeaway','ft'].includes(actor.anim.kind));
-  if(touching&&ball.z>11&&Math.abs(ball.y-actor.y)<45){
-    pose=reachBall(pose,target,facing,actor.anim?.kind==='catch'||actor.anim?.kind==='rebound');
+  const receiving=actor.anim?.kind==='catch'||actor.anim?.kind==='rebound';
+  const touching=carrier||receiving||shooting||(actor.anim&&['chestPass','bouncePass','overheadPass','steal','block'].includes(actor.anim.kind));
+  const inReach=touching&&ball.z>5.5&&Math.abs(ball.y-actor.y)<22&&Math.abs(ball.x-actor.x-offsetX)<21;
+  if(inReach&&reach<.95){
+    pose=reachBall(pose,target,facing,receiving);
   }
-  // Running watches the route; defenders, receivers and shooters look at the play.
-  const running=moving&&!actor.anim&&actor.gait!=='slide'&&actor.gait!=='backpedal';
-  const view=running?courtView(actor.vx??facing*30,actor.vy??0):courtView(ball.x-actor.x,ball.y-actor.y);
-  const poseKey=[pose.body,pose.lE,pose.lH,pose.rE,pose.rH,pose.lK,pose.lF,pose.rK,pose.rF].flat().map(n=>Math.round(n*2)/2).join(',');
-  return {pose,view,facing,scale,lift,offsetX,contact:reach,frameId:`${f.id}:${pose.lean??0}:${poseKey}`,speed};
+  const poseKey=[pose.body,pose.lE,pose.lH,pose.rE,pose.rH,pose.lK,pose.lF,pose.rK,pose.rF].join(',');
+  return {pose,view,facing,scale,lift,offsetX,contact:reach,frameId:`${f.id}:${pose.lean??0}:${poseKey}`,speed,
+    target:inReach ? target : undefined, twoHands:receiving};
 }
 
 /** Labels occupy separate lanes; the carrier gets first choice. */

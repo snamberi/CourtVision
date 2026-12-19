@@ -17,7 +17,7 @@ describe('court animations', () => {
     expect(run.every(f => Math.max(f.pose.lF[1], f.pose.rF[1]) === 49)).toBe(true);
     expect(pickFrame({ ...base, carrier: true, ballZ: 25, cycle: 0 }).id).toBe('RD00');
     expect(pickFrame({ ...base, carrier: true, ballZ: 5, cycle: 0 }).id).toBe('RD20');
-    expect(pickFrame({ ...base, pose: 'dribble', moving: false, ballZ: 15 }).id).toBe('D1');
+    expect(pickFrame({ ...base, pose: 'dribble', moving: false, ballZ: 6 }).id).toBe('D1');
     expect(new Set([0, .6].map(c => pickFrame({ ...base, pose: 'guard', moving: false, cycle: c }).id))).toEqual(new Set(['G0', 'G1']));
     // On the move, a defender slides.
     expect(pickFrame({ ...base, pose: 'guard', cycle: 0 }).id).toBe('SL0');

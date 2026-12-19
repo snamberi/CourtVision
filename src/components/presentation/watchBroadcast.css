@@ -1,0 +1,109 @@
+/* The broadcast lives inside its own 16:9 viewport. UI sizes respond to the
+   available court width, including Franchise's side rail and phone layouts. */
+:root .watch-game.watch-broadcast {
+  display:flex; flex-direction:column; width:100%; max-width:1440px; min-width:0; margin:auto;
+}
+:root .watch-broadcast .watch-stage {
+  container-type:inline-size; position:relative; isolation:isolate; background:#100f18;
+  border:1px solid #383240; box-shadow:none; overflow:hidden; flex:none;
+}
+:root .watch-broadcast > .watch-transport { order:2; margin:0; padding:6px 10px; border-top:0; }
+:root .watch-broadcast > .watch-live-header { order:3; border:0; padding:0; }
+:root .watch-broadcast > .watch-heading { margin-bottom:6px; }
+:root .watch-broadcast > .watch-heading h2 { margin:0; font-size:20px; }
+:root .watch-broadcast .watch-heading .pixel-eyebrow { display:none; }
+:root .watch-broadcast > .watch-options { order:3; }
+:root .watch-broadcast .watch-call { margin:4px 0; padding:8px 12px; }
+:root .watch-broadcast .watch-options label { display:inline-flex; align-items:center; gap:6px; }
+:root .watch-broadcast .watch-options input[type=range] { width:120px; min-width:70px; }
+:root .watch-broadcast .watch-sr, :root .watch-broadcast .watch-arena-caption {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+  padding:0; border:0;
+}
+:root .watch-broadcast .watch-arena { position:relative; border:none; max-width:none; }
+:root .watch-broadcast .watch-court { aspect-ratio:16/9; width:100%; height:auto; display:block; background:#12101b; transition:none; }
+:root .watch-broadcast .watch-stage .watch-bug {
+  display:block; width:49%; position:absolute; left:50%; top:.7cqw; transform:translateX(-50%);
+  height:auto; aspect-ratio:520/44; pointer-events:none; font-variant-numeric:tabular-nums;
+}
+.watch-broadcast :is(.watch-station, .watch-quick, .watch-stat-strip) {
+  position:absolute; z-index:2; font-family:Oswald, 'Arial Narrow', sans-serif;
+  color:#fffbf5; display:flex; align-items:center; font-variant-numeric:tabular-nums;
+}
+.watch-broadcast .watch-station {
+  top:0; left:0; height:4.6cqw; background:#0c0b15ed; padding:0 2cqw 0 1.5cqw; gap:1cqw;
+  clip-path:polygon(0 0,100% 0,93% 100%,0 100%); border-bottom:2px solid #8b8791;
+}
+.watch-station i { font-weight:700; font-size:1.95cqw; letter-spacing:-.03em; transform:skewX(-8deg); }
+.watch-station b {
+  font:700 1cqw/1 Oswald, sans-serif; color:white; background:#d62039; letter-spacing:.05em;
+  padding:.33cqw .55cqw; transform:skewX(-10deg);
+}
+.watch-broadcast .watch-quick { right:.9cqw; top:.7cqw; gap:.55cqw; }
+:root .watch-broadcast .watch-quick button {
+  display:grid; place-items:center; min-width:0; min-height:0; height:3.6cqw; width:3.9cqw;
+  border:1px solid #918a92; background:#100f19ee; color:#fff9f4;
+  padding:0; font:700 1.48cqw/1 Oswald, sans-serif; box-shadow:0 0 0 2px #0e0c13; border-radius:3px;
+}
+:root .watch-broadcast .watch-quick button:hover { background:#403849; }
+.watch-quick svg { width:50%; fill:currentColor; }
+.watch-broadcast .watch-stat-strip {
+  box-sizing:border-box; bottom:1cqw; left:50%; transform:translateX(-50%);
+  max-width:80%; gap:1.35cqw; padding:.32cqw 2.3cqw; min-height:4.2cqw;
+  background:#11101beF; border:1px solid #c8bfc3; border-left:0; border-right:0;
+  font-size:1.36cqw; font-weight:600; line-height:1.2; text-transform:uppercase;
+  clip-path:polygon(1.4cqw 0,100% 0,calc(100% - 1.4cqw) 100%,0 100%); pointer-events:none;
+}
+.watch-stat-strip > svg { width:3cqw; height:3cqw; border-radius:50%; flex:none; }
+.watch-stat-strip > span { text-align:center; min-width:3.7cqw; }
+.watch-stat-strip > span small { display:block; font:500 1cqw/1.15 Oswald,sans-serif; color:#c7c3ce; }
+.watch-stat-strip .watch-stat-name {
+  text-align:left; width:13cqw; overflow:hidden; text-overflow:ellipsis;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+  font-size:1.34cqw; overflow-wrap:anywhere; line-height:1.15;
+}
+.watch-stat-strip .watch-stat-name b, .watch-change b { color:#ffb973; }
+.watch-change span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.watch-change strong { white-space:nowrap; }
+.watch-broadcast .watch-stage .bigmo-tag, .watch-broadcast .watch-stage .watch-reel-banner {
+  position:absolute; left:50%; top:auto; bottom:.8cqw; transform:translateX(-50%); z-index:4;
+  padding:.5cqw 1.3cqw; max-width:86%; border:1px solid #aba5ad; color:#fff8ed; background:#13121b;
+}
+.watch-broadcast .watch-stage .bigmo-tag b { font:700 max(12px,1.45cqw)/1 Oswald, sans-serif; }
+.watch-broadcast .watch-stage:has(.bigmo-tag,.watch-reel-banner) .watch-stat-strip { display:none; }
+.watch-broadcast[data-playing=false] .watch-stage *, :root.reduce-motion .watch-broadcast .watch-stage *,
+:root.lite .watch-broadcast .watch-stage * { animation-play-state:paused !important; }
+:root .watch-broadcast:fullscreen { max-width:none; padding:0; background:#09080e; }
+:root .watch-broadcast:fullscreen > .watch-heading { display:none; }
+:root .watch-broadcast:fullscreen .watch-stage { width:min(100%, 177.77dvh); margin-inline:auto; }
+@container (max-width: 720px) {
+  :root .watch-broadcast .watch-stage .watch-bug { width:66%; top:.6cqw; }
+  .watch-broadcast .watch-station { height:6cqw; padding:0 1cqw; }
+  .watch-station i { font-size:2.45cqw; }
+  .watch-station b { display:none; }
+  :root .watch-broadcast .watch-quick button { width:6.4cqw; height:5.8cqw; font-size:2.6cqw; }
+  .watch-broadcast .watch-quick { gap:1.25cqw; }
+  .watch-broadcast .watch-stat-strip { font-size:2.25cqw; padding:.4cqw 3cqw; gap:2.7cqw; bottom:.3cqw; }
+  .watch-stat-strip > span { min-width:5.2cqw; }
+  .watch-stat-strip .watch-stat-name { font-size:2.3cqw; width:21cqw; }
+  .watch-stat-strip > span small { font-size:1.65cqw; }
+  .watch-stat-strip > svg { width:4.3cqw; height:4.3cqw; }
+  .watch-broadcast .bigmo-tag small { display:none; }
+}
+@container (max-width: 500px) {
+  .watch-broadcast .watch-stat-strip { width:100%; max-width:none; justify-content:space-around; bottom:auto; transform:none; position:static; clip-path:none;
+    padding:5px; font-size:12px; gap:3px; border-bottom:0; }
+  .watch-stat-strip .watch-stat-name { font-size:12px; width:28cqw; }
+  .watch-stat-strip > span small { font-size:9px; }
+  .watch-stat-strip > svg { width:22px; height:22px; }
+  .watch-broadcast .watch-stage .watch-reel-banner span { display:none; }
+  .watch-broadcast .watch-stage .watch-quick, .watch-broadcast .watch-stage .watch-station { display:none; }
+  :root .watch-broadcast .watch-stage .watch-bug { width:min(100%,365px); top:0; }
+  :root .watch-broadcast .watch-stage .watch-arena { padding-top:min(8.5cqw,31px); }
+}
+/* At close zoom keep graphics out of the lanes and away from corner shooters. */
+:root .watch-broadcast .watch-stage [data-tight=true] { padding-top:5.3cqw; }
+:root .watch-broadcast .watch-stage [data-tight=true] .watch-stat-strip { position:relative; bottom:auto; left:auto; transform:none; width:max-content; margin:auto; }
+@container (max-width: 720px) {
+  :root .watch-broadcast .watch-stage [data-tight=true] { padding-top:8.5cqw; }
+}

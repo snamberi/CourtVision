@@ -32,6 +32,7 @@ describe('court viewer controls',()=>{
   fireEvent.click(screen.getByRole('button',{name:'Pause'}));
   expect(screen.getByTestId('court-score-bug')).toBeTruthy();
   expect(container.querySelector('[data-testid="court-shot-chart"]')).toBeNull();
+  fireEvent.click(screen.getByLabelText('Shot chart'));
   fireEvent.click(screen.getByRole('button',{name:'Sim to End'}));
   const marks=container.querySelectorAll('[data-testid="court-shot-chart"] > *').length;
   const fga=Object.values({...props.game.homeBox.players,...props.game.awayBox.players}).reduce((n,p)=>n+p.fga,0);
@@ -54,10 +55,18 @@ describe('court viewer controls',()=>{
  });
 });
 
-it('starts with the whole court and switches follow mode directly from playback controls',()=>{
+it('starts in broadcast and remembers camera and zoom choices',()=>{
  localStorage.removeItem('cv-court-camera');
  const {container}=render(<WatchGame {...fixture()} onBoxScore={()=>{}}/>);
- const full=container.querySelector('.watch-court')!.getAttribute('viewBox');
+ const view=()=>container.querySelector('.watch-court')!.getAttribute('viewBox');
+ const broadcast=view();
+ expect(screen.getByRole('button',{name:'Broadcast'}).getAttribute('aria-pressed')).toBe('true');
+ fireEvent.change(screen.getByLabelText('Camera zoom'),{target:{value:'110'}});
+ expect(localStorage.getItem('cv-watch-zoom')).toBe('1.1');
+ expect(view()).not.toBe(broadcast);
+ fireEvent.click(screen.getByRole('button',{name:'Full court'}));
+ const full=view();
+ expect((screen.getByLabelText('Camera zoom') as HTMLInputElement).disabled).toBe(true);
  expect(screen.getByRole('button',{name:'Full court'}).getAttribute('aria-pressed')).toBe('true');
  fireEvent.click(screen.getByRole('button',{name:'Follow ball: Off'}));
  expect(container.querySelector('.watch-court')!.getAttribute('viewBox')).not.toBe(full);
@@ -65,4 +74,5 @@ it('starts with the whole court and switches follow mode directly from playback 
  fireEvent.click(screen.getByRole('button',{name:'Full court'}));
  expect(container.querySelector('.watch-court')!.getAttribute('viewBox')).toBe(full);
  localStorage.removeItem('cv-court-camera');
+ localStorage.removeItem('cv-watch-zoom');
 });
