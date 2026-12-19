@@ -2424,7 +2424,7 @@ const ERAS = [
 		pace: 45,
 		threes: "normal",
 		handCheck: false,
-		blurb: "Hand-checking gone in 2004-05; the drive-and-kick era begins."
+		blurb: "Hand-checking gone in the 2005 season; the drive-and-kick era begins."
 	},
 	{
 		id: "10s",

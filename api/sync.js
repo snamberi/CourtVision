@@ -1613,10 +1613,46 @@ function readFavorites(read = localRead) {
 			if (str(f.playerName)) out.playerName = str(f.playerName);
 			if (str(f.playerTeam)) out.playerTeam = str(f.playerTeam);
 		}
+		if (Array.isArray(f.players)) {
+			const seen = /* @__PURE__ */ new Set(), list = [];
+			for (const p of f.players) {
+				const r = p ?? {}, id = str(r.id), name = str(r.name);
+				if (!id || !name || seen.has(id) || list.length >= 5) continue;
+				seen.add(id);
+				list.push(str(r.team) ? {
+					id,
+					name,
+					team: str(r.team)
+				} : {
+					id,
+					name
+				});
+			}
+			if (out.player && list[0]?.id !== out.player) {
+				const i = list.findIndex((p) => p.id === out.player);
+				const top = i >= 0 ? list.splice(i, 1)[0] : out.playerName ? {
+					id: out.player,
+					name: out.playerName,
+					...out.playerTeam ? { team: out.playerTeam } : {}
+				} : null;
+				if (top) list.unshift(top);
+				list.length = Math.min(list.length, 5);
+			}
+			if (list.length) out.players = list;
+		}
 		return out;
 	} catch {
 		return {};
 	}
+}
+/** Your favourite players, top pick first: the list, or the one favourite an older save kept. */
+function favoritePlayers(f = readFavorites()) {
+	if (f.players?.length) return f.players;
+	return f.player && f.playerName ? [{
+		id: f.player,
+		name: f.playerName,
+		...f.playerTeam ? { team: f.playerTeam } : {}
+	}] : [];
 }
 //#endregion
 //#region src/lib/names.ts
@@ -4775,7 +4811,7 @@ function mergeFeats(a, b) {
 }
 //#endregion
 //#region src/hunt/eras.ts
-const ERAS$1 = [
+const ERAS$2 = [
 	{
 		id: "60s",
 		label: "The 1960s",
@@ -6625,7 +6661,7 @@ const NAME_FIRST = [
 	group: "Jerseys",
 	test: ((c) => realJerseyNumber(c.playerId, c.team, c.end) === n)
 }));
-[{ ...ERAS$1[0] }, ...ERAS$1];
+[{ ...ERAS$2[0] }, ...ERAS$2];
 const EMPTY$1 = {
 	runs: 0,
 	titles: 0,
@@ -11974,11 +12010,122 @@ function encodeAvatar(look, frame = "none") {
 		f.toString(36)
 	].join(".");
 }
+/** The short picks on the profile's About card: a fixed list each, so nothing typed goes on show but the bio. */
+const ERAS = [
+	{
+		id: "60s",
+		name: "1960s"
+	},
+	{
+		id: "70s",
+		name: "1970s"
+	},
+	{
+		id: "80s",
+		name: "1980s"
+	},
+	{
+		id: "90s",
+		name: "1990s"
+	},
+	{
+		id: "00s",
+		name: "2000s"
+	},
+	{
+		id: "10s",
+		name: "2010s"
+	},
+	{
+		id: "20s",
+		name: "2020s"
+	}
+];
+const GM_STYLES = [
+	{
+		id: "rebuilder",
+		name: "Rebuilder"
+	},
+	{
+		id: "win-now",
+		name: "Win now"
+	},
+	{
+		id: "trader",
+		name: "Trade machine"
+	},
+	{
+		id: "draft",
+		name: "Draft and develop"
+	},
+	{
+		id: "analytics",
+		name: "Analytics"
+	},
+	{
+		id: "old-school",
+		name: "Old school"
+	},
+	{
+		id: "defense",
+		name: "Defense first"
+	},
+	{
+		id: "pace",
+		name: "Pace and space"
+	}
+];
+const FAVORITE_MODES = [
+	{
+		id: "gm",
+		name: "GM Mode"
+	},
+	{
+		id: "career",
+		name: "Career"
+	},
+	{
+		id: "hunt",
+		name: "League Hunt"
+	},
+	{
+		id: "milestone",
+		name: "Milestone Hunt"
+	},
+	{
+		id: "ranked",
+		name: "Ranked"
+	},
+	{
+		id: "perfect",
+		name: "82-0 Challenge"
+	},
+	{
+		id: "draft",
+		name: "All-Time Draft"
+	},
+	{
+		id: "rebuild",
+		name: "Rebuild"
+	},
+	{
+		id: "clutch",
+		name: "Clutch Calls"
+	},
+	{
+		id: "arcade",
+		name: "Quick games"
+	}
+];
+const pickOf = (list) => (raw) => typeof raw === "string" && list.some((x) => x.id === raw) ? raw : void 0;
+const cleanEra = pickOf(ERAS);
+const cleanStyle = pickOf(GM_STYLES);
+const cleanMode = pickOf(FAVORITE_MODES);
 /** Why a bio can't be shown, or null when it can (an empty bio is fine). */
 function bioProblem(raw) {
 	const bio = raw.replace(/\s+/g, " ").trim();
 	if (!bio) return null;
-	if (bio.length > 80) return `Keep it to 80 characters.`;
+	if (bio.length > 160) return `Keep it to 160 characters.`;
 	if (/[\p{Cc}\p{Cf}<>]/u.test(bio)) return "Use letters, numbers and everyday punctuation.";
 	if (/https?:|www\.|\.(com|net|org|gg|io|ru|xyz)\b/i.test(bio)) return "No links in your bio.";
 	if (!isClean(bio)) return "Pick different words.";
@@ -12001,6 +12148,10 @@ function readPublicProfile(read = localRead) {
 		if (featured) out.featured = featured;
 		if (bio) out.bio = bio;
 		if (banner !== "none") out.banner = banner;
+		const era = cleanEra(r.era), style = cleanStyle(r.style), mode = cleanMode(r.mode);
+		if (era) out.era = era;
+		if (style) out.style = style;
+		if (mode) out.mode = mode;
 		return out;
 	} catch {
 		return {};
@@ -12267,6 +12418,7 @@ function derive(blob, now = /* @__PURE__ */ new Date(), boostedXp = 0, rank) {
 	const stats = {
 		favoriteTeam: REAL_FRANCHISES.find((t) => t.id === favorites.team)?.city ?? "",
 		favoritePlayer: favorites.playerName ?? favorites.player ?? "",
+		favoritePlayers: favoritePlayers(favorites).map((p) => cleanName(p.name, 40)).filter((n) => !!n),
 		ranked: bySeason,
 		rankedBest: tierFor(rankedBest).tier.id,
 		seasons: gm.seasons,
@@ -12354,6 +12506,9 @@ function publicExtras(read, level, gmAchievements, modeAchievements) {
 		featured,
 		bio: pick.bio ?? null,
 		banner: pick.banner ?? "none",
+		era: pick.era ?? null,
+		gmStyle: pick.style ?? null,
+		favoriteMode: pick.mode ?? null,
 		activity,
 		playAreas
 	};

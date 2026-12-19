@@ -4978,6 +4978,25 @@ new Map([
 	}
 ].map((a) => [a.id, a]));
 //#endregion
+//#region src/retention/week.ts
+/** ISO week in UTC, e.g. "2026-W39". Weeks start on Monday. */
+function weekKey(now = /* @__PURE__ */ new Date()) {
+	const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+	const day = d.getUTCDay() || 7;
+	d.setUTCDate(d.getUTCDate() + 4 - day);
+	const yearStart = Date.UTC(d.getUTCFullYear(), 0, 1);
+	const week = Math.ceil(((d.getTime() - yearStart) / 864e5 + 1) / 7);
+	return `${d.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
+}
+/** Monday of an ISO week. Invalid week numbers do not roll into a neighboring year. */
+function weekStart(week) {
+	if (!/^\d{4}-W\d{2}$/.test(week)) return null;
+	const [year, number] = week.split("-W").map(Number);
+	const monday = new Date(Date.UTC(year, 0, 4));
+	monday.setUTCDate(4 - (monday.getUTCDay() + 6) % 7 + (number - 1) * 7);
+	return weekKey(monday) === week ? monday : null;
+}
+//#endregion
 //#region src/hunt/eras.ts
 const ERAS$1 = [
 	{
@@ -5028,7 +5047,7 @@ const ERAS$1 = [
 		pace: 45,
 		threes: "normal",
 		handCheck: false,
-		blurb: "Hand-checking gone in 2004-05; the drive-and-kick era begins."
+		blurb: "Hand-checking gone in the 2005 season; the drive-and-kick era begins."
 	},
 	{
 		id: "10s",
@@ -5270,6 +5289,8 @@ const DIFFICULTIES = {
 };
 Object.keys(DECKS);
 Object.keys(DIFFICULTIES);
+const LAST_LEGACY_MONDAY = weekStart("2026-W52").getTime() - 6048e5;
+weekKey(new Date(LAST_LEGACY_MONDAY));
 const player = (c, x) => x.h.byId.get(c.playerId);
 const decade = (from) => (c) => c.end - 1 >= from && c.end - 1 < from + 10;
 [...[

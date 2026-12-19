@@ -1,6 +1,6 @@
 # CourtVision Update 51 — Universe Generations
 
-Update 51 lets one league run across generations of careers, gives Ranked its own home, turns Milestone Hunt into a full record chaser, and adds profile awards for the best GMs. It also deepens Career and the Franchise Front Office, rebuilds the player ratings on real season data, and makes saves and sharing easier.
+Update 51 lets one league run across generations of careers, gives Ranked its own home, turns Milestone Hunt into a full record chaser, adds profile awards for the best GMs, and lets you edit your profile. It also deepens Career and the Franchise Front Office, rebuilds the player ratings on real season data, and makes saves and sharing easier.
 
 ## Universe Generations
 
