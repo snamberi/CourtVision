@@ -1,4 +1,4 @@
-import type { CourtActor, CourtBall, CourtPoint } from '../simulation/courtMotion';
+import type { CourtActor, CourtBall, CourtPoint, GuardRead } from '../simulation/courtMotion';
 import { hashPlayerId } from './playerSprite';
 import { likenessKey } from './likeness';
 import { smoothFrame, mirrorPose, upperHand, unprojectRigPoint, rigOffset, type CourtView, type P, type Pose } from './actionSprites';
@@ -84,22 +84,78 @@ function passPose(pose:Pose, kind:string, t:number) {
 
 /** Load the legs before contact, reach with the lead hand, then absorb
  * the landing. The vertical motion comes from the same clock as the ball. */
-function contestPose(pose:Pose, block:boolean, t:number, jump:number) {
+function contestPose(pose:Pose, block:boolean, t:number, jump:number, pressure=.76) {
   const reach=ease((t-.1)/.33)*(1-ease((t-.56)/.34));
   const swipe=block?ease((t-.45)/.22)*(1-ease((t-.67)/.27)):0;
   const spring=ease(jump/(block?19:11));
-  const bend=2+2*Math.sin(t*Math.PI*3)*(1-spring)-3*spring;
-  pose.body=joint((block?.5:1.5)*reach,bend);
-  pose.lean=Math.round((block?1:2)*reach);
-  pose.lH=joint(3+4*reach,29+6*reach);
-  pose.lE=joint(8,29+reach);
-  pose.rE=joint(32+3*reach,28-9*reach+4*swipe);
-  pose.rH=joint(38-2*reach+4*swipe,26-(block?19:14)*reach+7*swipe);
+  // A late hand trails the shooter. A tight defender gets both arms
+  // vertical. Keep the swiping hand exclusive to a recorded block.
+  const tight=block?1:ease((pressure-.25)/.75);
+  const wall=block?0:ease((pressure-.78)/.22)*reach;
+  // Carry the high hand from the last braking step into the contest.
+  const ready=block?0:(1-reach)*(1-ease((t-.38)/.18))*(.4+.3*pressure);
+  const bend=2+(1+tight)*Math.sin(t*Math.PI*3)*(1-spring)-3*spring;
+  pose.body=joint((block?.5:1.5)*reach-wall,bend);
+  pose.lean=Math.round((block?1:2)*reach-2*wall);
+  pose.lH=joint(3+4*reach-3*wall,29+6*reach-25*wall);
+  pose.lE=joint(8,29+reach-11*wall);
+  pose.rE=joint(32+3*reach,28-(6+3*tight)*reach+4*swipe-7*ready);
+  pose.rH=joint(38-2*reach+4*swipe,26-(block?19:9+8*tight)*reach+7*swipe-11*ready);
   pose.lF=joint(11+3*spring,49-3*spring);
   pose.rF=joint(29-3*spring,49-spring);
   pose.lK=joint(12+4*spring,44+bend*.5-spring);
   pose.rK=joint(28-spring,44+bend*.5-spring);
   pose.air=jump>0;
+}
+
+/** Work above the planted feet: the lead hand guards the dribble while
+ * the other takes away a lane. The shooter can draw a higher hand by
+ * picking the ball up, without making the defender jump on every fake. */
+function guardPose(p:Pose, actor:CourtActor, {role,pressure}:GuardRead, ball:CourtBall, facing:number) {
+  if(role==='recover'&&p.plant!==undefined)return; // keep pumping the arms on the recovery run
+  const beat=Math.sin((actor.cycle??0)*Math.PI*2);
+  const box=role==='boxout', close=role==='closeout', contain=role==='contain';
+  const reach=clamp(pressure);
+  if(p.plant===undefined) {
+    // Keep the soles still when the player rocks his weight between feet.
+    const width=box?11:contain||close?9:7;
+    p.lF=[20-width,49]; p.rF=[20+width,49];
+    p.lK=joint(21-width+beat,45+Number(box));
+    p.rK=joint(19+width+beat,45+Number(box));
+    p.body=joint(beat*.8,box?4:contain?3:2);
+  }
+  if(box) {
+    p.lean=-2; p.lE=[7,28]; p.rE=[33,28];
+    p.lH=joint(2,30+beat); p.rH=joint(38,30-beat);
+  } else if(contain||close) {
+    const pickup=ease((ball.z-8)/10);
+    const high=close ? .46+.24*reach : reach*(.29+.46*pickup);
+    p.lean=Math.round(1+reach);
+    p.lE=[8,30]; p.lH=joint(2+high*4,29+high*5+beat);
+    p.rE=joint(33,30-10*high);
+    p.rH=joint(39-high*3,31-19*high-beat);
+  } else {
+    // A help defender opens out to see both threats. Signal the passing
+    // lane with the arm nearest the ball, keep the other hand on the cut.
+    const lead=clamp((ball.x-actor.x)*facing/55,-1,1);
+    const up=role==='help'?8:role==='recover'?3:5;
+    const spread=role==='help'?18:role==='recover'?13:16;
+    p.lE=joint(8,30+2*lead); p.rE=joint(32,30-2*lead);
+    p.lH=joint(20-spread,31+beat+lead*up);
+    p.rH=joint(20+spread,31-beat-lead*up);
+  }
+}
+
+/** Flash a target outside the jersey on the approach. Leave the hands
+ * free to cushion the incoming ball as soon as the catch starts. */
+function receiverPose(p:Pose, speed:number) {
+  const high=ease((speed-24)/78);
+  p.lE=[10,32]; p.lH=joint(17-5*high,29+high*6);
+  p.rE=joint(33,30-6*high); p.rH=joint(37,25-10*high);
+  if(p.plant===undefined) {
+    p.lF=[13,49];p.rF=[27,49];p.lK=[14,45];p.rK=[27,45];
+    p.body=[1,2];
+  }
 }
 
 /** A render pose has no effect on saved games, stats or simulation RNG. */
@@ -123,6 +179,15 @@ export function presentAthlete(actor:CourtActor,ball:CourtBall,hoop:CourtPoint,c
   const committed=carrier||passing||kind==='catch'||contesting;
   let dx=shooting?hoop.x-actor.x:running?actor.vx??actor.facing*30:committed?actor.facing*30:ball.x-actor.x;
   let dy=shooting?hoop.y-actor.y:running?actor.vy??0:committed?0:ball.y-actor.y;
+  // Sprint to recover, then square up to the assigned player. A block
+  // keeps its recorded contact direction through the ball's deflection.
+  const read=!carrier&&(kind==='contest'||(!kind&&actor.gait!=='sprint')) ? actor.guard : undefined;
+  const targetReady=actor.showTarget&&!carrier&&!kind&&actor.pose!=='screen';
+  if(read){
+    dx=read.dx;dy=read.dy;
+  } else if(targetReady&&actor.gait!=='sprint'){
+    dx=ball.x-actor.x;dy=ball.y-actor.y;
+  }
   if(kind==='spin'){
     // Choose eight real drawings in sequence. A mirrored spin circles
     // through the same views in reverse, ending on the original shoulder.
@@ -134,7 +199,7 @@ export function presentAthlete(actor:CourtActor,ball:CourtBall,hoop:CourtPoint,c
   const direction = courtView(dx,dy);
   // Ballhandlers and defenders open up their chest to the floor. Save the
   // full profile for a sprint, a strong turn, or a finish at the basket.
-  const open = slam||passing||kind==='catch'||contesting
+  const open = slam||passing||kind==='catch'||contesting||!!read||targetReady
     || (actor.gait!=='sprint' && !shooting && (carrier || actor.pose==='guard' || running || actor.pose==='rebound'));
   const view:CourtView=kind==='spin'?direction:open&&direction==='right'?'frontRight':open&&direction==='left'?'frontLeft':direction;
   const style=hashPlayerId(actor.id)%3;
@@ -166,7 +231,7 @@ export function presentAthlete(actor:CourtActor,ball:CourtBall,hoop:CourtPoint,c
     pose.lH=joint(16+10*receive,33-4*receive);
     pose.rH=joint(29+10*receive,34-4*receive);
   }
-  if(contesting)contestPose(pose,kind==='block',t,actor.jump);
+  if(contesting)contestPose(pose,kind==='block',t,actor.jump,actor.guard?.pressure);
   if(kind==='rebound'){
     const load=ease(t/.1)*(1-ease((t-.1)/.16));
     const spring=ease(actor.jump/15);
@@ -223,7 +288,7 @@ export function presentAthlete(actor:CourtActor,ball:CourtBall,hoop:CourtPoint,c
     if(style===0)pose={...pose,body:[pose.body[0],pose.body[1]+1],lE:[7,30],lH:[3,31]};
     if(style===2)pose={...pose,lean:(pose.lean??0)+1,lE:[8,29],lH:[6,26]};
   }
-  if(actor.pose==='guard'&&!actor.anim&&!carrier){
+  if(actor.pose==='guard'&&!actor.anim&&!carrier&&!actor.guard){
     // Hands in the two passing lanes. Raise only the lead arm on a closeout.
     const step=Math.round(Math.sin((actor.cycle??0)*Math.PI*2));
     pose.lE=[8,29]; pose.lH=[2,29+step];
@@ -232,6 +297,8 @@ export function presentAthlete(actor:CourtActor,ball:CourtBall,hoop:CourtPoint,c
     pose.rH=joint(38-close,29-step+close*(2*step-11));
   }
   pose=stridePose(pose,actor,facing,scale,carrier);
+  if(read&&!kind)guardPose(pose,actor,read,ball,facing);
+  else if(targetReady)receiverPose(pose,speed);
   if(actor.anim?.kind==='celebrate'){
     if(style===1)pose={...pose,lE:[10,30],lH:[18,29]}; // fist to chest
     if(style===2)pose={...pose,rE:[33,20],rH:[37,8]}; // point to the crowd

@@ -11,6 +11,8 @@
 
 - **Follow the play.** The broadcast camera tracks the action from sideline to sideline. Adjust the zoom, follow the ball more closely, or switch to a fixed view of the entire court.
 - **Watch the footwork.** Players plant a shoe, push off and lift the trailing heel as they run. Their steps follow distance travelled, even during a catch, a change of direction or a drive.
+- **Read the defense.** New replays use the matchups from the simulation. Defenders work around screens, help on drives and recover to shooters. An open jumper, a late hand and a tight two-hand contest each look different.
+- **Follow players without the ball.** Wings clear the lane, cut behind the defense and show a hand for the pass. Screeners roll or pop into space, and passers move to the next open spot.
 - **Follow the ball.** Dribbles match the runner’s pace. Bounce passes slow at the floor, layups can bank off the glass, and misses carom off different parts of the rim. Highlight GIFs now play at 20 frames per second.
 - **Zoom in to 200%.** Follow a crossover, see a screener plant their feet, and watch the rebounder pull the ball down as they land. Both player styles have shorter arms that bend at the elbow and new hand positions for dribbles, catches and finishes.
 - **Better-fitting gear.** Headbands, hair and sleeves follow the player through turns. The Closet keeps shoes aligned with the ankles, hands outside cuffs and jersey numbers clear of long beards.

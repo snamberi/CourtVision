@@ -12,8 +12,15 @@ export interface CourtBall extends CourtPoint { z:number; spin:number }
 export type CourtPose='run'|'guard'|'shoot'|'reach'|'idle'|'dribble'|'celebrate'|'screen'|'rebound'|'pass'|'boxout';
 export type CourtAnimKind=AnimKind;
 export type CourtGait=Gait;
+export interface GuardRead {
+  id:string;
+  dx:number; dy:number;
+  role:'contain'|'mark'|'help'|'recover'|'closeout'|'boxout';
+  pressure:number;
+}
 /** Presentation only: which animation a player is in and how far through it (0-1), and where he is in his run cycle. */
 export interface CourtActor extends CourtPoint { id:string; teamId:string; jump:number; momentum?:number; stride:number; pose:CourtPose; facing:number; anim?:{kind:CourtAnimKind;t:number}; cycle?:number;
+ guard?: GuardRead; showTarget?: boolean;
  /** Displacement to the current footfall in unprojected court units. */ footfall?: {dx:number; dy:number; length:number};
  /** How he moves (walk, run, sprint, backpedal, defensive slide), from his speed and direction. */ gait?:CourtGait; /** Floor velocity, court px per second (presentation only). */ vx?:number; vy?:number;
  /** A defender guarding the man with the ball: low, a hand up in his face, feet shuffling. */ onBall?:boolean }
@@ -232,7 +239,7 @@ function planHandling(plan: CourtPlan, seconds: number, move: boolean, gather: n
 }
 
 interface Action {
-  ball: CourtBall; phase: string; carrier?: string;
+  ball: CourtBall; phase: string; carrier?: string; passing?: Pass;
   net?: number; rim?: number; callout?: CourtCallout; flightTrail?: CourtBall[]; impact?: CourtBall;
 }
 
@@ -270,7 +277,7 @@ function control(s: Scene, q: number): Action {
   let holder = first, last: Pass | undefined, next: Pass | undefined;
   for (const p of passes) {
     if (q < p.start) { next = p; break; }
-    if (q < p.end) return {phase:p.phase,...passFlight(plan,p,q)};
+    if (q < p.end) return {phase:p.phase,passing:p,...passFlight(plan,p,q)};
     holder = p.to;
     last = p;
   }
@@ -499,6 +506,29 @@ function jumpAt(time:number, peak:number, rise:number, height:number) {
   return Math.max(0, 1-u*u)*height;
 }
 
+/** Face the matchup first. A helper sees the pass while keeping his own
+ * assignment, then recovers. Vectors leave this function in court space. */
+function readGuard(s:Scene, id:string, t:number, pos:CourtPoint, action:Action):GuardRead|undefined {
+  const {plan,play}=s, man=plan.guards.get(id);
+  if(!man || t>(plan.miss?BOARD:s.lost?.56:s.foul?.55:.708))return;
+  const target=plan.at(man,t);
+  const gap=distance(pos,target);
+  const contain=action.carrier===man;
+  const trap=id===plan.double && t>=.213 && t<=.38;
+  const tag=plan.drive && id===plan.helper && plan.pressure>0 && t>=.426 && t<.531;
+  const showing=id===plan.guardsForScreen && t>=.34 && t<plan.screenEnd;
+  const box=plan.miss && t>=.702 && pos.x>750 && id!==play.rebounderId;
+  const close=id===plan.contest && !s.lost && !s.foul && play.shooterId &&
+    t>=.475 && t<=(s.dunk?.7:.627) && plan.pressure>0;
+  const receive=action.passing?.to===man;
+  const role=box?'boxout':close?'closeout':trap||tag||showing?'help'
+    :gap>92?'recover':contain?'contain':receive?'closeout':'mark';
+  const pressure=close?plan.pressure:limit((105-gap)/70);
+  const aim=box?rim:close?plan.at(plan.shooter,t):trap?action.ball
+    :courtLerp(target,action.ball,tag||showing?.56:contain||receive?0:.18);
+  return {id:man,role,pressure,dx:(aim.x-pos.x)*(s.right?1:-1),dy:aim.y-pos.y};
+}
+
 /** Feet use distance travelled; sampled poses are independent of display frame rate. */
 function cast(s: Scene, q: number, progress: number, action: Action, ft: number): CourtActor[] {
   const {plan,seconds,entry,play,foul,lost,move,dunk,kind} = s;
@@ -508,19 +538,22 @@ function cast(s: Scene, q: number, progress: number, action: Action, ft: number)
   const players: CourtActor[] = [];
   const line = ft >= 0;
   const offense = entry.offenseTeamId;
-  const contestPeak = play.blockerId ? BLOCK : dunk ? .65 : RELEASE;
+  const contestPeak = play.blockerId ? BLOCK : dunk ? .65 : RELEASE + (plan.pressure===.37?.014:0);
   const rise = riseTime(seconds);
   for (const [id,teamId] of plan.teams) {
     const defense = teamId !== offense, scorer = id === plan.shooter;
     const sampled = plan.at(id,time), {x,y} = sampled, before = plan.at(id,time-dt), after = plan.at(id,time+dt);
+    const guard = defense&&!line ? readGuard(s,id,time,sampled,action) : undefined;
     const span = (limit(time+dt)-limit(time-dt))*seconds;
     const vx = line ? 0 : (after.x-before.x)/span, vy = line ? 0 : (after.y-before.y)/span;
     const momentum = line || time<dt || time>1-dt ? 0 : limit((after.travel-2*sampled.travel+before.travel)/(halfStep*halfStep),-200,200);
     let facing = defense ? -1 : 1;
     if (Math.abs(action.ball.x-x)>6 && action.carrier!==id) facing = Math.sign(action.ball.x-x);
-    const gait = gaitFor(vx,vy,facing,defense && (!lost || time<.5));
+    if(guard && Math.abs(guard.dx)>4) facing=Math.sign(guard.dx)*(s.right?1:-1);
+    const defend=!!guard && guard.role!=='recover';
+    const gait = gaitFor(vx,vy,facing,defend);
     if ((gait==='run' || gait==='sprint') && Math.abs(vx)>26) facing = Math.sign(vx);
-    let pose: CourtPose = defense && (!gait || gait==='slide') ? 'guard' : gait ? 'run' : 'idle';
+    let pose: CourtPose = defend && (!gait || gait==='slide'||gait==='backpedal'||gait==='walk') ? 'guard' : gait ? 'run' : 'idle';
     let anim: CourtActor['anim'], jump = 0;
     const passing = plan.passes.find(p => p.from === id && time >= p.start-.018 && time < p.start+.025);
     const receiving = plan.passes.find(p => p.to === id && time >= p.end-.022 && time < p.end+.017);
@@ -564,12 +597,14 @@ function cast(s: Scene, q: number, progress: number, action: Action, ft: number)
       anim = {kind:'land',t:fraction(time,.74,.82)};
     } else if (!defense && play.shotMade && !s.count && time >= .86 && (!gait || gait === 'walk')) {
       anim = {kind:'clap',t:fraction(time,.86,1)};
-    } else if (id === plan.contest && play.shooterId && !lost && !foul && Math.abs(time-contestPeak)<rise*1.6 && (play.blockerId || entry.debug?.contest !== 'open')) {
+    } else if (id === plan.contest && play.shooterId && !lost && !foul && Math.abs(time-contestPeak)<rise*1.6 && plan.pressure>0) {
       const block = play.blockerId === id;
       anim = {kind:block?'block':'contest',t:fraction(time,contestPeak-rise*1.6,contestPeak+rise*1.6)};
-      jump = jumpAt(q,contestPeak,rise,block ? 19 : 11);
-      pose = 'reach'; facing = -1;
-    } else if (plan.miss && defense && time >= .727 && time < .889 && x > 808) {
+      const elevation=plan.pressure===1?14:plan.pressure<.5?4:11;
+      jump = jumpAt(q,contestPeak,rise,block ? 19 : elevation);
+      pose = 'reach';
+      facing = block || plan.at(plan.shooter,time).x<=x ? -1 : 1;
+    } else if (guard?.role==='boxout') {
       pose = 'boxout';
     } else if (passing) {
       pose = 'pass';
@@ -585,13 +620,15 @@ function cast(s: Scene, q: number, progress: number, action: Action, ft: number)
       pose = action.ball.z < CHEST ? 'dribble' : pose;
       if (move && id === plan.creator && time >= .39 && time < .475) anim = {kind:move,t:fraction(time,.39,.475)};
     }
-    const onBall = defense && !!action.carrier && !line && time < .52 && Math.hypot(x-action.ball.x,y-action.ball.y)<72;
+    const onBall = guard?.role==='contain';
+    const showTarget = !defense && !line && !anim && id!==action.carrier &&
+      plan.passes.some(p=>p.to===id&&time>=p.start-.017&&time<p.end-.022);
     const phase = seed(id)%32/32;
     const cycle = (gait ? sampled.cycle : tick * .67) + phase;
     const mark = gait ? plan.at.footfall(id,Math.round(2*cycle)/2-phase) : undefined;
     const footfall = mark && {dx:(mark.x-x)*(s.right?1:-1),dy:mark.y-y,length:mark.length};
     players.push({id,teamId,...plan.mirror({x,y}),pose,anim,gait,jump,cycle,momentum,
-      footfall,
+      footfall,guard,showTarget,
       stride:gait?Math.sin(cycle*2*Math.PI):0, onBall,vx:s.right?vx:-vx,vy,facing:s.right?facing:-facing});
   }
   return players;
@@ -613,7 +650,7 @@ function sample(s: Scene, progress: number): CourtFrame {
   let throwsMade = 0;
   for (let i=0; i<throwsTaken; i++) if (s.outcomes[i]) throwsMade++;
   const pointsRevealed = (q >= RIM ? fieldPoints : 0) + throwsMade;
-  const passing = plan.passes.find(p => q >= p.start && q < p.end);
+  const passing = a.passing;
   const focusId = a.carrier ?? passing?.from ?? (q >= .5 && !s.lost ? shooter : plan.handler);
   const start = plan.inbound ? plan.passes[0]?.end ?? 0 : 0;
   const stop = s.lost ? .62 : s.foul ? .50 : s.plan.miss ? BOARD : RIM;

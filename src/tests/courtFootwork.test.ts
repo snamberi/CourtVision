@@ -121,7 +121,7 @@ describe('Watch Mode footwork', () => {
   });
 
   it('times contests, blocks and rebounds to their own contact points', () => {
-    const i=log.findIndex((_,k)=>frame(k,RELEASE).players.some(p=>p.anim?.kind==='contest'));
+    const i=log.findIndex((e,k)=>e.debug?.contest==='contested'&&frame(k,RELEASE).players.some(p=>p.anim?.kind==='contest'));
     expect(i).toBeGreaterThanOrEqual(0);
     expect(frame(i,RELEASE).players.find(p=>p.anim?.kind==='contest')?.jump).toBe(11);
     const j=log.findIndex(e=>e.playback?.blockerId && e.playback.rebounderId);

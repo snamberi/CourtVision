@@ -52,12 +52,14 @@ function beforePlay(players: CourtActor[], homeId: string, change: Cutaway) {
       const x = 500 + side * 146 + Math.sin(angle) * 83;
       const y = 60 + Math.cos(angle) * 91;
       return { ...actor, x, y, facing: i < 2 ? 1 : -1, pose: 'idle' as const, anim: undefined,
-        jump: 0, vx: 0, vy: -6, stride: 0, gait: undefined, cycle: t * 1.5 + i };
+        jump: 0, vx: 0, vy: -6, stride: 0, gait: undefined, cycle: t * 1.5 + i,
+        guard:undefined, showTarget:false, onBall:false };
     }
     if (!entering.includes(actor.id)) return actor;
     const approach = 1 - t*t*(3-2*t);
     return { ...actor, y: actor.y - 24 * approach, vx: 0, vy: 24*6*t*(1-t)/1.45,
-      gait: 'walk' as const, pose: 'run' as const, anim: undefined, stride: 1, cycle: (1-approach)*24/26, footfall:undefined };
+      gait: 'walk' as const, pose: 'run' as const, anim: undefined, stride: 1, cycle: (1-approach)*24/26,
+      footfall:undefined, guard:undefined, showTarget:false, onBall:false };
   });
 }
 

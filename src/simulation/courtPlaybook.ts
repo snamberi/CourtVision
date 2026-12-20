@@ -1,6 +1,7 @@
 import type { PossessionLogEntry, PossessionPlayback } from './boxscore';
 import type { CourtFrame, CourtPoint } from './courtMotion';
-import { clamp, distance, follow, mix, solveRoutes, type Route } from './courtTracks';
+import { clamp, distance, mix, solveRoutes, type Route } from './courtTracks';
+import { assignGuards, coveragePlanner, shotPressure } from './courtCoverage';
 
 /** Times are fractions of the main play, excluding free throws. */
 export const RELEASE = .56, BLOCK = .62, RIM = .76, BOARD = .89;
@@ -87,23 +88,38 @@ export function planCourt(entry: PossessionLogEntry, play: PossessionPlayback, p
   }
 
   const routes: Route[] = [];
-  const screenGuard = defense[offense.indexOf(creator)];
-  const shooterGuard = defense[offense.indexOf(shooter)];
-  const helper = drive ? defense.find((id,i) => offense[i] === big && id !== shooterGuard) : undefined;
-  const contest = play.blockerId || (foul && play.foulerId) || shooterGuard;
+  const guards=assignGuards(offense,defense,play.matchups);
+  const screenGuard=guards.byPlayer.get(creator);
+  const shooterGuard=guards.byPlayer.get(shooter);
+  const helper=drive ? guards.byPlayer.get(big) : undefined;
+  const contest=play.blockerId || (foul && play.foulerId) || shooterGuard;
+  const pressure=shotPressure(entry.debug?.contest,!!play.blockerId);
+  const double=entry.events.includes('Double team')?guards.byPlayer.get(offense.find(id=>id!==handler&&id!==shooter)??''):undefined;
+  let cover:ReturnType<typeof coveragePlanner>;
   const off = offense.filter(id => id !== shooter);
   const other = others.filter(id => id !== big && id !== cutter);
-  const clear = [spot(866,-197), spot(693,-154), spot(864,195), spot(674,146)];
-  const goal = (id: string) => id === shooter ? shot : id === creator ? spot(675,22)
-    : id === big ? spot(844,-68) : id === cutter ? spot(678,153) : clear[other.indexOf(id)%clear.length] ?? clear[0];
+  // Keep the shooter's corner and driving lane clear. An empty corner is
+  // filled on a cut, but a shot from there sends that teammate to the wing.
+  const cornerTaken = shot.x>757 && Math.abs(shot.y-310)>105;
+  const corner = spot(868,194), weakCorner = spot(866,-191);
+  const dunker = spot(drive?795:826,-76), weakWing = spot(666,-169);
+  const goal = (id: string) => {
+    if (id===shooter) return shot;
+    if (id===creator) return spot(623,-112);
+    if (id===cutter) return cornerTaken ? spot(651,141) : corner;
+    if (id===big) return set==='pop' ? spot(631,-112) : dunker;
+    if (id===other[0]) return weakCorner;
+    return set==='pop' ? dunker : weakWing;
+  };
+  const returnPass = passes.find(p=>p.phase==='Swing pass' && p.to===creator && p.from!==handler);
   // Lane order is independent of where a replay started. On the next trip
   // the wing already nearest the sideline fans out instead of crossing four
   // teammates to get to a spot dictated by roster index.
   const lanes = [...offense].sort((a,b) => goal(a).y-goal(b).y);
   const laneY = (id:string) => 310 + (lanes.indexOf(id)-(lanes.length-1)/2)*82;
   const transitionLane = (id:string) => {
-    if (id === handler) return spot(fast ? 549 : 473,-31);
-    if (id === screener) return set === 'pindown' ? spot(584,78) : spot(518,-47);
+    if (id === handler) return spot(fast ? 549 : 473,-22);
+    if (id === screener) return set === 'pindown' ? spot(584,78) : spot(526,57);
     const side = laneY(id);
     return { x: (id === shooter ? 587 : id === big ? 485 : 546) + (fast ? 34 : 0), y:side };
   };
@@ -145,10 +161,22 @@ export function planCourt(entry: PossessionLogEntry, play: PossessionPlayback, p
           add(.39,spot(639,-9));
           const attack = drive ? spot(735,42) : {x:shot.x + (type === 'stepback' ? 53 : -43), y:shot.y - sign*32};
           add(.457,attack);
-        } else if (set === 'roll') add(.332,screen,screenEnd+.01);
-        else if (set === 'backdoor') { add(.31,spot(703,172)); add(.395,spot(730,151)); }
-        else if (set === 'pindown') { add(.31,spot(861,181)); add(.397,spot(830,166)); }
-        else if (set === 'horns') add(.357,spot(747,81));
+        } else if (set === 'roll') {
+          add(.277,spot(633,61));
+          add(.332,screen,screenEnd+.01);
+          add(.455,spot(718,38));
+        } else if (set === 'backdoor') {
+          // Sell the catch on the wing, then plant and turn in behind the denial.
+          add(.31,spot(757,145)); add(.388,spot(688,166)); add(.445,spot(777,123));
+        } else if (set === 'pindown') {
+          // Brush the planted screener's shoulder. Fade back to the corner
+          // against a high chase, otherwise curl up toward the recorded catch.
+          add(.31,spot(840,180));
+          add(.392,spot(834,154));
+          add(.432,cornerTaken ? spot(850,123) : spot(775,164));
+        } else if (set === 'horns') {
+          add(.338,spot(741,76)); add(.4,spot(765,57));
+        }
         else add(.352,mix(initial,shot,.77));
         if (drive) add(.497,spot(entry.secondChance ? 840 : 805,40));
         const stopAt = foul ? .52 : drive ? RELEASE : .516;
@@ -161,65 +189,78 @@ export function planCourt(entry: PossessionLogEntry, play: PossessionPlayback, p
         } else {
           add(.305,spot(626,-47));
           add(.382,spot(628,-5));
-          add(.459,spot(697,51));
-          add(.559,spot(647,96));
+          // Turn the corner, deliver the pass and fill the empty slot
+          // behind the action. Leave the roller a clear line to the rim.
+          add(.427,spot(675,-37));
+          add(.493,spot(690,-99));
+          add(.559,target);
         }
       } else if (id === screener) {
-        add(.266,set === 'pindown' ? spot(705,72) : spot(622,-42));
+        // Enter from the far shoulder so the guard's route to the pick
+        // remains clear while the screener sets both feet.
+        add(.266,set === 'pindown' ? spot(705,72) : spot(635,57));
         add(.332,screen,screenEnd+.01);
-        add(.565,set === 'pop' ? spot(648,-135) : spot(846,-64));
+        add(.488,set === 'pop' ? spot(608,-50) : set === 'pindown' ? spot(851,29) : spot(732,-46));
+        add(.565,target);
       } else if (id === big && set === 'handoff') {
         add(.315,spot(665,41)); add(.37,spot(675,20)); add(.557,spot(843,-74));
-      } else if (id === cutter && !drive && set !== 'post' && !entry.secondChance) {
-        // A V-cut comes back to the same wing. A baseline cut clears
-        // through to the opposite side, under the help defender.
-        const lift = salt%3 === 0 || type === 'corner3';
-        add(.304,spot(714,lift ? 143 : 175));
-        add(.406,spot(827,lift ? 87 : 68));
-        add(.561,lift ? spot(670,132) : spot(863,-163));
       } else {
-        // Lift out of the corner or fill behind a drive, never wander through the handler.
-        const corner = id === big && drive ? spot(848,-163) : target;
-        add(.31,mix(spot(707,(corner.y-310)*sign),corner,.4));
-        add(.547,corner);
+        const strong = id===cutter;
+        const weak = id===other[0];
+        const wing = strong ? spot(675,149) : weak ? spot(761,-169) : spot(698,-105);
+        const clears = set==='pindown' || set==='backdoor' || cornerTaken;
+        const receive = strong && clears ? spot(609,120) : wing;
+        if (returnPass?.from===id) {
+          // Meet the swing pass with a hop stop. Don't drag the catch
+          // through a second dribble before immediately returning the ball.
+          add(.315,receive,returnPass.start);
+        } else if (id===handler) {
+          add(.29,spot(591,12));
+          add(.37,receive);
+        } else if (!entry.secondChance) {
+          add(.306,wing);
+        }
+        if (entry.secondChance || fast) {
+          // Fan out directly from a rebound or outlet. The trailer takes
+          // the high slot while the wings stretch the baseline.
+          add(.45,mix(r.keys[r.keys.length-1],target,.82));
+        } else if (strong) {
+          if (clears) {
+            // Replace the baseline cutter after he has cleared the wing.
+            add(.402,spot(619,166));
+            add(.472,cornerTaken ? spot(611,108) : spot(736,192));
+          } else if (drive || set==='post') {
+            add(.42,spot(807,178));
+            add(.49,spot(829,192));
+          } else {
+            // A decoy dive draws the low defender inside before flaring back out.
+            add(.411,spot(793,82));
+            add(.471,spot(840,112));
+          }
+        } else if (weak) {
+          // Start to lift as the ball swings, then drift along the baseline
+          // to give the driver a passing angle beyond the help defender.
+          add(.396,spot(809,-185));
+          add(.453,spot(768,-170));
+        } else if (id===big || set==='pop') {
+          add(.419,spot(781,-111)); add(.49,spot(847,-85));
+        } else {
+          add(.41,spot(606,-107)); add(.482,spot(626,-167));
+        }
+        add(.536+.007*((salt+i)%4),target);
       }
     } else {
-      const man = routes[i%Math.max(1,offense.length)], guarded = man?.id;
-      // Read the receiver with a short reaction delay. Weak-side defenders show
-      // help in the lane. Follow the real contest level on the final closeout.
-      const mark = (t: number) => {
-        const player = man ? follow(man.keys,t-.013) : spot(735,0);
-        const gap = guarded === handler ? 44 : 55;
-        return mix(player,rim,gap/Math.max(65,distance(player,rim)));
-      };
-      if (!entry.secondChance && initial.x < 530) {
-        const recovery = mix(transitionLane(guarded),rim,.32);
-        add(.155,mix(initial,recovery,clamp(.155*seconds*171/Math.max(1,distance(initial,recovery)))));
+      const assigned=guards.byDefender.get(id);
+      // Re-evaluate the ball side as each pass is thrown. Keep the same
+      // assignment through a screen, including the recovery to a pop.
+      for(const t of [.144,.213,.258,.292,.318,.34,.363,.388,.412,.438,.46,.484,.506,.528,.55,RELEASE,.585,.61,BLOCK,.643,.667]) {
+        if(lost&&t>.51)break;
+        if(foul&&t>.55)break;
+        add(t,cover(id,assigned,t));
       }
-      add(.23,mix(initial,mark(.26),.8));
-      add(.307,mark(.324));
-      if (id === screenGuard && screener && set !== 'pindown') {
-        add(.37,spot(663,-49)); add(.421,spot(721,-26));
-      } else if (screener && guarded === screener) {
-        // The big drops toward the lane while the guard fights over the pick.
-        add(.364,mix(screen,rim,.28));
-        add(.442,mix(screen,rim,set === 'pop' ? .21 : .49));
-      } else {
-        const shadow = mark(.391);
-        const help = guarded !== creator && guarded !== shooter;
-        add(.384,help ? mix(shadow,spot(815,0),.19) : shadow);
+      if(!lost&&!foul&&id===contest&&pressure>0) {
+        r.anchors.push(play.blockerId?[.604,.635]:[.547,.583]);
       }
-      if (lost && id === play.stealerId) {
-        add(.49,spot(shot.x+34,(shot.y-310)*sign));
-      } else if (id === contest) {
-        const gap = play.blockerId || foul ? 37 : entry.debug?.contest === 'open' ? 87 : entry.debug?.contest === 'light' ? 59 : 39;
-        const close = drive ? spot(892,-33) : mix(shot,rim,gap/Math.max(45,distance(shot,rim)));
-        add(.528,close);
-        if (play.blockerId) add(BLOCK,drive ? spot(900,-23) : close,.665);
-        else if (!foul) add(.681,close);
-      } else if (id === helper || (entry.events.includes('Double team') && i === (offense.indexOf(shooter)+1)%5)) {
-        add(.53,drive ? spot(825,-16) : {x:shot.x+37,y:shot.y+sign*54});
-      } else add(.551,mark(.551));
     }
 
     if (freeThrows) {
@@ -249,7 +290,7 @@ export function planCourt(entry: PossessionLogEntry, play: PossessionPlayback, p
       else if (!attacking && i === 0) add(.97,spot(898,-44));
       else if (!attacking && i === 1) add(.97,spot(832,45));
       else {
-        const lane = attacking ? id : offense[i];
+        const lane = attacking ? id : guards.byDefender.get(id)??offense[i];
         // A short-handed team may not have a corresponding matchup for
         // every defender. Give the whole defense independent recovery lanes.
         const y = !attacking && defense.length!==offense.length ? 310+(i-(defense.length-1)/2)*82 : laneY(lane);
@@ -263,10 +304,14 @@ export function planCourt(entry: PossessionLogEntry, play: PossessionPlayback, p
   }
 
   offense.forEach((id,i) => route(id,i,true));
+  cover=coveragePlanner({offense:routes,passes,first,creator,handler,shooter,screen,screener,screenEnd,
+    pindown:set==='pindown',contest,helper,double,drive,blocker:play.blockerId,stealer:play.stealerId,
+    turnover:lost,shot,pressure,sign,seconds});
   defense.forEach((id,i) => route(id,i,false));
   const at = solveRoutes(routes,seconds);
   for (const p of passes) if (p.kind === 'chestPass' && distance(at(p.from,p.start),at(p.to,p.end)) > 292) p.kind = 'overheadPass';
   const teams = new Map(routes.map((r,i) => [r.id,i < offense.length ? entry.offenseTeamId : home ? awayId : homeId]));
-  return {at,teams,shooter,handler,creator,first,passes,pickup,inbound,loose,mirror,spot,deadBall,set,screener,screenStart,screenEnd,contest,screenGuard,drive,fast,miss};
+  return {at,teams,shooter,handler,creator,first,passes,pickup,inbound,loose,mirror,spot,deadBall,set,screener,screenStart,screenEnd,contest,screenGuard,drive,fast,miss,
+    guards:guards.byDefender,guardsForScreen:screener&&guards.byPlayer.get(screener),helper,double,pressure};
 }
 export type CourtPlan = ReturnType<typeof planCourt>;

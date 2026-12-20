@@ -14,7 +14,11 @@ export function stridePose(pose:Pose, actor:CourtActor, facing:number, scale:num
   const speed=Math.hypot(vx,vy);
   if (!gait || speed<6 || actor.jump>0 || pose.air || pose.lie || actor.pose==='screen') return pose;
   if (anim && ['dive','fall','charge','ft','land','nightNight','jab','pumpFake'].includes(anim.kind)) return pose;
-  const shuffle=gait==='slide'||actor.pose==='guard'||actor.pose==='boxout';
+  // Run through the recovery, then brake into a wide split step before
+  // challenging the shot. Keep each foot on its side of the hips.
+  const guard=!carrier&&gait!=='sprint'&&(!anim||anim.kind==='contest') ? actor.guard : undefined;
+  const square=guard&&guard.role!=='recover';
+  const shuffle=square||gait==='slide'||actor.pose==='guard'||actor.pose==='boxout';
   const reverse=gait==='backpedal';
   const pace=ease((speed-28)/88);
   const drive=shuffle?.1:reverse?.38:pace;
@@ -23,16 +27,17 @@ export function stridePose(pose:Pose, actor:CourtActor, facing:number, scale:num
   const lateral=Math.abs(xDir), depth=Math.abs(vy)/speed;
   // The depth axis is foreshortened. Use a briefer stance when running
   // towards the lens so a lead foot never stretches the shin.
-  const reach=(shuffle?5.5:6.4+.65*drive)*(1-.47*depth*depth);
+  const reach=(shuffle?4.25:6.4+.65*drive)*(1-.47*depth*depth);
   const stance=Math.min(.25,reach/length);
   const halfStep=Math.round(cycle*2);
   const phase=cycle-halfStep*.5;
   const plant=Math.abs(phase)<=stance ? (halfStep%2===0?1:-1) : 0;
   const xCell=scale*RIG_X_SCALE, yCell=scale*RIG_Y_SCALE;
   const hipWidth=shuffle?7:2+4*depth;
-  const lane=shuffle?8:1+5*depth;
+  const lane=shuffle ? (guard?.role==='boxout'?11:9) : 1+5*depth;
   const compression=Math.cos(phase*2*tau);
-  const dip=shuffle?2+compression*.7:1+compression*(.65+drive*1.05);
+  const stanceDepth=guard?.role==='boxout'?3.5:guard?.role==='contain'?2.8:2;
+  const dip=shuffle ? stanceDepth+compression*.7 : 1+compression*(.65+drive*1.05);
   const brake=clamp(-momentum/150);
   const lean=Math.round((reverse?-2:shuffle?0:1+drive*3)*xDir+clamp(momentum/95,-2,2)*lateral);
   const result:Pose={...pose,plant};
@@ -60,10 +65,12 @@ export function stridePose(pose:Pose, actor:CourtActor, facing:number, scale:num
       x=travel*xDir;
       y=travel*yDir*(1-.38*depth)-rise*(shuffle?2.8:3.4+drive*5.5)*(1.11-.36*swing);
     }
-    const foot=pair(20+side*lane+clamp(x/xCell,-15,15),49+clamp(y/yCell,-13,7));
+    const lateralStep=shuffle ? side*clamp(lane+side*x/xCell,3,17)
+      : side*lane+clamp(x/xCell,-15,15);
+    const foot=pair(20+lateralStep,49+clamp(y/yCell,-13,7));
     const hip=20+side*hipWidth;
     const knee=pair(
-      hip+(foot[0]-hip)*.48+2.2+kneeDrive*(2+drive*6)*lateral+lean*.5,
+      hip+(foot[0]-hip)*.48+(shuffle?side:2.2)+kneeDrive*(2+drive*6)*lateral+lean*.5,
       43.5+(foot[1]-49)*.45+result.body[1]*.45-kneeDrive*(1+drive*3.4),
     );
     if(side===-1){result.lK=knee; result.lF=foot;}
