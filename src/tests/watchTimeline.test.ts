@@ -3,8 +3,8 @@ import { DEFAULT_GAME_SETTINGS } from '../simulation/types';
 import { buildDemoTeam } from '../simulation/presets/samplePlayers';
 import { simulateGame } from '../simulation/engine/game';
 import { courtFrame, courtShot, type CourtFrame } from '../simulation/courtMotion';
-import { RELEASE } from '../simulation/courtPlaybook';
-import { advanceCursor, broadcastClocks, broadcastScore, sampleSegment, watchTimeline } from '../visuals/watchTimeline';
+import { RELEASE, RIM } from '../simulation/courtPlaybook';
+import { advanceCursor, broadcastClocks, broadcastScore, playProgress, sampleSegment, watchTimeline } from '../visuals/watchTimeline';
 import { cameraView, trackCamera, MAX_ZOOM, DEPTH, type CameraPosition } from '../visuals/watchCamera';
 import { ballHeight } from '../visuals/courtPresentation';
 
@@ -14,6 +14,30 @@ const log = game.possessionLog;
 const get = (i:number, p:number) => courtFrame(log[i],p,'H','A',4,log[i-1]);
 
 describe('replay timeline', () => {
+  it('uses the same flight clock in the game and exported clips, preserving stops and free throws',()=>{
+    const segments=watchTimeline(log);
+    let shots=0;
+    for(const s of segments){
+      const live=s.duration-s.stoppage;
+      expect(playProgress(s,0)).toBe(0);
+      expect(playProgress(s,1)).toBe(1);
+      const f=s.flight;
+      if(!f)continue;
+      shots++;
+      expect(f.arc).toBeLessThanOrEqual(1370);
+      expect(playProgress(s,f.release/live)).toBeCloseTo(RELEASE*f.main/f.nominal);
+      expect(playProgress(s,(f.release+f.arc)/live)).toBeCloseTo(RIM*f.main/f.nominal);
+      let previous=0;
+      for(let k=1;k<=32;k++) {
+        const cursor=(s.stoppage+k*live/32)/s.duration;
+        const progress=sampleSegment(s,cursor).progress;
+        expect(progress).toBeCloseTo(playProgress(s,k/32));
+        expect(progress).toBeGreaterThan(previous);
+        previous=progress;
+      }
+    }
+    expect(shots).toBeGreaterThan(50);
+  });
   it('keeps high arcs and both corners in frame at maximum zoom', () => {
     const corner=log.findIndex(e=>e.playback?.shotType==='corner3');
     expect(corner).toBeGreaterThanOrEqual(0);

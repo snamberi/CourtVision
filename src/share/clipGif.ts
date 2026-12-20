@@ -6,7 +6,7 @@ import { GIFEncoder, quantize, applyPalette } from 'gifenc';
  * recorded in real time, so a 9-second play takes a few seconds to make whatever the device.
  */
 
-export const CLIP_FPS = 12;  // keep in sync with WatchGame
+export const CLIP_FPS = 20;
 export const CLIP_WIDTH = 640;
 
 const serializer = typeof XMLSerializer !== 'undefined' ? new XMLSerializer() : null;

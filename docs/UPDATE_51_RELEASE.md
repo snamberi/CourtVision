@@ -10,6 +10,8 @@
 ## Watch Mode
 
 - **Follow the play.** The broadcast camera tracks the action from sideline to sideline. Adjust the zoom, follow the ball more closely, or switch to a fixed view of the entire court.
+- **Watch the footwork.** Players plant a shoe, push off and lift the trailing heel as they run. Their steps follow distance travelled, even during a catch, a change of direction or a drive.
+- **Follow the ball.** Dribbles match the runner’s pace. Bounce passes slow at the floor, layups can bank off the glass, and misses carom off different parts of the rim. Highlight GIFs now play at 20 frames per second.
 - **Zoom in to 200%.** Follow a crossover, see a screener plant their feet, and watch the rebounder pull the ball down as they land. Both player styles have shorter arms that bend at the elbow and new hand positions for dribbles, catches and finishes.
 - **Better-fitting gear.** Headbands, hair and sleeves follow the player through turns. The Closet keeps shoes aligned with the ankles, hands outside cuffs and jersey numbers clear of long beards.
 - **See how the play develops.** Players fill transition lanes, set screens, cut, close out, and box out. Directional pixel sprites keep their custom looks and jerseys. Watch the ball leave the shooter's hand, hit the rim, or pull the net down.

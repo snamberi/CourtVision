@@ -9,9 +9,9 @@ import type { FilmMoment } from '../simulation/filmRoom';
 import type { GameResult } from '../simulation/boxscore';
 import type { PlayerSeason } from '../simulation/types';
 import { hotHand, playbackClock, playbackForEntry } from '../simulation/gamePlayback';
-import { advanceCursor, broadcastClocks, broadcastScore, sampleSegment, watchTimeline } from '../visuals/watchTimeline';
+import { advanceCursor, broadcastClocks, broadcastScore, playProgress, sampleSegment, watchTimeline } from '../visuals/watchTimeline';
 import { limitZoom, MAX_ZOOM } from '../visuals/watchCamera';
-import { courtFrame, courtShot, replayDuration, type CourtFrame } from '../simulation/courtMotion';
+import { courtFrame, courtShot, type CourtFrame } from '../simulation/courtMotion';
 import type { PossessionLogEntry, PossessionPlayback } from '../simulation/boxscore';
 import { PixelIcon } from './PixelIcon';
 import { Modal } from './Modal';
@@ -25,7 +25,6 @@ import { canRecordReel, startReelRecording, type ReelRecording } from './reelRec
 import type { ClipWriter } from '../share/clipGif';
 import { track } from '../analytics/track';
 
-const CLIP_FPS=12;
 const EMPTY_ROSTER: PlayerSeason[] = [];
 
 const THREES=['corner3','aboveBreak3','pullUp3','catchAndShoot3','stepback'];
@@ -156,7 +155,7 @@ export function WatchGame({game,home,away,homeRoster=EMPTY_ROSTER,awayRoster=EMP
   const [videoStatus,setVideoStatus]=useState<string|null>(null);
   const recording=useRef<ReelRecording|null>(null);
   // Highlight clip (GIF): one possession drawn frame by frame on a hidden stage, then encoded.
-  const [clip,setClip]=useState<{h:Highlight;step:number;steps:number;vertical?:boolean}|null>(null);
+  const [clip,setClip]=useState<{h:Highlight;step:number;steps:number;fps:number;vertical?:boolean}|null>(null);
   const [clipOut,setClipOut]=useState<{blob:Blob;url:string;name:string;text:string}|null>(null);
   const [clipStatus,setClipStatus]=useState<string|null>(null);
   const clipWriter=useRef<ClipWriter|null>(null);
@@ -180,7 +179,7 @@ export function WatchGame({game,home,away,homeRoster=EMPTY_ROSTER,awayRoster=EMP
   const regulation=game.regulationPeriods??4;
   const play=useMemo(()=>entry?playbackForEntry(entry):{},[entry]);
   const frame=useMemo(()=>entry?courtFrame(entry,progress,home.teamId,away.teamId,regulation,game.possessionLog[index-1]):null,[entry,progress,home.teamId,away.teamId,regulation,game,index]);
-  const durations=useMemo(()=>game.possessionLog.map(replayDuration),[game]);
+  const durations=useMemo(()=>segments.map(s=>s.duration-s.stoppage),[segments]);
   const score=broadcastScore(game,index,frame,finished);
   const hot=useMemo(()=>hotHand(game,completed),[game,completed]);
   const allShots=useMemo(()=>game.possessionLog.map(e=>courtShot(e,home.teamId,regulation)),[game,home.teamId,regulation]);
@@ -357,19 +356,19 @@ export function WatchGame({game,home,away,homeRoster=EMPTY_ROSTER,awayRoster=EMP
     setPlaying(false);setReel(null);setClipStatus(vertical?'Making the TikTok clip…':'Making the clip…');
     try{const m=await import('../share/clipGif');const {siteHost}=await import('../share/shareCard');try{await document.fonts.ready;}catch{/* system fonts */}
       clipWriter.current=m.startClip(undefined,vertical?{vertical:true,caption:h.text,sub:`${home.name} ${h.homeScoreAfter}–${h.awayScoreAfter} ${away.name}`,site:siteHost()}:undefined);
-      setClip({h,step:0,steps:Math.max(24,Math.ceil(durations[h.index]/1000*CLIP_FPS)),vertical});}
+      setClip({h,step:0,steps:Math.max(24,Math.ceil(durations[h.index]/1000*m.CLIP_FPS)),fps:m.CLIP_FPS,vertical});}
     catch{setClipStatus('This browser could not make a clip.');}
   };
   const clipEntry=clip?game.possessionLog[clip.h.index]:undefined;
-  const clipProgress=clip?Math.min(1,clip.step/(clip.steps-1)):0;
+  const clipProgress=clip?playProgress(segments[clip.h.index],clip.step/(clip.steps-1)):0;
   const clipFrame=useMemo(()=>clip&&clipEntry?courtFrame(clipEntry,clipProgress,home.teamId,away.teamId,regulation,game.possessionLog[clip.h.index-1]):null,[clip,clipEntry,clipProgress,home.teamId,away.teamId,regulation,game]);
   const clipScore = clip && broadcastScore(game, clip.h.index, clipFrame, clipProgress >= 1 && clip.h.index===total-1);
   const clipClocks = clip && broadcastClocks(game, clip.h.index, clipFrame, clipProgress, false);
   useEffect(()=>{
     if(!clip||!clipWriter.current||!clipStage.current)return;
     let live=true;
-    const holdFrames=Math.round(CLIP_FPS*1.2);
-    clipWriter.current.add(clipStage.current,1000/CLIP_FPS).then(()=>{
+    const holdFrames=Math.round(clip.fps*1.2);
+    clipWriter.current.add(clipStage.current,1000/clip.fps).then(()=>{
       if(!live)return;
       if(clip.step+1<clip.steps+holdFrames){setClip({...clip,step:clip.step+1});setClipStatus(`Making the clip… ${Math.round((clip.step+1)/(clip.steps+holdFrames)*100)}%`);return;}
       const blob=clipWriter.current!.finish();clipWriter.current=null;

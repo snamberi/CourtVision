@@ -40,6 +40,7 @@ export function follow(keys: Waypoint[], t: number): CourtPoint {
   return { x: axis('x'), y: axis('y') };
 }
 
+export const FLOOR_DEPTH = .78;
 const DEPTH = .75;
 const SPACE = 35;
 const STEP_RATE = 12;
@@ -51,7 +52,9 @@ interface Sample extends CourtPoint {
 // A stride is a full left-right cycle. Integrate the *change* in steps along
 // the path so a player switching from a sprint to a shuffle never swaps feet.
 function strideLength(dx: number, dy: number, speed: number, defense: boolean) {
-  const run = 26 + 16*ease(fraction(speed,20,80)) + 10*ease(fraction(speed,80,155));
+  // At sprint speed allow a longer airborne interval instead of cycling
+  // through eight tiny steps per second.
+  const run = 26 + 16*ease(fraction(speed,20,80)) + 23*ease(fraction(speed,80,185));
   if (!defense || speed >= 130) return run;
   const lateral = Math.abs(dy) / Math.max(1, Math.abs(dx) + Math.abs(dy));
   return run + (30-run)*ease(fraction(lateral,.36,.62))*(1-ease(fraction(speed,88,130)));
@@ -173,7 +176,7 @@ export function solveRoutes(routes: Route[], seconds: number) {
     }
     paths.set(r.id, path);
   }
-  return (id: string, t: number) => {
+  const at = (id: string, t: number) => {
     const path = paths.get(id);
     if (!path) return { x: 500, y: 310, travel: 0, cycle: 0 };
     const cursor = clamp(t) * steps, k = Math.min(steps - 1, Math.floor(cursor)), u = cursor - k;
@@ -181,6 +184,26 @@ export function solveRoutes(routes: Route[], seconds: number) {
     const blend = u*u*(3-2*u), left = u*(1-u)*(1-u), right = -u*u*(1-u);
     const x = a.x + (b.x-a.x)*blend + left*a.tx + right*b.tx;
     const y = a.y + (b.y-a.y)*blend + left*a.ty + right*b.ty;
-    return { x, y, travel: a.travel + (b.travel-a.travel)*u, cycle: a.cycle + (b.cycle-a.cycle)*u };
+    // Interpolate the gait by distance along this curve, including the
+    // acceleration at the beginning and end of the segment.
+    const d = b.travel-a.travel;
+    const along = d > 1e-6 ? clamp(Math.hypot(x-a.x,y-a.y)/d) : u;
+    return { x, y, travel: a.travel+d*along, cycle: a.cycle+(b.cycle-a.cycle)*along };
   };
+  // Invert the distance clock at the centre of a footfall. The same
+  // location is used throughout stance, even on a turn or after a seek.
+  at.footfall = (id: string, cycle: number) => {
+    const path = paths.get(id)!;
+    let left = 0, right = steps;
+    while (right-left>1) {
+      const mid = (left+right) >>> 1;
+      if(path[mid].cycle<cycle) left=mid;
+      else right=mid;
+    }
+    const a=path[left], b=path[right], span=b.cycle-a.cycle;
+    const u=span>0?clamp((cycle-a.cycle)/span):0;
+    return {x:a.x+(b.x-a.x)*u, y:a.y+(b.y-a.y)*u,
+      length:span>0?(b.travel-a.travel)/span:26};
+  };
+  return at;
 }

@@ -8,6 +8,7 @@ import { DEFAULT_GAME_SETTINGS } from '../simulation/types';
 import { ballHeight, presentAthlete } from '../visuals/courtPresentation';
 import { mirrorPose, rigOffset, rigPoint } from '../visuals/actionSprites';
 import { armSocket, fitArm } from '../visuals/courtArms';
+import { projectPose, CHIBI_RATIO } from '../visuals/chibiSprite';
 import { projectFloor } from '../visuals/watchCamera';
 import { PLAYER_CENTER_X, PLAYER_FEET_Y } from '../visuals/pixelPlayer';
 
@@ -19,6 +20,38 @@ const log = game.possessionLog;
 const frame = (i:number,t:number) => courtFrame(log[i],t,'H','A',4,log[i-1]);
 
 describe('Watch Mode footwork', () => {
+  it('holds each stance shoe on its floor mark across speeds, sizes and directions',()=>{
+    for(const speed of [33,88,164]) for(const facing of [1,-1]) for(const height of [72,85]){
+      const path=solveRoutes([{id:'wing',defense:false,anchors:[],
+        keys:[{x:500,y:270,t:0},{x:500+speed*facing*2,y:270,t:1}]}],2);
+      let contacts=0,flight=0, greatestDrift=0, smallDrift=0;
+      const marks=new Map<number,number[]>();
+      for(let k=0;k<120;k++){
+        const p=path('wing',k/120);
+        const step=Math.round(p.cycle*2);
+        const mark=path.footfall('wing',step*.5);
+        const v=presentAthlete({id:'wing',teamId:'H',...p,facing,pose:'run',jump:0,
+          gait:speed>118?'sprint':speed<49?'walk':'run',stride:1,vx:facing*speed,vy:0,
+          footfall:{dx:mark.x-p.x,dy:0,length:mark.length}},
+          {x:800,y:270,z:3,spin:0},{x:900,y:310},false,height);
+        const {pose,scale}=v;
+        if(!pose.plant){flight++;continue;}
+        const shoe=pose.plant===1?'rF':'lF';
+        const x=p.x+facing*(rigPoint(pose[shoe])[0]-PLAYER_CENTER_X)*scale;
+        const small=p.x+facing*(Math.round(projectPose(pose,'side')[shoe][0])-21.5)*scale*CHIBI_RATIO;
+        const first=marks.get(step);
+        if(!first){marks.set(step,[x,small]);continue;}
+        contacts++;
+        greatestDrift=Math.max(greatestDrift,Math.abs(x-first[0]));
+        smallDrift=Math.max(smallDrift,Math.abs(small-first[1]));
+      }
+      expect(contacts).toBeGreaterThan(20);
+      expect(greatestDrift).toBeLessThan(1.4);
+      expect(smallDrift).toBeLessThan(2);
+      if(speed>80) expect(flight).toBeGreaterThan(20);
+    }
+  });
+
   it('keeps a caught rebound at the hand through landing and the tuck to the chest',()=>{
     const i=log.findIndex(e=>e.playback?.rebounderId && !e.playback.freeThrows);
     expect(i).toBeGreaterThanOrEqual(0);
@@ -49,7 +82,7 @@ describe('Watch Mode footwork', () => {
       expect(Math.hypot(c.x+a.x-2*b.x,c.y+a.y-2*b.y)).toBeLessThan(.0001);
       const stride = (b.travel-previous.travel)/(b.cycle-previous.cycle);
       expect(stride).toBeGreaterThanOrEqual(25.99);
-      expect(stride).toBeLessThanOrEqual(52.01);
+      expect(stride).toBeLessThanOrEqual(65.01);
       previous=b;
     }
   });

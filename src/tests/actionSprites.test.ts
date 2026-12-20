@@ -107,7 +107,7 @@ describe('court animations', () => {
 });
 
 describe('discrete player poses', () => {
-  it('holds each authored pose until the next frame without tweening the body', () => {
+  it('retains the base gait sheet and rounds all action in-betweens to the grid', () => {
     const a = smoothFrame({...base,cycle:.08});
     expect(a).toEqual(pickFrame({...base,cycle:.08}));
     expect(a.pose).toBe(smoothFrame({...base,cycle:.12}).pose);

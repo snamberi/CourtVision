@@ -22,6 +22,8 @@ export interface Pose {
   body: P;
   lE: P; lH: P; rE: P; rH: P; // left and right elbow and hand, relative to the body
   lK: P; lF: P; rK: P; rF: P; // knees and feet, on the floor grid
+  /** Supporting shoe during locomotion, 0 for the flight between steps. */
+  plant?: -1 | 0 | 1;
   air?: boolean;
   /** The upper body leans this many pixels (at the top of the head) toward the way he faces; negative leans back. */
   lean?: number;
@@ -401,6 +403,10 @@ export interface AnimInput {
   /** Guarding the ball: a low stance with a hand up, feet always shuffling. */
   onBall?: boolean;
 }
+const cuts = {
+  jumper: [.12, .3, .45, .58, .85], layup: [.1, .2, .3, .5, .8],
+  dunk: [.19, .35, .55, .84, .93], ft: [.08, .15, .22, .4, .75],
+};
 const step = (t: number, cuts: number[]) => { let i = 0; while (i < cuts.length && t >= cuts[i]) i++; return i; };
 const frac = (v: number) => ((v % 1) + 1) % 1;
 const at6 = (t: number) => Math.max(0, Math.min(5, Math.floor(t * 6)));
@@ -431,10 +437,10 @@ export function pickFrame(a: AnimInput): { id: string; pose: Pose; flip?: boolea
     const t = a.anim.t;
     switch (a.anim.kind) {
       // The shot frames keep their timing: the release lands with the ball leaving the hand.
-      case 'jumper': { const i = step(t, [.12, .3, .45, .58, .85]); return { id: `J${i}`, pose: JUMPER[i] }; }
-      case 'layup': { const i = step(t, [.1, .2, .3, .5, .8]); return { id: `L${i}`, pose: LAYUP6[i] }; }
-      case 'dunk': { const i = step(t, [.19, .35, .55, .84, .93]); return { id: `K${i}`, pose: DUNK6[i] }; }
-      case 'ft': { const i = step(t, [.08, .15, .22, .4, .75]); return frameOf('ft', i); }
+      case 'jumper': { const i = step(t, cuts.jumper); return { id: `J${i}`, pose: JUMPER[i] }; }
+      case 'layup': { const i = step(t, cuts.layup); return { id: `L${i}`, pose: LAYUP6[i] }; }
+      case 'dunk': { const i = step(t, cuts.dunk); return { id: `K${i}`, pose: DUNK6[i] }; }
+      case 'ft': return frameOf('ft', step(t, cuts.ft));
       case 'pass': case 'chestPass': return frameOf('chestPass', at6(t));
       case 'rebound': return frameOf('rebound', at6(t));
       case 'celebrate': return frameOf('celebrate', Math.floor(t * 9) % 6);
@@ -467,10 +473,25 @@ export function pickFrame(a: AnimInput): { id: string; pose: Pose; flip?: boolea
   }
 }
 
-/** Kept as a compatibility export. Display uses a discrete frame, never a
- * tweened pose. courtFrame samples the action clock at 16 Hz. */
+/** In-between action drawings land on integer joints. The sprite artwork
+ * is always rasterized afresh, never warped between two images. */
 export function smoothFrame(a: AnimInput): ReturnType<typeof pickFrame> {
-  return pickFrame(a);
+  const frame = pickFrame(a);
+  if (!a.anim) return frame;
+  const {kind,t}=a.anim;
+  const name=kind==='pass'?'chestPass':kind;
+  const keys=ANIMATIONS[name];
+  const times=Object.hasOwn(cuts,name)?cuts[name as keyof typeof cuts]:undefined;
+  const loop=name==='celebrate'||name==='clap';
+  const cursor=t*(name==='celebrate'?9:keys.length);
+  const i=times?step(t,times):Math.floor(cursor)%keys.length;
+  const j=loop?(i+1)%keys.length:i+1;
+  if(!keys[j]||(!loop&&t>=1)||keys[i].lie!==keys[j].lie||name==='spin'&&(i===1||i===3))return frame;
+  const start=times?.[i-1]??0;
+  const u=times?(t-start)/(times[i]-start):cursor-Math.floor(cursor);
+  const sub=Math.round(u*4);
+  if(!sub)return frame;
+  return {...frame,id:`${frame.id}.${sub}`,pose:blend(keys[i],keys[j],sub/4)};
 }
 
 /** Position of the upper hand relative to the sprite's foot anchor. */
@@ -493,6 +514,7 @@ export function upperHand(input: Pose, facing: number, view:CourtView = facing <
 export function mirrorPose(p: Pose): Pose {
   const m = (v: P): P => [40 - v[0], v[1]];
   return { body: [-p.body[0], p.body[1]], lE: m(p.rE), lH: m(p.rH), rE: m(p.lE), rH: m(p.lH), lK: m(p.rK), lF: m(p.rF), rK: m(p.lK), rF: m(p.lF), air: p.air,
+    ...(p.plant!==undefined ? {plant:(-p.plant) as -1|0|1} : {}),
     ...(p.lean ? { lean: -p.lean } : {}), ...(p.lie ? { lie: (-p.lie) as 1 | -1 } : {}) };
 }
 
@@ -536,44 +558,55 @@ function upperBody(look: ActionLook, view: CourtView): Run[] {
   return runs;
 }
 
-/** The smaller on-court sprite needs a two-cell contour to remain legible at
- * broadcast scale. Grow each occupied run, then paint the interiors above
- * the outline. This avoids testing twelve neighbours per occupied cell. */
-function courtOutline(grid: SpriteGrid): SpriteGrid {
-  const out: SpriteGrid = grid.map(row => Array(row.length).fill(null));
-  for (let y = 0; y < grid.length; y++) {
-    const row = grid[y];
-    for (let x = 0; x < row.length;) {
-      if (!row[x]) { x++; continue; }
+const width = SPRITE_W / SPRITE_CELL, height = SPRITE_H / SPRITE_CELL;
+// Scratch space for one synchronous paint. Only owned paths / copies of the
+// pixels escape the rasterizer. Avoid allocating and discarding two 162²
+// arrays of color references every time a player changes pose.
+const pixels = new Uint16Array(width * height);
+const OUTLINE = 1;
+// Track the occupied span in each row, including the outline once painted.
+const firstCell = new Uint16Array(height), endCell = new Uint16Array(height);
+type Palette = (string | null)[];
+
+/** Mark a two-cell contour around painted runs. Reserve index 1 for the
+ * contour (even actual black paint gets its own index), so a mark never
+ * grows another mark while we scan down the same buffer. */
+function courtOutline() {
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    for (let x = firstCell[y]; x < endCell[y];) {
+      if (pixels[row + x] <= OUTLINE) { x++; continue; }
       let end = x + 1;
-      while (row[end]) end++;
+      while (end < width && pixels[row + end] > OUTLINE) end++;
       for (let dy = -2; dy <= 2; dy++) {
+        if (y + dy < 0 || y + dy >= height) continue;
         const pad = 2 - Math.abs(dy);
-        out[y + dy]?.fill(PLAYER_INK, Math.max(0, x - pad), end + pad);
+        const line = row + dy * width;
+        const first = Math.max(0, x - pad), last = Math.min(width, end + pad);
+        firstCell[y + dy] = Math.min(firstCell[y + dy], first);
+        endCell[y + dy] = Math.max(endCell[y + dy], last);
+        for (let i = line + first; i < line + last; i++) {
+          if (!pixels[i]) pixels[i] = OUTLINE;
+        }
       }
       x = end;
     }
   }
-  for (let y = 0; y < grid.length; y++) {
-    const row = grid[y];
-    for (let x = 0; x < row.length; x++) if (row[x]) out[y][x] = row[x];
-  }
-  return out;
 }
 
 /** Extend identical runs down through adjacent rows. This cuts down the SVG
  * commands to parse, paint and cache for the solid regions of a jersey. */
-function courtPaths(grid: SpriteGrid): SpritePath[] {
+function courtPaths(colors: Palette): SpritePath[] {
   type Band = { x: number; top: number; bottom: number; w: number; fill: string };
   const byColor = new Map<string, Band[]>();
   const latest: Band[] = [];
-  for (let y = 0; y < grid.length; y++) {
-    const row = grid[y];
-    for (let x = 0; x < row.length;) {
-      const fill = row[x];
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    for (let x = firstCell[y]; x < endCell[y];) {
+      const fill = colors[pixels[row + x]];
       if (!fill) { x++; continue; }
       let end = x + 1;
-      while (row[end] === fill) end++;
+      while (end < width && colors[pixels[row + end]] === fill) end++;
       const band = latest[x];
       if (band && band.bottom === y && band.fill === fill && band.w === end - x) {
         band.bottom++;
@@ -595,24 +628,52 @@ function courtPaths(grid: SpriteGrid): SpritePath[] {
 /** Every frame is rasterized once to integer cells. A rigid head/torso keeps the
  * character's silhouette intact; only arms and legs change between drawn poses. */
 export function rasterizePose(input: Pose, look: ActionLook, facing = 1, view?: CourtView): SpritePath[] {
-  const grid = rasterizePoseGrid(input,look,facing,view);
-  return view ? courtPaths(grid) : gridToPaths(grid, SPRITE_CELL);
+  if (!view) return gridToPaths(rasterizePoseGrid(input, look, facing), SPRITE_CELL);
+  return courtPaths(paintPose(input, look, facing, view));
 }
 export function rasterizePoseGrid(input: Pose, look: ActionLook, facing = 1, view?: CourtView): SpriteGrid {
-  const p=facing<0?mirrorPose(input):input,t=playerTraits(look.playerId,look.appearance);
-  const width = SPRITE_W / SPRITE_CELL, height = SPRITE_H / SPRITE_CELL;
-  const grid: SpriteGrid = Array.from({ length: height }, () => Array(width).fill(null));
+  const colors = paintPose(input, look, facing, view);
+  const grid: SpriteGrid = Array.from({length: height}, () => Array(width).fill(null));
+  for (let y = 0; y < height; y++) {
+    for (let x = firstCell[y]; x < endCell[y]; x++) grid[y][x] = colors[pixels[y * width + x]];
+  }
+  return view ? grid : outlineGrid(grid);
+}
+function paintPose(input: Pose, look: ActionLook, facing: number, view?: CourtView): Palette {
+  const p = facing < 0 ? mirrorPose(input) : input, t = playerTraits(look.playerId, look.appearance);
+  pixels.fill(0);
+  firstCell.fill(width);
+  endCell.fill(0);
+  const colors: Palette = [null, PLAYER_INK];
+  const indices = new Map<string, number>();
+  const colorIndex = (c: string) => {
+    let id = indices.get(c);
+    if (id === undefined) { id = colors.length; colors.push(c); indices.set(c, id); }
+    return id;
+  };
   const put = (x: number, y: number, color: string) => {
-    if (y >= 0 && y < height && x >= 0 && x < width) grid[y][x] = color;
+    if (y >= 0 && y < height && x >= 0 && x < width) {
+      firstCell[y] = Math.min(firstCell[y], x);
+      endCell[y] = Math.max(endCell[y], x + 1);
+      pixels[y * width + x] = colorIndex(color);
+    }
   };
   if (!view && !input.lean && !input.lie && JOINTS.every(joint => input[joint] === STAND[joint])) {
     const still = buildPlayerGrid({ ...look, view: facing < 0 ? 'left' : 'right' });
     still.forEach((row, y) => row.forEach((cell, x) => { if (cell) put(x + PAD_X / SPRITE_CELL, y + PAD_TOP / SPRITE_CELL, cell); }));
-    return outlineGrid(grid);
+    return colors;
   }
   const rect = (x: number, y: number, w: number, h: number, color: string) => {
-    const x0 = x + PAD_X, y0 = y + PAD_TOP;
-    for (let i = y0; i < y0 + h; i++) grid[i]?.fill(color, Math.max(0, x0), x0 + w);
+    const x0 = Math.max(0, x + PAD_X), x1 = Math.min(width, x + PAD_X + w);
+    const y0 = Math.max(0, y + PAD_TOP), y1 = Math.min(height, y + PAD_TOP + h);
+    if (x1 <= x0 || y1 <= y0) return;
+    const ink = colorIndex(color);
+    for (let i = y0; i < y1; i++) {
+      firstCell[i] = Math.min(firstCell[i], x0);
+      endCell[i] = Math.max(endCell[i], x1);
+      const row = i * width;
+      for (let j = row + x0; j < row + x1; j++) pixels[j] = ink;
+    }
   };
   // Integer Bresenham strokes: small square brushes, deliberately stepped edges.
   const line=(a:P,b:P,w:number,c:string)=>{
@@ -627,21 +688,34 @@ export function rasterizePoseGrid(input: Pose, look: ActionLook, facing = 1, vie
   const place=(x:number,y:number):P=>p.lie
     ? [PLAYER_CENTER_X+bx+p.lie*(PLAYER_HIP_Y-y),PLAYER_HIP_Y+by+Math.round((x-PLAYER_CENTER_X)*.5)]
     : [x+bx+lean,y+by];
-  const leg=(hip:P,k:P,f:P,near:boolean)=>{
+  const leg=(hip:P,k:P,f:P,near:boolean,side:ArmSide)=>{
     const knee=rigPoint(k),foot=rigPoint(f),ankle:P=[foot[0],foot[1]-5];
     const color = near ? skin : dark;
     line(hip,knee,8,color);line(knee,ankle,7,color);
     line([knee[0]+2,knee[1]],[ankle[0]+2,ankle[1]],view?2:1,dark);
     rect(ankle[0]-4,ankle[1]-4,8,5,WHITE);rect(ankle[0]-4,ankle[1]-4,8,2,trim);
     const direction = view === 'back' || view === 'front' ? (foot[0]<PLAYER_CENTER_X?-1:1) : facing;
-    drawPlayerShoe(rect,foot[0],foot[1],kit,kitDark,trim,direction);
+    // Hand-drawn angled high-top after toe-off. The heel lifts before the
+    // knee travels forward. Keep the stance sole flat on the hardwood.
+    const toeDown=p.plant!==undefined&&p.plant!==side&&f[1]<=45&&(f[0]-20)*facing<-3&&view!=='front'&&view!=='back';
+    if (toeDown) {
+      const stamp=(x:number,y:number,w:number,h:number,c:string)=>
+        rect(foot[0]+(direction>0?x:1-x-w),foot[1]+y,w,h,c);
+      stamp(-4,-7,8,7,kitDark);
+      for(let i=0;i<5;i++){
+        stamp(-6+i*2,-5+i*2,5,5,near?kit:kitDark);
+        stamp(-6+i*2,-1+i*2,3,2,WHITE);
+      }
+      stamp(0,-3,4,2,WHITE); stamp(3,0,3,1,trim);
+    } else drawPlayerShoe(rect,foot[0],foot[1],near?kit:kitDark,kitDark,trim,direction);
   };
   // Narrow the hips during a crossing stride. Draw the rear leg first so
   // the toe of the lifted shoe can pass behind the weight-bearing ankle.
-  const span=p.lK[0]>=p.rK[0]?4:8;
+  const profileStride=p.plant!==undefined&&view!=='front'&&view!=='back';
+  const span=profileStride||p.lK[0]>=p.rK[0]?4:8;
   const firstLeft=p.lF[1]<p.rF[1] || (p.lF[1]===p.rF[1]&&facing<0);
   const legAt=(side:ArmSide,near:boolean)=>leg(place(PLAYER_CENTER_X+span*side,PLAYER_HIP_Y),
-    side<0?p.lK:p.rK,side<0?p.lF:p.rF,near);
+    side<0?p.lK:p.rK,side<0?p.lF:p.rF,near,side);
   legAt(firstLeft?-1:1,p.lF[1]===p.rF[1]); legAt(firstLeft?1:-1,true);
   const arm=(side:ArmSide,e:P,h:P,sleeve:boolean,band:boolean)=>{
     const sh=place(...armSocket(side,view)),el=p.lie?rigPoint(e):joint(e),hand=p.lie?rigPoint(h):joint(h);
@@ -660,8 +734,7 @@ export function rasterizePoseGrid(input: Pose, look: ActionLook, facing = 1, vie
   const up=upperBody(look, view ?? (facing < 0 ? 'frontLeft' : 'frontRight'));
   for (const [x, y, len, color] of up) {
     if (!p.lie) {
-      const start = x + bx + lean + PAD_X;
-      grid[y + by + PAD_TOP]?.fill(color, start, start + len);
+      rect(x + bx + lean, y + by, len, 1, color);
     } else for (let i = 0; i < len; i++) {
       const [px, py] = place(x + i + .5, y + .5);
       put(Math.floor(px + PAD_X), Math.floor(py + PAD_TOP), color);
@@ -669,7 +742,8 @@ export function rasterizePoseGrid(input: Pose, look: ActionLook, facing = 1, vie
   }
   if (leftFront) left();
   if (rightFront) right();
-  return view ? courtOutline(grid) : outlineGrid(grid);
+  if (view) courtOutline();
+  return colors;
 }
 
 // ---------------------------------------------------------------- cache

@@ -1,6 +1,7 @@
 import type { GameResult, PossessionLogEntry } from '../simulation/boxscore';
-import { replayDuration, type CourtFrame } from '../simulation/courtMotion';
-import { playbackClock, playbackScore } from '../simulation/gamePlayback';
+import { mainPlayShare, replayDuration, type CourtFrame } from '../simulation/courtMotion';
+import { playbackClock, playbackForEntry, playbackScore } from '../simulation/gamePlayback';
+import { RELEASE, RIM, BOARD } from '../simulation/courtPlaybook';
 
 export interface BreakInPlay {
   timeout?: string;
@@ -13,6 +14,34 @@ export interface ReplaySegment {
   duration: number;
   stoppage: number;
   change?: BreakInPlay;
+  flight?: ReturnType<typeof flightTiming>;
+}
+
+// Replay routes use normalized time. Set the time in the air independently
+// of the length of the walk-up. Keep every cutoff in the original order.
+function flightTiming(entry:PossessionLogEntry, nominal:number) {
+  const play=playbackForEntry(entry);
+  if (!play.shooterId || entry.result==='FOUL' || entry.result==='TURNOVER') return;
+  const main=nominal*mainPlayShare(play.freeThrows?.attempted??0,false);
+  const close=['rim','layup','dunk','hook','close'].includes(play.shotType??'');
+  const release=main*RELEASE;
+  const arc=Math.min(main*(RIM-RELEASE),close?1000:1370);
+  const carom=main*(BOARD-RIM);
+  const rebound=play.shotMade?carom:Math.min(carom,910);
+  return { nominal,main,release,arc,rebound,removed:main*BOARD-release-arc-rebound };
+}
+
+/** Shared by live playback, seeking and exported clips. */
+export function playProgress(segment:ReplaySegment, fraction:number) {
+  const t=Math.max(0,Math.min(1,fraction));
+  const f=segment.flight;
+  if(!f || t===0 || t===1)return t;
+  const elapsed=t*(segment.duration-segment.stoppage);
+  if(elapsed<=f.release) return elapsed/f.nominal;
+  const flight=elapsed-f.release;
+  if(flight<f.arc)return (RELEASE+(RIM-RELEASE)*flight/f.arc)*f.main/f.nominal;
+  if(flight<f.arc+f.rebound)return (RIM+(BOARD-RIM)*(flight-f.arc)/f.rebound)*f.main/f.nominal;
+  return (elapsed+f.removed)/f.nominal;
 }
 
 /** Only recorded timeouts and actual changes in personnel get a cutaway.
@@ -27,10 +56,12 @@ export function watchTimeline(log: PossessionLogEntry[]): ReplaySegment[] {
     const entering = prev ? current.filter(id => !old.includes(id)) : [];
     const leaving = old.filter(id => !current.includes(id));
     const stoppage = timeout ? 2400 : entering.length ? 1450 : 0;
-    const duration = replayDuration(e) + stoppage;
+    const nominal = replayDuration(e);
+    const flight = flightTiming(e,nominal);
+    const duration = nominal + stoppage - (flight?.removed??0);
     const start = elapsed;
     elapsed += duration;
-    return { start, duration, stoppage, change: stoppage ? { timeout, entering, leaving } : undefined };
+    return { start, duration, stoppage, flight, change: stoppage ? { timeout, entering, leaving } : undefined };
   });
 }
 
@@ -40,7 +71,7 @@ export function sampleSegment(segment: ReplaySegment | undefined, fraction: numb
   const time = fraction * duration;
   return {
     elapsed: start + time,
-    progress: Math.max(0, Math.min(1, (time - stoppage) / (duration - stoppage))),
+    progress: playProgress(segment,(time-stoppage)/(duration-stoppage)),
     cutaway: change && time < stoppage ? { ...change, t: time / stoppage } : undefined,
   };
 }

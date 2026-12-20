@@ -1,5 +1,6 @@
 import { playerTraits, mix, outlineGrid, gridToPaths, type HairStyle, type BeardStyle, type HatStyle, type SpriteGrid, type SpritePath } from './playerSprite';
 import type { ActionLook, Pose } from './actionSprites';
+import { PLAYER_PIXEL_SCALE, RIG_X_SCALE, RIG_Y_SCALE } from './pixelPlayer';
 import { coversCrown } from './arcadeFace';
 
 /*
@@ -20,7 +21,8 @@ export const COURT_VIEWS: readonly CourtView[] = ['front', 'angled', 'side', 'ba
 const W = 44, H = 44, FOOT = 43;
 const PAD_X = 18, PAD_TOP = 16;
 export const CHIBI_SIZE = 44;
-export const CHIBI_W = W + PAD_X * 2, CHIBI_H = H + PAD_TOP + 3;
+export const CHIBI_W = W + PAD_X * 2, CHIBI_H = H + PAD_TOP + 9;
+export const CHIBI_RATIO = PLAYER_PIXEL_SCALE * 1.38;
 /** The point on the floor under the player, in sprite pixels. */
 export const CHIBI_ORIGIN_X = 22 + PAD_X, CHIBI_ORIGIN_Y = FOOT + 1 + PAD_TOP;
 
@@ -438,6 +440,12 @@ export function projectPose(p: Pose, view: CourtView, contact?: ChibiContact): P
     if (lie) return [[22 + body[0], 32 + body[1] + i * 4], abs(knee), abs(foot)];
     const rest = i ? 26 : 14;
     const hip: V = [joints.hips[i] + body[0], 33 + body[1]];
+    if (p.plant!==undefined) {
+      // Use the same floor mark on both sprite grids. No view-dependent
+      // stretch: it would move a planted foot when the player turns.
+      const onGrid=(v:P):V=>[21.5+(v[0]-20)*RIG_X_SCALE/CHIBI_RATIO, FOOT+(v[1]-49)*RIG_Y_SCALE/CHIBI_RATIO];
+      return [hip,onGrid(knee),onGrid(foot)];
+    }
     // Bend into the stride, with the grounded shoe pinned when the torso bobs.
     const shoe: V = [joints.feet[i] + (foot[0] - rest) * joints.stride, FOOT + foot[1] - 49];
     const kneecap: V = [joints.hips[i] + (knee[0] - rest) * joints.stride + (i ? 1 : -1),
@@ -508,11 +516,13 @@ export function rasterizeChibi(pose: Pose, look: ActionLook, view: CourtView = '
       set(fx + i, fy - 4, trim);
       set(fx + i, fy - 3, WHITE);
     }
+    const kick=profile && pose.plant!==undefined && fy<FOOT-3 && fx<19;
     for (let i = -2; i <= (profile ? 4 : 3); i++) {
       const x = fx + i * toe;
-      if (i <= 1) set(x, fy - 2, i < 0 ? shoe : WHITE);
-      set(x, fy - 1, i >= 2 ? (far ? shoe : kitLight) : shoe);
-      set(x, fy, SOLE);
+      const y=fy+(kick?Math.floor(i*.66):0);
+      if (i <= 1) set(x, y - 2, i < 0 ? shoe : WHITE);
+      set(x, y - 1, i >= 2 ? (far ? shoe : kitLight) : shoe);
+      set(x, y, SOLE);
     }
   };
   const legs = () => {

@@ -1,9 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { CourtFrame } from '../simulation/courtMotion';
+import { FLOOR_DEPTH } from '../simulation/courtTracks';
 import { ballHeight } from './courtPresentation';
 
 export type CourtCamera = 'broadcast' | 'follow' | 'full';
-export const DEPTH = .78;
+export const DEPTH = FLOOR_DEPTH;
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(n, max));
 export const MAX_ZOOM = 2;
 export const limitZoom = (n: number) => Number.isFinite(n) ? clamp(n, .9, MAX_ZOOM) : 1;
@@ -70,24 +71,39 @@ export function trackCamera(frame: CourtFrame, mode: CourtCamera, zoom: number, 
   return { x: clamp(x, low, high), y:frameY(y+(goalY-y)*(1-Math.exp(-dt/260))), width, elapsed, mode };
 }
 
-export function cameraView(position: CameraPosition) {
+export const snapPixel = (value:number, unit:number) => Math.round(value/unit)*unit;
+export function cameraView(position: CameraPosition, unit=.01) {
   const { width, x } = position;
   const height = width * 9 / 16;
   const horizon = position.y??horizonAt(width);
-  return [x - width / 2, horizon - height / 2, width, height].map(v => Math.round(v * 100) / 100).join(' ');
+  return [snapPixel(x-width/2,unit),snapPixel(horizon-height/2,unit),width,height].map(v => Math.round(v * 10000) / 10000).join(' ');
 }
 
 export function useWatchCamera(frame: CourtFrame, mode: CourtCamera, zoom: number, time?: number) {
   const svg = useRef<SVGSVGElement>(null);
   const last = useRef<CameraPosition | undefined>(undefined);
+  // Snap the pan and every moving sprite to the same output pixel grid.
+  // Measure once per resize, never force a style/layout read on each tick.
+  const [pixels,setPixels] = useState(0);
+  const width = cameraWidth(mode,zoom);
+  const unit = pixels>0 ? width/pixels : .5;
+  useLayoutEffect(() => {
+    if(!svg.current || typeof ResizeObserver==='undefined')return;
+    const observer=new ResizeObserver(([entry])=>{
+      const {width,height}=entry.contentRect;
+      setPixels(Math.min(width,height*16/9)*window.devicePixelRatio);
+    });
+    observer.observe(svg.current);
+    return ()=>observer.disconnect();
+  },[]);
   // Static renders need an initial view. After mount move the camera only for committed
   // frames, before paint, without a second React render per animation frame.
   const [viewBox] = useState(() => cameraView(trackCamera(frame, mode, zoom, time ?? 0)));
   useLayoutEffect(() => {
     const position = trackCamera(frame, mode, zoom, time ?? 0, time == null ? undefined : last.current);
     last.current = position;
-    const next = cameraView(position);
+    const next = cameraView(position,unit);
     if (svg.current && svg.current.getAttribute('viewBox') !== next) svg.current.setAttribute('viewBox', next);
-  }, [frame, mode, zoom, time]);
-  return { svg, viewBox, tight: cameraWidth(mode, zoom) < 902 };
+  }, [frame, mode, zoom, time, unit]);
+  return { svg, viewBox, unit, tight: width < 902 };
 }

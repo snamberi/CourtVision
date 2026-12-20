@@ -56,8 +56,8 @@ function beforePlay(players: CourtActor[], homeId: string, change: Cutaway) {
     }
     if (!entering.includes(actor.id)) return actor;
     const approach = 1 - t*t*(3-2*t);
-    return { ...actor, y: actor.y - 24 * approach, vx: 0, vy: 40 * approach,
-      gait: 'walk' as const, pose: 'run' as const, anim: undefined, stride: 1, cycle: t };
+    return { ...actor, y: actor.y - 24 * approach, vx: 0, vy: 24*6*t*(1-t)/1.45,
+      gait: 'walk' as const, pose: 'run' as const, anim: undefined, stride: 1, cycle: (1-approach)*24/26, footfall:undefined };
   });
 }
 
@@ -101,7 +101,7 @@ export function WatchCourt({
     return [side(home.teamId), side(away.teamId)];
   }, [rosters, onCourt, home.teamId, away.teamId]);
   const timeout = change?.timeout;
-  const { svg, viewBox, tight } = useWatchCamera(frame, timeout ? 'full' : camera, zoom, elapsed);
+  const { svg, viewBox, tight, unit } = useWatchCamera(frame, timeout ? 'full' : camera, zoom, elapsed);
   const players = (change ? beforePlay(frame.players, home.teamId, change) : frame.players)
     .map(projectFloor).sort((a,b)=>a.y-b.y);
   const ball = projectFloor(frame.ball), hoop = projectFloor(frame.hoop);
@@ -125,7 +125,7 @@ export function WatchCourt({
     presentAthlete(a,ball,hoop,a.id===carrier,rosterById.get(a.id)?.attributes.physical.heightInches),sprites,
   )]));
   const athlete = (a: CourtActor) => <Athlete actor={a} player={rosterById.get(a.id)} identity={a.teamId===home.teamId?homeKit:ai}
-    hot={a.id===hotId} visual={visuals.get(a.id)!} sprites={sprites}/>;
+    hot={a.id===hotId} visual={visuals.get(a.id)!} sprites={sprites} unit={unit}/>;
   const handler = players.find(a=>a.id===carrier);
   const finishing = handler?.anim?.kind==='dunk'||handler?.anim?.kind==='alleyOop';
   const ballDepth = frame.net>0&&ball.z>16 ? hoop.y-.1
@@ -137,7 +137,7 @@ export function WatchCourt({
         shotClock={bug?.shotClock} clock={bug?.clock}/>
     </g>})),
     // The near lip and moving mesh sit in front of a ball dropping through the hoop.
-    ...(!timeout ? [{key:'ball', y:ballDepth, node:<Ball ball={ball}/>}]:[]),
+    ...(!timeout ? [{key:'ball', y:ballDepth, node:<Ball ball={ball} unit={unit}/>}]:[]),
   ].sort((a,b)=>a.y-b.y);
   const center = players.reduce((s,a)=>s+a.x,0)/Math.max(1, players.length);
   const sideline = 500 + (center-500)*.84;
