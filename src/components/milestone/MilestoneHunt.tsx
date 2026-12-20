@@ -50,22 +50,24 @@ function ComparisonResult({ label, result, targets, onInspect }: {
   </section>;
 }
 
-function HuntResults({ hunt, running, name, onInspect, inFlight, data }: {
-  data: NbaHistory | null;
-  hunt: HuntState; running: boolean; name: string; onInspect: (match: RecordedMatch) => void; inFlight?: Counts;
+function HuntResults({ hunt, running, data, onInspect, inFlight }: {
+  hunt: HuntState; running: boolean; data: NbaHistory | null; onInspect: (match: RecordedMatch) => void; inFlight?: Counts;
 }) {
   const complete = successCount(hunt);
   const maxAttempts = attemptLimit(hunt.config);
   const maxRuntime = runtimeLimit(hunt.config);
   const runtime = Number.isFinite(maxRuntime) ? `Runtime limit ${formatHuntRuntime(maxRuntime / 60_000)}` : formatHuntRuntime('unlimited');
-  const start = hunt.config.careerStart?.seasonYear ?? (data ? huntDefaultStartYear(data, hunt.config) : undefined);
+  const { config } = hunt;
+  const name = huntPlayerName(config, data);
+  const start = config.careerStart?.seasonYear ?? (data ? huntDefaultStartYear(data, config)
+    : config.careerPlayer ? undefined : config.endYear - 1);
   const status = running ? 'Running' : hunt.reason === 'achieved' ? 'Milestones met' : hunt.reason === 'sample' ? 'Attempt limit reached'
     : hunt.reason === 'time' ? 'Runtime limit reached' : hunt.reason === 'stopped' ? 'Stopped' : 'Paused';
   const fixed = hunt.config.sample === 'fixed' && hunt.reason === 'sample';
   const jointRate = fixed && hunt.config.mode === 'combined' ? rarity(hunt.jointSuccesses, hunt.attempts) : undefined;
   return <>
     <section className="arena-panel">
-      <div className="milestone-heading"><h2>{name} · {formatSeasonYear(start)}</h2><span>{status}</span></div>
+      <div className="milestone-heading"><h2>{name}{start !== undefined && ` · ${formatSeasonYear(start)}`}</h2><span>{status}</span></div>
       <dl className="milestone-totals">
         <div><dt>Attempts</dt><dd>{n(hunt.attempts)}{Number.isFinite(maxAttempts) ? ` / ${n(maxAttempts)}` : ' · No limit'}</dd></div>
         <div><dt>Completed milestones</dt><dd>{complete} / {hunt.config.milestones.length}</dd></div>
@@ -251,7 +253,7 @@ export function MilestoneHunt({ onBack }: { onBack: () => void }) {
         }}>Stop</button>}
         {!running && <button type="button" className="arena-secondary" onClick={() => start(newHunt(hunt.config))}>Restart</button>}
       </div>
-      <HuntResults hunt={hunt} running={running} inFlight={inFlight} name={huntPlayerName(hunt.config, data)} data={data}
+      <HuntResults hunt={hunt} running={running} inFlight={inFlight} data={data}
         onInspect={match => setInspection({ config: hunt.config, match })} />
     </>}
     {tab === 'history' && <section className="arena-panel"><h2>Previous hunts</h2>
@@ -288,7 +290,7 @@ export function MilestoneHunt({ onBack }: { onBack: () => void }) {
       </div>)}
     </section>}
     {tab === 'history' && archive && <HuntResults hunt={archive} running={false}
-      name={huntPlayerName(archive.config, data)} data={data}
+      data={data}
       onInspect={match => setInspection({ config: archive.config, match })} />}
     {tab === 'records' && <HuntRecordBook data={data} />}
     {inspection && <ResultDetail {...inspection} close={() => setInspection(null)} />}
