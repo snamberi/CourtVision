@@ -1,8 +1,10 @@
 import { buildPlayerGrid, outlineGrid, gridToPaths, playerTraits, type Appearance, type SpriteGrid, type SpritePath } from './playerSprite';
-import { drawPlayerShoe, PLAYER_PIXELS, PLAYER_CENTER_X, PLAYER_FEET_Y, PLAYER_NECK_Y, PLAYER_SHOULDER_Y, PLAYER_HIP_Y, RIG_X_SCALE, RIG_Y_SCALE, RIG_HEAD_SCALE, RIG_LEAN_SCALE, type PlayerView } from './pixelPlayer';
+import { drawPlayerShoe, PLAYER_PIXELS, PLAYER_CENTER_X, PLAYER_FEET_Y, PLAYER_NECK_Y, PLAYER_HIP_Y, RIG_X_SCALE, RIG_Y_SCALE, RIG_HEAD_SCALE, RIG_LEAN_SCALE, type PlayerView } from './pixelPlayer';
 import { PLAYER_INK } from './arcadeFace';
 import { arcadeSkinShade } from './wardrobeFit';
-import { paintSpriteRect, SPRITE_CELL } from './spriteGrid';
+import { SPRITE_CELL } from './spriteGrid';
+import { courtTorso } from './courtFacing';
+import { armSocket, fitArm, paintArm, type ArmSide } from './courtArms';
 
 /*
  * Frame-by-frame court animations for the players everyone already knows: the head, face, hair, beard, headwear and
@@ -43,7 +45,7 @@ const LEGS_WIDE = { lK: [12, 45], lF: [11, 49], rK: [28, 45], rF: [29, 49] } as 
 const LEGS_TOGETHER = { lK: [16, 44], lF: [16, 49], rK: [24, 44], rF: [24, 49] } as const;
 const LEGS_TUCK = { lK: [15, 43], lF: [14, 47], rK: [25, 43], rF: [26, 47] } as const;
 
-const STAND = pose({ body: [0, 0], lE: [8, 32], lH: [6, 37], rE: [32, 32], rH: [34, 37], ...LEGS_STAND });
+const STAND = pose({ body: [0, 0], lE: [8, 31], lH: [9, 36], rE: [31, 31], rH: [32, 35], ...LEGS_STAND });
 const JOINTS = ['body', 'lE', 'lH', 'rE', 'rH', 'lK', 'lF', 'rK', 'rF'] as const;
 const BREATH = pose({ ...STAND, body: [0, 1] });
 /** Triple threat: knees bent, the ball on the right hip. */
@@ -56,8 +58,8 @@ const RUN_D = pose({ body: [1, 2], lean: 2, lE: [11, 30], lH: [16, 28], rE: [30,
 const RUN = [RUN_A, RUN_B, RUN_C, RUN_D];
 
 /** The dribble hand by ball height (high, mid, low) and the off arm out as a bar. */
-const DRIBBLE_HAND: [P, P][] = [[[33, 33], [35, 37]], [[34, 35], [36, 41]], [[34, 36], [37, 44]]];
-const DRIBBLE = DRIBBLE_HAND.map(([rE, rH]) => pose({ body: [0, 2], lE: [7, 31], lH: [4, 33], rE, rH, ...LEGS_WIDE }));
+const DRIBBLE_HAND: [P, P][] = [[[30, 30], [35, 29]], [[31, 30], [35, 33]], [[31, 31], [35, 35]]];
+const DRIBBLE = DRIBBLE_HAND.map(([rE, rH],i) => pose({ body: [0, 1+i], lE: [8, 30], lH: [4, 29], rE, rH, ...LEGS_WIDE }));
 const RUN_DRIBBLE = DRIBBLE_HAND.map(([rE, rH]) => RUN.map(r => pose({ ...r, lE: [7, 31], lH: [4, 32], rE, rH })));
 
 const JUMPER = [
@@ -128,40 +130,57 @@ function loop(keys: Pose[]): Pose[] {
 }
 const with_ = (p: Pose, q: Partial<Pose>): Pose => ({ ...p, ...q });
 
-const IDLE6 = loop([STAND, with_(STAND, { body: [0, 1], lH: [6, 38], rH: [34, 38] }), BREATH]);
-const WALK6 = loop([
-  pose({ body: [0, 0], lE: [9, 32], lH: [11, 36], rE: [31, 32], rH: [30, 38], lK: [16, 44], lF: [17, 49], rK: [24, 44], rF: [22, 49] }),
-  pose({ body: [0, 1], lE: [8, 32], lH: [7, 37], rE: [32, 32], rH: [33, 37], lK: [15, 44], lF: [15, 49], rK: [25, 44], rF: [25, 49] }),
-  pose({ body: [0, 0], lE: [8, 32], lH: [5, 37], rE: [32, 32], rH: [35, 36], lK: [14, 44], lF: [12, 49], rK: [26, 44], rF: [28, 49] }),
-]);
-// Eight explicitly posed contact / compression / passing / lift frames.
-// The torso translates rigidly by 0–2 pixels; it is never sheared through a run.
-const RUN8: Pose[] = [
-  {body:[0,0],lean:1,lE:[12,27],lH:[17,25],rE:[31,33],rH:[29,38],lK:[13,44],lF:[8,49],rK:[27,39],rF:[31,43]},
-  {body:[0,2],lean:1,lE:[11,29],lH:[16,28],rE:[31,32],rH:[30,36],lK:[14,45],lF:[12,49],rK:[25,41],rF:[29,44]},
-  {body:[0,1],lean:1,lE:[10,31],lH:[13,33],rE:[31,30],rH:[29,31],lK:[17,44],lF:[18,49],rK:[23,41],rF:[21,44]},
-  {body:[0,0],lean:1,lE:[10,33],lH:[9,37],rE:[30,28],rH:[26,25],lK:[20,42],lF:[23,49],rK:[21,41],rF:[15,46]},
-  {body:[0,0],lean:1,lE:[9,33],lH:[11,38],rE:[28,27],rH:[23,25],lK:[13,39],lF:[9,43],rK:[27,44],rF:[32,49]},
-  {body:[0,2],lean:1,lE:[9,32],lH:[10,36],rE:[29,29],rH:[24,28],lK:[15,41],lF:[11,44],rK:[26,45],rF:[28,49]},
-  {body:[0,1],lean:1,lE:[9,30],lH:[11,31],rE:[30,31],rH:[27,33],lK:[17,41],lF:[19,44],rK:[23,44],rF:[22,49]},
-  {body:[0,0],lean:1,lE:[10,28],lH:[14,25],rE:[30,33],rH:[31,37],lK:[19,41],lF:[25,46],rK:[20,42],rF:[17,49]},
-];
-const SPRINT6 = loop([
-  pose({ body: [2, 1], lean: 6, lE: [10, 30], lH: [18, 27], rE: [30, 35], rH: [27, 41], lK: [18, 40], lF: [17, 44], rK: [25, 45], rF: [21, 49] }),
-  pose({ body: [2, 2], lean: 6, lE: [9, 33], lH: [10, 38], rE: [31, 32], rH: [33, 36], lK: [15, 45], lF: [12, 49], rK: [27, 44], rF: [29, 47] }),
-  pose({ body: [2, 1], lean: 6, lE: [8, 35], lH: [5, 40], rE: [31, 30], rH: [26, 27], lK: [13, 45], lF: [9, 49], rK: [28, 40], rF: [30, 44] }),
-  pose({ body: [2, 2], lean: 6, lE: [9, 33], lH: [10, 38], rE: [31, 32], rH: [33, 36], lK: [15, 44], lF: [16, 47], rK: [26, 45], rF: [26, 49] }),
-]);
+const IDLE6 = loop([STAND, with_(STAND, { body: [0, 1], lH: [8, 36], rH: [32, 36] }), BREATH]);
+
+// One leg from heel strike to toe-off, then recovery to the next step.
+// The other leg is half a cycle ahead. A planted foot sweeps backwards
+// against the direction of travel, instead of skating forwards.
+type StepKey = readonly [knee:P, foot:P, elbow:P, hand:P, dip:number];
+function stride(keys:StepKey[], lean:number):Pose[] {
+  return keys.map(([lK,lF,lE,lH,dip],i) => {
+    const [rK,rF,rE,rH] = keys[(i+keys.length/2)%keys.length];
+    return {body:[0,dip],lean,lK,lF,rK,rF,lE,lH,rE:[rE[0]+16,rE[1]],rH:[rH[0]+16,rH[1]]};
+  });
+}
+const WALK6 = stride([
+  [[22,44],[27,49],[9,31],[6,35],0],
+  [[20,45],[22,49],[10,32],[10,36],1],
+  [[18,44],[16,49],[11,31],[14,36],0],
+  [[16,44],[12,48],[12,31],[17,34],0],
+  [[19,43],[16,46],[11,31],[14,35],1],
+  [[22,43],[22,47],[10,31],[10,36],0],
+],1);
+const RUN8 = stride([
+  [[25,42],[31,49],[7,30],[5,34],0],
+  [[22,44],[25,49],[8,31],[6,35],2],
+  [[19,44],[19,49],[9,32],[14,34],1],
+  [[16,44],[13,49],[11,32],[17,30],0],
+  [[14,43],[9,46],[14,31],[19,27],0],
+  [[17,42],[10,43],[13,31],[18,27],2],
+  [[23,40],[16,43],[11,32],[16,31],1],
+  [[26,40],[25,45],[8,31],[10,35],0],
+],2);
+const SPRINT6 = stride([
+  [[26,41],[33,49],[7,29],[3,32],0],
+  [[22,44],[24,49],[8,30],[6,34],2],
+  [[17,44],[14,49],[10,31],[17,31],1],
+  [[14,42],[7,45],[15,29],[20,24],0],
+  [[18,42],[9,40],[13,29],[19,25],2],
+  [[26,39],[21,42],[10,31],[12,34],1],
+],4);
 const BACKPEDAL6 = loop([
   pose({ body: [-1, 1], lean: -3, lE: [7, 31], lH: [3, 35], rE: [33, 31], rH: [37, 35], lK: [14, 45], lF: [11, 49], rK: [26, 44], rF: [26, 49] }),
   pose({ body: [-1, 2], lean: -3, lE: [7, 31], lH: [4, 36], rE: [33, 31], rH: [36, 36], lK: [15, 45], lF: [15, 49], rK: [25, 45], rF: [24, 49] }),
   pose({ body: [-1, 1], lean: -3, lE: [7, 31], lH: [3, 35], rE: [33, 31], rH: [37, 35], lK: [15, 44], lF: [15, 49], rK: [25, 45], rF: [22, 49] }),
 ]);
-const SLIDE6 = loop([
-  pose({ body: [0, 3], lE: [6, 27], lH: [3, 21], rE: [34, 30], rH: [38, 31], lK: [11, 46], lF: [9, 49], rK: [29, 46], rF: [31, 49] }),
-  pose({ body: [0, 4], lE: [6, 28], lH: [3, 23], rE: [34, 31], rH: [38, 32], lK: [14, 46], lF: [14, 49], rK: [26, 46], rF: [26, 49] }),
-  pose({ body: [0, 3], lE: [6, 27], lH: [3, 21], rE: [34, 30], rH: [38, 31], lK: [10, 46], lF: [7, 49], rK: [30, 46], rF: [33, 49] }),
-]);
+// Open, push off, recover. The trail foot follows the lead without crossing.
+const SLIDE6 = ([
+  [11,29,49,49,0], [11,32,49,48,1], [11,33,49,49,1],
+  [12,31,48,49,0], [15,30,48,49,-1], [13,29,49,49,-1],
+] as const).map(([left,right,ly,ry,shift])=>pose({
+  body:[shift,shift ? 2 : 3],lE:[8,29],lH:[3,29+shift],rE:[32,29],rH:[38,30-shift],
+  lK:[left+1,45],lF:[left,ly],rK:[right-1,45],rF:[right,ry],
+}));
 const DRIBBLE6 = [0, 1, 2, 2, 1, 0].map(l => DRIBBLE[l]);
 /** Ball crosses from the right hand to the left in front, low. */
 const CROSSOVER6 = six([
@@ -365,7 +384,7 @@ export type AnimationName = keyof typeof ANIMATIONS;
 /** How far above the feet the highest hand reaches, in avatar pixels (for meeting the rim on a dunk). */
 export const handReach = (p: Pose) => FOOT - Math.min(p.lH[1], p.rH[1]) - p.body[1];
 /** How far above the feet the top of the head is, in avatar pixels. */
-export const headTop = (p: Pose) => PLAYER_FEET_Y - 3 - Math.round(p.body[1] * RIG_Y_SCALE);
+export const headTop = (p: Pose) => PLAYER_FEET_Y - 3 - rigOffset(p)[1];
 
 // ---------------------------------------------------------------- choosing a frame
 
@@ -397,9 +416,16 @@ const gaitFrame = (name: AnimationName, cycle: number) => frameOf(name, Math.flo
 
 /** The pose model and a stable id for this moment of this player's action (`flip` turns him the other way: the spin). */
 export function pickFrame(a: AnimInput): { id: string; pose: Pose; flip?: boolean } {
-  const level = a.ballZ > 20 ? 0 : a.ballZ > 11 ? 1 : 2;
+  const level = a.ballZ > 7 ? 0 : a.ballZ > 5 ? 1 : 2;
   const runAt = Math.floor(frac(a.cycle ?? 0) * RUN8.length);
-  const runDribble = () => ({id:`RD${level}${runAt}`,pose:{...RUN8[runAt],lE:[8,31] as P,lH:[5,33] as P,rE:DRIBBLE_HAND[level][0],rH:DRIBBLE_HAND[level][1]}});
+  const runDribble = () => {
+    // Ball control stays with the same hand while foot cadence follows the
+    // chosen gait. A walking ball handler no longer takes sprinting strides.
+    const gait = a.gait ?? 'run';
+    const legs = gaitFrame(gait, a.cycle ?? 0);
+    return {id:gait === 'run' ? `RD${level}${runAt}` : `D${level}${legs.id}`,
+      pose:{...legs.pose,lE:[8,31] as P,lH:[5,33] as P,rE:DRIBBLE_HAND[level][0],rH:DRIBBLE_HAND[level][1]}};
+  };
   const cyc6 = Math.floor(frac(a.cycle ?? 0) * 6) % 6;
   if (a.anim) {
     const t = a.anim.t;
@@ -407,7 +433,7 @@ export function pickFrame(a: AnimInput): { id: string; pose: Pose; flip?: boolea
       // The shot frames keep their timing: the release lands with the ball leaving the hand.
       case 'jumper': { const i = step(t, [.12, .3, .45, .58, .85]); return { id: `J${i}`, pose: JUMPER[i] }; }
       case 'layup': { const i = step(t, [.1, .2, .3, .5, .8]); return { id: `L${i}`, pose: LAYUP6[i] }; }
-      case 'dunk': { const i = step(t, [.12, .35, .55, .78, .9]); return { id: `K${i}`, pose: DUNK6[i] }; }
+      case 'dunk': { const i = step(t, [.19, .35, .55, .84, .93]); return { id: `K${i}`, pose: DUNK6[i] }; }
       case 'ft': { const i = step(t, [.08, .15, .22, .4, .75]); return frameOf('ft', i); }
       case 'pass': case 'chestPass': return frameOf('chestPass', at6(t));
       case 'rebound': return frameOf('rebound', at6(t));
@@ -420,10 +446,10 @@ export function pickFrame(a: AnimInput): { id: string; pose: Pose; flip?: boolea
     case 'shoot': return { id: 'J3', pose: JUMPER[3] };
     case 'reach': return { id: 'R', pose: REACH };
     case 'rebound': return { id: 'B0', pose: REBOUND[0] };
-    case 'screen': return frameOf('screen', Math.floor(frac(a.cycle ?? 0) * 3) % 3);
+    case 'screen': return frameOf('screen', cyc6);
     case 'celebrate': return { id: 'C1', pose: CELEBRATE[1] };
     case 'pass': return { id: 'P1', pose: PASS[1] };
-    case 'boxout': return frameOf('boxOut', cyc6 % 2);
+    case 'boxout': return frameOf('boxOut', cyc6);
     case 'guard': {
       if (a.moving || a.gait === 'slide' || a.onBall) return frameOf('slide', cyc6);
       const i = Math.floor(frac(a.cycle ?? 0) * 2) % 2; return { id: `G${i}`, pose: GUARD[i] };
@@ -452,11 +478,14 @@ export function smoothFrame(a: AnimInput): ReturnType<typeof pickFrame> {
  * keeping the existing replay paths and simulation entirely independent of artwork. */
 export const rigPoint = (p: P): P => [Math.round(PLAYER_CENTER_X+(p[0]-20)*RIG_X_SCALE), Math.round(p[1]<=24?p[1]*RIG_HEAD_SCALE:PLAYER_NECK_Y+(p[1]-24)*RIG_Y_SCALE)];
 export const unprojectRigPoint = (p: P): P => [20+(p[0]-PLAYER_CENTER_X)/RIG_X_SCALE,p[1]<=PLAYER_NECK_Y?p[1]/RIG_HEAD_SCALE:24+(p[1]-PLAYER_NECK_Y)/RIG_Y_SCALE];
-export const rigOffset = (p: Pose): P => [Math.round(p.body[0]*RIG_X_SCALE)+Math.round((p.lean??0)*RIG_LEAN_SCALE),Math.round(p.body[1]*RIG_Y_SCALE)];
-export function upperHand(input: Pose, facing: number): P {
+// Reserve room for the knee to bend between the shorts and high tops.
+export const rigOffset = (p: Pose): P => [Math.round(p.body[0]*RIG_X_SCALE)+Math.round((p.lean??0)*RIG_LEAN_SCALE),Math.round(p.body[1]*RIG_Y_SCALE)-(p.lie?0:4)];
+export function upperHand(input: Pose, facing: number, view:CourtView = facing < 0 ? 'left' : 'right'): P {
   const p = facing < 0 ? mirrorPose(input) : input;
-  const h = p.lH[1] === p.rH[1] ? (facing < 0 ? p.lH : p.rH) : p.lH[1] < p.rH[1] ? p.lH : p.rH;
-  const point=rigPoint(h),offset=rigOffset(p);
+  const left = fitArm(-1,armSocket(-1,view),rigPoint(p.lE),rigPoint(p.lH)).hand;
+  const right = fitArm(1,armSocket(1,view),rigPoint(p.rE),rigPoint(p.rH)).hand;
+  const point = left[1] === right[1] ? (facing < 0 ? left : right) : left[1] < right[1] ? left : right;
+  const offset=rigOffset(p);
   return [point[0]+offset[0]-PLAYER_CENTER_X,point[1]+offset[1]-PLAYER_FEET_Y];
 }
 
@@ -483,38 +512,107 @@ function mix(a: string, b: string, t: number): string {
 export type CourtView = PlayerView;
 export interface ActionLook { playerId: string; primary: string; secondary: string; jerseyNumber?: number | null; jerseyLabel?: string; age?: number; jerseyStyle?: 'classic' | 'stripe' | 'split'; appearance?: Appearance }
 
-const upperCache = new Map<string, SpriteGrid>();
+type Run = readonly [x: number, y: number, length: number, color: string];
+const upperCache = new Map<string, Run[]>();
 const lookKey = (l: ActionLook) => `${l.playerId}|${l.primary}|${l.secondary}|${l.jerseyLabel ?? l.jerseyNumber ?? ''}|${l.age ?? ''}|${l.jerseyStyle ?? ''}|${l.appearance ? JSON.stringify(l.appearance) : ''}`;
-function upperBody(look: ActionLook, facing: number): SpriteGrid {
-  const view = facing < 0 ? 'left' : 'right';
+function upperBody(look: ActionLook, view: CourtView): Run[] {
   const key = `${view}|${lookKey(look)}`;
-  let grid=upperCache.get(key);
-  if(!grid){
-    if(upperCache.size>600)upperCache.clear();
-    grid=buildPlayerGrid({...look,view,pose:'none',legs:false});upperCache.set(key,grid);
+  const cached = upperCache.get(key);
+  if (cached) return cached;
+  // Stamp horizontal color runs instead of scanning 9,216 portrait cells
+  // for every new limb pose. Evict one old view at a time during long games.
+  const runs: Run[] = [];
+  courtTorso(look, view).forEach((row, y) => {
+    for (let x = 0; x < row.length;) {
+      const color = row[x];
+      let end = x + 1;
+      while (end < row.length && row[end] === color) end++;
+      if (color) runs.push([x, y, end - x, color]);
+      x = end;
+    }
+  });
+  if (upperCache.size >= 280) upperCache.delete(upperCache.keys().next().value!);
+  upperCache.set(key, runs);
+  return runs;
+}
+
+/** The smaller on-court sprite needs a two-cell contour to remain legible at
+ * broadcast scale. Grow each occupied run, then paint the interiors above
+ * the outline. This avoids testing twelve neighbours per occupied cell. */
+function courtOutline(grid: SpriteGrid): SpriteGrid {
+  const out: SpriteGrid = grid.map(row => Array(row.length).fill(null));
+  for (let y = 0; y < grid.length; y++) {
+    const row = grid[y];
+    for (let x = 0; x < row.length;) {
+      if (!row[x]) { x++; continue; }
+      let end = x + 1;
+      while (row[end]) end++;
+      for (let dy = -2; dy <= 2; dy++) {
+        const pad = 2 - Math.abs(dy);
+        out[y + dy]?.fill(PLAYER_INK, Math.max(0, x - pad), end + pad);
+      }
+      x = end;
+    }
   }
-  return grid;
+  for (let y = 0; y < grid.length; y++) {
+    const row = grid[y];
+    for (let x = 0; x < row.length; x++) if (row[x]) out[y][x] = row[x];
+  }
+  return out;
+}
+
+/** Extend identical runs down through adjacent rows. This cuts down the SVG
+ * commands to parse, paint and cache for the solid regions of a jersey. */
+function courtPaths(grid: SpriteGrid): SpritePath[] {
+  type Band = { x: number; top: number; bottom: number; w: number; fill: string };
+  const byColor = new Map<string, Band[]>();
+  const latest: Band[] = [];
+  for (let y = 0; y < grid.length; y++) {
+    const row = grid[y];
+    for (let x = 0; x < row.length;) {
+      const fill = row[x];
+      if (!fill) { x++; continue; }
+      let end = x + 1;
+      while (row[end] === fill) end++;
+      const band = latest[x];
+      if (band && band.bottom === y && band.fill === fill && band.w === end - x) {
+        band.bottom++;
+      } else {
+        const b = { x, top: y, bottom: y + 1, w: end - x, fill };
+        latest[x] = b;
+        const list = byColor.get(fill);
+        if (list) list.push(b);
+        else byColor.set(fill, [b]);
+      }
+      x = end;
+    }
+  }
+  return [...byColor].map(([fill, bands]) => ({
+    fill, d: bands.map(b => `M${b.x} ${b.top}h${b.w}v${b.bottom-b.top}h-${b.w}z`).join(''),
+  }));
 }
 
 /** Every frame is rasterized once to integer cells. A rigid head/torso keeps the
  * character's silhouette intact; only arms and legs change between drawn poses. */
-export function rasterizePose(input: Pose, look: ActionLook, facing = 1): SpritePath[] {
-  return gridToPaths(rasterizePoseGrid(input,look,facing), SPRITE_CELL);
+export function rasterizePose(input: Pose, look: ActionLook, facing = 1, view?: CourtView): SpritePath[] {
+  const grid = rasterizePoseGrid(input,look,facing,view);
+  return view ? courtPaths(grid) : gridToPaths(grid, SPRITE_CELL);
 }
-export function rasterizePoseGrid(input: Pose, look: ActionLook, facing = 1): SpriteGrid {
+export function rasterizePoseGrid(input: Pose, look: ActionLook, facing = 1, view?: CourtView): SpriteGrid {
   const p=facing<0?mirrorPose(input):input,t=playerTraits(look.playerId,look.appearance);
   const width = SPRITE_W / SPRITE_CELL, height = SPRITE_H / SPRITE_CELL;
   const grid: SpriteGrid = Array.from({ length: height }, () => Array(width).fill(null));
   const put = (x: number, y: number, color: string) => {
     if (y >= 0 && y < height && x >= 0 && x < width) grid[y][x] = color;
   };
-  if (!input.lean && !input.lie && JOINTS.every(joint => input[joint] === STAND[joint])) {
+  if (!view && !input.lean && !input.lie && JOINTS.every(joint => input[joint] === STAND[joint])) {
     const still = buildPlayerGrid({ ...look, view: facing < 0 ? 'left' : 'right' });
     still.forEach((row, y) => row.forEach((cell, x) => { if (cell) put(x + PAD_X / SPRITE_CELL, y + PAD_TOP / SPRITE_CELL, cell); }));
     return outlineGrid(grid);
   }
   const rect = (x: number, y: number, w: number, h: number, color: string) => {
-    paintSpriteRect(x + PAD_X, y + PAD_TOP, w, h, (column, row) => put(column, row, color));
+    const x0 = x + PAD_X, y0 = y + PAD_TOP;
+    for (let i = y0; i < y0 + h; i++) grid[i]?.fill(color, Math.max(0, x0), x0 + w);
   };
   // Integer Bresenham strokes: small square brushes, deliberately stepped edges.
   const line=(a:P,b:P,w:number,c:string)=>{
@@ -524,54 +622,66 @@ export function rasterizePoseGrid(input: Pose, look: ActionLook, facing = 1): Sp
   };
   const {c:skin,d:dark}=arcadeSkinShade(t.skin);
   const kit=hex(look.primary,'#1d428a'),trim=hex(look.secondary,'#ffc72c'),kitDark=mix(kit,PLAYER_INK,.24);
-  const bx=Math.round(p.body[0]*RIG_X_SCALE),by=Math.round(p.body[1]*RIG_Y_SCALE),lean=Math.round((p.lean??0)*RIG_LEAN_SCALE);
+  const bx=Math.round(p.body[0]*RIG_X_SCALE),by=rigOffset(p)[1],lean=Math.round((p.lean??0)*RIG_LEAN_SCALE);
   const joint=(v:P):P=>{const q=rigPoint(v);return[q[0]+bx+lean,q[1]+by];};
   const place=(x:number,y:number):P=>p.lie
     ? [PLAYER_CENTER_X+bx+p.lie*(PLAYER_HIP_Y-y),PLAYER_HIP_Y+by+Math.round((x-PLAYER_CENTER_X)*.5)]
     : [x+bx+lean,y+by];
-  const leg=(hip:P,k:P,f:P)=>{
+  const leg=(hip:P,k:P,f:P,near:boolean)=>{
     const knee=rigPoint(k),foot=rigPoint(f),ankle:P=[foot[0],foot[1]-5];
-    line(hip,knee,9,skin);line(knee,ankle,7,skin);
-    line([knee[0]+2,knee[1]],[ankle[0]+2,ankle[1]],1,dark);
-    rect(ankle[0]-4,ankle[1]-1,8,5,WHITE);rect(ankle[0]-4,ankle[1]-1,8,1,trim);
-    drawPlayerShoe(rect,foot[0],foot[1],kit,kitDark,trim,facing);
+    const color = near ? skin : dark;
+    line(hip,knee,8,color);line(knee,ankle,7,color);
+    line([knee[0]+2,knee[1]],[ankle[0]+2,ankle[1]],view?2:1,dark);
+    rect(ankle[0]-4,ankle[1]-4,8,5,WHITE);rect(ankle[0]-4,ankle[1]-4,8,2,trim);
+    const direction = view === 'back' || view === 'front' ? (foot[0]<PLAYER_CENTER_X?-1:1) : facing;
+    drawPlayerShoe(rect,foot[0],foot[1],kit,kitDark,trim,direction);
   };
-  leg(place(39,PLAYER_HIP_Y),p.lK,p.lF);leg(place(57,PLAYER_HIP_Y),p.rK,p.rF);
-  const arm=(shoulder:P,e:P,h:P,sleeve:boolean,band:boolean)=>{
-    const sh=place(...shoulder),el=p.lie?rigPoint(e):joint(e),hand=p.lie?rigPoint(h):joint(h);
-    const a=sleeve?WHITE:skin,shade=sleeve?'#b9bdc9':dark;
-    line(sh,el,8,a);line(el,hand,6,a);
-    if(band)rect(hand[0]-3,hand[1]-5,7,3,trim);
-    rect(hand[0]-3,hand[1]-2,7,5,skin);
-    rect(hand[0]-2,hand[1]+3,5,1,shade);
-    rect(hand[0]-3,hand[1]-3,3,2,skin);
-    rect(hand[0]+2,hand[1],2,3,shade);
+  // Narrow the hips during a crossing stride. Draw the rear leg first so
+  // the toe of the lifted shoe can pass behind the weight-bearing ankle.
+  const span=p.lK[0]>=p.rK[0]?4:8;
+  const firstLeft=p.lF[1]<p.rF[1] || (p.lF[1]===p.rF[1]&&facing<0);
+  const legAt=(side:ArmSide,near:boolean)=>leg(place(PLAYER_CENTER_X+span*side,PLAYER_HIP_Y),
+    side<0?p.lK:p.rK,side<0?p.lF:p.rF,near);
+  legAt(firstLeft?-1:1,p.lF[1]===p.rF[1]); legAt(firstLeft?1:-1,true);
+  const arm=(side:ArmSide,e:P,h:P,sleeve:boolean,band:boolean)=>{
+    const sh=place(...armSocket(side,view)),el=p.lie?rigPoint(e):joint(e),hand=p.lie?rigPoint(h):joint(h);
+    paintArm(rect,line,side,fitArm(side,sh,el,hand,!!p.lie),skin,dark,sleeve,band?trim:null);
   };
-  // Far arm behind the body in profile, then the head/jersey, then the near arm.
-  const leftNear=facing<0;
-  const left=()=>arm([38,PLAYER_SHOULDER_Y],p.lE,p.lH,t.sleeve,t.seed%3===0);
-  const right=()=>arm([60,PLAYER_SHOULDER_Y],p.rE,p.rH,false,t.seed%4<2);
-  (leftNear?right:left)();
-  const up=upperBody(look,facing);
-  up.forEach((row, y) => row.forEach((cell, x) => {
-    if (!cell) return;
-    const [px, py] = place((x + .5) * SPRITE_CELL, (y + .5) * SPRITE_CELL);
-    put(Math.floor((px + PAD_X) / SPRITE_CELL), Math.floor((py + PAD_TOP) / SPRITE_CELL), cell);
-  }));
-  (leftNear?left:right)();
-  return outlineGrid(grid);
+  // A defender facing us shows both palms. Arms reaching toward the far
+  // sideline disappear behind the jersey, then emerge above the shoulders.
+  const leftNear=facing>0;
+  const back=view?.startsWith('back') ?? false;
+  const left=()=>arm(-1,p.lE,p.lH,!!t.sleeve&&!back,(back?t.seed%4<2:t.seed%3===0));
+  const right=()=>arm(1,p.rE,p.rH,!!t.sleeve&&back,(back?t.seed%3===0:t.seed%4<2));
+  const leftFront=view==='front'||(!back&&leftNear);
+  const rightFront=view==='front'||(!back&&!leftNear);
+  if (!leftFront) left();
+  if (!rightFront) right();
+  const up=upperBody(look, view ?? (facing < 0 ? 'frontLeft' : 'frontRight'));
+  for (const [x, y, len, color] of up) {
+    if (!p.lie) {
+      const start = x + bx + lean + PAD_X;
+      grid[y + by + PAD_TOP]?.fill(color, start, start + len);
+    } else for (let i = 0; i < len; i++) {
+      const [px, py] = place(x + i + .5, y + .5);
+      put(Math.floor(px + PAD_X), Math.floor(py + PAD_TOP), color);
+    }
+  }
+  if (leftFront) left();
+  if (rightFront) right();
+  return view ? courtOutline(grid) : outlineGrid(grid);
 }
 
 // ---------------------------------------------------------------- cache
 
 const cache = new Map<string, SpritePath[]>();
 /** One player in one frame (and facing), drawn once and reused. */
-export function actionSprite(frameId: string, pose: Pose, look: ActionLook, facing = 1): SpritePath[] {
-  const key = `${frameId}|${facing < 0 ? 'L' : 'R'}|${lookKey(look)}`;
+export function actionSprite(frameId: string, pose: Pose, look: ActionLook, facing = 1, view?: CourtView): SpritePath[] {
+  const key = `${frameId}|${view ?? ''}|${facing < 0 ? 'L' : 'R'}|${lookKey(look)}`;
   let hit = cache.get(key);
   if (!hit) {
-    if (cache.size >= 4000) cache.delete(cache.keys().next().value!);
-    hit = rasterizePose(pose, look, facing);
+    if (cache.size >= 2800) cache.delete(cache.keys().next().value!);
+    hit = rasterizePose(pose, look, facing, view);
     cache.set(key, hit);
   }
   return hit;

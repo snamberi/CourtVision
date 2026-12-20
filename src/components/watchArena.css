@@ -1,0 +1,17 @@
+/* Group selectors let a single change on the bowl drive a staggered reaction. */
+.court-bowl .bowl-hands { display: none; }
+.court-bowl .bowl-stand,
+.court-bowl:is([data-cheer="1"], [data-cheer="2"], [data-cheer="3"]) .bowl-wave-0,
+.court-bowl:is([data-cheer="2"], [data-cheer="3"]) .bowl-wave-1,
+.court-bowl[data-cheer="3"] .bowl-wave-2 {
+  transform: translateY(-6px);
+  & .bowl-hands { display: inline; }
+}
+@keyframes bowl-nod {
+  0%, 62%, 100% { transform: translateY(0); }
+  68%, 78% { transform: translateY(-2px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .court-bowl[data-cheer="0"] .bowl-wave-0:nth-child(3n):not(.bowl-stand) { animation: bowl-nod 4s steps(2) infinite; }
+  .court-bowl[data-cheer="0"] .bowl-wave-2:nth-child(2n):not(.bowl-stand) { animation: bowl-nod 5s steps(2) -2s infinite; }
+}

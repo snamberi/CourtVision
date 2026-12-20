@@ -8,7 +8,9 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FilmMoment } from '../simulation/filmRoom';
 import type { GameResult } from '../simulation/boxscore';
 import type { PlayerSeason } from '../simulation/types';
-import { hotHand, playbackClock, playbackForEntry, playbackScore } from '../simulation/gamePlayback';
+import { hotHand, playbackClock, playbackForEntry } from '../simulation/gamePlayback';
+import { advanceCursor, broadcastClocks, broadcastScore, sampleSegment, watchTimeline } from '../visuals/watchTimeline';
+import { limitZoom, MAX_ZOOM } from '../visuals/watchCamera';
 import { courtFrame, courtShot, replayDuration, type CourtFrame } from '../simulation/courtMotion';
 import type { PossessionLogEntry, PossessionPlayback } from '../simulation/boxscore';
 import { PixelIcon } from './PixelIcon';
@@ -24,20 +26,19 @@ import type { ClipWriter } from '../share/clipGif';
 import { track } from '../analytics/track';
 
 const CLIP_FPS=12;
+const EMPTY_ROSTER: PlayerSeason[] = [];
 
 const THREES=['corner3','aboveBreak3','pullUp3','catchAndShoot3','stepback'];
 /** Broadcast-style call for the current phase. Names come only from the recorded possession. */
 function liveCall(frame:CourtFrame,play:PossessionPlayback,entry:PossessionLogEntry):string{
-  const shooter=play.shooterId??entry.ballHandlerId,handler=play.passerId??entry.ballHandlerId,three=THREES.includes(play.shotType??'');
+  const shooter=play.shooterId??entry.ballHandlerId,handler=frame.carrier??entry.ballHandlerId,three=THREES.includes(play.shotType??'');
   const ph=frame.phase;
-  const timeout=entry.events.find(e=>e.endsWith(' timeout'));
-  if(timeout&&ph==='Bring it up')return `TIMEOUT — ${timeout.replace(' timeout','')} huddles up.`;
   if(ph.startsWith('Free throw'))return `${shooter} at the line · ${ph.replace('Free throw ','').replace(' of ','/')}`;
   switch(ph){
     case 'Bring it up':return `${handler} brings it up the floor.`;
     case 'Second chance':return `Second chance! ${handler} resets it after the offensive board.`;
     case 'Pick and roll':return `${handler} comes off the ball screen…`;
-    case 'Pass':case 'Bounce pass':return `${play.passerId} finds ${play.shooterId}.`;
+    case 'Pass':case 'Bounce pass':case 'Swing pass':return frame.passing ? `${frame.passing.from} finds ${frame.passing.to}.` : 'Moving the ball.';
     case 'Drive & gather':return `${shooter} attacks the basket…`;
     case 'Set for the shot':return `${shooter} squares up…`;
     case 'Three-point attempt':return `${shooter} fires ${play.shotType==='corner3'?'from the corner':'from deep'}…`;
@@ -50,7 +51,7 @@ function liveCall(frame:CourtFrame,play:PossessionPlayback,entry:PossessionLogEn
     case 'Rebound':return entry.debug?.offensiveRebound===true?`${play.rebounderId} crashes the offensive glass!`:`${play.rebounderId} cleans up the glass.`;
     case 'Loose ball':return 'Loose ball on the floor!';
     case 'Steal':case 'Breakaway':return `${play.stealerId} picks it off and he's gone!`;
-    case 'Turnover':return `Turnover — ${handler} gives it away.`;
+    case 'Turnover':return `Turnover — ${entry.ballHandlerId} gives it away.`;
     case 'Whistle':return `Whistle! ${shooter} is fouled.`;
     case 'Inbound':return 'Ball inbounded.';
     case 'Outlet':return 'Outlet pass, pushing the other way.';
@@ -120,7 +121,7 @@ const BIG_KINDS=new Set<Highlight['kind']>(['gameWinner','dunk','block','clutchT
 const BIG_CALL:Partial<Record<Highlight['kind'],string>>={gameWinner:'GAME-WINNER!',dunk:'SLAM!',block:'REJECTED!',clutchThree:'BANG!',andOne:'AND ONE!'};
 const BIG_HIT_MS=1300,BIG_SLOW=.35;
 
-export function WatchGame({game,home,away,homeRoster=[],awayRoster=[],onBoxScore,startAt,coaching,rivalry,occasion,crowdFill,court,autoReel,myTeamId,onBookmark}:Props) {
+export function WatchGame({game,home,away,homeRoster=EMPTY_ROSTER,awayRoster=EMPTY_ROSTER,onBoxScore,startAt,coaching,rivalry,occasion,crowdFill,court,autoReel,myTeamId,onBookmark}:Props) {
   // The game's officiating crew: the same three for the same game.
   const crew=useMemo(()=>refCrew(game.seed??`${home.teamId}-${away.teamId}`),[game.seed,home.teamId,away.teamId]);
   const occasionBoost=occasion?({game7:.4,final:.32,cupFinal:.28,elimination:.25,playoff:.15,cup:.12} as const)[occasion.stakes]:0;
@@ -128,11 +129,20 @@ export function WatchGame({game,home,away,homeRoster=[],awayRoster=[],onBoxScore
   const total=game.possessionLog.length;
   const [cursor,setCursor]=useState(()=>startAt!=null?Math.max(0,Math.min(total,startAt)):0);
   const [playing,setPlaying]=useState(()=>!(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('reduce-motion')));
-  const [labels,setLabels]=useState(true);
+  const [labels,setLabels]=useState(false);
+  const [statStrip,setStatStrip]=useState(true);
   const [trail,setTrail]=useState(false);
-  const [shotChart,setShotChart]=useState(true);
-  // The full court is the default; a choice is remembered on this device.
-  const [camera,setCameraState]=useState<CourtCamera>(()=>{try{const v=localStorage.getItem('cv-court-camera');return v==='full'||v==='broadcast'||v==='follow'?v:'full';}catch{return 'full';}});
+  const [shotChart,setShotChart]=useState(false);
+  const [zoom,setZoomState] = useState(() => {
+    try { return limitZoom(Number(localStorage.getItem('cv-watch-zoom') || '1')); } catch { return 1; }
+  });
+  const setZoom = (value: number) => {
+    const n = limitZoom(value);
+    setZoomState(n);
+    try { localStorage.setItem('cv-watch-zoom', String(n)); } catch { /* Session only */ }
+  };
+  // Respect a returning viewer's choice, including the fixed full-court view.
+  const [camera,setCameraState]=useState<CourtCamera>(()=>{try{const v=localStorage.getItem('cv-court-camera');return v==='full'||v==='broadcast'||v==='follow'?v:'broadcast';}catch{return 'broadcast';}});
   const setCamera=(c:CourtCamera)=>{setCameraState(c);try{localStorage.setItem('cv-court-camera',c);}catch{/* storage blocked */}};
   const [sprites,setSpritesState]=useState<CourtSprites>(()=>{try{return localStorage.getItem('cv-court-sprites')==='v2'?'v2':'native';}catch{return 'native';}});
   const setSprites=(v:CourtSprites)=>{setSpritesState(v);try{localStorage.setItem('cv-court-sprites',v);}catch{/* storage blocked */}};
@@ -155,13 +165,14 @@ export function WatchGame({game,home,away,homeRoster=[],awayRoster=[],onBoxScore
   const arena=useRef<HTMLDivElement>(null);
   const audio=useRef<CourtAudio|null>(null);
   const [speed,setSpeed]=useState(1);
-  // Big-moment camera: a dunk, block or game-winner gets a zoom and a crowd flash, then a slow-motion replay.
+  // Pause on impact, then replay the same recorded play in slow motion.
   const [bigCam,setBigCam]=useState(()=>!(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('reduce-motion')));
   const [bigmo,setBigmo]=useState<{h:Highlight;phase:'hit'|'replay'}|null>(null);
   const bigSeen=useRef(new Set<number>());
   const finished=cursor>=total;
   const index=Math.min(Math.floor(cursor),Math.max(0,total-1));
-  const progress=finished?1:cursor-index;
+  const segments = useMemo(() => watchTimeline(game.possessionLog), [game]);
+  const { progress, elapsed, cutaway } = sampleSegment(segments[index], finished ? 1 : cursor-index);
   const completed=finished?total:index;
   const entry=game.possessionLog[index];
   const [bookmark, setBookmark] = useState<FilmMoment | null>(null);
@@ -170,14 +181,14 @@ export function WatchGame({game,home,away,homeRoster=[],awayRoster=[],onBoxScore
   const play=useMemo(()=>entry?playbackForEntry(entry):{},[entry]);
   const frame=useMemo(()=>entry?courtFrame(entry,progress,home.teamId,away.teamId,regulation,game.possessionLog[index-1]):null,[entry,progress,home.teamId,away.teamId,regulation,game,index]);
   const durations=useMemo(()=>game.possessionLog.map(replayDuration),[game]);
-  const score=playbackScore(game,completed);
+  const score=broadcastScore(game,index,frame,finished);
   const hot=useMemo(()=>hotHand(game,completed),[game,completed]);
   const allShots=useMemo(()=>game.possessionLog.map(e=>courtShot(e,home.teamId,regulation)),[game,home.teamId,regulation]);
   const shots=useMemo(()=>shotChart?allShots.slice(0,completed).filter(s=>s!==null):[],[allShots,completed,shotChart]);
   const ghosts=useMemo(()=>trail&&entry?[1,2,3,4].map(k=>progress-k*.012).filter(v=>v>=0).map(v=>courtFrame(entry,v,home.teamId,away.teamId,regulation,game.possessionLog[index-1]).ball):[],[trail,entry,progress,home.teamId,away.teamId,regulation,game,index]);
   const run=useMemo(()=>scoringRun(game.possessionLog,completed),[game,completed]);
   const mo=useMemo(()=>momentum(game.possessionLog,completed),[game,completed]);
-  const shotClock=useMemo(()=>{if(!entry||finished||game.shotClockSeconds===0||frame?.phase.startsWith('Free throw'))return undefined;const next=game.possessionLog[index+1];const dur=entry.durationSeconds??(next?.quarter===entry.quarter?Math.max(0,entry.clockSeconds-next.clockSeconds):Math.min(24,entry.clockSeconds));return Math.max(0,Math.min(game.shotClockSeconds??24,Math.ceil((game.shotClockSeconds??24)-dur*progress)));},[entry,finished,frame,game,index,progress]);
+  const { clock, shotClock } = broadcastClocks(game, index, frame, progress, finished || !!cutaway);
   const rosters=useMemo(()=>[...homeRoster,...awayRoster],[homeRoster,awayRoster]);
   const [teamHighlights,setTeamHighlights]=useState(false);
   const supportedTeam = myTeamId === home.teamId || myTeamId === away.teamId ? myTeamId : coaching?.teamId;
@@ -190,7 +201,8 @@ export function WatchGame({game,home,away,homeRoster=[],awayRoster=[],onBoxScore
   const reelPlays=useMemo(()=>reelFor(highlights,i=>durations[i]*.9),[highlights,durations]);
   const markers=useMemo(()=>highlights.filter(h=>h.index<completed&&h.score>=HIGHLIGHT_MIN),[highlights,completed]);
   const bigMoments=useMemo(()=>new Map(highlights.filter(h=>BIG_KINDS.has(h.kind)&&h.score>=HIGHLIGHT_MIN).map(h=>[h.index,h])),[highlights]);
-  const bigNow=bigCam&&playing&&!reel&&!bigmo&&progress>=.72?bigMoments.get(index):undefined;
+  const bigNow=bigCam && playing && speed <= 2 && !finished && !reel && !bigmo &&
+    (frame?.callout?.tone==='make' || frame?.phase==='Blocked') ? bigMoments.get(index) : undefined;
   useEffect(()=>{
     if(!bigNow||bigSeen.current.has(bigNow.index))return;
     bigSeen.current.add(bigNow.index);
@@ -198,26 +210,60 @@ export function WatchGame({game,home,away,homeRoster=[],awayRoster=[],onBoxScore
     const a=setTimeout(()=>setBigmo({h,phase:'hit'}),0);
     return()=>clearTimeout(a);
   },[bigNow]);
-  // After the zoom, rewind to the start of the move and play it again slowly.
+  // Rewind to the start of the move without replaying the preceding timeout.
   useEffect(()=>{
-    if(bigmo?.phase!=='hit')return;
+    if(!playing || bigmo?.phase!=='hit')return;
     const h=bigmo.h;
-    const t=setTimeout(()=>{setBigmo(m=>m&&m.h===h?{h,phase:'replay'}:m);setCursor(h.index+.3);},BIG_HIT_MS);
+    const segment=segments[h.index];
+    const moveStart=.3+.7*segment.stoppage/segment.duration;
+    const t=setTimeout(()=>{setBigmo(m=>m&&m.h===h?{h,phase:'replay'}:m);setCursor(h.index+moveStart);},BIG_HIT_MS);
     return()=>clearTimeout(t);
-  },[bigmo]);
+  },[bigmo,playing,segments]);
   useEffect(()=>{if(bigmo?.phase==='replay'&&(index>bigmo.h.index||finished)){const t=setTimeout(()=>setBigmo(null),0);return()=>clearTimeout(t);}},[bigmo,index,finished]);
   const rosterOrder=useMemo(()=>({home:Object.keys(game.homeBox.players),away:Object.keys(game.awayBox.players)}),[game]);
   const live=useMemo(()=>liveBoxScore(game.possessionLog,completed,home.teamId,away.teamId,rosterOrder),[game,completed,home.teamId,away.teamId,rosterOrder]);
   const recordChases=useMemo(()=>liveRecordChases50([live.home,live.away],game.recordTargets50??[]),[live,game]);
-  const clockLabel=finished?'FINAL':playbackClock(game,index,progress);
+  const clockLabel=finished?'FINAL':clock;
+
+  // Spotlight follows the ball. A shot in flight stays with its shooter. Never look
+  // up a final box line while the game is playing.
+  const focusId = frame?.focusId;
+  const points = frame?.pointsRevealed ?? 0;
+  const fieldResolved = frame?.fieldResolved;
+  const caughtBoard = frame?.phase==='Rebound';
+  const spotlight = useMemo(() => {
+    if (!statStrip || !focusId || finished) return undefined;
+    const isHome = !!entry?.onCourtHome.includes(focusId);
+    const original = (isHome ? live.home : live.away).lines.find(l=>l.playerId===focusId);
+    if (!original) return undefined;
+    const line = { ...original };
+    if (focusId === play.shooterId) {
+      line.pts += points;
+      if (fieldResolved) {
+        line.fgm += Number(!!play.shotMade); line.fga++;
+        if (THREES.includes(play.shotType??'')) { line.tpm+=Number(!!play.shotMade); line.tpa++; }
+      }
+    }
+    if (caughtBoard && focusId===play.rebounderId) {
+      if (entry.offenseTeamId===(isHome?home.teamId:away.teamId)) line.oreb++;
+      else line.dreb++;
+    }
+    return { line, number:rosters.find(p=>p.playerId===focusId)?.jerseyNumber, home:isHome };
+  }, [statStrip, focusId, finished, entry, live, points, play, fieldResolved, caughtBoard, home.teamId, away.teamId, rosters]);
 
   useEffect(()=>{
-    if (!playing || finished) return;
-    let frame=0,last=0;
-    const slow=bigmo?.phase==='replay'?BIG_SLOW:1;const tick=(now:number)=>{const elapsed=last?Math.min(100,now-last)*speed*slow:0;if(elapsed) setCursor(c=>{let remaining=elapsed;let next=c;while(remaining>0&&next<total){const i=Math.floor(next),duration=durations[i],available=(1-(next-i))*duration;if(remaining>=available){next=i+1;remaining-=available;}else {next+=remaining/duration;remaining=0;}}return Math.min(total,next);});last=now;frame=requestAnimationFrame(tick);};
-    frame=requestAnimationFrame(tick);
-    return ()=>cancelAnimationFrame(frame);
-  },[playing,finished,speed,total,durations,bigmo?.phase]);
+    if (!playing || finished || bigmo?.phase==='hit') return;
+    let raf=0, last=0;
+    const slow=bigmo?.phase==='replay' ? BIG_SLOW : 1;
+    const tick=(now:number)=>{
+      const delta = last ? Math.min(150, now-last)*speed*slow : 0;
+      if(delta) setCursor(c=>advanceCursor(segments,c,delta));
+      last=now;
+      raf=requestAnimationFrame(tick);
+    };
+    raf=requestAnimationFrame(tick);
+    return ()=>cancelAnimationFrame(raf);
+  },[playing,finished,speed,segments,bigmo?.phase]);
   useEffect(()=>{const hide=()=>{if(document.hidden)setPlaying(false);};document.addEventListener('visibilitychange',hide);return()=>document.removeEventListener('visibilitychange',hide);},[]);
 
   // Highlight reel: play each chosen possession, then cut straight to the next one.
@@ -240,7 +286,7 @@ export function WatchGame({game,home,away,homeRoster=[],awayRoster=[],onBoxScore
       else{setReel(null);setPlaying(false);setCursor(total);if(recording.current)void stopRecording();}
     }
   },[cursor,reel,total,stopRecording]);
-  const startReel=()=>{if(!reelPlays.length)return;setReel({plays:reelPlays,pos:0});setCursor(reelPlays[0].index+.08);setSpeed(1);setPlaying(true);};
+  const startReel=()=>{if(!reelPlays.length)return;setBigmo(null);setReel({plays:reelPlays,pos:0});setCursor(reelPlays[0].index+.08);setSpeed(1);setPlaying(true);};
   // A series reel: this game's best few moments (in game order), then the next game.
   const autoStarted=useRef(false),autoDone=useRef(false);
   useEffect(()=>{
@@ -263,7 +309,6 @@ export function WatchGame({game,home,away,homeRoster=[],awayRoster=[],onBoxScore
   };
   const recordVideo=async()=>{
     if(!arena.current||!canRecordReel()){setVideoStatus('Video recording is not supported in this browser.');return;}
-    setCamera('full');
     try{recording.current=startReelRecording(arena.current,audio.current?.stream());setIsRecording(true);}catch{setVideoStatus('This browser could not start a recording.');return;}
     setVideoStatus('Recording the reel… keep this tab open (about a minute).');
     startReel();
@@ -318,6 +363,8 @@ export function WatchGame({game,home,away,homeRoster=[],awayRoster=[],onBoxScore
   const clipEntry=clip?game.possessionLog[clip.h.index]:undefined;
   const clipProgress=clip?Math.min(1,clip.step/(clip.steps-1)):0;
   const clipFrame=useMemo(()=>clip&&clipEntry?courtFrame(clipEntry,clipProgress,home.teamId,away.teamId,regulation,game.possessionLog[clip.h.index-1]):null,[clip,clipEntry,clipProgress,home.teamId,away.teamId,regulation,game]);
+  const clipScore = clip && broadcastScore(game, clip.h.index, clipFrame, clipProgress >= 1 && clip.h.index===total-1);
+  const clipClocks = clip && broadcastClocks(game, clip.h.index, clipFrame, clipProgress, false);
   useEffect(()=>{
     if(!clip||!clipWriter.current||!clipStage.current)return;
     let live=true;
@@ -343,7 +390,10 @@ export function WatchGame({game,home,away,homeRoster=[],awayRoster=[],onBoxScore
   const nextHighlight=highlights.find(h=>h.index>index&&h.score>=HIGHLIGHT_MIN);
   const jumpTo=(h:Highlight)=>{setReel(null);setBigmo(null);setCursor(h.index+.02);setPlaying(true);};
   const reelNow=reel?reel.plays[reel.pos]:null;
-  const commentary=finished?'Final buzzer. The game is in the books.':progress>=.98?entry?.events.filter(e=>!e.endsWith(' has the ball')&&!e.startsWith('Action:')&&!e.endsWith(' timeout')).join(' · '):frame&&entry?liveCall(frame,play,entry):'Ready';
+  const commentary=cutaway
+    ? [cutaway.timeout && (cutaway.timeout===home.teamId ? home.name : away.name)+' calls timeout.',
+       cutaway.entering.length && cutaway.entering.join(', ')+' in.', cutaway.leaving.length && cutaway.leaving.join(', ')+' out.'].filter(Boolean).join(' ')
+    : finished?'Final buzzer. The game is in the books.':progress>=.98?entry?.events.filter(e=>!e.endsWith(' has the ball')&&!e.startsWith('Action:')&&!e.endsWith(' timeout')).join(' · '):frame&&entry?liveCall(frame,play,entry):'Ready';
   const coachAt=finished?total:progress===0?index:index+1;
   const theirTeam=coaching?(coaching.teamId===home.teamId?live.away:live.home):null;
   const coachRun=useMemo(()=>currentRun(game.possessionLog,coachAt),[game,coachAt]);
@@ -364,10 +414,10 @@ export function WatchGame({game,home,away,homeRoster=[],awayRoster=[],onBoxScore
   useEffect(()=>{if(coaching&&!spoke&&!finished&&halfAt>0&&index===halfAt&&progress<.05&&!halftimeShown.current){halftimeShown.current=true;setPlaying(false);setReel(null);setHalftimeOpen(true);}},[coaching,spoke,finished,halfAt,index,progress]);
   const myMargin=coaching?(coaching.teamId===home.teamId?score.home-score.away:score.away-score.home):0;
   const starters=useMemo(()=>{const first=game.possessionLog[0];return coaching&&first?(coaching.teamId===home.teamId?first.onCourtHome:first.onCourtAway):[];},[game,coaching,home.teamId]);
-  return <section ref={screen} className="watch-game" aria-label="Watch Game" tabIndex={0} onKeyDown={e=>{if(e.target!==e.currentTarget)return;if(e.code==='Space'){e.preventDefault();if(!finished)setPlaying(p=>!p);}if(e.code==='ArrowRight'){e.preventDefault();setPlaying(false);setCursor(c=>Math.min(total,Math.floor(c)+1));}if(e.code==='ArrowLeft'){e.preventDefault();setPlaying(false);setCursor(c=>Math.max(0,Math.floor(c)-1));}}}>
+  return <section ref={screen} className="watch-game watch-broadcast" data-playing={playing&&!finished} aria-label="Watch Game" tabIndex={0} onKeyDown={e=>{if(e.target!==e.currentTarget)return;if(e.code==='Space'){e.preventDefault();if(!finished)setPlaying(p=>!p);}if(e.code==='ArrowRight'){e.preventDefault();seek(Math.floor(cursor)+1);}if(e.code==='ArrowLeft'){e.preventDefault();seek(Math.max(0,Math.floor(cursor)-1));}}}>
     {occasion&&(occasion.stakes==='game7'||occasion.stakes==='final'||occasion.stakes==='cupFinal')&&<OccasionBanner occasion={occasion} />}<div className="watch-heading"><div><span className="pixel-eyebrow">{occasion?occasion.eyebrow:coaching?'COURTSIDE / COACHING LIVE':'COURTSIDE / POSSESSION REPLAY'}</span><h2>{occasion?occasion.title:'Watch Game'}</h2></div>{court?.rivalryWeek?<span className="watch-rivalry watch-rivalry-week" title={rivalry?.seriesText}><PixelIcon name="flame" size={14}/> RIVALRY WEEK · HYPE {court.rivalryWeek.hype}</span>:rivalry&&<span className="watch-rivalry" title={rivalry.seriesText}><PixelIcon name="flame" size={14}/> RIVALRY · {rivalry.level.toUpperCase()}</span>}<span className="watch-status">{reel?'HIGHLIGHTS':finished?'FINAL':playing?'PLAYING':'PAUSED'}</span></div>
     <div className="watch-live-header">
-    <div className="watch-scoreboard"><div><small>HOME</small><strong><TeamLink name={home.name} /></strong><b data-testid="watch-home-score">{score.home}</b></div><div className="watch-clock"><strong>{clockLabel}</strong>{game.targetScore&&<small>FIRST TO {game.targetScore}</small>}{!finished&&shotClock!=null&&<span className={`watch-shot-clock ${shotClock<=5?'urgent':''}`} aria-label={`Shot clock: ${shotClock} seconds`}>{shotClock}<small>SHOT</small></span>}<small>POSSESSION {Math.min(total,index+1)} / {total}</small></div><div><small>AWAY</small><strong><TeamLink name={away.name} /></strong><b data-testid="watch-away-score">{score.away}</b></div></div>
+    <div className="watch-scoreboard watch-sr"><div><small>HOME</small><strong><TeamLink name={home.name} /></strong><b data-testid="watch-home-score">{score.home}</b></div><div className="watch-clock"><strong>{clockLabel}</strong>{game.targetScore&&<small>FIRST TO {game.targetScore}</small>}{!finished&&shotClock!=null&&<span className={`watch-shot-clock ${shotClock<=5?'urgent':''}`} aria-label={`Shot clock: ${shotClock} seconds`}>{shotClock}<small>SHOT</small></span>}<small>POSSESSION {Math.min(total,index+1)} / {total}</small></div><div><small>AWAY</small><strong><TeamLink name={away.name} /></strong><b data-testid="watch-away-score">{score.away}</b></div></div>
     <MomentumMeter value={mo} homeName={home.name} awayName={away.name}/>
     </div>
     {soundNote&&!sound&&<p className="hint-text watch-sound-note">{soundNote}</p>}
@@ -375,18 +425,27 @@ export function WatchGame({game,home,away,homeRoster=[],awayRoster=[],onBoxScore
       onGive={(speech,boost)=>{setHalftimeOpen(false);const err=coaching.onCommand({kind:'speech',atPossession:halfAt,teamId:coaching.teamId,speech,boost,margin:myMargin});if(!err)setPlaying(true);}}
       onSkip={()=>{setHalftimeOpen(false);setPlaying(true);}}/>}
 
-    {clip&&clipFrame&&<div ref={clipStage} className="clip-stage" aria-hidden="true" inert><WatchCourt sprites={sprites} frame={clipFrame} home={home} away={away} rosters={rosters} crowdFill={occasion?1:crowdFill} arena={court?.arena} building={court?.building} rivalry={!!court?.rivalryWeek} duos={court?.duos} coaches={court?.coaches} refs={crew.map(r=>r.number)} labels camera="full" bug={{homeScore:clipProgress>=.98?clip.h.homeScoreAfter:playbackScore(game,clip.h.index).home,awayScore:clipProgress>=.98?clip.h.awayScoreAfter:playbackScore(game,clip.h.index).away,clock:playbackClock(game,clip.h.index,clipProgress).replace(' · ',' ')}}/></div>}
+    {clip&&clipFrame&&<div ref={clipStage} className="clip-stage" aria-hidden="true" inert><WatchCourt sprites={sprites} frame={clipFrame} home={home} away={away} rosters={rosters} crowdFill={occasion?1:crowdFill} arena={court?.arena} building={court?.building} rivalry={!!court?.rivalryWeek} duos={court?.duos} coaches={court?.coaches} refs={crew.map(r=>r.number)} labels={false} camera="full" bug={{homeScore:clipScore!.home,awayScore:clipScore!.away,clock:clipClocks!.clock.replace(' · ',' '),shotClock:clipClocks!.shotClock}}/></div>}
     {clipOut&&<Modal label="Highlight clip" onClose={()=>setClipOut(null)}>
-      <img src={clipOut.url} alt={clipOut.text} width={640} height={416}/>
+      <img src={clipOut.url} alt={clipOut.text} style={{ maxWidth:'100%', height:'auto' }}/>
       <div className="contest-actions">{typeof navigator.share==='function'&&<button className="primary" onClick={()=>void saveClip('share')}>Share</button>}<button className={typeof navigator.share==='function'?'':'primary'} onClick={()=>void saveClip('download')}>Download GIF</button><button className="link-button" onClick={()=>setClipOut(null)}>Close</button></div>
       <p className="hint-text">{(clipOut.blob.size/1024/1024).toFixed(1)} MB GIF · plays on Discord, X and in messages.{clipStatus?` ${clipStatus}`:''}</p>
     </Modal>}
-    <div ref={arena} className={`watch-stage ${bigmo&&camera!=='full'?`bigmo-${bigmo.phase}`:''} ${frame?.callout?.text==='SLAM!'&&playing&&(frame.callout.t??1)<.45?'slam-shake':''}`}>
+    <div ref={arena} className="watch-stage">
+      {frame && <>
+        <div className="watch-station" aria-hidden="true"><i>CourtVision</i><b>{coaching?'LIVE':reel?'REEL':finished?'FINAL':'REPLAY'}</b></div>
+        <div className="watch-quick">
+          <button type="button" aria-label={finished?'Replay game':playing?'Pause playback':'Resume playback'} onClick={()=>{
+            if(finished){seek(0);setPlaying(true);}else setPlaying(p=>!p);
+          }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={playing&&!finished?'M5 3H10V21H5ZM14 3H19V21H14Z':'M5 3L21 12L5 21Z'}/></svg></button>
+          <button type="button" aria-label="Cycle playback speed" title="Change speed" onClick={()=>{setBigmo(null);setSpeed(v=>v>=8?.5:v*2);}}>{speed}×</button>
+        </div>
+      </>}
       {bigmo&&<div className={`bigmo-tag ${bigmo.phase}`} role="status">{bigmo.phase==='hit'?<b>{BIG_CALL[bigmo.h.kind]??HIGHLIGHT_LABEL[bigmo.h.kind].toUpperCase()}</b>:<><b>REPLAY</b><small>slow motion · {bigmo.h.playerId}</small></>}</div>}
       {reelNow&&<div className="watch-reel-banner" role="status"><b>{autoReel?`${autoReel.label} · `:''}HIGHLIGHT {reel!.pos+1}/{reel!.plays.length}</b><span>{HIGHLIGHT_LABEL[reelNow.kind]} · {reelNow.text}</span><button onClick={()=>{setReel(null);setPlaying(false);if(recording.current)void stopRecording();}}>{isRecording?'Stop recording':'Exit reel'}</button></div>}
-      {frame?<WatchCourt sprites={sprites} frame={frame} home={home} away={away} rosters={rosters} crowdFill={occasion?1:crowdFill} arena={court?.arena} building={court?.building} rivalry={!!court?.rivalryWeek} duos={court?.duos} coaches={court?.coaches} refs={crew.map(r=>r.number)} crew={crew} hotId={hot?.playerId} labels={labels} trail={trail} camera={camera} ghosts={ghosts} shots={shots} bug={{homeScore:score.home,awayScore:score.away,clock:finished?'FINAL':clockLabel.replace(' · ',' '),shotClock}}/>:<p className="empty-state">This saved game has no possession log. Its final box score is still available.</p>}
+      {frame?<WatchCourt sprites={sprites} frame={frame} home={home} away={away} rosters={rosters} crowdFill={occasion?1:crowdFill} arena={court?.arena} building={court?.building} rivalry={!!court?.rivalryWeek} duos={court?.duos} coaches={court?.coaches} refs={crew.map(r=>r.number)} crew={crew} hotId={hot?.playerId} labels={labels} trail={trail} camera={camera} zoom={zoom} elapsed={elapsed} spotlight={spotlight} change={cutaway} ghosts={ghosts} shots={shots} bug={{homeScore:score.home,awayScore:score.away,clock:finished?'FINAL':clockLabel.replace(' · ',' '),shotClock}}/>:<p className="empty-state">This saved game has no possession log. Its final box score is still available.</p>}
     </div>
-    <div className="watch-transport"><div className="watch-controls"><button className="primary" disabled={finished} onClick={()=>setPlaying(p=>!p)}>{playing&&!finished?'Pause':'Play'}</button><button aria-pressed={camera==='follow'} onClick={()=>setCamera(camera==='follow'?'full':'follow')}>{camera==='follow'?'Follow ball: On':'Follow ball: Off'}</button><button aria-pressed={camera==='full'} onClick={()=>setCamera('full')}>Full court</button><label>Speed<select aria-label="Playback speed" value={speed} onChange={e=>setSpeed(+e.target.value)}>{[.5,1,2,4,8].map(v=><option key={v} value={v}>{v}×</option>)}</select></label><button aria-pressed={sound} className={sound?'sound-on':''} onClick={()=>void toggleSound()}>{sound?'Sound: On':'Sound: Off'}</button><button onClick={onBoxScore}>{finished?'View Box Score':'Skip to Box Score'}</button></div><div className="watch-controls watch-secondary-controls" role="group" aria-label="Replay navigation"><button disabled={cursor===0} onClick={()=>{setPlaying(false);setReel(null);setCursor(c=>Math.max(0,Math.floor(c)-1));}}>Previous Possession</button><button disabled={finished} onClick={()=>{setPlaying(false);setReel(null);setCursor(c=>Math.min(total,Math.floor(c)+1));}}>Next Possession</button><button disabled={!nextHighlight} onClick={()=>nextHighlight&&jumpTo(nextHighlight)}>Next Highlight</button><button disabled={finished} onClick={()=>{setCursor(total);setPlaying(false);setReel(null);}}>Sim to End</button><button onClick={()=>{setReel(null);setCursor(0);setPlaying(true);}}>Restart Replay</button></div></div>
+    <div className="watch-transport"><div className="watch-controls"><button className="primary" disabled={finished} onClick={()=>setPlaying(p=>!p)}>{playing&&!finished?'Pause':'Play'}</button><button aria-pressed={camera==='follow'} onClick={()=>setCamera(camera==='follow'?'broadcast':'follow')}>{camera==='follow'?'Follow ball: On':'Follow ball: Off'}</button><button aria-pressed={camera==='broadcast'} onClick={()=>setCamera('broadcast')}>Broadcast</button><button aria-pressed={camera==='full'} onClick={()=>setCamera('full')}>Full court</button><label>Speed<select aria-label="Playback speed" value={speed} onChange={e=>{setBigmo(null);setSpeed(+e.target.value);}}>{[.5,1,2,4,8].map(v=><option key={v} value={v}>{v}×</option>)}</select></label><button aria-pressed={sound} className={sound?'sound-on':''} onClick={()=>void toggleSound()}>{sound?'Sound: On':'Sound: Off'}</button><button onClick={onBoxScore}>{finished?'View Box Score':'Skip to Box Score'}</button></div><div className="watch-controls watch-secondary-controls" role="group" aria-label="Replay navigation"><button disabled={cursor===0} onClick={()=>seek(Math.max(0,Math.floor(cursor)-1))}>Previous Possession</button><button disabled={finished} onClick={()=>seek(Math.floor(cursor)+1)}>Next Possession</button><button disabled={!nextHighlight} onClick={()=>nextHighlight&&jumpTo(nextHighlight)}>Next Highlight</button><button disabled={finished} onClick={()=>seek(total)}>Sim to End</button><button onClick={()=>{seek(0);setPlaying(true);}}>Restart Replay</button></div></div>
     {onBookmark && entry && <div className="coach-row">
       <button type="button" onClick={() => {
         setPlaying(false);
@@ -414,7 +473,10 @@ export function WatchGame({game,home,away,homeRoster=[],awayRoster=[],onBoxScore
       <button className="primary" disabled={!bookmark.title.trim()}>Save bookmark</button>
       <button type="button" onClick={() => setBookmark(null)}>Cancel</button>
     </form>}
-    <details className="watch-options"><summary>Camera & display</summary><div><label>Camera<select aria-label="Court camera" value={camera} onChange={e=>setCamera(e.target.value as CourtCamera)}><option value="follow">Close-up (follows the ball)</option><option value="broadcast">Broadcast (TV)</option><option value="full">Full court</option></select></label><label>Players<select aria-label="Player style" value={sprites} onChange={e=>setSprites(e.target.value as CourtSprites)}><option value="native">Pixel players (96 px)</option><option value="v2">v2 characters (44 px chibi)</option></select></label><label><input type="checkbox" checked={bigCam} onChange={e=>{setBigCam(e.target.checked);if(!e.target.checked)setBigmo(null);}}/> Big-moment replays</label><label><input type="checkbox" checked={shotChart} onChange={e=>setShotChart(e.target.checked)}/> Shot chart</label><label><input type="checkbox" checked={labels} onChange={e=>setLabels(e.target.checked)}/> Player names</label><label><input type="checkbox" checked={trail} onChange={e=>setTrail(e.target.checked)}/> Ball trail</label><button onClick={async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(screen.current?.requestFullscreen)await screen.current.requestFullscreen();else setScreenMessage('Fullscreen is unavailable in this browser.');}catch{setScreenMessage('Your browser could not enter fullscreen.');}}}>Toggle Fullscreen</button></div>{screenMessage&&<p role="status">{screenMessage}</p>}</details>
+    <details className="watch-options"><summary>Camera & display</summary><div><label>Camera<select aria-label="Court camera" value={camera} onChange={e=>setCamera(e.target.value as CourtCamera)}><option value="follow">Close-up (follows the ball)</option><option value="broadcast">Broadcast (TV)</option><option value="full">Full court</option></select></label>
+      <label>Zoom <input aria-label="Camera zoom" type="range" min="90" max={MAX_ZOOM*100} step="5" value={Math.round(zoom*100)} disabled={camera==='full'} onChange={e=>setZoom(+e.target.value/100)}/>
+      <output>{camera==='full'?'Fixed':Math.round(zoom*100)+'%'}</output></label>
+      <label>Players<select aria-label="Player style" value={sprites} onChange={e=>setSprites(e.target.value as CourtSprites)}><option value="native">Pixel players (96 px)</option><option value="v2">v2 characters (44 px chibi)</option></select></label><label><input type="checkbox" checked={bigCam} onChange={e=>{setBigCam(e.target.checked);if(!e.target.checked)setBigmo(null);}}/> Big-moment replays</label><label><input type="checkbox" checked={shotChart} onChange={e=>setShotChart(e.target.checked)}/> Shot chart</label><label><input type="checkbox" checked={labels} onChange={e=>setLabels(e.target.checked)}/> Ball handler name</label><label><input type="checkbox" checked={statStrip} onChange={e=>setStatStrip(e.target.checked)}/> Player stats</label><label><input type="checkbox" checked={trail} onChange={e=>setTrail(e.target.checked)}/> Ball trail</label><button onClick={async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(screen.current?.requestFullscreen)await screen.current.requestFullscreen();else setScreenMessage('Fullscreen is unavailable in this browser.');}catch{setScreenMessage('Your browser could not enter fullscreen.');}}}>Toggle Fullscreen</button></div>{screenMessage&&<p role="status">{screenMessage}</p>}</details>
     <div className="watch-call" aria-live="polite" aria-atomic="true"><span className="pixel-eyebrow">COURTSIDE CALL</span><p><TeamText text={commentary ?? ''} /></p>{run&&<strong className="watch-run">{run.home?home.name:away.name} · {run.points}–0 RUN</strong>}{hot&&<strong className="hot-hand">ON FIRE · {hot.playerId} — {hot.threes} straight made threes</strong>}{finished&&!reel&&reelPlays.length>0&&<button className="primary watch-final-reel" onClick={startReel}><PixelIcon name="play" size={14}/> Watch the {reelPlays.length}-play highlight reel</button>}</div>
 
     {recordChases.length>0&&<aside className="watch-record-chases" aria-label="Record watch">{recordChases.map(r=><p key={r.key}><b>{r.broken?'RECORD BROKEN':'RECORD WATCH'}</b> · {r.text}</p>)}</aside>}
@@ -437,7 +499,7 @@ export function WatchGame({game,home,away,homeRoster=[],awayRoster=[],onBoxScore
         </>}
       </div>
     </div>}
-    <p className="hint-text">Results come from the recorded game; movement and ball physics reconstruct the action. Older saves reconstruct free-throw order from recorded totals. Space pauses; arrow keys step possessions when this viewer is focused. Sim to End counts no extra games.</p>
+    <p className="hint-text">Replay follows the recorded game. Older saves reconstruct free throws from recorded totals. Focus the viewer and press Space to pause or use the arrow keys to step through possessions.</p>
     <details className="watch-recent"><summary>Recent possessions</summary><ol>{game.possessionLog.slice(Math.max(0,completed-6),completed).reverse().map((p,i)=>{
       const at=completed-i-1;
       return <li key={at}><button type="button" onClick={()=>seek(at)}><strong>{playbackClock(game,at,1)}</strong> {p.events.join(' · ')} <span>{p.homeScoreAfter}–{p.awayScoreAfter}</span></button></li>;

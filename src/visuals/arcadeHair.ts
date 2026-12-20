@@ -17,7 +17,35 @@ const LOC_LENGTHS: Partial<Record<HairStyle, number>> = {
   dreadsShort: 29, dreadsMedium: 36, dreadsLong: 45, dreadsPiled: 32, boxBraids: 44,
 };
 
+/** Tuck the crown under a hat. Only braids and locs continue past the brim.
+ * Slicing every haircut at one row leaves disconnected tufts beside the ears. */
+export function drawFittedHair(r: Rect, style: HairStyle, hair: string, light: string, fade: string, covered: boolean) {
+  if (!covered || style === 'bald') return drawClassicHair(r, style, hair, light, fade);
+  drawClassicHair(r, 'lowFade', hair, light, fade);
+  if (LOC_LENGTHS[style]) drawLocks(r, style, hair, light, fade);
+}
+
+function drawLocks(r: Rect, cut: HairStyle, hair: string, light: string, fade: string) {
+  const length = LOC_LENGTHS[cut]!;
+  // The far eye ends at x=64. Frame the face and stagger the tapered ends.
+  r(34, 21, 1, length - 28, hair);
+  for (const [x, width, end] of [[29, 5, length], [35, 4, length-5], [65, 4, length-6], [69, 3, length-2]] as const) {
+    const start = x === 69 ? 22 : 20;
+    r(x, start, width, end - start - 1, hair);
+    r(x + 1, end - 1, width - 2, 1, hair);
+    if (end - start >= 7) r(x + 1, start + 2, 1, end - start - 6, light);
+    if (cut === 'boxBraids') r(x, end - 4, width, 1, fade);
+  }
+  r(32, 20, 5, 3, hair);
+  r(63, 20, 5, 3, hair);
+}
+
 export function drawClassicHair(r: Rect, cut: HairStyle, hair: string, light: string, fade: string) {
+  // The skull reaches y=11. A cropped cut still has a close layer over the dome.
+  if (cut === 'lowFade' || cut === 'buzzCut' || cut === 'waves' || cut === 'curlyShort' || cut === 'cornrows') {
+    pixelShape(r, cut === 'curlyShort' ? hair : fade,
+      [[34,22],[35,18],[40,13],[45,10],[54,10],[60,12],[65,17],[66,22],[57,19],[42,19]]);
+  }
   const silhouette = SHORT_CUTS[cut];
   if (silhouette) {
     const [top, width, temple] = silhouette;
@@ -64,10 +92,7 @@ export function drawClassicHair(r: Rect, cut: HairStyle, hair: string, light: st
     const top = cut === 'dreadsPiled' ? 4 : 9;
     r(38, top, 19, 4, hair); r(32, top + 3, 31, 10, hair);
     r(29, top + 8, 36, 15 - top, hair);
-    for (const [x, end] of [[29, locLength], [34, locLength - 5], [60, locLength - 6], [64, locLength - 2]] as const) {
-      r(x, 20, 5, end - 20, hair); r(x + 1, 22, 2, end - 24, light);
-      if (cut === 'boxBraids') r(x, end - 4, 5, 1, fade);
-    }
+    drawLocks(r, cut, hair, light, fade);
     r(42, top + 3, 8, 2, light);
     return;
   }
@@ -122,8 +147,14 @@ export function drawClassicBeard(r: Rect, style: BeardStyle, hair: string, light
     const [left, width, depth] = full;
     r(left, 37, 4, 6, hair); r(left + width - 4, 36, 4, 7, hair);
     r(left + 2, 42, width - 4, 3, hair);
-    r(left + 4, 44, width - 8, depth - 2, hair);
+    // Taper towards the chin, ending above the jersey number at row 54.
+    const length = Math.min(depth - 2, 10);
+    for (let i = 0; i < length; i++) {
+      const step = Math.floor(i / 2);
+      r(left + 4 + step * 2, 44 + i, width - 8 - step * 3, 1, hair);
+    }
     r(left + 7, 43, 5, 2, light);
+    if (style === 'lumberjackXL') r(left + 11, 46, 2, 4, light);
     return;
   }
 

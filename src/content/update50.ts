@@ -1,4 +1,4 @@
-import type { Release } from './whatsNew';
+import type { Release } from './whatsNew.ts';
 
 // Living Update 50 notes: append every subsequent user-requested feature/fix here.
 // Stable sequence key follows legacy date-shaped IDs; it is not a publication date.

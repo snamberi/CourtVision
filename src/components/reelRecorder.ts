@@ -9,7 +9,7 @@ function pickMime(): string {
 }
 export interface ReelRecording { stop: () => Promise<Blob> }
 export function startReelRecording(root: HTMLElement, audio?: MediaStream | null, width = 1280): ReelRecording {
-  const courtHeight = Math.round(width * 0.6), bugHeight = Math.round(width * 0.05);
+  const courtHeight = Math.round(width * 9 / 16), bugHeight = Math.round(width * 0.05);
   const canvas = document.createElement('canvas');
   canvas.width = width; canvas.height = courtHeight + bugHeight;
   const g = canvas.getContext('2d')!;
@@ -26,7 +26,10 @@ export function startReelRecording(root: HTMLElement, audio?: MediaStream | null
     const markup = serializer.serializeToString(svg).replace('<svg', `<svg width="${width}" height="${h}"`);
     const url = URL.createObjectURL(new Blob([markup], { type: 'image/svg+xml' }));
     const img = new Image();
-    img.onload = () => { g.drawImage(img, 0, y, width, h); URL.revokeObjectURL(url); resolve(); };
+    img.onload = () => {
+      g.fillStyle = '#100f19'; g.fillRect(0, y, width, h);
+      g.drawImage(img, 0, y, width, h); URL.revokeObjectURL(url); resolve();
+    };
     img.onerror = () => { URL.revokeObjectURL(url); resolve(); };
     img.src = url;
   });

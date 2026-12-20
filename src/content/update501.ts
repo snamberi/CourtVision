@@ -1,4 +1,4 @@
-import type { Release } from './whatsNew';
+import type { Release } from './whatsNew.ts';
 
 // Stable sequence key for the What's New popup, following Update 50.
 export const UPDATE_50_1: Release = {

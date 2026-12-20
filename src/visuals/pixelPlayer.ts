@@ -1,6 +1,6 @@
 import { drawPlayerHead } from './arcadeHead';
 import { mix, playerTraits, type SpriteGrid, type SpriteOptions } from './playerSprite';
-import { arcadeSkinShade, drawArcadeArms } from './wardrobeFit';
+import { arcadeSkinShade, drawArcadeArms, JERSEY_FEET } from './wardrobeFit';
 import { SPRITE_CELL } from './spriteGrid';
 
 /** Each native cell holds one palette color or transparency. */
@@ -100,7 +100,7 @@ function uniformTorso(rect: Stamp, kit: string, trim: string, shadow: string, li
   rect(54, 75, 9, 1, trim);
 }
 
-function standingLegs(rect: Stamp, skin: string, shadow: string, kit: string, kitDark: string, trim: string) {
+function standingLegs(rect: Stamp, skin: string, shadow: string, kit: string, kitDark: string, trim: string, shoes: boolean) {
   bands(rect, 75, [[3, 54, 8], [3, 55, 8], [4, 56, 7]], shadow);
   rect(56, 77, 4, 4, skin);
   rect(56, 83, 7, 4, CREAM);
@@ -108,8 +108,9 @@ function standingLegs(rect: Stamp, skin: string, shadow: string, kit: string, ki
   rect(42, 78, 3, 3, shadow);
   rect(40, 81, 3, 3, shadow);
   rect(35, 84, 8, 4, CREAM);
-  drawPlayerShoe(rect, 60, 90, kit, kitDark, trim);
-  drawPlayerShoe(rect, 38, 92, kit, kitDark, trim, -1);
+  if (shoes) for (const leg of [JERSEY_FEET.far, JERSEY_FEET.near]) {
+    drawPlayerShoe(rect, leg.ankle, leg.floor - 2, kit, kitDark, trim, leg.toes);
+  }
 }
 
 const color = (value: string, fallback: string) =>
@@ -159,7 +160,7 @@ export function buildPixelPlayer(opts: SpriteOptions): SpriteGrid {
   const kitLight = mix(kit, CREAM, .23), kitDark = mix(kit, INK, .32);
   const skin = traits.skin, highlight = mix(skin, '#ffe2af', .23);
   const skinDark = mix(skin, '#442329', .39);
-  if (opts.legs !== false) standingLegs(rect, skin, skinDark, kit, kitDark, trim);
+  if (opts.legs !== false) standingLegs(rect, skin, skinDark, kit, kitDark, trim, opts.shoes !== false);
   const uniform = opts.uniform !== false;
   const showArms = opts.pose !== 'none' && opts.pose !== 'raise';
   rect(46, 43, 10, 8, skinDark);
