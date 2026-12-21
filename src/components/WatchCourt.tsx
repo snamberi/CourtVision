@@ -68,6 +68,7 @@ interface WatchCourtProps {
   camera?: CourtCamera; zoom?: number; elapsed?: number; sprites?: CourtSprites;
   labels?: boolean; hotId?: string; trail?: boolean; ghosts?: CourtBall[]; shots?: CourtShot[];
   bug?: CourtBug; spotlight?: Spotlight; change?: Cutaway;
+  numbers?: boolean; clean?: boolean; intensity?: number;
   crowdFill?: number; arena?: Partial<Record<'scoreboard'|'lights'|'crowd'|'mascot', number>>;
   building?: { name: string; suites: number }; rivalry?: boolean; duos?: Set<string>;
   coaches?: { home?: CoachLook; away?: CoachLook }; refs?: number[]; crew?: RefCrewMember[];
@@ -87,7 +88,7 @@ function lightKit(team: TeamIdentity) {
 export function WatchCourt({
   frame, home, away, rosters, hotId, sprites='native', labels=true, trail=false,
   camera='broadcast', zoom=1, elapsed, ghosts=[], shots=[], bug, spotlight, change,
-  crowdFill=1, arena, building, rivalry=false, duos, coaches, refs, crew,
+  crowdFill=1, arena, building, rivalry=false, duos, coaches, refs, crew, numbers=true, clean=false, intensity=.65,
 }: WatchCourtProps) {
   const hi = useIdentity(home), ai = useIdentity(away), id = useId().replace(/:/g,'');
   const homeKit = useMemo(() => lightKit(ai)
@@ -103,20 +104,21 @@ export function WatchCourt({
     return [side(home.teamId), side(away.teamId)];
   }, [rosters, onCourt, home.teamId, away.teamId]);
   const timeout = change?.timeout;
-  const { svg, viewBox, tight, unit } = useWatchCamera(frame, timeout ? 'full' : camera, zoom, elapsed);
+  const { svg, viewBox, tight, unit, compact, portrait } = useWatchCamera(frame, timeout ? 'full' : camera, zoom, elapsed);
   const players = (change ? beforePlay(frame.players, home.teamId, change) : frame.players)
     .map(projectFloor).sort((a,b)=>a.y-b.y);
   const ball = projectFloor(frame.ball), hoop = projectFloor(frame.hoop);
   const carrier = change ? undefined : frame.carrier;
   const call = change ? undefined : frame.callout;
-  const offense = frame.offenseTeamId === home.teamId ? 'home' : 'away';
+  const handler = players.find(a=>a.id===carrier);
+  const offense = (handler?.teamId??frame.offenseTeamId) === home.teamId ? 'home' : 'away';
   const reactionFor = (teamId: string) => {
     if (!call || call.t<=0 || call.t>=1) return 0;
     return (call.tone==='make' && frame.offenseTeamId===teamId) ||
       (call.tone==='defense' && frame.offenseTeamId!==teamId) ? call.t : 0;
   };
   const cheer = Math.sin(reactionFor(home.teamId)*Math.PI);
-  const hype = Math.max(rivalry ? .35 : 0, Math.round(cheer*6)/6);
+  const hype = Math.max(rivalry ? .35 : 0, Math.round(cheer*intensity*8)/8);
   const whistle = !!change || frame.phase==='Whistle' || call?.text==='FOUL';
   const coachPose = (teamId: string): CoachPose => {
     if (timeout) return 'point';
@@ -124,22 +126,24 @@ export function WatchCourt({
     return frame.offenseTeamId===teamId ? (Math.floor(ball.x/155)%2?'point':'down') : 'cross';
   };
   const visuals = new Map(players.map(a=>[a.id,fitRimContact(
-    presentAthlete(a,ball,hoop,a.id===carrier,rosterById.get(a.id)?.attributes.physical.heightInches),sprites,
+    presentAthlete(a,ball,hoop,a.id===carrier,rosterById.get(a.id)?.attributes?.physical?.heightInches,
+      rosterById.get(a.id)?.attributes?.physical?.weightLbs),sprites,
   )]));
   const athlete = (a: CourtActor) => <Athlete actor={a} player={rosterById.get(a.id)} identity={a.teamId===home.teamId?homeKit:ai}
-    hot={a.id===hotId} visual={visuals.get(a.id)!} sprites={sprites} unit={unit}/>;
-  const handler = players.find(a=>a.id===carrier);
+    hot={a.id===hotId} visual={visuals.get(a.id)!} numbers={numbers} sprites={sprites} unit={unit}/>;
+  const transfer=handler?.anim?.kind==='behindBack' ? handler.anim.t%0.5 : 0;
   const finishing = handler?.anim?.kind==='dunk'||handler?.anim?.kind==='alleyOop';
   const ballDepth = frame.net>0&&ball.z>16 ? hoop.y-.1
+    : handler && transfer>.2 && transfer<.3 ? handler.y-.1
     : handler&&finishing&&ball.z>=34 ? Math.max(handler.y,hoop.y)+.1 : (handler?.y??ball.y)+.1;
   const depthLayers = [
     ...players.map(a=>({key:a.id, y:a.y, node:athlete(a)})),
     ...[100,900].map(x=>({key:'hoop-'+x, y:hoop.y, node:<g transform={`translate(0,${hoop.y-310})`}>
       <Hoop x={x} pad={hi.primary} net={hoop.x===x?frame.net:0} rim={hoop.x===x?frame.rim??0:0}
-        shotClock={bug?.shotClock} clock={bug?.clock}/>
+        shotClock={clean?undefined:bug?.shotClock} clock={clean?undefined:bug?.clock}/>
     </g>})),
     // The near lip and moving mesh sit in front of a ball dropping through the hoop.
-    ...(!timeout ? [{key:'ball', y:ballDepth, node:<Ball ball={ball} unit={unit}/>}]:[]),
+    ...(!timeout ? [{key:'ball', y:ballDepth, node:<Ball ball={ball} unit={unit} compact={compact}/>}]:[]),
   ].sort((a,b)=>a.y-b.y);
   const center = players.reduce((s,a)=>s+a.x,0)/Math.max(1, players.length);
   const sideline = 500 + (center-500)*.84;
@@ -147,9 +151,9 @@ export function WatchCourt({
   const phase = timeout ? 'Timeout' : change ? 'Substitution' : frame.phase;
   const duo = call?.tone==='make' && frame.duo && duos?.has(frame.duo.key) ? frame.duo : null;
   return <div className="watch-arena" data-tight={tight}>
-    <svg ref={svg} className="watch-court" viewBox={viewBox} role="img" aria-label={`${home.name} home court. ${phase}.`}>
+    <svg ref={svg} className="watch-court" viewBox={viewBox} style={portrait?{aspectRatio:'4 / 3'}:undefined} role="img" aria-label={`${home.name} home court. ${phase}.`}>
       <g transform={`scale(1,${DEPTH})`}>
-        <Arena home={home} identity={hi} awayKit={ai} id={id} hype={hype} fill={rivalry ? 1 : crowdFill} loud={arena?.crowd} rivalry={rivalry} building={building}/>
+        <Arena home={home} identity={hi} awayKit={ai} id={id} hype={hype} beat={Math.floor((elapsed??0)/500)} fill={rivalry ? 1 : crowdFill} loud={arena?.crowd} rivalry={rivalry} building={building}/>
         {!!arena?.lights && <ArenaLights level={arena.lights} identity={hi}/>}
         {shots.length>0 && <ShotChart shots={shots} home={home.teamId} homeColor={hi.primary} awayColor={ai.primary}/>}
       </g>
@@ -167,17 +171,17 @@ export function WatchCourt({
       {!timeout && <BallShadow ball={ball}/>}
       {players.map(a=><GroundPlayer key={a.id} actor={a} visual={visuals.get(a.id)!} ring={a.teamId===home.teamId?hi.primary:ai.primary} carrier={a.id===carrier}/>)}
       {depthLayers.map(layer=><g key={layer.key} data-depth-layer={layer.key}>{layer.node}</g>)}
-      {labels && handler && <g className="court-player-label" transform={`translate(${handler.x},${handler.y+17})`}>
-        <text textAnchor="middle" fill="#fffaf2" stroke="#191420" strokeWidth="2.8" paintOrder="stroke" fontFamily="monospace" fontWeight="bold" fontSize="10">{lastName(handler.id)}</text>
+      {!clean && labels && handler && <g className="court-player-label" transform={`translate(${Math.min(908,Math.max(92,handler.x))},${handler.y+(compact?28:18)})`}>
+        <text textAnchor="middle" fill="#fffaf2" stroke="#191420" strokeWidth="3.4" paintOrder="stroke" fontFamily="monospace" fontWeight="bold" fontSize={compact?19:12}>{lastName(handler.id)}</text>
       </g>}
-      {call && <g className="court-play-effects" pointerEvents="none">
+      {!clean && call && <g className="court-play-effects" pointerEvents="none">
         <Callout {...call} text={frame.celebration==='nightNight' ? 'NIGHT NIGHT' : call.text} y={call.y*DEPTH-21}/>
         {duo && <Callout text={`${lastName(duo.passer)} > ${lastName(duo.shooter)}`} x={call.x} y={call.y*DEPTH-6} t={call.t} tone="defense" size={10}/>}
       </g>}
     </svg>
-    {bug && <ScoreBug {...bug} home={hi} away={ai} offense={bug.clock==='FINAL' ? undefined : offense}/>}
-    {change ? <ChangeStrip change={change} home={hi} away={ai} homeId={home.teamId}/>
-      : spotlight && <StatStrip player={spotlight} identity={spotlight.home?hi:ai}/>}
+    {!clean && bug && <ScoreBug {...bug} home={hi} away={ai} offense={bug.clock==='FINAL' ? undefined : offense}/>}
+    {!clean && (change ? <ChangeStrip change={change} home={hi} away={ai} homeId={home.teamId}/>
+      : spotlight && <StatStrip player={spotlight} identity={spotlight.home?hi:ai}/>)}
     <div className="watch-arena-caption"><span>{home.name} arena</span>
       {crew&&<span className="watch-crew" title={crew.map(r=>r.role+': '+r.name+' #'+r.number).join(' · ')}>Officials: {crew.map(r=>r.name.split(' ').at(-1)+' #'+r.number).join(', ')}</span>}
       <span>{phase}</span>

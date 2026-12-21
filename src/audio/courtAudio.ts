@@ -10,6 +10,13 @@ export class CourtAudio {
   private crowdGain: GainNode | null = null;
   private noise: AudioBuffer | null = null;
   private lastDribble = 0;
+  private level = .55;
+  private lastCrowd = -1;
+
+  setVolume(level:number) {
+    this.level=Number.isFinite(level) ? Math.min(1,Math.max(0,level)) : .55;
+    if(this.master && this.ctx) this.master.gain.setTargetAtTime(this.level,this.ctx.currentTime,.012);
+  }
 
   get enabled() { return !!this.ctx && this.ctx.state === 'running'; }
 
@@ -19,7 +26,7 @@ export class CourtAudio {
     if (!this.ctx) {
       const ctx = new Ctor();
       this.ctx = ctx;
-      this.master = ctx.createGain(); this.master.gain.value = 0.55; this.master.connect(ctx.destination);
+      this.master = ctx.createGain(); this.master.gain.value = this.level; this.master.connect(ctx.destination);
       const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), data = buffer.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
       this.noise = buffer;
@@ -45,7 +52,8 @@ export class CourtAudio {
 
   /** 0 = quiet arena, 1 = everyone on their feet. */
   crowd(level: number) {
-    if (!this.enabled || !this.crowdGain) return;
+    if (!this.enabled || !this.crowdGain || this.lastCrowd===level) return;
+    this.lastCrowd=level;
     this.crowdGain.gain.setTargetAtTime(0.05 + Math.max(0, Math.min(1, level)) * 0.32, this.ctx!.currentTime, 0.35);
   }
   dribble() {
@@ -58,6 +66,20 @@ export class CourtAudio {
     this.burst(.035, 1800, 'bandpass', .12, 1.4);
   }
   swish() { this.burst(.32, 3200, 'highpass', .28, .9); }
+  backboard() {
+    this.burst(.4,320,'bandpass',.125,2);
+    this.burst(.14,1700,'bandpass',.065,1.2);
+  }
+  /** Two crowd accents and a pair of claps. Schedule on the audio clock
+   * so a late paint can't pile four sounds onto the same frame. */
+  chant() {
+    for (const delay of [0,.91]) {
+      this.burst(.27,580,'bandpass',.23,.85,true,delay);
+      this.burst(.33,890,'bandpass',.27,1.2,true,delay+.28);
+      this.burst(.21,2300,'highpass',.10,1,false,delay+.61);
+      this.burst(.19,2300,'highpass',.10,1,false,delay+.76);
+    }
+  }
   private lastSqueak = 0;
   /** Sneakers on hardwood: a short high chirp on a hard cut, a crossover or a step-back. */
   squeak() {
@@ -71,7 +93,7 @@ export class CourtAudio {
     o.connect(f).connect(g).connect(this.master!); o.start(now); o.stop(now + .11);
   }
   /** A buzzer-beater or a game-winner: the horn, then the whole building. */
-  eruption() { announce("What a finish! The arena is on its feet!"); this.buzzer(); this.burst(.85, 900, 'bandpass', 2.6, .5, true); this.burst(.35, 2400, 'bandpass', 1.8, .8, true); }
+  eruption() { announce("What a finish! The arena is on its feet!",this.level); this.burst(.85, 900, 'bandpass', 2.6, .5, true); this.burst(.35, 2400, 'bandpass', 1.8, .8, true); }
   rim() {
     const ctx = this.ctx; if (!this.enabled || !ctx) return;
     const now = ctx.currentTime;
@@ -100,7 +122,7 @@ export class CourtAudio {
   }
   /** A dunk: the rim rattles, a low thud through the floor, and the building gets loud. */
   dunk(loud: boolean) {
-    if (this.enabled && loud) announce("Throws it down!");
+    if (this.enabled && loud) announce("Throws it down!",this.level);
     const ctx = this.ctx; if (!this.enabled || !ctx) return;
     const now = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'sine'; o.frequency.setValueAtTime(90, now); o.frequency.exponentialRampToValueAtTime(38, now + .28);
@@ -110,13 +132,13 @@ export class CourtAudio {
     this.burst(loud ? .7 : .25, 850, 'bandpass', loud ? 2.2 : 1.1, .5, true);
   }
   /** A made three: a quick rising crowd pop. */
-  pop(loud: boolean) { if (this.enabled && loud) announce("From downtown! Three points!"); this.burst(loud ? .42 : .14, 1100, 'bandpass', loud ? 1.2 : .7, .7, true); }
+  pop(loud: boolean) { if (this.enabled && loud) announce("From downtown! Three points!",this.level); this.burst(loud ? .42 : .14, 1100, 'bandpass', loud ? 1.2 : .7, .7, true); }
   /** Home crowd reaction. `loud` for a home basket or stop, soft murmur for the visitors. */
   cheer(loud: boolean) { this.burst(loud ? .5 : .14, loud ? 900 : 600, 'bandpass', loud ? 1.6 : .9, .6, true); }
 
-  private burst(volume: number, freq: number, type: BiquadFilterType, seconds: number, q = 1, swell = false) {
+  private burst(volume: number, freq: number, type: BiquadFilterType, seconds: number, q = 1, swell = false, delay=0) {
     const ctx = this.ctx; if (!this.enabled || !ctx || !this.noise) return;
-    const now = ctx.currentTime, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    const now = ctx.currentTime+delay, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     src.buffer = this.noise; src.loop = seconds > 1.9; f.type = type; f.frequency.value = freq; f.Q.value = q;
     if (swell) { g.gain.setValueAtTime(.001, now); g.gain.exponentialRampToValueAtTime(volume, now + seconds * .3); }
     else g.gain.setValueAtTime(volume, now);

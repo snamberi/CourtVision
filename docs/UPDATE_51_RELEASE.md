@@ -19,6 +19,10 @@
 - **See how the play develops.** Players fill transition lanes, set screens, cut, close out, and box out. Directional pixel sprites keep their custom looks and jerseys. Watch the ball leave the shooter's hand, hit the rim, or pull the net down.
 - **Read the game at a glance.** A compact scoreboard and player stat strip leave the floor clear. Turn on ball-handler names, shot charts, or trails in Camera & display. Both benches, the crowd, and the officials react to the recorded game.
 - **Replay the same result.** Scores change on made baskets and individual free throws. Watch substitutions and timeout huddles with the clock stopped. Saved games keep their original results.
+- **Watch the screen develop.** Guards use the pick, screeners dive or pop, and defenders can chase, switch, go under or drop. New games remember the play call. Older games reconstruct it from the saved action.
+- **Follow the rebound.** Watch players seal their opponents, secure the ball, then head upcourt or go straight back up for a putback. A long inbound gives the receiver time to meet the pass.
+- **Watch without overlays.** Open Camera & display and turn on Clean court to hide the scoreboard, names and event text. You can also toggle jersey numbers or adjust court volume. Portrait phones get a taller view and a larger ball.
+- **Catch a close finish.** The live box and player strip update at the scoring play. On a last-second heave, watch the ball in flight after the horn.
 
 ## Milestone Hunt
 

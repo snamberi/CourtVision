@@ -231,6 +231,8 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
       debug: { action: 'intentional foul', intentionalFoul: true, retainsBall: !plannedFoul.bonus, freeThrowOutcomes } };
   }
 
+  // Preserve the existing action choice for detailed replay. Keep it
+  // separate from debug.action, which also drives legacy log labels.
   const action: Action = !call || call.kind === 'threes' ? chooseAction(bh, rng, mods)
     : call.kind === 'pnr' ? 'pnr' : call.kind === 'iso' ? 'isolation' : call.kind === 'post' ? 'postUp'
     : call.shot === 'post' ? 'postUp' : call.shot === 'drive' ? 'drive' : 'isolation';
@@ -324,7 +326,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
       }
       addDelta(statDeltas, bh.playerId, { fta: 2, ftm: ftMakes, points: ftMakes, possessionsUsed: 1, clutchPoints: input.isClutch ? ftMakes : 0 });
       if (narrate) events.push(`${fouler.playerId} foul on ${bh.playerId}, in the bonus (${ftMakes}/2 FT)`);
-      return { ballHandlerId: bh.playerId, events, result: 'FOUL', statDeltas, pointsScored: ftMakes, debug: { foulProbability: nsFoulProb, freeThrowOutcomes } };
+      return { ballHandlerId: bh.playerId, events, result: 'FOUL', statDeltas, pointsScored: ftMakes, debug: { playCall: action, foulProbability: nsFoulProb, freeThrowOutcomes } };
     }
     if (narrate) events.push(`${fouler.playerId} non-shooting foul on ${bh.playerId}`);
   }
@@ -433,7 +435,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
     const offensiveRebound = offense.some(p => p.playerId === reboundWinner);
     if (narrate) events.push(credited ? `Rebound: ${reboundWinner}` : 'Out of bounds: team rebound');
     if (narrate && offensiveRebound) events.push(`Offensive rebound: ${credited ? reboundWinner : 'the offense'} keeps it alive`);
-    return { ballHandlerId: bh.playerId, events, result: 'MISS', statDeltas, pointsScored: 0, debug: { blockProbability: blockProb, shotType, offensiveRebound } };
+    return { ballHandlerId: bh.playerId, events, result: 'MISS', statDeltas, pointsScored: 0, debug: { playCall: action, blockProbability: blockProb, shotType, offensiveRebound } };
   }
 
   // Shooting foul check: a foul here sends the shooter to the line without the shot counting
@@ -452,7 +454,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
     }
     addDelta(statDeltas, shooter.playerId, { fta: ftAttempts, ftm: ftMakes, points: ftMakes, possessionsUsed: 1, clutchPoints: input.isClutch ? ftMakes : 0 });
     if (narrate) events.push(`${shooterDefender.playerId} shooting foul on ${shooter.playerId} (${ftMakes}/${ftAttempts} FT)`);
-    return { ballHandlerId: bh.playerId, events, result: 'FOUL', statDeltas, pointsScored: ftMakes, debug: { foulProbability: foulProb, shotType, contest, freeThrowOutcomes } };
+    return { ballHandlerId: bh.playerId, events, result: 'FOUL', statDeltas, pointsScored: ftMakes, debug: { playCall: action, foulProbability: foulProb, shotType, contest, freeThrowOutcomes } };
   }
 
   // Four-point line (a league office rule): some of the deepest threes are from behind it, harder and worth four.
@@ -523,7 +525,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
         if (narrate) events.push(`${assistCandidate.playerId} AST`);
       }
     }
-    return { ballHandlerId: bh.playerId, events, result: 'MAKE', statDeltas, pointsScored: points, debug: { makeProbability: shotResult.probability, shotType, contest, freeThrowOutcomes, ...(deep ? { deep } : {}) } };
+    return { ballHandlerId: bh.playerId, events, result: 'MAKE', statDeltas, pointsScored: points, debug: { playCall: action, makeProbability: shotResult.probability, shotType, contest, freeThrowOutcomes, ...(deep ? { deep } : {}) } };
   }
 
   if (narrate) events.push(`${shooter.playerId} ${shotType} MISS`);
@@ -531,7 +533,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
   const offensiveRebound = offense.some(p => p.playerId === reboundWinner);
   if (narrate) events.push(credited ? `Rebound: ${reboundWinner}` : 'Out of bounds: team rebound');
   if (narrate && offensiveRebound) events.push(`Offensive rebound: ${credited ? reboundWinner : 'the offense'} keeps it alive`);
-  return { ballHandlerId: bh.playerId, events, result: 'MISS', statDeltas, pointsScored: 0, debug: { makeProbability: shotResult.probability, shotType, contest, offensiveRebound, ...(deep ? { deep } : {}) } };
+  return { ballHandlerId: bh.playerId, events, result: 'MISS', statDeltas, pointsScored: 0, debug: { playCall: action, makeProbability: shotResult.probability, shotType, contest, offensiveRebound, ...(deep ? { deep } : {}) } };
 }
 
 /** Under the four-point line: the share of pull-up, step-back and above-the-break threes taken from behind it, and how much harder they are. */

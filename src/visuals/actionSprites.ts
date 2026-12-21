@@ -534,28 +534,35 @@ function mix(a: string, b: string, t: number): string {
 export type CourtView = PlayerView;
 export interface ActionLook { playerId: string; primary: string; secondary: string; jerseyNumber?: number | null; jerseyLabel?: string; age?: number; jerseyStyle?: 'classic' | 'stripe' | 'split'; appearance?: Appearance }
 
-type Run = readonly [x: number, y: number, length: number, color: string];
-const upperCache = new Map<string, Run[]>();
+interface UpperBody {
+  runs: Uint16Array;
+  palette: string[];
+}
+const upperCache = new Map<string, UpperBody>();
 const lookKey = (l: ActionLook) => `${l.playerId}|${l.primary}|${l.secondary}|${l.jerseyLabel ?? l.jerseyNumber ?? ''}|${l.age ?? ''}|${l.jerseyStyle ?? ''}|${l.appearance ? JSON.stringify(l.appearance) : ''}`;
-function upperBody(look: ActionLook, view: CourtView): Run[] {
+function upperBody(look: ActionLook, view: CourtView): UpperBody {
   const key = `${view}|${lookKey(look)}`;
   const cached = upperCache.get(key);
   if (cached) return cached;
   // Stamp horizontal color runs instead of scanning 9,216 portrait cells
   // for every new limb pose. Evict one old view at a time during long games.
-  const runs: Run[] = [];
+  const runs:number[]=[], palette:string[]=[];
   courtTorso(look, view).forEach((row, y) => {
     for (let x = 0; x < row.length;) {
       const color = row[x];
       let end = x + 1;
       while (end < row.length && row[end] === color) end++;
-      if (color) runs.push([x, y, end - x, color]);
+      if (color) {
+        const index=palette.indexOf(color);
+        runs.push(x, y, end - x, index < 0 ? palette.push(color)-1 : index);
+      }
       x = end;
     }
   });
   if (upperCache.size >= 280) upperCache.delete(upperCache.keys().next().value!);
-  upperCache.set(key, runs);
-  return runs;
+  const body={runs:Uint16Array.from(runs),palette};
+  upperCache.set(key, body);
+  return body;
 }
 
 const width = SPRITE_W / SPRITE_CELL, height = SPRITE_H / SPRITE_CELL;
@@ -594,35 +601,55 @@ function courtOutline() {
   }
 }
 
-/** Extend identical runs down through adjacent rows. This cuts down the SVG
- * commands to parse, paint and cache for the solid regions of a jersey. */
+// The same scratch memory is reused by a single synchronous paint. Store a
+// run as five small integers instead of allocating a new object for every
+// stripe in every pose. A sprite path only owns the finished string.
+const bands = new Uint16Array(pixels.length * 5);
+const latest = new Int32Array(width);
+const rectCommand: string[]=[];
+/** Extend identical runs down through adjacent rows. */
 function courtPaths(colors: Palette): SpritePath[] {
-  type Band = { x: number; top: number; bottom: number; w: number; fill: string };
-  const byColor = new Map<string, Band[]>();
-  const latest: Band[] = [];
+  let count = 0;
+  latest.fill(-1);
+  // The outline owns index one during contouring. The same ink used on the
+  // jersey can now share its SVG path.
+  const ink = colors.indexOf(PLAYER_INK,2);
   for (let y = 0; y < height; y++) {
     const row = y * width;
     for (let x = firstCell[y]; x < endCell[y];) {
-      const fill = colors[pixels[row + x]];
+      const index = pixels[row + x];
+      const fill = index===ink ? OUTLINE : index;
       if (!fill) { x++; continue; }
       let end = x + 1;
-      while (end < width && colors[pixels[row + end]] === fill) end++;
+      while (end < endCell[y]) {
+        const next = pixels[row + end];
+        if (next!==fill && !(next===ink && fill===OUTLINE)) break;
+        end++;
+      }
       const band = latest[x];
-      if (band && band.bottom === y && band.fill === fill && band.w === end - x) {
-        band.bottom++;
+      if (band>=0 && bands[band+2]===y && bands[band+3]===end-x && bands[band+4]===fill) {
+        bands[band+2]++;
       } else {
-        const b = { x, top: y, bottom: y + 1, w: end - x, fill };
-        latest[x] = b;
-        const list = byColor.get(fill);
-        if (list) list.push(b);
-        else byColor.set(fill, [b]);
+        latest[x]=count;
+        bands[count++]=x;
+        bands[count++]=y;
+        bands[count++]=y+1;
+        bands[count++]=end-x;
+        bands[count++]=fill;
       }
       x = end;
     }
   }
-  return [...byColor].map(([fill, bands]) => ({
-    fill, d: bands.map(b => `M${b.x} ${b.top}h${b.w}v${b.bottom-b.top}h-${b.w}z`).join(''),
-  }));
+  const path:string[][]=Array.from({length:colors.length},()=>[]);
+  for (let i=0;i<count;i+=5) {
+    const x=bands[i], y=bands[i+1], w=bands[i+3];
+    const h=bands[i+2]-y, size=w*(height+1)+h;
+    const shape=rectCommand[size]??=(`h${w}v${h}h-${w}z`);
+    path[bands[i+4]].push(`M${x} ${y}${shape}`);
+  }
+  const result:SpritePath[]=[];
+  for(let i=1;i<path.length;i++) if(path[i].length) result.push({fill:colors[i]!,d:path[i].join('')});
+  return result;
 }
 
 /** Every frame is rasterized once to integer cells. A rigid head/torso keeps the
@@ -731,13 +758,23 @@ function paintPose(input: Pose, look: ActionLook, facing: number, view?: CourtVi
   const rightFront=view==='front'||(!back&&!leftNear);
   if (!leftFront) left();
   if (!rightFront) right();
-  const up=upperBody(look, view ?? (facing < 0 ? 'frontLeft' : 'frontRight'));
-  for (const [x, y, len, color] of up) {
+  const {runs,palette}=upperBody(look, view ?? (facing < 0 ? 'frontLeft' : 'frontRight'));
+  const paints=palette.map(colorIndex);
+  for (let r=0;r<runs.length;r+=4) {
+    const x=runs[r],y=runs[r+1],len=runs[r+2],c=runs[r+3];
     if (!p.lie) {
-      rect(x + bx + lean, y + by, len, 1, color);
+      const left=x+bx+lean+PAD_X, top=y+by+PAD_TOP;
+      if (left<0 || left+len>width || top<0 || top>=height) {
+        rect(x + bx + lean, y + by, len, 1, palette[c]);
+        continue;
+      }
+      firstCell[top]=Math.min(firstCell[top],left);
+      endCell[top]=Math.max(endCell[top],left+len);
+      const start=top*width+left;
+      for (let j=start;j<start+len;j++) pixels[j]=paints[c];
     } else for (let i = 0; i < len; i++) {
       const [px, py] = place(x + i + .5, y + .5);
-      put(Math.floor(px + PAD_X), Math.floor(py + PAD_TOP), color);
+      put(Math.floor(px + PAD_X), Math.floor(py + PAD_TOP), palette[c]);
     }
   }
   if (leftFront) left();

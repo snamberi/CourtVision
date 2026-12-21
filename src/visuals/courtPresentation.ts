@@ -6,6 +6,7 @@ import { PLAYER_CENTER_X, PLAYER_FEET_Y } from './pixelPlayer';
 import { chibiUpperHand, CHIBI_RATIO, type CourtView as ChibiView } from './chibiSprite';
 import { armSocket, fitArm } from './courtArms';
 import { stridePose } from './courtStride';
+import { floorAction, finishPose } from './courtActions';
 
 const clamp = (v:number,lo=0,hi=1)=>Math.max(lo,Math.min(hi,v));
 const ease = (v:number)=>{const t=clamp(v);return t*t*(3-2*t);};
@@ -26,9 +27,9 @@ export const chibiView = (view: CourtView): ChibiView => {
 };
 const ATHLETE_SCALE = 41 / PLAYER_FEET_Y;
 
+const directions:CourtView[]=['right','frontRight','front','frontLeft','left','backLeft','back','backRight'];
 export function courtView(dx:number,dy:number):CourtView {
   if(Math.hypot(dx,dy)<4)return 'front';
-  const directions:CourtView[]=['right','frontRight','front','frontLeft','left','backLeft','back','backRight'];
   return directions[(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8];
 }
 
@@ -159,8 +160,12 @@ function receiverPose(p:Pose, speed:number) {
 }
 
 /** A render pose has no effect on saved games, stats or simulation RNG. */
-export function presentAthlete(actor:CourtActor,ball:CourtBall,hoop:CourtPoint,carrier:boolean,height=79){
+export function presentAthlete(actor:CourtActor,ball:CourtBall,hoop:CourtPoint,carrier:boolean,height=79,weight?:number){
   const scale=ATHLETE_SCALE*clamp(height/79,.91,1.09),speed=Math.hypot(actor.vx??0,actor.vy??0);
+  // Grade build independently of height. A naturally tall player does
+  // not get the extra width twice. Old logs keep the original proportions.
+  const stock=weight && Number.isFinite(weight)?clamp((weight-215-4*(height-79))/55,-1,1):0;
+  const scaleX=scale*(1+.02*Math.round(3*stock));
   const moving=speed>14||actor.stride!==0;
   const f=smoothFrame({pose:actor.pose,anim:actor.anim,cycle:actor.cycle,carrier,moving,ballZ:ball.z,gait:actor.gait,onBall:actor.onBall});
   let pose:Pose={...f.pose};
@@ -183,10 +188,27 @@ export function presentAthlete(actor:CourtActor,ball:CourtBall,hoop:CourtPoint,c
   // keeps its recorded contact direction through the ball's deflection.
   const read=!carrier&&(kind==='contest'||(!kind&&actor.gait!=='sprint')) ? actor.guard : undefined;
   const targetReady=actor.showTarget&&!carrier&&!kind&&actor.pose!=='screen';
-  if(read){
+  if(actor.passAim && (passing||kind==='catch')){
+    dx=actor.passAim.dx; dy=actor.passAim.dy;
+  } else if(actor.reverseFinish && runner){
+    dx=actor.facing*40; dy=hoop.y-actor.y;
+  } else if(actor.pose==='screen'){
+    dx=actor.facing*24; dy=25;
+  } else if(actor.postUp!==undefined && !kind){
+    // Seal with the back toward the rim, open the hips around the
+    // planted foot and look over the high shoulder to finish the turn.
+    const angle=Math.PI*(1-ease((actor.postUp-.57)/.43));
+    dx=Math.sign(hoop.x-actor.x)*Math.cos(angle)*30;
+    dy=Math.sin(angle)*30;
+  } else if(read){
     dx=read.dx;dy=read.dy;
-  } else if(targetReady&&actor.gait!=='sprint'){
+  } else if((targetReady||actor.rolling&&!carrier&&!kind)&&actor.gait!=='sprint'){
     dx=ball.x-actor.x;dy=ball.y-actor.y;
+  } else if(carrier&&!kind&&moving){
+    // Keep the body open on a retreat dribble, but let the hips turn on
+    // a baseline burst rather than running sideways the entire length.
+    dx=actor.facing*(24+Math.abs(actor.vx??0)*.45);
+    dy=(actor.vy??0)*.75;
   }
   if(kind==='spin'){
     // Choose eight real drawings in sequence. A mirrored spin circles
@@ -282,6 +304,13 @@ export function presentAthlete(actor:CourtActor,ball:CourtBall,hoop:CourtPoint,c
     pose.lean=Math.round(2-4*cross);
     pose.lH=joint(5+6*dip,30+6*cross+7*dip);
     pose.rH=joint(35-6*dip,36-6*cross+7*dip);
+    if(kind==='behindBack'){
+      pose.lean=Math.round(1+3*dip);
+      pose.lE=joint(8,30+4*dip); pose.rE=joint(32,30+4*dip);
+      pose.lH=joint(6+10*dip,31+5*cross+3*dip);
+      pose.rH=joint(34-10*dip,36-5*cross+3*dip);
+    }
+    if((actor.dribbleSide===-1 && cross<.5) || (actor.dribbleSide===1 && cross>.5))pose=mirrorPose(pose);
   }
   if(carrier&&!actor.anim){
     // A low protective dribble, an upright rhythm, or a forward attacking stance.
@@ -296,7 +325,9 @@ export function presentAthlete(actor:CourtActor,ball:CourtBall,hoop:CourtPoint,c
     pose.rE=joint(32,29-4*close);
     pose.rH=joint(38-close,29-step+close*(2*step-11));
   }
-  pose=stridePose(pose,actor,facing,scale,carrier);
+  if(shooting)finishPose(pose,actor,release);
+  pose=stridePose(pose,actor,facing,scale,carrier,scaleX);
+  floorAction(pose,actor,ball,speed,carrier);
   if(read&&!kind)guardPose(pose,actor,read,ball,facing);
   else if(targetReady)receiverPose(pose,speed);
   if(actor.anim?.kind==='celebrate'){
@@ -313,14 +344,14 @@ export function presentAthlete(actor:CourtActor,ball:CourtBall,hoop:CourtPoint,c
   const soaring=carrier&&slam;
   const grip=soaring?5+(RIM_GRIP-5)*ease((t-.62)/.14):RIM_GRIP;
   const anchorX=(soaring?ball.x:hoop.x)-facing*grip;
-  const offsetX=clamp(anchorX-actor.x-hand[0]*scale,-35,35)*reach;
+  const offsetX=clamp(anchorX-actor.x-hand[0]*scaleX,-35,35)*reach;
   const targetLift=actor.y-(soaring?ball.y-ballHeight(ball.z):hoop.y-RIM_HEIGHT)+hand[1]*scale;
   // The blocker needs to meet the underside of a deflection at z=36.
   // Lift the whole player through the jump, never stretch the forearm.
   const blockRise=kind==='block' ? actor.jump/19*clamp(6+(ATHLETE_SCALE-scale)*70,0,6) : 0;
   const jump=actor.jump+blockRise+Math.max(0,(ATHLETE_SCALE-scale)*PLAYER_FEET_Y)*ease(actor.jump/12);
   const lift=jump+(clamp(targetLift,0,42)-jump)*reach;
-  const target:P=[(ball.x-actor.x-offsetX)/scale,(ball.y-ballHeight(ball.z)-actor.y+lift)/scale];
+  const target:P=[(ball.x-actor.x-offsetX)/scaleX,(ball.y-ballHeight(ball.z)-actor.y+lift)/scale];
   if(shooting&&kind!=='ft'&&lift<3&&t>release){
     // Flight ends a quarter of the way through the follow-through. A
     // step-back lands later in its pose sheet than a standard jumper.
@@ -341,12 +372,28 @@ export function presentAthlete(actor:CourtActor,ball:CourtBall,hoop:CourtPoint,c
   const touching=carrier||receiving||passing||kind==='steal'||kind==='block';
   const inReach=touching&&ball.z>5&&Math.abs(ball.y-actor.y)<22&&Math.abs(ball.x-actor.x-offsetX)<21;
   const twoHands=receiving||passing||kind==='pumpFake';
+  // Shorter players straighten the knees to reach a high set point on
+  // the stripe or a fake. Both ankles stay on the floor.
+  if(carrier && (kind==='pumpFake' || kind==='ft')) {
+    const stretch=clamp((-target[1]-75)/4,0,3);
+    pose.body=joint(pose.body[0],pose.body[1]-stretch);
+  }
   if(inReach&&reach<.95){
     pose=reachBall(pose,target,facing,twoHands,view,carrier);
   }
-  const poseKey=[pose.body,pose.lE,pose.lH,pose.rE,pose.rH,pose.lK,pose.lF,pose.rK,pose.rF].join(',');
-  return {pose,view,facing,scale,lift,offsetX,contact:reach,frameId:`${f.id}:${pose.lean??0}:${pose.plant??'s'}:${poseKey}`,speed,
+  return {pose,view,facing,scale,scaleX,lift,offsetX,contact:reach,frameId:poseKey(pose),speed,
     target:inReach&&reach<.95 ? target : undefined, twoHands};
+}
+
+// Cache the drawn joints, not the keyframe they came from. Quantized
+// neighbours that yield the same picture reuse one set of SVG paths.
+function poseKey(p:Pose) {
+  const {body,lE,lH,rE,rH,lK,lF,rK,rF}=p;
+  return String.fromCharCode(
+    body[0]+65,body[1]+65,lE[0]+65,lE[1]+65,lH[0]+65,lH[1]+65,
+    rE[0]+65,rE[1]+65,rH[0]+65,rH[1]+65,lK[0]+65,lK[1]+65,
+    lF[0]+65,lF[1]+65,rK[0]+65,rK[1]+65,rF[0]+65,rF[1]+65,
+    (p.lean??0)+65,(p.plant??2)+65,(p.lie??0)+65,p.air?66:65);
 }
 
 /** Match the palm positions on both grids during the rim hang. Keep the
@@ -356,7 +403,7 @@ export function fitRimContact(v:ReturnType<typeof presentAthlete>, sprites:'nati
   const [x,y]=upperHand(v.pose,v.facing,v.view);
   const [cx,cy]=chibiUpperHand(v.pose,chibiView(v.view),v.facing);
   const correction=v.scale*v.contact;
-  return {...v,offsetX:v.offsetX+(x-cx*CHIBI_RATIO)*correction,
+  return {...v,offsetX:v.offsetX+(x-cx*CHIBI_RATIO)*v.scaleX*v.contact,
     lift:Math.max(0,v.lift+(cy*CHIBI_RATIO-y)*correction)};
 }
 

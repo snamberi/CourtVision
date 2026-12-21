@@ -1,6 +1,7 @@
 import type { GameResult, PossessionLogEntry } from '../simulation/boxscore';
-import { mainPlayShare, replayDuration, type CourtFrame } from '../simulation/courtMotion';
-import { playbackClock, playbackForEntry, playbackScore } from '../simulation/gamePlayback';
+import { flightTiming } from '../simulation/courtBallistics';
+import { replayDuration, type CourtFrame } from '../simulation/courtMotion';
+import { playbackClock, playbackScore } from '../simulation/gamePlayback';
 import { RELEASE, RIM, BOARD } from '../simulation/courtPlaybook';
 
 export interface BreakInPlay {
@@ -15,20 +16,6 @@ export interface ReplaySegment {
   stoppage: number;
   change?: BreakInPlay;
   flight?: ReturnType<typeof flightTiming>;
-}
-
-// Replay routes use normalized time. Set the time in the air independently
-// of the length of the walk-up. Keep every cutoff in the original order.
-function flightTiming(entry:PossessionLogEntry, nominal:number) {
-  const play=playbackForEntry(entry);
-  if (!play.shooterId || entry.result==='FOUL' || entry.result==='TURNOVER') return;
-  const main=nominal*mainPlayShare(play.freeThrows?.attempted??0,false);
-  const close=['rim','layup','dunk','hook','close'].includes(play.shotType??'');
-  const release=main*RELEASE;
-  const arc=Math.min(main*(RIM-RELEASE),close?1000:1370);
-  const carom=main*(BOARD-RIM);
-  const rebound=play.shotMade?carom:Math.min(carom,910);
-  return { nominal,main,release,arc,rebound,removed:main*BOARD-release-arc-rebound };
 }
 
 /** Shared by live playback, seeking and exported clips. */
@@ -114,4 +101,16 @@ export function broadcastClocks(game: GameResult, index: number, frame: CourtFra
   if (!e || stopped || limit === 0 || frame?.shotClockStopped || e.clockSeconds < limit) return { clock, shotClock: undefined };
   const duration = e.durationSeconds ?? (next?.quarter === e.quarter ? Math.max(0, e.clockSeconds - next.clockSeconds) : e.clockSeconds);
   return { clock, shotClock: Math.max(0, Math.ceil(limit - duration * fraction)) };
+}
+
+/** Only use the visible margin. A clutch shot that falls short of tying
+ * the game must not trigger the same response as a lead change. */
+export function arenaMoment(entry:PossessionLogEntry|undefined,regulation:number,margin:number,
+  points:number,homeId:string) {
+  const close=!!entry && entry.quarter>=regulation && entry.clockSeconds<=90 && Math.abs(margin)<=6;
+  const lead=entry?.offenseTeamId===homeId?margin:-margin;
+  const deciding=close && entry.clockSeconds-(entry.durationSeconds??0)<=2 && points>0 && lead>=0 && lead<=points;
+  const highlight=entry?.playback?.blockerId||entry?.playback?.shotType==='dunk';
+  const intensity=deciding?1:close?.88:highlight?.8:Math.abs(margin)>19?.34:.59;
+  return {crunch:close,deciding,intensity};
 }

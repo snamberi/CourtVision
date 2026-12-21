@@ -1,5 +1,6 @@
 import type { CourtPoint } from './courtMotion';
 import type { Pass } from './courtPlaybook';
+import type { CourtProfiles } from './courtProfiles';
 import { clamp, distance, ease, follow, fraction, mix, type Route } from './courtTracks';
 
 /** Slot indices survive trades, substitutions, and players with spaces in
@@ -25,6 +26,27 @@ export function shotPressure(contest:unknown,block:boolean) {
   return contest==='light'?.37:.76;
 }
 
+export type ScreenCoverage='chase'|'under'|'drop'|'switch';
+
+/** A show-and-switch is temporary. The guard rotates back when the big
+ * releases to roll or pop, so the recorded matchup can finish the play. */
+export function screenDefense(byDefender:Map<string,string>,profiles:CourtProfiles|undefined,
+  handler:string, screener:string|undefined, offBall:boolean, drive:boolean, salt:number, screenEnd:number) {
+  const size=(id:string)=>profiles?.get(id)?.size??.5;
+  const shooting=profiles?.get(handler)?.shooting??.5;
+  const canSwitch=screener && Math.abs(size(screener)-size(handler))<.39;
+  const exchange=canSwitch && (salt>>>3)%4===1;
+  const coverage:ScreenCoverage|undefined=!screener?undefined:exchange?'switch':offBall?'chase':
+    shooting<.42 || (drive && shooting<.58 && salt%3===0)?'under':
+    drive || size(screener)>.73?'drop':'chase';
+  const assignment=(id:string,t:number)=>{
+    const primary=byDefender.get(id);
+    if(coverage!=='switch'||t<.367||t>screenEnd+.04)return primary;
+    return primary===handler?screener:primary===screener?handler:primary;
+  };
+  return {coverage,assignment};
+}
+
 interface Coverage {
   offense:Route[];
   passes:Pass[];
@@ -47,6 +69,10 @@ interface Coverage {
   pressure:number;
   sign:number;
   seconds:number;
+  profiles?:CourtProfiles;
+  coverage?:ScreenCoverage;
+  assignment:(id:string,t:number)=>string|undefined;
+  postPlayer?:string;
 }
 
 const rim={x:900,y:310};
@@ -72,7 +98,6 @@ export function coveragePlanner(c:Coverage) {
     }
     return {owner,p:at(owner,t)};
   };
-  const delay=.112/c.seconds;
   const {sign,pressure,shot}=c;
   const shotGap=pressure===0?93:pressure<.5?56:pressure<1?40:32;
   const close=()=>{
@@ -80,17 +105,29 @@ export function coveragePlanner(c:Coverage) {
     // step into the shooting lane, leaving an open look visibly unguarded.
     if(c.drive||distance(shot,rim)<50){
       if(!pressure)return offset(shot,-67,-sign*62);
+      // On a reverse the rim shields the finish. Challenge from the front
+      // of the basket instead of pinning both bodies to the same baseline.
+      if(shot.x>900)return offset(shot,-shotGap,-sign*14);
       return offset(shot,Math.min(915-shot.x,shotGap*.7),-sign*shotGap*.81);
     }
     return towards(shot,rim,shotGap);
   };
   const stop=floor(close());
+  // Several defenders read the same ball at the same time. Reuse the
+  // pass interpolation for equal reaction buckets on each planning tick.
+  const reads=new Map<number,ReturnType<typeof ballAt>>();
   return (id:string,mark:string|undefined,t:number):CourtPoint=>{
-    const guard=mark??c.handler;
-    const ball=ballAt(t), man=at(guard,t-delay);
+    const guard=c.assignment(id,t)??mark??c.handler;
+    const profile=c.profiles?.get(id);
+    const skill=profile ? .72*profile.defense+.28*profile.agility : .5;
+    const delay=(.205-.14*skill)/c.seconds;
+    const readTime=t-(.21-.035*Math.round(skill*4))/c.seconds;
+    let ball=reads.get(readTime);
+    if(!ball){ball=ballAt(readTime);reads.set(readTime,ball);}
+    const man=at(guard,t-delay);
     const holding=ball.owner===guard;
     const strong=(ball.p.y-310)*(man.y-310)>0;
-    const gap=holding?37:strong?42:51;
+    const gap=(holding?38:strong?44:52)+(1-2*skill)*9;
     let p=towards(man,rim,Math.min(gap,Math.max(15,distance(man,rim)*.68)));
     // A retreating guard protects the middle first. Once the ball crosses
     // half court, weak-side help slides toward the nail on penetration.
@@ -99,20 +136,38 @@ export function coveragePlanner(c:Coverage) {
       p=mix(p,{x:Math.max(576,p.x),y:310},back);
     }
     if(!holding){
-      const help=clamp((ball.p.x-568)/202)*(strong?.09:.23);
+      const help=clamp((ball.p.x-568)/202)*(strong?.09:.23)*(.76+.48*skill);
       p=mix(p,{x:784,y:310+(ball.p.y-310)*.18},help);
       const deny=towards(man,ball.p,34);
       p=mix(p,deny,strong?.27:.12);
     }
-    // The big drops into the driving lane, the guard goes around the
-    // shoulder of the pick. Both keep their own assignment on recovery.
+    if(c.postPlayer===guard && t>.3 && t<.5) {
+      // Chest up to the post while shading away from the middle.
+      const leverage=ease(fraction(t,.3,.365))*(1-ease(fraction(t,.445,.5)));
+      p=mix(p,offset(man,34,-sign*17),leverage);
+    }
     if(c.screener){
-      const meet=ease(fraction(t,.306,.36))*(1-ease(fraction(t,c.screenEnd,c.screenEnd+.058)));
-      if(guard===(c.pindown?c.shooter:c.creator)){
-        const over=offset(c.screen,85*fraction(t,.346,c.screenEnd)-16,-sign*(c.pindown?39:43));
-        p=mix(p,over,meet);
+      const read=t-delay;
+      const meet=ease(fraction(read,.312,.36))*(1-ease(fraction(read,c.screenEnd,c.screenEnd+.044)));
+      const usage=fraction(read,.345,c.screenEnd);
+      const handler=c.pindown?c.shooter:c.creator;
+      if(c.coverage==='switch'){
+        // A seam opens beside the pick. The big steps up onto the ball
+        // while the trailing guard peels off to take the cutter.
+        if((mark===handler||mark===c.screener)&&read>.338&&read<c.screenEnd+.075){
+          const change=ease(fraction(read,.338,.38))*(1-ease(fraction(read,c.screenEnd+.022,c.screenEnd+.075)));
+          const take=at(mark===handler?c.screener:handler,read);
+          const unshifted=towards(at(mark,read),rim,39);
+          const exchange=mix(unshifted,towards(take,rim,38),change);
+          p=mix(p,exchange,ease(fraction(read,.338,.361))*(1-ease(fraction(read,c.screenEnd+.043,c.screenEnd+.075))));
+        }
+      }else if(guard===handler){
+        const path=c.coverage==='under'?offset(c.screen,50,-sign*(64*usage-23)):
+          c.pindown?offset(c.screen,54-93*usage,sign*48):offset(c.screen,81*usage-45,-sign*41);
+        p=mix(p,path,meet);
       }else if(guard===c.screener){
-        p=mix(p,mix(c.screen,rim,.28+.17*fraction(t,.366,c.screenEnd)),meet);
+        const shade=c.coverage==='drop'?.43+.15*usage:c.coverage==='under'?.36:.21;
+        p=mix(p,mix(c.screen,rim,shade),meet);
       }
     }
     if(id===c.double){
@@ -129,7 +184,7 @@ export function coveragePlanner(c:Coverage) {
     }
     if(id===c.contest){
       const helpBlock=c.blocker&&guard!==c.shooter;
-      const begin=helpBlock?.416:c.drive?.465:.439;
+      const begin=(helpBlock?.416:c.drive?.465:.439)+(.5-skill)*.042;
       // Drive alongside the cutter until he gathers. The blocker must
       // arrive at the logged impact even if coming from the weak side.
       const arrive=helpBlock?.605:pressure===0?.544:pressure<.5?.561:c.drive?.55:.532;

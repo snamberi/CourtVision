@@ -24,18 +24,20 @@ interface AthleteProps {
   hot: boolean;
   visual: AthleteFrame;
   sprites?: CourtSprites;
+  numbers?: boolean;
   unit?: number;
 }
-export function Athlete({ actor, player, identity, hot, visual, sprites = 'native', unit=.5 }: AthleteProps) {
+export function Athlete({ actor, player, identity, hot, visual, sprites = 'native', numbers=true, unit=.5 }: AthleteProps) {
   const { pose, frameId, facing, view, lift, offsetX } = visual;
   const v2 = sprites === 'v2';
   const look = {
     playerId: actor.id, primary: identity.primary, secondary: identity.secondary,
-    jerseyNumber: player?.jerseyNumber, age: player?.age,
+    jerseyNumber: numbers ? player?.jerseyNumber : undefined, age: player?.age,
     jerseyStyle: identity.jerseyStyle, appearance: player?.appearance,
   };
   const ratio = CHIBI_RATIO;
   const scale = v2 ? visual.scale * ratio : visual.scale;
+  const scaleX = v2 ? visual.scaleX * ratio : visual.scaleX;
   const contact = v2 && visual.target ? {
     x: Math.round(visual.target[0] * facing / ratio), y: Math.round(visual.target[1] / ratio), both: visual.twoHands,
   } : undefined;
@@ -45,7 +47,7 @@ export function Athlete({ actor, player, identity, hot, visual, sprites = 'nativ
   const top = -(v2 ? chibiHeadTop(pose) : headTop(pose)) * scale;
   return <g className="court-player" data-player-id={actor.id} data-pose={actor.pose} data-view={view}
     data-sprites={sprites} data-frame={frameId} transform={`translate(${snapPixel(actor.x+offsetX,unit)},${snapPixel(actor.y-lift,unit)})`}>
-    <g shapeRendering="crispEdges" transform={`scale(${scale.toFixed(4)}) translate(${-(v2 ? CHIBI_ORIGIN_X : ORIGIN_X)},${-(v2 ? CHIBI_ORIGIN_Y : ORIGIN_Y)})`}>
+    <g shapeRendering="crispEdges" transform={`scale(${scaleX.toFixed(4)} ${scale.toFixed(4)}) translate(${-(v2 ? CHIBI_ORIGIN_X : ORIGIN_X)},${-(v2 ? CHIBI_ORIGIN_Y : ORIGIN_Y)})`}>
       <Pixels paths={paths}/>
     </g>
     {hot && <g transform={`translate(-4,${top - 9})`} shapeRendering="crispEdges">
@@ -58,11 +60,19 @@ export function Athlete({ actor, player, identity, hot, visual, sprites = 'nativ
 export function GroundPlayer({ actor, visual, ring, carrier }: {
   actor: CourtActor; visual: AthleteFrame; ring: string; carrier: boolean;
 }) {
-  const { lift, pose, scale, offsetX } = visual;
+  const { lift, pose, scale, scaleX, offsetX } = visual;
+  // Keep each heel shadow at the contact point. The torso casts a wider,
+  // softer patch when a defender gets low and spreads the base.
+  const spread = Math.abs(pose.rF[0]-pose.lF[0]);
+  const radius = Math.max(7, (10 + spread*.16)*scaleX/.45 - lift*.13);
+  const shade = Math.max(.1,.27-lift*.005);
   return <g data-testid="player-ground" transform={`translate(${(actor.x + offsetX).toFixed(2)},${actor.y.toFixed(2)})`} pointerEvents="none">
-    <ellipse rx={Math.max(7, 12 - lift * .14)} ry={Math.max(2, 4 - lift * .05)} fill="#351b1a" opacity={Math.max(.1, .27 - lift * .005)}/>
-    {lift < 3 && !pose.air && [pose.lF, pose.rF].map((foot, i) => (pose.plant===undefined ? foot[1]>=48 : pose.plant===i*2-1) &&
-      <ellipse key={i} cx={(rigPoint(foot)[0] - PLAYER_CENTER_X) * scale * visual.facing} cy={1+(rigPoint(foot)[1]-PLAYER_FEET_Y)*scale} rx="4" ry="1.4" fill="#24121a" opacity=".42"/>)}
+    <ellipse rx={radius} ry={Math.max(2, 4 - lift * .05)} fill="#351b1a" opacity={shade}/>
+    {lift < 3 && !pose.air && [pose.lF, pose.rF].map((foot, i) => {
+      if (pose.plant===undefined ? foot[1]<48 : pose.plant!==i*2-1) return null;
+      const [x,y]=rigPoint(foot);
+      return <ellipse key={i} cx={(x-PLAYER_CENTER_X)*scaleX*visual.facing} cy={1+(y-PLAYER_FEET_Y)*scale} rx="4" ry="1.4" fill="#24121a" opacity=".42"/>;
+    })}
     {carrier && <g data-testid="ball-handler" fill="none" shapeRendering="crispEdges">
       <ellipse rx="15" ry="6" stroke="#271416" strokeWidth="2.6" opacity=".36"/>
       <ellipse rx="15" ry="6" stroke="#fff9d8" strokeWidth="1.65"/>
@@ -93,11 +103,12 @@ export function BallShadow({ ball }: { ball: CourtBall }) {
   return <ellipse data-testid="ball-shadow" cx={ball.x} cy={ball.y} rx={5.6 - 2 * height} ry="1.8" fill="#321815" opacity={.38 - height * .24}/>;
 }
 
-export function Ball({ ball, unit=.5 }: { ball: CourtBall; unit?:number }) {
+export function Ball({ ball, unit=.5, compact=false }: { ball: CourtBall; unit?:number; compact?:boolean }) {
   const frame = Math.round(ball.spin * balls.length / 180) & (balls.length-1);
-  const y = ball.y - Math.max(5.5, ballHeight(ball.z));
+  const scale=compact?.65:.5;
+  const y = ball.y - Math.max(11*scale, ballHeight(ball.z));
   return <g data-testid="court-ball" data-height={ball.z.toFixed(2)} data-spin-frame={frame} shapeRendering="crispEdges"
-    transform={`translate(${snapPixel(ball.x,unit)},${snapPixel(y,unit)}) scale(.5) translate(-11,-11)`}>
+    transform={`translate(${snapPixel(ball.x,unit)},${snapPixel(y,unit)}) scale(${scale}) translate(-11,-11)`}>
     <Pixels paths={balls[frame]}/>
   </g>;
 }
