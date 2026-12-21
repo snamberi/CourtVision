@@ -20,6 +20,25 @@ const log = game.possessionLog;
 const frame = (i:number,t:number) => courtFrame(log[i],t,'H','A',4,log[i-1]);
 
 describe('Watch Mode footwork', () => {
+  it('turns around a shooter instead of snapping across him on the last step',()=>{
+    // A retreating guard arrives at the far side of the shooting spot
+    // just as control changes. The next possession needs these exact marks.
+    const at=solveRoutes([
+      {id:'shooter',defense:false,anchors:[],keys:[{t:0,x:650,y:310},{t:1,x:650,y:310}]},
+      {id:'guard',defense:true,anchors:[],keys:[{t:0,x:705,y:310},{t:.56,x:700,y:310},{t:1,x:610,y:310}]},
+    ],12);
+    let step=0, separation=Infinity;
+    for(let n=1;n<=440;n++){
+      const t=n/440, a=at('shooter',t), b=at('guard',t);
+      step=Math.max(step,distance(b,at('guard',t-1/440)),distance(a,at('shooter',t-1/440)));
+      separation=Math.min(separation,Math.hypot(a.x-b.x,.78*(a.y-b.y)));
+    }
+    expect(step).toBeLessThan(5);
+    expect(separation).toBeGreaterThan(30);
+    expect(at('guard',1)).toMatchObject({x:610,y:310});
+    expect(at('shooter',1)).toMatchObject({x:650,y:310});
+  });
+
   it('holds each stance shoe on its floor mark across speeds, sizes and directions',()=>{
     for(const speed of [33,88,164]) for(const facing of [1,-1]) for(const height of [72,85]){
       const path=solveRoutes([{id:'wing',defense:false,anchors:[],

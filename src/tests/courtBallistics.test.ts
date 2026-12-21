@@ -115,6 +115,63 @@ describe('Watch Mode ball state and timing',()=>{
     }
   });
 
+  it('fits pass windows to the moving receivers and still meets each hand on the catch',()=>{
+    let short=0,long=0;
+    const timeline=watchTimeline(log);
+    for(const [i,e] of log.slice(0,70).entries()){
+      // Before a shot, normalized time advances at the playbook's rate.
+      const at=(p:number)=>courtFrame(e,p,'H','A',4,log[i-1],profiles);
+      const cuts=at(0).ballCuts!;
+      let release:number|undefined;
+      for(const p of [...new Set(cuts)].sort((a,b)=>a-b)){
+        if(at(p+1e-6).passing){
+          release??=p;
+        }else if(release!==undefined){
+          const f=at(release+1e-6), catchFrame=at(p+1e-6);
+          expect(catchFrame.carrier).toBe(f.passing!.to);
+          const length=Math.hypot(f.ball.x-catchFrame.ball.x,f.ball.y-catchFrame.ball.y);
+          const nominal=timeline[i].flight?.nominal;
+          if(nominal){
+            const ms=(p-release)*nominal;
+            if(length<70){ short++; expect(ms).toBeLessThan(340); }
+            if(length>250){ long++; expect(ms).toBeGreaterThan(325); }
+            if(length>35)expect(length/ms*1000).toBeGreaterThan(150);
+          }
+          release=undefined;
+        }
+      }
+    }
+    expect(short).toBeGreaterThan(0);
+    expect(long).toBeGreaterThan(0);
+  });
+
+  it('uses a separate free throw clock after the whistle and on an and-one',()=>{
+    for(const result of ['FOUL','AND1'] as const){
+      const e:PossessionLogEntry={...shot('layup'),result,durationSeconds:24,
+        homeScoreAfter:result==='AND1'?3:1, playback:{shooterId:shooter,shotType:'layup',shotMade:result==='AND1',
+          freeThrows:{made:1,attempted:1,outcomes:[true]}}};
+      const segment=watchTimeline([e])[0];
+      const at=(ms:number)=>frame(e,playProgress(segment,ms/segment.duration));
+      const contact=segment.duration-550;
+      expect(at(contact-921).ball.state).toBe('held');
+      expect(at(contact-919).ball.state).toBe('shooting');
+      const mid=at(contact-460).ball, later=at(contact-459).ball;
+      expect(mid.vx).toBeCloseTo((later.x-mid.x)*1000,3);
+      expect(at(contact-.01).pointsRevealed).toBe(e.homeScoreAfter-1);
+      expect(at(contact).pointsRevealed).toBe(e.homeScoreAfter);
+      expect(at(contact).ball.contact).toBe('net');
+    }
+  });
+
+  it('shortens the dead ball after a turnover without rushing a steal',()=>{
+    const e:PossessionLogEntry={...shot('midrange',false),result:'TURNOVER',durationSeconds:24,playback:{}};
+    const dead=watchTimeline([e])[0];
+    const live=watchTimeline([{...e,playback:{stealerId:defender}}])[0];
+    expect(dead.duration).toBeLessThan(live.duration);
+    expect(frame(e,playProgress(dead,1-1900/dead.duration)).ball.state).toBe('loose');
+    expect(frame(e,playProgress(dead,1-1850/dead.duration)).ball.state).toBe('outOfBounds');
+  });
+
   it('finishes on the far shoulder on reverses and keeps a direct putback in hand',()=>{
     const layup=shot('layup');
     const alternatives=Array.from({length:12},(_,n)=>({...layup,clockSeconds:500+n}));

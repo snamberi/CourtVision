@@ -105,7 +105,7 @@ export function cameraView(position: CameraPosition, unit=.01, aspect=16/9) {
   return [snapPixel(x-width/2,unit),snapPixel(horizon-height/2,unit),width,height].map(v => Math.round(v * 10000) / 10000).join(' ');
 }
 
-export function useWatchCamera(frame: CourtFrame, mode: CourtCamera, zoom: number, time?: number) {
+export function useWatchCamera(frame: CourtFrame, mode: CourtCamera, zoom: number, time?: number, composite=false) {
   const svg = useRef<SVGSVGElement>(null);
   const last = useRef<CameraPosition | undefined>(undefined);
   // Snap the pan and every moving sprite to the same output pixel grid.
@@ -130,11 +130,24 @@ export function useWatchCamera(frame: CourtFrame, mode: CourtCamera, zoom: numbe
   // Static renders need an initial view. After mount move the camera only for committed
   // frames, before paint, without a second React render per animation frame.
   const [viewBox] = useState(() => cameraView(trackCamera(frame, mode, zoom, time ?? 0)));
+  const viewport = useRef(viewBox);
   useLayoutEffect(() => {
     const position = trackCamera(frame, mode, effective, time ?? 0, time == null ? undefined : last.current);
     last.current = position;
     const next = cameraView(position,unit,portrait?4/3:16/9);
-    if (svg.current && svg.current.getAttribute('viewBox') !== next) svg.current.setAttribute('viewBox', next);
-  }, [frame, mode, effective, time, unit, portrait]);
-  return { svg, viewBox, unit, compact, portrait, tight: width < 902 };
+    viewport.current = next;
+    const floor=svg.current;
+    if(!floor)return;
+    // Keep the arena in one stationary texture as the camera moves. The
+    // live layers use the same snapped view, so the ball stays on the rim.
+    let floorBox=next;
+    if(composite && 'translate' in floor.style) {
+      const [x,y,w,h]=next.split(' ').map(Number);
+      const left=500-w/2, top=220-h/2;
+      floorBox=[left,top,w,h].join(' ');
+      floor.style.translate=`${100*(left-x)/w}% ${100*(top-y)/h}%`;
+    } else if(floor.style.translate)floor.style.removeProperty('translate');
+    if (floor.getAttribute('viewBox') !== floorBox) floor.setAttribute('viewBox',floorBox);
+  }, [frame, mode, effective, time, unit, portrait, composite]);
+  return { svg, viewBox, viewport, pixels, unit, compact, portrait, tight: width < 902 };
 }

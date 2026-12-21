@@ -23,6 +23,7 @@
 - **Follow the rebound.** Watch players seal their opponents, secure the ball, then head upcourt or go straight back up for a putback. A long inbound gives the receiver time to meet the pass.
 - **Watch without overlays.** Open Camera & display and turn on Clean court to hide the scoreboard, names and event text. You can also toggle jersey numbers or adjust court volume. Portrait phones get a taller view and a larger ball.
 - **Catch a close finish.** The live box and player strip update at the scoring play. On a last-second heave, watch the ball in flight after the horn.
+- **Quicker passes and smoother playback.** Short passes reach the receiver sooner, free throws have a consistent flight time and the camera can pan without repainting the entire arena. Open Camera & display and check Show FPS to see the live replay rate on your device.
 
 ## Milestone Hunt
 

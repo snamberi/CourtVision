@@ -1,8 +1,7 @@
 import type { GameResult, PossessionLogEntry } from '../simulation/boxscore';
-import { flightTiming } from '../simulation/courtBallistics';
+import { motionProgress, replayTiming, type ReplayTiming } from '../simulation/courtBallistics';
 import { replayDuration, type CourtFrame } from '../simulation/courtMotion';
 import { playbackClock, playbackScore } from '../simulation/gamePlayback';
-import { RELEASE, RIM, BOARD } from '../simulation/courtPlaybook';
 
 export interface BreakInPlay {
   timeout?: string;
@@ -15,20 +14,15 @@ export interface ReplaySegment {
   duration: number;
   stoppage: number;
   change?: BreakInPlay;
-  flight?: ReturnType<typeof flightTiming>;
+  flight?: ReplayTiming['flight'];
+  pace?: ReplayTiming;
 }
 
 /** Shared by live playback, seeking and exported clips. */
 export function playProgress(segment:ReplaySegment, fraction:number) {
   const t=Math.max(0,Math.min(1,fraction));
-  const f=segment.flight;
-  if(!f || t===0 || t===1)return t;
-  const elapsed=t*(segment.duration-segment.stoppage);
-  if(elapsed<=f.release) return elapsed/f.nominal;
-  const flight=elapsed-f.release;
-  if(flight<f.arc)return (RELEASE+(RIM-RELEASE)*flight/f.arc)*f.main/f.nominal;
-  if(flight<f.arc+f.rebound)return (RIM+(BOARD-RIM)*(flight-f.arc)/f.rebound)*f.main/f.nominal;
-  return (elapsed+f.removed)/f.nominal;
+  if(!segment.pace || t===0 || t===1)return t;
+  return motionProgress(segment.pace,t*segment.pace.duration);
 }
 
 /** Only recorded timeouts and actual changes in personnel get a cutaway.
@@ -44,11 +38,11 @@ export function watchTimeline(log: PossessionLogEntry[]): ReplaySegment[] {
     const leaving = old.filter(id => !current.includes(id));
     const stoppage = timeout ? 2400 : entering.length ? 1450 : 0;
     const nominal = replayDuration(e);
-    const flight = flightTiming(e,nominal);
-    const duration = nominal + stoppage - (flight?.removed??0);
+    const pace = replayTiming(e,nominal);
+    const duration = pace.duration + stoppage;
     const start = elapsed;
     elapsed += duration;
-    return { start, duration, stoppage, flight, change: stoppage ? { timeout, entering, leaving } : undefined };
+    return { start, duration, stoppage, pace, flight:pace.flight, change: stoppage ? { timeout, entering, leaving } : undefined };
   });
 }
 

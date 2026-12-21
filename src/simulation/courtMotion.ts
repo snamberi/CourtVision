@@ -8,7 +8,7 @@ import { signatureShot } from './signatureMoves';
 import type { AnimKind, Gait } from '../visuals/actionSprites';
 import type { CourtProfiles } from './courtProfiles';
 import { replayCall } from './courtTactics';
-import { ballFlight, bouncing, deflectionTime, flightTiming, mainPlayShare, segmentSeconds, type CourtBall, type BallState, type BallContact } from './courtBallistics';
+import { ballFlight, bouncing, deflectionTime, replayTiming, mainPlayShare, segmentSeconds, type CourtBall, type BallState, type BallContact } from './courtBallistics';
 export { ballFlight, bouncing, mainPlayShare, type CourtBall, type BallState, type BallContact };
 
 export interface CourtPoint { x:number; y:number }
@@ -124,8 +124,9 @@ function prepare(entry: PossessionLogEntry, homeId: string, awayId: string, regu
   const count = play.freeThrows?.attempted ?? 0, foul = entry.result === 'FOUL', lost = entry.result === 'TURNOVER';
   const share = mainPlayShare(count,foul);
   const duration = replayDuration(entry) / 1000, seconds = duration*share;
-  const timing=flightTiming(entry,duration*1000);
+  const pace=replayTiming(entry,duration*1000), timing=pace.flight;
   const plan = planCourt(entry,play,prior,homeId,awayId,right,salt,shot,seconds,profiles);
+  timePasses(plan,seconds);
   const kind = shotAnimation(plan,play,salt);
   const charge = lost && entry.events.some(e => e.includes('Turnover: CHARGE'));
   const move = !foul && !lost && !plan.fast && !entry.secondChance && plan.creator === plan.shooter
@@ -154,7 +155,7 @@ function prepare(entry: PossessionLogEntry, homeId: string, awayId: string, regu
     passes:plan.passes.filter(p=>p.from===id), catches:plan.passes.filter(p=>p.to===id),
   }));
   return {entry,play,right,salt,shot,three,dunk,count,foul,lost,share,duration,seconds,plan,castList,prior,kind,charge,move,
-    fieldPoints,outcomes,cuts,floorAt,handling,profiles,reverse,timing,bank,putback};
+    fieldPoints,outcomes,cuts,floorAt,handling,profiles,reverse,timing,pace,bank,putback};
 }
 
 /** Cache only a small working set. A film seek, thumbnail and live game can coexist.
@@ -193,6 +194,28 @@ function passPoints(plan: CourtPlan, p: Pass, release = p.start, catchAt = p.end
   const start = {...hand(plan,p.from,release,dir*10),z:p.kind === 'overheadPass'?RELEASE_HEIGHT:CHEST,spin:0};
   const end = {...hand(plan,p.to,catchAt,-dir*10),z:CHEST,spin:0};
   return {start,end};
+}
+
+/** The playbook sets the latest safe catch. Work backwards from that
+ * deadline to find the moving receiver's hand, without delaying a screen,
+ * a gather or the next pass. Do this once per scene, before planning the
+ * handler's bounces and the receiver's catch animation. */
+function timePasses(plan:CourtPlan, seconds:number) {
+  for(const p of plan.passes) {
+    const latest=p.end;
+    for(let i=0;i<4;i++) {
+      const {start,end}=passPoints(plan,p);
+      const length=distance(start,end);
+      // At arm's length the player can just give the ball straight across.
+      if(length<52 && p.kind==='bouncePass')p.kind='chestPass';
+      const time=p.kind==='bouncePass' ? .16+length/480
+        : p.kind==='overheadPass' ? .145+length/505
+        : p.phase==='Dribble handoff' ? .107+length/420 : .105+length/520;
+      const catchAt=Math.min(latest,p.start+Math.max(.158,time)/seconds);
+      if(Math.abs(catchAt-p.end)<.0001)break;
+      p.end=catchAt;
+    }
+  }
 }
 
 /** Fit whole bounces between actual catches, moves and releases. Travel
@@ -645,7 +668,7 @@ function cast(s: Scene, q: number, progress: number, action: Action, ft: number)
         : poseAtRelease + (1-poseAtRelease)*fraction(time,release,dunk?.84:.74);
       anim = {kind,t};
       const takeoff = Math.max(kind==='stepback'?.53:.512, RELEASE-.31/seconds);
-      const descend = limit(.333/segmentSeconds(s.timing,seconds,RELEASE),.045,.102);
+      const descend = limit(.333/segmentSeconds(s.pace,RELEASE),.045,.102);
       const height = s.three ? 15 : s.putback ? 16 : 13;
       jump = dunk ? 19*ease(fraction(q,.56,.65))*(1-ease(fraction(q,.753,.805)))
         : jumpAt(time,RELEASE,time<RELEASE?RELEASE-takeoff:descend,height);
@@ -749,7 +772,7 @@ function ballContact(s:Scene,a:Action,q:number,attempt:number,ft:number):BallCon
  * trajectory, independent of playback speed, pauses or the previous draw.
  * Deliberately sample the outgoing velocity on a deflection or release. */
 function liveBall(s:Scene,a:Action,q:number,attempt:number,ft:number):CourtBall {
-  const unit=attempt>=0 ? (s.duration-s.seconds)/s.count : segmentSeconds(s.timing,s.seconds,q);
+  const unit=segmentSeconds(s.pace,q,attempt,ft);
   const phase=attempt>=0?ft:q;
   const step=phase===1 ? -1e-5 : Math.min(1e-5,1-phase);
   const next=attempt>=0 ? freeThrow(s,attempt,ft+step).ball : action(s,q+step,-1,-1).ball;

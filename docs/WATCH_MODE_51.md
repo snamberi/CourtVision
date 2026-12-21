@@ -1,5 +1,45 @@
 # CourtVision Update 51 | Watch Mode
 
+## Live playback and ball timing follow-up
+
+This section covers the changes after `125450b`. The earlier overhaul and its benchmarks are preserved below. The Update 51 branch remains unreleased.
+
+**Three full possessions.** The new 27.33-second clip uses fictional rosters, seed 298 and consecutive game log entries 209–211. The Lakers start with the ball. At 0:06 Dre Collier blocks Jules Tucker, then comes away with the rebound. Miami runs the break and Jules Wilkes dunks at 0:15. Los Angeles inbounds, runs a pick and pop and finds Tucker for a contested three at 0:25. The score moves from 115–93 to 118–95. The 1280 × 720 H.264 export uses the shared replay timeline and the SVG drawing path for recording. All 1,640 frames decoded at 60 FPS. The export rate is independent of the measurements below.
+
+### Live measurements
+
+The tests ran the actual WatchGame component in a production-mode Vite harness in headless Edge on Windows. They used the original theme and application styles, broadcast camera, 1× speed and automatic slow-motion replay disabled. The phone profile uses a 390 × 844 CSS viewport, 2× pixel density and touch emulation. Desktop uses 1440 × 960 at 1× density. The phone profile runs on the PC processor. Physical handsets, battery use and thermal throttling remain untested.
+
+| Same six-second window, seed 44 from cursor 160.12 | Desktop | Phone emulation |
+| --- | ---: | ---: |
+| Visible ball position changes per second, before | 30.5 | 31.4 |
+| Visible ball position changes per second, after | 83.1 | 87.3 |
+| Browser style work per update, before | 20.76 ms | 20.25 ms |
+| Browser style work per update, after | 0.74 ms | 0.65 ms |
+
+Position changes count distinct on-court coordinates observed on animation frames. A held ball or a ball that remains on one pixel can produce fewer changes than player frames. The old measurement read the SVG transform and the new measurement read the ball image draw coordinates. The pacing also changed between versions, so the instantaneous action can differ even when starting at the same log offset.
+
+| Live playback during the three-play sequence, seed 298 | Desktop | Phone emulation |
+| --- | ---: | ---: |
+| Average court updates per second | 98.3 | 108.5 |
+| Lowest complete one-second interval | 79 | 93 |
+| 95th percentile interval | 16.6 ms | 11.3 ms |
+| Intervals over 34 ms | 10 | 9 |
+
+The longer run started at entry 209 and measured 27.2 seconds. It counted refresh callbacks with a new ball draw, including stationary positions. The browser was uncapped. The results show headroom for 60 FPS in this environment, with isolated long frames. Display refresh and physical device performance vary. Use **Camera & display → Show FPS** to measure committed replay updates during play. The optional counter resets on pause and stays hidden in Clean court.
+
+### What changed
+
+- `src/components/WatchCourt.tsx`, `WatchAthletes.tsx`, `WatchGame.tsx`, `watchLayers.ts`, `watchArt.ts` and `presentation/watchBroadcast.css` split live players and the ball into two transparent pixel layers on either side of the basket. The scoreboard and court remain in the existing style. Video recording, GIFs and browsers without canvas access retain the complete SVG path.
+- `src/visuals/watchCamera.ts` pans the scenery separately from the moving objects. `actionSprites.ts`, `chibiSprite.ts` and `courtBitmap.ts` reuse the same poses, palettes and jersey shapes in both renderers. A bounded cache holds at most 64 images per sprite style. Each live surface is capped at 1,920 pixels wide.
+- `src/simulation/courtBallistics.ts`, `courtMotion.ts` and `src/visuals/watchTimeline.ts` use the travel distance to a moving receiver and independently time each foul shot and recovery. Across 895 log entries and 2,722 passes, the median pass took 420 ms, down from 650 ms. For passes up to 70 court units the median fell from 649 to 215 ms. Free-throw flight fell from a median 2,877 ms to 920 ms. The median dead turnover ending shortened from 4,672 to 1,880 ms. The game engine and official results are unchanged.
+- `src/simulation/courtTracks.ts` smooths a rare crossing in which a shooter and defender had to swap sides on the last step of a play. A separate four-game audit at 60 samples per second checked 511,951 frames and over 21 million player pairs. It found no non-finite ball positions, off-floor players, distances below 28 projected units or end-of-possession score mismatches.
+- New and expanded tests in `src/tests/courtBitmap.test.ts`, `watchLayers.test.tsx`, `courtBallistics.test.ts` and `courtFootwork.test.ts` cover pixel parity, cache bounds, depth order at the rim, fallback and export behavior, passing, free throws and late crossings.
+
+All 252 tests in the final 39-suite Watch Mode run passed. The live browser checks also exercised both player styles, zoom, the optional meter, the ball trail and skipping to the correct final score. The wider suite status below is from the earlier overhaul.
+
+## Earlier Watch Mode overhaul
+
 Branch `feat/update-51-universe` · Compared with `2d17e3c` · No production deployment or release change
 
 ## What to watch

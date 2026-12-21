@@ -21,6 +21,19 @@
   padding:0; border:0;
 }
 :root .watch-broadcast .watch-arena { position:relative; border:none; max-width:none; }
+.watch-layers { position:relative; isolation:isolate; contain:layout paint; }
+:root .watch-broadcast .watch-layers .watch-scenery { overflow:visible; will-change:translate; background:transparent; }
+.watch-layers > :is(canvas,svg:not(.watch-court)) {
+  position:absolute; inset:0; display:block; width:100%; height:100%; pointer-events:none;
+}
+.watch-layers > canvas { image-rendering:pixelated; }
+.watch-stage .watch-fps {
+  position:absolute; z-index:3; bottom:0; left:0; padding:3px 6px; pointer-events:none;
+  color:var(--c-fg-fff8ed, #fff8ed); background:var(--c-bg-13121b, #13121b);
+  font:600 12px/1.1 monospace; font-variant-numeric:tabular-nums;
+}
+.watch-stage.bigmo-hit .watch-layers > :is(canvas,svg:not(.watch-court)) { transform:scale(1.22); transform-origin:50% 55%; }
+.watch-stage.bigmo-replay .watch-layers > :is(canvas,svg:not(.watch-court)) { filter:sepia(.35) contrast(1.05); }
 :root .watch-broadcast .watch-court { aspect-ratio:16/9; width:100%; height:auto; display:block; background:var(--c-bg-12101b, #12101b); transition:none; }
 :root .watch-broadcast .watch-stage .watch-bug {
   display:block; width:49%; position:absolute; left:50%; top:.7cqw; transform:translateX(-50%);

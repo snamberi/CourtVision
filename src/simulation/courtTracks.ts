@@ -132,6 +132,31 @@ function anticipate(rows:Sample[][], routes:Route[], radii:number[]) {
   }
 }
 
+// The final lineup is shared with the following possession. If two players
+// approach those marks in reverse order, pushing them sideways at the last
+// tick makes them snap right back. Turn the pair around their moving centre
+// over the approach, preserving both endpoints and any planted player.
+function turnIntoFinish(rows:Sample[][], i:number, j:number) {
+  const last=rows.length-1, first=Math.max(0,last-Math.min(10,Math.floor(last*.12)));
+  if(first>=last-2)return false;
+  const a=rows[first][i],b=rows[first][j],c=rows[last][i],d=rows[last][j];
+  const x=a.x-b.x,y=(a.y-b.y)*DEPTH,ex=c.x-d.x,ey=(c.y-d.y)*DEPTH;
+  if(x*ex+y*ey>=0)return false;
+  const start=Math.atan2(y,x), turn=Math.atan2(x*ey-y*ex,x*ex+y*ey);
+  const span=Math.hypot(x,y),delta=Math.hypot(ex,ey)-span;
+  for(let n=first+1;n<last;n++){
+    const p=rows[n][i],q=rows[n][j];
+    const u=ease((n-first)/(last-first)),angle=start+turn*u;
+    const distance=span+delta*u;
+    const dx=(Math.cos(angle)*distance-p.x+q.x)/(p.freedom+q.freedom);
+    const dy=(Math.sin(angle)*distance/DEPTH-p.y+q.y)/(p.freedom+q.freedom);
+    p.x+=dx*p.freedom; p.y+=dy*p.freedom;
+    q.x-=dx*q.freedom; q.y-=dy*q.freedom;
+    separate(rows[n],undefined,SPACE-4);
+  }
+  return true;
+}
+
 // Two perfectly separated samples can still cross between ticks, especially
 // at a hard endpoint. Test closest approach along each short relative segment
 // and steer the free player to the side. Keep both possession boundaries fixed.
@@ -148,6 +173,7 @@ function clearCrossings(rows:Sample[][]) {
       const t=clamp(-(x*dx+y*dy)/len2);
       const cx=x+t*dx,cy=y+t*dy,d2=cx*cx+cy*cy;
       if(d2>=29*29)continue;
+      if(k+1===last && x*(x+dx)+y*(y+dy)<0 && turnIntoFinish(rows,i,j))continue;
       const d=Math.sqrt(d2),len=Math.sqrt(len2);
       const nx=d>.5?cx/d:-dy/len,ny=d>.5?cy/d:dx/len;
       const push=(32-d)/Math.max(.54,k===0?t:k+1===last?1-t:1);

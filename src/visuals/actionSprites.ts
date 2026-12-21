@@ -658,6 +658,19 @@ export function rasterizePose(input: Pose, look: ActionLook, facing = 1, view?: 
   if (!view) return gridToPaths(rasterizePoseGrid(input, look, facing), SPRITE_CELL);
   return courtPaths(paintPose(input, look, facing, view));
 }
+/** Write the same indexed cells as the SVG painter straight into the live
+ * canvas buffer. Convert each uniform/skin color once per pose. */
+export function paintPoseBitmap(input: Pose, look: ActionLook, facing: number, view: CourtView,
+  output: Uint32Array, pack: (hex: string) => number) {
+  const colors = paintPose(input, look, facing, view);
+  const rgba = colors.map(c => c ? pack(c) : 0);
+  output.fill(0);
+  for (let y = 0; y < height; y++) {
+    const row = y * width, end = row + endCell[y];
+    for (let i = row + firstCell[y]; i < end; i++) output[i] = rgba[pixels[i]];
+  }
+}
+
 export function rasterizePoseGrid(input: Pose, look: ActionLook, facing = 1, view?: CourtView): SpriteGrid {
   const colors = paintPose(input, look, facing, view);
   const grid: SpriteGrid = Array.from({length: height}, () => Array(width).fill(null));
