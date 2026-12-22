@@ -18,6 +18,7 @@ interface ArenaProps {
   awayKit: TeamIdentity;
   id: string;
   hype: number;
+  beat?: number;
   fill?: number;
   loud?: number;
   mascot?: number;
@@ -182,26 +183,31 @@ function CrowdDefs({ id }: { id: string }) {
 
 // Rasterize the seating once at native pixel density. The SVG fallback is used for SSR and
 // when a locked-down browser disallows canvas reads. Data URIs also travel with exported clips.
-function StaticStands({ children }: { children: ReactNode }) {
+function StaticLayer({ children, floor=false }: { children: ReactNode; floor?: boolean }) {
   const source = useRef<SVGGElement>(null);
   const [bitmap, setBitmap] = useState('');
+  const [x,y,w,h]=floor ? [-24,65,1048,490] : [-140,-175,1280,865];
+  const density=floor ? 2 : 1;
   useEffect(() => {
     if (!source.current || typeof CanvasRenderingContext2D === 'undefined') return;
+    // Custom image crests may rely on the document's origin. Keep those
+    // courts as vectors instead of dropping an asset from an isolated SVG.
+    if (source.current.querySelector('image')) return;
     const image = new Image();
     image.onload = () => {
       const canvas = document.createElement('canvas');
-      canvas.width = 1280; canvas.height = 865;
+      canvas.width=w*density; canvas.height=h*density;
       const g = canvas.getContext('2d');
       if (!g) return;
       g.drawImage(image, 0, 0);
       try { setBitmap(canvas.toDataURL()); } catch { /* retain the vector seating */ }
     };
     const scene = new XMLSerializer().serializeToString(source.current);
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-140 -175 1280 865" width="1280" height="865">${scene}</svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}" width="${w*density}" height="${h*density}">${scene}</svg>`;
     image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
     return () => { image.onload = null; };
-  }, []);
-  return bitmap ? <image href={bitmap} x="-140" y="-175" width="1280" height="865" style={{ imageRendering: 'pixelated' }} /> :
+  }, [x,y,w,h,density]);
+  return bitmap ? <image href={bitmap} x={x} y={y} width={w} height={h} style={{ imageRendering: 'pixelated' }} /> :
     <g ref={source} shapeRendering="crispEdges">{children}</g>;
 }
 
@@ -229,7 +235,7 @@ function Crowd({ id, primary, secondary, fill, loud }: { id: string; primary: st
     return null;
   };
   return <g shapeRendering="crispEdges">
-    <StaticStands key={[id, primary, secondary, fill, loud].join(':')}>
+    <StaticLayer key={[id, primary, secondary, fill, loud].join(':')}>
       <CrowdDefs id={id} />
       <rect x="-140" y="-175" width="1280" height="865" fill="#12101b" />
       {[-175, 601].map(y => <g key={y} transform={`translate(-140 ${y})`}>
@@ -255,7 +261,7 @@ function Crowd({ id, primary, secondary, fill, loud }: { id: string; primary: st
           return !row || x % 255 < 90 || x % 255 >= 155 ? fan(x - 140, 561 + row * 29 + (row ? 12 : 0), 1 - row * .1, true) : null;
         })}
       </g>)}
-    </StaticStands>
+    </StaticLayer>
     <CrowdDefs id={`${id}-live`} />
     {active}
     <path d="M-140 -19H1140M-140 -4H1140" stroke="#696273" strokeWidth="2" />
@@ -293,7 +299,9 @@ const Bowl = memo(function Bowl({ homeId, name, identity, awayTrim, id, fill, lo
   const { primary, secondary, bannerPlacement, championshipYears } = identity;
   return <>
     <Crowd id={id} primary={primary} secondary={secondary} fill={fill} loud={loud} />
-    <Floor id={id} home={{ teamId: homeId, name }} identity={identity} awayTrim={awayTrim} rivalry={rivalry} />
+    <StaticLayer floor key={JSON.stringify([homeId,name,identity,awayTrim,rivalry])}>
+      <Floor id={id} home={{ teamId: homeId, name }} identity={identity} awayTrim={awayTrim} rivalry={rivalry} />
+    </StaticLayer>
     <ScorersTable name={arenaName} primary={primary} secondary={secondary} />
     {suites > 0 && <g data-testid="arena-suites">
       <rect x="60" y="-118" width="880" height="13" fill="#151523" />
@@ -312,10 +320,24 @@ const Bowl = memo(function Bowl({ homeId, name, identity, awayTrim, id, fill, lo
 });
 
 // Keep the bowl mounted without rebuilding seating or the painted floor on a cheer.
-export function Arena({ home, identity, awayKit, id, hype, fill = 1, loud = 0, rivalry = false, building }: ArenaProps) {
+const TableLights=memo(function TableLights({beat,accent}:{beat:number;accent:string}){
+  const ad=Math.floor(beat/24)%3;
+  const message=ad===1?'COURTVISION':ad===2?'FILM ROOM':'';
+  return <g transform="translate(385 4)" shapeRendering="crispEdges">
+    <path d={`M${50+37*(beat%5)} 23h3v2h-3Z`} fill="#f6d483"/>
+    {message && <g transform="translate(115 43)">
+      <path d="M-85 -10H85V10H-85Z" fill="#191724"/>
+      <path d="M-85 9H85" stroke={accent} strokeWidth="2"/>
+      <path transform={`skewX(-12) scale(2) translate(${-pixelTextWidth(message)/2} -3.5)`} d={pixelTextPath(message)} fill="#fff8ea"/>
+    </g>}
+  </g>;
+});
+
+export function Arena({ home, identity, awayKit, id, hype, beat=0, fill = 1, loud = 0, rivalry = false, building }: ArenaProps) {
   return <g className="court-bowl" data-cheer={Math.min(3, Math.floor(hype * 3.4))}>
     <Bowl homeId={home.teamId} name={home.name} identity={identity} awayTrim={awayKit.secondary} id={id}
       fill={fill} loud={loud} rivalry={rivalry} arenaName={identity.arenaName || building?.name || ''} suites={building?.suites ?? 0} />
+    <TableLights beat={beat} accent={identity.secondary}/>
   </g>;
 }
 

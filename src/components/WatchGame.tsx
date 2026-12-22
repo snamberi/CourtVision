@@ -9,9 +9,11 @@ import type { FilmMoment } from '../simulation/filmRoom';
 import type { GameResult } from '../simulation/boxscore';
 import type { PlayerSeason } from '../simulation/types';
 import { hotHand, playbackClock, playbackForEntry } from '../simulation/gamePlayback';
-import { advanceCursor, broadcastClocks, broadcastScore, sampleSegment, watchTimeline } from '../visuals/watchTimeline';
+import { advanceCursor, arenaMoment, broadcastClocks, broadcastScore, playProgress, sampleSegment, watchTimeline } from '../visuals/watchTimeline';
 import { limitZoom, MAX_ZOOM } from '../visuals/watchCamera';
-import { courtFrame, courtShot, replayDuration, type CourtFrame } from '../simulation/courtMotion';
+import { courtBallAt, courtFrame, courtShot, type CourtFrame } from '../simulation/courtMotion';
+import { courtProfiles } from '../simulation/courtProfiles';
+import { boxAtEvent } from '../visuals/watchBox';
 import type { PossessionLogEntry, PossessionPlayback } from '../simulation/boxscore';
 import { PixelIcon } from './PixelIcon';
 import { Modal } from './Modal';
@@ -25,7 +27,6 @@ import { canRecordReel, startReelRecording, type ReelRecording } from './reelRec
 import type { ClipWriter } from '../share/clipGif';
 import { track } from '../analytics/track';
 
-const CLIP_FPS=12;
 const EMPTY_ROSTER: PlayerSeason[] = [];
 
 const THREES=['corner3','aboveBreak3','pullUp3','catchAndShoot3','stepback'];
@@ -130,6 +131,13 @@ export function WatchGame({game,home,away,homeRoster=EMPTY_ROSTER,awayRoster=EMP
   const [cursor,setCursor]=useState(()=>startAt!=null?Math.max(0,Math.min(total,startAt)):0);
   const [playing,setPlaying]=useState(()=>!(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('reduce-motion')));
   const [labels,setLabels]=useState(false);
+  const [numbers,setNumbers]=useState(true);
+  const [clean,setClean]=useState(false);
+  const [showFPS,setShowFPS]=useState(false);
+  const [volume,setVolume]=useState(()=>{
+    try { const n=Number(localStorage.getItem('cv-watch-volume')??55); return Number.isFinite(n)?Math.min(100,Math.max(0,n)):55; }
+    catch { return 55; }
+  });
   const [statStrip,setStatStrip]=useState(true);
   const [trail,setTrail]=useState(false);
   const [shotChart,setShotChart]=useState(false);
@@ -156,7 +164,7 @@ export function WatchGame({game,home,away,homeRoster=EMPTY_ROSTER,awayRoster=EMP
   const [videoStatus,setVideoStatus]=useState<string|null>(null);
   const recording=useRef<ReelRecording|null>(null);
   // Highlight clip (GIF): one possession drawn frame by frame on a hidden stage, then encoded.
-  const [clip,setClip]=useState<{h:Highlight;step:number;steps:number;vertical?:boolean}|null>(null);
+  const [clip,setClip]=useState<{h:Highlight;step:number;steps:number;fps:number;vertical?:boolean}|null>(null);
   const [clipOut,setClipOut]=useState<{blob:Blob;url:string;name:string;text:string}|null>(null);
   const [clipStatus,setClipStatus]=useState<string|null>(null);
   const clipWriter=useRef<ClipWriter|null>(null);
@@ -179,17 +187,18 @@ export function WatchGame({game,home,away,homeRoster=EMPTY_ROSTER,awayRoster=EMP
   const [bookmarkSaved, setBookmarkSaved] = useState(false);
   const regulation=game.regulationPeriods??4;
   const play=useMemo(()=>entry?playbackForEntry(entry):{},[entry]);
-  const frame=useMemo(()=>entry?courtFrame(entry,progress,home.teamId,away.teamId,regulation,game.possessionLog[index-1]):null,[entry,progress,home.teamId,away.teamId,regulation,game,index]);
-  const durations=useMemo(()=>game.possessionLog.map(replayDuration),[game]);
+  const rosters=useMemo(()=>[...homeRoster,...awayRoster],[homeRoster,awayRoster]);
+  const profiles=useMemo(()=>courtProfiles(rosters),[rosters]);
+  const frame=useMemo(()=>entry?courtFrame(entry,progress,home.teamId,away.teamId,regulation,game.possessionLog[index-1],profiles):null,[entry,progress,home.teamId,away.teamId,regulation,game,index,profiles]);
+  const durations=useMemo(()=>segments.map(s=>s.duration-s.stoppage),[segments]);
   const score=broadcastScore(game,index,frame,finished);
   const hot=useMemo(()=>hotHand(game,completed),[game,completed]);
-  const allShots=useMemo(()=>game.possessionLog.map(e=>courtShot(e,home.teamId,regulation)),[game,home.teamId,regulation]);
+  const allShots=useMemo(()=>shotChart?game.possessionLog.map(e=>courtShot(e,home.teamId,regulation)):[],[shotChart,game,home.teamId,regulation]);
   const shots=useMemo(()=>shotChart?allShots.slice(0,completed).filter(s=>s!==null):[],[allShots,completed,shotChart]);
-  const ghosts=useMemo(()=>trail&&entry?[1,2,3,4].map(k=>progress-k*.012).filter(v=>v>=0).map(v=>courtFrame(entry,v,home.teamId,away.teamId,regulation,game.possessionLog[index-1]).ball):[],[trail,entry,progress,home.teamId,away.teamId,regulation,game,index]);
+  const ghosts=useMemo(()=>trail&&entry?[1,2,3].map(k=>progress-k*.012).filter(v=>v>=0).map(v=>courtBallAt(entry,v,home.teamId,away.teamId,regulation,game.possessionLog[index-1],profiles)):[],[trail,entry,progress,home.teamId,away.teamId,regulation,game,index,profiles]);
   const run=useMemo(()=>scoringRun(game.possessionLog,completed),[game,completed]);
   const mo=useMemo(()=>momentum(game.possessionLog,completed),[game,completed]);
   const { clock, shotClock } = broadcastClocks(game, index, frame, progress, finished || !!cutaway);
-  const rosters=useMemo(()=>[...homeRoster,...awayRoster],[homeRoster,awayRoster]);
   const [teamHighlights,setTeamHighlights]=useState(false);
   const supportedTeam = myTeamId === home.teamId || myTeamId === away.teamId ? myTeamId : coaching?.teamId;
   const highlights=useMemo(()=>detectHighlights(game.possessionLog,regulation).filter(highlight => {
@@ -221,35 +230,29 @@ export function WatchGame({game,home,away,homeRoster=EMPTY_ROSTER,awayRoster=EMP
   },[bigmo,playing,segments]);
   useEffect(()=>{if(bigmo?.phase==='replay'&&(index>bigmo.h.index||finished)){const t=setTimeout(()=>setBigmo(null),0);return()=>clearTimeout(t);}},[bigmo,index,finished]);
   const rosterOrder=useMemo(()=>({home:Object.keys(game.homeBox.players),away:Object.keys(game.awayBox.players)}),[game]);
-  const live=useMemo(()=>liveBoxScore(game.possessionLog,completed,home.teamId,away.teamId,rosterOrder),[game,completed,home.teamId,away.teamId,rosterOrder]);
+  const base=useMemo(()=>liveBoxScore(game.possessionLog,completed,home.teamId,away.teamId,rosterOrder),[game,completed,home.teamId,away.teamId,rosterOrder]);
+  const field=!!frame?.fieldResolved, attempts=frame?.throwsTaken??0, makes=frame?.throwsMade??0;
+  const points=entry?.offenseTeamId===home.teamId ? score.home-(game.possessionLog[index-1]?.homeScoreAfter??0)
+    : score.away-(game.possessionLog[index-1]?.awayScoreAfter??0);
+  const rebound=!!play.rebounderId && frame?.carrier===play.rebounderId && field;
+  const turnover=entry?.result==='TURNOVER' && (frame?.phase==='Breakaway'||frame?.phase==='Turnover');
+  const foul=frame?.phase==='Whistle' || !!frame?.shotAttempt || field && entry?.result==='AND1';
+  const live=useMemo(()=>finished||!entry ? base : boxAtEvent(base,entry,play,{field,points,attempts,makes,rebound,turnover,foul}),
+    [base,entry,play,finished,field,points,attempts,makes,rebound,turnover,foul]);
   const recordChases=useMemo(()=>liveRecordChases50([live.home,live.away],game.recordTargets50??[]),[live,game]);
+  const {crunch,deciding,intensity}=arenaMoment(entry,regulation,score.home-score.away,points,home.teamId);
   const clockLabel=finished?'FINAL':clock;
 
   // Spotlight follows the ball. A shot in flight stays with its shooter. Never look
   // up a final box line while the game is playing.
   const focusId = frame?.focusId;
-  const points = frame?.pointsRevealed ?? 0;
-  const fieldResolved = frame?.fieldResolved;
-  const caughtBoard = frame?.phase==='Rebound';
   const spotlight = useMemo(() => {
     if (!statStrip || !focusId || finished) return undefined;
     const isHome = !!entry?.onCourtHome.includes(focusId);
     const original = (isHome ? live.home : live.away).lines.find(l=>l.playerId===focusId);
     if (!original) return undefined;
-    const line = { ...original };
-    if (focusId === play.shooterId) {
-      line.pts += points;
-      if (fieldResolved) {
-        line.fgm += Number(!!play.shotMade); line.fga++;
-        if (THREES.includes(play.shotType??'')) { line.tpm+=Number(!!play.shotMade); line.tpa++; }
-      }
-    }
-    if (caughtBoard && focusId===play.rebounderId) {
-      if (entry.offenseTeamId===(isHome?home.teamId:away.teamId)) line.oreb++;
-      else line.dreb++;
-    }
-    return { line, number:rosters.find(p=>p.playerId===focusId)?.jerseyNumber, home:isHome };
-  }, [statStrip, focusId, finished, entry, live, points, play, fieldResolved, caughtBoard, home.teamId, away.teamId, rosters]);
+    return { line:original, number:numbers?rosters.find(p=>p.playerId===focusId)?.jerseyNumber:undefined, home:isHome };
+  }, [statStrip, focusId, finished, entry, live, rosters, numbers]);
 
   useEffect(()=>{
     if (!playing || finished || bigmo?.phase==='hit') return;
@@ -320,56 +323,60 @@ export function WatchGame({game,home,away,homeRoster=EMPTY_ROSTER,awayRoster=EMP
     if(sound){setSound(false);writeSound(false);await audio.current?.disable();return;}
     audio.current??=new CourtAudio();
     const ok=await audio.current.enable();
+    audio.current.setVolume(volume/100);
     setSound(ok);writeSound(ok);setSoundNote(ok?null:'Sound is not available in this browser.');
   };
   useEffect(()=>()=>audio.current?.dispose(),[]);
-  const prev=useRef<{index:number;net:number;rim:number;z:number;phase:string;callout?:string;quarter:number}|null>(null);
+  const prev=useRef<{index:number;net:number;rim:number;z:number;phase:string;callout?:string;quarter:number;contact?:string;clock:number;expired:boolean}|null>(null);
   useEffect(()=>{
     const a=audio.current,f=frame;
     if(!sound||!a||!f||!entry){prev.current=null;return;}
     const p=prev.current,active=playing&&!finished;
+    const expired=clock.endsWith(' 0:00');
     const offenseHome=f.offenseTeamId===home.teamId;
     const late=entry.quarter>=regulation;
     if(active&&p){
       if(speed<=2&&f.carrier&&f.ball.z<6&&p.z>=6&&p.index===index)a.dribble();
       if(f.net>0&&p.net===0)a.swish();
+      if(f.ball.contact==='backboard'&&p.contact!=='backboard')a.backboard();
+      if(speed<=2&&crunch&&!offenseHome&&p.index===index&&p.clock<.18&&(f.clockProgress??0)>=.18&&!f.shotAttempt)a.chant();
       // Sneakers squeak on hard cuts, crossovers and step-backs.
       if(speed<=2&&f.players.some(pl=>pl.anim&&['crossover','behindBack','spin','stepback','jab','charge'].includes(pl.anim.kind)&&pl.anim.t<.3))a.squeak();
       // A shot that wins it (or ties it) in the last seconds: the building erupts.
-      if(f.net>0&&p.net===0&&late&&entry.clockSeconds<=5&&Math.abs(score.home-score.away)<=3)a.eruption();
+      if(f.net>0&&p.net===0&&deciding)a.eruption();
       if(f.net>0&&p.net===0&&f.callout?.tone==='make'){if(f.callout.text==='SLAM!')a.dunk(offenseHome);else if(f.callout.text==='+3')a.pop(offenseHome);else a.cheer(offenseHome);}
       if((f.rim??0)>0&&p.rim===0)a.rim();
       if(f.callout?.tone==='defense'&&p.callout!==f.callout.text)a.cheer(!offenseHome);
       if((f.phase==='Whistle'&&p.phase!=='Whistle')||(f.phase.startsWith('Free throw 1')&&!p.phase.startsWith('Free throw')&&entry.result!=='FOUL'))a.whistle();
-      if(entry.quarter!==p.quarter)a.buzzer();
+      if(!p.expired && (expired||entry.quarter!==p.quarter))a.buzzer();
       if(index!==p.index&&entry.events.some(e=>e.endsWith(' timeout')))a.whistle();
     }
-    const margin=Math.abs(score.home-score.away),crunch=late&&entry.clockSeconds<=120&&margin<=6;
+    const margin=Math.abs(score.home-score.away);
     // The crowd gets louder at big moments: a close game late, and louder still in the last two minutes.
     a.crowd(crunch?Math.min(1,.75+rivalryBoost):finished?.15+rivalryBoost/2:Math.min(1,.2+rivalryBoost+(margin<=5?.25:margin<=10?.1:0)+(late?.25:0)+(f.callout?.tone==='make'&&offenseHome?.3:0)));
-    prev.current={index,net:f.net,rim:f.rim??0,z:f.ball.z,phase:f.phase,callout:f.callout?.text,quarter:entry.quarter};
-  },[frame,sound,playing,finished,speed,index,entry,home.teamId,score.home,score.away,regulation,rivalryBoost]);
+    prev.current={index,net:f.net,rim:f.rim??0,z:f.ball.z,phase:f.phase,callout:f.callout?.text,quarter:entry.quarter,contact:f.ball.contact,clock:f.clockProgress??0,expired};
+  },[frame,sound,playing,finished,speed,index,entry,home.teamId,score.home,score.away,regulation,rivalryBoost,crunch,deciding,clock]);
   const wasFinished=useRef(finished);
-  useEffect(()=>{if(finished&&!wasFinished.current&&sound)audio.current?.buzzer();wasFinished.current=finished;},[finished,sound]);
+  useEffect(()=>{if(finished&&!wasFinished.current&&sound&&!prev.current?.expired)audio.current?.buzzer();wasFinished.current=finished;},[finished,sound]);
 
   const makeClip=async(h:Highlight,vertical=false)=>{
     if(clip)return;
     setPlaying(false);setReel(null);setClipStatus(vertical?'Making the TikTok clip…':'Making the clip…');
     try{const m=await import('../share/clipGif');const {siteHost}=await import('../share/shareCard');try{await document.fonts.ready;}catch{/* system fonts */}
       clipWriter.current=m.startClip(undefined,vertical?{vertical:true,caption:h.text,sub:`${home.name} ${h.homeScoreAfter}–${h.awayScoreAfter} ${away.name}`,site:siteHost()}:undefined);
-      setClip({h,step:0,steps:Math.max(24,Math.ceil(durations[h.index]/1000*CLIP_FPS)),vertical});}
+      setClip({h,step:0,steps:Math.max(24,Math.ceil(durations[h.index]/1000*m.CLIP_FPS)),fps:m.CLIP_FPS,vertical});}
     catch{setClipStatus('This browser could not make a clip.');}
   };
   const clipEntry=clip?game.possessionLog[clip.h.index]:undefined;
-  const clipProgress=clip?Math.min(1,clip.step/(clip.steps-1)):0;
-  const clipFrame=useMemo(()=>clip&&clipEntry?courtFrame(clipEntry,clipProgress,home.teamId,away.teamId,regulation,game.possessionLog[clip.h.index-1]):null,[clip,clipEntry,clipProgress,home.teamId,away.teamId,regulation,game]);
+  const clipProgress=clip?playProgress(segments[clip.h.index],clip.step/(clip.steps-1)):0;
+  const clipFrame=useMemo(()=>clip&&clipEntry?courtFrame(clipEntry,clipProgress,home.teamId,away.teamId,regulation,game.possessionLog[clip.h.index-1],profiles):null,[clip,clipEntry,clipProgress,home.teamId,away.teamId,regulation,game,profiles]);
   const clipScore = clip && broadcastScore(game, clip.h.index, clipFrame, clipProgress >= 1 && clip.h.index===total-1);
   const clipClocks = clip && broadcastClocks(game, clip.h.index, clipFrame, clipProgress, false);
   useEffect(()=>{
     if(!clip||!clipWriter.current||!clipStage.current)return;
     let live=true;
-    const holdFrames=Math.round(CLIP_FPS*1.2);
-    clipWriter.current.add(clipStage.current,1000/CLIP_FPS).then(()=>{
+    const holdFrames=Math.round(clip.fps*1.2);
+    clipWriter.current.add(clipStage.current,1000/clip.fps).then(()=>{
       if(!live)return;
       if(clip.step+1<clip.steps+holdFrames){setClip({...clip,step:clip.step+1});setClipStatus(`Making the clip… ${Math.round((clip.step+1)/(clip.steps+holdFrames)*100)}%`);return;}
       const blob=clipWriter.current!.finish();clipWriter.current=null;
@@ -414,7 +421,7 @@ export function WatchGame({game,home,away,homeRoster=EMPTY_ROSTER,awayRoster=EMP
   useEffect(()=>{if(coaching&&!spoke&&!finished&&halfAt>0&&index===halfAt&&progress<.05&&!halftimeShown.current){halftimeShown.current=true;setPlaying(false);setReel(null);setHalftimeOpen(true);}},[coaching,spoke,finished,halfAt,index,progress]);
   const myMargin=coaching?(coaching.teamId===home.teamId?score.home-score.away:score.away-score.home):0;
   const starters=useMemo(()=>{const first=game.possessionLog[0];return coaching&&first?(coaching.teamId===home.teamId?first.onCourtHome:first.onCourtAway):[];},[game,coaching,home.teamId]);
-  return <section ref={screen} className="watch-game watch-broadcast" data-playing={playing&&!finished} aria-label="Watch Game" tabIndex={0} onKeyDown={e=>{if(e.target!==e.currentTarget)return;if(e.code==='Space'){e.preventDefault();if(!finished)setPlaying(p=>!p);}if(e.code==='ArrowRight'){e.preventDefault();seek(Math.floor(cursor)+1);}if(e.code==='ArrowLeft'){e.preventDefault();seek(Math.max(0,Math.floor(cursor)-1));}}}>
+  return <section ref={screen} className="watch-game watch-broadcast" data-playing={playing&&!finished} data-clean={clean} aria-label="Watch Game" tabIndex={0} onKeyDown={e=>{if(e.target!==e.currentTarget)return;if(e.code==='Space'){e.preventDefault();if(!finished)setPlaying(p=>!p);}if(e.code==='ArrowRight'){e.preventDefault();seek(Math.floor(cursor)+1);}if(e.code==='ArrowLeft'){e.preventDefault();seek(Math.max(0,Math.floor(cursor)-1));}}}>
     {occasion&&(occasion.stakes==='game7'||occasion.stakes==='final'||occasion.stakes==='cupFinal')&&<OccasionBanner occasion={occasion} />}<div className="watch-heading"><div><span className="pixel-eyebrow">{occasion?occasion.eyebrow:coaching?'COURTSIDE / COACHING LIVE':'COURTSIDE / POSSESSION REPLAY'}</span><h2>{occasion?occasion.title:'Watch Game'}</h2></div>{court?.rivalryWeek?<span className="watch-rivalry watch-rivalry-week" title={rivalry?.seriesText}><PixelIcon name="flame" size={14}/> RIVALRY WEEK · HYPE {court.rivalryWeek.hype}</span>:rivalry&&<span className="watch-rivalry" title={rivalry.seriesText}><PixelIcon name="flame" size={14}/> RIVALRY · {rivalry.level.toUpperCase()}</span>}<span className="watch-status">{reel?'HIGHLIGHTS':finished?'FINAL':playing?'PLAYING':'PAUSED'}</span></div>
     <div className="watch-live-header">
     <div className="watch-scoreboard watch-sr"><div><small>HOME</small><strong><TeamLink name={home.name} /></strong><b data-testid="watch-home-score">{score.home}</b></div><div className="watch-clock"><strong>{clockLabel}</strong>{game.targetScore&&<small>FIRST TO {game.targetScore}</small>}{!finished&&shotClock!=null&&<span className={`watch-shot-clock ${shotClock<=5?'urgent':''}`} aria-label={`Shot clock: ${shotClock} seconds`}>{shotClock}<small>SHOT</small></span>}<small>POSSESSION {Math.min(total,index+1)} / {total}</small></div><div><small>AWAY</small><strong><TeamLink name={away.name} /></strong><b data-testid="watch-away-score">{score.away}</b></div></div>
@@ -425,7 +432,7 @@ export function WatchGame({game,home,away,homeRoster=EMPTY_ROSTER,awayRoster=EMP
       onGive={(speech,boost)=>{setHalftimeOpen(false);const err=coaching.onCommand({kind:'speech',atPossession:halfAt,teamId:coaching.teamId,speech,boost,margin:myMargin});if(!err)setPlaying(true);}}
       onSkip={()=>{setHalftimeOpen(false);setPlaying(true);}}/>}
 
-    {clip&&clipFrame&&<div ref={clipStage} className="clip-stage" aria-hidden="true" inert><WatchCourt sprites={sprites} frame={clipFrame} home={home} away={away} rosters={rosters} crowdFill={occasion?1:crowdFill} arena={court?.arena} building={court?.building} rivalry={!!court?.rivalryWeek} duos={court?.duos} coaches={court?.coaches} refs={crew.map(r=>r.number)} labels={false} camera="full" bug={{homeScore:clipScore!.home,awayScore:clipScore!.away,clock:clipClocks!.clock.replace(' · ',' '),shotClock:clipClocks!.shotClock}}/></div>}
+    {clip&&clipFrame&&<div ref={clipStage} className="clip-stage" aria-hidden="true" inert><WatchCourt numbers={numbers} sprites={sprites} frame={clipFrame} home={home} away={away} rosters={rosters} crowdFill={occasion?1:crowdFill} arena={court?.arena} building={court?.building} rivalry={!!court?.rivalryWeek} duos={court?.duos} coaches={court?.coaches} refs={crew.map(r=>r.number)} labels={false} camera="full" bug={{homeScore:clipScore!.home,awayScore:clipScore!.away,clock:clipClocks!.clock.replace(' · ',' '),shotClock:clipClocks!.shotClock}}/></div>}
     {clipOut&&<Modal label="Highlight clip" onClose={()=>setClipOut(null)}>
       <img src={clipOut.url} alt={clipOut.text} style={{ maxWidth:'100%', height:'auto' }}/>
       <div className="contest-actions">{typeof navigator.share==='function'&&<button className="primary" onClick={()=>void saveClip('share')}>Share</button>}<button className={typeof navigator.share==='function'?'':'primary'} onClick={()=>void saveClip('download')}>Download GIF</button><button className="link-button" onClick={()=>setClipOut(null)}>Close</button></div>
@@ -443,7 +450,7 @@ export function WatchGame({game,home,away,homeRoster=EMPTY_ROSTER,awayRoster=EMP
       </>}
       {bigmo&&<div className={`bigmo-tag ${bigmo.phase}`} role="status">{bigmo.phase==='hit'?<b>{BIG_CALL[bigmo.h.kind]??HIGHLIGHT_LABEL[bigmo.h.kind].toUpperCase()}</b>:<><b>REPLAY</b><small>slow motion · {bigmo.h.playerId}</small></>}</div>}
       {reelNow&&<div className="watch-reel-banner" role="status"><b>{autoReel?`${autoReel.label} · `:''}HIGHLIGHT {reel!.pos+1}/{reel!.plays.length}</b><span>{HIGHLIGHT_LABEL[reelNow.kind]} · {reelNow.text}</span><button onClick={()=>{setReel(null);setPlaying(false);if(recording.current)void stopRecording();}}>{isRecording?'Stop recording':'Exit reel'}</button></div>}
-      {frame?<WatchCourt sprites={sprites} frame={frame} home={home} away={away} rosters={rosters} crowdFill={occasion?1:crowdFill} arena={court?.arena} building={court?.building} rivalry={!!court?.rivalryWeek} duos={court?.duos} coaches={court?.coaches} refs={crew.map(r=>r.number)} crew={crew} hotId={hot?.playerId} labels={labels} trail={trail} camera={camera} zoom={zoom} elapsed={elapsed} spotlight={spotlight} change={cutaway} ghosts={ghosts} shots={shots} bug={{homeScore:score.home,awayScore:score.away,clock:finished?'FINAL':clockLabel.replace(' · ',' '),shotClock}}/>:<p className="empty-state">This saved game has no possession log. Its final box score is still available.</p>}
+      {frame?<WatchCourt fast={!isRecording} showFPS={showFPS && playing && !finished && bigmo?.phase!=='hit'} numbers={numbers} clean={clean} intensity={intensity} sprites={sprites} frame={frame} home={home} away={away} rosters={rosters} crowdFill={occasion?1:crowdFill} arena={court?.arena} building={court?.building} rivalry={!!court?.rivalryWeek} duos={court?.duos} coaches={court?.coaches} refs={crew.map(r=>r.number)} crew={crew} hotId={hot?.playerId} labels={labels} trail={trail} camera={camera} zoom={zoom} elapsed={elapsed} spotlight={spotlight} change={cutaway} ghosts={ghosts} shots={shots} bug={{homeScore:score.home,awayScore:score.away,clock:finished?'FINAL':clockLabel.replace(' · ',' '),shotClock}}/>:<p className="empty-state">This saved game has no possession log. Its final box score is still available.</p>}
     </div>
     <div className="watch-transport"><div className="watch-controls"><button className="primary" disabled={finished} onClick={()=>setPlaying(p=>!p)}>{playing&&!finished?'Pause':'Play'}</button><button aria-pressed={camera==='follow'} onClick={()=>setCamera(camera==='follow'?'broadcast':'follow')}>{camera==='follow'?'Follow ball: On':'Follow ball: Off'}</button><button aria-pressed={camera==='broadcast'} onClick={()=>setCamera('broadcast')}>Broadcast</button><button aria-pressed={camera==='full'} onClick={()=>setCamera('full')}>Full court</button><label>Speed<select aria-label="Playback speed" value={speed} onChange={e=>{setBigmo(null);setSpeed(+e.target.value);}}>{[.5,1,2,4,8].map(v=><option key={v} value={v}>{v}×</option>)}</select></label><button aria-pressed={sound} className={sound?'sound-on':''} onClick={()=>void toggleSound()}>{sound?'Sound: On':'Sound: Off'}</button><button onClick={onBoxScore}>{finished?'View Box Score':'Skip to Box Score'}</button></div><div className="watch-controls watch-secondary-controls" role="group" aria-label="Replay navigation"><button disabled={cursor===0} onClick={()=>seek(Math.max(0,Math.floor(cursor)-1))}>Previous Possession</button><button disabled={finished} onClick={()=>seek(Math.floor(cursor)+1)}>Next Possession</button><button disabled={!nextHighlight} onClick={()=>nextHighlight&&jumpTo(nextHighlight)}>Next Highlight</button><button disabled={finished} onClick={()=>seek(total)}>Sim to End</button><button onClick={()=>{seek(0);setPlaying(true);}}>Restart Replay</button></div></div>
     {onBookmark && entry && <div className="coach-row">
@@ -476,7 +483,16 @@ export function WatchGame({game,home,away,homeRoster=EMPTY_ROSTER,awayRoster=EMP
     <details className="watch-options"><summary>Camera & display</summary><div><label>Camera<select aria-label="Court camera" value={camera} onChange={e=>setCamera(e.target.value as CourtCamera)}><option value="follow">Close-up (follows the ball)</option><option value="broadcast">Broadcast (TV)</option><option value="full">Full court</option></select></label>
       <label>Zoom <input aria-label="Camera zoom" type="range" min="90" max={MAX_ZOOM*100} step="5" value={Math.round(zoom*100)} disabled={camera==='full'} onChange={e=>setZoom(+e.target.value/100)}/>
       <output>{camera==='full'?'Fixed':Math.round(zoom*100)+'%'}</output></label>
-      <label>Players<select aria-label="Player style" value={sprites} onChange={e=>setSprites(e.target.value as CourtSprites)}><option value="native">Pixel players (96 px)</option><option value="v2">v2 characters (44 px chibi)</option></select></label><label><input type="checkbox" checked={bigCam} onChange={e=>{setBigCam(e.target.checked);if(!e.target.checked)setBigmo(null);}}/> Big-moment replays</label><label><input type="checkbox" checked={shotChart} onChange={e=>setShotChart(e.target.checked)}/> Shot chart</label><label><input type="checkbox" checked={labels} onChange={e=>setLabels(e.target.checked)}/> Ball handler name</label><label><input type="checkbox" checked={statStrip} onChange={e=>setStatStrip(e.target.checked)}/> Player stats</label><label><input type="checkbox" checked={trail} onChange={e=>setTrail(e.target.checked)}/> Ball trail</label><button onClick={async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(screen.current?.requestFullscreen)await screen.current.requestFullscreen();else setScreenMessage('Fullscreen is unavailable in this browser.');}catch{setScreenMessage('Your browser could not enter fullscreen.');}}}>Toggle Fullscreen</button></div>{screenMessage&&<p role="status">{screenMessage}</p>}</details>
+      <label>Players<select aria-label="Player style" value={sprites} onChange={e=>setSprites(e.target.value as CourtSprites)}><option value="native">Pixel players (96 px)</option><option value="v2">v2 characters (44 px chibi)</option></select></label><label><input type="checkbox" checked={bigCam} onChange={e=>{setBigCam(e.target.checked);if(!e.target.checked)setBigmo(null);}}/> Big-moment replays</label><label><input type="checkbox" checked={shotChart} onChange={e=>setShotChart(e.target.checked)}/> Shot chart</label><label><input type="checkbox" checked={clean} onChange={e=>setClean(e.target.checked)}/> Clean court</label>
+      <label><input type="checkbox" checked={numbers} onChange={e=>setNumbers(e.target.checked)}/> Jersey numbers</label>
+      <label><input type="checkbox" checked={showFPS} onChange={e=>setShowFPS(e.target.checked)}/> Show FPS</label>
+      <label>Volume <input aria-label="Court volume" type="range" min="0" max="100" step="1" value={volume} onChange={e=>{
+        const value=Number(e.currentTarget.value);
+        setVolume(value);
+        audio.current?.setVolume(value/100);
+        try {localStorage.setItem('cv-watch-volume',String(value));} catch { /* Memory-only volume */ }
+      }}/><output>{volume}%</output></label>
+      <label><input type="checkbox" checked={labels} onChange={e=>setLabels(e.target.checked)}/> Ball handler name</label><label><input type="checkbox" checked={statStrip} onChange={e=>setStatStrip(e.target.checked)}/> Player stats</label><label><input type="checkbox" checked={trail} onChange={e=>setTrail(e.target.checked)}/> Ball trail</label><button onClick={async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(screen.current?.requestFullscreen)await screen.current.requestFullscreen();else setScreenMessage('Fullscreen is unavailable in this browser.');}catch{setScreenMessage('Your browser could not enter fullscreen.');}}}>Toggle Fullscreen</button></div>{screenMessage&&<p role="status">{screenMessage}</p>}</details>
     <div className="watch-call" aria-live="polite" aria-atomic="true"><span className="pixel-eyebrow">COURTSIDE CALL</span><p><TeamText text={commentary ?? ''} /></p>{run&&<strong className="watch-run">{run.home?home.name:away.name} · {run.points}–0 RUN</strong>}{hot&&<strong className="hot-hand">ON FIRE · {hot.playerId} — {hot.threes} straight made threes</strong>}{finished&&!reel&&reelPlays.length>0&&<button className="primary watch-final-reel" onClick={startReel}><PixelIcon name="play" size={14}/> Watch the {reelPlays.length}-play highlight reel</button>}</div>
 
     {recordChases.length>0&&<aside className="watch-record-chases" aria-label="Record watch">{recordChases.map(r=><p key={r.key}><b>{r.broken?'RECORD BROKEN':'RECORD WATCH'}</b> · {r.text}</p>)}</aside>}

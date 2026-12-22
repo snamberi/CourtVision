@@ -34,10 +34,11 @@ export function audioCue(kind: 'click' | 'navigate' | 'reward' | 'error') {
   const notes = kind === 'reward' ? [523, 659, 784, 1047] : kind === 'error' ? [220, 165] : kind === 'navigate' ? [440, 660] : [880];
   notes.forEach((f, i) => tone(f, kind === 'click' ? .055 : .19, volume, 'triangle', i * .07));
 }
-export function announce(text: string) {
+export function announce(text: string, level=1) {
+  if(level<=0)return;
   if (!settings.enabled || !settings.voices || document.hidden || !ctx || ctx.state !== 'running' || !('speechSynthesis' in window) || Date.now() - lastVoice < 4500 || window.speechSynthesis.speaking) return;
   lastVoice = Date.now();
-  const speech = new SpeechSynthesisUtterance(text); speech.lang = 'en-US'; speech.rate = 1.05; speech.volume = settings.voices / 100;
+  const speech = new SpeechSynthesisUtterance(text); speech.lang = 'en-US'; speech.rate = 1.05; speech.volume = settings.voices / 100 * Math.min(1,level);
   window.speechSynthesis.speak(speech);
 }
 function musicBeat() {

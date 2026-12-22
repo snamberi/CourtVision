@@ -22,11 +22,16 @@ describe('court presentation',()=>{
   }
   expect(sprites.size).toBe(8);
  });
- it('keeps a foot planted during grounded running and bends on braking',()=>{
+ it('alternates left and right contacts with a flight phase and bends on braking',()=>{
+  const contacts=new Set();
   for(let i=0;i<32;i++){
    const frame=presentAthlete({...actor,cycle:i/32},ball,hoop,false);
-   expect(Math.max(frame.pose.lF[1],frame.pose.rF[1])).toBe(49);
+   const {plant,lF,rF}=frame.pose;
+   contacts.add(plant);
+   if(plant)expect((plant===1?rF:lF)[1]).toBe(49);
+   else expect(Math.min(lF[1],rF[1])).toBeLessThan(47);
   }
+  expect(contacts).toEqual(new Set([-1,0,1]));
   const brake=presentAthlete({...actor,momentum:-200},ball,hoop,false);
   const accelerate=presentAthlete({...actor,momentum:200},ball,hoop,false);
   expect(brake.pose.body[1]).toBeGreaterThan(accelerate.pose.body[1]);

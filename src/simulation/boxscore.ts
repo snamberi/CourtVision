@@ -68,6 +68,8 @@ export interface TeamBoxScore {
 }
 
 export interface PossessionPlayback {
+  /** For each offensive lineup slot, its assigned defensive slot. Optional on older and compact logs. */
+  matchups?: number[];
   shooterId?: PlayerId;
   passerId?: PlayerId;
   rebounderId?: PlayerId;

@@ -65,10 +65,16 @@ describe('court motion',()=>{
 
 });
 
-it('holds sprite poses for one sixteenth of a playback second while positions advance',()=>{
+it('advances stride and floor together between the old 16 Hz ticks',()=>{
  const duration=replayDuration(entry)/1000;
  const a=courtFrame(entry,(8+.1)/16/duration,'H','A');
  const b=courtFrame(entry,(8+.9)/16/duration,'H','A');
- expect(a.players.map(p=>[p.pose,p.anim,p.cycle])).toEqual(b.players.map(p=>[p.pose,p.anim,p.cycle]));
- expect(a.players.map(p=>[p.x,p.y])).not.toEqual(b.players.map(p=>[p.x,p.y]));
+ const moving=a.players.filter(p=>p.gait&&Math.abs(p.vx??0)>40);
+ expect(moving.length).toBeGreaterThan(0);
+ for(const p of moving) {
+   const later=b.players.find(v=>v.id===p.id)!;
+   expect(later.x).not.toBe(p.x);
+   expect(later.cycle).toBeGreaterThan(p.cycle!);
+ }
+ expect(courtFrame(entry,(8+.1)/16/duration,'H','A')).toEqual(a);
 });

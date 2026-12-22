@@ -15,11 +15,20 @@ Update 51 lets one league run across generations of careers, gives Ranked its ow
 ## Watch Mode
 
 - **Follow the play.** The broadcast camera tracks the action from sideline to sideline. Adjust the zoom, follow the ball more closely, or switch to a fixed view of the entire court.
+- **Watch the footwork.** Players plant a shoe, push off and lift the trailing heel as they run. Their steps follow distance travelled, even during a catch, a change of direction or a drive.
+- **Read the defense.** New replays use the matchups from the simulation. Defenders work around screens, help on drives and recover to shooters. An open jumper, a late hand and a tight two-hand contest each look different.
+- **Follow players without the ball.** Wings clear the lane, cut behind the defense and show a hand for the pass. Screeners roll or pop into space, and passers move to the next open spot.
+- **Follow the ball.** Dribbles match the runner’s pace. Bounce passes slow at the floor, layups can bank off the glass, and misses carom off different parts of the rim. Highlight GIFs now play at 20 frames per second.
 - **Zoom in to 200%.** Follow a crossover, see a screener plant their feet, and watch the rebounder pull the ball down as they land. Both player styles have shorter arms that bend at the elbow and new hand positions for dribbles, catches and finishes.
 - **Better-fitting gear.** Headbands, hair and sleeves follow the player through turns. The Closet keeps shoes aligned with the ankles, hands outside cuffs and jersey numbers clear of long beards.
 - **See how the play develops.** Players fill transition lanes, set screens, cut, close out, and box out. Directional pixel sprites keep their custom looks and jerseys. Watch the ball leave the shooter's hand, hit the rim, or pull the net down.
 - **Read the game at a glance.** A compact scoreboard and player stat strip leave the floor clear. Turn on ball-handler names, shot charts, or trails in Camera & display. Both benches, the crowd, and the officials react to the recorded game.
 - **Replay the same result.** Scores change on made baskets and individual free throws. Watch substitutions and timeout huddles with the clock stopped. Saved games keep their original results.
+- **Watch the screen develop.** Guards use the pick, screeners dive or pop, and defenders can chase, switch, go under or drop. New games remember the play call. Older games reconstruct it from the saved action.
+- **Follow the rebound.** Watch players seal their opponents, secure the ball, then head upcourt or go straight back up for a putback. A long inbound gives the receiver time to meet the pass.
+- **Watch without overlays.** Open Camera & display and turn on Clean court to hide the scoreboard, names and event text. You can also toggle jersey numbers or adjust court volume. Portrait phones get a taller view and a larger ball.
+- **Catch a close finish.** The live box and player strip update at the scoring play. On a last-second heave, watch the ball in flight after the horn.
+- **Quicker passes and smoother playback.** Short passes reach the receiver sooner, free throws have a consistent flight time and the camera can pan without repainting the entire arena. Open Camera & display and check Show FPS to see the live replay rate on your device.
 
 ## Milestone Hunt
 

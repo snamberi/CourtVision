@@ -1,5 +1,6 @@
-import { playerTraits, mix, outlineGrid, gridToPaths, type HairStyle, type BeardStyle, type HatStyle, type SpriteGrid, type SpritePath } from './playerSprite';
+import { playerTraits, mix, gridToPaths, type HairStyle, type BeardStyle, type HatStyle, type SpritePath } from './playerSprite';
 import type { ActionLook, Pose } from './actionSprites';
+import { PLAYER_PIXEL_SCALE, RIG_X_SCALE, RIG_Y_SCALE } from './pixelPlayer';
 import { coversCrown } from './arcadeFace';
 
 /*
@@ -20,7 +21,8 @@ export const COURT_VIEWS: readonly CourtView[] = ['front', 'angled', 'side', 'ba
 const W = 44, H = 44, FOOT = 43;
 const PAD_X = 18, PAD_TOP = 16;
 export const CHIBI_SIZE = 44;
-export const CHIBI_W = W + PAD_X * 2, CHIBI_H = H + PAD_TOP + 3;
+export const CHIBI_W = W + PAD_X * 2, CHIBI_H = H + PAD_TOP + 9;
+export const CHIBI_RATIO = PLAYER_PIXEL_SCALE * 1.38;
 /** The point on the floor under the player, in sprite pixels. */
 export const CHIBI_ORIGIN_X = 22 + PAD_X, CHIBI_ORIGIN_Y = FOOT + 1 + PAD_TOP;
 
@@ -41,7 +43,7 @@ const hex = (v: string, fallback: string) => /^#[\da-f]{6}$/i.test(v) ? v
 
 type Grid = (string | null)[][];
 const blank = (): Grid => Array.from({ length: H }, () => Array(W).fill(null));
-interface Upper { grid: Grid; digits: [number, number][]; numberColor: string }
+interface Upper { runs: [number, number, number, string][]; digits: [number, number][]; numberColor: string }
 
 /** Head silhouette by row: [left, right] columns (front, angled and back views). */
 const HEAD_ROWS: Record<number, [number, number]> = { 4: [15, 28], 5: [14, 29], 18: [14, 29], 19: [14, 29], 20: [15, 28], 21: [17, 26] };
@@ -261,7 +263,15 @@ function buildUpper(look: ActionLook, view: CourtView): Upper {
 
   const color = parseInt(kit.slice(1), 16);
   const light = (color >> 16) * .3 + ((color >> 8) & 255) * .59 + (color & 255) * .11 > 156;
-  return { grid: g, digits, numberColor: light ? OUTLINE : WHITE };
+  const runs: Upper['runs'] = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W;) {
+    const c = g[y][x];
+    let end = x + 1;
+    while (end < W && g[y][end] === c) end++;
+    if (c) runs.push([x, y, end - x, c]);
+    x = end;
+  }
+  return { runs, digits, numberColor: light ? OUTLINE : WHITE };
 }
 
 type RectFn = (x: number, y: number, w: number, h: number, c: string | null) => void;
@@ -358,7 +368,7 @@ function upper(look: ActionLook, view: CourtView): Upper {
   const key = `${view}|${lookKey(look)}`;
   let u = upperCache.get(key);
   if (!u) {
-    if (upperCache.size > 800) upperCache.clear();
+    if (upperCache.size >= 280) upperCache.delete(upperCache.keys().next().value!);
     u = buildUpper(look, view);
     upperCache.set(key, u);
   }
@@ -438,6 +448,12 @@ export function projectPose(p: Pose, view: CourtView, contact?: ChibiContact): P
     if (lie) return [[22 + body[0], 32 + body[1] + i * 4], abs(knee), abs(foot)];
     const rest = i ? 26 : 14;
     const hip: V = [joints.hips[i] + body[0], 33 + body[1]];
+    if (p.plant!==undefined) {
+      // Use the same floor mark on both sprite grids. No view-dependent
+      // stretch: it would move a planted foot when the player turns.
+      const onGrid=(v:P):V=>[21.5+(v[0]-20)*RIG_X_SCALE/CHIBI_RATIO, FOOT+(v[1]-49)*RIG_Y_SCALE/CHIBI_RATIO];
+      return [hip,onGrid(knee),onGrid(foot)];
+    }
     // Bend into the stride, with the grounded shoe pinned when the torso bobs.
     const shoe: V = [joints.feet[i] + (foot[0] - rest) * joints.stride, FOOT + foot[1] - 49];
     const kneecap: V = [joints.hips[i] + (knee[0] - rest) * joints.stride + (i ? 1 : -1),
@@ -460,20 +476,32 @@ export const chibiHeadTop = (p: Pose) => FOOT - 3 - Math.round(p.body[1] * .85);
 
 // ---------------------------------------------------------------- the rasterizer
 
-/** Draws one pose for one player from one direction, as run-length SVG paths. `facing` -1 turns him to the left. */
-export function rasterizeChibi(pose: Pose, look: ActionLook, view: CourtView = 'side', facing = 1, contact?: ChibiContact): SpritePath[] {
+// One synchronous painter serves both live bitmaps and SVG exports. The
+// working layers are private so a new pose cannot alter a cached frame.
+const grid = new Array<string>(CHIBI_H * CHIBI_W);
+const part = new Int8Array(grid.length);
+const startCell = new Uint8Array(CHIBI_H), endCell = new Uint8Array(CHIBI_H);
+function paintChibi(pose: Pose, look: ActionLook, view: CourtView, facing: number,
+  contact: ChibiContact | undefined, emit: (i: number, c: string) => void) {
   const t = playerTraits(look.playerId, look.appearance);
   const q = projectPose(pose, view, contact);
   const left = facing < 0;
-  const grid: SpriteGrid = Array.from({ length: CHIBI_H }, () => Array(CHIBI_W).fill(null));
-  const part: number[][] = Array.from({ length: CHIBI_H }, () => Array(CHIBI_W).fill(-1));
+  part.fill(-1);
+  startCell.fill(CHIBI_W);
+  endCell.fill(0);
   const skinSet = new Set<string>();
   let layer = 0;
   // Facing left mirrors the whole figure about its centre column (the number is put back the right way round below).
   const mx = (x: number) => left ? 43 - x : x;
   const set = (x: number, y: number, c: string) => {
     const gx = Math.round(mx(x)) + PAD_X, gy = Math.round(y) + PAD_TOP;
-    if (gx >= 0 && gx < CHIBI_W && gy >= 0 && gy < CHIBI_H) { grid[gy][gx] = c; part[gy][gx] = layer; }
+    if (gx >= 0 && gx < CHIBI_W && gy >= 0 && gy < CHIBI_H) {
+      const index = gy * CHIBI_W + gx;
+      startCell[gy] = Math.min(startCell[gy], gx);
+      endCell[gy] = Math.max(endCell[gy], gx+1);
+      grid[index] = c;
+      part[index] = layer;
+    }
   };
   const seg = (a: V, b: V, w: number, c: string) => {
     const r = w / 2, dx = b[0] - a[0], dy = b[1] - a[1], len2 = dx * dx + dy * dy || 1;
@@ -508,11 +536,13 @@ export function rasterizeChibi(pose: Pose, look: ActionLook, view: CourtView = '
       set(fx + i, fy - 4, trim);
       set(fx + i, fy - 3, WHITE);
     }
+    const kick=profile && pose.plant!==undefined && fy<FOOT-3 && fx<19;
     for (let i = -2; i <= (profile ? 4 : 3); i++) {
       const x = fx + i * toe;
-      if (i <= 1) set(x, fy - 2, i < 0 ? shoe : WHITE);
-      set(x, fy - 1, i >= 2 ? (far ? shoe : kitLight) : shoe);
-      set(x, fy, SOLE);
+      const y=fy+(kick?Math.floor(i*.66):0);
+      if (i <= 1) set(x, y - 2, i < 0 ? shoe : WHITE);
+      set(x, y - 1, i >= 2 ? (far ? shoe : kitLight) : shoe);
+      set(x, y, SOLE);
     }
   };
   const legs = () => {
@@ -555,11 +585,22 @@ export function rasterizeChibi(pose: Pose, look: ActionLook, view: CourtView = '
   const u = upper(look, view);
   const torso = () => {
     layer = 2;
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const c = u.grid[y][x];
-      if (!c) continue;
-      const [px, py] = place(x, y);
-      set(px, py, c);
+    for (const [x, y, len, c] of u.runs) {
+      const gx = (left ? W - x - bx - len : x + bx) + PAD_X, gy = y + by - 1 + PAD_TOP;
+      if (lie || gx < 0 || gx + len > CHIBI_W || gy < 0 || gy >= CHIBI_H) {
+        for (let dx = 0; dx < len; dx++) {
+          const [px, py] = place(x + dx, y);
+          set(px, py, c);
+        }
+        continue;
+      }
+      startCell[gy] = Math.min(startCell[gy], gx);
+      endCell[gy] = Math.max(endCell[gy], gx + len);
+      const start = gy * CHIBI_W + gx;
+      for (let i = start; i < start + len; i++) {
+        grid[i] = c;
+        part[i] = layer;
+      }
     }
   };
 
@@ -590,23 +631,45 @@ export function rasterizeChibi(pose: Pose, look: ActionLook, view: CourtView = '
     const minX = Math.min(...placed.map(p => p[0])), maxX = Math.max(...placed.map(p => p[0]));
     for (const [x, y] of placed) {
       const gx = (left ? (43 - maxX) + (x - minX) : x) + PAD_X, gy = y + PAD_TOP;
-      if (part[gy]?.[gx] === 2) grid[gy][gx] = u.numberColor;
+      if (gx >= 0 && gx < CHIBI_W && part[gy * CHIBI_W + gx] === 2) grid[gy * CHIBI_W + gx] = u.numberColor;
     }
   }
 
-  // Inner outlines where a limb in front meets skin behind it.
-  const out = grid.map(row => [...row]);
-  for (let y = 0; y < CHIBI_H; y++) for (let x = 0; x < CHIBI_W; x++) {
-    const c = grid[y][x];
-    if (!c || !skinSet.has(c)) continue;
-    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
-      const xx = x + dx, yy = y + dy;
-      if (xx < 0 || xx >= CHIBI_W || yy < 0 || yy >= CHIBI_H) continue;
-      const n = grid[yy][xx];
-      if (n && part[yy][xx] > part[y][x] && part[yy][xx] >= 3 && skinSet.has(n)) { out[y][x] = mix(c, OUTLINE, .7); break; }
+  // Resolve inner and outer edges from the unmodified layers, so an
+  // outline never grows another outline. Only four adjacent cells count.
+  const inFront = (i: number, j: number) => part[j] > part[i] && part[j] >= 3 && skinSet.has(grid[j]);
+  for (let y = 0; y < CHIBI_H; y++) {
+    const row = y * CHIBI_W;
+    for (let x = startCell[y]; x < endCell[y]; x++) {
+      const i = row + x;
+      if (part[i] === -1) continue;
+      if (x && part[i-1] === -1) emit(i-1, OUTLINE);
+      if (x < CHIBI_W-1 && part[i+1] === -1) emit(i+1, OUTLINE);
+      if (part[i-CHIBI_W] === -1) emit(i-CHIBI_W, OUTLINE);
+      if (part[i+CHIBI_W] === -1) emit(i+CHIBI_W, OUTLINE);
+      const c = grid[i];
+      const shade = skinSet.has(c) && ((x && inFront(i,i-1)) || (x < CHIBI_W-1 && inFront(i,i+1))
+        || inFront(i,i-CHIBI_W) || inFront(i,i+CHIBI_W));
+      emit(i, shade ? mix(c, OUTLINE, .7) : c);
     }
   }
-  return gridToPaths(outlineGrid(out));
+}
+
+/** Draws one pose for one player from one direction, as run-length SVG paths. `facing` -1 turns him to the left. */
+export function rasterizeChibi(pose: Pose, look: ActionLook, view: CourtView = 'side', facing = 1, contact?: ChibiContact): SpritePath[] {
+  const outlined = new Array<string | null>(grid.length).fill(null);
+  paintChibi(pose, look, view, facing, contact, (i, c) => { outlined[i] = c; });
+  return gridToPaths(Array.from({length: CHIBI_H}, (_, y) => outlined.slice(y * CHIBI_W, (y+1) * CHIBI_W)));
+}
+
+export function paintChibiBitmap(pose: Pose, look: ActionLook, view: CourtView, facing: number,
+  contact: ChibiContact | undefined, output: Uint32Array, pack: (hex: string) => number) {
+  output.fill(0);
+  let prev = '', color = 0;
+  paintChibi(pose, look, view, facing, contact, (i,c) => {
+    if (prev !== c) { color = pack(c); prev = c; }
+    output[i] = color;
+  });
 }
 
 const cache = new Map<string, SpritePath[]>();

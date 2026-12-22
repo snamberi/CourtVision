@@ -563,7 +563,7 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
         durationSeconds: secondsPerPossession,
         offenseTeamId: offenseIsHome ? home.teamId : away.teamId,
         ballHandlerId: result.ballHandlerId,
-        playback: playbackFromPossession(result, evidenceOnly),
+        playback: playbackFromPossession(result, evidenceOnly, matchups),
         action: result.debug.action as string ?? result.debug.shotType as string ?? 'possession',
         events: evidenceOnly ? emptyEvents : extraEvents.length > 0 ? [...result.events, ...extraEvents] : result.events,
         result: result.result as PossessionLogEntry['result'],
