@@ -1,0 +1,49 @@
+import { cloudEnabled, supa } from './account';
+import { PERFECT_HARD_FIRST_WEEK } from '../perfect/rules';
+import { weekStart } from '../retention/week';
+
+/*
+ * Release checks for the Dev Panel's Release workspace: does the live database have each Update 51 backend update?
+ * A probe reads one thing the migration creates. "missing" means the database says it doesn't exist; "unknown"
+ * means the probe couldn't tell (signed out, offline, or a migration that can't be seen from the app).
+ */
+export type DbCheckState = 'applied' | 'missing' | 'unknown';
+export interface DbCheck { id: string; file: string; label: string; state: DbCheckState; note?: string }
+
+export const UPDATE_51_MIGRATIONS = [
+  { id: 'perfect', file: '20261217134936_perfect_weekly_rules.sql', label: 'Tougher 82–0 boards' },
+  { id: 'awards', file: '20261218110000_gm_awards.sql', label: 'GM awards' },
+  { id: 'names', file: '20261218180000_profile_name_changes.sql', label: 'GM name once every 30 days' },
+] as const;
+
+/** PostgREST and Postgres codes for a table, view, column or function that isn't there. */
+const MISSING_CODES = new Set(['42P01', '42703', '42883', 'PGRST202', 'PGRST204', 'PGRST205']);
+export function classifyProbe(error: { code?: string; message?: string } | null | undefined): DbCheckState {
+  if (!error) return 'applied';
+  if (error.code && MISSING_CODES.has(error.code)) return 'missing';
+  if (/does not exist|could not find/i.test(error.message ?? '')) return 'missing';
+  return 'unknown';
+}
+
+/** How the tougher boards' start compares with now: days left, or that it has passed. */
+export function cutoverStatus(now = Date.now()): { at: number; days: number; passed: boolean } {
+  const at = weekStart(PERFECT_HARD_FIRST_WEEK)!.getTime();
+  return { at, days: Math.ceil((at - now) / 86_400_000), passed: now >= at };
+}
+
+export async function runDbChecks(): Promise<DbCheck[]> {
+  const base = UPDATE_51_MIGRATIONS.map(m => ({ ...m, state: 'unknown' as DbCheckState }));
+  if (!cloudEnabled) return base.map(c => ({ ...c, note: 'Cloud is off in this build.' }));
+  let c;
+  try { c = await supa(); } catch { return base.map(m => ({ ...m, note: 'Could not reach the database.' })); }
+  const awards = await c.from('lb_gm_awards').select('kind', { head: true, count: 'exact' }).limit(1).then(r => r.error, () => ({ message: 'offline' }));
+  const names = await c.rpc('my_name_change').then(r => r.error, () => ({ message: 'offline' }));
+  return base.map(m => {
+    if (m.id === 'awards') return { ...m, state: classifyProbe(awards) };
+    if (m.id === 'names') {
+      const state = classifyProbe(names);
+      return { ...m, state, note: state === 'unknown' ? 'Sign in as the owner to check this one.' : undefined };
+    }
+    return { ...m, note: 'A board rule the app can’t read. Confirm it in the Supabase SQL editor.' };
+  });
+}

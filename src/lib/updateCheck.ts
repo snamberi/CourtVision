@@ -29,3 +29,14 @@ export async function checkForUpdate(fetcher: typeof fetch = fetch): Promise<str
 export function dismissUpdate(id: string): void {
   try { localStorage.setItem(SEEN_KEY, id); } catch { /* storage blocked */ }
 }
+
+/**
+ * The web edition's check, for a tab left open across a release: the same site's version.json against this copy.
+ * Returns the newer release id, or null when up to date, offline, or in the desktop build (which uses checkForUpdate).
+ */
+export async function webVersionBehind(fetcher: typeof fetch = fetch, url = '/version.json'): Promise<string | null> {
+  try {
+    const res = await fetcher(url, { cache: 'no-store' });
+    return res.ok ? newerRelease(await res.json()) : null;
+  } catch { return null; }
+}

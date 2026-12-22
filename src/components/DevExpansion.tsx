@@ -4,6 +4,7 @@ import { loadGiveawayReceipts, loadGiveaways, loadModeMilestones, loadOperationR
 
 import { deskOwner } from '../cloud/communityDesk';
 import { UPDATE_URL } from '../lib/updateCheck';
+import { cutoverStatus, runDbChecks, type DbCheck } from '../cloud/releaseChecks';
 import { getSave, listSaves, type SaveSummary } from '../storage/saves';
 import { defaultCoachTendencies, teamGameInput } from '../simulation/league';
 import { simulateGame } from '../simulation/engine/game';
@@ -106,6 +107,25 @@ const INITIAL: ReleaseDraft = {
   notes: update51Draft.replace(/^# [^\r\n]+\r?\n/, '').trim(),
 };
 
+
+const DB_STATE_LABEL = { applied: 'Applied', missing: 'Not applied yet', unknown: 'Can’t tell' } as const;
+/** Live checks that Update 51's backend updates are on the database, and where the 82–0 cutover stands. */
+export function DatabaseChecks() {
+  const [checks, setChecks] = useState<DbCheck[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const cut = cutoverStatus();
+  const run = async () => { setBusy(true); try { setChecks(await runDbChecks()); } finally { setBusy(false); } };
+  const missing = checks?.filter(c => c.state === 'missing') ?? [];
+  return <fieldset className="cvd-db-checks"><legend>Database updates</legend>
+    <p role={cut.passed ? 'alert' : undefined}>{cut.passed
+      ? `The tougher 82–0 boards were set to start ${new Date(cut.at).toUTCString()}, which has passed. Move the start week in src/perfect/rules.ts and the migration before applying it.`
+      : `The tougher 82–0 boards start ${new Date(cut.at).toUTCString()}, in ${cut.days} day${cut.days === 1 ? '' : 's'}. Apply the board migration before then.`}</p>
+    <button type="button" disabled={busy} onClick={() => void run()}>{busy ? 'Checking…' : 'Check the database'}</button>
+    {checks && <ul>{checks.map(c => <li key={c.id} data-state={c.state}><b>{c.label}</b>: {DB_STATE_LABEL[c.state]} <small>({c.file})</small>{c.note && <> · {c.note}</>}</li>)}</ul>}
+    {missing.length > 0 && <p role="alert">{missing.length === 1 ? 'One backend update is' : `${missing.length} backend updates are`} not applied yet. Run {missing.map(c => c.file).join(', ')} in the Supabase SQL editor before the release.</p>}
+  </fieldset>;
+}
+
 export function ReleaseWorkspace() {
   const [draft, setDraft] = useState<ReleaseDraft>(() => {
     try { return { ...INITIAL, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return INITIAL; }
@@ -149,6 +169,7 @@ export function ReleaseWorkspace() {
       {([['build','Production build passed'],['migration','Required migrations applied'],['preview','Preview reviewed']] as const).map(([field, label]) =>
         <label key={field}><input type="checkbox" checked={draft[field]} onChange={e => update({ [field]: e.target.checked })} /> {label}</label>)}
     </fieldset>
+    <DatabaseChecks />
     <details className="cvd-panel"><summary>Announcement preview</summary><p>Update {draft.version}</p><h3>{draft.title}</h3><div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{draft.notes || 'Your notes will appear here.'}</div></details>
     <button type="button" onClick={async () => {
       try { await navigator.clipboard.writeText(`# CourtVision Update ${draft.version} — ${draft.title}\n\n${draft.notes}`); setStatus('Announcement copied.'); }

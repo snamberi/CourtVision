@@ -27,6 +27,8 @@ import { categories, categoryById, weeklyCategory, scoutTag, comboSize, TIER_LAB
 import { CourtAudio } from '../../audio/courtAudio';
 import { loadPerfectRun, savePerfectRun, loadPerfectRecords, recordPerfect, dailyPerfect, legacyPerfectWins, perfectCategoryBest, perfectDailyBest, perfectWeeks, type PerfectRecords } from '../../perfect/storage';
 import { perfectDayWeek, perfectHardWeek, perfectRunCountsForWeek, perfectWeeklyBoard } from '../../perfect/rules';
+import { webVersionBehind } from '../../lib/updateCheck';
+import { IS_DESKTOP_BUILD } from '../../appMode';
 import { weekKey } from '../../retention/week';
 import { ClaimRankCard } from '../cloud/ClaimRankCard';
 import { DuelPanel, DuelBanner } from '../hunt/DuelPanel';
@@ -191,6 +193,22 @@ const readCatOpts = (): CategoryOptions => { try { return JSON.parse(localStorag
 /** The Weekly Category Challenge's seed: the same bench rolls for everyone that week. */
 const weekSeed = (week: string) => { let x = 2166136261; for (const ch of `cat-week|${week}`) { x ^= ch.charCodeAt(0); x = Math.imul(x, 16777619); } return (x >>> 0) % 1_000_000_000; };
 
+/** A tab opened before an update keeps the old rules: ask for a reload before its scores can place on the boards. */
+export function BoardUpdateNotice() {
+  const [behind, setBehind] = useState(false);
+  useEffect(() => {
+    if (IS_DESKTOP_BUILD) return;
+    let live = true;
+    void webVersionBehind().then(id => { if (live) setBehind(!!id); });
+    return () => { live = false; };
+  }, []);
+  if (!behind) return null;
+  return <div className="p820-update-notice" role="alert">
+    <b>A new version of CourtVision is out.</b> Reload to play by this week's board rules, or your scores won't place on the 82–0 boards.
+    <button type="button" className="primary" onClick={() => location.reload()}>Reload</button>
+  </div>;
+}
+
 function Hub({ h, records, onStart, onWhatIf, onBattle }: { h: NbaHistory; records: PerfectRecords; onStart: (mode: PerfectMode, seed: number, daily?: string, opts?: StartOpts) => void; onWhatIf: (w: WhatIf, opts?: StartOpts) => void; onBattle: () => void }) {
   const battles = loadBattleRecords();
   const [building, setBuilding] = useState(false);
@@ -203,6 +221,7 @@ function Hub({ h, records, onStart, onWhatIf, onBattle }: { h: NbaHistory; recor
   const set = (p: Partial<typeof prefs>) => { const next = { ...prefs, ...p }; setPrefs(next); saveChallengePrefs('perfect', next); };
   const mult = challengeMultiplier(prefs.level, prefs.view);
   return <section className="p820-hub">
+    <BoardUpdateNotice />
     <section className="p820-quickstart"><h2>Quick start</h2><p>Draft ten players, go 82–0, and sweep all four playoff rounds. This run uses Rookie difficulty, visible ratings, and untimed picks.</p><button className="arena-gold" onClick={() => onStart('quick', Math.floor(Math.random() * 1_000_000_000), undefined, { level: 'rookie', view: { numbers: true, colors: true }, catOpts: { tips: true, clock: false, mixed: false } })}>Start my first run</button></section>
     <details className="p820-setup-details"><summary>Customize difficulty & draft rules</summary>
     <div className="p820-options">

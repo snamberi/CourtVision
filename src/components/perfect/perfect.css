@@ -336,3 +336,8 @@ button.p820-card:hover, button.p820-card:focus-visible { border-color: var(--c-b
 .p820-court .hunt-subhead small { color: var(--cv-text-muted, var(--c-fg-94a0b2, #94a0b2)); font-weight: 400; }
 .p820-court { align-self: stretch; width: 100%; }
 .p820-stage .slot-reels { align-self: stretch; width: 100%; max-width: 520px; margin-left: auto; margin-right: auto; }
+
+/* Update 51: a tab opened before the release asks for a reload before its 82–0 scores can place. */
+.p820-update-notice { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:0 0 12px; padding:10px 12px;
+  border:2px solid var(--c-border-ffd166, #ffd166); border-radius:8px; background:var(--c-bg-2e2410, #2e2410); color:var(--c-fg-fff8ed, #fff8ed); }
+.p820-update-notice button { margin-left:auto; }
