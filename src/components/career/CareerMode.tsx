@@ -72,6 +72,7 @@ import './career.css';
 import './careerWorkspace.css';
 import { Modal } from '../Modal';
 import { useConfirmation } from '../useConfirmation';
+import { useRememberedTab } from '../../qol/rememberTab';
 
 type View =
   | { k: 'hub' | 'career' }
@@ -684,7 +685,7 @@ function Hub({ h, weeklyFirst, careers, onNew, onOpen, onDelete }: { h: NbaHisto
   const [confirm, setConfirm] = useState<string | null>(null);
   const [allRetired, setAllRetired] = useState(false);
   const [era, setEra] = useState<number | null>(null);
-  const [tab, setTab] = useState<'start' | 'saved' | 'hof'>('start');
+  const [tab, setTab] = useRememberedTab('career-hub', ['start', 'saved', 'hof'] as const, 'start');
   const [level, setLevel] = useState(() => challengePrefs('career').level);
   const active = careers.filter(m => m.status !== 'retired'), retired = careers.filter(m => m.status === 'retired');
   const latest = active[0];
@@ -879,7 +880,7 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
 }) {
   const { meta, world } = a;
   const [sure, setSure] = useState(false);
-  const [tab, setTab] = useState<CareerTab>('plan');
+  const [tab, setTab] = useRememberedTab<CareerTab>('career-player', isUniverseCareer(meta) ? CAREER_TABS : CAREER_TABS.filter(t => t !== 'universe'), 'plan');
   const [copyStatus, setCopyStatus] = useState('');
   const [agentPriority, setAgentPriority] = useState<CareerContractTerms['priority'] | ''>('');
   const [destination, setDestination] = useState('');
@@ -1084,6 +1085,7 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
 }
 
 type CareerTab = 'plan' | 'season' | 'ratings' | 'history' | 'competition' | 'universe';
+const CAREER_TABS: readonly CareerTab[] = ['plan', 'season', 'ratings', 'history', 'competition', 'universe'];
 
 /** What each rating past 99 (and height past 7'0") does for him; locked ones show what to train toward. */
 function Traits({ p }: { p: import('../../simulation/types').PlayerSeason }) {

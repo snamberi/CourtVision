@@ -14,6 +14,7 @@ import { NextPassReward, RankedPass } from './RankedPass';
 import { RankedRecap } from './RankedRecap';
 import { PixelIcon } from './PixelIcon';
 import './rankedMode.css';
+import { useRememberedTab } from '../qol/rememberTab';
 
 const LeagueHunt = lazy(() => import('./hunt/LeagueHunt').then(module => ({ default: module.LeagueHunt })));
 
@@ -36,7 +37,7 @@ export function RankedMode({ inHunt, onBack, onHunt, onLeaveHunt, onDaily, onReb
   const account = useAccount();
   const id = account.status === 'signedIn' ? account.userId : null;
   const [now, setNow] = useState(() => Date.now());
-  const [tab, setTab] = useState<'compete' | 'standings' | 'pass' | 'clutch' | 'recap'>('compete');
+  const [tab, setTab] = useRememberedTab('ranked', ['compete', 'standings', 'pass', 'clutch', 'recap'] as const, 'compete');
   const [retry, setRetry] = useState(0);
   const [syncing, setSyncing] = useState(false);
   const [ledger, setLedger] = useState<Load<RankedEvent[]> | null>(null);

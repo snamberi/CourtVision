@@ -15,6 +15,7 @@ import { Modal } from '../Modal';
 import { encodeHuntChallenge } from '../../milestone/challenges';
 import { MilestoneSetup } from './MilestoneSetup';
 import './milestoneHunt.css';
+import { readRememberedTab, writeRememberedTab } from '../../qol/rememberTab';
 
 const n = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 2 });
 const elapsed = (ms: number) => {
@@ -167,7 +168,8 @@ export function MilestoneHunt({ onBack }: { onBack: () => void }) {
   const [config, setConfig] = useState(() => saved.checkpoint?.config ?? saved.config ?? initialConfig());
   const [hunt, setHunt] = useState<HuntState | null>(saved.checkpoint ?? null);
   const [history, setHistory] = useState(saved.history);
-  const [tab, setTab] = useState<'setup' | 'hunt' | 'history' | 'records'>(saved.checkpoint ? 'hunt' : 'setup');
+  const [tab, setTabState] = useState<'setup' | 'hunt' | 'history' | 'records'>(saved.checkpoint ? 'hunt' : readRememberedTab('milestone', ['setup', 'history', 'records'] as const, 'setup'));
+  const setTab = (next: 'setup' | 'hunt' | 'history' | 'records') => { setTabState(next); if (next !== 'hunt') writeRememberedTab('milestone', next); };
   const [data, setData] = useState<NbaHistory | null>(null);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);

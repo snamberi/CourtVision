@@ -112,6 +112,7 @@ Update 51 lets one league run across generations of careers, gives Ranked its ow
 - **Organize your saves.** Use folders, notes, favorites, and archives to find a league. Backup conflicts show both save times so you can choose a version or keep both.
 - **Easier browsing on phones.** Scroll wide box scores with player names in view. Roster, scouting, and trade screens remember your filters and scroll position when you return from a profile.
 - **Share a challenge.** Export or import scenario codes for eligible solo Franchise setups. The Weekly Competition hub brings current events, points, and rewards together.
+- **Back where you left off.** Ranked, Career and Milestone Hunt reopen on the tab you used last on this device.
 - **Less repeat loading.** Leaderboards reuse recent requests, detailed career stats load when opened, and account sync can send changed progress in place of a full upload.
 
 ## Profile edit mode
