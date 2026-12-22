@@ -130,6 +130,7 @@ Update 51 lets one league run across generations of careers, gives Ranked its ow
 - **Always on your profile.** Every award you win shows on your public profile and your own card for good. New winners appear in a pop-up the next time anyone opens CourtVision. The awards need the backend update.
 - **Next awards.** Your card has a **GM awards** panel with the date and time of the next GM of the Week, the next GM of the Month and Legacy Maker, and the next GM of the Year and All-GM Teams, in your time zone, with how long is left. The awards are given within the hour after those times.
 - **Recent winners.** The same panel lists the last four winners of each award, with what they did. Tap a winner to open their profile.
+- **Past winners.** Tap **Show every past winner** to see every GM of the Week, Month and Year, All-GM Team and Legacy Maker ever given, and pick one award to see only its winners.
 
 ## Community and Dev Panel
 

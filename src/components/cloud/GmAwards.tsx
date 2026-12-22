@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAccount } from '../../cloud/account';
-import { GM_AWARD_ICON, GM_AWARD_NAME, gmAwardFeat, gmAwardKey, gmAwardPeriod, gmAwardsOf, isTeamAward, loadGmAwards, markGmAwardsSeen, nextGmAwardTimes, recentGmAwards, readSeenGmAwards, unseenGmAwards, type GmAward, type GmAwardKind } from '../../cloud/gmAwards';
+import { GM_AWARD_ICON, GM_AWARD_KINDS, GM_AWARD_NAME, gmAwardFeat, gmAwardKey, gmAwardPeriod, gmAwardsOf, isTeamAward, loadGmAwards, markGmAwardsSeen, nextGmAwardTimes, recentGmAwards, readSeenGmAwards, unseenGmAwards, type GmAward, type GmAwardKind } from '../../cloud/gmAwards';
 import { Modal } from '../Modal';
 import { NameTag } from '../ProfileIcon';
 import { PixelIcon } from '../PixelIcon';
@@ -88,7 +88,9 @@ const kindsLabel = (kinds: GmAwardKind[]) => kinds.filter(kind => kind !== 'all-
 export function GmAwardsBoard() {
   const awards = useGmAwards();
   const [now] = useState(() => Date.now());
-  const recent = recentGmAwards(awards ?? [], 4);
+  const [all, setAll] = useState(false);
+  const [kind, setKind] = useState<GmAward['kind'] | ''>('');
+  const recent = recentGmAwards(awards ?? [], all ? Infinity : 4).filter(g => !all || !kind || g.kind === kind);
   const open = (a: GmAward) => { window.location.hash = `#/u/${encodeURIComponent(a.username)}`; };
   return <details className="gm-awards-board">
     <summary><PixelIcon name="trophy" size={16} /> GM awards · next and recent winners</summary>
@@ -96,7 +98,14 @@ export function GmAwardsBoard() {
     <ul className="gm-awards-next">{nextGmAwardTimes(new Date(now)).map(next => <li key={next.at}>
       <strong>{kindsLabel(next.kinds)}</strong> <span>{awardTime(next.at)} · {daysUntil(next.at, now)}</span>
     </li>)}</ul>
-    <h3>Recent winners</h3>
+    <h3>{all ? 'Past winners' : 'Recent winners'}</h3>
+    {!!awards?.length && <div className="gm-awards-history-controls">
+      <button type="button" aria-pressed={all} onClick={() => setAll(v => !v)}>{all ? 'Show recent only' : 'Show every past winner'}</button>
+      {all && <label>Award <select value={kind} onChange={e => setKind(e.target.value as GmAward['kind'] | '')}>
+        <option value="">All awards</option>
+        {GM_AWARD_KINDS.map(k => <option key={k} value={k}>{GM_AWARD_NAME[k]}</option>)}
+      </select></label>}
+    </div>}
     {awards == null ? <p role="status">Loading winners…</p> : !recent.length ? <p>No GM awards have been given yet.</p>
       : <ul className="gm-award-winners">{recent.map(g => <li key={gmAwardKey(g)} className={`gm-award-${g.kind}${isTeamAward(g.kind) ? ' gm-award-team' : ''}`}>
         <small>{GM_AWARD_NAME[g.kind].toUpperCase()} · {gmAwardPeriod(g.kind, g.period)}</small>

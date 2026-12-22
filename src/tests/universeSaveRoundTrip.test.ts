@@ -5,9 +5,9 @@ import type { CareerMeta } from '../career/career';
 
 const chapter = (n: number): UniverseChapter => ({
   careerId: `gen-${n}`, playerId: `p${n}`,
-  draft: { season: `${2026 + n * 15}`, pick: n, teamId: 'BOS' } as UniverseChapter['draft'],
-  seasons: Array.from({ length: 3 }, (_, i) => ({ season: `${2026 + n * 15 + i}`, teamId: 'BOS', teamName: 'Boston', finish: 'Champion', awards: i === 0 ? ['MVP'] : [] })) as UniverseChapter['seasons'],
-  retired: { season: `${2040 + n * 15}`, hallOfFame: n > 1, legacy: 40 + n * 10 } as UniverseChapter['retired'],
+  draft: { season: `${2026 + n * 15}`, pick: n, teamId: 'BOS' } as unknown as UniverseChapter['draft'],
+  seasons: Array.from({ length: 3 }, (_, i) => ({ season: `${2026 + n * 15 + i}`, teamId: 'BOS', teamName: 'Boston', finish: 'Champion', awards: [] })) as unknown as UniverseChapter['seasons'],
+  retired: { season: `${2040 + n * 15}`, hallOfFame: n > 1 ? 'yes' : 'no', legacy: 40 + n * 10 } as UniverseChapter['retired'],
   job: n < 3 ? { teamId: 'BOS', role: 'gm' } as UniverseChapter['job'] : undefined,
   lastSeason: { season: `${2028 + n * 15}`, games: [] },
 });
