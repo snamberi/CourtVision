@@ -6516,7 +6516,7 @@ const streakTitles = (best) => STREAK_REWARDS.filter((r) => r.title && best >= r
 //#endregion
 //#region src/perfect/rules.ts
 /** First Monday UTC on the tougher shared rules. Legacy boards keep their original IDs and rows. */
-const PERFECT_HARD_FIRST_WEEK = "2026-W52";
+const PERFECT_HARD_FIRST_WEEK = "2026-W53";
 const LAST_LEGACY_MONDAY = weekStart(PERFECT_HARD_FIRST_WEEK).getTime() - 6048e5;
 weekKey(new Date(LAST_LEGACY_MONDAY));
 const perfectHardWeek = (week) => week >= PERFECT_HARD_FIRST_WEEK;

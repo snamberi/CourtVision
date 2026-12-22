@@ -1,7 +1,7 @@
 import { weekKey, weekStart } from '../retention/week';
 
 /** First Monday UTC on the tougher shared rules. Legacy boards keep their original IDs and rows. */
-export const PERFECT_HARD_FIRST_WEEK = '2026-W52';
+export const PERFECT_HARD_FIRST_WEEK = '2026-W53';
 const WEEK_MS = 7 * 86_400_000;
 const LAST_LEGACY_MONDAY = weekStart(PERFECT_HARD_FIRST_WEEK)!.getTime() - WEEK_MS;
 export const PERFECT_LEGACY_LAST_WEEK = weekKey(new Date(LAST_LEGACY_MONDAY));

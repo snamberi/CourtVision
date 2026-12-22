@@ -23,7 +23,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const legacyDay = '2026-12-20', tougherDay = '2026-12-21';
+const legacyDay = '2026-12-27', tougherDay = '2026-12-28';
 const legacy = { runs: 1, titles: 0, perfectSeasons: 0, perfect98: 0, bestWins: 67 } satisfies PerfectRecords;
 const entry = (w: number, mode: 'quick' | 'category' = 'quick') => ({ w, l: 82 - w, score: w * 100, pw: 0, pl: 0, champion: false, mode, tries: 1 });
 const done = (run: PerfectRun, wins: number): PerfectRun => ({
@@ -37,8 +37,8 @@ function derived(records: PerfectRecords, now: string) {
 }
 
 it('starts new shared runs on the corresponding UTC Monday rules, while an old save keeps its rules', async () => {
-  expect(weekKey(new Date('2026-12-20T23:59:59Z'))).toBe(PERFECT_LEGACY_LAST_WEEK);
-  expect(weekKey(new Date('2026-12-21T00:00:00Z'))).toBe(PERFECT_HARD_FIRST_WEEK);
+  expect(weekKey(new Date('2026-12-27T23:59:59Z'))).toBe(PERFECT_LEGACY_LAST_WEEK);
+  expect(weekKey(new Date('2026-12-28T00:00:00Z'))).toBe(PERFECT_HARD_FIRST_WEEK);
   expect(weekStart(PERFECT_HARD_FIRST_WEEK)?.toISOString().slice(0, 10)).toBe(tougherDay);
   const h = await loadHistoryForTests();
   const sunday = newPerfectRun(h, 'quick', 1, legacyDay);
@@ -49,7 +49,7 @@ it('starts new shared runs on the corresponding UTC Monday rules, while an old s
   expect(newPerfectRun(h, 'category', 4, undefined, { weekly: PERFECT_HARD_FIRST_WEEK }).harderOpponents).toBe(true);
   const { harderOpponents: _flag, ...oldSave } = sunday;
   localStorage.setItem(PERFECT_RECORDS_KEY, JSON.stringify(legacy));
-  vi.setSystemTime(new Date('2026-12-21T12:00:00Z'));
+  vi.setSystemTime(new Date('2026-12-28T12:00:00Z'));
   recordPerfect(done(oldSave, 67));
   const personal = recordPerfect(done(monday, 71));
   expect(personal.bestWins).toBe(71);
@@ -99,7 +99,7 @@ it('keeps original and tougher standings distinct in rivalry views', () => {
 });
 
 it('shows the preserved legacy record in the 82-0 hub and starts a tougher Daily from its button', async () => {
-  vi.setSystemTime(new Date('2026-12-21T00:00:00Z'));
+  vi.setSystemTime(new Date('2026-12-28T00:00:00Z'));
   localStorage.setItem(PERFECT_RECORDS_KEY, JSON.stringify(legacy));
   render(<PerfectChallenge onExit={() => {}} />);
   expect(await screen.findByText('Your legacy record', {}, { timeout: 15_000 })).toBeTruthy();

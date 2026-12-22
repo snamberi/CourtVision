@@ -5289,7 +5289,7 @@ const DIFFICULTIES = {
 };
 Object.keys(DECKS);
 Object.keys(DIFFICULTIES);
-const LAST_LEGACY_MONDAY = weekStart("2026-W52").getTime() - 6048e5;
+const LAST_LEGACY_MONDAY = weekStart("2026-W53").getTime() - 6048e5;
 weekKey(new Date(LAST_LEGACY_MONDAY));
 const player = (c, x) => x.h.byId.get(c.playerId);
 const decade = (from) => (c) => c.end - 1 >= from && c.end - 1 < from + 10;
