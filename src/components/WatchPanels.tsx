@@ -28,6 +28,15 @@ function TeamTable({ team, name, foulLimit }: { team: LiveTeam; name: string; fo
     </table></div>
   </div>;
 }
+/** The final buzzer's card: the best line of the game (by Game Score). */
+export function PlayerOfGameCard({ pick, teamName }: { pick: import('../simulation/playerOfGame').PlayerOfGame; teamName: string }) {
+  return <aside className="watch-player-of-game" aria-label="Player of the game">
+    <span className="pixel-eyebrow">PLAYER OF THE GAME</span>
+    <strong>{pick.playerId}</strong> <small>{teamName}{pick.won ? ' · win' : ' · in a loss'}</small>
+    <p>{pick.summary}</p>
+  </aside>;
+}
+
 export const LiveBoxPanel = memo(function LiveBoxPanel({ home, away, homeName, awayName, foulLimit = 6 }: { home: LiveTeam; away: LiveTeam; homeName: string; awayName: string; foulLimit?: number }) {
   return <div className="live-box" aria-label="Live box score">
     <TeamTable team={home} name={homeName} foulLimit={foulLimit} /><TeamTable team={away} name={awayName} foulLimit={foulLimit} />

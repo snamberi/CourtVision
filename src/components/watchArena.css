@@ -15,3 +15,8 @@
   .court-bowl[data-cheer="0"] .bowl-wave-0:nth-child(3n):not(.bowl-stand) { animation: bowl-nod 4s steps(2) infinite; }
   .court-bowl[data-cheer="0"] .bowl-wave-2:nth-child(2n):not(.bowl-stand) { animation: bowl-nod 5s steps(2) -2s infinite; }
 }
+
+/* Update 51: Player of the game, shown at the final buzzer. */
+.watch-player-of-game { margin:8px 0; padding:10px 12px; border:2px solid var(--c-border-ffd166, #ffd166); border-radius:8px; background:var(--c-bg-2e2410, #2e2410); color:var(--c-fg-fff8ed, #fff8ed); }
+.watch-player-of-game strong { font-size:1.15em; margin-right:6px; }
+.watch-player-of-game p { margin:4px 0 0; font-variant-numeric:tabular-nums; }

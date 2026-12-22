@@ -21,7 +21,8 @@ import { WatchCourt, type CourtCamera, type CourtSprites } from './WatchCourt';
 import { detectHighlights, reelFor, formatGameClock, HIGHLIGHT_LABEL, HIGHLIGHT_MIN, type Highlight } from '../simulation/highlights';
 import { liveBoxScore } from '../simulation/liveBox';
 import { CourtAudio } from '../audio/courtAudio';
-import { CoachPanel, HighlightsPanel, LiveBoxPanel, type CoachingProps } from './WatchPanels';
+import { CoachPanel, HighlightsPanel, LiveBoxPanel, PlayerOfGameCard, type CoachingProps } from './WatchPanels';
+import { playerOfGame } from '../simulation/playerOfGame';
 import { currentRun, lastShotMoment, crunchMoment, crunchStart, momentum } from '../simulation/coachMoments';
 import { canRecordReel, startReelRecording, type ReelRecording } from './reelRecorder';
 import type { ClipWriter } from '../share/clipGif';
@@ -229,6 +230,7 @@ export function WatchGame({game,home,away,homeRoster=EMPTY_ROSTER,awayRoster=EMP
     return()=>clearTimeout(t);
   },[bigmo,playing,segments]);
   useEffect(()=>{if(bigmo?.phase==='replay'&&(index>bigmo.h.index||finished)){const t=setTimeout(()=>setBigmo(null),0);return()=>clearTimeout(t);}},[bigmo,index,finished]);
+  const pog=useMemo(()=>playerOfGame(game.homeBox,game.awayBox),[game]);
   const rosterOrder=useMemo(()=>({home:Object.keys(game.homeBox.players),away:Object.keys(game.awayBox.players)}),[game]);
   const base=useMemo(()=>liveBoxScore(game.possessionLog,completed,home.teamId,away.teamId,rosterOrder),[game,completed,home.teamId,away.teamId,rosterOrder]);
   const field=!!frame?.fieldResolved, attempts=frame?.throwsTaken??0, makes=frame?.throwsMade??0;
@@ -493,6 +495,7 @@ export function WatchGame({game,home,away,homeRoster=EMPTY_ROSTER,awayRoster=EMP
         try {localStorage.setItem('cv-watch-volume',String(value));} catch { /* Memory-only volume */ }
       }}/><output>{volume}%</output></label>
       <label><input type="checkbox" checked={labels} onChange={e=>setLabels(e.target.checked)}/> Ball handler name</label><label><input type="checkbox" checked={statStrip} onChange={e=>setStatStrip(e.target.checked)}/> Player stats</label><label><input type="checkbox" checked={trail} onChange={e=>setTrail(e.target.checked)}/> Ball trail</label><button onClick={async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(screen.current?.requestFullscreen)await screen.current.requestFullscreen();else setScreenMessage('Fullscreen is unavailable in this browser.');}catch{setScreenMessage('Your browser could not enter fullscreen.');}}}>Toggle Fullscreen</button></div>{screenMessage&&<p role="status">{screenMessage}</p>}</details>
+    {finished&&pog&&<PlayerOfGameCard pick={pog} teamName={pog.teamId===home.teamId?home.name:away.name}/>}
     <div className="watch-call" aria-live="polite" aria-atomic="true"><span className="pixel-eyebrow">COURTSIDE CALL</span><p><TeamText text={commentary ?? ''} /></p>{run&&<strong className="watch-run">{run.home?home.name:away.name} · {run.points}–0 RUN</strong>}{hot&&<strong className="hot-hand">ON FIRE · {hot.playerId} — {hot.threes} straight made threes</strong>}{finished&&!reel&&reelPlays.length>0&&<button className="primary watch-final-reel" onClick={startReel}><PixelIcon name="play" size={14}/> Watch the {reelPlays.length}-play highlight reel</button>}</div>
 
     {recordChases.length>0&&<aside className="watch-record-chases" aria-label="Record watch">{recordChases.map(r=><p key={r.key}><b>{r.broken?'RECORD BROKEN':'RECORD WATCH'}</b> · {r.text}</p>)}</aside>}

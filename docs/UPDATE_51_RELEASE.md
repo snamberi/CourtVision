@@ -23,6 +23,7 @@ Update 51 lets one league run across generations of careers, gives Ranked its ow
 - **Better-fitting gear.** Headbands, hair and sleeves follow the player through turns. The Closet keeps shoes aligned with the ankles, hands outside cuffs and jersey numbers clear of long beards.
 - **See how the play develops.** Players fill transition lanes, set screens, cut, close out, and box out. Directional pixel sprites keep their custom looks and jerseys. Watch the ball leave the shooter's hand, hit the rim, or pull the net down.
 - **Read the game at a glance.** A compact scoreboard and player stat strip leave the floor clear. Turn on ball-handler names, shot charts, or trails in Camera & display. Both benches, the crowd, and the officials react to the recorded game.
+- **Player of the game.** At the final buzzer, a card names the game's best line by Game Score, with points, rebounds, assists and shooting, and whether it came in a win.
 - **Replay the same result.** Scores change on made baskets and individual free throws. Watch substitutions and timeout huddles with the clock stopped. Saved games keep their original results.
 - **Watch the screen develop.** Guards use the pick, screeners dive or pop, and defenders can chase, switch, go under or drop. New games remember the play call. Older games reconstruct it from the saved action.
 - **Follow the rebound.** Watch players seal their opponents, secure the ball, then head upcourt or go straight back up for a putback. A long inbound gives the receiver time to meet the pass.
