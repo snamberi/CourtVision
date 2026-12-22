@@ -22,6 +22,9 @@ describe('Trophy Road', () => {
     expect(unpackColors('gold')).toEqual({ color: 'gold', titleColor: 'plain' });
     expect(colorCss('gold|fire')).toBe(colorCss('gold'));
     expect(packColors('gold', 'plain')).toBe('gold');
+    expect(packColors('ranked-pass-blacklight', 'plain')).toBe('rp-blacklight');
+    expect(unpackColors(packColors('ranked-pass-spectrum', 'fire'))).toEqual({ color: 'ranked-pass-spectrum', titleColor: 'fire' });
+    expect(colorCss('rp-blacklight')).toBe(colorCss('ranked-pass-blacklight'));
   });
   it('counts trophies from the records the modes keep', () => {
     const store: Record<string, string> = {

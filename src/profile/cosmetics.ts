@@ -389,7 +389,9 @@ export const ALBUM_TITLES: { title: string; kind: 'sets' | 'legendary'; n: numbe
   { title: 'Collector', kind: 'sets', n: 1 }, { title: 'Set Master', kind: 'sets', n: 10 }, { title: 'Legendary Collector', kind: 'legendary', n: 15 },
 ];
 /** A name colour (the profile field may also carry the title colour after a "|"; see trophyRoad.ts). */
-export const colorDef = (id: string | null | undefined) => NAME_COLORS.find(c => c.id === (id ?? '').split('|')[0]) ?? NAME_COLORS[0];
+/** Reads a stored colour field too ("gold|fire", or "rp-mint" for a Ranked Pass colour). */
+const storedColorId = (id: string | null | undefined) => { const first = (id ?? '').split('|')[0]; return first.startsWith('rp-') ? `ranked-pass-${first.slice(3)}` : first; };
+export const colorDef = (id: string | null | undefined) => NAME_COLORS.find(c => c.id === storedColorId(id)) ?? NAME_COLORS[0];
 export const colorCss = (id: string | null | undefined) => colorDef(id).css;
 export const iconDef = (id: string | null | undefined) => ICONS.find(i => i.id === id) ?? ICONS[0];
 
