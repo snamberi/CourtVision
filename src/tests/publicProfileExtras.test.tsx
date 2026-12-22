@@ -73,7 +73,10 @@ describe('time-played frames', () => {
       expect(avatarFrameOpen(avatarFrameDef(id), ctx(h)), id).toBe(true);
     }
     // Append-only: the new frames come last, so older look codes keep their frames.
-    expect(AVATAR_FRAMES.slice(-4).map(f => f.id)).toEqual(['clock10', 'clock50', 'clock100', 'clock500']);
+    const ids = AVATAR_FRAMES.map(f => f.id), at = ids.indexOf('clock10');
+    expect(ids.slice(at, at + 4)).toEqual(['clock10', 'clock50', 'clock100', 'clock500']);
+    // Frames added since (the Ranked Pass) come after them, never before.
+    expect(ids.slice(at + 4).every(id => id.startsWith('ranked-pass-'))).toBe(true);
   });
   it('the boards show the frame only once the synced time is there', () => {
     const save = (seconds: number) => ({ version: 1 as const, updatedAt: 0, careers: [], storage: { 'cv-avatar': JSON.stringify(DEFAULT_AVATAR), 'cv-profile-equip': JSON.stringify({ avatarFrame: 'clock10' }), 'cv-play-time': JSON.stringify({ total: seconds, areas: {} }) } });

@@ -125,7 +125,9 @@ describe('ranked and names', () => {
   });
   it('usernames and player names', () => {
     expect(usernameProblem('Saba_GM')).toBeNull();
-    expect(usernameProblem('ab')).toBeTruthy();
+    expect(usernameProblem('ab')).toBeNull(); // GM names are 1-18 characters, as the database allows
+    expect(usernameProblem('')).toBeTruthy();
+    expect(usernameProblem('a'.repeat(19))).toBeTruthy();
     expect(usernameProblem('bad name')).toBeTruthy();
     expect(usernameProblem('xXfuckXx')).toBeTruthy();
     expect(cleanName("Shaquille O'Neal")).toBe("Shaquille O'Neal");
