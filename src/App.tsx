@@ -15,6 +15,8 @@ import { RewindPage } from './components/RewindPage';
 import { prepareRewind } from './storage/saves';
 import { DynastyDesk } from './components/DynastyDesk';
 import { canStartUniverseDraft, prepareUniverseDraft } from './career/universeHandoff';
+import type { ClassStrength } from './career/classStrength';
+import { ClassStrengthStart } from './components/career/ClassStrengthStart';
 import type { CareerWorld } from './career/storage';
 import { appendInbox, loadInbox, unreadCount } from './inbox';
 import { nextFranchiseDecision } from './navigation/franchiseDecision';
@@ -806,9 +808,9 @@ function App() {
     }
   };
 
-  const startUniverseFromDraft = async () => {
+  const startUniverseFromDraft = async (strength: ClassStrength = 'normal') => {
     try {
-      const checkpoint = prepareUniverseDraft(league, extras);
+      const checkpoint = prepareUniverseDraft(league, extras, strength);
       await debouncedSave.flush();
       if (activeSaveId) await updateSave(activeSaveId, league, extras, controlledTeamId);
       jobs.resetAll();
@@ -2344,7 +2346,7 @@ function App() {
                 <p>{league.universe
                   ? 'Enter this draft with a new prospect. The same league, transactions, and past careers carry forward. You can still open this front-office chapter from Saved leagues.'
                   : 'Start a solo, unranked Universe timeline from this draft. The original Franchise remains available in Saved leagues.'}</p>
-                <button type="button" onClick={() => void startUniverseFromDraft()}>{league.universe ? 'Create the next prospect' : 'Create Universe prospect'}</button>
+                <ClassStrengthStart label={league.universe ? 'Create the next prospect' : 'Create Universe prospect'} onStart={strength => void startUniverseFromDraft(strength)} />
               </details>}<DraftPage key={activeSaveId} recallKey={activeSaveId ? `${activeSaveId}:scouting` : undefined}
                 league={league} extras={extras} controlledTeamId={league.settings.coachOnly && managerId ? '__spectator__' : managerId}
                 onChange={(l, e) => { setLeague(l); setExtras(e); }} onSelectPlayer={selectPlayer}

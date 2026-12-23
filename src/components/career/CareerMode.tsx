@@ -73,6 +73,7 @@ import './careerWorkspace.css';
 import { Modal } from '../Modal';
 import { useConfirmation } from '../useConfirmation';
 import { useRememberedTab } from '../../qol/rememberTab';
+import { universeParents } from '../../career/familyLegacy';
 
 type View =
   | { k: 'hub' | 'career' }
@@ -236,9 +237,9 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
       const playerId = uniqueName(w.league, w.extras, c.name);
       // Career of the Week is always Pro (everyone plays the same game).
       const level = weekly ? 'pro' : challengePrefs('career').level;
-      let meta: CareerMeta = { ...newCareerMeta(id, v.seed, v.mode, { name: c.name, pos: c.pos, jersey: c.jersey, nationality: c.nationality }, v.prime, c.readiness, playerId, w.league.season ?? '', startProgress()), ...(chosenDraft ? { draftYear: chosenDraft } : {}), ...(weekly ? { weekly } : {}), ...(level !== 'pro' ? { difficulty: level } : {}), ...(v.locks ? { locks: v.locks } : {}), ...(c.setup ? { setup: c.setup } : {}) };
+      let meta: CareerMeta = { ...newCareerMeta(id, v.seed, v.mode, { name: c.name, pos: c.pos, jersey: c.jersey, nationality: c.nationality }, (c.inheritedPrime ?? v.prime), c.readiness, playerId, w.league.season ?? '', startProgress()), ...(chosenDraft ? { draftYear: chosenDraft } : {}), ...(weekly ? { weekly } : {}), ...(level !== 'pro' ? { difficulty: level } : {}), ...(v.locks ? { locks: v.locks } : {}), ...(c.setup ? { setup: c.setup } : {}) };
       if (c.workout && c.workout !== 'skip' && !weekly && !isSandboxCareer(meta)) {
-        const workout = preDraftWorkout(v.prime, v.seed, c.workout);
+        const workout = preDraftWorkout((c.inheritedPrime ?? v.prime), v.seed, c.workout);
         meta.workout = c.workout;
         meta.progress = { ...meta.progress, athleticism: meta.progress.athleticism + workout.development };
         meta.notes = [workout.setback ? 'The pre-draft workout caused a setback in early conditioning.'
@@ -483,7 +484,7 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
         : view.k === 'myplayer' || view.k === 'universe' ? <MyPlayerBuilder seed={view.seed} onBack={() => setView({ k: 'hub' })} onDone={prime => setView({ k: 'identity', seed: view.seed, prime, mode: view.k })} />
         : view.k === 'sandbox' ? <SandboxBuilder draft={view.draft} onBack={() => setView({ k: 'hub' })}
           onDone={(prime, locks, sandboxDraft) => setView({ k: 'identity', seed: view.seed, prime, mode: 'sandbox', sandboxDraft, ...(Object.keys(locks).length ? { locks } : {}) })} />
-        : view.k === 'identity' ? (busy ? null : <IdentityView prime={view.prime} seed={view.seed} allowCustomStart={!weekly && !initialDraft} allowWorkout={!weekly && view.mode !== 'sandbox'} ready={preReady} pct={prePct} rankedNotice={careerRankReason({ mode: view.mode, difficulty: weekly ? 'pro' : challengePrefs('career').level }) ?? 'Eligible for the Legacy leaderboard.'} sandbox={view.mode === 'sandbox'} h={h} locks={view.locks}
+        : view.k === 'identity' ? (busy ? null : <IdentityView family={initialDraft ? universeParents(initialDraft.league) : undefined} prime={view.prime} seed={view.seed} allowCustomStart={!weekly && !initialDraft} allowWorkout={!weekly && view.mode !== 'sandbox'} ready={preReady} pct={prePct} rankedNotice={careerRankReason({ mode: view.mode, difficulty: weekly ? 'pro' : challengePrefs('career').level }) ?? 'Eligible for the Legacy leaderboard.'} sandbox={view.mode === 'sandbox'} h={h} locks={view.locks}
           onBack={() => {
             if (view.mode === 'yourplayer') setView({ k: 'hub' });
             else if (view.mode === 'sandbox') setView({ k: 'sandbox', seed: view.seed, draft: view.sandboxDraft });

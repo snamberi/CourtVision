@@ -10,6 +10,7 @@ import { hasSave, openOrCreateSave } from '../storage/saves';
 import { findPlayer, removeFromLeague, type CareerMeta } from './career';
 import { isUniverseCareer } from './modes';
 import { universeChapterList } from './universe';
+import { applyClassStrength, type ClassStrength } from './classStrength';
 import { readCareerSnapshot, type CareerWorld } from './storage';
 
 export function canStartUniverseDraft(league: League, extras: GMLeagueExtras): boolean {
@@ -17,9 +18,10 @@ export function canStartUniverseDraft(league: League, extras: GMLeagueExtras): b
     && extras.draftPickIndex === 0 && !extras.draftPicksMade?.length && extras.draftClass.length > 0;
 }
 
-export function prepareUniverseDraft(source: League, draft: GMLeagueExtras): CareerWorld {
+export function prepareUniverseDraft(source: League, draft: GMLeagueExtras, strength: ClassStrength = 'normal'): CareerWorld {
   if (!canStartUniverseDraft(source, draft)) throw new Error('Start a Universe before the first pick of a solo Franchise draft.');
   const { league, extras } = structuredClone({ league: source, extras: draft });
+  extras.draftClass = applyClassStrength(extras.draftClass, strength);
   const previous = league.franchiseHistory?.findLast(row => !row.imported);
   return {
     id: '', phase: 'atDraft',

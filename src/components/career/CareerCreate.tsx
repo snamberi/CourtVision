@@ -353,8 +353,10 @@ const FIRST = ['Marcus', 'Jalen', 'Andre', 'Tyrese', 'Devin', 'Malik', 'Isaiah',
 const LAST = ['Carter', 'Hayes', 'Brooks', 'Walker', 'Ellis', 'Grant', 'Mitchell', 'Reed', 'Coleman', 'Vaughn', 'Porter', 'Banks', 'Fields', 'Harlan', 'Stokes', 'Monroe'];
 
 import { COUNTRIES } from '../../worldGames/data';
+import { childName, FAMILY_BONUS, familyStrengths, inheritPrime, type UniverseParent } from '../../career/familyLegacy';
+import { CATEGORY_BY_ID } from '../../career/categories';
 
-export interface IdentityChoice { name: string; pos: Position; jersey: number; nationality?: string; readiness: Readiness; workout?: PreDraftWorkout; setup?: CareerSetup }
+export interface IdentityChoice { name: string; pos: Position; jersey: number; nationality?: string; readiness: Readiness; workout?: PreDraftWorkout; setup?: CareerSetup; parentId?: string; inheritedPrime?: Prime }
 
 function CustomStart({ h, setup, change }: { h: NbaHistory; setup: CareerSetup | undefined; change: (start?: CareerSetup) => void }) {
   const [first, newest] = h.manifest.coverage.supportedStartYears;
@@ -389,8 +391,11 @@ function CustomStart({ h, setup, change }: { h: NbaHistory; setup: CareerSetup |
   </div>;
 }
 
-export function IdentityView({ prime, seed, onDone, onBack, ready, pct, rankedNotice, sandbox, h, locks, allowWorkout = false, allowCustomStart = false }: { allowWorkout?: boolean; allowCustomStart?: boolean; rankedNotice?: string; prime: Prime; seed: number; onDone: (c: IdentityChoice) => void; onBack: () => void; ready: boolean; pct: number | null; /** Create Anything: "Exactly as built" is offered (and picked). */ sandbox?: boolean; /** For his prototype (the real players he plays like). */ h?: NbaHistory; /** Create Anything's locked ratings. */ locks?: Record<string, number> }) {
+export function IdentityView({ family = [], prime: builtPrime, seed, onDone, onBack, ready, pct, rankedNotice, sandbox, h, locks, allowWorkout = false, allowCustomStart = false }: { family?: UniverseParent[]; allowWorkout?: boolean; allowCustomStart?: boolean; rankedNotice?: string; prime: Prime; seed: number; onDone: (c: IdentityChoice) => void; onBack: () => void; ready: boolean; pct: number | null; /** Create Anything: "Exactly as built" is offered (and picked). */ sandbox?: boolean; /** For his prototype (the real players he plays like). */ h?: NbaHistory; /** Create Anything's locked ratings. */ locks?: Record<string, number> }) {
   const [name, setName] = useState(() => `${FIRST[seed % FIRST.length]} ${LAST[Math.floor(seed / 7) % LAST.length]}`);
+  const [parentId, setParentId] = useState('');
+  const parent = family.find(f => f.playerId === parentId);
+  const prime = useMemo(() => parent ? inheritPrime(builtPrime, parent.season) : builtPrime, [builtPrime, parent]);
   const [pos, setPos] = useState<Position>(() => suggestPosition(prime));
   const [jersey, setJersey] = useState(() => (seed % 50) + 1);
   const [nationality, setNationality] = useState('USA');
@@ -413,6 +418,10 @@ export function IdentityView({ prime, seed, onDone, onBack, ready, pct, rankedNo
           <label><span>Name</span><input className="year-input" value={name} maxLength={28} onChange={e => setName(e.target.value)} /></label>
           <label><span>Position <small>Suggested {suggestPosition(prime)}</small></span><select value={pos} onChange={e => setPos(e.target.value as Position)}>{(['PG', 'SG', 'SF', 'PF', 'C'] as Position[]).map(p => <option key={p}>{p}</option>)}</select></label>
           <label><span>Jersey number</span><input className="year-input" type="number" min={0} max={99} value={jersey} onChange={e => setJersey(Math.max(0, Math.min(99, Number(e.target.value) || 0)))} /></label>
+          {family.length > 0 && <label><span>Family <small>Child of a retired Universe player</small></span><select value={parentId} onChange={e => { const id = e.target.value; setParentId(id); if (id) setName(n => childName(n, id)); }}>
+            <option value="">No family tie</option>
+            {family.map(f => <option key={f.playerId} value={f.playerId}>Child of {f.playerId}</option>)}
+          </select>{parent && <small>+{FAMILY_BONUS} in {familyStrengths(parent.season).map(id => CATEGORY_BY_ID.get(id)?.name ?? id).join(', ') || 'no skills (no record kept)'}</small>}</label>}
           {allowCustomStart && <label><span>National team</span><select value={nationality} onChange={e => setNationality(e.target.value)}>
             {COUNTRIES.map(country => <option key={country.name} value={country.name}>{country.name}</option>)}
           </select></label>}
@@ -454,7 +463,7 @@ export function IdentityView({ prime, seed, onDone, onBack, ready, pct, rankedNo
       </div>
       <div className="career-actions">
         <button className="arena-secondary" onClick={onBack}>Back</button>
-        <button className="arena-gold" disabled={!name.trim()} onClick={() => onDone({ name: name.trim(), pos, jersey, nationality, readiness, setup, ...(allowWorkout && !teamId ? { workout } : {}) })}>{teamId ? 'Start career' : 'Enter the draft'}</button>
+        <button className="arena-gold" disabled={!name.trim()} onClick={() => onDone({ name: name.trim(), pos, jersey, nationality, readiness, setup, ...(allowWorkout && !teamId ? { workout } : {}), ...(parent ? { parentId: parent.playerId, inheritedPrime: prime } : {}) })}>{teamId ? 'Start career' : 'Enter the draft'}</button>
       </div>
     </div>
   </section>;
