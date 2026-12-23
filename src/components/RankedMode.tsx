@@ -15,6 +15,7 @@ import { RankedRecap } from './RankedRecap';
 import { PixelIcon } from './PixelIcon';
 import './rankedMode.css';
 import { useRememberedTab } from '../qol/rememberTab';
+import { DailyClutchSet } from './DailyClutchSet';
 
 const LeagueHunt = lazy(() => import('./hunt/LeagueHunt').then(module => ({ default: module.LeagueHunt })));
 
@@ -179,7 +180,7 @@ export function RankedMode({ inHunt, onBack, onHunt, onLeaveHunt, onDaily, onReb
         </div>
       </section>
     </> : tab === 'pass' ? <RankedPass key={`${id}:${season}`} accountId={id} enabled={cloudEnabled} season={season} previous={previous} syncAt={account.sync.publishedAt ?? null} />
-      : tab === 'clutch' ? <ClutchCalls key={`${id}:${season}`} accountId={id} enabled={cloudEnabled} onScored={() => setRetry(value => value + 1)} />
+      : tab === 'clutch' ? <><ClutchCalls key={`${id}:${season}`} accountId={id} enabled={cloudEnabled} onScored={() => setRetry(value => value + 1)} />{cloudEnabled && id && <DailyClutchSet key={`daily:${id}`} />}</>
       : tab === 'recap' ? <RankedRecap key={`${id}:${season}`} accountId={id} enabled={cloudEnabled} season={season} />
       : cloudEnabled ? <Ranked key={season} onUser={onUser} refreshKey={key} currentPlace={place?.rank} /> : <section className="arena-panel"><p>Online standings are unavailable in this build.</p></section>}
   </main>;

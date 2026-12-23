@@ -5,7 +5,9 @@ import { openSignIn } from '../cloud/signIn';
 import { PASS_FRAMES, PASS_ICONS, PASS_NAME_COLORS } from '../profile/rankedPassCosmetics';
 import { MyFramedAvatar } from './AvatarFrame';
 import { PixelIcon } from './PixelIcon';
-import { ProfileIcon, Tinted } from './ProfileIcon';
+import { NameTag, ProfileIcon, Tinted } from './ProfileIcon';
+import { equipped } from '../profile/profile';
+import { getAccount } from '../cloud/account';
 
 function describeReward(reward: RankedPassReward) {
   return [
@@ -14,6 +16,21 @@ function describeReward(reward: RankedPassReward) {
     reward.spins ? `${reward.spins} spin${reward.spins === 1 ? '' : 's'}` : '',
     reward.lucky ? `${reward.lucky} Lucky Spin${reward.lucky === 1 ? '' : 's'}` : '',
   ].filter(Boolean).join(' + ');
+}
+
+/** Try a pass cosmetic on your own name and portrait before it's yours. Nothing is equipped or saved. */
+function TryOn({ id, onClose }: { id: string; onClose: () => void }) {
+  const mine = equipped();
+  const name = getAccount().profile?.username ?? 'Your GM name';
+  const icon = PASS_ICONS.some(item => item.id === id) ? id : mine.icon;
+  const color = PASS_NAME_COLORS.some(item => item.id === id) ? id : mine.color;
+  const frame = PASS_FRAMES.some(item => item.id === id) ? id : mine.frame;
+  return <div className="ranked-pass-tryon" role="dialog" aria-label="Try on">
+    <MyFramedAvatar frame={frame} size={64} title="" />
+    <NameTag name={`@${name}`} icon={icon} color={color} title={mine.title} titleColor={mine.titleColor} size={20} />
+    <p className="hint-text">A preview on your own name and portrait. Nothing is equipped until you own it.</p>
+    <button type="button" className="arena-secondary" onClick={onClose}>Close</button>
+  </div>;
 }
 
 function CosmeticPreview({ id }: { id: string }) {
@@ -74,6 +91,7 @@ export function RankedPass({ accountId, enabled, season, previous, syncAt }: {
 }) {
   const [selected, setSelected] = useState(season);
   const [cosmeticTrack, setCosmeticTrack] = useState(false);
+  const [tryOn, setTryOn] = useState<string | null>(null);
   const [result, setResult] = useState<{ season: string; value: RankedPassState } | null>(null);
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -170,6 +188,8 @@ export function RankedPass({ accountId, enabled, season, previous, syncAt }: {
             {track?.map(reward => <li key={reward.tier} className={pass.xp >= reward.xp ? 'is-unlocked' : ''}>
               <div className="ranked-pass-tier"><strong>Tier {reward.tier}</strong><small>{reward.xp.toLocaleString()} XP</small></div>
               {reward.cosmetic ? <CosmeticPreview id={reward.cosmetic} /> : <span>{describeReward(reward)}</span>}
+              {reward.cosmetic && !reward.claimed && <button type="button" className="arena-secondary" aria-pressed={tryOn === reward.cosmetic} onClick={() => setTryOn(tryOn === reward.cosmetic ? null : reward.cosmetic)}>Try on</button>}
+              {reward.cosmetic && tryOn === reward.cosmetic && <TryOn id={reward.cosmetic} onClose={() => setTryOn(null)} />}
               <small>{reward.claimed ? (reward.cosmetic ? 'Owned' : 'Claimed') : pass.xp >= reward.xp ? 'Ready to claim' : 'Locked'}</small>
             </li>)}
           </ol>

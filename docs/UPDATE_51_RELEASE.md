@@ -75,6 +75,10 @@ Update 51 lets one league run across generations of careers, gives Ranked its ow
 - **Season pace.** Under your division, the Ranked home shows about how many points you're on pace for by the monthly reset, at the rate you've earned so far, and the division that would reach when it's a different one. It starts after the first day of the season.
 - **Points earned so far.** When you are signed in, the Daily Legend row shows how many of its 40 points you've earned today, and the Weekly Rebuild and Career of the Week rows show how many of their 100 points you've earned this week.
 - **Clutch Calls record.** Next to the streak, see how many rounds you've played and won and the share of calls you got right. The record is kept on this device for each account.
+- **Clutch Calls difficulty.** Pick **Normal** (four of five right for 5 Ranked points) or **Pro** (all five right for 8). This needs the backend update `20261223120000_clutch_tiers.sql`; Normal works before it.
+- **Daily Clutch set.** Under Clutch Calls, everyone gets the same five calls each UTC day, in the same order. One try a day, no Ranked points, and a board of the day's best (most right, then fastest). This needs the backend update `20261223130000_daily_clutch.sql`.
+- **Best Ranked finish badge.** Your public profile and your own card show your best finished Ranked month: your place, the field size, your division and the month. This needs the backend update `20261223140000_ranked_best_finish.sql`.
+- **Try on Pass cosmetics.** Tap **Try on** next to an After Hours icon, name color or frame to see it on your own name and portrait before you unlock it.
 
 ## Career
 

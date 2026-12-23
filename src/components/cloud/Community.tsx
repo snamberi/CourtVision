@@ -44,6 +44,7 @@ import { myAvatarCode } from '../../profile/avatarCode';
 import { AREA_LABEL, formatPlayTime, readPlayTime, topArea, type PlayArea } from '../../retention/playTime';
 import { FeaturedTrophy, PlayTimeBar, ProfileBanner, RecentActivity, type Featured } from './ProfileExtras';
 import { GmAwardBadges } from './GmAwards';
+import { RankedBadge } from './RankedBadge';
 
 type Tab = 'boards' | 'ranked' | 'pvp' | 'friends' | 'me';
 type BoardId = 'gms' | 'playtime' | 'players' | 'whunt' | 'w820' | 'wcat' | 'wrebuild' | 'wcareer' | 'wguess' | 'whilo' | 'wbracket' | 'daily' | 'trophies' | 'hunt' | 'perfect' | 'friends';
@@ -282,7 +283,7 @@ function ProfileView({ username, onUser }: { username: string; onUser: (u: strin
         <ProfileBanner banner={typeof s.banner === 'string' ? s.banner : undefined} flag={d.clan?.flag ? <FlagArt flag={decodeFlag(d.clan.flag)} width={150} /> : undefined}>
           <h2><NameTag name={`@${d.profile.username}`} icon={d.profile.icon} color={d.profile.color} title={d.profile.title} /></h2>
           <DeveloperTitle title={d.developerTitle} />
-          <GmAwardBadges userId={d.profile.id} />
+          <GmAwardBadges userId={d.profile.id} /><RankedBadge userId={d.profile.id} />
           {typeof s.bio === 'string' && s.bio && <p className="profile-bio">{s.bio}</p>}
         </ProfileBanner>
         <FeaturedTrophy featured={s.featured as Featured | null} />

@@ -14,6 +14,9 @@ export const UPDATE_51_MIGRATIONS = [
   { id: 'perfect', file: '20261217134936_perfect_weekly_rules.sql', label: 'Tougher 82–0 boards' },
   { id: 'awards', file: '20261218110000_gm_awards.sql', label: 'GM awards' },
   { id: 'names', file: '20261218180000_profile_name_changes.sql', label: 'GM name once every 30 days' },
+  { id: 'clutchTiers', file: '20261223120000_clutch_tiers.sql', label: 'Clutch Calls difficulty' },
+  { id: 'dailyClutch', file: '20261223130000_daily_clutch.sql', label: 'Daily Clutch set' },
+  { id: 'bestFinish', file: '20261223140000_ranked_best_finish.sql', label: 'Best Ranked finish badge' },
 ] as const;
 
 /** PostgREST and Postgres codes for a table, view, column or function that isn't there. */
@@ -38,12 +41,17 @@ export async function runDbChecks(): Promise<DbCheck[]> {
   try { c = await supa(); } catch { return base.map(m => ({ ...m, note: 'Could not reach the database.' })); }
   const awards = await c.from('lb_gm_awards').select('kind', { head: true, count: 'exact' }).limit(1).then(r => r.error, () => ({ message: 'offline' }));
   const names = await c.rpc('my_name_change').then(r => r.error, () => ({ message: 'offline' }));
+  const daily = await c.rpc('cv_daily_clutch_board').then(r => r.error, () => ({ message: 'offline' }));
+  const best = await c.rpc('cv_ranked_best_finish', { p_user: '00000000-0000-0000-0000-000000000000' }).then(r => r.error, () => ({ message: 'offline' }));
   return base.map(m => {
     if (m.id === 'awards') return { ...m, state: classifyProbe(awards) };
     if (m.id === 'names') {
       const state = classifyProbe(names);
       return { ...m, state, note: state === 'unknown' ? 'Sign in as the owner to check this one.' : undefined };
     }
+    if (m.id === 'dailyClutch') return { ...m, state: classifyProbe(daily) };
+    if (m.id === 'bestFinish') return { ...m, state: classifyProbe(best) };
+    if (m.id === 'clutchTiers') return { ...m, note: 'Start a Pro round of Clutch Calls to check it.' };
     return { ...m, note: 'A board rule the app can’t read. Confirm it in the Supabase SQL editor.' };
   });
 }

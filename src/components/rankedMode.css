@@ -227,3 +227,9 @@
   list-style: none;
   font-size: 12px;
 }
+
+/* Update 51: Clutch difficulty, Daily Clutch set, best-finish badge and Pass try-on. */
+.ranked-clutch-tier { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+.daily-clutch-board { margin:8px 0 0; padding-left:20px; font-variant-numeric:tabular-nums; }
+.ranked-best-badge { display:inline-flex; align-items:center; gap:6px; margin:4px 0; font-size:13px; }
+.ranked-pass-tryon { display:grid; justify-items:start; gap:6px; margin-top:6px; padding:8px; border:1px solid var(--c-border-5a5468, #5a5468); border-radius:8px; }

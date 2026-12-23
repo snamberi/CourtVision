@@ -30,6 +30,7 @@ import './locker/playerPets.css';
 import { activePet, loadPets, lookOf } from '../profile/pets';
 import { seasonHow, SEASON_REWARDS } from '../retention/season';
 import { TITLE_COLORS, TROPHY_TITLES, trophyNeed, titleColorOpen } from '../profile/trophyRoad';
+import { RankedBadge } from './cloud/RankedBadge';
 
 function useProfile() {
   const [tick, setTick] = useState(0);
@@ -196,7 +197,7 @@ export function ProfilePanel({ extras, onCloset }: { /** Shown right under your 
       <div className="profile-card-id">
         <NameTag name={signedIn ? `@${name}` : name} icon={null} color={eq.color} title={eq.title} titleColor={eq.titleColor} className="profile-card-name" />
         <DeveloperTitle title={developerTitle} />
-        {signedIn && <GmAwardBadges userId={account.userId} />}
+        {signedIn && <><GmAwardBadges userId={account.userId} /><RankedBadge userId={account.userId} /></>}
         <div className="hunt-cap-bar"><i style={{ width: `${p.need ? p.into / p.need * 100 : 100}%` }} /></div>
         <small>Level {p.level} · {p.xp.toLocaleString()} XP{p.need ? ` · ${(p.need - p.into).toLocaleString()} to level ${p.level + 1}` : ' · max level'}{specials ? ` · ${specials} special title${specials === 1 ? '' : 's'}` : ''}</small>
         <PlayTimeLine />
