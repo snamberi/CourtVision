@@ -14,11 +14,8 @@ export interface ClutchRound {
   need?: number;
 }
 
-/** Normal: four of five right for 5 Ranked points. Pro: all five right for 8. */
-export type ClutchTier = 'normal' | 'pro';
-export const CLUTCH_TIERS: Record<ClutchTier, { label: string; need: number; points: number }> = {
-  normal: { label: 'Normal', need: 4, points: 5 }, pro: { label: 'Pro', need: 5, points: 8 },
-};
+export { CLUTCH_TIERS, type ClutchTier } from '../retention/clutchTiers';
+import type { ClutchTier } from '../retention/clutchTiers';
 
 export interface RankedPassReward {
   tier: number;

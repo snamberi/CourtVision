@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { callClutch, CLUTCH_TIERS, type ClutchRound, type ClutchTier } from '../cloud/rankedChallenges';
+import { callClutch, type ClutchRound } from '../cloud/rankedChallenges';
+import { CLUTCH_TIERS, type ClutchTier } from '../retention/clutchTiers';
 import { openSignIn } from '../cloud/signIn';
 import { addReviewCall, type ClutchReviewCall } from '../retention/clutchReview';
 import { clutchAccuracy, readClutchRecord, recordClutchResult, saveClutchRecord } from '../retention/clutchRecord';

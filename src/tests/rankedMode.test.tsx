@@ -106,7 +106,7 @@ describe('Ranked Hunt', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Go to the rim' }));
     expect(await screen.findByText('+5 Ranked points confirmed')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Play again' }) as HTMLButtonElement).disabled).toBe(false);
-    expect(cloud.clutch).toHaveBeenLastCalledWith('answer', { round: 'round-one', step: 4, pick: 0 });
+    expect(cloud.clutch).toHaveBeenLastCalledWith('answer', { round: 'round-one', step: 4, pick: 0 }, 'normal');
   });
 
   it('claims unlocked Ranked Pass rewards and leaves the next milestone locked', async () => {
