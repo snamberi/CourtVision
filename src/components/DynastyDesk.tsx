@@ -2,7 +2,7 @@ import { formatSeasonYear } from '../simulation/calendar';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
 import { displayOverall } from '../simulation/engine/overall';
-import { CapPlanner } from './CapPlanner';
+import { CapPlanner, CapRoomChart } from './CapPlanner';
 import { shortMoney } from '../lib/humanize';
 import { playerAfterDraft, stories50, tradeTree50 } from '../simulation/leagueStories50';
 import { gradeTrade, TRADE_GRADE_LABEL, tradeRecord } from '../simulation/tradeGrade';
@@ -45,6 +45,7 @@ export function DynastyDesk({ league, extras, teamId, onExtras, onGo }: {
     {targets.length ? <ul>{targets.map(p => <li key={p.playerId}>{p.playerId} · {Math.round(displayOverall(p))} OVR</li>)}</ul> : <p>Free-agent pool is empty.</p>}
     <button onClick={() => onGo('freeAgency')}>Open Free Agency</button>
     <CapPlanner contracts={contracts} cap={extras.capSettings} />
+    <CapRoomChart contracts={contracts} cap={extras.capSettings} />
   </details>;
 }
 

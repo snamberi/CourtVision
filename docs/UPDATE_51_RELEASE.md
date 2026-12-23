@@ -98,6 +98,7 @@ Update 51 lets one league run across generations of careers, gives Ranked its ow
 - **Hall of Fame meter.** The Career dashboard shows your Legacy Score against the Hall of Fame line (45) and the first-ballot line (90) as the career goes on.
 - **Best season.** Career stats marks your best season, the one with the most points, rebounds, assists, steals, and blocks per game among seasons of at least 20 games. It shows once you've played two seasons.
 - **Season-to-season change.** Each season's points, rebounds, and assists per game show how much they rose or fell from the season before.
+- **Passing a legend.** After a season, the Career dashboard names the legends you passed on the all-time points, rebounds, assists, steals and blocks lists, up to three per list.
 - **Retirement records.** Revisit single-game career highs and all-time regular-season ranks from a retired player’s legacy page. The rankings cover points, rebounds, assists, steals, and blocks.
 - **Career timeline fixes.** A season spent unsigned appears as a zero-game year. Autopilot can try another offer when its first choice falls through.
 
@@ -111,6 +112,7 @@ Update 51 lets one league run across generations of careers, gives Ranked its ow
 - **See how your trades turned out.** Follow traded picks to the players selected with them. Review those players’ rotation minutes, contracts, and awards alongside later team results.
 - **Trade grades.** Each past trade in Trade outcomes is graded Won, Lost, Even or Too early to call. The grade compares the players both teams received (Overall now above a replacement level, plus awards since the trade), follows picks to the players drafted with them, and counts assets traded on again by what they brought back.
 - **Your trade record.** Trade outcomes opens with your record across every trade your team has made: won, lost, even, and too early to call. The list below still shows the latest 8.
+- **Cap room chart.** The Dynasty Desk shows five seasons of cap room as bars, at today's cap with options picked up, so you can see when room opens.
 
 ## Simulation and ratings
 

@@ -233,3 +233,21 @@ export function draftRival(league: League, extras: GMLeagueExtras, playerId: str
   if (!rival) return null;
   return { rival: lineOf(rival.p, rival.team), you: lineOf(me.p, me.team), draftYear: me.p.draftYear };
 }
+
+/** Legends you passed on the all-time lists this season (Update 51): up to three per stat, closest to you first. */
+export function legendsPassed(h: NbaHistory, before: Pick<CareerYear, 'stats'>[], after: Pick<CareerYear, 'stats'>[]): { stat: AllTimeRank['stat']; names: string[] }[] {
+  const totals = historyTotals(h);
+  const sum = (years: Pick<CareerYear, 'stats'>[]) => {
+    const t = emptyTotals();
+    for (const { stats } of years) { t.pts += stats.points; t.trb += stats.oreb + stats.dreb; t.ast += stats.ast; t.stl += stats.stl ?? 0; t.blk += stats.blk ?? 0; }
+    return t;
+  };
+  const a = sum(before), b = sum(after);
+  const names = new Map(h.players.map(p => [p.idx, p.displayName]));
+  return RANK_STATS.flatMap(([stat, k]) => {
+    if (b[k] <= a[k]) return [];
+    const passed = [...totals].filter(([, t]) => t[k] > a[k] && t[k] <= b[k] && t[k] > 0).sort((x, y) => y[1][k] - x[1][k]).slice(0, 3)
+      .map(([idx]) => names.get(idx) ?? 'a legend');
+    return passed.length ? [{ stat, names: passed }] : [];
+  });
+}

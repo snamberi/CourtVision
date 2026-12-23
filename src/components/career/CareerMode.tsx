@@ -74,6 +74,7 @@ import { Modal } from '../Modal';
 import { useConfirmation } from '../useConfirmation';
 import { useRememberedTab } from '../../qol/rememberTab';
 import { universeParents } from '../../career/familyLegacy';
+import { LegendsPassed } from './LegendsPassed';
 
 type View =
   | { k: 'hub' | 'career' }
@@ -943,6 +944,7 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
           </dl>
           {overall != null && <p className="career-caliber">{playerCaliber(overall)}</p>}
           {meta.years.length > 0 && <HallOfFameMeter legacy={legacyScore(careerResume(meta))} />}
+          {meta.years.length > 0 && <LegendsPassed h={h} meta={meta} />}
           {meta.godMode && <p className="career-caliber">{godModeLabel(meta.godMode)} active</p>}
           {meta.draft && <p className="career-draft-info">{meta.draft.pick ? `Drafted #${meta.draft.pick} by ${meta.draft.teamName}` : `Undrafted in ${fy(meta.draft.season)}`}</p>}
         </div>
