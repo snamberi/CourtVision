@@ -11,6 +11,12 @@ Update 51 lets one league run across generations of careers, gives Ranked its ow
 - **Play out the rest.** After your new call in Take the Court, play the rest of the period with the same ten players. The final score shows next to the original and says whether your call flips the result or sends the game to overtime. The saved game doesn't change.
 - **Film Room notes, tags and clip codes.** Add a note and tags to any bookmark, tap a tag to find the clips that share it, and search by note or tag. Copy a clip code for a friend to paste under **Shared clips**, where it shows the teams, score, clock and play-by-play of that possession (not a full replay).
 - **Sort your film.** Sort bookmarks by newest or oldest saved, by the latest season, or by player name. Search still works on the sorted list.
+- **Family legacy.** When you start the next generation, your new prospect can be the son or daughter of a retired Universe player. They take the family name and start with +2 in the parent's three best skills.
+- **Draft class strength.** Before the next generation's draft, choose a thin, normal or loaded class.
+- **Universe timeline.** Universe History lists every season since your first Universe draft: the champion, MVP and Finals MVP, with your players' drafts, titles, awards and retirements marked.
+- **Universe record book.** The best single seasons in points, rebounds, assists, steals and blocks (40 games or more), and the most titles, MVPs and Finals MVPs, across every generation, with your players marked.
+- **Take the Court on defense.** Switch to Call the defense to double the ball handler, play it straight or foul on purpose, then play out the rest.
+- **Take the Court challenges.** Share a late possession as a challenge code. A friend pastes it in their Film Room under Take the Court challenges, tries to flip the game, and can copy their result to send back.
 
 ## Watch Mode
 

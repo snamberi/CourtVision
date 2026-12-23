@@ -5,6 +5,7 @@ import {
   type FilmBookmark, type FilmSort, type SharedClip,
 } from '../simulation/filmRoom';
 import type { League } from '../simulation/league';
+import { CourtChallengeBox } from './TakeTheCourt';
 
 export function FilmRoom({ league, onWatch, onRemove, onChange }: {
   league: League;
@@ -72,6 +73,7 @@ export function FilmRoom({ league, onWatch, onRemove, onChange }: {
         onRemove={() => onChange(removeSharedClip(league, clip.id))} />)}</ul>
         : <p className="hint-text">Clips friends share with you appear here. A shared clip shows the play-by-play, not a full replay.</p>}
     </details>}
+    <CourtChallengeBox />
     {status && <p className="hint-text film-status" role="status">{status}</p>}
   </section>;
 }

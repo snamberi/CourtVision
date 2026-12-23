@@ -1,3 +1,4 @@
+import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate';
 import type { GameResult, PossessionLogEntry } from './boxscore';
 import { freshFatigue } from './engine/fatigue';
 import { buildStaticOnCourt } from './engine/game';
@@ -103,4 +104,67 @@ export function playOutRest(game: GameResult, moment: CourtMoment, call: { point
   const winner = (h: number, a: number) => Math.sign(h - a);
   const verdict = home === away ? 'overtime' : winner(home, away) !== winner(game.homeScore, game.awayScore) ? 'flipped' : 'same';
   return { home, away, originalHome: game.homeScore, originalAway: game.awayScore, trips, verdict };
+}
+
+/** Your defensive call when the other team has the ball: send a double team, play it straight, or foul on purpose. */
+export type DefensiveCall = 'double' | 'straight' | 'foul';
+export function runDefensiveCall(game: GameResult, moment: CourtMoment, call: DefensiveCall,
+    settings: GameSettings = DEFAULT_GAME_SETTINGS, rules?: LeagueRulesSettings) {
+  const toCourt = onCourt(settings);
+  const offense = moment.offense.map(toCourt);
+  const defense = moment.defense.map(toCourt);
+  const handler = moment.offense.find(p => p.playerId === moment.entry.ballHandlerId) ?? moment.offense[0];
+  return simulatePossession({
+    offense, defense, matchups: computeMatchups(offense, defense),
+    quarter: moment.entry.quarter, clockSeconds: moment.entry.clockSeconds,
+    isClutch: true, isPlayoffs: false,
+    shootingVariance: settings.shootingVariance, turnoverFrequencyMultiplier: settings.turnoverFrequencyMultiplier,
+    foulFrequencyMultiplier: settings.foulFrequency, doubleTeamProbability: 0,
+    offenseTeamId: moment.entry.offenseTeamId,
+    rng: new RNG(game.seed + (moment.index + 1) * 65537 + 31),
+    ruleMods: applyEraRules(computeRuleMods(rules), settings),
+    ...(call === 'double' ? { doubleTargetId: handler.playerId } : {}),
+    ...(call === 'foul' ? { intentionalFoul: { foulerId: moment.defense[0].playerId, bonus: true } } : {}),
+  });
+}
+
+/*
+ * Take the Court challenges: one late possession, with both lineups, packed into a code a friend can paste in the
+ * Film Room to try to flip the same game. The code carries only what the possession needs.
+ */
+const CHALLENGE_PREFIX = 'CVT1.';
+const MAX_CHALLENGE = 60_000;
+export interface CourtChallenge {
+  game: GameResult;
+  moment: CourtMoment;
+  home: { teamId: string; name: string };
+  away: { teamId: string; name: string };
+}
+
+const b64url = (bytes: Uint8Array) => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64url = (text: string) => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+
+export function makeCourtChallenge(game: GameResult, moment: CourtMoment, home: { teamId: string; name: string }, away: { teamId: string; name: string }): string {
+  const e = moment.entry;
+  const data = {
+    s: game.seed, r: game.regulationPeriods ?? 4, h: home, a: away, hs: game.homeScore, as: game.awayScore,
+    i: moment.index, sc: moment.score, o: moment.offense, d: moment.defense,
+    e: { quarter: e.quarter, clockSeconds: e.clockSeconds, offenseTeamId: e.offenseTeamId, ballHandlerId: e.ballHandlerId, onCourtHome: e.onCourtHome, onCourtAway: e.onCourtAway },
+  };
+  const code = CHALLENGE_PREFIX + b64url(deflateSync(strToU8(JSON.stringify(data))));
+  if (code.length > MAX_CHALLENGE) throw new Error('This possession is too large to share as a code.');
+  return code;
+}
+
+export function readCourtChallenge(input: string): CourtChallenge {
+  const code = input.trim();
+  if (!code.startsWith(CHALLENGE_PREFIX) || code.length > MAX_CHALLENGE || !/^[A-Za-z0-9_-]+$/.test(code.slice(CHALLENGE_PREFIX.length)))
+    throw new Error('Enter a valid Take the Court challenge code.');
+  let d: Record<string, any>;
+  try { d = JSON.parse(strFromU8(inflateSync(unb64url(code.slice(CHALLENGE_PREFIX.length))))); } catch { throw new Error('The challenge code looks incomplete.'); }
+  if (!d || !Array.isArray(d.o) || !Array.isArray(d.d) || d.o.length !== 5 || d.d.length !== 5 || !d.e || !d.h?.teamId || !d.a?.teamId)
+    throw new Error('The challenge code looks incomplete.');
+  const game = { seed: Number(d.s) || 0, regulationPeriods: Number(d.r) || 4, homeTeamId: d.h.teamId, awayTeamId: d.a.teamId,
+    homeScore: Number(d.hs) || 0, awayScore: Number(d.as) || 0, possessionLog: [] } as unknown as GameResult;
+  return { game, home: d.h, away: d.a, moment: { index: Number(d.i) || 0, score: d.sc, offense: d.o, defense: d.d, entry: d.e } };
 }
