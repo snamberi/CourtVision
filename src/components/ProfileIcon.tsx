@@ -5,6 +5,8 @@ import { gridToPaths, type SpriteGrid, type SpritePath } from '../visuals/player
 import { profileIconPaths } from '../visuals/profileIconArt';
 import { iconFx } from '../visuals/iconFx';
 import { usePublicDeveloperTitle } from '../cloud/publicTitles';
+import { useAwardMark } from '../cloud/awardMarks';
+import { PixelIcon } from './PixelIcon';
 
 /** A profile icon: a 10 x 10 pixel sprite on a dark tile (runs of one colour drawn as one rect). */
 export const ProfileIcon = memo(function ProfileIcon({ id, size = 28, title }: { id: string | null | undefined; size?: number; title?: string }) {
@@ -48,6 +50,7 @@ export function Tinted({ css, anim, className, children }: { css: string; anim?:
  */
 export function NameTag({ name, icon, color, title, titleColor, size = 18, className, accountId, accountUsername }: { name: string; accountId?: string | null; accountUsername?: string | null; icon?: string | null; color?: string | null; title?: string | null; titleColor?: string | null; size?: number; className?: string }) {
   const developerTitle = usePublicDeveloperTitle(accountId, accountUsername);
+  const award = useAwardMark(accountId);
   const titled = title || developerTitle;
   const packed = unpackColors(color);
   const c = colorDef(packed.color), tc = titleColorDef(titleColor ?? packed.titleColor);
@@ -58,5 +61,6 @@ export function NameTag({ name, icon, color, title, titleColor, size = 18, class
       {title && <Tinted className="name-tag-title" css={tc.css} anim={tc.anim}>{title}</Tinted>}
     </span>
       : <Tinted css={c.css} anim={c.anim}>{name}</Tinted>}
+    {award && <span className={`name-tag-award name-tag-award-${award.kind}`} title={award.label} aria-label={award.label}><PixelIcon name="trophy" size={Math.max(10, Math.round(size * .7))} /></span>}
   </span>;
 }

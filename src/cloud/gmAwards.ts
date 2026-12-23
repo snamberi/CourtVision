@@ -172,3 +172,20 @@ export function recentGmAwards(awards: readonly GmAward[], perKind = 4): GmAward
     return periods.map(period => ({ kind, period, winners: mine.filter(a => a.period === period).sort((a, b) => a.place - b.place) }));
   });
 }
+
+/** GM of the Week race so far (supabase/migrations/20261223150000_gm_award_race.sql). */
+export interface AwardRaceRow { place: number; username?: string; score: number; detail: string }
+export interface AwardRace { from: string; to: string; players: number; top: AwardRaceRow[]; me: AwardRaceRow | null }
+export async function loadAwardRace(): Promise<AwardRace | null> {
+  if (!cloudEnabled) return null;
+  try {
+    const client = await supa();
+    const { data, error } = await client.rpc('cv_gm_award_race');
+    return error || !data ? null : data as AwardRace;
+  } catch { return null; }
+}
+/** What the leader gained that you haven't yet, from the two detail strings ("xp=;tr=;rp=;ww="). */
+export function raceGap(me: AwardRaceRow, leader: AwardRaceRow): { xp: number; trophies: number; ranked: number } {
+  const a = readGains(me.detail), b = readGains(leader.detail);
+  return { xp: Math.max(0, (b?.xp ?? 0) - (a?.xp ?? 0)), trophies: Math.max(0, (b?.trophies ?? 0) - (a?.trophies ?? 0)), ranked: Math.max(0, (b?.ranked ?? 0) - (a?.ranked ?? 0)) };
+}

@@ -134,6 +134,7 @@ Update 51 lets one league run across generations of careers, gives Ranked its ow
 - **Easier browsing on phones.** Scroll wide box scores with player names in view. Roster, scouting, and trade screens remember your filters and scroll position when you return from a profile.
 - **Share a challenge.** Export or import scenario codes for eligible solo Franchise setups. The Weekly Competition hub brings current events, points, and rewards together.
 - **Back where you left off.** Ranked, Career and Milestone Hunt reopen on the tab you used last on this device.
+- **Faster Universe saves.** When the next generation starts, older generations' saved box scores move out of the league save and load only when you open them in Universe History. They stay on this device.
 - **Less repeat loading.** Leaderboards reuse recent requests, detailed career stats load when opened, and account sync can send changed progress in place of a full upload.
 
 ## Profile edit mode
@@ -153,6 +154,8 @@ Update 51 lets one league run across generations of careers, gives Ranked its ow
 - **Next awards.** Your card has a **GM awards** panel with the date and time of the next GM of the Week, the next GM of the Month and Legacy Maker, and the next GM of the Year and All-GM Teams, in your time zone, with how long is left. The awards are given within the hour after those times.
 - **Recent winners.** The same panel lists the last four winners of each award, with what they did. Tap a winner to open their profile.
 - **Past winners.** Tap **Show every past winner** to see every GM of the Week, Month and Year, All-GM Team and Legacy Maker ever given, and pick one award to see only its winners.
+- **Your GM of the Week race.** The GM awards panel shows the top three so far this week and your own place, with about how much more XP, trophies and Ranked points it would take to catch the leader before Monday. This needs the backend update `20261223150000_gm_award_race.sql`.
+- **Award marks.** A small trophy appears next to the name of any GM who has won a GM award, in CourtChat, on the boards and on profiles. Hover or long-press it to see the award.
 
 ## Community and Dev Panel
 

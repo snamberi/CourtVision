@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { loadChapterSeasons } from '../../career/universeVault';
+import type { UniverseChapter } from '../../career/universe';
 import { universeChapterList } from '../../career/universe';
 import type { League } from '../../simulation/league';
 import { formatSeasonYear } from '../../simulation/calendar';
@@ -24,9 +26,19 @@ export function UniverseArchive({ league }: { league: League }) {
       {job && <li>Joined {teamName} as {job.role === 'combined' ? 'coach and general manager' : job.role === 'coach' ? 'head coach' : 'general manager'}</li>}
     </ol>
     <UniverseBook league={league} />
-    {chapter.lastSeason && <details>
-      <summary>{chapter.playerId}’s final playing season and career archive</summary>
-      <UniverseLeague key={chapter.careerId} league={league} playerId={chapter.playerId} draft={chapter.draft} timeline={chapter.seasons} lastUniverseSeason={chapter.lastSeason} earlierSeasons={chapter.earlierSeasons} />
-    </details>}
+    {(chapter.lastSeason || chapter.stashed) && <ChapterGames key={chapter.careerId} league={league} chapter={chapter} />}
   </section>;
+}
+
+/** A generation's saved games: in the save for the latest one, loaded from the Universe vault for older ones. */
+function ChapterGames({ league, chapter }: { league: League; chapter: UniverseChapter }) {
+  const [open, setOpen] = useState(false);
+  const [games, setGames] = useState<Pick<UniverseChapter, 'lastSeason' | 'earlierSeasons'> | null | undefined>(chapter.stashed ? undefined : chapter);
+  useEffect(() => { if (open && games === undefined) void loadChapterSeasons(chapter.careerId).then(setGames); }, [open, games, chapter.careerId]);
+  return <details onToggle={e => setOpen(e.currentTarget.open)}>
+    <summary>{chapter.playerId}’s final playing season and career archive</summary>
+    {games === undefined ? <p role="status">Loading this generation’s games…</p>
+      : !games?.lastSeason ? <p className="hint-text">This generation’s games aren’t on this device.</p>
+      : <UniverseLeague league={league} playerId={chapter.playerId} draft={chapter.draft} timeline={chapter.seasons} lastUniverseSeason={games.lastSeason} earlierSeasons={games.earlierSeasons} />}
+  </details>;
 }

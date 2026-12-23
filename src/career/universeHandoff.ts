@@ -11,6 +11,7 @@ import { findPlayer, removeFromLeague, type CareerMeta } from './career';
 import { isUniverseCareer } from './modes';
 import { universeChapterList } from './universe';
 import { applyClassStrength, type ClassStrength } from './classStrength';
+import { stashChapter } from './universeVault';
 import { readCareerSnapshot, type CareerWorld } from './storage';
 
 export function canStartUniverseDraft(league: League, extras: GMLeagueExtras): boolean {
@@ -95,7 +96,7 @@ export async function continueUniverseAfterRetirement(careerId: string, job?: Un
       careerId, playerId: meta.playerId, draft: meta.draft, retired: meta.retired, job,
       seasons: meta.years.map(({ season, teamId, teamName, finish, awards }) => ({ season, teamId, teamName, finish, awards })),
       lastSeason: world.lastUniverseSeason, earlierSeasons: world.earlierUniverseSeasons,
-      past: universeChapterList(world.league.universe).filter(chapter => chapter.careerId !== careerId),
+      past: await Promise.all(universeChapterList(world.league.universe).filter(chapter => chapter.careerId !== careerId).map(stashChapter)),
     },
   };
   return openOrCreateSave(id, `${meta.identity.name} — Universe`, league, world.extras, offer.team.teamId);

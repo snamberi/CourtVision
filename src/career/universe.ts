@@ -26,6 +26,8 @@ export interface UniverseChapter {
   seasons?: Pick<CareerYear, 'season' | 'teamId' | 'teamName' | 'finish' | 'awards'>[];
   retired?: Pick<NonNullable<CareerMeta['retired']>, 'season' | 'hallOfFame' | 'legacy'>;
   job?: { teamId: string; role: FranchiseRole };
+  /** Update 51: the box scores live in the Universe vault (career/universeVault.ts) and load when opened. */
+  stashed?: boolean;
 }
 
 export interface UniverseLineage extends UniverseChapter {

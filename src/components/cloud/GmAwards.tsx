@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAccount } from '../../cloud/account';
-import { GM_AWARD_ICON, GM_AWARD_KINDS, GM_AWARD_NAME, gmAwardFeat, gmAwardKey, gmAwardPeriod, gmAwardsOf, isTeamAward, loadGmAwards, markGmAwardsSeen, nextGmAwardTimes, recentGmAwards, readSeenGmAwards, unseenGmAwards, type GmAward, type GmAwardKind } from '../../cloud/gmAwards';
+import { GM_AWARD_ICON, GM_AWARD_KINDS, GM_AWARD_NAME, gmAwardFeat, gmAwardKey, gmAwardPeriod, gmAwardsOf, isTeamAward, loadGmAwards, markGmAwardsSeen, nextGmAwardTimes, recentGmAwards, readSeenGmAwards, unseenGmAwards, loadAwardRace, raceGap, type AwardRace, type GmAward, type GmAwardKind } from '../../cloud/gmAwards';
 import { Modal } from '../Modal';
 import { NameTag } from '../ProfileIcon';
 import { PixelIcon } from '../PixelIcon';
@@ -84,6 +84,21 @@ function daysUntil(at: number, now: number) {
 const kindsLabel = (kinds: GmAwardKind[]) => kinds.filter(kind => kind !== 'all-gm-2' && kind !== 'all-gm-3')
   .map(kind => kind === 'all-gm-1' ? 'the All-GM Teams' : GM_AWARD_NAME[kind]).join(', ');
 
+/** Where you stand in this week's GM of the Week race, and what the leader has gained that you haven't. */
+function AwardRacePanel() {
+  const [race, setRace] = useState<AwardRace | null | undefined>(undefined);
+  useEffect(() => { let live = true; void loadAwardRace().then(r => { if (live) setRace(r); }); return () => { live = false; }; }, []);
+  if (race === undefined) return <p role="status">Loading this week's race…</p>;
+  if (!race || !race.top.length) return <p className="hint-text">This week's race shows once the awards update is live and GMs have gained XP or trophies.</p>;
+  const leader = race.top[0], me = race.me;
+  const gap = me && me.place > 1 ? raceGap(me, leader) : null;
+  return <div className="gm-award-race">
+    <ol>{race.top.map(r => <li key={r.place}><b>@{r.username}</b> · score {r.score}</li>)}</ol>
+    {me ? <p><strong>You're #{me.place} of {race.players}</strong> with a score of {me.score}.{me.place === 1 ? ' You lead the race.' : gap && ` To catch @${leader.username}, gain about ${gap.xp.toLocaleString()} more XP${gap.trophies ? ` and ${gap.trophies.toLocaleString()} trophies` : ''}${gap.ranked ? ` and ${gap.ranked} Ranked points` : ''} before Monday.`}</p>
+      : <p className="hint-text">Gain XP or trophies this week to join the race.</p>}
+  </div>;
+}
+
 /** When the next GM awards are given, and who won the recent ones. */
 export function GmAwardsBoard() {
   const awards = useGmAwards();
@@ -94,6 +109,8 @@ export function GmAwardsBoard() {
   const open = (a: GmAward) => { window.location.hash = `#/u/${encodeURIComponent(a.username)}`; };
   return <details className="gm-awards-board">
     <summary><PixelIcon name="trophy" size={16} /> GM awards · next and recent winners</summary>
+    <h3>Your GM of the Week race</h3>
+    <AwardRacePanel />
     <h3>Next awards</h3>
     <ul className="gm-awards-next">{nextGmAwardTimes(new Date(now)).map(next => <li key={next.at}>
       <strong>{kindsLabel(next.kinds)}</strong> <span>{awardTime(next.at)} · {daysUntil(next.at, now)}</span>

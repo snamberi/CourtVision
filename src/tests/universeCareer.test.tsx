@@ -17,6 +17,7 @@ import { generateFullLeague } from '../simulation/leagueGenerator';
 import { buildBackup, previewBackup, restoreBackupCopies } from '../storage/backup';
 import { deleteSave, getSave, listRestorePoints, listSaves, updateSave } from '../storage/saves';
 import { loadHistoryForTests } from './helpers/nbaHistoryFixture';
+import { loadChapterSeasons } from '../career/universeVault';
 
 it('drafts, plays and reloads a Universe rookie season with its league and box scores intact', async () => {
   const history = await loadHistoryForTests();
@@ -132,7 +133,10 @@ it('drafts, plays and reloads a Universe rookie season with its league and box s
     const successorSave = await continueUniverseAfterRetirement(successorId, { teamId: offerToSuccessor.team.teamId, role: 'gm' });
     const successorLeague = (await getSave(successorSave))!.league;
     expect(successorLeague.universe?.past?.map(p => p.careerId)).toEqual([id]);
-    expect(successorLeague.universe?.past?.[0].lastSeason).toEqual(completed);
+    // Update 51: an older generation's box scores move to the Universe vault and load when opened.
+    expect(successorLeague.universe?.past?.[0].lastSeason).toBeUndefined();
+    expect(successorLeague.universe?.past?.[0].stashed).toBe(true);
+    expect((await loadChapterSeasons(id))?.lastSeason).toEqual(completed);
     expect(successorLeague.universe?.playerId).toBe(successorName);
     expect(renderToStaticMarkup(<FranchiseHistoryPage league={successorLeague} onSelectPlayer={() => {}} />)).toContain('Universe Generations');
     await deleteSave(successorSave);

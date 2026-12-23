@@ -17,6 +17,7 @@ export const UPDATE_51_MIGRATIONS = [
   { id: 'clutchTiers', file: '20261223120000_clutch_tiers.sql', label: 'Clutch Calls difficulty' },
   { id: 'dailyClutch', file: '20261223130000_daily_clutch.sql', label: 'Daily Clutch set' },
   { id: 'bestFinish', file: '20261223140000_ranked_best_finish.sql', label: 'Best Ranked finish badge' },
+  { id: 'awardRace', file: '20261223150000_gm_award_race.sql', label: 'GM of the Week race' },
 ] as const;
 
 /** PostgREST and Postgres codes for a table, view, column or function that isn't there. */
@@ -42,6 +43,7 @@ export async function runDbChecks(): Promise<DbCheck[]> {
   const awards = await c.from('lb_gm_awards').select('kind', { head: true, count: 'exact' }).limit(1).then(r => r.error, () => ({ message: 'offline' }));
   const names = await c.rpc('my_name_change').then(r => r.error, () => ({ message: 'offline' }));
   const daily = await c.rpc('cv_daily_clutch_board').then(r => r.error, () => ({ message: 'offline' }));
+  const race = await c.rpc('cv_gm_award_race').then(r => r.error, () => ({ message: 'offline' }));
   const best = await c.rpc('cv_ranked_best_finish', { p_user: '00000000-0000-0000-0000-000000000000' }).then(r => r.error, () => ({ message: 'offline' }));
   return base.map(m => {
     if (m.id === 'awards') return { ...m, state: classifyProbe(awards) };
@@ -51,6 +53,7 @@ export async function runDbChecks(): Promise<DbCheck[]> {
     }
     if (m.id === 'dailyClutch') return { ...m, state: classifyProbe(daily) };
     if (m.id === 'bestFinish') return { ...m, state: classifyProbe(best) };
+    if (m.id === 'awardRace') return { ...m, state: classifyProbe(race) };
     if (m.id === 'clutchTiers') return { ...m, note: 'Start a Pro round of Clutch Calls to check it.' };
     return { ...m, note: 'A board rule the app can’t read. Confirm it in the Supabase SQL editor.' };
   });
