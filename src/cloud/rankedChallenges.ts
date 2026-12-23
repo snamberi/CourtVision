@@ -9,7 +9,16 @@ export interface ClutchRound {
   points: number;
   question: { situation: string; choices: string[] } | null;
   last: { correct: boolean; answer: string; explanation: string } | null;
+  /** Update 51 server: the round's difficulty and how many right calls it needs. Older servers leave these out. */
+  tier?: ClutchTier;
+  need?: number;
 }
+
+/** Normal: four of five right for 5 Ranked points. Pro: all five right for 8. */
+export type ClutchTier = 'normal' | 'pro';
+export const CLUTCH_TIERS: Record<ClutchTier, { label: string; need: number; points: number }> = {
+  normal: { label: 'Normal', need: 4, points: 5 }, pro: { label: 'Pro', need: 5, points: 8 },
+};
 
 export interface RankedPassReward {
   tier: number;
@@ -34,10 +43,12 @@ function rpcError(error: { code?: string; message: string }) {
     : error.message);
 }
 
-export async function callClutch(action: 'status' | 'start' | 'answer', answer?: { round: string; step: number; pick: number }) {
+export async function callClutch(action: 'status' | 'start' | 'answer', answer?: { round: string; step: number; pick: number }, tier: ClutchTier = 'normal') {
   const client = await supa();
+  // Only a Pro start sends the tier, so Normal rounds keep working before the server update.
   const { data, error } = await client.rpc('cv_clutch_calls', {
     p_action: action, ...(answer ? { p_round: answer.round, p_step: answer.step, p_pick: answer.pick } : {}),
+    ...(action === 'start' && tier === 'pro' ? { p_tier: tier } : {}),
   });
   if (error) throw rpcError(error);
   return data as ClutchRound | null;

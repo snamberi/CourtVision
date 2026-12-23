@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { callClutch, type ClutchRound } from '../cloud/rankedChallenges';
+import { callClutch, CLUTCH_TIERS, type ClutchRound, type ClutchTier } from '../cloud/rankedChallenges';
 import { openSignIn } from '../cloud/signIn';
 import { addReviewCall, type ClutchReviewCall } from '../retention/clutchReview';
 import { clutchAccuracy, readClutchRecord, recordClutchResult, saveClutchRecord } from '../retention/clutchRecord';
@@ -37,12 +37,13 @@ export function ClutchCalls({ accountId, enabled, onScored }: { accountId: strin
     return () => { active = false; };
   }, [accountId]);
 
+  const [tier, setTier] = useState<ClutchTier>('normal');
   const play = async (action: 'status' | 'start' | 'answer', pick?: number) => {
     if (busy) return;
     setBusy(true);
     setError('');
     try {
-      const next = await callClutch(action, round?.question && pick != null ? { round: round.id, step: round.step, pick } : undefined);
+      const next = await callClutch(action, round?.question && pick != null ? { round: round.id, step: round.step, pick } : undefined, tier);
       setRound(next);
       setFeedback(action === 'answer' ? next?.last ?? null : null);
       if (action === 'start') setReview({ round: next?.id ?? '', calls: [] });
@@ -87,7 +88,10 @@ export function ClutchCalls({ accountId, enabled, onScored }: { accountId: strin
               <button type="button" className="arena-row" key={choice} onClick={() => void play('answer', index)}>{choice}</button>)}
           </fieldset>
           : <>
-            {round && <p role="status"><strong>{round.points ? '+5 Ranked points confirmed' : 'Round complete'}</strong>{round.points ? ' · +25 Ranked Pass XP' : ' · Four correct calls earn points.'}</p>}
+            {round && <p role="status"><strong>{round.points ? `+${round.points} Ranked points confirmed` : 'Round complete'}</strong>{round.points ? ' · +25 Ranked Pass XP' : ` · ${round.need === 5 ? 'Pro rounds need all five calls right.' : 'Four correct calls earn points.'}`}</p>}
+            <div className="ranked-clutch-tier" role="group" aria-label="Difficulty">{(Object.keys(CLUTCH_TIERS) as ClutchTier[]).map(t =>
+              <button key={t} type="button" className="arena-secondary" aria-pressed={tier === t} onClick={() => setTier(t)}>
+                {CLUTCH_TIERS[t].label} · {CLUTCH_TIERS[t].need}/5 right for {CLUTCH_TIERS[t].points} points</button>)}</div>
             {round && review.round === round.id && review.calls.length > 0 && <RoundReview calls={review.calls} />}
             <button type="button" className="arena-gold" disabled={busy || !!error} onClick={() => void play('start')}>
               {busy ? 'Starting…' : round ? 'Play again' : 'Start round'}
