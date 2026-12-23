@@ -56,6 +56,10 @@ Update 51 lets one league run across generations of careers, gives Ranked its ow
 - **Rerun missed goals.** In History, a finished hunt that completed some goals but not all can run again with only the goals it missed, using the same player and settings.
 - **Pin hunts.** Pin a finished hunt in History to keep it at the top for good. Up to 12 hunts can be pinned, and the 12 newest unpinned hunts are kept as before.
 - **Name and delete hunts.** Give a finished hunt your own name, which shows in History above the player's name. Delete a hunt you no longer want, with a second tap to confirm.
+- **Time estimate.** Setup shows about how long the hunt will take with your attempt limit, runtime limit and workers, based on your earlier hunts on this device when there are some.
+- **Hunt of the Day.** One goal, seed and 1,000 attempts for everyone each UTC day. Pick any player and tap **Use today's hunt**. Playing keeps a day streak on this device.
+- **Challenge board.** Every finished hunt in History has a board. Copy your result code for friends who ran the same challenge code, and paste theirs to rank goals completed and the earliest first success.
+- **First-success alert.** While a hunt runs in another tab, a short sound and a browser notification (if you allow it) tell you when the first success arrives. You can turn it off on the Current hunt tab.
 
 ## Ranked
 

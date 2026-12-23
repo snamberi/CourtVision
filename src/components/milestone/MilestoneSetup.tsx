@@ -17,6 +17,9 @@ import { Modal } from '../Modal';
 import { PixelIcon } from '../PixelIcon';
 import { PlayerAvatar } from '../PlayerAvatar';
 import { decodeHuntChallenge, encodeHuntChallenge, RECORD_CHALLENGES } from '../../milestone/challenges';
+import { describeEstimate, estimateHunt } from '../../milestone/estimate';
+import { readHunts } from '../../milestone/storage';
+import { applyDailyHunt, dailyHunt, dailyStreak, DAILY_HUNT_ATTEMPTS, isDailyHunt, readDailyLog } from '../../milestone/daily';
 
 const ATTEMPTS = [100, 1000, 10_000, 100_000, 1_000_000, 10_000_000];
 const RUNTIMES = [1, 5, 15, 30, 60, 120, 240, 480, 720, HARD_MINUTES, 'unlimited'] as const;
@@ -68,6 +71,18 @@ function UnrealisticSettings({ current, onApply, onClose }: {
 }
 
 const untouched = (m: Milestone) => JSON.stringify(m) === JSON.stringify(newMilestone(m.id));
+
+function HuntOfTheDay({ config, onApply }: { config: HuntConfig; onApply: (next: HuntConfig) => void }) {
+  const daily = dailyHunt();
+  const streak = dailyStreak(readDailyLog().days);
+  const on = isDailyHunt(config, daily);
+  return <section className="arena-panel milestone-daily">
+    <h3>Hunt of the Day</h3>
+    <p>Today: <b>{daily.template.label}</b> · {DAILY_HUNT_ATTEMPTS.toLocaleString()} attempts · the same seed for everyone. Pick any player, then start.</p>
+    <p className="hint-text">{streak ? `You've played ${streak} day${streak === 1 ? '' : 's'} in a row.` : 'Play today to start a streak.'} Friends who pick the same player get the same timelines.</p>
+    <button type="button" className={on ? 'arena-secondary' : 'arena-gold'} disabled={on} onClick={() => onApply(applyDailyHunt(config, daily))}>{on ? 'Set for today' : "Use today's hunt"}</button>
+  </section>;
+}
 
 function QuickGoals({ milestones, onChange }: { milestones: Milestone[]; onChange: (next: Milestone[]) => void }) {
   const full = milestones.length >= 10 && !(milestones.length === 1 && untouched(milestones[0]));
@@ -329,6 +344,7 @@ export function MilestoneSetup({ history, config, change, onStart }: {
         <label>Resource use <select value={config.resources} onChange={event => changeConfig({ resources: +event.target.value })}>
           {[1, 2, 4, 8, 16].map(count => <option key={count} value={count}>{count === 1 ? '1 worker' : `Up to ${count} workers`}</option>)}
         </select></label>
+        <p className="hint-text milestone-estimate" role="status">{describeEstimate(estimateHunt(config, readHunts().history, typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4))}</p>
         <label>Games per team <select value={config.seasonGames} onChange={event => changeConfig({ seasonGames: +event.target.value })}>
           <option value={0}>Historical schedule length</option>{[10, 20, 40, 82].map(n => <option key={n} value={n}>{n} games</option>)}</select></label>
         <label>Pace <select value={config.pace} onChange={event => changeConfig({ pace: event.target.value as HuntConfig['pace'] })}>
@@ -379,6 +395,7 @@ export function MilestoneSetup({ history, config, change, onStart }: {
       <button type="button" className="arena-secondary" disabled={config.milestones.length >= 10} onClick={() => changeConfig({
         milestones: [...config.milestones, newMilestone(Math.max(...config.milestones.map(m => m.id)) + 1)],
       })}>Add milestone</button></div>
+    <HuntOfTheDay config={config} onApply={next => changeConfig(next)} />
     <QuickGoals milestones={config.milestones} onChange={milestones => changeConfig({ milestones })} />
     <label>Real record preset <select value="" disabled={config.milestones.length >= 10} onChange={event => {
       const preset = RECORD_CHALLENGES[+event.target.value];

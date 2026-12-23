@@ -16,6 +16,10 @@ import { encodeHuntChallenge } from '../../milestone/challenges';
 import { MilestoneSetup } from './MilestoneSetup';
 import './milestoneHunt.css';
 import { readRememberedTab, writeRememberedTab } from '../../qol/rememberTab';
+import { dailyHunt, isDailyHunt, markDailyPlayed } from '../../milestone/daily';
+import { addBoardResult, makeResultCode, rankResults, readBoards, readResultCode, resultOf } from '../../milestone/resultBoard';
+import { getAccount } from '../../cloud/account';
+import { alertFirstSuccess, askNotificationPermission, firstSuccessArrived, readHuntAlerts, saveHuntAlerts } from '../../milestone/alert';
 
 const n = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 2 });
 const elapsed = (ms: number) => {
@@ -30,6 +34,25 @@ const initialConfig = (): HuntConfig => ({
 });
 const huntPlayerName = (config: HuntConfig, data: NbaHistory | null) =>
   config.careerPlayer?.name ?? data?.byId.get(config.player)?.displayName ?? (config.player || 'Selected player');
+
+function ResultBoard({ entry }: { entry: HuntState }) {
+  const mine = resultOf(entry, getAccount().profile?.username ?? 'You');
+  const [list, setList] = useState(() => rankResults([...(readBoards()[mine.key] ?? []).filter(r => r.name !== mine.name || r.day !== mine.day), mine]));
+  const [code, setCode] = useState('');
+  const [note, setNote] = useState('');
+  return <details className="milestone-result-board">
+    <summary>Challenge board · {list.length} result{list.length === 1 ? '' : 's'}</summary>
+    <p className="hint-text">Friends who ran this hunt's challenge code can send you their result code. Paste it here to compare.</p>
+    <ol>{list.map(r => <li key={`${r.name}:${r.day}`}><b>{r.name}</b> · {r.completed}/{r.goals} goals · {r.first != null ? `first success on attempt ${r.first.toLocaleString()}` : 'no success'} · {r.attempts.toLocaleString()} attempts</li>)}</ol>
+    <button type="button" className="arena-secondary" onClick={() => { void navigator.clipboard?.writeText(makeResultCode(mine)).then(() => setNote('Your result code is copied.'), () => setNote('This browser could not copy the code.')); }}>Copy my result code</button>
+    <label>Friend's result code <input value={code} onChange={e => setCode(e.target.value)} /></label>
+    <button type="button" className="arena-secondary" onClick={() => {
+      try { const r = readResultCode(code); if (r.key !== mine.key) { setNote('That result is from a different challenge.'); return; } setList(rankResults([...addBoardResult(r).filter(x => x.name !== mine.name || x.day !== mine.day), mine])); setCode(''); setNote(`Added ${r.name}.`); }
+      catch (e) { setNote(e instanceof Error ? e.message : 'Enter a valid code.'); }
+    }}>Add result</button>
+    {note && <p role="status" className="hint-text">{note}</p>}
+  </details>;
+}
 
 function successCount(hunt: HuntState) {
   return Object.values(hunt.config.mode === 'combined' ? hunt.jointFirst ?? {} : hunt.milestones).filter(value =>
@@ -175,6 +198,14 @@ export function MilestoneHunt({ onBack }: { onBack: () => void }) {
   const [revision, setRevision] = useState(0);
   const [running, setRunning] = useState(false);
   const [inFlight, setInFlight] = useState<Counts>();
+  const lastSuccesses = useRef(hunt ? successCount(hunt) : 0);
+  useEffect(() => {
+    if (!hunt) { lastSuccesses.current = 0; return; }
+    const now = successCount(hunt);
+    if (running && firstSuccessArrived(lastSuccesses.current, now)) alertFirstSuccess(hunt.config.careerPlayer?.name ?? hunt.config.player);
+    lastSuccesses.current = now;
+  }, [hunt, running]);
+  const [alerts, setAlerts] = useState(readHuntAlerts);
   const [archive, setArchive] = useState<HuntState | null>(null);
   const [inspection, setInspection] = useState<{ config: HuntConfig; match: RecordedMatch } | null>(null);
   const active = useRef<ReturnType<typeof runHunt> | null>(null);
@@ -191,6 +222,7 @@ export function MilestoneHunt({ onBack }: { onBack: () => void }) {
   }, [revision]);
 
   const start = (state: HuntState) => {
+    { const daily = dailyHunt(); if (isDailyHunt(state.config, daily)) markDailyPlayed(daily.day); }
     if (active.current) return;
     if (!state.lanes.length || state.reason) return;
     setError('');
@@ -255,6 +287,7 @@ export function MilestoneHunt({ onBack }: { onBack: () => void }) {
         }}>Stop</button>}
         {!running && <button type="button" className="arena-secondary" onClick={() => start(newHunt(hunt.config))}>Restart</button>}
       </div>
+      <label className="milestone-checkbox milestone-alerts"><input type="checkbox" checked={alerts} onChange={e => { const on = e.target.checked; setAlerts(on); saveHuntAlerts(on); if (on) void askNotificationPermission(); }} /> Alert me with a sound and notification when the first success arrives while I'm in another tab</label>
       <HuntResults hunt={hunt} running={running} inFlight={inFlight} data={data}
         onInspect={match => setInspection({ config: hunt.config, match })} />
     </>}
@@ -280,6 +313,7 @@ export function MilestoneHunt({ onBack }: { onBack: () => void }) {
               onClick={() => start(newHunt(missed))}>Rerun {missed.milestones.length} missed {missed.milestones.length === 1 ? 'goal' : 'goals'}</button>;
           })()}
           <button type="button" className="arena-secondary" onClick={() => { void copyCode(entry); }}>Copy challenge code</button>
+          <ResultBoard entry={entry} />
           <button type="button" className="arena-secondary" aria-pressed={!!entry.pinned} onClick={() => mark(entry, { pinned: !entry.pinned }, entry.pinned ? 'Hunt unpinned.' : 'Hunt pinned.')}>
             {entry.pinned ? 'Unpin' : 'Pin'}</button>
           {deleting === entry.id
