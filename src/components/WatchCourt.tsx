@@ -69,7 +69,7 @@ interface WatchCourtProps {
   camera?: CourtCamera; zoom?: number; elapsed?: number; sprites?: CourtSprites;
   labels?: boolean; hotId?: string; trail?: boolean; ghosts?: CourtBall[]; shots?: CourtShot[];
   bug?: CourtBug; spotlight?: Spotlight; change?: Cutaway;
-  showFPS?: boolean; fast?: boolean; numbers?: boolean; clean?: boolean; intensity?: number;
+  showFPS?: boolean; fast?: boolean; quality?: import('../visuals/watchQuality').WatchQuality; numbers?: boolean; clean?: boolean; intensity?: number;
   crowdFill?: number; arena?: Partial<Record<'scoreboard'|'lights'|'crowd'|'mascot', number>>;
   building?: { name: string; suites: number }; rivalry?: boolean; duos?: Set<string>;
   coaches?: { home?: CoachLook; away?: CoachLook }; refs?: number[]; crew?: RefCrewMember[];
@@ -111,7 +111,7 @@ function FrameMeter({cursor}:{cursor:number}) {
 export function WatchCourt({
   frame, home, away, rosters, hotId, sprites='native', labels=true, trail=false,
   camera='broadcast', zoom=1, elapsed, ghosts=[], shots=[], bug, spotlight, change,
-  crowdFill=1, arena, building, rivalry=false, duos, coaches, refs, crew, showFPS=false, fast=false, numbers=true, clean=false, intensity=.65,
+  crowdFill=1, arena, building, rivalry=false, duos, coaches, refs, crew, showFPS=false, fast=false, quality='normal', numbers=true, clean=false, intensity=.65,
 }: WatchCourtProps) {
   const hi = useIdentity(home), ai = useIdentity(away), id = useId().replace(/:/g,'');
   const homeKit = useMemo(() => lightKit(ai)
@@ -128,7 +128,7 @@ export function WatchCourt({
   }, [rosters, onCourt, home.teamId, away.teamId]);
   const timeout = change?.timeout;
   const live=useLiveCourt(fast);
-  const { svg, viewBox, viewport, pixels, tight, unit, compact, portrait } = useWatchCamera(frame, timeout ? 'full' : camera, zoom, elapsed,live.active);
+  const { svg, viewBox, viewport, pixels, tight, unit, compact, portrait } = useWatchCamera(frame, timeout ? 'full' : camera, zoom, elapsed,live.active,quality);
   const players = (change ? beforePlay(frame.players, home.teamId, change) : frame.players)
     .map(projectFloor).sort((a,b)=>a.y-b.y);
   const ball = projectFloor(frame.ball), hoop = projectFloor(frame.hoop);

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { CourtFrame } from '../simulation/courtMotion';
 import { FLOOR_DEPTH } from '../simulation/courtTracks';
 import { ballHeight } from './courtPresentation';
+import { qualityScale, type WatchQuality } from './watchQuality';
 
 export type CourtCamera = 'broadcast' | 'follow' | 'full';
 export const DEPTH = FLOOR_DEPTH;
@@ -105,14 +106,14 @@ export function cameraView(position: CameraPosition, unit=.01, aspect=16/9) {
   return [snapPixel(x-width/2,unit),snapPixel(horizon-height/2,unit),width,height].map(v => Math.round(v * 10000) / 10000).join(' ');
 }
 
-export function useWatchCamera(frame: CourtFrame, mode: CourtCamera, zoom: number, time?: number, composite=false) {
+export function useWatchCamera(frame: CourtFrame, mode: CourtCamera, zoom: number, time?: number, composite=false, quality: WatchQuality='normal') {
   const svg = useRef<SVGSVGElement>(null);
   const last = useRef<CameraPosition | undefined>(undefined);
   // Snap the pan and every moving sprite to the same output pixel grid.
   // Measure once per resize, never force a style/layout read on each tick.
   const [{size,short},setSize] = useState({size:0,short:false});
   const compact=size>0 && size<560;
-  const pixels=size>0 ? size*window.devicePixelRatio : 0;
+  const pixels=size>0 ? size*qualityScale(quality,window.devicePixelRatio) : 0;
   const portrait=compact && !short && mode!=='full';
   const effective=portrait ? (mode==='broadcast'?1.42:1.53)+(zoom-1)*(mode==='broadcast'?.58:.47) : zoom;
   const width = cameraWidth(mode,effective);
