@@ -1,3 +1,4 @@
+import { usesExtendedRatings } from './createAnything';
 import type { Attributes, GameSettings, PlayerSeason } from '../types';
 import { isCareerGod } from './godMode';
 import { andOneProbability, computeMakeProbability, foulDrawingFromRecord, foulDrawProbability, THREE_POINT_TYPES, type ShotType } from './shot';
@@ -63,7 +64,7 @@ export function historicalImpactFor(player: PlayerSeason): HistoricalImpactSnaps
 }
 
 export function usesPlayerImpact(player: PlayerSeason, balance: GameSettings['ratingBalance'], sandbox: boolean): boolean {
-  return usesCurrentBalance(balance) && !sandbox && !player.highRatings && !player.extendedCareerRatings && !isCareerGod(player);
+  return usesCurrentBalance(balance) && !sandbox && !player.highRatings && !usesExtendedRatings(player) && !isCareerGod(player);
 }
 
 const aboveBaseline = (value: number, baseline: number) => Number.isFinite(value) ? Math.max(0, Math.min(99, value) - baseline) : 0;

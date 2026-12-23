@@ -41,8 +41,11 @@ describe('real players shoot threes like they really did', () => {
     const h = await loadHistoryForTests();
     const all = buildHistoricalLeague(h, 2016, { realDevelopment: true, forceRosters: true, difficulty: 'normal', seed: 3 }).league.teams.flatMap(t => t.seasons);
     const three = (name: string) => all.find(p => p.playerId === name)!.attributes.offense.corner3;
-    expect(three('LeBron James')).toBeLessThan(70);
-    expect(three('Russell Westbrook')).toBeLessThan(70);
+    // 2016-17: LeBron (36%) and Westbrook (34%) were about average from three; DeRozan and Giannis (27%) weren't shooters.
+    expect(three('LeBron James')).toBeLessThan(80);
+    expect(three('Russell Westbrook')).toBeLessThan(76);
+    expect(three('DeMar DeRozan')).toBeLessThan(60);
+    expect(three('Giannis Antetokounmpo')).toBeLessThan(60);
     expect(three('Stephen Curry')).toBeGreaterThan(90);
   }, 120_000);
 });

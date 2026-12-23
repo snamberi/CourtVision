@@ -138,7 +138,8 @@ export function runFreeAgencyAI(
       const quote = signingDecision(currentLeague, currentExtras, candidate, teamId, undefined, { ranking });
       if (quote.refuses) continue;
       // Depth signings pay the asking price; filling a thin roster a team pays up to its own valuation.
-      const salary = filling ? Math.max(offer, quote.required) : quote.required;
+      // Over the cap, a thin roster can only fill with the player's own (minimum) price.
+      const salary = filling && space > 0 ? Math.max(offer, quote.required) : quote.required;
       if (quote.path === 'market' && salary > budget) continue;
       if (!signingDecision(currentLeague, currentExtras, candidate, teamId, { annualSalary: salary, yearsRemaining }, { ranking }).accepted) continue;
       pick = candidate; annualSalary = salary; break;

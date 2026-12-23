@@ -1,3 +1,4 @@
+import { usesExtendedRatings } from './createAnything';
 import type { GameSettings, PlayerSeason } from '../types';
 import { heightOverallContribution } from './effective';
 import { blendHistoricalOverall, historicalImpactFor, historicalReboundingCredit, roleSkillOverall, usesCurrentBalance, usesSpecialistBalance } from './playerImpact';
@@ -68,7 +69,7 @@ export function calculateRatings(season: PlayerSeason, balance?: GameSettings['r
 
   const manual = season.overall.mode === 'MANUAL' ? season.overall.manualOverall : undefined;
   let exactOverall = calibrateOverallExact(rawOverall);
-  if (manual == null && usesCurrentBalance(balance) && !season.extendedCareerRatings && !season.highRatings && Number.isFinite(rawOverall)) {
+  if (manual == null && usesCurrentBalance(balance) && !usesExtendedRatings(season) && !season.highRatings && Number.isFinite(rawOverall)) {
     const specialist = usesSpecialistBalance(balance);
     exactOverall = roleSkillOverall(season.attributes, exactOverall, specialist);
     const historical = historicalImpactFor(season);

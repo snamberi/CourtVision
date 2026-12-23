@@ -1,0 +1,58 @@
+/* Update 51 spacing pass: rows of buttons wrap instead of overlapping on narrow screens, and tight gaps get a little more room. */
+
+/* Action and control rows: wrap onto a second line instead of squeezing or overlapping. */
+:root :is(.global-controls, .db-controls, .league-controls, .exhibition-controls, .trade-actions, .legends-controls,
+  .roster-controls, .roster-actions, .code-mode-actions, .saved-league-row, .saved-league-actions, .fa-actions,
+  .league-rules-nav-actions, .cv-update-bar, .yir-controls, .tp-row, .studio-actions, .studio-toolbar,
+  .franchise-header-actions, .profile-edit-player-actions, .ranked-season-actions, .ranked-receipt, .boss-intro-actions,
+  .relic-big-actions, .theme-modal-actions, .career-save-actions, .unlock-notice-actions, .rewind-row, .pickem-row,
+  .cc-row, .arcade-hilo-buttons, .continue-save-actions, .p820-spin-actions, .p820-create-row, .cc-chips, .hunt-chips,
+  .cvd-chips, .coach-row, .milestone-controls, .schedule-row, .power-ranking-row, .ranked-call-options, .arena-row-actions) {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+/* Gaps that were 2-5px between buttons. */
+:root :is(.roster-actions, .franchise-header-actions, .pickem-row, .cvd-chips, .hunt-chips, .arcade-row, .p820-create-row) { column-gap: 8px; }
+:root :is(.tabs, .subtabs, .story-tabs, .phone-tabs) { gap: 6px; }
+
+/* Buttons never grow wider than their row, and long labels wrap inside the button. */
+:root button { max-width: 100%; }
+@media (max-width: 640px) {
+  :root :not(.tabs, .subtabs, .watch-tabs, .story-tabs, .phone-tabs, .topbar, .sidebar-item) > button { white-space: normal; overflow-wrap: anywhere; }
+  :root .franchise-header-actions { margin-inline-start: 0; }
+  :root .trade-columns { grid-template-columns: 1fr; }
+}
+
+
+/* ---- Update 51 screens ---- */
+.universe-book { display: grid; gap: 12px; margin: 14px 0; }
+.universe-book details > summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+.universe-timeline { display: grid; gap: 10px; margin: 8px 0 12px; padding-inline-start: 20px; }
+.universe-timeline li { display: grid; gap: 3px; line-height: 1.4; }
+.universe-mine { color: var(--court, inherit); font-size: .92em; }
+.universe-records { width: 100%; border-collapse: collapse; margin-top: 8px; }
+.universe-records :is(th, td) { padding: 6px 8px; text-align: start; border-bottom: 1px solid var(--line, var(--c-border-7f7f7f40, rgba(127, 127, 127, .25))); }
+@media (max-width: 640px) { .universe-records { display: block; overflow-x: auto; } }
+
+.class-strength { display: grid; gap: 12px; margin: 12px 0; }
+.class-strength fieldset { display: grid; gap: 8px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line, var(--c-border-7f7f7f4d, rgba(127, 127, 127, .3))); }
+.class-strength label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; line-height: 1.35; }
+.class-strength small { flex-basis: 100%; padding-inline-start: 24px; opacity: .8; }
+.class-strength > button { justify-self: start; }
+
+.daily-clutch { display: grid; gap: 12px; }
+.milestone-daily { display: grid; gap: 8px; }
+.milestone-daily > button { justify-self: start; }
+.milestone-estimate { margin: 6px 0 10px; }
+.milestone-alerts { display: inline-flex; align-items: center; gap: 8px; margin: 8px 0; }
+.milestone-result-board { margin: 12px 0; }
+.milestone-result-board > summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+.milestone-result-board ol { display: grid; gap: 6px; margin: 8px 0 12px; padding-inline-start: 20px; }
+.milestone-result-board > label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+.milestone-result-board > label input { flex: 1 1 180px; min-width: 0; }
+.milestone-result-board > button { margin: 4px 8px 4px 0; }
+.watch-shot-splits { margin: 10px 0; }
+.watch-shot-splits > summary { cursor: pointer; padding: 6px 0; }
+.universe-book details > button { margin-top: 8px; }
+.gm-awards-history-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }

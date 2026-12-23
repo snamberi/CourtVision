@@ -26,8 +26,9 @@ describe('League Hunt', () => {
     expect(mj.teamName).toBe('Chicago');
     const p = cardPlayer(h, mj, 'HUNT');
     expect(p.playerId).toBe("Michael Jordan '96");
-    const minLegendary = Math.min(...pool.byRarity.legendary.map(c => c.ovr));
-    expect(Math.max(...pool.byRarity.epic.map(c => c.ovr))).toBeLessThanOrEqual(minLegendary);
+    // Rarity follows the player's all-time reference rating (the card's own OVR is scaled to its era).
+    const minLegendary = Math.min(...pool.byRarity.legendary.map(c => c.referenceOverall ?? c.ovr));
+    expect(Math.max(...pool.byRarity.epic.map(c => c.referenceOverall ?? c.ovr))).toBeLessThanOrEqual(minLegendary);
   }, 120_000);
 
   it('era rules: no threes before the line existed', async () => {

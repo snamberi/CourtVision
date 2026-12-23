@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { generateFullLeague } from '../simulation/leagueGenerator';
 import { simulateRemainingSeason } from '../simulation/league';
-import { advanceToNextSeason } from '../simulation/seasonTransition';
+import { advanceToNextSeason, finalizeNewSeasonSchedule } from '../simulation/seasonTransition';
 import { computeLeagueAnalytics } from '../simulation/leagueAnalytics';
 
 describe('computeLeagueAnalytics', () => {
@@ -20,7 +20,8 @@ describe('computeLeagueAnalytics', () => {
   it('populates improve/decline lists and retired players after a season rollover', () => {
     const { league, extras } = generateFullLeague(2, 8, 10, 12, '2026-27');
     const played = simulateRemainingSeason(league, 2);
-    const { league: nextLeague } = advanceToNextSeason(played, extras, 2);
+    // Ratings change is revealed once preseason ends (finalizeNewSeasonSchedule).
+    const nextLeague = finalizeNewSeasonSchedule(advanceToNextSeason(played, extras, 2).league);
     const analytics = computeLeagueAnalytics(nextLeague, { topN: 5 });
     // Some players should show a delta now (previousFullOverall got set for everyone who survived the rollover).
     const anyDelta = nextLeague.teams.some((t) => t.seasons.some((s) => s.previousFullOverall != null));

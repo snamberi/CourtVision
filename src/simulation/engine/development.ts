@@ -197,9 +197,15 @@ function developSummer(season: PlayerSeason, rng: RNG, rules: LeagueRulesSetting
   }
   // Development rate 100 or more: he reaches his potential by the first year of his prime, however far he has to go,
   // unless injuries got in the way (a missed season takes its share of the gain).
-  if (season.development.developmentRate >= GUARANTEE_RATE && next.age >= window.start && phase !== 'decline') {
-    const target = next.development.potential, gapNow = target - calculateOverallExact(next);
-    if (gapNow > 0.5) growOverall(gapNow * (missedShare > 0.3 ? injuryGrowthPenalty : 1));
+  const guaranteed = season.development.developmentRate >= GUARANTEE_RATE && next.age >= window.start && phase !== 'decline';
+  if (guaranteed) {
+    // Skills that hit their ceiling stop adding to Overall, so keep stepping until he gets there.
+    const target = next.development.potential * (missedShare > 0.3 ? injuryGrowthPenalty : 1) + calculateOverallExact(next) * (missedShare > 0.3 ? 1 - injuryGrowthPenalty : 0);
+    for (let step = 0; step < 6; step++) {
+      const gapNow = target - calculateOverallExact(next);
+      if (gapNow <= 0.5) break;
+      growOverall(gapNow);
+    }
   }
   // Default annual movement clusters near three points, with rare 8–10 point seasons.
   // Keep coaching/age/injury-driven attribute shape, then normalize the headline change.
@@ -216,7 +222,8 @@ function developSummer(season: PlayerSeason, rng: RNG, rules: LeagueRulesSetting
   let target = sign * Math.min(10, Math.max(1, Math.round((breakout ? 8 + Math.floor(rng.next() * 3) : rust ? 5 : magnitude) * (sign > 0 ? Math.min(1.15, Math.max(.8, minutesFactor)) * Math.max(.75, Math.min(1.2, workEthic)) : 1) * speed)));
   if (speed === 0) target = 0;
   if (target > 0) target = Math.min(target, Math.max(0, next.development.potential - calculateOverallExact(season)));
-  for (let correction = 0; correction < 3; correction++) {
+  // The guarantee above is the season's movement for a 100+ development rate: the annual cluster doesn't undo it.
+  for (let correction = 0; correction < 3 && !guaranteed; correction++) {
     const difference = target - (calculateOverallExact(next) - calculateOverallExact(season));
     if (Math.abs(difference) < .15) break;
     growOverall(difference);

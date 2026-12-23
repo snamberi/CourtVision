@@ -113,7 +113,8 @@ export class LiveRotation {
   }
   private exactRemaining(s: PlayerSeason, q: number, qSeconds: number): number {
     if (s.minutes.mode !== 'EXACT') return Infinity;
-    if (q * qSeconds >= this.totalSeconds) return Infinity; // overtime is a separate allocation
+    // Overtime is a separate allocation, but a player the coach set to 0 minutes stays on the bench.
+    if (q * qSeconds >= this.totalSeconds) return (s.minutes.target ?? 0) <= 0 ? 0 : Infinity;
     const periodBudget = s.minutes.perQuarter?.[q];
     return Math.min(this.targets[s.playerId] - this.seconds[s.playerId], periodBudget == null ? Infinity : periodBudget * 60 - (this.quarterSeconds[s.playerId] ?? 0));
   }
