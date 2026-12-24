@@ -76,7 +76,7 @@ export async function handleSync(req: Request, env: SupaEnv | null, now = new Da
     const events = await eventReceipts(env, id, base.weekly, loadRelics(k => blob!.storage[k] ?? null).deliveries ?? {}, now, f);
     if (events.length) blob = { ...blob, storage: addReceipts(blob.storage, events) };
     // The copy about to be written over, kept once a day.
-    if (stored && prev && backups) await keepBackup(env, id, prev, stored, now, f);
+    if (stored && prev && backups) await keepBackup(env, id, prev.storage, stored, now, f);
     const own = <T extends object>(rows: T[]) => rows.map(r => ({ ...r, user_id: id }));
     await upsert(env, 'progress', [{ user_id: id, data: blob, size, updated_at: now.toISOString() }], 'user_id', f);
     // Leaderboard honors: compared with everyone else now; once earned they stay. A failure keeps what was there.

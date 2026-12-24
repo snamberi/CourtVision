@@ -194,15 +194,9 @@ export async function restoreProgressBackup(slot: BackupSlot): Promise<void> {
   const userId = getAccount().userId;
   if (!userId) throw new Error('Sign in first.');
   if (running) await running;
-  const blob = await loadProgressBackup(slot);
+  const copy = await loadProgressBackup(slot);
   if (getAccount().userId !== userId) throw new Error('Account changed. Try again.');
-  writeLocal(mergeStorage(readLocal(), blob.storage));
-  const old = (blob.careers as CareerMeta[]).filter(c => c.cloudOwner === userId && c.status === 'retired');
-  if (old.length) {
-    const here = await listCareers();
-    const back = old.filter(c => !here.some(h => h.id === c.id));
-    if (back.length) { await restoreCareers({ metas: back, worlds: [] }); noteCareers(await listCareers()); window.dispatchEvent(new Event(PROGRESS_EVENT)); }
-  }
+  writeLocal(mergeStorage(readLocal(), copy));
   await syncNow(true);
 }
 

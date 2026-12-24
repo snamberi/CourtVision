@@ -37,8 +37,8 @@ export function MemberPanel() {
   return <section className="member-panel" aria-label="Your account">
     <h3 className="hunt-subhead">Your account</h3>
     {a.since && <p>Registered since {day(a.since)}.{next ? ` Next reward: ${next.name}, on ${day(next.at)} (${rewardText(next.reward)}).` : ''}</p>}
-    {backups && <><p className="hint-text">Your progress saves to your account by itself. Two older copies are kept as well.</p>
-      {backups.day || backups.week ? <ul className="member-backups">{row('day', backups.day, 'Latest backup, taken at most once a day')}{row('week', backups.week, 'Older backup, without finished careers')}</ul>
+    {backups && <><p className="hint-text">Your progress saves to your account by itself. Two older copies are kept as well. Finished careers are always in your account, so they aren’t in these.</p>
+      {backups.day || backups.week ? <ul className="member-backups">{row('day', backups.day, 'Latest backup, taken at most once a day')}{row('week', backups.week, 'Older backup')}</ul>
         : <p className="hint-text">Your first backup is taken the next time you play.</p>}</>}
     {message && <p role="status">{message}</p>}
     {confirmation}

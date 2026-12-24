@@ -26,7 +26,8 @@ async function getUser(env, token, f = fetch) {
 	const u = await res.json();
 	return u.id ? {
 		id: u.id,
-		email: u.email
+		email: u.email,
+		created_at: u.created_at
 	} : null;
 }
 /** A PostgREST call with the service key (row level security does not apply). */
@@ -1544,8 +1545,109 @@ function applyDeliveries(state, deliveries) {
 	return next;
 }
 //#endregion
+//#region src/profile/memberPerks.ts
+/** Cosmetics only registered players can have. The server decides who holds them, so they can't be typed into a save. */
+const MEMBER_COSMETICS = {
+	icon: "member-ball",
+	color: "member-ink",
+	halfYearColor: "member-letterman",
+	yearIcon: "member-year-ball"
+};
+/** "One-Year GM" to "Five-Year GM", each with its own vault key. */
+const YEAR_TITLES = [
+	"One",
+	"Two",
+	"Three",
+	"Four",
+	"Five"
+].map((word, i) => ({
+	title: `${word}-Year GM`,
+	key: `member-year-title-${i + 1}`,
+	how: `Keep your account for ${i + 1} year${i ? "s" : ""}`
+}));
+const isMemberCosmetic = (key) => key.startsWith("member-");
+const WELCOME_PACK = {
+	id: "member-welcome",
+	coins: 1e3,
+	spins: 5,
+	lucky: 1,
+	gems: 20,
+	items: [],
+	cosmetics: [MEMBER_COSMETICS.icon, MEMBER_COSMETICS.color],
+	label: "Welcome pack"
+};
+const MONTH_REWARDS = [{
+	months: 1,
+	id: "member-1m",
+	name: "1 month",
+	pay: {
+		coins: 500,
+		spins: 2,
+		lucky: 0,
+		gems: 0,
+		cosmetics: []
+	}
+}, {
+	months: 6,
+	id: "member-6m",
+	name: "6 months",
+	pay: {
+		coins: 1500,
+		spins: 5,
+		lucky: 1,
+		gems: 10,
+		cosmetics: [MEMBER_COSMETICS.halfYearColor]
+	}
+}];
+const yearPay = (year) => ({
+	coins: 3e3,
+	spins: 10,
+	lucky: 2,
+	gems: 25,
+	cosmetics: [...year === 1 ? [MEMBER_COSMETICS.yearIcon] : [], ...YEAR_TITLES[year - 1] ? [YEAR_TITLES[year - 1].key] : []]
+});
+/** The same day of the month, `months` later (the 31st becomes the last day of a shorter month). */
+function addMonths(from, months) {
+	const first = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + months, 1));
+	const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+	first.setUTCDate(Math.min(from.getUTCDate(), last));
+	return first;
+}
+/** Every anniversary up to `until`, plus the next one after it. */
+function anniversaries(createdAt, until) {
+	const created = new Date(createdAt);
+	if (!Number.isFinite(created.getTime())) return [];
+	const make = (id, name, months, pay) => ({
+		id,
+		name,
+		at: addMonths(created, months),
+		reward: {
+			id,
+			items: [],
+			label: `Account anniversary · ${name}`,
+			...pay
+		}
+	});
+	const out = MONTH_REWARDS.map((m) => make(m.id, m.name, m.months, m.pay));
+	for (let year = 1; year <= 50; year++) {
+		const a = make(`member-year-${year}`, `${year} year${year > 1 ? "s" : ""}`, year * 12, yearPay(year));
+		out.push(a);
+		if (a.at > until) break;
+	}
+	const due = out.filter((a) => a.at <= until), next = out.find((a) => a.at > until);
+	return next ? [...due, next] : due;
+}
+/** The receipts an account has earned by `now`: the welcome pack, then each anniversary that has come. */
+function memberReceipts(createdAt, now) {
+	const created = createdAt ? new Date(createdAt) : null;
+	if (!created || !Number.isFinite(created.getTime()) || created > now) return [];
+	return [WELCOME_PACK, ...anniversaries(created, now).filter((a) => a.at <= now).map((a) => a.reward)];
+}
+MEMBER_COSMETICS.icon, MEMBER_COSMETICS.color, MEMBER_COSMETICS.halfYearColor, MEMBER_COSMETICS.yearIcon, { ...Object.fromEntries(YEAR_TITLES.map((t) => [t.key, `"${t.title}" title`])) };
+//#endregion
 //#region server/deliveries.ts
-async function addServerDeliveries(storage, userId, env, f) {
+/** Puts a player's receipts in their vault: the ones in the database, and the ones an account earns by its age (memberPerks.ts). */
+async function addServerDeliveries(storage, userId, env, f, createdAt, now = /* @__PURE__ */ new Date()) {
 	let vault = loadRelics((key) => storage[key] ?? null);
 	const passCosmetics = /* @__PURE__ */ new Set();
 	for (let offset = 0;; offset += 1e3) {
@@ -1557,7 +1659,13 @@ async function addServerDeliveries(storage, userId, env, f) {
 		}
 		if (rows.length < 1e3) break;
 	}
-	const cosmetics = [...(vault.cosmetics ?? []).filter((id) => !id.startsWith("ranked-pass-")), ...passCosmetics];
+	const member = memberReceipts(createdAt, now);
+	vault = applyDeliveries(vault, member);
+	const cosmetics = [
+		...(vault.cosmetics ?? []).filter((id) => !id.startsWith("ranked-pass-") && !(createdAt && isMemberCosmetic(id))),
+		...passCosmetics,
+		...member.flatMap((r) => r.cosmetics)
+	];
 	return {
 		...storage,
 		"cv-relics": JSON.stringify({
@@ -1565,6 +1673,266 @@ async function addServerDeliveries(storage, userId, env, f) {
 			cosmetics
 		})
 	};
+}
+/** Puts more receipts in a vault that addServerDeliveries has already been through. */
+function addReceipts(storage, receipts) {
+	return receipts.length ? {
+		...storage,
+		"cv-relics": JSON.stringify(applyDeliveries(loadRelics((key) => storage[key] ?? null), receipts))
+	} : storage;
+}
+//#endregion
+//#region src/storage/packSnapshot.ts
+async function pipe(bytes, transform) {
+	const writer = transform.writable.getWriter();
+	writer.write(bytes).catch(() => {});
+	writer.close().catch(() => {});
+	const reader = transform.readable.getReader();
+	const chunks = [];
+	let size = 0;
+	for (;;) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		chunks.push(value);
+		size += value.byteLength;
+	}
+	const out = new Uint8Array(size);
+	let at = 0;
+	for (const c of chunks) {
+		out.set(c, at);
+		at += c.byteLength;
+	}
+	return out;
+}
+const isGzip = (bytes) => bytes.length > 2 && bytes[0] === 31 && bytes[1] === 139;
+async function packJson(value) {
+	const bytes = new TextEncoder().encode(JSON.stringify(value));
+	return typeof CompressionStream === "undefined" ? bytes : pipe(bytes, new CompressionStream("gzip"));
+}
+async function unpackJson(bytes) {
+	if (isGzip(bytes) && typeof DecompressionStream === "undefined") throw new Error("This browser cannot open compressed backups. Try a current Chrome, Edge, Firefox or Safari.");
+	const raw = isGzip(bytes) ? await pipe(bytes, new DecompressionStream("gzip")) : bytes;
+	return JSON.parse(new TextDecoder().decode(raw));
+}
+//#endregion
+//#region src/cloud/backupPack.ts
+const toHex = (bytes) => {
+	let out = "\\x";
+	for (const b of bytes) out += (b < 16 ? "0" : "") + b.toString(16);
+	return out;
+};
+function fromHex(text) {
+	if (!/^\\x(?:[0-9a-f]{2})*$/i.test(text)) throw new Error("That backup could not be read.");
+	const out = new Uint8Array((text.length - 2) / 2);
+	for (let i = 0; i < out.length; i++) out[i] = parseInt(text.slice(2 + i * 2, 4 + i * 2), 16);
+	return out;
+}
+const packedBytes = (text) => (text.length - 2) / 2;
+async function packBackups(day, week) {
+	const keys = {};
+	for (const k of /* @__PURE__ */ new Set([...Object.keys(day), ...Object.keys(week ?? {})])) {
+		const a = week?.[k] ?? null, b = day[k] ?? null;
+		keys[k] = b !== null && (!week || a === b) ? b : [a, b];
+	}
+	return toHex(await packJson({
+		v: 1,
+		week: !!week,
+		keys
+	}));
+}
+async function unpackBackups(text) {
+	const packed = await unpackJson(fromHex(text));
+	if (packed?.v !== 1 || !packed.keys || typeof packed.keys !== "object") throw new Error("That backup could not be read.");
+	const day = {}, week = {};
+	for (const [k, v] of Object.entries(packed.keys)) {
+		const [a, b] = Array.isArray(v) ? v : [v, v];
+		if (typeof a === "string") week[k] = a;
+		if (typeof b === "string") day[k] = b;
+	}
+	return {
+		day,
+		week: packed.week ? week : null
+	};
+}
+/** A database without the backup columns yet: sync goes on without them, and looks again later. */
+let missingUntil = 0;
+const noColumns = (e) => /42703|PGRST204|column .* does not exist/i.test(String(e));
+async function readProgress(env, id, now, f) {
+	const get = async (columns) => (await rest(env, "GET", `progress?user_id=eq.${id}&select=${columns}`, void 0, void 0, f))?.[0];
+	if (now.getTime() >= missingUntil) try {
+		return {
+			row: await get("data,updated_at,day_at,week_at"),
+			backups: true
+		};
+	} catch (e) {
+		if (!noColumns(e)) throw e;
+		missingUntil = now.getTime() + 6e5;
+	}
+	return {
+		row: await get("data,updated_at"),
+		backups: false
+	};
+}
+const older = (at, now, ms) => !at || now.getTime() - Date.parse(at) >= ms;
+/** Keeps `before` (the progress about to be written over) when a day has passed since the last copy. Never fails a sync. */
+async function keepBackup(env, id, before, row, now, f) {
+	if (!older(row.day_at, now, 864e5)) return false;
+	try {
+		let week = null, weekAt = row.week_at ?? null;
+		if (row.day_at) {
+			const text = (await rest(env, "GET", `progress?user_id=eq.${id}&select=backup`, void 0, void 0, f))?.[0]?.backup;
+			const last = text ? await unpackBackups(text).catch(() => null) : null;
+			if (last && older(row.week_at, now, 6048e5)) {
+				week = last.day;
+				weekAt = row.day_at;
+			} else week = last?.week ?? null;
+		}
+		let backup = await packBackups(before, week);
+		if (week && packedBytes(backup) > 15e4) {
+			week = null;
+			backup = await packBackups(before, null);
+		}
+		await rest(env, "PATCH", `progress?user_id=eq.${id}`, {
+			backup,
+			day_at: now.toISOString(),
+			week_at: week ? weekAt : null
+		}, "return=minimal", f);
+		return true;
+	} catch (e) {
+		console.error("sync: backup skipped", e instanceof Error ? e.message : String(e));
+		return false;
+	}
+}
+//#endregion
+//#region src/retention/week.ts
+/** ISO week in UTC, e.g. "2026-W39". Weeks start on Monday. */
+function weekKey(now = /* @__PURE__ */ new Date()) {
+	const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+	const day = d.getUTCDay() || 7;
+	d.setUTCDate(d.getUTCDate() + 4 - day);
+	const yearStart = Date.UTC(d.getUTCFullYear(), 0, 1);
+	const week = Math.ceil(((d.getTime() - yearStart) / 864e5 + 1) / 7);
+	return `${d.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
+}
+function weeklySeed(kind, week) {
+	let h = 2166136261;
+	for (const ch of `courtvision-weekly|${kind}|${week}`) {
+		h ^= ch.charCodeAt(0);
+		h = Math.imul(h, 16777619);
+	}
+	return (h >>> 0) % 1e9;
+}
+/** Monday of an ISO week. Invalid week numbers do not roll into a neighboring year. */
+function weekStart(week) {
+	if (!/^\d{4}-W\d{2}$/.test(week)) return null;
+	const [year, number] = week.split("-W").map(Number);
+	const monday = new Date(Date.UTC(year, 0, 4));
+	monday.setUTCDate(4 - (monday.getUTCDay() + 6) % 7 + (number - 1) * 7);
+	return weekKey(monday) === week ? monday : null;
+}
+//#endregion
+//#region src/cloud/communityEvents.ts
+/** The boards an event can use, by the name a player knows. */
+const EVENT_BOARDS = {
+	hunt: "Weekly Hunt",
+	rebuild: "Rebuild of the Week",
+	career: "Career of the Week",
+	guess: "Guess the Player",
+	hilo: "Higher or Lower",
+	bracket: "Bracket Challenge"
+};
+const DAY = 864e5;
+/** Monday 00:00 UTC to the next Monday. */
+function eventWindow(week) {
+	const from = weekStart(week);
+	if (!from) return null;
+	const to = new Date(from.getTime() + 7 * DAY);
+	return {
+		from,
+		to,
+		claimBy: new Date(to.getTime() + 14 * DAY)
+	};
+}
+const amount = (v, max) => {
+	const n = Number(v);
+	return Number.isSafeInteger(n) && n >= 0 && n <= max ? n : 0;
+};
+/** One row of community_events, or null when it doesn't look right. */
+function readEvent(row) {
+	if (!row || typeof row !== "object") return null;
+	const r = row;
+	const id = Number(r.id), goal = Number(r.goal);
+	if (!Number.isSafeInteger(id) || id <= 0 || !Number.isSafeInteger(goal) || goal < 1 || typeof r.title !== "string" || typeof r.week !== "string") return null;
+	if (typeof r.board !== "string" || !Object.hasOwn(EVENT_BOARDS, r.board) || !eventWindow(r.week)) return null;
+	return {
+		id,
+		title: r.title.slice(0, 60),
+		board: r.board,
+		week: r.week,
+		goal,
+		coins: amount(r.coins, 1e5),
+		spins: amount(r.spins, 100),
+		lucky: amount(r.lucky, 100),
+		gems: amount(r.gems, 1e3)
+	};
+}
+const eventReceiptId = (e) => `event:${e.id}`;
+const eventReceipt = (e) => ({
+	id: eventReceiptId(e),
+	coins: e.coins,
+	spins: e.spins,
+	lucky: e.lucky,
+	gems: e.gems,
+	items: [],
+	cosmetics: [],
+	label: `Community event · ${e.title}`
+});
+/** The event has begun and still pays. */
+function eventPays(e, now) {
+	const w = eventWindow(e.week);
+	return !!w && now >= w.from && now < w.claimBy;
+}
+//#endregion
+//#region server/perks.ts
+/** The events still paying, read at most once a minute per server. A database without the table yet has none. */
+let cache = null;
+async function payingEvents(env, now, f) {
+	if (!cache || cache.url !== env.url || Math.abs(now.getTime() - cache.at) > 6e4) {
+		const rows = await rest(env, "GET", `community_events?week=gte.${weekKey(/* @__PURE__ */ new Date(now.getTime() - 24192e5))}&select=id,title,board,week,goal,coins,spins,lucky,gems&order=id.desc&limit=20`, void 0, void 0, f).catch(() => []);
+		cache = {
+			url: env.url,
+			at: now.getTime(),
+			events: (Array.isArray(rows) ? rows : []).map(readEvent).filter((e) => !!e)
+		};
+	}
+	return cache.events.filter((e) => eventPays(e, now));
+}
+/**
+* Community event rewards this player has earned and not been paid: they have a score on the event's weekly board and
+* the event reached its goal. Their own score may not be on the board yet (it is written later in the same sync), so
+* the others are counted and one is added.
+*/
+async function eventReceipts(env, id, weekly, paid, now, f) {
+	if (!weekly.length) return [];
+	try {
+		const mine = (await payingEvents(env, now, f)).filter((e) => !Object.hasOwn(paid, eventReceiptId(e)) && weekly.some((w) => w.board === e.board && w.week === e.week));
+		const reached = await Promise.all(mine.map(async (e) => await count$1(env, `lb_weekly?select=user_id&board=eq.${e.board}&week=eq.${encodeURIComponent(e.week)}&user_id=neq.${id}`, f) + 1 >= e.goal));
+		return mine.filter((_, i) => reached[i]).map(eventReceipt);
+	} catch {
+		return [];
+	}
+}
+/** Honors for the GM awards a player has won: a title to wear for each kind. Null when they can't be read. */
+async function awardHonors(env, id, f) {
+	const rows = await rest(env, "GET", `gm_awards?user_id=eq.${id}&select=kind`, void 0, void 0, f).catch(() => null);
+	if (!Array.isArray(rows)) return [];
+	const kinds = new Set(rows.map((r) => String(r.kind)));
+	return [...[
+		"year",
+		"month",
+		"legacy",
+		"week"
+	].filter((k) => kinds.has(k)).map((k) => `award-${k}`), ...[...kinds].some((k) => k.startsWith("all-gm-")) ? ["award-all-gm"] : []];
 }
 /** Today's franchises by city (the game ships no official team names). */
 const REAL_FRANCHISES = [
@@ -4825,33 +5193,6 @@ function legacyTotals(legacy) {
 		titles: leagues.reduce((n, l) => n + l.titles, 0),
 		achievements: Object.keys(legacy.achievements).length
 	};
-}
-//#endregion
-//#region src/retention/week.ts
-/** ISO week in UTC, e.g. "2026-W39". Weeks start on Monday. */
-function weekKey(now = /* @__PURE__ */ new Date()) {
-	const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-	const day = d.getUTCDay() || 7;
-	d.setUTCDate(d.getUTCDate() + 4 - day);
-	const yearStart = Date.UTC(d.getUTCFullYear(), 0, 1);
-	const week = Math.ceil(((d.getTime() - yearStart) / 864e5 + 1) / 7);
-	return `${d.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
-}
-function weeklySeed(kind, week) {
-	let h = 2166136261;
-	for (const ch of `courtvision-weekly|${kind}|${week}`) {
-		h ^= ch.charCodeAt(0);
-		h = Math.imul(h, 16777619);
-	}
-	return (h >>> 0) % 1e9;
-}
-/** Monday of an ISO week. Invalid week numbers do not roll into a neighboring year. */
-function weekStart(week) {
-	if (!/^\d{4}-W\d{2}$/.test(week)) return null;
-	const [year, number] = week.split("-W").map(Number);
-	const monday = new Date(Date.UTC(year, 0, 4));
-	monday.setUTCDate(4 - (monday.getUTCDay() + 6) % 7 + (number - 1) * 7);
-	return weekKey(monday) === week ? monday : null;
 }
 function readFeats(read = localRead) {
 	try {
@@ -9341,6 +9682,8 @@ const jersey = (id, name, main, dark, trim = "#f4f0e6") => icon(id, name, "jerse
 		rule: { shop: id },
 		how: "Relic Shop"
 	})),
+	(MEMBER_COSMETICS.icon, MEMBER_COSMETICS.icon),
+	(MEMBER_COSMETICS.yearIcon, MEMBER_COSMETICS.yearIcon),
 	...PASS_ICONS.map(({ id, name, tier, palette }) => ({
 		id,
 		name,
@@ -9482,6 +9825,8 @@ const animated = (id, name, css, anim) => {
 		how: "Relic Shop"
 	})),
 	animated("immortal", "Immortal", "linear-gradient(90deg, #ff4d2e, #ffd166, #6fdc93, #4fd6d6, #c79bff, #ff4dd2, #ff4d2e)", "flow"),
+	MEMBER_COSMETICS.color,
+	MEMBER_COSMETICS.halfYearColor,
 	...PASS_NAME_COLORS.map(({ id, name, tier, css, anim }) => ({
 		id,
 		name,
@@ -9579,6 +9924,31 @@ const HONORS = [
 		id: "pvp-10",
 		title: "PvP Elite",
 		how: "Top 10 in Hunt PvP"
+	},
+	{
+		id: "award-year",
+		title: "GM of the Year",
+		how: "Win GM of the Year"
+	},
+	{
+		id: "award-all-gm",
+		title: "All-GM",
+		how: "Make an All-GM Team"
+	},
+	{
+		id: "award-month",
+		title: "GM of the Month",
+		how: "Win GM of the Month"
+	},
+	{
+		id: "award-legacy",
+		title: "Legacy Maker",
+		how: "Win Legacy Maker"
+	},
+	{
+		id: "award-week",
+		title: "GM of the Week",
+		how: "Win GM of the Week"
 	}
 ];
 /** Titles earned by mode achievements. */
@@ -9753,7 +10123,8 @@ const EVENT_TITLES = [
 		title: "Holiday Hooper",
 		key: "evt-christmas-title",
 		how: "Winter Wonderland event shop"
-	}
+	},
+	...YEAR_TITLES
 ];
 /** Titles from the leaderboards and the modes that are open. */
 const earnedExtraTitles = (c) => [
@@ -11538,7 +11909,8 @@ const SYNC_KEYS = [
 	"cv-pickem",
 	"cv-daily-draft",
 	"cv-your-career",
-	"cv-your-career-records"
+	"cv-your-career-records",
+	"cv-your-career-parked"
 ];
 const parse = (raw, fallback) => {
 	if (!raw) return fallback;
@@ -11714,6 +12086,26 @@ function mergeOwners(a, b) {
 	}
 	return [...byKey.values()];
 }
+const readRun = (raw) => {
+	const r = parse(raw, null);
+	return r && r.v === 1 && Array.isArray(r.seasons) ? r : null;
+};
+const sameRun = (a, b) => a.seed === b.seed && a.name === b.name;
+/** Two copies of the same Your Career run: the one that has gone further. Two different runs: this device's. */
+function furtherRun(local, cloud) {
+	const a = readRun(local), b = readRun(cloud);
+	if (!a) return b ? cloud : local;
+	if (!b || !sameRun(a, b)) return local;
+	const at = (r) => (r.done ? 1e3 : 0) + r.seasons.length;
+	return at(b) > at(a) ? cloud : local;
+}
+/** The run this device's copy is about to replace in the cloud, set aside instead of lost: two devices each played their own. */
+function parkRun(parked, kept, dropped) {
+	const lost = readRun(dropped), mine = readRun(kept);
+	if (!lost || lost.done || !lost.seasons.length || mine && sameRun(mine, lost)) return parked;
+	const list = parse(parked, []).filter((r) => r && !sameRun(r, lost));
+	return JSON.stringify([lost, ...list].slice(0, 3));
+}
 /** Merges one stored value. `local` wins ties for per-device choices (the frame and floor you just equipped). */
 function mergeValue(key, local, cloud) {
 	if (key === "cv-activity-score") return JSON.stringify(mergeActivityScore(cleanActivityScore(parse(local, {})), cleanActivityScore(parse(cloud, {}))));
@@ -11755,7 +12147,8 @@ function mergeValue(key, local, cloud) {
 		case "cv-bonus-xp": return JSON.stringify(mergeBonusLog(readBonusLog(() => local), readBonusLog(() => cloud)));
 		case "cv-perfect-records": return JSON.stringify(mergePerfectRecords(loadPerfectRecords(() => local), loadPerfectRecords(() => cloud)));
 		case "cv-record-book": return JSON.stringify(mergeRecordBook(readRecordBook(() => local), readRecordBook(() => cloud)));
-		case "cv-your-career": return local;
+		case "cv-your-career": return furtherRun(local, cloud);
+		case "cv-your-career-parked": return local;
 		case "cv-your-career-records": {
 			const all = [...parse(local, []), ...parse(cloud, [])];
 			return JSON.stringify([...new Map(all.map((r) => [`${r.name}-${r.at}`, r])).values()].sort((a, b) => b.legacy - a.legacy).slice(0, 10));
@@ -11841,14 +12234,27 @@ function mergeValue(key, local, cloud) {
 		case "cv-my-ratings": return local;
 	}
 }
-function mergeStorage(local, cloud) {
+/**
+* Merges this device's values with the cloud's. `untouched` holds the CHOICE_KEYS this device hasn't changed since its
+* last sync; `changedThere` says the cloud's copy of a key isn't the one this device last saw.
+*/
+function mergeStorage(local, cloud, seen) {
 	const out = {};
 	for (const k of SYNC_KEYS) {
-		const v = mergeValue(k, local[k], cloud[k]);
+		const v = seen?.untouched.has(k) && cloud[k] ? k === "cv-your-career" && local[k] ? newerCopy(local[k], cloud[k]) : cloud[k] : mergeValue(k, local[k], cloud[k]);
 		if (v != null) out[k] = v;
+	}
+	if (seen && !seen.untouched.has("cv-your-career") && seen.changedThere("cv-your-career")) {
+		const parked = parkRun(out["cv-your-career-parked"], out["cv-your-career"], cloud["cv-your-career"]);
+		if (parked) out["cv-your-career-parked"] = parked;
 	}
 	return out;
 }
+/** The cloud's run, unless it is an earlier point of the very run on this device. */
+const newerCopy = (local, cloud) => {
+	const a = readRun(local), b = readRun(cloud);
+	return a && b && sameRun(a, b) ? furtherRun(cloud, local) : cloud;
+};
 /** Careers: the newer copy of each (a retired one never goes back to active). */
 function mergeCareers(local, cloud) {
 	const byId = new Map(cloud.map((c) => [c.id, c]));
@@ -12770,7 +13176,7 @@ async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch)
 			blob = null;
 		}
 		if (!blob) return json$3({ error: "Bad progress data." }, 400);
-		const stored = (await rest(env, "GET", `progress?${eq}&select=data,updated_at`, void 0, void 0, f))?.[0];
+		const { row: stored, backups } = await readProgress(env, id, now, f);
 		if (stored && now.getTime() - Date.parse(stored.updated_at) < 3e3) return json$3({
 			error: "Syncing too often.",
 			retry: true
@@ -12783,11 +13189,17 @@ async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch)
 		};
 		blob = {
 			...blob,
-			storage: await addServerDeliveries(blob.storage, id, env, f)
+			storage: await addServerDeliveries(blob.storage, id, env, f, user.created_at, now)
 		};
 		const size = JSON.stringify(blob).length;
 		if (size > 6e6) return tooLarge(size);
 		const base = derive(blob, now, 0, { accountId: id });
+		const events = await eventReceipts(env, id, base.weekly, loadRelics((k) => blob.storage[k] ?? null).deliveries ?? {}, now, f);
+		if (events.length) blob = {
+			...blob,
+			storage: addReceipts(blob.storage, events)
+		};
+		if (stored && prev && backups) await keepBackup(env, id, prev.storage, stored, now, f);
 		const own = (rows) => rows.map((r) => ({
 			...r,
 			user_id: id
@@ -12829,6 +13241,7 @@ async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch)
 		let honors = previous;
 		try {
 			if (!owner && !rankedHuntFailed) honors = await computeHonors(env, id, d, now, previous, f);
+			if (!owner) honors = [.../* @__PURE__ */ new Set([...honors, ...await awardHonors(env, id, f)])].sort();
 			const ghost = (await rest(env, "GET", `hunt_ghosts?${eq}&select=rating`, void 0, void 0, f))?.[0];
 			if (ghost && !owner && !honors.includes("pvp-10") && await pvpHonor(env, id, ghost.rating, f)) honors = [...honors, "pvp-10"].sort();
 		} catch {}

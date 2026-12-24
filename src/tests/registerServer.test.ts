@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { handleSync } from '../../server/sync';
 import { DAY_MS } from '../../server/backups';
 import { forgetEvents } from '../../server/perks';
-import { unpackBackup } from '../cloud/backupPack';
+import { unpackBackups } from '../cloud/backupPack';
 import { eventReceipt, readEvent } from '../cloud/communityEvents';
 import type { ProgressBlob } from '../cloud/merge';
 
@@ -39,7 +39,7 @@ const sync = async (storage: Record<string, string>, at: string, careers: unknow
   return JSON.parse((await res.json() as { vault: string }).vault) as { coins: number; spins: number; cosmetics: string[]; deliveries: Record<string, unknown> };
 };
 const saved = () => (progress.get(user.id)!.data as ProgressBlob).storage;
-const theme = async (hex: unknown) => (await unpackBackup(hex as string)).storage['cv-theme'];
+const copies = async () => { const { day, week } = await unpackBackups(progress.get(user.id)!.backup as string); return [day['cv-theme'], week?.['cv-theme'] ?? null]; };
 
 beforeEach(() => { user = { id: '11111111-1111-4111-8111-111111111111', created_at: '2026-12-20T00:00:00Z' }; progress = new Map(); profile = { stats: {}, role: null }; writes = []; events = []; onBoard = 0; awards = []; columns = true; forgetEvents(); });
 
@@ -78,23 +78,23 @@ describe('sync: what registering gives', () => {
 describe('sync: automatic backups', () => {
   it('keeps yesterday and an older copy, in the same row, and never more', async () => {
     await sync({ 'cv-theme': 'a' }, '2026-12-01T10:00:00Z');
-    expect(progress.get(user.id)).not.toHaveProperty('day_backup');
+    expect(progress.get(user.id)).not.toHaveProperty('backup');
     await sync({ 'cv-theme': 'b' }, '2026-12-01T10:05:00Z');
-    expect(await theme(progress.get(user.id)!.day_backup)).toBe('a');
+    expect(await copies()).toEqual(['a', null]);
     // Later the same day nothing is written over.
     await sync({ 'cv-theme': 'c' }, '2026-12-01T20:00:00Z');
-    expect(await theme(progress.get(user.id)!.day_backup)).toBe('a');
-    // The next day the first copy moves along.
+    expect(await copies()).toEqual(['a', null]);
+    // The next day the first copy moves along, and stays for a week.
     await sync({ 'cv-theme': 'd' }, '2026-12-02T10:06:00Z');
-    expect(await theme(progress.get(user.id)!.day_backup)).toBe('c');
-    expect(await theme(progress.get(user.id)!.week_backup)).toBe('a');
+    expect(await copies()).toEqual(['c', 'a']);
     await sync({ 'cv-theme': 'e' }, '2026-12-03T10:07:00Z');
-    expect(await theme(progress.get(user.id)!.week_backup)).toBe('a');
+    expect(await copies()).toEqual(['d', 'a']);
     let at = Date.parse('2026-12-04T10:08:00Z');
     for (let i = 0; i < 30; i++, at += DAY_MS) await sync({ 'cv-theme': `n${i}` }, new Date(at).toISOString());
     expect(progress.size).toBe(1);
-    expect(await theme(progress.get(user.id)!.day_backup)).toBe('n28');
-    expect((await unpackBackup(progress.get(user.id)!.week_backup as string)).careers).toEqual([]);
+    expect((await copies())[0]).toBe('n28');
+    expect((await copies())[1]).toMatch(/^n2[0-7]$/);
+    expect(progress.get(user.id)).toMatchObject({ day_at: expect.any(String), week_at: expect.any(String) });
     expect(saved()['cv-theme']).toBe('n29');
   });
   it('syncs as before on a database without the update', async () => {
@@ -102,7 +102,7 @@ describe('sync: automatic backups', () => {
     await sync({ 'cv-theme': 'a' }, '2030-01-01T10:00:00Z');
     await sync({ 'cv-theme': 'b' }, '2030-01-03T10:00:00Z');
     expect(saved()['cv-theme']).toBe('b');
-    expect(progress.get(user.id)).not.toHaveProperty('day_backup');
+    expect(progress.get(user.id)).not.toHaveProperty('backup');
   });
 });
 

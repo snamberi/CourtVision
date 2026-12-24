@@ -6404,6 +6404,30 @@ const PASS_NAME_COLORS = [
 ];
 const rankedPassHow = (tier) => `Ranked Pass tier ${tier}`;
 //#endregion
+//#region src/profile/memberPerks.ts
+/** Cosmetics only registered players can have. The server decides who holds them, so they can't be typed into a save. */
+const MEMBER_COSMETICS = {
+	icon: "member-ball",
+	color: "member-ink",
+	halfYearColor: "member-letterman",
+	yearIcon: "member-year-ball"
+};
+/** "One-Year GM" to "Five-Year GM", each with its own vault key. */
+const YEAR_TITLES = [
+	"One",
+	"Two",
+	"Three",
+	"Four",
+	"Five"
+].map((word, i) => ({
+	title: `${word}-Year GM`,
+	key: `member-year-title-${i + 1}`,
+	how: `Keep your account for ${i + 1} year${i ? "s" : ""}`
+}));
+MEMBER_COSMETICS.icon, MEMBER_COSMETICS.color;
+MEMBER_COSMETICS.halfYearColor;
+MEMBER_COSMETICS.icon, MEMBER_COSMETICS.color, MEMBER_COSMETICS.halfYearColor, MEMBER_COSMETICS.yearIcon, { ...Object.fromEntries(YEAR_TITLES.map((t) => [t.key, `"${t.title}" title`])) };
+//#endregion
 //#region src/profile/cosmetics.ts
 const byTrophies = (kind, id) => ({ trophies: trophyNeed(kind, id) ?? 5e3 });
 /** Owner's Box rewards, by your best owner legacy anywhere (see ownerBox.ts). */
@@ -7554,6 +7578,30 @@ const ICONS = [
 		rule: { shop: "evt-christmas-icon" },
 		how: "Winter Wonderland event shop"
 	},
+	{
+		id: MEMBER_COSMETICS.icon,
+		name: "Members' Ball",
+		base: "ball",
+		recolor: {
+			o: "#1f4fd9",
+			O: "#ffd166"
+		},
+		anim: "shine",
+		rule: { shop: MEMBER_COSMETICS.icon },
+		how: "Create a free account"
+	},
+	{
+		id: MEMBER_COSMETICS.yearIcon,
+		name: "Anniversary Ball",
+		base: "ball",
+		recolor: {
+			o: "#ffd166",
+			O: "#7a1f3d"
+		},
+		anim: "glow",
+		rule: { shop: MEMBER_COSMETICS.yearIcon },
+		how: "Keep your account for 1 year"
+	},
 	...PASS_ICONS.map(({ id, name, tier, palette }) => ({
 		id,
 		name,
@@ -7769,6 +7817,22 @@ const NAME_COLORS = [
 		rule: { shop: "evt-christmas-color" },
 		how: "Winter Wonderland event shop"
 	},
+	{
+		id: "ink",
+		name: "Signed Ink",
+		css: "linear-gradient(90deg, #7fb2ff, #ffffff, #7fb2ff)",
+		anim: "shimmer",
+		rule: { shop: MEMBER_COSMETICS.color },
+		how: "Create a free account"
+	},
+	{
+		id: "letterman",
+		name: "Letterman",
+		css: "linear-gradient(90deg, #ff7a6b, #fff3c4, #ff7a6b)",
+		anim: "shimmer",
+		rule: { shop: MEMBER_COSMETICS.halfYearColor },
+		how: "Keep your account for 6 months"
+	},
 	...PASS_NAME_COLORS.map(({ id, name, tier, css, anim }) => ({
 		id,
 		name,
@@ -7779,6 +7843,7 @@ const NAME_COLORS = [
 	}))
 ];
 [...LEVEL_ROAD.filter(([, k]) => k === "title").map(([, , id]) => id)];
+[...YEAR_TITLES];
 ({ ...Object.fromEntries(PASS_ICONS.map(({ id, rows }) => [id, rows])) });
 //#endregion
 //#region src/relics/shopCosmetics.ts
@@ -7825,8 +7890,8 @@ const RARITY = {
 	"shop-tc-candy": "rare",
 	"shop-tc-void": "legendary"
 };
-/** Relic Shop keys: not the secret pieces, and not the holiday event pieces (those have their own shops). */
-const keyOf = (rule) => "shop" in rule && !/^(secret|evt|gem)-/.test(rule.shop) ? rule.shop : null;
+/** Relic Shop keys: not the secret pieces, the holiday event pieces (those have their own shops), or the pieces only the Ranked Pass or an account gives. */
+const keyOf = (rule) => "shop" in rule && !/^(secret|evt|gem|ranked-pass|member)-/.test(rule.shop) ? rule.shop : null;
 const priced = (c) => {
 	const rarity = RARITY[c.key] ?? "rare";
 	return {
@@ -7955,7 +8020,8 @@ async function getUser(env, token, f = fetch) {
 	const u = await res.json();
 	return u.id ? {
 		id: u.id,
-		email: u.email
+		email: u.email,
+		created_at: u.created_at
 	} : null;
 }
 /** A PostgREST call with the service key (row level security does not apply). */

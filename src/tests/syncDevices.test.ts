@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CareerMeta } from '../career/career';
 import { mergeStorage, mergeCareers, type ProgressBlob } from '../cloud/merge';
-import { packBackup } from '../cloud/backupPack';
+import { packBackups } from '../cloud/backupPack';
 
 /*
  * Two devices and one account, through the real syncNow. A "device" is a localStorage and its careers; the fake server
@@ -118,13 +118,12 @@ describe('two devices, one account', () => {
 describe('bringing back a backup', () => {
   it('returns what is missing and never lowers what is newer', async () => {
     use('pc'); setRun(run(1, 8)); localStorage.setItem('cv-street-best', '40'); localStorage.setItem('cv-hunt-album', '["b"]');
-    const kept = { id: 'c9', status: 'retired', updatedAt: 3, cloudOwner: 'me', years: [] };
-    h.backup = await packBackup({ version: 1, updatedAt: 1, storage: { 'cv-your-career': JSON.stringify(run(1, 3)), 'cv-street-best': '12', 'cv-hunt-album': '["a"]', 'cv-story-endings': '{"finished":2,"tiers":{}}' }, careers: [kept, { ...kept, id: 'other', cloudOwner: 'someone' }] });
+    h.backup = await packBackups({ 'cv-your-career': JSON.stringify(run(1, 3)), 'cv-street-best': '12', 'cv-hunt-album': '["a"]', 'cv-story-endings': '{"finished":2,"tiers":{}}' }, null);
     await restoreProgressBackup('day');
     expect(at()).toEqual([1, 8]); expect(localStorage.getItem('cv-street-best')).toBe('40');
     expect(JSON.parse(localStorage.getItem('cv-hunt-album')!).sort()).toEqual(['a', 'b']);
     expect(JSON.parse(localStorage.getItem('cv-story-endings')!)).toMatchObject({ finished: 2 });
-    expect((h.careers as CareerMeta[]).map(c => c.id)).toEqual(['c9']);
+    await expect(restoreProgressBackup('week')).rejects.toThrow('no longer there');
   });
   it('changes nothing when the backup is damaged', async () => {
     use('pc'); localStorage.setItem('cv-street-best', '40'); h.backup = '\\x1f8b00';

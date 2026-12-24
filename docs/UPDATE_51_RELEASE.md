@@ -175,6 +175,18 @@ Update 51 lets one league run across generations of careers, gives Ranked its ow
 - **Your GM of the Week race.** The GM awards panel shows the top three so far this week and your own place, with about how much more XP, trophies and Ranked points it would take to catch the leader before Monday. This needs the backend update `20261223150000_gm_award_race.sql`.
 - **Award marks.** A small trophy appears next to the name of any GM who has won a GM award, in CourtChat, on the boards and on profiles. Hover or long-press it to see the award.
 
+## Registered players
+
+- **The register popup.** The first-visit popup, the sign-in window and the leaderboard popup list all seven things a free account gives. Playing without an account stays one tap away.
+- **Automatic backups.** Your progress keeps two older copies in your account: one from the last day you played and one from about a week before. Bring one back from your profile: missing records return, and nothing newer is lowered.
+- **Safer sync.** A device that hasn't synced for a while takes the newer Your Career season, favourites, ratings and saved characters instead of writing over them. When two devices each played their own Your Career player, both are kept.
+- **Welcome pack, once.** 1,000 coins, 5 Relic Spins, 1 Lucky Spin, 20 gems, the Members' Ball icon and the Signed Ink name colour. Existing accounts get it at their next sync.
+- **Account anniversaries.** 1 month: 500 coins and 2 spins. 6 months: 1,500 coins, 5 spins, a Lucky Spin, 10 gems and the Letterman name colour. Every year: 3,000 coins, 10 spins, 2 Lucky Spins and 25 gems, with a title for each of the first five years and the Anniversary Ball icon in the first.
+- **Award titles.** Winning GM of the Week, Month or Year, All-GM or Legacy Maker unlocks that title to wear.
+- **Community events.** The owner picks a weekly board, a week, a number of players and a reward in Dev Panel, Community, Events. It shows on the main menu, and everyone who posted a score is paid once the number is reached.
+
+Run `supabase/migrations/20261224200000_register_perks.sql` before this goes live. Without it the game works as before, but there are no older copies and no events.
+
 ## Community and Dev Panel
 
 - **Feedback conversations.** Search and prioritize messages, use saved replies, and see the full conversation history. Players can read replies from Feedback & Support.
@@ -188,6 +200,7 @@ Update 51 lets one league run across generations of careers, gives Ranked its ow
 - **Fuller AI rosters.** AI teams over the cap fill a thin roster with minimum deals in free agency.
 - **League analytics.** Most improved and most declined players fill in once preseason ends and the new ratings show.
 - **Create Anything.** Unlocking extended ratings changes nothing until a rating goes past 120.
+- **Coin shop.** Ranked Pass icons and name colours no longer turn up in the Relic Shop for coins; bought there, they never showed on a public profile.
 - **Spacing.** Rows of buttons wrap onto a second line instead of overlapping on narrow screens, tight gaps between buttons are wider, and the new Update 51 panels have their own spacing.
 
 ## 82–0 board rollout (release operator)

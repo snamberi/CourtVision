@@ -49,12 +49,12 @@ describe('register perks migration', () => {
     await db.exec('delete from public.community_events; reset role;');
   });
   it('keeps backups private, and clears them only for accounts long unused', async () => {
-    await db.exec(`reset role; insert into public.progress(user_id, data, updated_at, day_backup, day_at) values ('${PLAYER}', '{}', now(), '\\x1f8b', now()), ('${id(2)}', '{"kept":1}', now() - interval '130 days', '\\x1f8b', now() - interval '131 days')`);
+    await db.exec(`reset role; insert into public.progress(user_id, data, updated_at, backup, day_at) values ('${PLAYER}', '{}', now(), '\\x1f8b', now()), ('${id(2)}', '{"kept":1}', now() - interval '130 days', '\\x1f8b', now() - interval '131 days')`);
     await as(PLAYER); expect((await db.query('select user_id from public.progress')).rows).toHaveLength(1);
-    await expect(db.exec("update public.progress set day_backup = null")).rejects.toMatchObject({ code: '42501' });
+    await expect(db.exec("update public.progress set backup = null")).rejects.toMatchObject({ code: '42501' });
     await expect(db.exec('select cv_dev_private.tidy_up()')).rejects.toMatchObject({ code: '42501' });
     await db.exec('reset role; select cv_dev_private.tidy_up();');
-    expect((await db.query("select data ->> 'kept' as kept, day_backup is null as cleared from public.progress order by user_id")).rows).toEqual([{ kept: null, cleared: false }, { kept: '1', cleared: true }]);
+    expect((await db.query("select data ->> 'kept' as kept, backup is null as cleared from public.progress order by user_id")).rows).toEqual([{ kept: null, cleared: false }, { kept: '1', cleared: true }]);
   });
   it('gives exactly the same GM awards with thinned marks, at about 13 rows a player', async () => {
     // Twelve GMs over 14 months: some join late, one stops, days are missed. Awards are run both ways and compared.
