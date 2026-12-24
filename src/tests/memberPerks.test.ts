@@ -51,9 +51,9 @@ describe('registered-player rewards', () => {
     // Both colours fit the profile field with every title colour.
     for (const t of TITLE_COLORS) for (const c of ['ink', 'letterman']) { const back = unpackColors(packColors(c, t.id)); expect(back.color).toBe(c); }
   });
-  it('says in the popup exactly what the pack holds', () => {
+  // The popup draws the pack from WELCOME_PACK itself (registerPopup.test.tsx).
+  it('names everything the pack holds, and seven perks', () => {
     expect(rewardText(WELCOME_PACK)).toBe("1,000 coins, 5 Relic Spins, 1 Lucky Spin, 20 gems, Members' Ball icon, Signed Ink name colour");
     expect(REGISTER_PERKS).toHaveLength(7);
-    expect(REGISTER_PERKS.map(p => p.text).join(' ')).toContain('1,000 coins, 5 Relic Spins, 1 Lucky Spin, 20 gems');
   });
 });

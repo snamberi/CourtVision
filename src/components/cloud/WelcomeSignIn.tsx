@@ -25,7 +25,7 @@ export function WelcomeSignIn({ onDone }: { onDone: () => void }) {
     <div className="welcome-signin-head"><MyFramedAvatar frame="founding" size={88} title="You with the Founding GM frame" /><div>
       <span className="pixel-eyebrow">WELCOME, GM</span>
       <h2>What a free account gives you</h2>
-      <p className="hint-text">Register with Discord, Google or email. Progress you make before that moves to your account.</p>
+      <p className="hint-text">Register with Discord, Google or email, now or later. What you play before that moves to your account.</p>
     </div></div>
     <RegisterPerks />
     <div className="contest-actions">

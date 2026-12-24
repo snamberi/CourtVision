@@ -4,6 +4,7 @@ import { listEvents, removeEvent, startEvent, type LiveEvent } from '../../cloud
 import { rewardText } from '../../profile/memberPerks';
 import { weekKey, weekStart } from '../../retention/week';
 import { useConfirmation } from '../useConfirmation';
+import { EventCard } from '../cloud/CommunityEventCard';
 
 const nextWeek = () => weekKey(new Date(Date.now() + 7 * 86_400_000));
 const starts = (week: string) => weekStart(week)?.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) ?? week;
@@ -46,6 +47,8 @@ export function DevCommunityEvents({ refresh }: { refresh: number }) {
       <div className="cvd-formrow">{([['coins', 'Coins', 100_000], ['spins', 'Relic Spins', 100], ['lucky', 'Lucky Spins', 100], ['gems', 'Gems', 1000]] as const).map(([k, label, max]) =>
         <label key={k}>{label} <input type="number" min={0} max={max} value={pay[k]} onChange={e => setPay(p => ({ ...p, [k]: e.target.value }))} /></label>)}
         <button disabled={busy || title.trim().length < 3 || !(Number(goal) >= 1) || !rewardText(reward)}>Start event</button></div>
+      <p>What players will see, before anyone has played:</p>
+      <EventCard event={{ id: 0, title: title.trim() || 'Your event', board, week, goal: Math.max(1, Number(goal) || 1), ...reward }} players={0} note="7 days left" />
     </form>
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
     {!events && <p role="status">Loading events…</p>}

@@ -1,27 +1,92 @@
-.register-perks { list-style: none; margin: 12px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px 16px; text-align: left; }
+/* ---- the register popup and sign-in window */
+.register-perks { list-style: none; margin: 14px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px 18px; text-align: left; }
 .register-perks li { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
 .register-perks .pixel-icon { flex: none; margin-top: 2px; color: var(--menu-accent); }
 .register-perks span { display: grid; gap: 1px; min-width: 0; }
 .register-perks b { font-size: 14px; line-height: 1.3; }
 .register-perks small { font-size: 12.5px; line-height: 1.4; color: var(--menu-muted); }
 .register-perks-note { margin: 0 0 10px; }
-.register-perks-compact ul { list-style: none; margin: 10px 0 6px; padding: 0; display: grid; gap: 5px; }
-.register-perks-compact > ul > li { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; line-height: 1.35; }
-.register-perks-compact > ul .pixel-icon { flex: none; margin-top: 2px; color: var(--menu-accent); }
+.welcome-pack { margin: 12px 0; padding: 12px 14px; border: 1px solid var(--menu-accent); border-radius: var(--menu-card-radius); background: var(--menu-raised); text-align: left; }
+.welcome-pack > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin-bottom: 10px; }
+.welcome-pack > div > span:first-child { display: grid; gap: 1px; }
+.welcome-pack small { font-size: 12.5px; line-height: 1.35; color: var(--menu-muted); }
+.welcome-pack-small { margin: 10px 0; padding: 10px 12px; }
+.welcome-pack-small > div { margin-bottom: 7px; }
+.on-this-device { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0; font-size: 13.5px; line-height: 1.4; }
+.on-this-device .pixel-icon { flex: none; margin-top: 2px; color: var(--menu-accent); }
+.register-names { list-style: none; margin: 10px 0 6px; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+.register-names li { display: flex; gap: 7px; align-items: flex-start; font-size: 13px; line-height: 1.3; min-width: 0; }
+.register-names .pixel-icon { flex: none; margin-top: 1px; color: var(--menu-accent); }
 .register-perks-compact summary { cursor: pointer; font-size: 13px; padding: 4px 0; color: var(--menu-accent); }
 .welcome-signin .contest-actions { position: sticky; bottom: 0; margin: 0; padding: 10px 0; background: var(--menu-surface); }
-/* One column on a phone, a little tighter, so the sign-in buttons are a short scroll away. */
-@media (max-width: 520px) {
-  .register-perks { grid-template-columns: 1fr; gap: 8px; margin: 10px 0; }
-  .register-perks b { font-size: 13.5px; }
-  .register-perks small { font-size: 12px; line-height: 1.35; }
-}
-.member-panel { margin: 12px 0; padding: 12px 14px; border: 1px solid var(--menu-line); border-radius: var(--menu-card-radius); display: grid; gap: 6px; }
+
+/* ---- a reward as tiles */
+.reward-tiles { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.reward-tile { flex: 1 1 78px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 9px 6px 8px; border: 1px solid var(--menu-line); border-radius: var(--menu-control-radius); background: var(--menu-surface); text-align: center; animation: reward-in .32s ease-out backwards; }
+.reward-tile:nth-child(2) { animation-delay: .06s; }
+.reward-tile:nth-child(3) { animation-delay: .12s; }
+.reward-tile:nth-child(4) { animation-delay: .18s; }
+.reward-tile:nth-child(5) { animation-delay: .24s; }
+.reward-tile:nth-child(n+6) { animation-delay: .3s; }
+.reward-tile > b { max-width: 100%; font-size: 14px; line-height: 1.2; overflow-wrap: anywhere; }
+.reward-look > b { font-size: 12.5px; }
+.reward-tile > small { font-size: 11.5px; line-height: 1.25; color: var(--menu-muted); }
+.reward-tile > .reward-ink { font-size: 18px; line-height: 24px; letter-spacing: .04em; }
+.reward-coins .pixel-icon { color: var(--c-fg-ffd166, #ffd166); }
+.reward-spins .pixel-icon { color: var(--c-fg-ff9d3d, #ff9d3d); }
+.reward-lucky .pixel-icon { color: var(--c-fg-e85d5d, #e85d5d); }
+.reward-gems .pixel-icon { color: var(--c-fg-56b4e9, #56b4e9); }
+.reward-look .pixel-icon { color: var(--c-fg-ffd166, #ffd166); }
+.reward-tiles-small { gap: 6px; }
+.reward-tiles-small .reward-tile { flex-basis: 76px; max-width: 150px; padding: 6px 4px; gap: 2px; }
+.reward-tiles-small .reward-tile > b { font-size: 12.5px; }
+.reward-tiles-small .reward-tile > small { font-size: 11px; }
+.reward-tiles-small .reward-tile > .reward-ink { font-size: 14px; line-height: 18px; }
+.reward-tiles-mini { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.reward-tiles-mini .reward-tile { padding: 6px 2px 5px; gap: 2px; justify-content: space-between; }
+.reward-tiles-mini .reward-tile > b { font-size: 12.5px; }
+.reward-tiles-mini .reward-tile > small { font-size: 10.5px; }
+.reward-tiles-mini .reward-tile > .reward-ink { font-size: 14px; line-height: 18px; }
+@keyframes reward-in { from { opacity: 0; transform: translateY(6px) scale(.94); } }
+@media (prefers-reduced-motion: reduce) { .reward-tile { animation: none; } .member-bar > i { transition: none; } }
+
+/* ---- a reward that has just arrived, and community events, on the main menu */
+.save-nudge.member-reward { display: grid; gap: 12px; }
+.member-reward > header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.member-reward > header > span:not(.member-name) { flex: 1 1 240px; display: grid; gap: 2px; }
+.member-reward .pixel-icon, .event-card .pixel-icon { flex: none; }
+.member-reward-row { display: grid; gap: 6px; }
+.member-reward-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.save-nudge.event-card { display: grid; gap: 10px; justify-items: start; }
+.event-card > header { display: flex; gap: 12px; align-items: flex-start; width: 100%; }
+.event-card > header > span { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.event-card .reward-tiles { width: 100%; }
+.member-bar { display: block; height: 10px; overflow: hidden; border: 1px solid var(--menu-line); border-radius: 999px; background: var(--menu-surface); }
+.member-bar > i { display: block; height: 100%; border-radius: 999px; background: var(--menu-accent); transition: width .4s ease-out; }
+
+/* ---- your account, on your profile */
+.member-panel { margin: 12px 0; padding: 12px 14px; border: 1px solid var(--menu-line); border-radius: var(--menu-card-radius); display: grid; gap: 8px; }
 .member-panel h3 { margin: 0; }
 .member-panel p { margin: 0; }
+.member-track { display: grid; gap: 10px; }
+.member-track ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.member-track ol li { display: flex; gap: 8px; align-items: flex-start; min-width: 0; padding: 8px; border-top: 3px solid var(--menu-line); color: var(--menu-muted); }
+.member-track ol li > span, .member-track-next > span:first-child { display: grid; gap: 1px; }
+.member-track ol li.done { border-top-color: var(--menu-accent); color: var(--menu-text); }
+.member-track ol li.next { border-top-color: var(--menu-muted); color: var(--menu-text); }
+.member-track ol .pixel-icon { flex: none; margin-top: 1px; }
+.member-track ol li.done .pixel-icon { color: var(--menu-accent); }
+.member-track small { font-size: 12px; color: var(--menu-muted); }
+.member-track-next { display: grid; gap: 6px; }
 .member-backups { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
 .member-backups li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
 .member-backups small { display: block; }
-.member-reward > span, .event-card > span { display: grid; gap: 2px; }
-.event-card meter { width: 100%; height: 10px; }
 .yc-parked { display: grid; gap: 8px; margin: 0 0 12px; }
+
+/* One column on a phone, a little tighter, so the sign-in buttons are a short scroll away. */
+@media (max-width: 520px) {
+  .register-perks { grid-template-columns: 1fr; gap: 9px; margin: 10px 0; }
+  .register-perks b { font-size: 13.5px; }
+  .register-perks small { font-size: 12px; line-height: 1.35; }
+  .member-track ol { grid-template-columns: 1fr 1fr; }
+}

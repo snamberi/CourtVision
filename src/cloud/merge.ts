@@ -161,12 +161,21 @@ function furtherRun(local: string, cloud: string): string {
   return at(b) > at(a) ? cloud : local;
 }
 export const PARKED_RUNS = 3;
-/** The run this device's copy is about to replace in the cloud, set aside instead of lost: two devices each played their own. */
-function parkRun(parked: string | undefined, kept: string | undefined, dropped: string | undefined): string | undefined {
-  const lost = readRun(dropped), mine = readRun(kept);
-  if (!lost || lost.done || !lost.seasons!.length || (mine && sameRun(mine, lost))) return parked;
-  const list = parse<Run[]>(parked, []).filter(r => r && !sameRun(r, lost));
-  return JSON.stringify([lost, ...list].slice(0, PARKED_RUNS));
+/**
+ * The runs set aside, put in order: each one once, at the point it got furthest, without the one being played (which
+ * takes over a copy that got further). `dropped` is a run about to be replaced in the cloud because two devices were
+ * each playing their own; an unfinished one joins the list instead of being lost.
+ */
+function tidyRuns(playing: string | undefined, lists: (string | undefined)[], dropped?: string): { playing: string | undefined; parked: Run[] } {
+  const lost = readRun(dropped), list: Run[] = [];
+  for (const run of [...(lost && !lost.done && lost.seasons!.length ? [lost] : []), ...lists.flatMap(raw => parse<Run[]>(raw, []))]) {
+    if (!run || !Array.isArray(run.seasons)) continue;
+    const now = readRun(playing);
+    if (now && sameRun(now, run)) { playing = furtherRun(playing!, JSON.stringify(run)); continue; }
+    const at = list.findIndex(r => sameRun(r, run));
+    if (at < 0) list.push(run); else if (run.seasons.length > list[at].seasons!.length) list[at] = run;
+  }
+  return { playing, parked: list.slice(0, PARKED_RUNS) };
 }
 
 /** Merges one stored value. `local` wins ties for per-device choices (the frame and floor you just equipped). */
@@ -257,10 +266,12 @@ export function mergeStorage(local: Record<string, string>, cloud: Record<string
     const v = seen?.untouched.has(k) && cloud[k] ? (k === 'cv-your-career' && local[k] ? newerCopy(local[k], cloud[k]) : cloud[k]) : mergeValue(k, local[k], cloud[k]);
     if (v != null) out[k] = v;
   }
-  // Both devices played their own run since they last met: this device keeps playing its own, the other is set aside.
-  if (seen && !seen.untouched.has('cv-your-career') && seen.changedThere('cv-your-career')) {
-    const parked = parkRun(out['cv-your-career-parked'], out['cv-your-career'], cloud['cv-your-career']);
-    if (parked) out['cv-your-career-parked'] = parked;
+  if (seen) {
+    const mine = 'cv-your-career', aside = 'cv-your-career-parked', conflict = (k: string) => !seen.untouched.has(k) && seen.changedThere(k);
+    // Both devices set runs aside: keep both lists. Both played their own run: keep playing this one, set the other aside.
+    const { playing, parked } = tidyRuns(out[mine], conflict(aside) ? [local[aside], cloud[aside]] : [out[aside]], conflict(mine) ? cloud[mine] : undefined);
+    if (playing) out[mine] = playing;
+    if (out[aside] || parked.length) out[aside] = JSON.stringify(parked);
   }
   return out;
 }

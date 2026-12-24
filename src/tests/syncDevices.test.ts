@@ -25,7 +25,7 @@ vi.mock('../career/storage', () => ({
 const { syncNow: sync, restoreProgressBackup } = await import('../cloud/sync');
 // One page stands in for both devices here, so its own "nothing new to send" memory must not skip an upload.
 const syncNow = () => sync(true);
-const { loadCareer, loadParked, swapParked, saveCareer } = await import('../yourCareer/yourCareer');
+const { loadCareer, loadParked, swapParked, saveCareer, saveParked } = await import('../yourCareer/yourCareer');
 
 type Device = { store: Record<string, string>; careers: unknown[] };
 const devices: Record<string, Device> = {};
@@ -86,6 +86,14 @@ describe('two devices, one account', () => {
     saveCareer(swapParked(loadCareer(), 1)); expect(at()).toEqual([1, 6]); expect(loadParked().map(p => p.seed)).toEqual([3]);
     await syncNow(); use('phone'); await syncNow();
     expect(at()).toEqual([1, 6]); expect(loadParked().map(p => p.seed)).toEqual([3]);
+  });
+  it('a run you remove from the ones set aside stays removed, and one you are playing is never listed twice', async () => {
+    use('phone'); setRun(run(1, 4)); await syncNow();
+    use('pc'); setRun(run(2, 3)); await syncNow(); expect(loadParked().map(p => p.seed)).toEqual([1]);
+    use('phone'); setRun(run(1, 6)); await syncNow();
+    expect(at()).toEqual([1, 6]); expect(loadParked().map(p => p.seed)).toEqual([2]);
+    saveParked([]); await syncNow(); await syncNow(); expect(loadParked()).toEqual([]);
+    use('pc'); await syncNow(); expect(at()).toEqual([1, 6]); expect(loadParked()).toEqual([]);
   });
   it('a guest who registers on an old account keeps both runs', async () => {
     h.cloud = { version: 1, updatedAt: 1, storage: { 'cv-your-career': JSON.stringify(run(8, 7)), 'cv-hunt-album': '["old"]' }, careers: [] };
