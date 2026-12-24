@@ -78,9 +78,6 @@
 .member-track ol li.done .pixel-icon { color: var(--menu-accent); }
 .member-track small { font-size: 12px; color: var(--menu-muted); }
 .member-track-next { display: grid; gap: 6px; }
-.member-backups { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
-.member-backups li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
-.member-backups small { display: block; }
 .yc-parked { display: grid; gap: 8px; margin: 0 0 12px; }
 
 /* One column on a phone, a little tighter, so the sign-in buttons are a short scroll away. */

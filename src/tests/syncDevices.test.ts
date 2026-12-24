@@ -2,18 +2,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CareerMeta } from '../career/career';
 import { mergeStorage, mergeCareers, type ProgressBlob } from '../cloud/merge';
-import { packBackups } from '../cloud/backupPack';
 
 /*
  * Two devices and one account, through the real syncNow. A "device" is a localStorage and its careers; the fake server
  * merges an upload with what it holds, as server/sync.ts does.
  */
-const h = vi.hoisted(() => ({ userId: 'me', cloud: null as unknown, careers: [] as unknown[], offline: false, backup: null as string | null }));
+const h = vi.hoisted(() => ({ userId: 'me', cloud: null as unknown, careers: [] as unknown[], offline: false }));
 vi.mock('../cloud/account', () => {
   let state = { status: 'signedIn', profile: null, sync: { state: 'idle', at: null, message: null } } as Record<string, unknown>;
-  const row = (columns: string) => (columns === 'data' ? (h.cloud ? { data: structuredClone(h.cloud) } : null) : { [columns]: h.backup });
+  const row = () => (h.cloud ? { data: structuredClone(h.cloud) } : null);
   return {
-    supa: async () => ({ from: () => ({ select: (columns: string) => ({ eq: () => ({ maybeSingle: async () => (h.offline ? { data: null, error: { message: 'offline' } } : { data: row(columns), error: null }) }) }) }) }),
+    supa: async () => ({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => (h.offline ? { data: null, error: { message: 'offline' } } : { data: row(), error: null }) }) }) }) }),
     accessToken: () => 'token', getAccount: () => ({ ...state, userId: h.userId }), setAccount: (p: Record<string, unknown>) => { state = { ...state, ...p }; },
     refreshProfile: async () => null, updateProfile: async () => null, SIGNED_IN_EVENT: 'x',
   };
@@ -22,7 +21,7 @@ vi.mock('../career/storage', () => ({
   listCareers: async () => h.careers as CareerMeta[],
   restoreCareers: async ({ metas }: { metas: CareerMeta[] }) => { for (const m of metas) h.careers = [...(h.careers as CareerMeta[]).filter(c => c.id !== m.id), m]; },
 }));
-const { syncNow: sync, restoreProgressBackup } = await import('../cloud/sync');
+const { syncNow: sync } = await import('../cloud/sync');
 // One page stands in for both devices here, so its own "nothing new to send" memory must not skip an upload.
 const syncNow = () => sync(true);
 const { loadCareer, loadParked, swapParked, saveCareer, saveParked } = await import('../yourCareer/yourCareer');
@@ -43,7 +42,7 @@ const cloudRun = () => { const r = JSON.parse((h.cloud as ProgressBlob).storage[
 
 beforeEach(() => {
   for (const k of Object.keys(devices)) delete devices[k];
-  current = ''; localStorage.clear(); h.careers = []; h.cloud = null; h.offline = false; h.backup = null;
+  current = ''; localStorage.clear(); h.careers = []; h.cloud = null; h.offline = false;
   globalThis.fetch = vi.fn(async (_u: unknown, init?: RequestInit) => {
     if (h.offline) throw new Error('offline');
     const raw = init!.body as string | Uint8Array<ArrayBuffer>;
@@ -120,22 +119,5 @@ describe('two devices, one account', () => {
     expect(localStorage.getItem('cv-favorites')).toBe('{"a":2}');
     // Each device keeps its own app look, as before.
     expect(localStorage.getItem('cv-theme')).toBe('phone-look');
-  });
-});
-
-describe('bringing back a backup', () => {
-  it('returns what is missing and never lowers what is newer', async () => {
-    use('pc'); setRun(run(1, 8)); localStorage.setItem('cv-street-best', '40'); localStorage.setItem('cv-hunt-album', '["b"]');
-    h.backup = await packBackups({ 'cv-your-career': JSON.stringify(run(1, 3)), 'cv-street-best': '12', 'cv-hunt-album': '["a"]', 'cv-story-endings': '{"finished":2,"tiers":{}}' }, null);
-    await restoreProgressBackup('day');
-    expect(at()).toEqual([1, 8]); expect(localStorage.getItem('cv-street-best')).toBe('40');
-    expect(JSON.parse(localStorage.getItem('cv-hunt-album')!).sort()).toEqual(['a', 'b']);
-    expect(JSON.parse(localStorage.getItem('cv-story-endings')!)).toMatchObject({ finished: 2 });
-    await expect(restoreProgressBackup('week')).rejects.toThrow('no longer there');
-  });
-  it('changes nothing when the backup is damaged', async () => {
-    use('pc'); localStorage.setItem('cv-street-best', '40'); h.backup = '\\x1f8b00';
-    await expect(restoreProgressBackup('day')).rejects.toThrow();
-    expect(localStorage.getItem('cv-street-best')).toBe('40');
   });
 });

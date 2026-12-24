@@ -18,7 +18,7 @@ export const UPDATE_51_MIGRATIONS = [
   { id: 'dailyClutch', file: '20261223130000_daily_clutch.sql', label: 'Daily Clutch set' },
   { id: 'bestFinish', file: '20261223140000_ranked_best_finish.sql', label: 'Best Ranked finish badge' },
   { id: 'awardRace', file: '20261223150000_gm_award_race.sql', label: 'GM of the Week race' },
-  { id: 'registerPerks', file: '20261224200000_register_perks.sql', label: 'Progress backups and community events' },
+  { id: 'registerPerks', file: '20261224200000_register_perks.sql', label: 'Community events and the nightly tidy-up' },
 ] as const;
 
 /** PostgREST and Postgres codes for a table, view, column or function that isn't there. */

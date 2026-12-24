@@ -1682,128 +1682,6 @@ function addReceipts(storage, receipts) {
 	} : storage;
 }
 //#endregion
-//#region src/storage/packSnapshot.ts
-async function pipe(bytes, transform) {
-	const writer = transform.writable.getWriter();
-	writer.write(bytes).catch(() => {});
-	writer.close().catch(() => {});
-	const reader = transform.readable.getReader();
-	const chunks = [];
-	let size = 0;
-	for (;;) {
-		const { done, value } = await reader.read();
-		if (done) break;
-		chunks.push(value);
-		size += value.byteLength;
-	}
-	const out = new Uint8Array(size);
-	let at = 0;
-	for (const c of chunks) {
-		out.set(c, at);
-		at += c.byteLength;
-	}
-	return out;
-}
-const isGzip = (bytes) => bytes.length > 2 && bytes[0] === 31 && bytes[1] === 139;
-async function packJson(value) {
-	const bytes = new TextEncoder().encode(JSON.stringify(value));
-	return typeof CompressionStream === "undefined" ? bytes : pipe(bytes, new CompressionStream("gzip"));
-}
-async function unpackJson(bytes) {
-	if (isGzip(bytes) && typeof DecompressionStream === "undefined") throw new Error("This browser cannot open compressed backups. Try a current Chrome, Edge, Firefox or Safari.");
-	const raw = isGzip(bytes) ? await pipe(bytes, new DecompressionStream("gzip")) : bytes;
-	return JSON.parse(new TextDecoder().decode(raw));
-}
-//#endregion
-//#region src/cloud/backupPack.ts
-const toHex = (bytes) => {
-	let out = "\\x";
-	for (const b of bytes) out += (b < 16 ? "0" : "") + b.toString(16);
-	return out;
-};
-function fromHex(text) {
-	if (!/^\\x(?:[0-9a-f]{2})*$/i.test(text)) throw new Error("That backup could not be read.");
-	const out = new Uint8Array((text.length - 2) / 2);
-	for (let i = 0; i < out.length; i++) out[i] = parseInt(text.slice(2 + i * 2, 4 + i * 2), 16);
-	return out;
-}
-const packedBytes = (text) => (text.length - 2) / 2;
-async function packBackups(day, week) {
-	const keys = {};
-	for (const k of /* @__PURE__ */ new Set([...Object.keys(day), ...Object.keys(week ?? {})])) {
-		const a = week?.[k] ?? null, b = day[k] ?? null;
-		keys[k] = b !== null && (!week || a === b) ? b : [a, b];
-	}
-	return toHex(await packJson({
-		v: 1,
-		week: !!week,
-		keys
-	}));
-}
-async function unpackBackups(text) {
-	const packed = await unpackJson(fromHex(text));
-	if (packed?.v !== 1 || !packed.keys || typeof packed.keys !== "object") throw new Error("That backup could not be read.");
-	const day = {}, week = {};
-	for (const [k, v] of Object.entries(packed.keys)) {
-		const [a, b] = Array.isArray(v) ? v : [v, v];
-		if (typeof a === "string") week[k] = a;
-		if (typeof b === "string") day[k] = b;
-	}
-	return {
-		day,
-		week: packed.week ? week : null
-	};
-}
-/** A database without the backup columns yet: sync goes on without them, and looks again later. */
-let missingUntil = 0;
-const noColumns = (e) => /42703|PGRST204|column .* does not exist/i.test(String(e));
-async function readProgress(env, id, now, f) {
-	const get = async (columns) => (await rest(env, "GET", `progress?user_id=eq.${id}&select=${columns}`, void 0, void 0, f))?.[0];
-	if (now.getTime() >= missingUntil) try {
-		return {
-			row: await get("data,updated_at,day_at,week_at"),
-			backups: true
-		};
-	} catch (e) {
-		if (!noColumns(e)) throw e;
-		missingUntil = now.getTime() + 6e5;
-	}
-	return {
-		row: await get("data,updated_at"),
-		backups: false
-	};
-}
-const older = (at, now, ms) => !at || now.getTime() - Date.parse(at) >= ms;
-/** Keeps `before` (the progress about to be written over) when a day has passed since the last copy. Never fails a sync. */
-async function keepBackup(env, id, before, row, now, f) {
-	if (!older(row.day_at, now, 864e5)) return false;
-	try {
-		let week = null, weekAt = row.week_at ?? null;
-		if (row.day_at) {
-			const text = (await rest(env, "GET", `progress?user_id=eq.${id}&select=backup`, void 0, void 0, f))?.[0]?.backup;
-			const last = text ? await unpackBackups(text).catch(() => null) : null;
-			if (last && older(row.week_at, now, 6048e5)) {
-				week = last.day;
-				weekAt = row.day_at;
-			} else week = last?.week ?? null;
-		}
-		let backup = await packBackups(before, week);
-		if (week && packedBytes(backup) > 15e4) {
-			week = null;
-			backup = await packBackups(before, null);
-		}
-		await rest(env, "PATCH", `progress?user_id=eq.${id}`, {
-			backup,
-			day_at: now.toISOString(),
-			week_at: week ? weekAt : null
-		}, "return=minimal", f);
-		return true;
-	} catch (e) {
-		console.error("sync: backup skipped", e instanceof Error ? e.message : String(e));
-		return false;
-	}
-}
-//#endregion
 //#region src/retention/week.ts
 /** ISO week in UTC, e.g. "2026-W39". Weeks start on Monday. */
 function weekKey(now = /* @__PURE__ */ new Date()) {
@@ -12119,7 +11997,7 @@ function tidyRuns(playing, lists, dropped) {
 	}
 	return {
 		playing,
-		parked: list.slice(0, 3)
+		parked: list.slice(0, 1)
 	};
 }
 /** Merges one stored value. `local` wins ties for per-device choices (the frame and floor you just equipped). */
@@ -13194,7 +13072,7 @@ async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch)
 			blob = null;
 		}
 		if (!blob) return json$3({ error: "Bad progress data." }, 400);
-		const { row: stored, backups } = await readProgress(env, id, now, f);
+		const stored = (await rest(env, "GET", `progress?${eq}&select=data,updated_at`, void 0, void 0, f))?.[0];
 		if (stored && now.getTime() - Date.parse(stored.updated_at) < 3e3) return json$3({
 			error: "Syncing too often.",
 			retry: true
@@ -13217,7 +13095,6 @@ async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch)
 			...blob,
 			storage: addReceipts(blob.storage, events)
 		};
-		if (stored && prev && backups) await keepBackup(env, id, prev.storage, stored, now, f);
 		const own = (rows) => rows.map((r) => ({
 			...r,
 			user_id: id

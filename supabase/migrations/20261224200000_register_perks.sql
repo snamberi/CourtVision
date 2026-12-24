@@ -1,21 +1,16 @@
--- Reasons to register: automatic progress backups, community events, and a nightly tidy-up that keeps them small.
+-- Reasons to register: community events, and a nightly tidy-up.
 -- Paste the whole file into Supabase's SQL Editor and run it. Safe to run again.
 --
 -- What it adds:
---   * Three columns on public.progress: two older copies of a player's progress, compressed together in the row they
---     already have and written over in place, and the dates they were taken. No new rows.
 --   * public.community_events: one row for each event the owner starts. Taking part and rewards add no rows.
---   * A nightly job that thins the GM award marks to about 13 rows a player (they grew by one a day, for good), clears
---     the backups of accounts unused for 120 days (their progress itself stays) and removes events older than 120 days.
--- The welcome pack, anniversaries, member cosmetics and award titles need nothing here: the server works them out.
+--   * A nightly job that thins the GM award marks to about 13 rows a player (they grew by one a day, for good) and
+--     removes events older than 120 days.
+-- Nothing here is stored per player. The welcome pack, anniversaries, member cosmetics and award titles need nothing
+-- in the database: the server works them out.
 begin;
 
-alter table public.progress
-  add column if not exists backup bytea,
-  add column if not exists day_at timestamptz,
-  add column if not exists week_at timestamptz;
--- The copies arrive gzip-compressed, so Postgres needn't try again.
-alter table public.progress alter column backup set storage external;
+-- An earlier draft of this file kept older copies of each player's progress. If it was ever run, they go again here.
+alter table public.progress drop column if exists backup, drop column if exists day_at, drop column if exists week_at;
 
 create table if not exists public.community_events (
   id integer generated always as identity primary key,
@@ -70,8 +65,6 @@ begin
     where m.day < p_today - 8
       and not exists (select 1 from needed n where n.user_id = m.user_id and n.day = m.day);
   end if;
-  update public.progress set backup = null, day_at = null, week_at = null
-  where updated_at < p_today - interval '120 days' and backup is not null;
   delete from public.community_events where week < pg_catalog.to_char(p_today - 120, 'IYYY-"W"IW');
 end;
 $$;

@@ -9,7 +9,6 @@ vi.mock('../cloud/account', async importOriginal => {
   return { ...real, cloudEnabled: true, useAccount: state, getAccount: state };
 });
 vi.mock('../cloud/eventsClient', () => ({ loadLiveEvents: async () => h.events }));
-vi.mock('../cloud/progressBackups', () => ({ listProgressBackups: async () => ({ day: '2026-12-23T10:00:00Z', week: null }), loadProgressBackup: vi.fn() }));
 const { CloudRoot } = await import('../components/cloud/CloudRoot');
 const { WelcomeSignIn } = await import('../components/cloud/WelcomeSignIn');
 const { REGISTER_PERKS } = await import('../components/cloud/RegisterPerks');
@@ -97,11 +96,11 @@ describe('once registered', () => {
     first.unmount(); render(<MemberRewards />);
     expect(screen.queryByText('Your welcome pack is here')).toBeNull();
   });
-  it('shows the next anniversary and the backups on the profile', async () => {
-    h.status = 'signedIn';
-    render(<MemberPanel />);
+  it('shows since when you are registered and the next anniversary on the profile', () => {
+    const out = render(<MemberPanel />); expect(out.container.innerHTML).toBe(''); out.unmount();
+    h.status = 'signedIn'; render(<MemberPanel />);
     expect(screen.getByText(/Registered since .*2026/)).toBeTruthy();
-    await waitFor(() => expect(screen.getByText('Bring back')).toBeTruthy());
+    expect(screen.getByRole('list', { name: 'Account anniversaries' }).children).toHaveLength(4);
   });
   it('shows an event to everyone, with registering as a guest\'s way in, and nothing when there is none', async () => {
     const none = render(<CommunityEvents onPlay={vi.fn()} />);

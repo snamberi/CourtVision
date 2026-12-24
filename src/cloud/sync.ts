@@ -1,5 +1,3 @@
-import type { BackupSlot } from './backupPack';
-import { loadProgressBackup } from './progressBackups';
 import { includeLocalRankedResults } from '../hunt/storage';
 import { SYNC_KEYS, CHOICE_KEYS, mergeStorage, mergeCareers, type ProgressBlob } from './merge';
 import { packColors } from '../profile/trophyRoad';
@@ -184,20 +182,6 @@ export function syncNow(force = false): Promise<void> {
     }
   })().finally(() => { running = null; });
   return running;
-}
-
-/**
- * Brings back an older copy of the account's progress: whatever is missing here returns, and nothing newer is lost,
- * because the copy goes through the same merge as another device would, with this device's choices standing.
- */
-export async function restoreProgressBackup(slot: BackupSlot): Promise<void> {
-  const userId = getAccount().userId;
-  if (!userId) throw new Error('Sign in first.');
-  if (running) await running;
-  const copy = await loadProgressBackup(slot);
-  if (getAccount().userId !== userId) throw new Error('Account changed. Try again.');
-  writeLocal(mergeStorage(readLocal(), copy));
-  await syncNow(true);
 }
 
 /** Syncs a little after progress changes (many changes in a row make one sync). */

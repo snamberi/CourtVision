@@ -9,11 +9,11 @@ import './registerPerks.css';
 
 /*
  * What a free account gives, shown wherever the game asks someone to register. Each line is something a player really
- * gets; the note says what an account doesn't do. Keep it in step with memberPerks.ts and server/backups.ts.
+ * gets; the note says what an account doesn't do. Keep it in step with memberPerks.ts and SYNC_KEYS (cloud/merge.ts).
  */
 export const REGISTER_PERKS: { icon: string; title: string; text: string }[] = [
-  { icon: 'lock', title: 'Automatic cloud backups', text: 'Your records, collection, level and finished careers save by themselves. Two older copies are kept too, so you can bring something back.' },
-  { icon: 'menuPhone', title: 'Play on any device', text: 'Sign in on your phone or computer and that progress is there, along with the player you are playing in Your Career.' },
+  { icon: 'lock', title: 'Automatic cloud saves', text: 'Your records, collection, level and finished careers save to your account by themselves, so clearing your browser or losing your phone doesn\'t lose them.' },
+  { icon: 'menuPhone', title: 'Play on any device', text: 'Sign in on your phone or computer and all of that is there, along with the player you are playing in Your Career.' },
   { icon: 'gift', title: 'A welcome pack, once', text: 'Coins, spins, gems and two looks for your profile, as soon as you register.' },
   { icon: 'jersey', title: 'Looks only members have', text: 'The Founding GM title and frame, the Signed Ink name colour and the Members\' Ball icon.' },
   { icon: 'crown', title: 'Leaderboards and GM awards', text: 'Your results go on the boards, and you can win GM of the Week, Month and Year, with a title to wear.' },

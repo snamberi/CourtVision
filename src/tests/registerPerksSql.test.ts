@@ -48,13 +48,14 @@ describe('register perks migration', () => {
     await as(OWNER); expect((await db.query('select id from public.community_events')).rows).toHaveLength(1);
     await db.exec('delete from public.community_events; reset role;');
   });
-  it('keeps backups private, and clears them only for accounts long unused', async () => {
-    await db.exec(`reset role; insert into public.progress(user_id, data, updated_at, backup, day_at) values ('${PLAYER}', '{}', now(), '\\x1f8b', now()), ('${id(2)}', '{"kept":1}', now() - interval '130 days', '\\x1f8b', now() - interval '131 days')`);
-    await as(PLAYER); expect((await db.query('select user_id from public.progress')).rows).toHaveLength(1);
-    await expect(db.exec("update public.progress set backup = null")).rejects.toMatchObject({ code: '42501' });
-    await expect(db.exec('select cv_dev_private.tidy_up()')).rejects.toMatchObject({ code: '42501' });
+  it('stores nothing per player, and takes out the columns of an earlier draft without touching progress', async () => {
+    await db.exec(`reset role; alter table public.progress add column backup bytea, add column day_at timestamptz, add column week_at timestamptz;
+      insert into public.progress(user_id, data, updated_at, backup) values ('${id(2)}', '{"kept":1}', now() - interval '130 days', '\\x1f8b')`);
+    await db.exec(read('20261224200000_register_perks.sql'));
+    await as(PLAYER); await expect(db.exec('select cv_dev_private.tidy_up()')).rejects.toMatchObject({ code: '42501' });
     await db.exec('reset role; select cv_dev_private.tidy_up();');
-    expect((await db.query("select data ->> 'kept' as kept, backup is null as cleared from public.progress order by user_id")).rows).toEqual([{ kept: null, cleared: false }, { kept: '1', cleared: true }]);
+    expect((await db.query("select column_name as c from information_schema.columns where table_schema = 'public' and table_name = 'progress' order by ordinal_position")).rows.map(r => (r as { c: string }).c)).toEqual(['user_id', 'data', 'size', 'updated_at']);
+    expect((await db.query('select data from public.progress')).rows).toEqual([{ data: { kept: 1 } }]);
   });
   it('gives exactly the same GM awards with thinned marks, at about 13 rows a player', async () => {
     // Twelve GMs over 14 months: some join late, one stops, days are missed. Awards are run both ways and compared.

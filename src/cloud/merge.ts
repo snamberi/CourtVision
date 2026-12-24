@@ -160,7 +160,8 @@ function furtherRun(local: string, cloud: string): string {
   const at = (r: Run) => (r.done ? 1000 : 0) + r.seasons!.length;
   return at(b) > at(a) ? cloud : local;
 }
-export const PARKED_RUNS = 3;
+/** One is enough for a phone and a computer, and keeps what is stored small. */
+export const PARKED_RUNS = 1;
 /**
  * The runs set aside, put in order: each one once, at the point it got furthest, without the one being played (which
  * takes over a copy that got further). `dropped` is a run about to be replaced in the cloud because two devices were

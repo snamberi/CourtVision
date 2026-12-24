@@ -178,14 +178,13 @@ Update 51 lets one league run across generations of careers, gives Ranked its ow
 ## Registered players
 
 - **The register popup.** The first-visit popup, the sign-in window and the leaderboard popup show the welcome pack as pictures, what this device already has to keep, and all seven things a free account gives. Playing without an account stays one tap away.
-- **Automatic backups.** Your progress keeps two older copies in your account: one from the last day you played and one from about a week before. Bring one back from your profile: missing records return, and nothing newer is lowered.
 - **Safer sync.** A device that hasn't synced for a while takes the newer Your Career season, favourites, ratings and saved characters instead of writing over them. When two devices each played their own Your Career player, both are kept.
 - **Welcome pack, once.** 1,000 coins, 5 Relic Spins, 1 Lucky Spin, 20 gems, the Members' Ball icon and the Signed Ink name colour. Existing accounts get it at their next sync.
 - **Account anniversaries.** 1 month: 500 coins and 2 spins. 6 months: 1,500 coins, 5 spins, a Lucky Spin, 10 gems and the Letterman name colour. Every year: 3,000 coins, 10 spins, 2 Lucky Spins and 25 gems, with a title for each of the first five years and the Anniversary Ball icon in the first. The profile shows how far along you are.
 - **Award titles.** Winning GM of the Week, Month or Year, All-GM or Legacy Maker unlocks that title to wear.
 - **Community events.** The owner picks a weekly board, a week, a number of players and a reward in Dev Panel, Community, Events. It shows on the main menu, and everyone who posted a score is paid once the number is reached. The form shows the card players will see while you fill it in.
 
-Run `supabase/migrations/20261224200000_register_perks.sql` before this goes live. Without it the game works as before, but there are no older copies and no events.
+Run `supabase/migrations/20261224200000_register_perks.sql` before this goes live. It adds one small table for events and a nightly tidy-up, and nothing per player. Without it the game works as before, but you can't start an event and old GM award marks keep piling up.
 
 ## Community and Dev Panel
 
