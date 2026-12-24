@@ -163,6 +163,15 @@ Update 51 lets one league run across generations of careers, gives Ranked its ow
 - **Poll and giveaway reports.** Preview polls, schedule their closing time, and review turnout and votes over time. Preview giveaway eligibility and track delivery, claims, and reported failures.
 - **Activity and release tools.** See returning players, where people stop in each mode, simulation timings, and save recovery. The **Release Workspace** can draft and preview announcements, pull in shipped poll ideas, and track build, migration, and preview checks.
 
+## Fixes
+
+- **Development.** Players with a development rate of 100 or more now reach their potential in that season, as the setting promises.
+- **Playtime in overtime.** A player you set to 0 minutes stays on the bench in overtime too.
+- **Fuller AI rosters.** AI teams over the cap fill a thin roster with minimum deals in free agency.
+- **League analytics.** Most improved and most declined players fill in once preseason ends and the new ratings show.
+- **Create Anything.** Unlocking extended ratings changes nothing until a rating goes past 120.
+- **Spacing.** Rows of buttons wrap onto a second line instead of overlapping on narrow screens, tight gaps between buttons are wider, and the new Update 51 panels have their own spacing.
+
 ## 82–0 board rollout (release operator)
 
 The shared opponent cutover is set to **2026-W53**, Monday December 28 at 00:00 UTC (moved from December 21, which passed before the release). Ship the SQL migration, sync API and client together before that boundary. If the full stack will miss it, move the cutoff to the first Monday at or after the planned coordinated deployment **before applying the migration**: update `src/perfect/rules.ts`, the migration and schema predicates, release notes and boundary fixtures, then regenerate the sync bundle. Do not launch the new boards partway through a week and count it as a full competition.

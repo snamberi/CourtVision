@@ -3,6 +3,7 @@
 //   npm run generate:pages
 import { UPDATE_50 } from '../src/content/update50.ts';
 import { UPDATE_50_1 } from '../src/content/update501.ts';
+import { UPDATE_51 } from '../src/content/update51.ts';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -82,6 +83,7 @@ const pages = content.pages;
 const changelog = pages.find(p => p.path === 'changelog.html');
 if (changelog) {
   changelog.sections.unshift(
+    { h2: UPDATE_51.title, blocks: [{ type: 'ul', items: UPDATE_51.items }] },
     { h2: UPDATE_50_1.title, blocks: [{ type: 'ul', items: UPDATE_50_1.items }] },
     { h2: 'Update 50', blocks: [{ type: 'ul', items: UPDATE_50.items }] },
   );
