@@ -24,8 +24,8 @@ const RARITY: Record<string, ShopRarity> = {
   'shop-aurora': 'legendary', 'shop-sunset': 'epic', 'shop-toxic': 'rare', 'shop-ruby': 'epic', 'shop-ocean': 'rare', 'shop-royal': 'legendary',
   'shop-tc-emerald': 'epic', 'shop-tc-magma': 'epic', 'shop-tc-candy': 'rare', 'shop-tc-void': 'legendary',
 };
-/** Relic Shop keys: not the secret pieces, and not the holiday event pieces (those have their own shops). */
-const keyOf = (rule: object) => ('shop' in rule && !/^(secret|evt|gem)-/.test((rule as { shop: string }).shop) ? (rule as { shop: string }).shop : null);
+/** Relic Shop keys: not the secret pieces, the holiday event pieces (those have their own shops) or the Ranked Pass pieces. */
+const keyOf = (rule: object) => ('shop' in rule && !/^(secret|evt|gem|ranked-pass)-/.test((rule as { shop: string }).shop) ? (rule as { shop: string }).shop : null);
 const priced = (c: Omit<ShopCosmetic, 'rarity' | 'price'>): ShopCosmetic => { const rarity = RARITY[c.key] ?? 'rare'; return { ...c, rarity, price: SHOP_COSMETIC_PRICE[rarity] }; };
 
 export const SHOP_COSMETICS: ShopCosmetic[] = [
