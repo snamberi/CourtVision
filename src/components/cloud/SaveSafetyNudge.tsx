@@ -27,7 +27,7 @@ export function SaveSafetyNudge() {
   const later = () => { try { localStorage.setItem(SNOOZE_KEY, String(Date.now() + SNOOZE_MS)); } catch { /* storage blocked */ } setHidden(true); };
   return <div className="save-nudge" role="status">
     <PixelIcon name="lock" size={18} />
-    <span><b>{what ? `${what[0].toUpperCase()}${what.slice(1)}` : 'Your saves'} only live in this browser.</b> Clear your history or switch devices and it is gone. Sign in (free) to keep everything on any device.</span>
+    <span><b>{what ? `${what[0].toUpperCase()}${what.slice(1)}` : 'Your saves'} only live in this browser.</b> Clear your history or switch devices and it is gone. A free account backs up your records, collection and finished careers by itself.</span>
     <button className="primary" onClick={() => { track('claim_rank', { step: 'save-nudge' }); openSignIn(); }}>Keep my progress</button>
     <button className="link-button" onClick={later}>Remind me later</button>
   </div>;

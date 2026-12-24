@@ -21,11 +21,11 @@ const keyHeaders = (key: string): Record<string, string> => (key.startsWith('sb_
 export type Fetch = typeof fetch;
 
 /** The signed-in user behind an access token, or null. */
-export async function getUser(env: SupaEnv, token: string, f: Fetch = fetch): Promise<{ id: string; email?: string } | null> {
+export async function getUser(env: SupaEnv, token: string, f: Fetch = fetch): Promise<{ id: string; email?: string; created_at?: string } | null> {
   const res = await f(`${env.url}/auth/v1/user`, { headers: { apikey: env.publicKey, Authorization: `Bearer ${token}` } });
   if (!res.ok) return null;
-  const u = await res.json() as { id?: string; email?: string };
-  return u.id ? { id: u.id, email: u.email } : null;
+  const u = await res.json() as { id?: string; email?: string; created_at?: string };
+  return u.id ? { id: u.id, email: u.email, created_at: u.created_at } : null;
 }
 
 /** A PostgREST call with the service key (row level security does not apply). */

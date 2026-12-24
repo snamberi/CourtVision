@@ -13,6 +13,7 @@ import { seasonTiers, seasonTitles, seasonRule, seasonHow, SEASONS } from '../re
 import { shopOwned } from '../relics/shopOwned';
 import { SECRET_HOW } from '../relics/secretCosmetics';
 import { PASS_ICONS, PASS_NAME_COLORS, rankedPassHow } from './rankedPassCosmetics';
+import { MEMBER_COSMETICS, YEAR_TITLES } from './memberPerks';
 
 /** Complete team sets and legendary cards in the album (read straight from storage; see cards/cards.ts). */
 function albumCounts(read: Read): { sets: number; legendary: number } {
@@ -209,6 +210,9 @@ export const ICONS: IconDef[] = [
   // Holiday events: bought with event coins while the event is on (retention/holidayShop.ts).
   { id: 'evt-halloween-icon', name: "Jack-o'-ball", base: 'ball', recolor: { o: '#ff7a1a', O: '#1a1024' }, anim: 'flicker' as IconAnim, rule: { shop: 'evt-halloween-icon' } as Rule, how: 'Spooky Season event shop' },
   { id: 'evt-christmas-icon', name: 'Ornament', base: 'ball', recolor: { o: '#e8323c', O: '#ffd166' }, anim: 'twinkle' as IconAnim, rule: { shop: 'evt-christmas-icon' } as Rule, how: 'Winter Wonderland event shop' },
+  // Registered players only (memberPerks.ts).
+  { id: MEMBER_COSMETICS.icon, name: "Members' Ball", base: 'ball', recolor: { o: '#1f4fd9', O: '#ffd166' }, anim: 'shine' as IconAnim, rule: { shop: MEMBER_COSMETICS.icon } as Rule, how: 'Create a free account' },
+  { id: MEMBER_COSMETICS.yearIcon, name: 'Anniversary Ball', base: 'ball', recolor: { o: '#ffd166', O: '#7a1f3d' }, anim: 'glow' as IconAnim, rule: { shop: MEMBER_COSMETICS.yearIcon } as Rule, how: 'Keep your account for 1 year' },
   ...PASS_ICONS.map(({ id, name, tier, palette }) => ({ id, name, base: id, recolor: palette, nativeGrid: true, rule: { shop: id }, how: rankedPassHow(tier) })),
 ];
 export type IconId = string;
@@ -280,6 +284,9 @@ export const NAME_COLORS: (Cosmetic & { css: string; anim?: ColorAnim })[] = [
   // Holiday events.
   { id: 'evt-halloween-color', name: 'Candy corn', css: 'linear-gradient(90deg, #ffd23f, #ff7a1a, #fff6e0, #ff7a1a, #ffd23f)', anim: 'flow' as ColorAnim, rule: { shop: 'evt-halloween-color' } as Rule, how: 'Spooky Season event shop' },
   { id: 'evt-christmas-color', name: 'Candy cane', css: 'repeating-linear-gradient(90deg, #e8323c 0 8px, #ffffff 8px 16px)', anim: 'flow' as ColorAnim, rule: { shop: 'evt-christmas-color' } as Rule, how: 'Winter Wonderland event shop' },
+  // Registered players only (memberPerks.ts).
+  { id: 'ink', name: 'Signed Ink', css: 'linear-gradient(90deg, #7fb2ff, #ffffff, #7fb2ff)', anim: 'shimmer' as ColorAnim, rule: { shop: MEMBER_COSMETICS.color } as Rule, how: 'Create a free account' },
+  { id: 'letterman', name: 'Letterman', css: 'linear-gradient(90deg, #ff7a6b, #fff3c4, #ff7a6b)', anim: 'shimmer' as ColorAnim, rule: { shop: MEMBER_COSMETICS.halfYearColor } as Rule, how: 'Keep your account for 6 months' },
   ...PASS_NAME_COLORS.map(({ id, name, tier, css, anim }) => ({ id, name, css, anim, rule: { shop: id }, how: rankedPassHow(tier) })),
 ];
 
@@ -304,6 +311,12 @@ export const HONORS: { id: string; title: string; how: string; first?: boolean }
   { id: 'ranked-3', title: 'Season Podium', how: '#3 when a ranked season ends' },
   { id: 'hunt-week-10', title: 'Weekly Hunter', how: 'Top 10% of a finished Weekly Hunt' },
   { id: 'pvp-10', title: 'PvP Elite', how: 'Top 10 in Hunt PvP' },
+  // GM awards (public.gm_awards): a title to wear for each kind won.
+  { id: 'award-year', title: 'GM of the Year', how: 'Win GM of the Year' },
+  { id: 'award-all-gm', title: 'All-GM', how: 'Make an All-GM Team' },
+  { id: 'award-month', title: 'GM of the Month', how: 'Win GM of the Month' },
+  { id: 'award-legacy', title: 'Legacy Maker', how: 'Win Legacy Maker' },
+  { id: 'award-week', title: 'GM of the Week', how: 'Win GM of the Week' },
 ];
 
 /** Titles earned by mode achievements. */
@@ -366,6 +379,8 @@ export const EVENT_TITLES: { title: string; key: string; how: string }[] = [
   { title: 'September Original', key: 'evt-anniversary-title', how: 'Available in the matching annual event shop' },
   { title: 'Pumpkin King', key: 'evt-halloween-title', how: 'Spooky Season event shop' },
   { title: 'Holiday Hooper', key: 'evt-christmas-title', how: 'Winter Wonderland event shop' },
+  // Account anniversaries (memberPerks.ts).
+  ...YEAR_TITLES,
 ];
 /** Titles from the leaderboards and the modes that are open. */
 export const earnedExtraTitles = (c: UnlockContext): string[] => [

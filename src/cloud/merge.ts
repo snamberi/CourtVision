@@ -46,8 +46,17 @@ export const SYNC_KEYS = [
   'cv-pickem', 'cv-daily-draft',
   // Your Career: the player you are playing now, and your best finished careers.
   'cv-your-career', 'cv-your-career-records',
+  // Unfinished Your Career runs set aside when two devices were each playing their own.
+  'cv-your-career-parked',
 ] as const;
 export type SyncKey = typeof SYNC_KEYS[number];
+
+/**
+ * Values with no "best of both": what you made or picked for your account. When this device hasn't touched one since
+ * its last sync, the cloud's copy is the newer one and is taken; otherwise this device's stands. (Theme, menu style and
+ * phone layout are left out on purpose: each device keeps its own.) No clock is involved, so a wrong one can't matter.
+ */
+export const CHOICE_KEYS = ['cv-your-career', 'cv-your-career-parked', 'cv-avatar-presets-v1', 'cv-my-ratings', 'cv-favorites', 'cv-profile-name', 'cv-profile-public', 'cv-trophy-case', 'cv-profile-equip'] as const satisfies readonly SyncKey[];
 
 const parse = <T>(raw: string | null | undefined, fallback: T): T => { if (!raw) return fallback; try { return JSON.parse(raw) as T ?? fallback; } catch { return fallback; } };
 const max = (a?: number | null, b?: number | null) => Math.max(a ?? 0, b ?? 0);
@@ -140,6 +149,26 @@ function mergeOwners(a: Obj[], b: Obj[]): Obj[] {
   return [...byKey.values()];
 }
 
+type Run = { v?: number; seed?: number; name?: string; done?: boolean; seasons?: unknown[] };
+const readRun = (raw: string | null | undefined) => { const r = parse<Run | null>(raw, null); return r && r.v === 1 && Array.isArray(r.seasons) ? r : null; };
+const sameRun = (a: Run, b: Run) => a.seed === b.seed && a.name === b.name;
+/** Two copies of the same Your Career run: the one that has gone further. Two different runs: this device's. */
+function furtherRun(local: string, cloud: string): string {
+  const a = readRun(local), b = readRun(cloud);
+  if (!a) return b ? cloud : local;
+  if (!b || !sameRun(a, b)) return local;
+  const at = (r: Run) => (r.done ? 1000 : 0) + r.seasons!.length;
+  return at(b) > at(a) ? cloud : local;
+}
+export const PARKED_RUNS = 3;
+/** The run this device's copy is about to replace in the cloud, set aside instead of lost: two devices each played their own. */
+function parkRun(parked: string | undefined, kept: string | undefined, dropped: string | undefined): string | undefined {
+  const lost = readRun(dropped), mine = readRun(kept);
+  if (!lost || lost.done || !lost.seasons!.length || (mine && sameRun(mine, lost))) return parked;
+  const list = parse<Run[]>(parked, []).filter(r => r && !sameRun(r, lost));
+  return JSON.stringify([lost, ...list].slice(0, PARKED_RUNS));
+}
+
 /** Merges one stored value. `local` wins ties for per-device choices (the frame and floor you just equipped). */
 export function mergeValue(key: SyncKey, local: string | null | undefined, cloud: string | null | undefined): string | null {
   if (key === 'cv-activity-score') return JSON.stringify(mergeActivityScore(cleanActivityScore(parse(local, {})), cleanActivityScore(parse(cloud, {}))));
@@ -164,7 +193,8 @@ export function mergeValue(key: SyncKey, local: string | null | undefined, cloud
     case 'cv-bonus-xp': return JSON.stringify(mergeBonusLog(readBonusLog(() => local), readBonusLog(() => cloud)));
     case 'cv-perfect-records': return JSON.stringify(mergePerfectRecords(loadPerfectRecords(() => local), loadPerfectRecords(() => cloud)));
     case 'cv-record-book': return JSON.stringify(mergeRecordBook(readRecordBook(() => local), readRecordBook(() => cloud)));
-    case 'cv-your-career': return local;
+    case 'cv-your-career': return furtherRun(local, cloud);
+    case 'cv-your-career-parked': return local;
     case 'cv-your-career-records': { type R = { name: string; at: number; legacy: number }; const all = [...parse<R[]>(local, []), ...parse<R[]>(cloud, [])]; return JSON.stringify([...new Map(all.map(r => [`${r.name}-${r.at}`, r])).values()].sort((a, b) => b.legacy - a.legacy).slice(0, 10)); }
     case 'cv-activity': return JSON.stringify(mergeActivity(readActivity(() => local), readActivity(() => cloud)));
     // What you show on your public profile: this device's choice.
@@ -217,11 +247,25 @@ export function mergeValue(key: SyncKey, local: string | null | undefined, cloud
   }
 }
 
-export function mergeStorage(local: Record<string, string>, cloud: Record<string, string>): Record<string, string> {
+/**
+ * Merges this device's values with the cloud's. `untouched` holds the CHOICE_KEYS this device hasn't changed since its
+ * last sync; `changedThere` says the cloud's copy of a key isn't the one this device last saw.
+ */
+export function mergeStorage(local: Record<string, string>, cloud: Record<string, string>, seen?: { untouched: ReadonlySet<string>; changedThere: (key: string) => boolean }): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const k of SYNC_KEYS) { const v = mergeValue(k, local[k], cloud[k]); if (v != null) out[k] = v; }
+  for (const k of SYNC_KEYS) {
+    const v = seen?.untouched.has(k) && cloud[k] ? (k === 'cv-your-career' && local[k] ? newerCopy(local[k], cloud[k]) : cloud[k]) : mergeValue(k, local[k], cloud[k]);
+    if (v != null) out[k] = v;
+  }
+  // Both devices played their own run since they last met: this device keeps playing its own, the other is set aside.
+  if (seen && !seen.untouched.has('cv-your-career') && seen.changedThere('cv-your-career')) {
+    const parked = parkRun(out['cv-your-career-parked'], out['cv-your-career'], cloud['cv-your-career']);
+    if (parked) out['cv-your-career-parked'] = parked;
+  }
   return out;
 }
+/** The cloud's run, unless it is an earlier point of the very run on this device. */
+const newerCopy = (local: string, cloud: string) => { const a = readRun(local), b = readRun(cloud); return a && b && sameRun(a, b) ? furtherRun(cloud, local) : cloud; };
 
 /** Careers: the newer copy of each (a retired one never goes back to active). */
 export function mergeCareers<T extends { id: string; updatedAt: number; status: string }>(local: T[], cloud: T[]): T[] {

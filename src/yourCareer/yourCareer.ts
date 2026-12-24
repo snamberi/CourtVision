@@ -604,6 +604,22 @@ export function loadCareer(): YcState | null {
 export function saveCareer(s: YcState | null): void {
   try { if (s) localStorage.setItem(YC_KEY, JSON.stringify(s)); else localStorage.removeItem(YC_KEY); } catch { /* storage blocked */ }
 }
+/** Unfinished runs set aside because two devices each had their own (cloud/merge.ts), newest first. */
+export const YC_PARKED_KEY = 'cv-your-career-parked';
+export function loadParked(): YcState[] {
+  try { const v = JSON.parse(localStorage.getItem(YC_PARKED_KEY) ?? '[]') as unknown; return Array.isArray(v) ? (v as YcState[]).filter(s => s?.v === 1 && Array.isArray(s.seasons)) : []; } catch { return []; }
+}
+/** An empty list is stored rather than removed, so the next sync knows they were dealt with. */
+export function saveParked(list: YcState[]): void {
+  try { localStorage.setItem(YC_PARKED_KEY, JSON.stringify(list)); } catch { /* storage blocked */ }
+}
+/** Takes a parked run back up; the one being played takes its place when it is unfinished and under way. */
+export function swapParked(current: YcState | null, seed: number): YcState | null {
+  const list = loadParked(), picked = list.find(s => s.seed === seed);
+  if (!picked) return current;
+  saveParked([...(current && !current.done && current.seasons.length ? [current] : []), ...list.filter(s => s !== picked)]);
+  return picked;
+}
 export interface YcRecord { name: string; pos: Pos; nation: string; seasons: number; legacy: number; hallOfFame: boolean; trophies: number; ppg: number; at: number }
 export function loadRecords(): YcRecord[] {
   try { const v = JSON.parse(localStorage.getItem(YC_RECORDS_KEY) ?? '[]') as unknown; return Array.isArray(v) ? v as YcRecord[] : []; } catch { return []; }

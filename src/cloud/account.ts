@@ -34,6 +34,8 @@ export interface CloudProfile { id: string; username: string | null; title: stri
 export interface AccountState {
   status: 'off' | 'idle' | 'loading' | 'signedOut' | 'signedIn';
   userId: string | null; email: string | null; provider: string | null;
+  /** When the account was made (Supabase's clock): the anniversaries count from it. */
+  since?: string | null;
   profile: CloudProfile | null;
   sync: { state: 'idle' | 'syncing' | 'ok' | 'error'; at: number | null; publishedAt?: number; message: string | null; /** The last upload: unpacked bytes, bytes sent (compressed), and the careers' share. */ size?: { raw: number; wire: number; careers: number } };
 }
@@ -69,8 +71,8 @@ async function applySession(client: SupabaseClient, s: Session | null) {
   if (!s || before !== s.user.id) { setOwnerLuck(null); setOwnerSpinBonus(0); setDevBoosts([]); clearRewardSchedule(); }
   void import('./push').then(m => m.clearForeignPush(s?.user.id ?? null)).catch(() => {});
   // Passes belong to the account: signed out, this browser forgets them (they come back on sign-in).
-  if (!s) { setAccount({ status: 'signedOut', userId: null, email: null, provider: null, profile: null }); if (before) noteOwnerAccess(false); return; }
-  setAccount({ status: 'signedIn', userId: s.user.id, email: s.user.email ?? null, provider: (s.user.app_metadata?.provider as string | undefined) ?? null,
+  if (!s) { setAccount({ status: 'signedOut', userId: null, email: null, provider: null, since: null, profile: null }); if (before) noteOwnerAccess(false); return; }
+  setAccount({ status: 'signedIn', userId: s.user.id, email: s.user.email ?? null, provider: (s.user.app_metadata?.provider as string | undefined) ?? null, since: s.user.created_at ?? null,
     ...(before !== s.user.id ? { profile: null } : {}) });
   noteFoundingAccount();
   if (before !== s.user.id || !state.profile) await refreshProfile(client);

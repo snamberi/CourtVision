@@ -1,5 +1,6 @@
 import { RELEASE_TITLES, releaseTitleProgress } from '../profile/releaseTitles';
 import { syncNow } from '../cloud/sync';
+import { MemberPanel } from './cloud/MemberPanel';
 import { ProfileAbout } from './ProfileEditor';
 import { PlayTimeBar } from './cloud/ProfileExtras';
 import { ActiveRewardMultipliers, DeveloperTitle, useOwnDeveloperTitle } from './cloud/DeveloperRewards';
@@ -205,6 +206,7 @@ export function ProfilePanel({ extras, onCloset }: { /** Shown right under your 
       {signedIn && <SyncChip />}
     </div>
     <ProfileAbout ctx={ctx} level={p.level} signedIn={signedIn} username={signedIn ? name : null} />
+    {cloudEnabled && <MemberPanel />}
     {cloudEnabled && <GmAwardsBoard />}
     <ActiveRewardMultipliers />
     {extras}

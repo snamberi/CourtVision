@@ -1,5 +1,8 @@
 import type { RankedEvent } from '../src/cloud/ranked';
-import { addServerDeliveries } from './deliveries';
+import { addReceipts, addServerDeliveries } from './deliveries';
+import { keepBackup, readProgress } from './backups';
+import { awardHonors, eventReceipts } from './perks';
+import { loadRelics } from '../src/relics/relics';
 import { derive, sanitizeBlob, publicAvatar } from './derive';
 import { mergeStorage, mergeCareers } from '../src/cloud/merge';
 import { computeHonors, pvpHonor } from './honors';
@@ -61,14 +64,19 @@ export async function handleSync(req: Request, env: SupaEnv | null, now = new Da
     try { blob = sanitizeBlob(JSON.parse(text)); } catch { blob = null; }
     if (!blob) return json({ error: 'Bad progress data.' }, 400);
     // Two devices can push around the same time: merge with what is stored (best of both) instead of overwriting it.
-    const stored = ((await rest(env, 'GET', `progress?${eq}&select=data,updated_at`, undefined, undefined, f)) as { data: unknown; updated_at: string }[] | null)?.[0];
+    const { row: stored, backups } = await readProgress(env, id, now, f);
     if (stored && now.getTime() - Date.parse(stored.updated_at) < MIN_GAP_MS) return json({ error: 'Syncing too often.', retry: true }, 429);
     const prev = stored ? sanitizeBlob(stored.data) : null;
     if (prev) blob = { ...blob, storage: mergeStorage(blob.storage, prev.storage), careers: mergeCareers(careerRows(blob.careers), careerRows(prev.careers)) };
-    blob = { ...blob, storage: await addServerDeliveries(blob.storage, id, env, f) };
+    blob = { ...blob, storage: await addServerDeliveries(blob.storage, id, env, f, user.created_at, now) };
     const size = JSON.stringify(blob).length;
     if (size > MAX_RAW_BYTES) return tooLarge(size);
     const base = derive(blob, now, 0, { accountId: id });
+    // Community events this player took part in (their weekly results are worked out by now).
+    const events = await eventReceipts(env, id, base.weekly, loadRelics(k => blob!.storage[k] ?? null).deliveries ?? {}, now, f);
+    if (events.length) blob = { ...blob, storage: addReceipts(blob.storage, events) };
+    // The copy about to be written over, kept once a day.
+    if (stored && prev && backups) await keepBackup(env, id, prev, stored, now, f);
     const own = <T extends object>(rows: T[]) => rows.map(r => ({ ...r, user_id: id }));
     await upsert(env, 'progress', [{ user_id: id, data: blob, size, updated_at: now.toISOString() }], 'user_id', f);
     // Leaderboard honors: compared with everyone else now; once earned they stay. A failure keeps what was there.
@@ -103,6 +111,7 @@ export async function handleSync(req: Request, env: SupaEnv | null, now = new Da
     try {
       // The owner is on no board, so it earns no board honors either.
       if (!owner && !rankedHuntFailed) honors = await computeHonors(env, id, d, now, previous, f);
+      if (!owner) honors = [...new Set([...honors, ...await awardHonors(env, id, f)])].sort();
       const ghost = ((await rest(env, 'GET', `hunt_ghosts?${eq}&select=rating`, undefined, undefined, f)) as { rating: number }[] | null)?.[0];
       if (ghost && !owner && !honors.includes('pvp-10') && await pvpHonor(env, id, ghost.rating, f)) honors = [...honors, 'pvp-10'].sort();
     } catch { /* keep the honors already earned */ }

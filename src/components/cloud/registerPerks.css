@@ -1,0 +1,27 @@
+.register-perks { list-style: none; margin: 12px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px 16px; text-align: left; }
+.register-perks li { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
+.register-perks .pixel-icon { flex: none; margin-top: 2px; color: var(--menu-accent, #ff9d3d); }
+.register-perks span { display: grid; gap: 1px; min-width: 0; }
+.register-perks b { font-size: 14px; line-height: 1.3; }
+.register-perks small { font-size: 12.5px; line-height: 1.4; color: var(--menu-muted, #aab4c3); }
+.register-perks-note { margin: 0 0 10px; }
+.register-perks-compact ul { list-style: none; margin: 10px 0 6px; padding: 0; display: grid; gap: 5px; }
+.register-perks-compact > ul > li { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; line-height: 1.35; }
+.register-perks-compact > ul .pixel-icon { flex: none; margin-top: 2px; color: var(--menu-accent, #ff9d3d); }
+.register-perks-compact summary { cursor: pointer; font-size: 13px; padding: 4px 0; color: var(--menu-accent, #ff9d3d); }
+.welcome-signin .contest-actions { position: sticky; bottom: 0; margin: 0; padding: 10px 0; background: var(--menu-surface, #192333); }
+/* One column on a phone, a little tighter, so the sign-in buttons are a short scroll away. */
+@media (max-width: 520px) {
+  .register-perks { grid-template-columns: 1fr; gap: 8px; margin: 10px 0; }
+  .register-perks b { font-size: 13.5px; }
+  .register-perks small { font-size: 12px; line-height: 1.35; }
+}
+.member-panel { margin: 12px 0; padding: 12px 14px; border: 1px solid var(--menu-line, #2a3546); border-radius: var(--menu-card-radius, 4px); display: grid; gap: 6px; }
+.member-panel h3 { margin: 0; }
+.member-panel p { margin: 0; }
+.member-backups { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+.member-backups li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.member-backups small { display: block; }
+.member-reward > span, .event-card > span { display: grid; gap: 2px; }
+.event-card meter { width: 100%; height: 10px; }
+.yc-parked { display: grid; gap: 8px; margin: 0 0 12px; }

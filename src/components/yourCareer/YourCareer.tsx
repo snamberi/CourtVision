@@ -4,7 +4,7 @@ import '../modeRooms.css';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import {
   ATTRS, ATTR_LABEL, BACKGROUNDS, LEVEL_LABEL, NATIONS, POSITIONS, QUESTIONS, START_AGE, START_YEAR,
-  archetypeOf, careerTotals, choose, draftProjection, loadCareer, loadRecords, nationOf, newCareer, ordinal, overall, playSeason, recordCareer, saveCareer, startingRatings,
+  archetypeOf, careerTotals, choose, draftProjection, loadCareer, loadParked, saveParked, swapParked, loadRecords, nationOf, newCareer, ordinal, overall, playSeason, recordCareer, saveCareer, startingRatings,
   type Answers, type Background, type Choice, type Decision, type Pos, type Ratings, type SeasonRow, type YcState,
 } from '../../yourCareer/yourCareer';
 import { noteWeekRun } from '../../retention/weekLog';
@@ -56,12 +56,24 @@ function Radar({ ratings, size = 150 }: { ratings: Ratings; size?: number }) {
 export function YourCareer({ onExit }: { onExit: () => void }) {
   const [state, setState] = useState<YcState | null>(loadCareer);
   useEffect(() => { saveCareer(state); }, [state]);
+  const [parked, setParked] = useState(loadParked);
+  const { ask, confirmation } = useConfirmation();
+  // A sync can bring a newer run from your other device, or set one aside, while this screen is open.
+  useEffect(() => {
+    const refresh = () => { const saved = loadCareer(); setState(now => (saved && JSON.stringify(saved) !== JSON.stringify(now) ? saved : now)); setParked(loadParked()); };
+    window.addEventListener('courtvision:progress', refresh);
+    return () => window.removeEventListener('courtvision:progress', refresh);
+  }, []);
   return <div className="cv-arena career-shell">
     <main className="arena-content yc mode-suite career-workspace">
       <header className="arena-heading">
         <h1>Your Career</h1>
         <button className="arena-secondary" onClick={onExit}><PixelIcon name="exit" size={16} /> Main Menu</button>
       </header>
+      {parked.length > 0 && <div className="save-nudge yc-parked" role="status"><b>Also saved from your other device</b>{parked.map(p => <span key={p.seed}>{p.name}, {p.pos}, {p.seasons.length} season{p.seasons.length === 1 ? '' : 's'}{' '}
+        <button onClick={() => { const next = swapParked(state, p.seed); setState(next); setParked(loadParked()); }}>Play this one</button>{' '}
+        <button className="link-button" onClick={() => ask({ title: `Remove ${p.name}?`, description: 'This run is deleted from your account.', confirmLabel: 'Remove', destructive: true, onConfirm: () => { saveParked(loadParked().filter(x => x.seed !== p.seed)); setParked(loadParked()); } })}>Remove</button></span>)}</div>}
+      {confirmation}
       {state ? <Board s={state} onChange={setState} onNew={() => setState(null)} /> : <Create onStart={setState} />}
     </main>
   </div>;
