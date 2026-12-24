@@ -79,10 +79,11 @@ let lastSent = '';
 
 
 /** Publishes the profile card and any new big moments. Failures are logged and never reach the player. */
-export async function publishNinefold(client: SupabaseClient, userId: string, profile: CloudProfile | null): Promise<void> {
+export async function publishNinefold(client: SupabaseClient, userId: string, profile: CloudProfile | null, achievements?: number): Promise<void> {
   if (!profile) return;
   try {
-    const { count } = await client.from('user_achievements').select('achievement_id', { count: 'exact', head: true }).eq('user_id', userId);
+    // A sync already knows how many achievements there are.
+    const count = achievements ?? (await client.from('user_achievements').select('achievement_id', { count: 'exact', head: true }).eq('user_id', userId)).count;
     const summary = buildSummary(profile, count ?? 0);
     const fingerprint = JSON.stringify({ userId, ...summary, updatedAt: undefined });
     if (fingerprint !== lastSent) {

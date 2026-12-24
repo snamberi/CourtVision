@@ -11,7 +11,7 @@ vi.mock('../cloud/account', () => {
     accessToken: () => 'token',
     getAccount: () => ({ ...state, userId: h.userId }),
     setAccount: (p: Record<string, unknown>) => { state = { ...state, ...p }; },
-    refreshProfile: async () => null,
+    refreshProfile: async () => null, applyProfile: () => {},
     updateProfile: async () => null,
     SIGNED_IN_EVENT: 'x',
   };

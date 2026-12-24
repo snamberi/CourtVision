@@ -2,7 +2,9 @@ import { includeLocalRankedResults } from '../hunt/storage';
 import { SYNC_KEYS, CHOICE_KEYS, mergeStorage, mergeCareers, type ProgressBlob } from './merge';
 import { packColors } from '../profile/trophyRoad';
 import { noteRewardXp, rewardMultiplier } from '../profile/rewardMultipliers';
-import { supa, accessToken, getAccount, setAccount, refreshProfile, SIGNED_IN_EVENT } from './account';
+import { supa, accessToken, getAccount, setAccount, refreshProfile, applyProfile, SIGNED_IN_EVENT, type CloudProfile } from './account';
+import { pullSave, noteUploaded } from './cloudCopy';
+import { hashText, type Marks } from './saveParts';
 import { listCareers, restoreCareers } from '../career/storage';
 import { noteCareers } from '../profile/profile';
 import type { CareerMeta } from '../career/career';
@@ -19,10 +21,10 @@ import { ARCADE_EVENT } from '../arcade/storage';
 import { LIKENESS_EVENT } from '../visuals/likeness';
 
 /*
- * Cloud sync: pull the account's progress, merge it with this device's (merge.ts keeps the best of both), write the
- * result here, and push it to /api/sync, which rebuilds the public boards from it. Runs after signing in, on start,
- * when the menu opens, when the tab is hidden, and a little after progress changes. Only one sync runs at a time,
- * and nothing is pushed when nothing changed.
+ * Cloud sync: pull the account's progress (only the parts this device doesn't have yet, cloudCopy.ts), merge it with
+ * this device's (merge.ts keeps the best of both), write the result here, and push it to /api/sync, which rebuilds the
+ * public boards from it. Runs after signing in, on start, when the menu opens, when the tab is hidden, and a little
+ * after progress changes. Only one sync runs at a time, and nothing is pushed when nothing changed.
  */
 
 export const PROGRESS_EVENT = 'courtvision:progress';
@@ -68,27 +70,19 @@ const writeOwner = (id: string) => { try { localStorage.setItem(OWNER_KEY, id); 
  * hasn't been changed here since, so a different one in the cloud is newer. Kept on this device only.
  */
 const AGREED_KEY = 'cv-sync-agreed';
-/** A 53-bit string hash (cyrb53): enough to tell a changed value from an unchanged one. */
-function hashOf(text: string): string {
-  let a = 0xdeadbeef, b = 0x41c6ce57;
-  for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
-  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
-  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
-  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
-}
 function readAgreed(userId: string): Record<string, string> {
   try { const v = JSON.parse(localStorage.getItem(AGREED_KEY) ?? 'null') as { user?: string; keys?: Record<string, string> } | null; return v?.user === userId && v.keys ? v.keys : {}; } catch { return {}; }
 }
 function writeAgreed(userId: string, storage: Record<string, string>, cleared: ReadonlySet<string>) {
   const before = readAgreed(userId);
-  const keys = Object.fromEntries(CHOICE_KEYS.flatMap(k => (storage[k] ? [[k, hashOf(storage[k])]] : cleared.has(k) && before[k] ? [[k, before[k]]] : [])));
+  const keys = Object.fromEntries(CHOICE_KEYS.flatMap(k => (storage[k] ? [[k, hashText(storage[k])]] : cleared.has(k) && before[k] ? [[k, before[k]]] : [])));
   try { localStorage.setItem(AGREED_KEY, JSON.stringify({ user: userId, keys })); } catch { /* storage blocked */ }
 }
 /** Which choices are unchanged here since the last sync, and whether the cloud's have changed since then. */
 function seenBy(userId: string, local: Record<string, string>, cloud: Record<string, string>) {
   const agreed = readAgreed(userId);
-  const changedThere = (k: string) => !!cloud[k] && agreed[k] !== hashOf(cloud[k]);
-  return { untouched: new Set<string>(CHOICE_KEYS.filter(k => local[k] && agreed[k] === hashOf(local[k]))), changedThere,
+  const changedThere = (k: string) => !!cloud[k] && agreed[k] !== hashText(cloud[k]);
+  return { untouched: new Set<string>(CHOICE_KEYS.filter(k => local[k] && agreed[k] === hashText(local[k]))), changedThere,
     // A Your Career run left behind here ("New career") stays gone here while the cloud still holds that same run.
     cleared: new Set<string>(!local['cv-your-career'] && agreed['cv-your-career'] && cloud['cv-your-career'] && !changedThere('cv-your-career') ? ['cv-your-career'] : []) };
 }
@@ -110,10 +104,8 @@ export function syncNow(force = false): Promise<void> {
     setAccount({ sync: { ...getAccount().sync, state: 'syncing' } });
     try {
       const client = await supa();
-      const { data, error } = await client.from('progress').select('data').eq('user_id', userId).maybeSingle();
-      if (error) throw new Error(error.message);
+      const cloud = await pullSave(client, userId);
       if (getAccount().userId !== userId) return;
-      const cloud = (data?.data ?? null) as ProgressBlob | null;
       const cloudStorage = cloud?.storage ?? {};
       const cloudCareers = (cloud?.careers ?? []) as CareerMeta[];
       const owner = readOwner(), foreign = !!owner && owner !== userId;
@@ -134,7 +126,7 @@ export function syncNow(force = false): Promise<void> {
       if (getAccount().userId !== userId) return;
       const fingerprint = JSON.stringify({ userId, storage, careers: careers.map(c => [c.id, c.updatedAt]) });
       const previousPublication = getAccount().sync.publishedAt;
-      let publishedAt = previousPublication;
+      let publishedAt = previousPublication, earned: number | undefined;
       // Both sides hold the same choices once the upload has landed, or when there was nothing to send.
       let agreed = CHOICE_KEYS.every(k => storage[k] === cloudStorage[k] || seen.cleared.has(k));
       if ((force || fingerprint !== lastPushed || Date.now() - lastPushAt > SEEN_EVERY) && !serverOff) {
@@ -148,7 +140,7 @@ export function syncNow(force = false): Promise<void> {
         const packed = await gzip(body);
         if (getAccount().userId !== userId) return;
         const res = await fetch('/api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken() ?? token}`, ...(packed ? { 'X-Sync-Encoding': 'gzip' } : {}) }, body: packed ?? body });
-        const out = await res.json().catch(() => null) as { error?: string; vault?: string; rewardXp?: number; skipped?: string[] } | null;
+        const out = await res.json().catch(() => null) as { error?: string; vault?: string; rewardXp?: number; skipped?: string[]; save?: Omit<Marks, 'p'>; profile?: CloudProfile; owner?: boolean; achievements?: number } | null;
         if (getAccount().userId !== userId) return;
         // Another sync (this device or another) just landed: try again shortly with the merged result.
         if (res.status === 429) { setAccount({ sync: { ...getAccount().sync, state: 'ok' } }); syncSoon(5_000, force); return; }
@@ -156,6 +148,7 @@ export function syncNow(force = false): Promise<void> {
         if (!res.ok) throw new Error(out?.error ?? `Sync failed (${res.status}).`);
         if (getAccount().userId !== userId) return;
         if (typeof out?.rewardXp === 'number') noteRewardXp(out.rewardXp);
+        noteUploaded(userId, cloud, payload, out?.save, out?.vault);
         if (out?.vault) writeLocal(mergeStorage(readLocal(), { 'cv-relics': out.vault }));
         if (out?.skipped?.includes('ranked_hunt')) throw new Error('Ranked is still waiting for a server receipt.');
         agreed = true;
@@ -163,7 +156,10 @@ export function syncNow(force = false): Promise<void> {
         lastPushAt = Date.now();
         publishedAt = lastPushAt;
         lastSize = { raw: body.length, wire: packed?.byteLength ?? body.length, careers: JSON.stringify(changedCareers).length };
-        await refreshProfile(client);
+        earned = out?.achievements;
+        // The server sends back the profile row it just wrote; one that doesn't yet is asked for it.
+        if (out?.profile && out.profile.id === userId) applyProfile(out.profile, !!out.owner);
+        else await refreshProfile(client);
       }
       if (getAccount().userId !== userId) return;
       // The title and frame shown on the boards follow what is equipped here.
@@ -175,7 +171,7 @@ export function syncNow(force = false): Promise<void> {
       if (agreed) writeAgreed(userId, storage, seen.cleared);
       setAccount({ sync: { state: 'ok', at: Date.now(), publishedAt, message: null, size: lastSize ?? undefined } });
       // The public Ninefold profile card (never blocks or fails the sync).
-      if (publishedAt !== previousPublication) void publishNinefold(client, userId, getAccount().profile);
+      if (publishedAt !== previousPublication) void publishNinefold(client, userId, getAccount().profile, earned);
     } catch (e) {
       if (getAccount().userId !== userId) return;
       setAccount({ sync: { ...getAccount().sync, state: 'error', message: e instanceof Error ? e.message : String(e), size: lastSize ?? undefined } });

@@ -14,7 +14,7 @@ vi.mock('../cloud/account', () => {
   return {
     supa: async () => ({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => (h.offline ? { data: null, error: { message: 'offline' } } : { data: row(), error: null }) }) }) }) }),
     accessToken: () => 'token', getAccount: () => ({ ...state, userId: h.userId }), setAccount: (p: Record<string, unknown>) => { state = { ...state, ...p }; },
-    refreshProfile: async () => null, updateProfile: async () => null, SIGNED_IN_EVENT: 'x',
+    refreshProfile: async () => null, applyProfile: () => {}, updateProfile: async () => null, SIGNED_IN_EVENT: 'x',
   };
 });
 vi.mock('../career/storage', () => ({

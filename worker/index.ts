@@ -2,6 +2,7 @@ import { handlePush, dispatchPush, pushEnv } from '../server/push';
 import { handleSync } from '../server/sync';
 import { handlePvp } from '../server/pvp';
 import { supaEnv, json } from '../server/supabase';
+import { packIdleSaves } from '../server/saves';
 import { handleHealth } from '../server/health';
 import { handleSocial } from '../server/social';
 import { BUILD_ENV, BUILD_INFO } from './buildEnv.generated';
@@ -14,7 +15,13 @@ import { BUILD_ENV, BUILD_INFO } from './buildEnv.generated';
 interface Env { ASSETS: { fetch(request: Request): Promise<Response> }; [name: string]: unknown }
 
 export default {
-  async scheduled(_event: unknown, env: Env) { const vars = { ...BUILD_ENV, ...Object.fromEntries(Object.entries(env).filter((e): e is [string,string] => typeof e[1] === 'string')) }; await dispatchPush(supaEnv(vars), pushEnv(vars)); },
+  async scheduled(_event: unknown, env: Env) {
+    const vars = { ...BUILD_ENV, ...Object.fromEntries(Object.entries(env).filter((e): e is [string,string] => typeof e[1] === 'string')) };
+    const db = supaEnv(vars);
+    await dispatchPush(db, pushEnv(vars));
+    // Once an hour: saves nobody has synced since they could be stored compressed. Before the database update there are none to find.
+    if (db && new Date().getUTCMinutes() < 5) await packIdleSaves(db).catch(() => 0);
+  },
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
     const vars = { ...BUILD_ENV, ...Object.fromEntries(Object.entries(env).filter((e): e is [string, string] => typeof e[1] === 'string' && e[1].trim() !== '')) };

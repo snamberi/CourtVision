@@ -289,4 +289,8 @@ export function mergeCareers<T extends { id: string; updatedAt: number; status: 
   return [...byId.values()];
 }
 
-export interface ProgressBlob { version: 1; updatedAt: number; storage: Record<string, string>; careers: unknown[] }
+export interface ProgressBlob {
+  version: 1; updatedAt: number; storage: Record<string, string>; careers: unknown[];
+  /** Set on what is stored in `data` when the big parts of the save are in columns of their own (saveParts.ts). */
+  parts?: true;
+}

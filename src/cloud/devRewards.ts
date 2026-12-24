@@ -21,15 +21,17 @@ export interface DevSnapshot {
 }
 
 export const DEV_REWARDS_EVENT = 'courtvision:developer-updates';
-let cache: { userId: string; data: DevSnapshot } | undefined;
+let cache: { userId: string; data: DevSnapshot; at: number } | undefined;
 const requests = new Map<string, Promise<DevSnapshot>>();
 
 export function currentDevRewards(userId: string | null): DevSnapshot | undefined {
   return cache?.userId === userId ? cache.data : undefined;
 }
 
-export function loadDevRewards(userId = getAccount().userId): Promise<DevSnapshot> {
+/** `maxAge`: an answer this recent (in ms) will do. The reward pop-ups and the inbox ask on clocks of their own. */
+export function loadDevRewards(userId = getAccount().userId, maxAge = 0): Promise<DevSnapshot> {
   if (!userId) return Promise.resolve({ title: null, boosts: [], updates: [] });
+  if (cache?.userId === userId && Date.now() - cache.at < maxAge) return Promise.resolve(cache.data);
   const pending = requests.get(userId);
   if (pending) return pending;
   const request = (async () => {
@@ -57,7 +59,7 @@ export function loadDevRewards(userId = getAccount().userId): Promise<DevSnapsho
         const notices = previous?.updates.filter(notice => notice.multiplier && multiplierIsActive(notice.multiplier)) ?? [];
         snapshot.updates = [...snapshot.updates, ...notices].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
       }
-      cache = { userId, data: snapshot };
+      cache = { userId, data: snapshot, at: Date.now() };
       setDevBoosts(snapshot.boosts);
       window.dispatchEvent(new Event(DEV_REWARDS_EVENT));
     }
