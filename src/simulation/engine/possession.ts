@@ -4,7 +4,7 @@ import type { Attributes, DrivingTendencies, PlayerId, PositionSuitability, Role
 import type { AggregatedFlags } from './effective';
 import type { RNG } from './rng';
 import type { MilestonePerformance } from './milestonePerformance';
-import type { HistoricalCourtRole, ImpactSkills } from './playerImpact';
+import { turnoverEstimate, type HistoricalCourtRole, type ImpactSkills } from './playerImpact';
 import { chooseBallHandler, computeBlockProbability, blockLength, createAnythingBlockPower, type BallHandlerCandidate } from './ballHandler';
 import { applyThreePointOverride, chooseShotType, rollContestLevel, resolveShot, resolveFreeThrow, foulDrawProbability, andOneProbability, createAnythingShotPower, THREE_POINT_TYPES, RIM_TYPES, type ShotEmphasis, type ShotType } from './shot';
 import { resolveTurnover, type TurnoverContext } from './turnover';
@@ -45,6 +45,8 @@ export interface OnCourtPlayer {
 export interface PossessionInput {
   performance?: ReadonlyMap<PlayerId, MilestonePerformance>;
   captureEvents?: boolean;
+  /** Role-v5: steals, blocks, rebounds and turnovers follow each player's recorded rates. */
+  recordedRates?: boolean;
   offense: OnCourtPlayer[]; // 5 players
   defense: OnCourtPlayer[]; // 5 players
   matchups: number[]; // for each offense index, the defense index assigned as primary defender (position-weighted, see matchups.ts)
@@ -180,6 +182,15 @@ function shotOpportunity(player: OnCourtPlayer, form?: MilestonePerformance): nu
   return hot ? Math.max(1, weight) : weight;
 }
 
+/** A real player's turnovers against the usual number for his workload (James Harden gives it away more than Chris Paul). */
+function turnoverHabit(p: OnCourtPlayer): number {
+  const role = p.historical;
+  if (role?.turnoverRate == null) return 1;
+  const usual = turnoverEstimate(role.shotRate, role.assistRate, p.attributes.offense.ballSecurity);
+  return TURNOVER_LEVEL * Math.max(.6, Math.min(1.9, role.turnoverRate / Math.max(.02, usual))) * (1 + Math.max(0, role.turnoverRate - .055) * 3);
+}
+const TURNOVER_LEVEL = 1.04;
+
 export function simulatePossession(input: PossessionInput): PossessionResult {
   const { rng, offense, defense } = input;
   const mods = input.ruleMods ?? NEUTRAL_RULE_MODS;
@@ -283,10 +294,10 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
     defensivePressure: doubleTeamed ? 0.6 : 0.15,
     doubleTeamed,
     fatigueLevel: bh.fatigue.level,
-    turnoverFrequencyMultiplier: input.turnoverFrequencyMultiplier
+    turnoverFrequencyMultiplier: input.turnoverFrequencyMultiplier * (input.recordedRates ? turnoverHabit(bh) : 1)
       * (1 - (willPass ? .10 * (bh.impact?.playmaking ?? 0) : 0))
       * (1 + .13 * (primaryDefender.impact?.ballPressure ?? 0)),
-    stealFrequencyMultiplier: mods.turnover.stealFrequency * mods.turnover.stealSuccess,
+    stealFrequencyMultiplier: mods.turnover.stealFrequency * mods.turnover.stealSuccess * (input.recordedRates ? .86 : 1),
     chargeFrequencyMultiplier: mods.turnover.chargeFrequency,
     perimeterDefenseImpactMultiplier: mods.turnover.perimeterDefenseImpact,
   };
@@ -302,7 +313,8 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
     addDelta(statDeltas, bh.playerId, { tov: 1, [`turnoverBreakdown.${tov.type}` as any]: 1, ...(offensiveFoul ? { pf: 1 } : {}) });
     if (tov.causedBySteal) {
       // Passing-lane steals go mostly to the defenders who read the lanes best.
-      const stealer = extraSteal?.player ?? (tov.stealerCredit === 'ON_BALL' ? primaryDefender
+      const thieves = input.recordedRates && defense.every(d => d.historical?.stealPct != null);
+      const stealer = extraSteal?.player ?? (thieves ? defense[rng.weightedPick(defense.map(d => d.historical!.stealPct!))] : tov.stealerCredit === 'ON_BALL' ? primaryDefender
         : defense[rng.weightedPick(defense.map(d => 4 + Math.pow(Math.max(1, d.attributes.defense.passingLaneSteal + d.attributes.defense.stealIQ) / 20, 2)))]);
       addDelta(statDeltas, stealer.playerId, { stl: 1 });
       if (narrate) events.push(`${stealer.playerId} STEAL`);
@@ -380,7 +392,8 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
     else if (action === 'postUp') emphasis = 'post';
   }
   const explicitTarget = shooter.driving ? (shooter.threePointTarget ?? 0) > 0 : shooter.threePointTarget != null;
-  const share = call || explicitTarget || (requestedThrees && historical?.threeShare === 0) ? undefined : historical?.threeShare;
+  const recordedShare = historical?.threeShare != null && input.recordedRates ? historical.threeShare * .95 : historical?.threeShare;
+  const share = call || explicitTarget || (requestedThrees && historical?.threeShare === 0) ? undefined : recordedShare;
   const shotType = chooseShotType(adjustedShotWeights, shooter.attributes.offense, rng, mods.shotTypeWeight, Math.min(1, superFactor(bodyOf(shooter.attributes))),
     share, threeVolume, emphasis);
   const isThree = THREE_POINT_TYPES.includes(shotType);
@@ -415,8 +428,14 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
     }
   }
   const helpChance = isRimShot ? HELP_BLOCK_SHARE + 0.55 * helpPower : 0.72 * helpPower;
-  const blocker = helper !== shooterDefender && rng.chance(helpChance) ? helper : shooterDefender;
-  const blockProb = computeBlockProbability(
+  let blocker = helper !== shooterDefender && rng.chance(helpChance) ? helper : shooterDefender;
+  // Role-v5: with recorded rates on the whole defense, blocks come at the rate those five block twos, from the players who block them.
+  const swatters = input.recordedRates && defense.every(d => d.historical?.blockPct != null);
+  if (swatters) blocker = defense[rng.weightedPick(defense.map(d => d.historical!.blockPct! + .05))];
+  const blockProb = swatters
+    ? Math.min(.45, defense.reduce((n, d) => n + d.historical!.blockPct!, 0) / 100 * (isThree ? .08 : isRimShot ? 1.08 : .54) * mods.blockFrequency * mods.blockSuccess)
+      * (1 - 0.96 * createAnythingShotPower(shooter.flags, shotType))
+    : computeBlockProbability(
     blocker.attributes, shotType, shooter.attributes.offense.finishing, blocker.flags,
     mods.blockFrequency * mods.blockSuccess, mods.rimProtection,
   ) * (1 - 0.96 * createAnythingShotPower(shooter.flags, shotType));
@@ -431,7 +450,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
       possessionsUsed: 1,
       ba: 1,
     });
-    const { winnerId: reboundWinner, credited } = resolveReboundStep(offense, defense, isThree, rng, statDeltas, mods);
+    const { winnerId: reboundWinner, credited } = resolveReboundStep(offense, defense, isThree, rng, statDeltas, mods, input.recordedRates);
     const offensiveRebound = offense.some(p => p.playerId === reboundWinner);
     if (narrate) events.push(credited ? `Rebound: ${reboundWinner}` : 'Out of bounds: team rebound');
     if (narrate && offensiveRebound) events.push(`Offensive rebound: ${credited ? reboundWinner : 'the offense'} keeps it alive`);
@@ -529,7 +548,7 @@ export function simulatePossession(input: PossessionInput): PossessionResult {
   }
 
   if (narrate) events.push(`${shooter.playerId} ${shotType} MISS`);
-  const { winnerId: reboundWinner, credited } = resolveReboundStep(offense, defense, isThree, rng, statDeltas, mods);
+  const { winnerId: reboundWinner, credited } = resolveReboundStep(offense, defense, isThree, rng, statDeltas, mods, input.recordedRates);
   const offensiveRebound = offense.some(p => p.playerId === reboundWinner);
   if (narrate) events.push(credited ? `Rebound: ${reboundWinner}` : 'Out of bounds: team rebound');
   if (narrate && offensiveRebound) events.push(`Offensive rebound: ${credited ? reboundWinner : 'the offense'} keeps it alive`);
@@ -562,12 +581,13 @@ function resolveReboundStep(
   rng: RNG,
   statDeltas: Record<PlayerId, Partial<PlayerStatLine>>,
   mods: RuleMods,
+  byRate = false,
 ): { winnerId: PlayerId; credited: boolean } {
   const candidates: RebounderCandidate[] = [
     ...offense.map((p) => ({ playerId: p.playerId, attributes: p.attributes, flags: p.flags, isOffense: true, historicalRate: p.historical?.offensiveReboundRate, glass: p.impact?.glass })),
     ...defense.map((p) => ({ playerId: p.playerId, attributes: p.attributes, flags: p.flags, isOffense: false, historicalRate: p.historical?.defensiveReboundRate, glass: p.impact?.glass })),
   ];
-  const winnerId = resolveRebound(candidates, wasThree, rng, mods.reboundOffense, mods.reboundDefense);
+  const winnerId = resolveRebound(candidates, wasThree, rng, mods.reboundOffense, mods.reboundDefense, byRate);
   const winnerIsOffense = offense.some((p) => p.playerId === winnerId);
   // Some misses go out of bounds or are tipped around: official stats credit those to the team, not a player.
   const credited = !rng.chance(TEAM_REBOUND_SHARE);

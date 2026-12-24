@@ -55,7 +55,7 @@ describe('leagues from the first NBA history data version', () => {
   });
 });
 
-it.each(['legacy', 'season-v1', 'season-v2'] as const)('refreshes default attributes from %s and preserves Sandbox edits', async (attributeModel) => {
+it.each(['legacy', 'season-v1', 'season-v2', 'season-v3'] as const)('refreshes default attributes from %s and preserves Sandbox edits', async (attributeModel) => {
   const history = await loadHistoryForTests();
   const old = buildHistoricalLeague(history, 2016, { realDevelopment: true, difficulty: 'normal', attributeModel });
   if (attributeModel === 'legacy') delete old.league.historical!.attributeModel;

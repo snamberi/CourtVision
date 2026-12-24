@@ -239,7 +239,10 @@ export function generateNewsFeed(league: League, extras: GMLeagueExtras, maxItem
     if (record.championTeamId) add({ id: 'championship', season: record.season, category: 'Playoffs', teamId: record.championTeamId, teamName: record.championTeamName,
       headline: `${record.championTeamName ?? name(record.championTeamId)} won the ${formatSeasonYear(record.season)} championship.`, order: 300_000 });
     for (const [award, playerId] of [['MVP', record.mvpPlayerId], ['Rookie of the Year', record.royPlayerId], ['Finals MVP', record.fmvpPlayerId]] as const) {
-      if (playerId) add({ id: `award:${award}`, season: record.season, category: 'Awards', teamId: null, teamName: null, headline: `${playerId} takes home ${award} for ${formatSeasonYear(record.season)}.`, playerId, order: 290_000 });
+      const inDefeat = award === 'Finals MVP' && !!record.fmvpTeamId && record.fmvpTeamId !== record.championTeamId;
+      if (playerId) add({ id: `award:${award}`, season: record.season, category: 'Awards', teamId: null, teamName: null, playerId, order: 290_000,
+        headline: inDefeat ? `${playerId} is Finals MVP for ${formatSeasonYear(record.season)}, and his team lost.` : `${playerId} takes home ${award} for ${formatSeasonYear(record.season)}.`,
+        ...(inDefeat && record.fmvpVote?.notes ? { detail: record.fmvpVote.notes.join('. ') } : {}) });
     }
   }
   // In-Season Cup: the knockout field, the champion and the Cup MVP (see cup.ts).

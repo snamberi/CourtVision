@@ -2,6 +2,7 @@ import type { League, LeagueTeam } from './league';
 import type { PlayerSeason } from './types';
 import { calculateOverall } from './engine/overall';
 import { emptyStatLine } from './boxscore';
+import { recordedMinutes, usesRecordedRates } from './engine/playerImpact';
 import { getRotationOrder, primaryPosition } from './teamStatus';
 
 export interface RotationChange {
@@ -42,7 +43,7 @@ const MINUTES_BY_TALENT_RANK = [34, 33, 31, 29, 27, 22, 19, 16, 12, 9];
  * Players joining a new team (signings, trades, draft) otherwise keep their old minutes target and can sit all season,
  * because the regular review only promotes players with recent minutes. Manual minutes plans are never touched.
  */
-export function ensureTalentInRotation(team: LeagueTeam, injuries?: League['injuries']): LeagueTeam {
+export function ensureTalentInRotation(team: LeagueTeam, injuries?: League['injuries'], followsRecord = true): LeagueTeam {
   if (team.coach?.rotationPolicy?.mode === 'fixed' || team.coach?.autoRotation === false) return team;
   const healthy = team.seasons.filter(s => !((injuries?.[s.playerId]?.gamesRemaining ?? 0) > 0));
   const ranked = [...healthy].sort((a, b) => calculateOverall(b) - calculateOverall(a) || a.playerId.localeCompare(b.playerId));
@@ -55,7 +56,9 @@ export function ensureTalentInRotation(team: LeagueTeam, injuries?: League['inju
     // A benched player (a demoted starter, or one the coach sent to the bench) stays out of the starting five but
     // still belongs in the rotation: he is placed from the sixth spot on, with bench minutes.
     const spot = p.rotationRole === 'bench' ? Math.max(5, rank) : rank;
-    const fair = MINUTES_BY_TALENT_RANK[spot];
+    // In a real season his recorded minutes are the better guide: Boban Marjanović never played 34 a night.
+    const recorded = followsRecord ? recordedMinutes(p) : undefined, fair = Math.min(MINUTES_BY_TALENT_RANK[spot], recorded ?? Infinity);
+    if (recorded != null && recorded < 20) return;
     const index = order.indexOf(p.playerId);
     const buried = index >= depth || index > spot + 4;
     const underused = p.minutes.target < fair - 10;
@@ -75,7 +78,7 @@ export function ensureTalentInRotation(team: LeagueTeam, injuries?: League['inju
 
 export function reviewTeamRotation(rawTeam: LeagueTeam, league: League): LeagueTeam {
   if (rawTeam.coach?.rotationPolicy?.mode === 'fixed' || rawTeam.coach?.autoRotation === false || (league.seasonPhase ?? 'regular_season') !== 'regular_season') return rawTeam;
-  const team = ensureTalentInRotation(rawTeam, league.injuries);
+  const team = ensureTalentInRotation(rawTeam, league.injuries, usesRecordedRates(league.settings.ratingBalance));
   const games = league.schedule.filter(g => g.played && g.result && (g.homeTeamId === team.teamId || g.awayTeamId === team.teamId));
   const cadence = rotationReviewInterval(team);
   const season = league.season ?? team.seasons[0]?.season ?? '';
@@ -141,7 +144,9 @@ export function reviewTeamRotation(rawTeam: LeagueTeam, league: League): LeagueT
     const donor = [...ranked].reverse().find(id => !used.has(id) && id !== recipient && metrics.get(recipient)!.score > metrics.get(id)!.score + 2);
     if (!donor) continue;
     const receiver = byId.get(recipient)!, giver = byId.get(donor)!;
-    const amount = Math.max(0, Math.min(3, (receiver.minutes.max ?? gameMinutes * .85) - targets.get(recipient)!, targets.get(donor)! - (giver.minutes.min ?? 6)));
+    // A strong month earns a real player a few more minutes than he got that season, not twelve.
+    const ceiling = Math.min(receiver.minutes.max ?? gameMinutes * .85, ((usesRecordedRates(league.settings.ratingBalance) ? recordedMinutes(receiver) : undefined) ?? gameMinutes) + 5);
+    const amount = Math.max(0, Math.min(3, ceiling - targets.get(recipient)!, targets.get(donor)! - (giver.minutes.min ?? 6)));
     if (amount < .5) continue;
     targets.set(recipient, Math.round((targets.get(recipient)! + amount) * 10) / 10);
     targets.set(donor, Math.round((targets.get(donor)! - amount) * 10) / 10);

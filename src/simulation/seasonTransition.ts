@@ -50,7 +50,7 @@ import { retireLegendJerseys } from './jerseyRetirement';
 import { offseasonCarousel } from './coachingCarousel';
 import { settleStaffOffers } from './staffPoaching';
 import { collectPlayerIds } from './playerIds';
-import { computeSeasonAwards, type SeasonAwards, type SeasonAwardsOptions, type AwardWinner } from './awards';
+import { computeSeasonAwards, type SeasonAwards, type SeasonAwardsOptions, type AwardVote, type AwardWinner } from './awards';
 import type { LeagueRulesSettings } from './leagueRules';
 import { followsRealDevelopment, ratingsHeld, LOCKED_KEEPS_PLAYING } from './realDevelopmentGate';
 import { applyRealDevelopment, markRealFallback, realCareerContinues, realDevelopmentNote } from '../history/realDevelopment';
@@ -60,6 +60,8 @@ export interface ChampionshipInfo {
   teamId: string | null;
   teamName: string | null;
   fmvp: AwardWinner | null;
+  /** The Finals MVP vote, archived with the season. */
+  fmvpVote?: AwardVote;
 }
 
 /**
@@ -420,6 +422,8 @@ export function beginNewSeasonRoster(
     dpoyPlayerId: seasonAwards.dpoy?.playerId ?? null,
     royPlayerId: seasonAwards.roy?.playerId ?? null,
     fmvpPlayerId: championship?.fmvp?.playerId ?? null,
+    ...(championship?.fmvp?.teamId && championship.teamId && championship.fmvp.teamId !== championship.teamId ? { fmvpTeamId: championship.fmvp.teamId, fmvpTeamName: championship.fmvp.teamName } : {}),
+    ...(championship?.fmvpVote ? { fmvpVote: championship.fmvpVote } : {}),
     allStarGameMVPPlayerId: league.allStarWeekend?.season === previousSeason ? league.allStarWeekend.mvp?.playerId ?? null : null,
     threePointChampionId: league.allStarWeekend?.season === previousSeason ? league.allStarWeekend.threePointChampionId ?? null : null,
     dunkChampionId: league.allStarWeekend?.season === previousSeason ? league.allStarWeekend.dunkChampionId ?? null : null,

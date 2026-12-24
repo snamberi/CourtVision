@@ -1,5 +1,6 @@
 import type { League, FranchiseHistoryRecord, TeamSeasonSummary } from './league';
 import type { GMLeagueExtras } from './gm';
+import { finalsMvpTeam } from './awards';
 import { UPGRADES, type Upgrade } from './business';
 
 /*
@@ -26,8 +27,9 @@ export function franchiseTimeline(league: League, extras: GMLeagueExtras | undef
     if (!ts) continue;
     const events: TimelineEvent[] = [];
     const champion = rec.championTeamId === teamId;
-    if (champion) events.push({ kind: 'title', text: `Won the championship${rec.fmvpPlayerId ? ` (Finals MVP: ${rec.fmvpPlayerId})` : ''}` });
-    else if (ts.playoffFinish === 'Finals') events.push({ kind: 'finals', text: 'Reached the Finals' });
+    const fmvp = rec.fmvpPlayerId && finalsMvpTeam(rec) === teamId ? rec.fmvpPlayerId : null;
+    if (champion) events.push({ kind: 'title', text: `Won the championship${fmvp ? ` (Finals MVP: ${fmvp})` : ''}` });
+    else if (ts.playoffFinish === 'Finals') events.push({ kind: 'finals', text: fmvp ? `Reached the Finals. ${fmvp} was Finals MVP in defeat` : 'Reached the Finals' });
     // Playoff series from the archived bracket.
     for (const [ri, round] of (rec.bracket?.rounds ?? []).entries()) for (const s of round) {
       if (s.teamAId !== teamId && s.teamBId !== teamId || !s.winnerTeamId) continue;

@@ -50,6 +50,11 @@ export function impactProfileFromSeason(history: NbaHistory, row: HistSeasonRow 
       threeAccuracy: stats.x3p == null || threes <= 0 ? undefined : (stats.x3p + 7) / (threes + 20),
       offensiveReboundRate: adv?.orb_percent ?? undefined,
       defensiveReboundRate: adv?.drb_percent ?? undefined,
+      // Steadied toward the usual rate for short seasons.
+      turnoverRate: stats.tov == null ? undefined : (stats.tov + 5.5) / (minutes + 100),
+      foulRate: stats.pf == null ? undefined : (stats.pf + 9) / (minutes + 100),
+      stealPct: adv?.stl_percent == null ? undefined : (adv.stl_percent * minutes + 1.5 * 150) / (minutes + 150),
+      blockPct: adv?.blk_percent == null ? undefined : (adv.blk_percent * minutes + 1.2 * 100) / (minutes + 100),
     } } : {}),
   };
 }

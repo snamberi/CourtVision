@@ -1,7 +1,7 @@
 import type { NbaHistory } from '../history/nbaHistoryData';
 import { RNG } from '../simulation/engine/rng';
 import { simulateGame } from '../simulation/engine/game';
-import { DEFAULT_GAME_SETTINGS, ERA_PRESETS } from '../simulation/types';
+import { CARD_GAME_SETTINGS, DEFAULT_GAME_SETTINGS, ERA_PRESETS } from '../simulation/types';
 import { cardPool, cardPlayer, ownerSpinPlayer, type HuntCard } from '../hunt/cards';
 import { huntTeams, teamLabel, type HuntTeam } from '../hunt/teams';
 import { eraOf, eraCoach, eraRules, underEra, type HuntEra } from '../hunt/eras';
@@ -166,7 +166,7 @@ export function playRound(h: NbaHistory, run: SurvivalRun): SurvivalRun {
   const us = { teamId: 'SURV', seasons: mine, coach: { ...eraCoach(era), rotationDepth: ROSTER }, chemistry: 70 };
   const them = { teamId: oppId, seasons: theirs, coach: { ...eraCoach(era), rotationDepth: ROSTER }, chemistry: 75 };
   const r = simulateGame({ soloTeamId: run.harderOpponents ? us.teamId : undefined, home: home ? us : them, away: home ? them : us, rules: eraRules(era),
-    settings: { ...DEFAULT_GAME_SETTINGS, era: ERA_PRESETS[decadeOf(opp.end)] ?? DEFAULT_GAME_SETTINGS.era, seed: run.seed * 101 + round * 7919, injuriesEnabled: false, teamChemistryEnabled: false } });
+    settings: { ...CARD_GAME_SETTINGS, era: ERA_PRESETS[decadeOf(opp.end)] ?? DEFAULT_GAME_SETTINGS.era, seed: run.seed * 101 + round * 7919, injuriesEnabled: false, teamChemistryEnabled: false } });
   const ours = home ? r.homeScore : r.awayScore, theirsPts = home ? r.awayScore : r.homeScore;
   let top = { name: '', pts: -1 };
   for (const [name, l] of Object.entries((home ? r.homeBox : r.awayBox).players)) if (l.minutes && l.points > top.pts) top = { name, pts: l.points };

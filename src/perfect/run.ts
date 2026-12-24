@@ -1,7 +1,7 @@
 import type { NbaHistory } from '../history/nbaHistoryData';
 import { RNG } from '../simulation/engine/rng';
 import { simulateGame } from '../simulation/engine/game';
-import { DEFAULT_GAME_SETTINGS, ERA_PRESETS } from '../simulation/types';
+import { CARD_GAME_SETTINGS, DEFAULT_GAME_SETTINGS, ERA_PRESETS } from '../simulation/types';
 import { cardPool, cardPlayer, ownerSpinCard, ownerSpinPlayer, seasonLabel, type HuntCard, type Rarity } from '../hunt/cards';
 import { huntTeams, type HuntTeam } from '../hunt/teams';
 import { ERAS, eraCoach, eraOf, eraRules, underEra, type HuntEra } from '../hunt/eras';
@@ -858,7 +858,7 @@ function playGame(h: NbaHistory, run: PerfectRun, oppId: string, salt: number, b
     home: { teamId: 'P820', seasons: mine, coach: { ...ourCoach, rotationDepth: SQUAD }, chemistry: 70 },
     away: { teamId: oppAbbr, seasons: theirs, coach: base, chemistry: 75 },
     rules: eraRules(era),
-    settings: { ...DEFAULT_GAME_SETTINGS, era: ERA_PRESETS[decade] ?? DEFAULT_GAME_SETTINGS.era, seed: run.seed * 101 + salt * 7919, injuriesEnabled: false, teamChemistryEnabled: false },
+    settings: { ...CARD_GAME_SETTINGS, era: ERA_PRESETS[decade] ?? DEFAULT_GAME_SETTINGS.era, seed: run.seed * 101 + salt * 7919, injuriesEnabled: false, teamChemistryEnabled: false },
   });
   let top = { name: '', pts: -1 };
   for (const [name, l] of Object.entries(result.homeBox.players)) if (l.minutes && l.points > top.pts) top = { name, pts: l.points };

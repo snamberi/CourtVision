@@ -2,7 +2,7 @@ import type { NbaHistory } from '../history/nbaHistoryData';
 import { simulateGame } from '../simulation/engine/game';
 import type { GameResult } from '../simulation/boxscore';
 import type { PlayerSeason } from '../simulation/types';
-import { DEFAULT_GAME_SETTINGS, ERA_PRESETS } from '../simulation/types';
+import { CARD_GAME_SETTINGS, DEFAULT_GAME_SETTINGS, ERA_PRESETS } from '../simulation/types';
 import type { CoachTendencies } from '../simulation/league';
 import { cardPool, cardPlayer } from './cards';
 import { huntTeams, teamLabel, type HuntTeam } from './teams';
@@ -136,7 +136,7 @@ export function playLegendGame(h: NbaHistory, state: LegendRunState, plan: GameP
   const opp = { ...sides.opp, coach: eraCoach(era), chemistry: 78, ...(youHost ? {} : { boost: boost(sides.opp, HOME_EDGE) }) };
   const decade = `${Math.floor(Math.min(2020, Math.max(1960, end)) / 10) * 10}s` as keyof typeof ERA_PRESETS;
   const result = simulateGame({ soloTeamId: state.harderOpponents ? you.teamId : undefined, home: youHost ? you : opp, away: youHost ? opp : you, isPlayoffs: true, rules: eraRules(era),
-    settings: { ...DEFAULT_GAME_SETTINGS, era: ERA_PRESETS[decade] ?? DEFAULT_GAME_SETTINGS.era, seed, injuriesEnabled: false } });
+    settings: { ...CARD_GAME_SETTINGS, era: ERA_PRESETS[decade] ?? DEFAULT_GAME_SETTINGS.era, seed, injuriesEnabled: false } });
   const us = youHost ? result.homeScore : result.awayScore, them = youHost ? result.awayScore : result.homeScore;
   return { result, home: youHost ? sides.you : sides.opp, away: youHost ? sides.opp : sides.you, state: { ...state, games: [...state.games, { us, them, plan, home: youHost, seed }] } };
 }

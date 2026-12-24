@@ -1,6 +1,7 @@
 import { usesExtendedRatings } from './createAnything';
 import type { Attributes, GameSettings, PlayerSeason } from '../types';
 import { isCareerGod } from './godMode';
+import { recordsTendencies } from '../../history/datasetInfo';
 import { andOneProbability, computeMakeProbability, foulDrawingFromRecord, foulDrawProbability, THREE_POINT_TYPES, type ShotType } from './shot';
 import type { AggregatedFlags } from './effective';
 
@@ -22,6 +23,11 @@ export interface HistoricalRole {
   threeAccuracy?: number;
   offensiveReboundRate?: number;
   defensiveReboundRate?: number;
+  /** Turnovers and fouls per minute, steals per 100 opponent possessions, share of opponent twos blocked (role-v5). */
+  turnoverRate?: number;
+  foulRate?: number;
+  stealPct?: number;
+  blockPct?: number;
 }
 
 export interface HistoricalCourtRole extends HistoricalRole {
@@ -38,6 +44,8 @@ export interface HistoricalFreeThrows {
 }
 
 export interface HistoricalImpactProfile {
+  /** Season-v4 (see HistoricalImpactSnapshot). */
+  carries?: true;
   minutes: number;
   games: number;
   starts: number;
@@ -51,17 +59,88 @@ export interface HistoricalImpactProfile {
 export interface HistoricalImpactSnapshot extends Omit<HistoricalImpactProfile, 'role'> {
   season: string;
   skillOverall: number;
+  /** Season-v4: what the season showed beyond his skill ratings fades over the next years instead of ending with it. */
+  carries?: true;
   role?: HistoricalCourtRole;
 }
 
 export const usesCurrentBalance = (balance: GameSettings['ratingBalance']) => balance !== 'classic' && balance !== 'calibrated-v1';
-export const usesMatchupBalance = (balance: GameSettings['ratingBalance']) => balance == null || balance === 'role-v4';
+export const usesMatchupBalance = (balance: GameSettings['ratingBalance']) => balance == null || balance === 'role-v4' || balance === 'role-v5';
+/** Role-v5: box scores follow each player's recorded rates, and those roles carry on after the recorded season. */
+export const usesRecordedRates = (balance: GameSettings['ratingBalance']) => balance == null || balance === 'role-v5';
 export const usesSpecialistBalance = (balance: GameSettings['ratingBalance']) => usesMatchupBalance(balance) || balance === 'role-v3';
+
+/** Minutes a game a real player got in the season now being played; undefined for everyone else. */
+export function recordedMinutes(player: PlayerSeason): number | undefined {
+  const impact = historicalImpactFor(player);
+  return impact && impact.games > 0 ? impact.minutes / impact.games : undefined;
+}
 
 export function historicalImpactFor(player: PlayerSeason): HistoricalImpactSnapshot | undefined {
   const impact = player.real?.impact;
   return impact?.season === player.season ? impact : undefined;
 }
+
+/** How much of what a recorded season showed beyond his skill ratings still counts `years` later. */
+const carryShare = (years: number) => (years >= 1 && years <= 8 ? .84 ** years : 0);
+
+/** Overall points a past recorded season still adds (or takes away) as it fades. 0 for everyone else. */
+export function carriedImpact(player: PlayerSeason): number {
+  const impact = player.real?.impact;
+  if (!impact?.carries || impact.season === player.season) return 0;
+  const share = carryShare(Number(player.season) - Number(impact.season));
+  if (!share) return 0;
+  return share * (blendHistoricalOverall(impact.skillOverall + historicalReboundingCredit(impact.role), impact, impact.skillOverall) - impact.skillOverall);
+}
+
+/**
+ * A real player's role once his recorded season is over, read back from his tendencies and ratings: how often he shoots
+ * and passes, his share of threes, and his rebound, steal and block rates. It moves as he develops or as you edit him.
+ */
+export function continuingRole(player: PlayerSeason): HistoricalCourtRole | undefined {
+  if (!player.real || !recordsTendencies(player.real.attributeModel)) return;
+  const { tendencies: t, attributes: { offense: o, defense: d } } = player;
+  const all = Object.values(t.shot).reduce((n, w) => n + Math.max(0, w), 0);
+  const threes = THREE_POINT_TYPES.reduce((n, type) => n + Math.max(0, t.shot[type]), 0);
+  // Read back from his dials, and pulled a little toward the usual load: nobody repeats a career-high share every year.
+  const shotRate = bound(.17 + .0083 * t.ballDominance - .0031 * t.passing.assistCreation, .12, .68);
+  const assistRate = bound(-.08 + .00439 * t.passing.assistCreation, .01, .34);
+  const { impact } = player.real, recorded = impact?.role;
+  const years = impact ? Math.max(0, Number(player.season) - Number(impact.season)) : 0;
+  // His recorded percentages drift to the league's usual ones; better or worse shooting ratings than that season's move them.
+  const drift = (accuracy: number, usual: number) => accuracy + (usual - accuracy) * (1 - .93 ** years);
+  // Players take more threes as the league does (and fewer before the line caught on).
+  const odds = threes / Math.max(1, all - threes) * bound(threeEra(Number(player.season)) / threeEra(Number(impact?.season ?? player.season)), .5, 2.5);
+  return {
+    shotRate, assistRate, threeShare: odds / (1 + odds),
+    offensiveReboundRate: bound((o.offensiveRebounding - 34) / 4.25, .6, 18), defensiveReboundRate: bound((d.defensiveRebounding - 36) / 2.05, 4, 35),
+    turnoverRate: turnoverEstimate(shotRate, assistRate, o.ballSecurity), foulRate: foulEstimate(player),
+    stealPct: bound((d.steal - 40) / 16.5, .3, 3.8), blockPct: bound((d.block - 36) / 12, .1, 8),
+    neutralTwo: recorded?.neutralTwo ?? .5, neutralThree: recorded?.neutralThree ?? .35,
+    ...(recorded?.twoAccuracy != null ? { twoAccuracy: drift(recorded.twoAccuracy, usualTwo(Number(player.season))) } : {}),
+    ...(recorded?.threeAccuracy != null ? { threeAccuracy: drift(recorded.threeAccuracy, .355) } : {}),
+    ...(recorded?.freeThrows ? { freeThrows: recorded.freeThrows, shootingFoulMultiplier: recorded.shootingFoulMultiplier } : {}),
+  };
+}
+
+/** Share of all shots that were threes in the season that opened in each year, from the recorded box scores. */
+const THREE_ERA: readonly (readonly [number, number])[] = [[1979, .031], [1985, .038], [1990, .082], [1993, .117], [1994, .188], [1996, .213], [1997, .159], [2002, .182], [2007, .222], [2012, .243],
+  [2015, .285], [2017, .337], [2019, .384], [2021, .399], [2024, .42]];
+function threeEra(season: number): number {
+  const next = THREE_ERA.findIndex(([year]) => year >= season);
+  if (next < 0) return THREE_ERA[THREE_ERA.length - 1][1];
+  const [to, high] = THREE_ERA[next], [from, low] = THREE_ERA[Math.max(0, next - 1)];
+  return to === from ? high : low + (high - low) * (season - from) / (to - from);
+}
+
+/** The league's two-point percentage: under 49% for decades, then up as long twos went away. */
+const usualTwo = (season: number) => season < 1975 ? .455 : season < 2013 ? .485 : Math.min(.545, .485 + (season - 2012) * .0055);
+
+const bound = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+export const turnoverEstimate = (shotRate: number, assistRate: number, ballSecurity: number) =>
+  (.004 + .10 * shotRate + .17 * assistRate) * bound(1 + (62 - ballSecurity) * .006, .75, 1.4);
+export const foulEstimate = (player: PlayerSeason) =>
+  bound(.080 + (player.positions.C >= 90 ? .030 : player.positions.PF >= 90 ? .014 : 0) - (player.attributes.mental.discipline - 55) * .0005, .045, .15);
 
 export function usesPlayerImpact(player: PlayerSeason, balance: GameSettings['ratingBalance'], sandbox: boolean): boolean {
   return usesCurrentBalance(balance) && !sandbox && !player.highRatings && !usesExtendedRatings(player) && !isCareerGod(player);
@@ -136,12 +215,16 @@ export function impactOverall(impact: number): number {
   return Math.max(25, Math.min(99, low + (impact - from) * (high - low) / (to - from)));
 }
 
+/** Season-v4: a man his coach played 11 minutes a night was not a starter in hiding, however good his per-minute numbers. */
+const reserveCut = (profile: HistoricalImpactProfile) => profile.carries && profile.games > 0
+  ? Math.min(8, Math.max(0, 22 - profile.minutes / profile.games) * .5) : 0;
+
 export function blendHistoricalOverall(skill: number, profile: HistoricalImpactProfile, baseline = skill): number {
   const historical = profile.bpm == null ? profile.productionOverall
     : impactOverall(profile.bpm + 2 + Math.max(0, Math.min(4, profile.evidence)));
-  if (historical == null || profile.minutes <= 0) return skill;
+  if (historical == null || profile.minutes <= 0) return skill - reserveCut(profile);
   const weight = Math.min(.84, profile.minutes / (profile.minutes + 500));
-  return Math.min(99, skill + Math.max(-13, Math.min(24, (historical - baseline) * weight)));
+  return Math.min(99, skill + Math.max(-13, Math.min(24, (historical - baseline) * weight)) - reserveCut(profile));
 }
 
 export function historicalCourtRole(role: HistoricalRole, attributes: Attributes, flags: AggregatedFlags,

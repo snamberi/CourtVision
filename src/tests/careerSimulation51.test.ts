@@ -209,7 +209,8 @@ it('applies the current model to every generated roster and respects sandbox and
   expect(buildStaticOnCourt(legacyPlayer, [], false, 0).impact!.screening).toBe(0);
   expect(buildStaticOnCourt({ ...player, highRatings: true }, [], false, 0).impact).toBeUndefined();
   const game = { home, away, settings: { ...league.settings, seed: 522 }, capture: 'box' as const };
-  expect(simulateGame(game)).toEqual(simulateGame({ ...game, settings: { ...game.settings, ratingBalance: 'role-v4' } }));
+  expect(simulateGame(game)).toEqual(simulateGame({ ...game, settings: { ...game.settings, ratingBalance: 'role-v5' } }));
+  expect(simulateGame(game)).not.toEqual(simulateGame({ ...game, settings: { ...game.settings, ratingBalance: 'role-v4' } }));
   const specialist = { ...player, attributes: { ...player.attributes, defense: {
     ...player.attributes.defense, perimeterDefense: 95, contest: 95, closeout: 95, defensiveAwareness: 95,
   }, physical: { ...player.attributes.physical, agility: 95 } } };
@@ -237,7 +238,9 @@ it('uses archived roles across a full league and falls back to attributes when n
   expect(buildStaticOnCourt(player, [], false, 0).historical!.neutralTwo).toBeGreaterThan(0);
   expect(buildStaticOnCourt(player, [], false, 0, 'calibrated-v1').historical).toBeUndefined();
   const evolved = { ...player, season: '2030' };
-  expect(buildStaticOnCourt(evolved, [], false, 0).historical).toBeUndefined();
+  // His role carries on after the recorded season, except on the engines saved Milestone Hunts keep.
+  expect(buildStaticOnCourt(evolved, [], false, 0).historical!.shotRate).toBeCloseTo(buildStaticOnCourt(player, [], false, 0).historical!.shotRate, 0);
+  expect(buildStaticOnCourt(evolved, [], false, 0, 'role-v4').historical).toBeUndefined();
   expect(buildStaticOnCourt(evolved, [], false, 0).impact).toBeDefined();
   const home = teamGameInput(league, 'GSW'), away = teamGameInput(league, 'PHI');
   const settings = { ...league.settings, ratingBalance: 'role-v4' as const, seed: 173, injuriesEnabled: false };

@@ -274,7 +274,7 @@ export function MilestoneHunt({ onBack }: { onBack: () => void }) {
     {tab === 'setup' && <>
       {!data && !error && <p role="status">Loading the NBA player database…</p>}
       <MilestoneSetup history={data} config={config} change={change}
-        onStart={() => start(newHunt({ performance: 'historic-v2', ratingBalance: 'role-v4', attributeModel: CURRENT_HISTORICAL_ATTRIBUTES,
+        onStart={() => start(newHunt({ performance: 'historic-v2', ratingBalance: 'role-v5', attributeModel: CURRENT_HISTORICAL_ATTRIBUTES,
           ...config, recordBook: true }))} />
     </>}
     {viewing && <>

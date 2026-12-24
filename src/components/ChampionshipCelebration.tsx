@@ -16,6 +16,8 @@ export interface CelebrationInfo {
   teamId: string;
   season: string;
   fmvpId: string | null;
+  /** Set when the Finals MVP played for the team that lost: he is named, and the champions' best player takes the middle. */
+  fmvpOtherTeam?: { id: string | null; name: string };
   /** "31.2 PTS · 8.5 REB · 6.0 AST in 6 games" */
   fmvpLine?: string;
   /** "Won the Finals 4–2 over the Harbor City Gulls" */
@@ -45,22 +47,24 @@ export function ChampionshipCelebration({ league, info, onClose, onSelectPlayer 
   }, [onClose]);
 
   // Stars nearest the middle: the Finals MVP in the center, then the rest by overall, alternating sides.
-  const { fmvp, front, back } = useMemo(() => {
+  const { center, front, back } = useMemo(() => {
     const byId = new Map<string, PlayerSeason>();
     for (const t of league.teams) for (const s of t.seasons) byId.set(s.playerId, s);
     for (const r of league.retiredPlayers ?? []) if (r.finalSeasonData && !byId.has(r.playerId)) byId.set(r.playerId, r.finalSeasonData);
     const ids = info.playerIds?.length ? info.playerIds : team?.seasons.map(s => s.playerId) ?? [];
-    const others = ids.filter(id => id !== info.fmvpId)
+    const ranked = ids.filter(id => id !== info.fmvpId || info.fmvpOtherTeam)
       .sort((a, b) => (byId.get(b) ? calculateOverall(byId.get(b)!) : 0) - (byId.get(a) ? calculateOverall(byId.get(a)!) : 0))
-      .slice(0, 14);
+      .slice(0, info.fmvpOtherTeam ? 15 : 14);
+    const others = info.fmvpOtherTeam ? ranked.slice(1) : ranked;
     const frontCount = Math.min(6, others.length);
     const frontIds = others.slice(0, frontCount);
     // Alternate left/right so the best players stand closest to the trophy.
     const left: string[] = [], right: string[] = [];
     frontIds.forEach((id, i) => (i % 2 === 0 ? left : right).push(id));
-    return { fmvp: info.fmvpId, front: { left: left.reverse(), right }, back: others.slice(frontCount) };
+    return { center: info.fmvpOtherTeam ? ranked[0] ?? null : info.fmvpId, front: { left: left.reverse(), right }, back: others.slice(frontCount) };
   }, [league, info, team]);
 
+  const fmvp = info.fmvpId;
   const confetti = useMemo(() => Array.from({ length: 56 }, (_, i) => ({
     left: (i * 53) % 100, delay: (i % 14) * 0.21, dur: 2.6 + (i % 5) * 0.35,
     color: [identity?.primary ?? '#f47b20', identity?.secondary ?? '#f4f0e6', '#ffd166', '#f4f0e6'][i % 4], size: 4 + (i % 3) * 2,
@@ -89,9 +93,9 @@ export function ChampionshipCelebration({ league, info, onClose, onSelectPlayer 
           {back.length > 0 && <div className="cc-row cc-back">{back.map((id, i) => person(id, 56, i, i % 2 === 1))}</div>}
           <div className="cc-row cc-front">
             <div className="cc-side">{front.left.map((id, i) => person(id, 70, i + 1, i % 2 === 0))}</div>
-            {fmvp && <div className="cc-fmvp">
-              <span className="cc-fmvp-trophy"><PixelTrophy award="fmvp" size={44} title="Finals MVP trophy" /></span>
-              {person(fmvp, 90, 0, true)}
+            {center && <div className="cc-fmvp">
+              {!info.fmvpOtherTeam && <span className="cc-fmvp-trophy"><PixelTrophy award="fmvp" size={44} title="Finals MVP trophy" /></span>}
+              {person(center, 90, 0, true)}
             </div>}
             <div className="cc-side">{front.right.map((id, i) => person(id, 70, i + 2, i % 2 === 1))}</div>
           </div>
@@ -102,7 +106,7 @@ export function ChampionshipCelebration({ league, info, onClose, onSelectPlayer 
       </div>
       <div className="cc-caption">
         {info.seriesLine && <p>{info.seriesLine}</p>}
-        {fmvp && <p className="cc-fmvp-line"><PixelTrophy award="fmvp" size={16} /> Finals MVP: <button className="link-button" onClick={() => onSelectPlayer?.(fmvp)}>{fmvp}</button>{info.fmvpLine ? ` · ${info.fmvpLine}` : ''}</p>}
+        {fmvp && <p className="cc-fmvp-line"><PixelTrophy award="fmvp" size={16} /> Finals MVP: <button className="link-button" onClick={() => onSelectPlayer?.(fmvp)}>{fmvp}</button>{info.fmvpOtherTeam ? ` of the ${info.fmvpOtherTeam.name}, in defeat` : ''}{info.fmvpLine ? ` · ${info.fmvpLine}` : ''}</p>}
         <button className="primary" onClick={onClose}>Continue</button>
       </div>
     </div>

@@ -1,7 +1,7 @@
 import type { GameSettings } from '../types';
 import type { League } from '../league';
 import type { TeamInput } from './game';
-import { historicalImpactFor, usesMatchupBalance } from './playerImpact';
+import { historicalImpactFor, usesMatchupBalance, usesRecordedRates } from './playerImpact';
 
 export interface HistoricalTeamStyle {
   season: string;
@@ -34,9 +34,36 @@ function rotationStrength(team: TeamInput) {
   return shots > 0 && minutes > 0 ? 84 * shotPoints / shots + .26 * defense / minutes : undefined;
 }
 
+/**
+ * Role-v5 forecast: shooting, free throws, turnovers, offensive boards, fouls, passing and defense of the men who play,
+ * weighted by what each was worth over 110 simulated team seasons (1985-86, 2003-04, 2018-19, 2023-24).
+ */
+function recordedRotationStrength(team: TeamInput) {
+  let volume = 0, minutes = 0, shotPoints = 0, freeThrows = 0, turnovers = 0, boards = 0, fouls = 0, assists = 0, defense = 0;
+  for (const player of team.seasons) {
+    const role = historicalImpactFor(player)?.role;
+    const time = Math.max(0, player.minutes.target);
+    if (!role || !time) continue;
+    const threeShare = role.threeShare ?? 0, shots = time * role.shotRate;
+    volume += shots; minutes += time;
+    shotPoints += shots * (2 * (1 - threeShare) * (role.twoAccuracy ?? .49) + 3 * threeShare * (role.threeAccuracy ?? .35));
+    freeThrows += shots * (role.freeThrows ? role.freeThrows.attemptsPerFieldGoal * role.freeThrows.accuracy : .2);
+    turnovers += time * (role.turnoverRate ?? .06);
+    boards += time * (role.offensiveReboundRate ?? 5);
+    fouls += time * (role.foulRate ?? .09);
+    assists += time * role.assistRate;
+    const d = player.attributes.defense;
+    defense += time * (d.defensiveIQ + d.helpDefense + d.contest) / 3;
+  }
+  if (!(volume > 0) || !(minutes > 0)) return;
+  return (68 * shotPoints + 45 * freeThrows) / volume
+    + (-385 * turnovers + 1.5 * boards - 140 * fouls + 121 * assists + .69 * defense) / minutes;
+}
+
 export function historicalRotationMargin(home: TeamInput, away: TeamInput, settings: GameSettings): number | undefined {
   if (!usesMatchupBalance(settings.ratingBalance) || settings.sandboxMode || !home.historicalStyle || !away.historicalStyle) return;
-  const h = rotationStrength(home), a = rotationStrength(away);
+  const strength = usesRecordedRates(settings.ratingBalance) ? recordedRotationStrength : rotationStrength;
+  const h = strength(home), a = strength(away);
   return h == null || a == null ? undefined : h - a;
 }
 
@@ -50,8 +77,9 @@ function activeStyle(team: TeamInput) {
   return { style, continuity: Math.min(1, Math.max(0, available)) };
 }
 
-/** Recorded efficiencies modify shot quality. Lineup changes reduce the weight of the archived team context. */
-export function teamMatchup(home: TeamInput, away: TeamInput, settings: GameSettings, projectedMargin?: number) {
+/** Recorded efficiencies modify shot quality. Lineup changes reduce the weight of the archived team context.
+ *  `correction` is how much of the gap between the forecast and the recorded margin is closed. */
+export function teamMatchup(home: TeamInput, away: TeamInput, settings: GameSettings, projectedMargin?: number, correction = .74) {
   if (!usesMatchupBalance(settings.ratingBalance) || settings.sandboxMode || settings.eraRules === false) {
     return { home: 0, away: 0, pace: 1 };
   }
@@ -64,7 +92,7 @@ export function teamMatchup(home: TeamInput, away: TeamInput, settings: GameSett
   if (projectedMargin != null && h && a && h.continuity > 0 && a.continuity > 0) {
     const recordedMargin = h.style.offense - h.style.defense - a.style.offense + a.style.defense;
     const continuity = Math.min(h.continuity, a.continuity);
-    const adjustment = Math.max(-.04, Math.min(.04, .74 * continuity * (recordedMargin - projectedMargin) / 340));
+    const adjustment = Math.max(-.04, Math.min(.04, correction * continuity * (recordedMargin - projectedMargin) / 340));
     const shared = (quality(h, a) + quality(a, h)) / 2;
     return { home: shared + adjustment, away: shared - adjustment, pace };
   }

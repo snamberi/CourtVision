@@ -354,6 +354,11 @@ export interface FranchiseHistoryRecord {
   dpoyPlayerId: string | null;
   royPlayerId: string | null;
   fmvpPlayerId: string | null;
+  /** Set when the Finals MVP's team lost the Finals (Jerry West in 1969): his team, not the champions. */
+  fmvpTeamId?: string | null;
+  fmvpTeamName?: string | null;
+  /** The eleven Finals MVP votes and why he won. Absent before Update 51. */
+  fmvpVote?: import('./awardVoting').AwardVote;
   allStarGameMVPPlayerId?: string | null;
   threePointChampionId?: string | null;
   dunkChampionId?: string | null;

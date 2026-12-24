@@ -10,7 +10,7 @@ import { lockAllStarVoting, currentAllStarWeekend } from './allStarVoting';
 import type { League } from './league';
 import { simulateRemainingSeason, simulateRemainingSeasonHeadless, simulateFullRound, isAllStarBreakPending, teamGamesPlayed } from './league';
 import { simulateFullPlayoffs, autoGeneratePlayoffBracket, simulatePlayoffGameDay, currentMatchup, type PlayoffBracket } from './playoffs';
-import { awardOptions as optionsFrom, computeFinalsMVP, computeSeasonAwards, type AwardSettings, type SeasonAwards } from './awards';
+import { awardOptions as optionsFrom, computeSeasonAwards, finalsMVPLine, type AwardSettings, type SeasonAwards } from './awards';
 import {
   beginNewSeasonRoster, finalizeNewSeasonSchedule, type ChampionshipInfo,
 } from './seasonTransition';
@@ -386,14 +386,14 @@ function seasonToDraft(
   const playoffResult = simulateFullPlayoffs(bracket, currentLeague, seed + 1000, headless, compact);
   currentLeague = playoffResult.league;
   const finals = playoffResult.bracket.rounds[playoffResult.bracket.rounds.length - 1]?.[0];
-  const fmvp = finals ? computeFinalsMVP(finals, currentLeague) : null;
+  const fmvp = finals ? finalsMVPLine(finals, currentLeague) : null;
   const championTeam = playoffResult.bracket.championTeamId
     ? currentLeague.teams.find((t) => t.teamId === playoffResult.bracket.championTeamId)
     : null;
   const championship: ChampionshipInfo = {
     teamId: playoffResult.bracket.championTeamId ?? null,
     teamName: championTeam?.name ?? null,
-    fmvp,
+    fmvp: fmvp?.winner ?? null, ...(fmvp?.vote ? { fmvpVote: fmvp.vote } : {}),
   };
 
   // 3. Season transition: aging, retirements, awards archived to franchise history, fresh draft class.

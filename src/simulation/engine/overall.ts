@@ -1,7 +1,7 @@
 import { usesExtendedRatings } from './createAnything';
 import type { GameSettings, PlayerSeason } from '../types';
 import { heightOverallContribution } from './effective';
-import { blendHistoricalOverall, historicalImpactFor, historicalReboundingCredit, roleSkillOverall, usesCurrentBalance, usesSpecialistBalance } from './playerImpact';
+import { blendHistoricalOverall, carriedImpact, historicalImpactFor, historicalReboundingCredit, roleSkillOverall, usesCurrentBalance, usesRecordedRates, usesSpecialistBalance } from './playerImpact';
 
 export interface RatingBreakdown {
   overall: number;
@@ -76,6 +76,8 @@ export function calculateRatings(season: PlayerSeason, balance?: GameSettings['r
     if (historical && rawOverall < 100) {
       const rebounding = specialist ? historicalReboundingCredit(historical.role) : 0;
       exactOverall = blendHistoricalOverall(exactOverall + rebounding, historical, historical.skillOverall);
+    } else if (!historical && usesRecordedRates(balance) && rawOverall < 100) {
+      exactOverall = Math.min(99, exactOverall + carriedImpact(season));
     }
   }
   exactOverall = manual ?? Math.max(25, Math.min(199, Number.isFinite(exactOverall) ? exactOverall : 25));

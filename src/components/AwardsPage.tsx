@@ -17,6 +17,7 @@ import { PlayerNameTag } from './PlayerAvatar';
 import { PixelTrophy } from './PixelTrophy';
 import { AwardsNight } from './AwardsNight';
 import { UnanimousTag } from './UnanimousTag';
+import { VoterSplit } from './VoterSplit';
 import { stat1 } from './statFormat';
 
 interface Props {
@@ -129,9 +130,9 @@ export function AwardsPage({ league, onSelectPlayer, awardSettings, finalsBracke
   if (finalsBracket) finals = finalsBracket.rounds[finalsBracket.rounds.length - 1]?.[0];
   const fmvp = !archived && finals ? finalsMVPLine(finals, league) : null;
   const archivedFmvp = archived?.fmvpPlayerId ?? null;
-  const fmvpInfo = useMemo(() => fmvp ? { playerId: fmvp.winner.playerId, teamId: fmvp.winner.teamId, teamName: fmvp.winner.teamName,
+  const fmvpInfo = useMemo(() => fmvp ? { playerId: fmvp.winner.playerId, teamId: fmvp.winner.teamId, teamName: fmvp.winner.teamName, vote: fmvp.vote,
     line: `Finals: ${stat1(fmvp.ppg)} points, ${stat1(fmvp.rpg)} rebounds and ${stat1(fmvp.apg)} assists a game over ${fmvp.games} games` }
-    : archivedFmvp ? { playerId: archivedFmvp, teamId: archived?.championTeamId ?? null, teamName: archived?.championTeamName ?? '' } : null,
+    : archivedFmvp ? { playerId: archivedFmvp, teamId: archived?.fmvpTeamId ?? archived?.championTeamId ?? null, teamName: archived?.fmvpTeamName ?? archived?.championTeamName ?? '', vote: archived?.fmvpVote } : null,
   [fmvp?.winner.playerId, fmvp?.games, archivedFmvp]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const recap = !!archived || league.seasonPhase === 'awards_recap' || !!finalsBracket?.championTeamId;
@@ -162,7 +163,7 @@ export function AwardsPage({ league, onSelectPlayer, awardSettings, finalsBracke
       {!archived && <p className="hint-text">
         {awards.minGamesRequired} games to qualify for the major awards ({Math.round(awardSettings.minGamesShare * 100)}% of {seasonOver ? 'the season' : 'the games played so far'}), {awards.statMinGames} for stat titles and the specialist awards,
         {' '}{awards.rookieMinGames} for rookie awards. Rookies are players with no previous seasons played, whatever their age.
-        A 100-member media panel votes on the major awards; the formulas behind the scores are in League Settings.
+        A 100-member media panel votes on the major awards. Some voters go by Win Shares, some by the standings, some by the box score and some by the story of the season. The weights they start from are in League Settings.
       </p>}
 
       {finalsBracket?.championTeamId && !awards.custom?.champion && (
@@ -174,9 +175,10 @@ export function AwardsPage({ league, onSelectPlayer, awardSettings, finalsBracke
             {fmvp && (
               <p className="hint-text">
                 <PixelTrophy award="fmvp" size={14} /> <AwardName id="fmvp" />: <span className="award-winner-inline" onClick={() => onSelectPlayer(fmvp.winner.playerId)}><PlayerNameTag playerId={fmvp.winner.playerId} teamId={fmvp.winner.teamId} size={22} /></span>
-                {' '}· {stat1(fmvp.ppg)} PTS · {stat1(fmvp.rpg)} REB · {stat1(fmvp.apg)} AST
+                {' '}· {stat1(fmvp.ppg)} PTS · {stat1(fmvp.rpg)} REB · {stat1(fmvp.apg)} AST{fmvp.vote ? ` · ${fmvp.vote.lines[0].points} of ${fmvp.vote.voters} votes` : ''}
               </p>
             )}
+            {fmvp?.exception && <p className="fmvp-exception"><b>The Jerry West exception.</b> {fmvp.exception}</p>}
           </div>
           {onCelebrate && <button onClick={onCelebrate}>Watch the celebration</button>}
         </div>
@@ -196,7 +198,7 @@ export function AwardsPage({ league, onSelectPlayer, awardSettings, finalsBracke
             {raceKey === 'dpoy' && <><td>{stat1(a.spg)}</td><td>{stat1(a.bpg)}</td></>}
             <td>{w.score.toFixed(1)}</td>
           </tr>; })}</tbody></table></div>}
-        <p className="hint-text">Ranked by the award formulas and updated every game day; the weekly ladder is saved each week for the trend arrows. At season's end the panel also weighs team success and storylines.</p>
+        <p className="hint-text">Ranked by the award formulas and updated every game day; the weekly ladder is saved each week for the trend arrows. At season's end each voter weighs the numbers, the standings and the story in his own way.</p>
       </section>}
 
       <section className="award-honors">
@@ -225,6 +227,8 @@ export function AwardsPage({ league, onSelectPlayer, awardSettings, finalsBracke
             <TeamWinnerCard trophy="eoy" winner={awards.eoy} who={awards.eoy ? (awards.eoy.userTeam ? 'You — your front office' : `${awards.eoy.teamName} front office`) : null} unanimous={unanimous('eoy', awards.eoy)} />
             <WinnerCard trophy="pom" winner={awards.playerOfTheMonth} note={months.length ? `${awards.playerOfTheMonth?.score ?? 0}× Player of the Month` : 'best producer so far'} onSelectPlayer={onSelectPlayer} />
           </div>
+
+          <VoterSplit vote={awards.votes?.mvp} title={recap ? 'How the MVP voters split' : 'How the MVP voters would split today'} />
 
           <h4 className="stats-subheading">Statistical Champions</h4>
           <div className="awards-grid">

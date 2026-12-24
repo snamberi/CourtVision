@@ -191,7 +191,7 @@ import { autoGeneratePlayoffBracket, simulateFullPlayoffs, simulatePlayoffGameDa
 import { rosterComplianceIssues } from './simulation/rosterRequirements';
 import { PlayButton } from './components/PlayButton';
 import { addDays, formatDisplayDate, formatSeasonYear } from './simulation/calendar';
-import { awardOptions, computeFinalsMVP, finalsMVPLine, normalizeAwardSettings, seasonGamesPerTeam } from './simulation/awards';
+import { awardOptions, finalsMVPLine, normalizeAwardSettings, seasonGamesPerTeam } from './simulation/awards';
 import { ChampionshipCelebration, type CelebrationInfo } from './components/ChampionshipCelebration';
 import { Sidebar } from './components/Sidebar';
 import { PhoneTabs } from './components/PhoneTabs';
@@ -455,6 +455,7 @@ function App() {
     const loser = finals ? (finals.winnerTeamId === finals.teamAId ? finals.teamBId : finals.teamAId) : null;
     const wins = finals ? Math.max(finals.teamAWins, finals.teamBWins) : 0, losses = finals ? Math.min(finals.teamAWins, finals.teamBWins) : 0;
     return { teamId: bracket.championTeamId, season: l.season ?? '', fmvpId: line?.winner.playerId ?? null,
+      ...(line && line.winner.teamId !== bracket.championTeamId ? { fmvpOtherTeam: { id: line.winner.teamId, name: line.winner.teamName } } : {}),
       fmvpLine: line ? `${line.ppg.toFixed(1)} PTS · ${line.rpg.toFixed(1)} REB · ${line.apg.toFixed(1)} AST in ${line.games} games` : undefined,
       seriesLine: finals && loser ? `Won the Finals ${wins}–${losses} over the ${name(loser)}` : undefined };
   }, []);
@@ -1386,12 +1387,12 @@ function App() {
 
   const beginDraftPhase = () => {
     const finals = playoffBracket ? playoffBracket.rounds[playoffBracket.rounds.length - 1]?.[0] : undefined;
-    const fmvp = finals ? computeFinalsMVP(finals, league) : null;
+    const fmvp = finals ? finalsMVPLine(finals, league) : null;
     const championTeam = playoffBracket?.championTeamId ? league.teams.find((t) => t.teamId === playoffBracket.championTeamId) : null;
     const { league: nextLeague, extras: nextExtras, summary } = beginNewSeasonRoster(league, extras, seed + 7777, awardOptions(awardSettings), {
       teamId: playoffBracket?.championTeamId ?? null,
       teamName: championTeam?.name ?? null,
-      fmvp,
+      fmvp: fmvp?.winner ?? null, ...(fmvp?.vote ? { fmvpVote: fmvp.vote } : {}),
     });
     setSeasonSummary(summary);
     setGameResult(null);

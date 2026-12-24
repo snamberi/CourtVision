@@ -1,9 +1,36 @@
+import type { AwardParts } from './awardModel';
+
 /* Award voting: a media panel casts ranked ballots, and the award goes to whoever the panel puts first.
  *
- * Every voter sees the same formula scores, but weighs the storylines (team success, voter fatigue)
- * differently and reads the numbers with a little personal noise. A runaway leader stays close to
- * unanimous; a tight race splits first-place votes, and an exact tie in points produces co-winners.
+ * Voters are not all alike. Some start from the advanced numbers, some from the standings, some from points, rebounds and
+ * assists, and some from the story of the season (see VOTER_TYPES). Each weighs the same case his own way and reads it with a
+ * little personal noise, and the panel as a whole averages out to the fitted formula. A runaway leader gets close to every
+ * first-place vote; a tight race splits, and an exact tie in points produces co-winners.
  * Everything is seeded from the season and award, so the same league always votes the same way. */
+
+export type VoterTypeId = 'numbers' | 'winning' | 'traditional' | 'story';
+export interface VoterType { id: VoterTypeId; label: string; about: string; share: number; weights: AwardParts }
+
+/** The four kinds of voter on every media panel: their share of the panel, and what each counts more (or less) than usual. */
+export const VOTER_TYPES: readonly VoterType[] = [
+  { id: 'numbers', label: 'Numbers voters', about: 'start from Win Shares and shooting efficiency', share: .28, weights: { stats: .92, impact: 1.75, team: .85, story: .4 } },
+  { id: 'winning', label: 'Winning voters', about: 'want the best player on a top team', share: .25, weights: { stats: .92, impact: .8, team: 1.45, story: .9 } },
+  { id: 'traditional', label: 'Box score voters', about: 'go by points, rebounds, assists and stops', share: .27, weights: { stats: 1.18, impact: .5, team: .85, story: .6 } },
+  { id: 'story', label: 'Story voters', about: 'like a breakthrough and are slow to repeat a name', share: .20, weights: { stats: .96, impact: .9, team: .95, story: 2.5 } },
+];
+const PARTS = ['stats', 'impact', 'team', 'story'] as const;
+/** The panel's average weight on each part, so that together the voters agree with the formula. */
+const PANEL_AVERAGE = Object.fromEntries(PARTS.map((k) => [k, VOTER_TYPES.reduce((n, t) => n + t.share * t.weights[k], 0)])) as unknown as AwardParts;
+
+/** Which kind of voter holds seat `v` of `voters`. Seats are fixed, so every award has the same mix. */
+export function voterType(v: number, voters: number): VoterType {
+  let edge = 0;
+  for (const type of VOTER_TYPES) { edge += type.share; if ((v + .5) / voters <= edge + 1e-9) return type; }
+  return VOTER_TYPES[VOTER_TYPES.length - 1];
+}
+
+/** How one kind of voter split its first-place votes. */
+export interface VoteBloc { type: VoterTypeId; voters: number; first: [id: string, votes: number][] }
 
 export type Position3 = 'G' | 'F' | 'C';
 
@@ -44,6 +71,8 @@ export interface AwardVote {
   notes?: string[];
   /** Team selections (All-League, All-Defense, All-Rookie): ids per team, 1st team first. */
   teams?: string[][];
+  /** Media panels: first-place votes by kind of voter. */
+  blocs?: VoteBloc[];
 }
 
 export interface VoteCandidate {
@@ -51,6 +80,8 @@ export interface VoteCandidate {
   teamId: string | null;
   teamName: string;
   score: number;
+  /** The four parts of the score. With them, each voter weighs the parts his own way (see VOTER_TYPES) and noise is in points. */
+  parts?: AwardParts;
   /** -1…1: how strongly the storyline favors him (team success, a breakout, a comeback). */
   story?: number;
   /** 0…1: last year's winner — some voters want someone new. */
@@ -65,7 +96,7 @@ export interface PanelOptions {
   field?: number;
   /** Average weight a voter gives the storyline, in standard deviations of the field. */
   storyWeight?: number;
-  /** How differently voters read the numbers, in standard deviations of the field. */
+  /** How differently voters read the numbers: in standard deviations of the field, or in points when candidates have parts. */
   noise?: number;
   /** False when voter `v` may not vote for candidate `c` (executives can't vote for their own team). */
   canVote?: (v: number, c: VoteCandidate) => boolean;
@@ -118,19 +149,38 @@ function perceive(field: VoteCandidate[], z: number[], rng: () => number, storyW
   return field.map((c, i) => z[i] + storyW * (c.story ?? 0) - fatigueW * (c.fatigue ?? 0) + gaussian(rng) * noise);
 }
 
+/** Every candidate's parts against the field's average, or null when the award has none. */
+function partsField(field: VoteCandidate[]): AwardParts[] | null {
+  if (!field.every((c) => c.parts)) return null;
+  const mean = Object.fromEntries(PARTS.map((k) => [k, field.reduce((n, c) => n + c.parts![k], 0) / field.length])) as unknown as AwardParts;
+  return field.map((c) => Object.fromEntries(PARTS.map((k) => [k, c.parts![k] - mean[k]])) as unknown as AwardParts);
+}
+
+/** One media voter's view: his kind's weights, bent a little to his own taste. */
+function perceiveParts(parts: AwardParts[], type: VoterType, rng: () => number, noise: number): number[] {
+  const taste = PARTS.map((k) => type.weights[k] / PANEL_AVERAGE[k] * (1 + .18 * (rng() - .5)));
+  return parts.map((p) => PARTS.reduce((n, k, i) => n + taste[i] * p[k], 0) + gaussian(rng) * noise);
+}
+
 /** Ranked single-winner ballot (MVP 10-7-5-3-1, most others 5-3-1). */
 export function panelVote(seedKey: string, candidates: VoteCandidate[], opts: PanelOptions): AwardVote {
   const field = topField(candidates, opts.field ?? 15);
   const places = opts.points.length;
   const empty: AwardVote = { voters: opts.voters, pointsByPlace: opts.points, lines: [], winners: [] };
   if (!field.length) return empty;
-  const z = standardize(field);
+  const z = standardize(field), parts = partsField(field);
   const tally = field.map((c) => ({ c, points: 0, places: new Array<number>(places).fill(0) }));
+  const blocs = new Map<VoterTypeId, { voters: number; first: Map<string, number> }>();
   for (let v = 0; v < opts.voters; v++) {
     const rng = seededRandom(`${seedKey}|voter${v}`);
-    const seen = perceive(field, z, rng, opts.storyWeight ?? 0, opts.noise ?? 0.35);
+    const type = voterType(v, opts.voters);
+    const seen = parts ? perceiveParts(parts, type, rng, opts.noise ?? 2.5) : perceive(field, z, rng, opts.storyWeight ?? 0, opts.noise ?? 0.35);
     const order = field.map((_, i) => i).filter((i) => !opts.canVote || opts.canVote(v, field[i])).sort((a, b) => seen[b] - seen[a]);
     order.slice(0, places).forEach((i, place) => { tally[i].points += opts.points[place]; tally[i].places[place]++; });
+    if (parts && order.length) {
+      const bloc = blocs.get(type.id) ?? { voters: 0, first: new Map<string, number>() }, pick = field[order[0]].id;
+      bloc.voters++; bloc.first.set(pick, (bloc.first.get(pick) ?? 0) + 1); blocs.set(type.id, bloc);
+    }
   }
   const max = opts.voters * opts.points[0];
   const lines = rankLines(tally.filter((t) => t.points > 0).map((t) => ({
@@ -138,7 +188,8 @@ export function panelVote(seedKey: string, candidates: VoteCandidate[], opts: Pa
     share: Math.round((t.points / max) * 1000) / 1000, score: Math.round(t.c.score * 10) / 10, ...(t.c.position ? { position: t.c.position } : {}),
   })));
   const top = lines[0]?.points ?? 0;
-  return { voters: opts.voters, pointsByPlace: opts.points, lines, winners: lines.filter((l) => l.points === top).map((l) => l.id) };
+  return { voters: opts.voters, pointsByPlace: opts.points, lines, winners: lines.filter((l) => l.points === top).map((l) => l.id),
+    ...(blocs.size ? { blocs: [...blocs].map(([type, b]) => ({ type, voters: b.voters, first: [...b.first].sort((a, c) => c[1] - a[1] || a[0].localeCompare(c[0])).slice(0, 3) as VoteBloc['first'] })) } : {}) };
 }
 
 export type SlotPlan = Partial<Record<Position3 | 'any', number>>;
@@ -172,12 +223,12 @@ export function selectionVote(seedKey: string, candidates: VoteCandidate[], opts
   const field = topField(candidates, opts.field ?? Math.max(perTeam * opts.teams * 2, 20));
   const empty: AwardVote = { voters: opts.voters, pointsByPlace: opts.points, lines: [], winners: [], teams: [] };
   if (!field.length) return empty;
-  const z = standardize(field);
+  const z = standardize(field), parts = partsField(field);
   const tally = field.map((c) => ({ c, points: 0, places: new Array<number>(opts.teams).fill(0) }));
   const index = new Map(field.map((c, i) => [c.id, i]));
   for (let v = 0; v < opts.voters; v++) {
     const rng = seededRandom(`${seedKey}|voter${v}`);
-    const seen = perceive(field, z, rng, opts.storyWeight ?? 0, opts.noise ?? 0.35);
+    const seen = parts ? perceiveParts(parts, voterType(v, opts.voters), rng, opts.noise ?? 2.5) : perceive(field, z, rng, opts.storyWeight ?? 0, opts.noise ?? 0.35);
     const ranked = field.map((c, i) => ({ c, s: seen[i] })).sort((a, b) => b.s - a.s).map((x) => x.c);
     assemble(ranked, opts.slots, opts.teams).forEach((team, t) => {
       for (const id of team) { const row = tally[index.get(id)!]; row.points += opts.points[t] ?? 0; row.places[t]++; }

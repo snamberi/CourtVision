@@ -5,7 +5,7 @@ import type { League, RetiredPlayerRecord, FranchiseHistoryRecord } from './leag
 import type { PlayerSeason } from './types';
 import { calculateFullAttributeOverall } from './engine/overall';
 import { perGameAverages } from './careerStats';
-import { placementsForPlayer, type AwardPlacement } from './awards';
+import { finalsMvpTeam, placementsForPlayer, type AwardPlacement } from './awards';
 export interface PlayerRankEntry {
   playerId: string;
   teamId: string;
@@ -255,7 +255,7 @@ export function teamTrophyEntries(league: League, teamId: string): TeamTrophyEnt
   let out: TeamTrophyEntry[] = [];
   for (const r of league.franchiseHistory ?? []) {
     if (r.championTeamId === teamId) out.push({ key: 'champion', season: r.season });
-    if (r.championTeamId === teamId && r.fmvpPlayerId) out.push({ key: 'fmvp', season: r.season, who: r.fmvpPlayerId });
+    if (r.fmvpPlayerId && finalsMvpTeam(r) === teamId) out.push({ key: 'fmvp', season: r.season, who: r.fmvpPlayerId });
     if (r.cup?.championTeamId === teamId) out.push({ key: 'cup', season: r.season, who: r.cup.mvpId ?? undefined });
     const a = r.fullAwards;
     if (!a) continue;

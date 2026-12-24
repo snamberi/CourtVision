@@ -9,7 +9,7 @@ import { cameraView, trackCamera, MAX_ZOOM, DEPTH, type CameraPosition } from '.
 import { ballHeight } from '../visuals/courtPresentation';
 
 const home = buildDemoTeam('H', 'Home'), away = buildDemoTeam('A', 'Away');
-const game = simulateGame({home, away, settings:{...DEFAULT_GAME_SETTINGS,seed:37,injuriesEnabled:false}});
+const game = simulateGame({home, away, settings:{...DEFAULT_GAME_SETTINGS,seed:38,injuriesEnabled:false}});
 const log = game.possessionLog;
 const get = (i:number, p:number) => courtFrame(log[i],p,'H','A',4,log[i-1]);
 

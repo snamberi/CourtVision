@@ -1,5 +1,5 @@
 import { playbackFromPossession } from '../gamePlayback';
-import { CURRENT_HISTORICAL_ATTRIBUTES } from '../../history/datasetInfo';
+import { recordsTendencies } from '../../history/datasetInfo';
 import { withScoringOptions } from '../scoringOptions';
 import { topPlaysFor } from '../highlights';
 import type { GameSettings, PlayerId, PlayerSeason, Badge } from '../types';
@@ -12,7 +12,7 @@ import { RNG } from './rng';
 import { godModeBurst, godModeLabel, isCareerGod, isCareerGrowth } from './godMode';
 import { resolveEffectivePlayer, onCourtRatingCap } from './effective';
 import { balanceCourtSkills, competitiveRatingGain } from './ratingBalance';
-import { historicalImpactFor, impactSkills, usesCurrentBalance, usesMatchupBalance, usesPlayerImpact } from './playerImpact';
+import { historicalImpactFor, impactSkills, usesCurrentBalance, usesMatchupBalance, usesPlayerImpact, continuingRole, usesRecordedRates } from './playerImpact';
 import { historicalRotationMargin, teamMatchup, type HistoricalTeamStyle } from './teamMatchup';
 import { withSoloOpponent } from './soloDifficulty';
 import { simulatePossession, type OnCourtPlayer, type PlayCall, type LastShotType, type PossessionResult } from './possession';
@@ -82,6 +82,11 @@ export const TIMEOUTS_PER_GAME = 7;
 export const MOMENTUM_RUN = 8, RUN_TIMEOUT = 10;
 /** Past this lead the game starts pulling back together (see the lead edge in the possession loop). */
 export const BLOWOUT_START = 10;
+/**
+ * Role-v5: the same pull from a smaller lead. NBA teams that trail score a little better and leaders ease off, which is
+ * why real games end about 12 points apart and not 15.
+ */
+export const scoreEffect = (lead: number) => -Math.sign(lead) * Math.min(.13, Math.max(0, Math.abs(lead) - 3) * .0068);
 const PACE_DURATION: Record<LivePace, number> = { slow: 1.22, normal: 1, fast: 0.8 };
 
 /** The possession's debug record, plus the shot's distance in feet when a field goal was tried. */
@@ -151,8 +156,8 @@ export function buildStaticOnCourt(season: PlayerSeason, customBadges: Badge[], 
     ballHandlerPriority: season.ballHandlerPriority,
     role: season.tendencies.role,
     shotTendencies,
-    ...(season.real?.attributeModel === CURRENT_HISTORICAL_ATTRIBUTES ? { driving: season.tendencies.driving } : {}),
-    ...(usesImpact ? { impact: impactSkills(eff.attributes, season, shotTendencies, balance), historical: historicalImpactFor(season)?.role } : {}),
+    ...(recordsTendencies(season.real?.attributeModel) ? { driving: season.tendencies.driving } : {}),
+    ...(usesImpact ? { impact: impactSkills(eff.attributes, season, shotTendencies, balance), historical: historicalImpactFor(season)?.role ?? (usesRecordedRates(balance) ? continuingRole(season) : undefined) } : {}),
     ballDominance: season.tendencies.ballDominance,
     ...(season.careerDefense ? { careerDefense: season.careerDefense } : {}),
     ...(ratingGain ? { roleUsageWeight: 1 + ratingGain * .04 } : {}),
@@ -219,8 +224,9 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
   const rng = new RNG(settings.seed);
   const ruleMods = applyEraRules(computeRuleMods(opts.rules), settings);
   const matchup = withSoloOpponent(teamMatchup(home, away, settings, historicalRotationMargin(home, away, settings)), opts);
+  const recordedRates = usesRecordedRates(settings.ratingBalance);
   const trackShotVolume = usesMatchupBalance(settings.ratingBalance) && !settings.sandboxMode
-    && (home.seasons.some(player => historicalImpactFor(player)?.role) || away.seasons.some(player => historicalImpactFor(player)?.role));
+    && [...home.seasons, ...away.seasons].some(player => historicalImpactFor(player)?.role || (recordedRates && player.real));
   const homeCoach = home.coach ?? defaultCoachTendencies();
   const awayCoach = away.coach ?? defaultCoachTendencies();
   const paceModifier = (homeCoach.paceTendency + awayCoach.paceTendency) / 2;
@@ -473,7 +479,8 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
       if (run.teamId === offenseTeamId && run.points >= MOMENTUM_RUN) possessionMods = { ...possessionMods, shot: { ...possessionMods.shot, offensiveEfficiency: possessionMods.shot.offensiveEfficiency * (1 + Math.min(0.03, (run.points - 6) * 0.004)) } };
       // Big leads shrink: the trailing team plays with urgency and the leader eases off (fewer 30-point blowouts).
       const lead = offenseBox.points - (offenseIsHome ? awayBox.points : homeBox.points);
-      const leadEdge = lead < -BLOWOUT_START ? Math.min(0.12, (-lead - BLOWOUT_START) * 0.009) : lead > BLOWOUT_START ? -Math.min(0.1, (lead - BLOWOUT_START) * 0.007) : 0;
+      const leadEdge = recordedRates ? scoreEffect(lead)
+        : lead < -BLOWOUT_START ? Math.min(0.12, (-lead - BLOWOUT_START) * 0.009) : lead > BLOWOUT_START ? -Math.min(0.1, (lead - BLOWOUT_START) * 0.007) : 0;
       if (leadEdge) possessionMods = { ...possessionMods, shot: { ...possessionMods.shot, offensiveEfficiency: possessionMods.shot.offensiveEfficiency * (1 + leadEdge) } };
       // A franchise star on the floor lifts his team's offense, and his defense makes the other team's worse.
       const starEdge = lifts.size ? (1 + liftOf(offenseIds)) / (1 + liftOf(defenseIds) * STAR_DEFENSE_SHARE) : 1;
@@ -490,6 +497,7 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
         historicEndgame: endgame,
         intentionalFoul,
         captureEvents: recordLog && !evidenceOnly,
+        recordedRates,
         offense: offenseOnCourt,
         defense: defenseOnCourt,
         matchups,

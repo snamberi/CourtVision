@@ -2,7 +2,7 @@ import type { NbaHistory } from '../history/nbaHistoryData';
 import { RNG } from '../simulation/engine/rng';
 import { simulateGame } from '../simulation/engine/game';
 import type { PlayerSeason } from '../simulation/types';
-import { DEFAULT_GAME_SETTINGS, ERA_PRESETS } from '../simulation/types';
+import { CARD_GAME_SETTINGS, DEFAULT_GAME_SETTINGS, ERA_PRESETS } from '../simulation/types';
 import { calculateOverall } from '../simulation/engine/overall';
 import { cardPool, cardPlayer, ownerSpinCard, ownerSpinPlayer, type HuntCard, type Rarity } from './cards';
 import type { CategoryInfo } from '../perfect/categories';
@@ -571,7 +571,7 @@ export function playSeries(h: NbaHistory, run: HuntRun): { run: HuntRun; play: S
     const tb = theirBonuses(run, s, st, theirCards.length);
     const theirs = sixRotation(theirCards.map((c, i) => defended(underEra(cardPlayer(h, c, team.abbr === 'HUNT' ? 'OPP' : team.abbr, tb.bonus[i]), era), tb.defense)));
     const result = simulateGame({ capture: 'box', soloTeamId: run.harderOpponents ? 'HUNT' : undefined, home: { teamId: 'HUNT', seasons: mine, coach: ourCoach, chemistry: 70 }, away: { teamId: team.abbr === 'HUNT' ? 'OPP' : team.abbr, seasons: theirs, coach: theirCoach, chemistry: 75 }, rules: eraRules(era),
-      settings: { ...DEFAULT_GAME_SETTINGS, era: ERA_PRESETS[decade] ?? DEFAULT_GAME_SETTINGS.era, seed: run.seed * 101 + run.seriesIndex * 7919 + run.attempts * 104729 + st.game * 17, injuriesEnabled: false, teamChemistryEnabled: false } });
+      settings: { ...CARD_GAME_SETTINGS, era: ERA_PRESETS[decade] ?? DEFAULT_GAME_SETTINGS.era, seed: run.seed * 101 + run.seriesIndex * 7919 + run.attempts * 104729 + st.game * 17, injuriesEnabled: false, teamChemistryEnabled: false } });
     const won = result.homeScore > result.awayScore;
     let top = { name: '', pts: -1 };
     for (const [name, l] of Object.entries(result.homeBox.players)) {

@@ -37,7 +37,7 @@ export function FranchiseHistoryPage({ league, extras, controlledTeamId, onChang
               <tr key={h.season}>
                 <td>{formatSeasonYear(h.season)}</td>
                 <td><TeamLink name={h.championTeamName ?? '—'} /></td>
-                <td>{h.fmvpPlayerId ? <span className="award-team-player" onClick={() => onSelectPlayer(h.fmvpPlayerId!)}>{h.fmvpPlayerId}</span> : '—'}</td>
+                <td>{h.fmvpPlayerId ? <span className="award-team-player" onClick={() => onSelectPlayer(h.fmvpPlayerId!)}>{h.fmvpPlayerId}{h.fmvpTeamId && h.fmvpTeamId !== h.championTeamId && <small className="hint-text"> ({h.fmvpTeamName ?? h.fmvpTeamId}, in defeat)</small>}</span> : '—'}</td>
                 <td>{h.mvpPlayerId ? <span className="award-team-player" onClick={() => onSelectPlayer(h.mvpPlayerId!)}>{h.mvpPlayerId}</span> : '—'}</td>
                 <td>{h.dpoyPlayerId ? <span className="award-team-player" onClick={() => onSelectPlayer(h.dpoyPlayerId!)}>{h.dpoyPlayerId}</span> : '—'}</td>
                 <td>{h.royPlayerId ? <span className="award-team-player" onClick={() => onSelectPlayer(h.royPlayerId!)}>{h.royPlayerId}</span> : '—'}</td>

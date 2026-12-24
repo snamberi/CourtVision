@@ -3,7 +3,7 @@ import { seasonEraSettings } from '../simulation/eraRules';
 import { realMedals } from '../worldGames/data';
 import type { NbaHistory, HistSeasonRow, HistPlayer, HistTeamSeason } from './nbaHistoryData';
 import { needsHistoricalStyles, type HistoricalTeamStyle } from '../simulation/engine/teamMatchup';
-import { CURRENT_HISTORICAL_ATTRIBUTES, NBA_HISTORY_DATASET } from './datasetInfo';
+import { CURRENT_HISTORICAL_ATTRIBUTES, NBA_HISTORY_DATASET, recordsTendencies } from './datasetInfo';
 import { franchiseRatings } from './ratingSmoothing';
 import { buildRealPlayer, type HistoricalAttributeModel, type RealPlayerSeed, type RealProfile, type RatingFrame } from './realPlayers';
 import { seasonObservation } from './seasonSkills';
@@ -274,7 +274,7 @@ export function seedFor(h: NbaHistory, p: HistPlayer, end: number, profileEnds: 
           attempts, pct: previous.reduce((total, r) => total + (r.stats.x3pa != null ? r.stats.x3p ?? 0 : 0), 0) / attempts,
         };
       }
-      if ((attributeModel === 'season-v2' || attributeModel === CURRENT_HISTORICAL_ATTRIBUTES) && observed.freeThrowAttempts != null) {
+      if ((attributeModel === 'season-v2' || recordsTendencies(attributeModel)) && observed.freeThrowAttempts != null) {
         let makes = 0, attempts = 0;
         for (const row of [source.season - 1, source.season - 2].flatMap(pick)) {
           if (row.stats.ft == null || row.stats.fta == null) continue;
@@ -283,9 +283,16 @@ export function seedFor(h: NbaHistory, p: HistPlayer, end: number, profileEnds: 
         }
         if (attempts > 0) observed.recentFreeThrows = { pct: makes / attempts, attempts };
       }
+      const shots = recordsTendencies(attributeModel) ? recordedShotTotals(h).get(source.season) : undefined;
+      if (shots && shots.fga > 0) observed.leagueThreeShare = shots.tpa / shots.fga;
       if (attributeModel === CURRENT_HISTORICAL_ATTRIBUTES) {
-        const shots = recordedShotTotals(h).get(source.season);
-        if (shots && shots.fga > 0) observed.leagueThreeShare = shots.tpa / shots.fga;
+        if (shots && shots.fga - shots.tpa > 0 && shots.twos > 0) observed.leagueTwoPct = shots.twos / (shots.fga - shots.tpa);
+        const seasons = [source.season, source.season - 1, source.season - 2].flatMap(pick);
+        const games = seasons.reduce((n, r) => n + (r.stats.g ?? 0), 0);
+        const possible = seasons.reduce((n, r) => n + seasonLength(h, r.season), 0);
+        if (possible > 0) observed.availability = Math.min(1, games / possible);
+        observed.experience = new Set(rows.filter(r => r.season < source.season).map(r => r.season)).size;
+        observed.allStars = h.allStars.filter(a => a.player === p.idx && a.season <= source.season).length;
       }
       profile.observed = observed;
     }
@@ -425,16 +432,28 @@ function estimatedPace(endYear: number): number {
   if (endYear <= 1970) return 1.18;
   return 1.12;
 }
-const shotTotalsByArchive = new WeakMap<NbaHistory, Map<number, { fga: number; tpa: number }>>();
+const lengthsByArchive = new WeakMap<NbaHistory, Map<number, number>>();
+/** Games each team played in the season that ended in `end` (fewer in lockout and shortened years). */
+function seasonLength(h: NbaHistory, end: number): number {
+  let lengths = lengthsByArchive.get(h);
+  if (!lengths) {
+    lengths = new Map();
+    for (const t of h.teams) if (NBA.has(t.league)) lengths.set(t.season, Math.max(lengths.get(t.season) ?? 0, (t.w ?? 0) + (t.l ?? 0)));
+    lengthsByArchive.set(h, lengths);
+  }
+  return lengths.get(end) || 82;
+}
+const shotTotalsByArchive = new WeakMap<NbaHistory, Map<number, { fga: number; tpa: number; twos: number }>>();
 function recordedShotTotals(h: NbaHistory) {
   const cached = shotTotalsByArchive.get(h);
   if (cached) return cached;
-  const shots = new Map<number, { fga: number; tpa: number }>();
+  const shots = new Map<number, { fga: number; tpa: number; twos: number }>();
   for (const r of h.seasons) {
     if (r.isAggregate || !NBA.has(r.league) || r.stats.fga == null) continue;
-    const total = shots.get(r.season) ?? { fga: 0, tpa: 0 };
+    const total = shots.get(r.season) ?? { fga: 0, tpa: 0, twos: 0 };
     total.fga += r.stats.fga;
     total.tpa += r.stats.x3pa ?? 0;
+    total.twos += (r.stats.fg ?? 0) - (r.stats.x3p ?? 0);
     shots.set(r.season, total);
   }
   shotTotalsByArchive.set(h, shots);
@@ -617,6 +636,8 @@ export function buildHistoricalLeague(h: NbaHistory, startYear: number, opts: { 
       championPlayerIds: champ ? champ.rosterCredit.map(i => h.players[i].displayName) : [],
       mvpPlayerId: mvp?.playerId ?? null, mvpTeamName: mvp?.teamName ?? null, dpoyPlayerId: fullAwards.dpoy?.playerId ?? null, royPlayerId: fullAwards.roy?.playerId ?? null,
       fmvpPlayerId: champ?.finalsMvp != null ? h.players[champ.finalsMvp].displayName : null,
+      // Jerry West, 1969: the only one who won it for the team that lost.
+      ...(champ?.finalsMvp != null && !champ.rosterCredit.includes(champ.finalsMvp) ? { fmvpTeamId: mapTeam(champ.runnerUp), fmvpTeamName: teamName(champ.runnerUp, end) } : {}),
       allStarGameMVPPlayerId: asgMvp[0] ? h.players[asgMvp[0].player].displayName : null,
       fullAwards, teamSeasons,
     });

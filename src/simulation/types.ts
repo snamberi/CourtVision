@@ -527,7 +527,7 @@ export interface EraRules {
 
 export interface GameSettings {
   /** Current competitive balance by default. Classic is used for older Milestone Hunt seeds. */
-  ratingBalance?: 'classic' | 'calibrated-v1' | 'impact-v2' | 'role-v3' | 'role-v4';
+  ratingBalance?: 'classic' | 'calibrated-v1' | 'impact-v2' | 'role-v3' | 'role-v4' | 'role-v5';
   /** Current rules by default. Classic is retained for reconstructing earlier hunt seeds. */
   milestonePerformance?: 'streaks-v1' | 'historic-v2' | 'classic';
   playerGameOverride?: {
@@ -596,6 +596,12 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   sandboxMode: false,
   teamChemistryEnabled: true,
 };
+
+/**
+ * The card games (League Hunt, 82–0, PvP, Battles, Survival, Story games) keep the engine their difficulty and shared
+ * boards were tuned on. Leagues, careers and the World Games use the current one.
+ */
+export const CARD_GAME_SETTINGS: GameSettings = { ...DEFAULT_GAME_SETTINGS, ratingBalance: 'role-v4' };
 
 // ---- Era presets (spec §39) ----
 export const ERA_PRESETS: Record<string, EraRules> = {

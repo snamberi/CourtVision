@@ -38,6 +38,32 @@ The comparison ran 7,298 games per engine and balance version over paired 1995�
 
 In Detailed, Michael Jordan went from 34.59 to 30.81 PPG against 30.38 recorded, and Stephen Curry went from 25.64 to 27.74 PPG against 30.06. In Fast, Dennis Rodman went from 15.80 to 15.30 RPG against 14.88. Two additional checks used one matched season in 2007–08 and 2017–18. Average team-win error fell from 6.93 to 6.60 and from 7.67 to 7.53 in Detailed, and from 6.87 to 5.53 and from 5.73 to 4.67 in Fast, respectively.
 
+## Season accuracy and award voting (current)
+
+New games use the `role-v5` balance with `season-v4` attributes. The change was measured by simulating full schedules with real rosters and comparing every total with the recorded season. One simulated season per cell, injuries off; real totals come from the bundled Basketball-Reference data.
+
+| Detailed engine | 2018–19 NBA | before → after | 2023–24 NBA | before → after |
+| --- | ---: | ---: | ---: | ---: |
+| Points per team | 111.2 | 113.9 → 112.5 | 114.2 | 116.9 → 115.3 |
+| Offensive rebounds | 10.3 | 13.3 → 10.4 | 10.6 | 13.1 → 10.6 |
+| Blocks | 5.0 | 4.2 → 4.9 | 5.1 | 3.9 → 5.1 |
+| Spread of win percentages | .144 | .199 → .152 | .161 | .198 → .159 |
+| Average margin | n/a | 15.3 → 12.1 | 12.6 | 15.6 → 12.2 |
+| Average team win error | | 6.7 → 4.7 | | 5.9 → 4.7 |
+
+The Fast engine called 11.0 fouls per team in 2018–19 against 20.9 recorded and now calls 20.0. Its average player scoring error went from 1.33 to 1.15 points in 2018–19 and from 1.25 to 1.00 in 2023–24. In later simulated Career seasons the scoring leader had reached 50 to 63 points a game; he now finishes around 31 to 37.
+
+`season-v4` rates speed, agility, strength, vertical, stamina, passing, ball security, shot blocking, steals and both kinds of defense from the season's own statistics, size and age. Automatic ratings from earlier models upgrade when a Franchise or Career save opens, unless the player was edited or has already developed. Cards (`CARD_HISTORICAL_ATTRIBUTES`) stay on `season-v3`, and 82–0, Draft Battle, League Hunt, PvP, Legend Challenges, Survival and Story Mode stay on `role-v4` (`CARD_GAME_SETTINGS`), so shared codes and boards rebuild identical games. Milestone Hunts use the balance and attribute model saved in their config. On an older balance they also keep the earlier award formulas and champions-only Finals MVP.
+
+Award formulas were fitted on recorded ballots (MVP and Rookie from 1978, the others from when voting began or defensive records exist), with the panel simulated on real season statistics. The real winner also won the simulated vote in 36 of 48 MVP races (28 before), 20 of 43 Defensive Player (15), 43 of 48 Rookie (40), 26 of 42 Sixth Man (21) and 12 of 39 Most Improved (6). All-League picks matched 82% of real selections (78% before).
+
+The Finals MVP panel has eleven voters who see both teams (`finalsMvp.ts`). Fed the real box scores, it elects Jerry West in 1969 and gives LeBron James about three of eleven votes in 2015 (four in reality). In simulated Finals the winner came from the losing team in 2 of 200 series with 1985 and 1996 rosters, 6 of 200 with 2005 and 2018 rosters, and 9 of 180 between generated teams.
+
+```text
+npm run bench:accuracy -- 1 2018,2023 detailed role-v5
+npm run bench:seasons -- 2018 3 fast 3
+```
+
 ## Overall scale and specialist ratings
 
 Automatic OVR and potential use the new scale across rosters, scouting, player profiles, Career history, and Milestone Hunt. At the same ability, old 60 is new 40, old 80 is new 60, and old 100 is new 80. Individual attributes still use their existing scale. Manual OVR uses the entered value. Existing saves and new saves share the same stored units for progression, scouting, thresholds, and historical records.

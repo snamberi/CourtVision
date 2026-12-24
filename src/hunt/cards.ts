@@ -1,5 +1,5 @@
 import type { NbaHistory, HistPlayer, HistSeasonRow } from '../history/nbaHistoryData';
-import { NBA_HISTORY_DATASET } from '../history/datasetInfo';
+import { CARD_HISTORICAL_ATTRIBUTES, NBA_HISTORY_DATASET } from '../history/datasetInfo';
 import { seedFor } from '../history/historicalLeague';
 import { buildRealPlayer } from '../history/realPlayers';
 import type { PlayerSeason } from '../simulation/types';
@@ -96,7 +96,7 @@ function shortPos(pos: string | null): string {
 export function cardPlayer(h: NbaHistory, card: HuntCard, teamId: string, bonus = 0): PlayerSeason {
   const p: HistPlayer | undefined = h.byId.get(card.playerId);
   if (!p) throw new Error(`Unknown player ${card.playerId}`);
-  const seed = seedFor(h, p, card.end, [card.end]);
+  const seed = seedFor(h, p, card.end, [card.end], CARD_HISTORICAL_ATTRIBUTES);
   const row: HistSeasonRow | undefined = (h.seasonsByPlayer.get(p.idx) ?? []).find(r => r.season === card.end && NBA.has(r.league));
   const age = row?.age ?? 27;
   const ovr = Math.max(25, Math.min(99, (card.referenceOverall ?? card.ovr) + bonus));

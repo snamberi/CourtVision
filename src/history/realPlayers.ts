@@ -7,7 +7,8 @@ import { resolveEffectivePlayer } from '../simulation/engine/effective';
 import { RNG } from '../simulation/engine/rng';
 import { syncPotential, compressElitePotential } from '../simulation/engine/potential';
 import { seasonSkills, threeRating, type RecordedSkillCeilings, type SeasonObservation } from './seasonSkills';
-import { CURRENT_HISTORICAL_ATTRIBUTES } from './datasetInfo';
+import { CURRENT_HISTORICAL_ATTRIBUTES, recordsTendencies, type CARD_HISTORICAL_ATTRIBUTES } from './datasetInfo';
+import { seasonEvidence, type SeasonEvidence } from './seasonPhysicals';
 import { applyHistoricalTendencies } from './historicalTendencies';
 
 /* Real players as simulation players.
@@ -24,7 +25,7 @@ export interface RealProfile {
   dbpm: number | null; obpm: number | null;
   observed?: SeasonObservation;
 }
-export type HistoricalAttributeModel = 'legacy' | 'season-v1' | 'season-v2' | typeof CURRENT_HISTORICAL_ATTRIBUTES;
+export type HistoricalAttributeModel = 'legacy' | 'season-v1' | 'season-v2' | typeof CARD_HISTORICAL_ATTRIBUTES | typeof CURRENT_HISTORICAL_ATTRIBUTES;
 /** A reference point on Court Vision's Overall scale: [season start year, Overall, source]. */
 export type RatingFrame = [startYear: number, ovr: number, source: string];
 
@@ -162,6 +163,33 @@ function capRecordedSkills(attributes: Attributes, caps: RecordedSkillCeilings, 
   for (const key of ['defensiveIQ', 'defensiveAwareness', 'helpDefense'] as const) defense[key] = limit(defense[key], caps.defensiveIQ, floor?.defense[key]);
 }
 
+/** Season-v4: athleticism, defense and handling come from the season's own evidence, whatever his overall level. */
+function applyEvidence(s: PlayerSeason, e: SeasonEvidence, skills: ReturnType<typeof seasonSkills>, heightIn: number) {
+  const { offense: o, defense: d, physical: ph, mental: m } = s.attributes;
+  const r = (v: number) => clamp(Math.round(v), 15, 99);
+  // Mostly the evidence, with a little of the player's general level (a star is trusted a bit more than a deep reserve).
+  const mix = (evidence: number, level: number) => r(evidence * .88 + level * .12);
+  ph.speed = mix(e.speed, ph.speed); ph.acceleration = mix(e.speed + 1, ph.acceleration); ph.agility = mix(e.agility, ph.agility);
+  ph.vertical = mix(e.vertical, ph.vertical); ph.strength = mix(e.strength, ph.strength); ph.balance = mix((e.strength + e.agility) / 2 + 4, ph.balance);
+  ph.stamina = r(e.stamina); ph.durability = r(e.durability);
+  o.drivingDunk = r(.75 * e.vertical + .2 * o.finishing + (heightIn - 78) * 1.4 + 2);
+  o.standingDunk = r(.5 * e.vertical + .18 * o.finishing + (heightIn - 78) * 4.2 + (skills.big ? 11 : 0));
+  o.ballHandling = r(Math.min(o.ballHandling, e.ballHandling + 3) * .4 + e.ballHandling * .6);
+  o.speedWithBall = r(Math.min(ph.speed, (o.ballHandling + ph.speed) / 2 + 3));
+  d.perimeterDefense = mix(e.perimeter, d.perimeterDefense); d.closeout = mix(e.perimeter, d.closeout);
+  d.interiorDefense = mix(e.interior, d.interiorDefense);
+  const better = Math.max(d.perimeterDefense, d.interiorDefense), other = Math.min(d.perimeterDefense, d.interiorDefense);
+  d.contest = r(better * .62 + other * .38);
+  d.defensiveIQ = mix(e.defensiveIQ, d.defensiveIQ); d.helpDefense = mix(e.defensiveIQ, d.helpDefense); d.defensiveAwareness = mix(e.defensiveIQ, d.defensiveAwareness);
+  d.pickAndRollDefense = r((d.perimeterDefense + d.defensiveIQ) / 2);
+  // The rates themselves: steal, block and rebound percentages, already steadied for short seasons.
+  const caps = skills.caps;
+  d.steal = d.onBallSteal = caps.steal; d.stealIQ = d.passingLaneSteal = r(caps.steal * .75 + d.defensiveIQ * .25);
+  d.block = d.blockTiming = caps.block; d.blockIQ = r(caps.block * .7 + d.defensiveIQ * .3); d.rimProtection = r(caps.block * .5 + d.interiorDefense * .5);
+  d.defensiveRebounding = caps.dreb; o.offensiveRebounding = caps.oreb;
+  m.leadership = r(e.leadership); m.basketballIQ = r(m.basketballIQ + e.experienceIQ - 3);
+}
+
 function build(seed: RealPlayerSeed, season: string, teamId: string | null, age: number, caliber: number,
   skills: ReturnType<typeof seasonSkills> | undefined, pos: PositionSuitability): PlayerSeason {
   const rng = new RNG(hash(seed.id));
@@ -225,6 +253,7 @@ function build(seed: RealPlayerSeed, season: string, teamId: string | null, age:
     for (const k of Object.keys(m) as (keyof typeof m)[]) m[k] = a(1, 8);
   }
   m.basketballIQ = a((g.defensiveIQ + g.offBall) / 2);
+  if (skills?.evidence) applyEvidence(s, skills.evidence, skills, heightIn);
   s.positions = pos;
   // Tendencies follow the real shot and usage profile.
   const pr = skills?.rates ?? seed.profile;
@@ -275,10 +304,20 @@ export function buildRealPlayer(seed: RealPlayerSeed, season: string, teamId: st
   const heightIn = seed.heightIn ?? 78;
   const pos = positionsFrom(seed.pos, heightIn);
   const { attributeModel } = seed;
-  const updatedTendencies = attributeModel === CURRENT_HISTORICAL_ATTRIBUTES;
+  const updatedTendencies = recordsTendencies(attributeModel);
   const revised = updatedTendencies || attributeModel === 'season-v2';
   const baseline = attributeModel && attributeModel !== 'legacy' ? seasonSkills(seed.profile, pos, false, heightIn, 0) : undefined;
   const skills = revised ? seasonSkills(seed.profile, pos, true, heightIn, seed.impact?.defensiveHonors ?? 0) : baseline;
+  if (skills && attributeModel === CURRENT_HISTORICAL_ATTRIBUTES) {
+    const { rates } = skills;
+    const evidence = seasonEvidence({ heightIn, weightLb: seed.weightLb ?? 210, age, guard: skills.guard, big: skills.big, center: pos.C >= 90, defensiveHonors: seed.impact?.defensiveHonors ?? 0,
+      blkPct: rates.blkPct, orbPct: rates.orbPct, stlPct: rates.stlPct, drbPct: (skills.caps.dreb - 36) / 2.05, ftRate: rates.ftRate, twoPct: rates.twoPct, threeRate: rates.threeRate, astPct: rates.astPct,
+      usgPct: rates.usgPct, dbpm: rates.dbpm, mpg: seed.profile?.mpg ?? null, observed: rates.observed });
+    skills.evidence = evidence;
+    // Young players can still grow into better defenders than their first seasons showed.
+    const room = Math.max(0, 25 - age) * 1.5;
+    if (skills.caps.recordedSkills) Object.assign(skills.caps.recordedSkills, { perimeter: Math.round(evidence.perimeter + room), interior: Math.round(evidence.interior + room), defensiveIQ: Math.round(evidence.defensiveIQ + room) });
+  }
   let lo = 5, hi = 140;
   for (let i = 0; i < 20; i++) {
     // A more precise skill estimate should never push up an unrelated rating just to hit the reference Overall.
@@ -295,6 +334,7 @@ export function buildRealPlayer(seed: RealPlayerSeed, season: string, teamId: st
     const effective = role && resolveEffectivePlayer(best);
     best.real.impact = {
       ...profile, season, skillOverall: calculateRatings(best, 'impact-v2').exactOverall,
+      ...(attributeModel === CURRENT_HISTORICAL_ATTRIBUTES ? { carries: true as const } : {}),
       ...(revised && profile.bpm == null && seed.rating.source !== 'default' ? { productionOverall: calibrateOverall(targetCv) } : {}),
       role: role && effective ? historicalCourtRole(
         {

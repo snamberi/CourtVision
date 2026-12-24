@@ -1,5 +1,5 @@
 import { makeDefaultSeason } from '../simulation/presets/samplePlayers';
-import { CURRENT_HISTORICAL_ATTRIBUTES } from '../history/datasetInfo';
+import { CARD_HISTORICAL_ATTRIBUTES, CURRENT_HISTORICAL_ATTRIBUTES } from '../history/datasetInfo';
 import { checkMilestone, HUNT_ROTATIONS, type Condition, type HuntConfig, type Unit } from './model';
 
 const threshold = (metric: string, value: number, minimum = 1): Condition => ({ metric, op: '>=', value, minimum });
@@ -59,8 +59,8 @@ function validHunt(value: unknown): value is HuntConfig {
     || !oneOf(value.pace, 'realistic', 'balanced', 'arcade') || !oneOf(value.difficulty, 'easy', 'normal', 'hard')
     || !oneOf(value.simulationDetail, 'fast', 'full', undefined) || !integer(value.seasonGames, 0, 100)
     || !oneOf(value.performance, 'streaks-v1', 'historic-v2', undefined)
-    || !oneOf(value.ratingBalance, 'classic', 'calibrated-v1', 'impact-v2', 'role-v3', 'role-v4', undefined)
-    || !oneOf(value.attributeModel, 'legacy', 'season-v1', 'season-v2', CURRENT_HISTORICAL_ATTRIBUTES, undefined)
+    || !oneOf(value.ratingBalance, 'classic', 'calibrated-v1', 'impact-v2', 'role-v3', 'role-v4', 'role-v5', undefined)
+    || !oneOf(value.attributeModel, 'legacy', 'season-v1', 'season-v2', CARD_HISTORICAL_ATTRIBUTES, CURRENT_HISTORICAL_ATTRIBUTES, undefined)
     || value.comparison !== undefined && !validScenario(value.comparison)
     || !Array.isArray(value.milestones) || value.milestones.length < 1 || value.milestones.length > 10) return false;
   const ids = new Set<number>();

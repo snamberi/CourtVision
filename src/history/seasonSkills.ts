@@ -1,6 +1,7 @@
 import type { HistSeasonRow } from './nbaHistoryData';
 import type { RealProfile } from './realPlayers';
 import type { PositionSuitability } from '../simulation/types';
+import type { SeasonEvidence } from './seasonPhysicals';
 
 export interface ShotSample { pct: number; attempts: number }
 
@@ -27,6 +28,11 @@ export interface SeasonObservation {
   foulsPer36: number | null;
   defensiveReboundPct: number | null;
   leagueThreeShare?: number;
+  /** Season-v4: the league's two-point percentage, his share of games over up to three seasons, NBA seasons so far and All-Star picks. */
+  leagueTwoPct?: number;
+  availability?: number;
+  experience?: number;
+  allStars?: number;
   recentThrees?: ShotSample;
   recentFreeThrows?: ShotSample;
 }
@@ -121,6 +127,8 @@ export function seasonSkills(profile: RealProfile | null, pos: PositionSuitabili
     defensiveIQ: rating(67 + dbpm * 3.1 + defensiveHonors * 4),
   } : undefined;
   return {
+    /** Season-v4 only (see seasonPhysicals.ts). */
+    evidence: undefined as SeasonEvidence | undefined,
     rates, ft, three, guard, big, freeThrows,
     ballSecurity: clamp(1 + (13 + (usgPct - 19) * .18 - tovPct) * .018, .78, 1.15),
     defensiveDiscipline: clamp(1 + ((big ? 3.8 : 3.1) - adjust(observed?.foulsPer36, minutes, big ? 3.8 : 3.1, 300)) * .042, .83, 1.12),

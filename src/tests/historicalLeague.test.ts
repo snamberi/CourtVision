@@ -50,7 +50,9 @@ it('turns recorded shot shares and playmaking into distinct on-court tendencies'
   const shaq = fromArchive('onealsh01', 2000, 27);
   const wilt = fromArchive('chambwi01', 1962, 25);
   const threeWeight = (player: typeof curry) => THREE_POINT_TYPES.reduce((total, type) => total + player.tendencies.shot[type], 0);
-  expect(curry.attributes).toEqual(before.attributes);
+  // Season-v3 only added tendencies; season-v4 also rebuilt athleticism and defense.
+  expect(fromArchive('curryst01', 2016, 27, 'season-v3').attributes).toEqual(before.attributes);
+  expect(curry.attributes.offense.threePoint).toBe(before.attributes.offense.threePoint);
   expect(Object.values(curry.tendencies.shot).reduce((total, w) => total + w, 0)).toBe(100);
   expect(threeWeight(curry)).toBe(Math.round(100 * 886 / 1598));
   expect(threeWeight(shaq)).toBeLessThanOrEqual(1);

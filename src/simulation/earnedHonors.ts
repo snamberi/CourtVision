@@ -14,7 +14,8 @@ export function earnedHonors(seasons: TimelineSeason[], teamId: string): EarnedH
       const player = 'playerId' in winner ? winner.playerId : undefined;
       if (winner.teamId === teamId || (!winner.teamId && player && roster.has(player))) honors.push({ season: s.season, award: key, winner: player ?? ('coachName' in winner ? String(winner.coachName) : undefined) });
     }
-    if (s.champion && s.record?.fmvpPlayerId) honors.push({ season: s.season, award: 'fmvp', winner: s.record.fmvpPlayerId });
+    // His team is only named when it lost the Finals; otherwise he belongs to the champions.
+    if (s.record?.fmvpPlayerId && (s.record.fmvpTeamId ? s.record.fmvpTeamId === teamId : s.champion)) honors.push({ season: s.season, award: 'fmvp', winner: s.record.fmvpPlayerId });
     return honors;
   });
 }

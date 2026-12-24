@@ -128,9 +128,20 @@ Update 51 lets one league run across generations of careers, gives Ranked its ow
 - **Faster seasons and career runs.** In Career and Milestone Hunt, Fast keeps detailed games for the tracked player’s team and the postseason. Background box scores feed standings, awards, and development. Milestone Hunt’s **Lightweight** option reduces replay and history work. In a desktop benchmark, three full seasons with playoffs took about **20 seconds**, down from **29** with the earlier path.
 - **A new displayed Overall scale.** The old **60, 80, and 100 OVR** are now displayed as **40, 60, and 80** at the same level of ability. Standout shooting, creation, defense, or rebounding can raise a specialist’s Overall.
 - **Historical ratings and tendencies.** NBA player versions use the selected season’s shooting, passing, rebounding, and defensive evidence. The sim uses that season’s shot mix, offensive role, foul-drawing rate, and free-throw accuracy. Specific shot locations, clutch, and physical traits without measurements use estimates.
+- **Closer to real seasons.** Franchise and Career games were checked against full real seasons and rebalanced. Records spread out like real standings, there are fewer blowouts, big men get realistic rebound and block totals, Fast games call a normal number of fouls, and scoring leaders in later seasons stay in the 30s. The measurements are in `docs/career-simulation.md`.
+- **Ratings from the season's own stats.** Speed, agility, strength, jumping and stamina now come from how a player really played that season, along with new passing, turnover, block, steal and defense ratings. Centers no longer outrun guards, and stoppers like Tony Allen and Draymond Green rate like it. The player file lists the evidence.
+- **Real minutes.** In a real season, a coach no longer hands 34 minutes to a specialist who played 12. A strong month still earns him a few more.
+- **What stays the same.** Existing Franchise and Career leagues play on the new sim when you open them. Real players get the new ratings if they are still in their first season there and you haven't edited them; everyone else keeps the ratings he has. 82–0, Draft Battle, League Hunt, PvP, Legend Challenges, Survival, Story Mode and saved Milestone Hunts keep the earlier ratings and engine, so their results, codes and boards do not change.
 - **2026 draft class.** The prospect pool includes the 2026 picks with their listed positions and measurements. CourtVision estimates their starting skills and development.
 - **More distinct player styles.** A shooter’s mix can favor spot-up looks or pull-ups, while a driver or post scorer looks for different shots. Spacing, screening, perimeter pressure, and rim protection have more influence on five-on-five possessions and historical matchups account for the league’s pace and team efficiencies.
 - **Cleaner player profiles.** The portrait header is simpler, with shooting and defense available in the ratings section.
+
+## Awards and voters
+
+- **Four kinds of voter.** Every media panel seats Numbers voters (28%), Winning voters (25%), Box score voters (27%) and Story voters (20%). Each kind weighs statistics, impact, team success and storyline its own way. Awards Night, the Awards page and the Almanac show how each group split its first-place votes.
+- **Award formulas rebuilt on real votes.** MVP, Defensive Player, Rookie, Sixth Man, Most Improved, All-League, All-Defense and All-Rookie voting was tuned on real NBA ballots. Leagues that never changed the award weights move to the new ones; custom weights and Award Studio formulas stay as they are.
+- **Finals MVP vote.** Eleven voters look at both teams in the Finals. Three only consider champions. A player on the losing team needs a far better series than any champion, and a close one, so it happens in a few of every hundred Finals.
+- **The Jerry West exception.** When the vote does go to the losing side, the title card, the news and league history say why, and the award counts for his own team. The real 1969 award now belongs to the Lakers in historical leagues too.
 
 ## Saves, navigation, and sharing
 

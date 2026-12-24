@@ -7,7 +7,7 @@ import { RNG } from './rng';
 import { superFactor, athleticismOf } from './superstar';
 import { isCareerGod } from './godMode';
 import { gameOverall } from './overall';
-import { usesCurrentBalance } from './playerImpact';
+import { usesCurrentBalance, usesRecordedRates } from './playerImpact';
 import type { MilestonePerformance } from './milestonePerformance';
 
 /** A clock-based rotation. Targets are a coach's plan; EXACT budgets are protected when feasible. */
@@ -81,6 +81,7 @@ export class LiveRotation {
       this.motor[s.playerId] = motor;
       if (motor > 0 && !explicit && this.targets[s.playerId] > 0) this.targets[s.playerId] += (totalSeconds - this.targets[s.playerId]) * Math.sqrt(Math.min(1, motor));
     }
+    if (usesRecordedRates(ratingBalance)) this.shareCenterMinutes(sorted, byRating);
     // Scale flexible budgets to the available five-player clock. Water-fill caps at a full game.
     const exact = sorted.filter(s => s.minutes.mode === 'EXACT');
     let remaining = Math.min(5, roster.length) * totalSeconds - exact.reduce((n, s) => n + Math.min(totalSeconds, this.targets[s.playerId]), 0);
@@ -110,6 +111,16 @@ export class LiveRotation {
       for (const s of stars) this.targets[s.playerId] += lift(s);
       for (const s of givers) this.targets[s.playerId] *= 1 - extra / pool;
     }
+  }
+  /** Two true centers share the floor for only a few minutes a night, so a team's third big waits however good he is. */
+  private shareCenterMinutes(sorted: PlayerSeason[], byRating: string[]) {
+    const centers = sorted.filter(s => s.minutes.mode === 'AI' && this.targets[s.playerId] > 0 && s.positions.C >= 85
+      && s.positions.C > s.positions.PF && s.positions.C > s.positions.SF)
+      .sort((a, b) => byRating.indexOf(a.playerId) - byRating.indexOf(b.playerId));
+    const total = centers.reduce((n, s) => n + this.targets[s.playerId], 0), room = 1.15 * this.totalSeconds;
+    if (centers.length < 2 || total <= room) return;
+    const first = this.targets[centers[0].playerId], share = Math.max(.3, (room - first) / (total - first));
+    for (const s of centers.slice(1)) this.targets[s.playerId] *= share;
   }
   private exactRemaining(s: PlayerSeason, q: number, qSeconds: number): number {
     if (s.minutes.mode !== 'EXACT') return Infinity;
