@@ -4,6 +4,8 @@ import { PLAYER_CENTER_X, PLAYER_SHOULDER_Y } from './pixelPlayer';
 import type { WardrobeRect } from './wardrobeFit';
 
 export type ArmSide = -1 | 1;
+/** Skin or sleeve from its lit edge to its shaded one. */
+export interface LimbTones { light:string; base:string; shade:string }
 type Stroke = (a:P,b:P,width:number,color:string) => void;
 const point = (x:number,y:number):P => [Math.round(x),Math.round(y)];
 const between = (a:P,b:P,f:number):P => point(a[0]+(b[0]-a[0])*f, a[1]+(b[1]-a[1])*f);
@@ -36,11 +38,11 @@ export function fitArm(side:ArmSide, shoulder:P, hint:P, target:P, prone=false) 
 /** Taper the wrist before the knuckles. Bands follow the forearm and leave
  * the hand exposed when a player raises a sleeved arm. */
 export function paintArm(rect:WardrobeRect, line:Stroke, side:ArmSide, arm:ReturnType<typeof fitArm>,
-  skin:string, shadow:string, sleeve:boolean, band:string | null) {
+  tones:LimbTones, sleeve:LimbTones | null, band:string | null) {
   const {shoulder,elbow,hand,high} = arm;
   const wrist = between(elbow,hand,.7);
-  const upper = sleeve ? '#fff3df' : skin;
-  const edge = sleeve ? '#b9bdc9' : shadow;
+  const {base:skin,shade:shadow} = tones;
+  const {base:upper,shade:edge,light} = sleeve ?? tones;
   const [x,y] = hand;
   const down = y>elbow[1]+3;
   const outward = Math.abs(x-elbow[0]) > 4 ? Math.sign(x-elbow[0]) : side;
@@ -49,6 +51,13 @@ export function paintArm(rect:WardrobeRect, line:Stroke, side:ArmSide, arm:Retur
   line(under(elbow),under(wrist),5,edge);
   line(shoulder,elbow,6,upper);
   line(elbow,wrist,5,upper);
+  // The lit edge runs along whichever side of the limb faces the top left.
+  const lit = (a:P,b:P) => {
+    const steep = Math.abs(b[1]-a[1]) >= Math.abs(b[0]-a[0]);
+    const shift = (p:P):P => steep ? [p[0]-2,p[1]] : [p[0],p[1]-2];
+    line(shift(between(a,b,.15)),shift(between(a,b,.85)),1,light);
+  };
+  lit(shoulder,elbow); lit(elbow,wrist);
   if (band) line(between(elbow,hand,.51),between(elbow,hand,.59),5,band);
   // The dark inside edge separates a closed hand from a bare wrist. A
   // raised hand has a thumb on the inside, clear of the player's face.
@@ -62,6 +71,6 @@ export function paintArm(rect:WardrobeRect, line:Stroke, side:ArmSide, arm:Retur
   } else {
     rect(x+outward*2-1,y-1,3,3,skin);
     rect(x-outward*2-1,y+(down ? -2 : 1),3,2,skin);
-    rect(x-1,y+2,3,1,shadow);
+    rect(x-1,y+2,3,1,shadow); rect(x-1,y-1,2,1,tones.light);
   }
 }

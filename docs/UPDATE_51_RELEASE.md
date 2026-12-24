@@ -41,6 +41,13 @@ Update 51 lets one league run across generations of careers, gives Ranked its ow
 - **Catch a close finish.** The live box and player strip update at the scoring play. On a last-second heave, watch the ball in flight after the horn.
 - **Quicker passes and smoother playback.** Short passes reach the receiver sooner, free throws have a consistent flight time and the camera can pan without repainting the entire arena. Open Camera & display and check Show FPS to see the live replay rate on your device.
 
+## Player art
+
+- **Redrawn players.** Every player has new pixel art on the same 96-pixel grid: shaded faces, clearer eyes, textured hair for all 32 cuts, fuller beards, fitted hats, folded jerseys, side-striped shorts and new sneakers. The front, side and back views and every court animation match.
+- **Same people.** Skin, hair, beard, headwear, eyes and expression still come from the same choices, so saved looks, real-player likenesses and look codes keep working. Nothing is migrated. The optional small v2 characters, coaches and referees are unchanged.
+- **Your own character.** Your profile character uses the new face, hair and jersey. Special hairstyles and beards are shaded the same way.
+- **Roomier player page.** Bigger, even stat tiles (OVR, POT, POS, # and age), more space around the player file, and rating sliders that fill the page instead of scrolling inside a small box.
+
 ## Milestone Hunt
 
 - **Set your own records to chase.** Pick an NBA player and a season version, then build up to **10 milestones** across games, seasons, playoff runs, and careers. Combine conditions and require a minimum number of games or attempts for averages and percentages.

@@ -1,7 +1,7 @@
 import { buildPlayerGrid, outlineGrid, gridToPaths, playerTraits, type Appearance, type SpriteGrid, type SpritePath } from './playerSprite';
-import { drawPlayerShoe, PLAYER_PIXELS, PLAYER_CENTER_X, PLAYER_FEET_Y, PLAYER_NECK_Y, PLAYER_HIP_Y, RIG_X_SCALE, RIG_Y_SCALE, RIG_HEAD_SCALE, RIG_LEAN_SCALE, type PlayerView } from './pixelPlayer';
+import { drawPlayerShoe, drawSock, skinLimb, PLAYER_PIXELS, PLAYER_CENTER_X, PLAYER_FEET_Y, PLAYER_NECK_Y, PLAYER_HIP_Y, RIG_X_SCALE, RIG_Y_SCALE, RIG_HEAD_SCALE, RIG_LEAN_SCALE, type PlayerView } from './pixelPlayer';
 import { PLAYER_INK } from './arcadeFace';
-import { arcadeSkinShade } from './wardrobeFit';
+import { clothPalette, headPalette } from './playerTones';
 import { SPRITE_CELL } from './spriteGrid';
 import { courtTorso } from './courtFacing';
 import { armSocket, fitArm, paintArm, type ArmSide } from './courtArms';
@@ -526,10 +526,6 @@ function hex(value: string, fallback: string): string {
   if (/^#[\da-f]{3}$/i.test(value)) return '#' + value.slice(1).split('').map(v => v + v).join('');
   return fallback;
 }
-function mix(a: string, b: string, t: number): string {
-  const c = [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t));
-  return '#' + c.map(n => n.toString(16).padStart(2, '0')).join('');
-}
 
 export type CourtView = PlayerView;
 export interface ActionLook { playerId: string; primary: string; secondary: string; jerseyNumber?: number | null; jerseyLabel?: string; age?: number; jerseyStyle?: 'classic' | 'stripe' | 'split'; appearance?: Appearance }
@@ -721,8 +717,8 @@ function paintPose(input: Pose, look: ActionLook, facing: number, view?: CourtVi
     const dx=Math.abs(xx-x),dy=-Math.abs(yy-y),sx=x<xx?1:-1,sy=y<yy?1:-1;let error=dx+dy;
     for(;;){rect(x-Math.floor(w/2),y-Math.floor(w/2),w,w,c);if(x===xx&&y===yy)break;const e=2*error;if(e>=dy){error+=dy;x+=sx;}if(e<=dx){error+=dx;y+=sy;}}
   };
-  const {c:skin,d:dark}=arcadeSkinShade(t.skin);
-  const kit=hex(look.primary,'#1d428a'),trim=hex(look.secondary,'#ffc72c'),kitDark=mix(kit,PLAYER_INK,.24);
+  const limb=skinLimb(headPalette(t.skin,t.hair)),{base:skin,shade:dark,light}=limb;
+  const kit=hex(look.primary,'#1d428a'),trim=hex(look.secondary,'#ffc72c'),kitDark=clothPalette(kit).shade,trimTones=clothPalette(trim);
   const bx=Math.round(p.body[0]*RIG_X_SCALE),by=rigOffset(p)[1],lean=Math.round((p.lean??0)*RIG_LEAN_SCALE);
   const joint=(v:P):P=>{const q=rigPoint(v);return[q[0]+bx+lean,q[1]+by];};
   const place=(x:number,y:number):P=>p.lie
@@ -733,7 +729,8 @@ function paintPose(input: Pose, look: ActionLook, facing: number, view?: CourtVi
     const color = near ? skin : dark;
     line(hip,knee,8,color);line(knee,ankle,7,color);
     line([knee[0]+2,knee[1]],[ankle[0]+2,ankle[1]],view?2:1,dark);
-    rect(ankle[0]-4,ankle[1]-4,8,5,WHITE);rect(ankle[0]-4,ankle[1]-4,8,2,trim);
+    if (near) line([knee[0]-2,knee[1]-1],[ankle[0]-2,ankle[1]-4],1,light);
+    drawSock(rect,ankle[0]-4,ankle[1]-4,8,5,trimTones,!near);
     const direction = view === 'back' || view === 'front' ? (foot[0]<PLAYER_CENTER_X?-1:1) : facing;
     // Hand-drawn angled high-top after toe-off. The heel lifts before the
     // knee travels forward. Keep the stance sole flat on the hardwood.
@@ -759,7 +756,7 @@ function paintPose(input: Pose, look: ActionLook, facing: number, view?: CourtVi
   legAt(firstLeft?-1:1,p.lF[1]===p.rF[1]); legAt(firstLeft?1:-1,true);
   const arm=(side:ArmSide,e:P,h:P,sleeve:boolean,band:boolean)=>{
     const sh=place(...armSocket(side,view)),el=p.lie?rigPoint(e):joint(e),hand=p.lie?rigPoint(h):joint(h);
-    paintArm(rect,line,side,fitArm(side,sh,el,hand,!!p.lie),skin,dark,sleeve,band?trim:null);
+    paintArm(rect,line,side,fitArm(side,sh,el,hand,!!p.lie),limb,sleeve?trimTones:null,band?trim:null);
   };
   // A defender facing us shows both palms. Arms reaching toward the far
   // sideline disappear behind the jersey, then emerge above the shoulders.

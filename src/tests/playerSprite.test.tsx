@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { buildPlayerSprite, buildPlayerGrid, outlineGrid, playerTraits, detailedSpritePaths, HAIR_STYLES, BEARD_STYLES, HAT_STYLES } from '../visuals/playerSprite';
 import { PlayerAvatar } from '../components/PlayerAvatar';
+import { courtTorso } from '../visuals/courtFacing';
+import { clothPalette, headPalette } from '../visuals/playerTones';
 
 const player = { playerId: 'Damon Cross', primary: '#552583', secondary: '#fdb927', jerseyNumber: 1 };
 
@@ -42,7 +44,7 @@ describe('pixel player identity and rendering', () => {
       appearance: { skinHex: '#a65b31', hairHex: '#21151a', hairStyle: 'twists', hatStyle: 'none', beardStyle: 'none', expression: 'neutral', eyeStyle: 'steady' },
     }));
     const fingerprint = createHash('sha256').update(JSON.stringify(grid)).digest('hex');
-    expect(fingerprint).toBe('f1cc1311e8e1c46c2a8900496615f2cd55f15869eb113ff8802d2eab1d9a37aa');
+    expect(fingerprint).toBe('597a0cf4a3b5321110f1be9b30062cdf54683fb75fe8f2284551d9b9f5be5bc1');
   });
 
   it('gives the bald cut a rounded scalp in the selected skin tone', () => {
@@ -75,6 +77,24 @@ describe('pixel player identity and rendering', () => {
     expect(traded.some((path) => path.fill === '#003da5')).toBe(true);
   });
 
+  it('shades every skin, hair and kit colour into tones that can be told apart', () => {
+    for (const skin of ['#ffe0bd', '#c68a5a', '#3d2616']) for (const hair of ['#0b0b0b', '#b8860b', '#f4f4f4']) {
+      const t = headPalette(skin, hair);
+      expect(new Set([t.skin, t.skinLight, t.skinShade, t.skinDeep, t.lip, t.line]).size, skin).toBe(6);
+      expect(new Set([t.hairDeep, t.hair, t.hairLight, t.hairShine]).size, hair).toBe(4);
+      expect([t.skin, t.hair]).toEqual([skin, hair]);
+    }
+    for (const kit of ['#000000', '#ffffff', '#1d428a']) expect(new Set([clothPalette(kit).base, clothPalette(kit).shade, clothPalette(kit).light]).size, kit).toBeGreaterThan(kit === '#1d428a' ? 2 : 1);
+  });
+
+  it('leaves no beard, eyes or loose braids on the back of a turned player', () => {
+    const look = { ...player, appearance: { skinHex: '#f2c9a0', hairHex: '#8a3a1a', hairStyle: 'bald' as const, beardStyle: 'lumberjackXL' as const, hatStyle: 'none' as const } };
+    const beard = headPalette('#f2c9a0', '#8a3a1a');
+    const tones = new Set([beard.hair, beard.hairShade, beard.hairLight]);
+    expect(courtTorso(look, 'front').flat().some(cell => cell && tones.has(cell))).toBe(true);
+    for (const view of ['back', 'backLeft', 'backRight'] as const) expect(courtTorso(look, view).flat().some(cell => cell && tones.has(cell)), view).toBe(false);
+  });
+
   it('handles missing numbers and imported colors without invalid SVG', () => {
     for (const jerseyNumber of [undefined, null, NaN, Infinity, -1, 123, 30]) {
       const paths = buildPlayerSprite({ ...player, primary: 'bad-color', secondary: '#abc', jerseyNumber });
@@ -94,7 +114,11 @@ describe('pixel player identity and rendering', () => {
     expect(portrait).toContain('viewBox="21 0 54 54"');
     expect(full).toContain('Damon Cross avatar');
     expect((full.match(/<path/g) ?? []).length).toBeLessThan(50);
-    const artPaths = portrait.match(/<path[^>]*>/g)!;
-    expect(artPaths.every((path) => full.includes(path))).toBe(true);
+    // The portrait is the top of the same drawing: every colour starts exactly like the full body, and stops at the crop.
+    const art = (html: string) => new Map([...html.matchAll(/<path fill="(#[\da-f]{6})" d="([^"]*)"/g)].map(([, fill, d]) => [fill, d]));
+    const whole = art(full), head = art(portrait);
+    expect(head.size).toBeGreaterThan(10);
+    for (const [fill, d] of head) expect(whole.get(fill)?.startsWith(d), fill).toBe(true);
+    expect(portrait.length).toBeLessThan(full.length);
   });
 });

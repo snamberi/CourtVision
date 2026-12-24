@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BEARDS, DEFAULT_AVATAR, HAIRS, NECKS, OUTFITS, SHOES, type AvatarLook } from '../profile/avatar';
 import { AVATAR_PAD, buildAvatarGrid } from '../visuals/avatarSprite';
 import { buildPlayerGrid, outlineGrid } from '../visuals/playerSprite';
+import { headPalette } from '../visuals/playerTones';
 
 function avatar(options: Partial<AvatarLook>) {
   const { grid } = buildAvatarGrid({ look: { ...DEFAULT_AVATAR, ...options } });
@@ -32,10 +33,12 @@ describe('gear fitted to the 96 pixel player', () => {
 
   it('tucks short hair under caps and connects ponytails and braids to the brim', () => {
     expect(avatar({ hair: 'afroLarge', hat: 'cap' })).toEqual(avatar({ hair: 'short', hat: 'cap' }));
+    const { hairDeep, hairShade, hair: base, hairMid, hairLight, hairShine } = headPalette('#d9a066', '#0b0b0b');
+    const blackHair = new Set([hairDeep, hairShade, base, hairMid, hairLight, hairShine]);
     for (const hair of ['ponytail', 'twinTails', 'dreadsLong', 'boxBraids']) {
       const head = avatar({ hair, hat: 'beanie' });
       for (let y = 22; y <= 37; y++) {
-        expect(head[y].slice(22, 34), hair + ' row ' + y).toContain('#0b0b0b');
+        expect(head[y].slice(22, 34).some(cell => cell && blackHair.has(cell)), hair + ' row ' + y).toBe(true);
       }
     }
   });

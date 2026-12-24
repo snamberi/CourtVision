@@ -4,7 +4,10 @@ import { PLAYER_PIXELS } from './pixelPlayer';
 import { SKINS, HAIR_COLORS, SHOES, RAINBOW, outfitDef, colorHex, type AvatarLook, type Outfit } from '../profile/avatar';
 import { ARCADE_SKIN_SHADOW, arcadeGarmentCut, arcadeSkinShade, drawArcadeHands, drawArcadeLowerLegs, drawArcadeShoes, fitWardrobeRect, type ArcadeStance, type GarmentCut, type ShoeStyle, type WardrobeRect as Rect, type WardrobeShade as Shade } from './wardrobeFit';
 import { coversCrown, drawArcadeEyewear, drawClassicHeadwear, PLAYER_INK } from './arcadeFace';
-import { drawClassicBeard, drawFittedHair } from './arcadeHair';
+import { drawBeard as drawPlayerBeard, drawHair as drawPlayerHair, paintHair } from './arcadeHair';
+import { drawEar, NEAR_EAR } from './arcadeHead';
+import { PixelMask } from './pixelMask';
+import { HEAD_TONES, headPalette, type HeadPalette, type HeadTone } from './playerTones';
 import { paintSpriteRect, SPRITE_CELL } from './spriteGrid';
 
 /*
@@ -897,6 +900,17 @@ function drawArcadeHeadwear(r: Rect, id: string, hair: string) {
   drawCustomHat(fitWardrobeRect(r, HEAD_X, HAT_Y), id, hair);
 }
 
+/** Special hair and beards are cut from flat shapes: gather them into one silhouette, light it like the player's hair, then add bands, ice and sparks. */
+function lightHair(r: Rect, tones: HeadPalette, hair: Shade, draw: (layer: Rect) => void) {
+  const mask = new PixelMask(), extras: Parameters<Rect>[] = [];
+  let drawn = false;
+  draw((x, y, w, h, color) => {
+    if (color === hair.c || color === hair.l || color === hair.d) { mask.rect(x, y, w, h); drawn = true; } else extras.push([x, y, w, h, color]);
+  });
+  if (drawn) paintHair(r, mask, tones, 'swept');
+  for (const extra of extras) r(...extra);
+}
+
 export function buildAvatarGrid({ look, team }: AvatarOptions): { grid: SpriteGrid; aura: SpriteGrid } {
   const o = outfitDef(look.outfit);
   const skinHex = colorHex(SKINS, look.skin), hairHex = colorHex(HAIR_COLORS, look.hairColor);
@@ -945,15 +959,16 @@ export function buildAvatarGrid({ look, team }: AvatarOptions): { grid: SpriteGr
     // Closed helmets replace the skull. Retain the neck and the collar below it.
     for (let i = 0; i < GRID_PAD + 45; i++) grid[i].fill(null);
   } else {
-    const glint = mix(hairBase, '#77606b', .34);
+    const tones = headPalette(skinBase, hairBase);
     if (layeredHair) {
       const cut = classicHair ? look.hair as HairStyle : 'short';
-      drawFittedHair(r, cut, hairBase, glint, mix(hairBase, skinBase, .56), covered);
-      if (!classicHair) drawStudioHair(r, look.hair, hair, covered);
+      drawPlayerHair(r, cut, tones, { covered, bead: kit.secondary });
+      drawEar(r, NEAR_EAR, tones);
+      if (!classicHair) lightHair(r, tones, hair, layer => drawStudioHair(layer, look.hair, hair, covered));
     }
     if (classicBeard) {
-      drawClassicBeard(r, look.beard as BeardStyle, hairBase, glint, mix(hairBase, skinBase, look.beard === 'stubbleLight' ? .5 : .32));
-    } else drawBeard(fitWardrobeRect(r, EYE_X, jersey ? JERSEY_BEARD_Y : BEARD_Y), look.beard, hair);
+      drawPlayerBeard(r, look.beard as BeardStyle, tones);
+    } else lightHair(r, tones, hair, layer => drawBeard(fitWardrobeRect(layer, EYE_X, jersey ? JERSEY_BEARD_Y : BEARD_Y), look.beard, hair));
     if (look.hat !== 'foxMask') drawArcadeEyewear(r, look.eyes);
   }
   if (classicHat) drawClassicHeadwear(r, look.hat, /^#[\da-f]{6}$/i.test(kit.primary) ? kit.primary : o.main, hairBase, look.hair);
@@ -985,8 +1000,13 @@ export function buildAvatarGrid({ look, team }: AvatarOptions): { grid: SpriteGr
         return mix(mix(base, '#77606b', .34), base, .35);
       });
     }
-    // Stubble and close fades blend skin and hair.
-    for (const amount of [.32, .5, .56]) shades.set(mix(hairBase, skinBase, amount), (x, y) => mix(patterned(hairHex) ? hairAt(x, y) : hairBase, patterned(skinHex) ? skinAt(x, y) : skinBase, amount));
+    // The head's own ramps, stubble and fades: the same shading, worked out from the pattern at that spot.
+    const head = headPalette(skinBase, hairBase);
+    for (const name of Object.keys(HEAD_TONES) as HeadTone[]) {
+      const tone: (skin: string, hair: string) => string = HEAD_TONES[name];
+      if (head[name] === skinBase || head[name] === hairBase) continue;
+      shades.set(head[name], (x, y) => tone(patterned(skinHex) ? skinAt(x, y) : skinBase, patterned(hairHex) ? hairAt(x, y) : hairBase));
+    }
     for (let y = 0; y < grid.length; y++) for (let x = 0; x < grid[0].length; x++) {
       const c = grid[y][x];
       const f = c ? shades.get(c) : undefined;

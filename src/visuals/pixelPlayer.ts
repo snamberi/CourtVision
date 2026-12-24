@@ -1,5 +1,7 @@
 import { drawPlayerHead } from './arcadeHead';
+import { PixelMask } from './pixelMask';
 import { mix, playerTraits, type SpriteGrid, type SpriteOptions } from './playerSprite';
+import { clothPalette, headPalette, type ClothPalette, type HeadPalette } from './playerTones';
 import { arcadeSkinShade, drawArcadeArms, JERSEY_FEET } from './wardrobeFit';
 import { SPRITE_CELL } from './spriteGrid';
 
@@ -14,6 +16,7 @@ export const RIG_HEAD_SCALE = PLAYER_NECK_Y / 24, RIG_LEAN_SCALE = .75 * PLAYER_
 export type PlayerView = 'front' | 'frontLeft' | 'frontRight' | 'left' | 'right' | 'backLeft' | 'backRight' | 'back';
 type Stamp = (x: number, y: number, width: number, height: number, color: string) => void;
 const INK = '#100b12', CREAM = '#fbe1af';
+const SOCK = '#f7f3ea', SOCK_SHADE = '#c9c6cf', SOLE = '#fbf8f0', SOLE_SHADE = '#cfccd3';
 
 const DIGITS: Record<string, string[]> = {
   0: ['01110','11011','11011','11011','11011','11011','01110'],
@@ -28,92 +31,114 @@ const DIGITS: Record<string, string[]> = {
   9: ['01110','11011','11011','01111','00011','00011','01110'],
 };
 
-// Each band is an integer number of rows with a fixed left edge and width.
-type Band = readonly [height: number, left: number, width: number];
-
-function bands(rect: Stamp, y: number, rows: readonly Band[], fill: string) {
-  for (const [height, x, width] of rows) {
-    rect(x, y, width, height, fill);
-    y += height;
-  }
+/** A limb is a cylinder: a bright strip toward the light, shade on the side that turns away. */
+function paintLimb(rect: Stamp, mask: PixelMask, tone: { light: string; base: string; shade: string; deep: string }, far = false) {
+  mask.paint(rect, (x, y) => {
+    const left = mask.reach(x, y, -1, 0, 9), right = mask.reach(x, y, 1, 0, 9), width = left + right + 1;
+    if (right < (far ? 1 : width > 6 ? 2 : 1)) return far ? tone.deep : tone.shade;
+    if (far) return left < 2 ? tone.shade : right < 3 ? tone.shade : tone.base;
+    return left >= 1 && left <= (width > 7 ? 2 : 1) ? tone.light : tone.base;
+  });
 }
 
-function standingArms(rect: Stamp, skin: string, shadow: string, light: string, sleeve: string | null) {
-  // The far shoulder recedes; its hand rests a row higher than the near hand.
-  bands(rect, 47, [[2, 59, 5], [3, 59, 7], [4, 61, 7], [4, 63, 6], [4, 64, 6],
-    [2, 64, 7], [3, 64, 6], [2, 65, 4]], shadow);
-  bands(rect, 50, [[3, 62, 3], [4, 64, 3], [3, 65, 3]], skin);
-  rect(65, 63, 4, 4, skin);
-  rect(64, 63, 2, 3, shadow);
+export const skinLimb = (t: HeadPalette) => ({ light: t.skinLight, base: t.skin, shade: t.skinShade, deep: t.skinDeep });
+const clothLimb = (c: ClothPalette) => ({ light: c.light, base: c.base, shade: c.shade, deep: c.deep });
 
-  bands(rect, 46, [[2, 35, 6], [3, 32, 10], [3, 31, 10], [3, 30, 9],
-    [3, 28, 9], [2, 27, 8], [3, 27, 7], [3, 28, 7], [2, 29, 7], [1, 30, 5]], skin);
-  rect(35, 48, 4, 2, light);
-  rect(35, 55, 3, 3, shadow);
-  rect(32, 58, 4, 2, shadow);
-  rect(33, 64, 3, 3, shadow);
-  rect(31, 68, 4, 2, shadow);
+function standingArms(rect: Stamp, t: HeadPalette, sleeve: string | null, bands: readonly [near: string | null, far: string | null]) {
+  const skin = skinLimb(t);
+  // The far arm hangs a row higher and mostly in shade.
+  paintLimb(rect, new PixelMask()
+    .shape([[59, 46], [64, 46], [67, 48], [69, 51], [70, 55], [71, 59], [70, 62], [64, 62], [63, 57], [61, 53]])
+    .shape([[64, 58], [71, 58], [71, 62], [69, 66], [64, 66], [63, 62]]), skin, true);
+  drawFist(rect, 64, 64, t, true);
+  if (bands[1]) { const c = clothPalette(bands[1]); rect(64, 61, 7, 3, c.shade); rect(65, 61, 4, 1, c.base); }
+
+  paintLimb(rect, new PixelMask()
+    .shape([[41, 46], [37, 46], [33, 48], [31, 51], [30, 55], [28, 59], [28, 61], [36, 61], [38, 57], [40, 54], [42, 50]])
+    .shape([[28, 57], [27, 60], [27, 63], [29, 66], [35, 66], [36, 62], [36, 57]]), skin);
+  // Deltoid, biceps and the crook of the elbow.
+  rect(38, 54, 2, 1, t.skinShade); rect(35, 55, 3, 1, t.skinShade); rect(33, 56, 2, 1, t.skinShade);
+  rect(34, 60, 2, 2, t.skinShade); rect(33, 62, 1, 1, t.skinShade);
+  rect(34, 48, 4, 1, t.skinLight); rect(33, 49, 3, 2, t.skinLight);
   if (sleeve) {
-    bands(rect, 51, [[3, 31, 10], [3, 30, 9], [3, 28, 9], [2, 27, 8]], sleeve);
-    rect(29, 59, 6, 2, mix(sleeve, INK, .22));
+    paintLimb(rect, new PixelMask()
+      .shape([[31, 53], [30, 55], [28, 58], [27, 60], [27, 63], [28, 65], [35, 65], [36, 61], [38, 57], [40, 54], [40, 52]]), clothLimb(clothPalette(sleeve)));
+    rect(31, 52, 9, 1, clothPalette(sleeve).deep);
   }
+  drawFist(rect, 28, 64, t, false);
+  if (bands[0] && !sleeve) { const c = clothPalette(bands[0]); rect(28, 61, 8, 3, c.base); rect(29, 61, 3, 1, c.light); rect(34, 61, 2, 3, c.shade); }
 }
 
-function uniformTorso(rect: Stamp, kit: string, trim: string, shadow: string, light: string, style: SpriteOptions['jerseyStyle']) {
-  // The front sits slightly to the right. Armholes step in toward the ribs.
-  bands(rect, 46, [[2, 40, 6], [2, 40, 7], [3, 41, 10]], kit);
-  bands(rect, 46, [[2, 56, 6], [2, 55, 8], [3, 53, 10]], kit);
-  bands(rect, 51, [[3, 41, 22], [4, 40, 23], [5, 39, 23], [3, 40, 21]], kit);
-  rect(39, 46, 2, 6, trim);
-  rect(40, 52, 2, 3, trim);
-  rect(38, 55, 2, 4, trim);
-  rect(45, 46, 2, 2, trim);
-  rect(46, 48, 3, 2, trim);
-  rect(49, 50, 6, 2, trim);
-  rect(54, 48, 3, 2, trim);
-  rect(56, 46, 2, 2, trim);
-  rect(61, 47, 2, 5, trim);
-  rect(60, 53, 3, 5, shadow);
-  rect(59, 58, 3, 6, shadow);
-  rect(41, 63, 6, 1, light);
+/** A relaxed fist: knuckles, three finger gaps and a thumb across the front. */
+function drawFist(rect: Stamp, x: number, y: number, t: HeadPalette, far: boolean) {
+  const base = far ? t.skinShade : t.skin, light = far ? t.skin : t.skinLight, dark = far ? t.skinDeep : t.skinShade;
+  rect(x + 1, y, 6, 2, base); rect(x, y + 2, 8, 4, base); rect(x + 1, y + 6, 6, 1, dark);
+  rect(x + 1, y + 1, 3, 2, light); rect(x + 6, y + 2, 2, 4, dark);
+  rect(x + 2, y + 5, 1, 2, t.skinDeep); rect(x + 4, y + 5, 1, 2, t.skinDeep);
+  rect(x + 4, y + 3, 3, 1, t.skinDeep);
+}
+
+function uniformTorso(rect: Stamp, kit: ClothPalette, trim: ClothPalette, style: SpriteOptions['jerseyStyle']) {
+  // A roomy tank: straps over the traps, deep armholes, the body tucked loosely into the waistband.
+  const tank = new PixelMask().shape([[40, 46], [46, 46], [48, 50], [54, 50], [56, 46], [61, 46], [62, 50], [63, 54], [62, 60], [62, 66], [39, 66], [39, 60], [39, 55], [41, 51]]);
+  tank.paint(rect, (x, y) => {
+    const right = tank.reach(x, y, 1, 0, 6);
+    if (right < 2) return kit.deep;
+    if (right < 5) return kit.shade;
+    // Folds hang from the armholes and gather at the waist.
+    if ((x - 41) === Math.floor((y - 56) / 2) && y > 57) return kit.shade;
+    if (y > 62 && (x + y) % 9 < 2) return kit.shade;
+    if (x > 41 && x < 44 && y > 52 && y < 62) return kit.light;
+    return kit.base;
+  });
   if (style === 'stripe') {
-    rect(42, 52, 18, 2, light);
-    rect(40, 61, 19, 2, light);
+    rect(41, 52, 21, 1, trim.base); rect(40, 64, 22, 1, trim.base); rect(58, 52, 4, 1, trim.shade); rect(58, 64, 4, 1, trim.shade);
   } else if (style === 'split') {
-    rect(53, 52, 7, 11, mix(kit, trim, .31));
+    new PixelMask().shape([[54, 51], [61, 51], [62, 55], [61, 66], [52, 66]]).paint(rect, x => x > 58 ? mix(kit.shade, trim.shade, .5) : mix(kit.base, trim.base, .42));
   }
+  // Ribbed collar and piped armholes.
+  rect(45, 46, 2, 2, trim.base); rect(46, 48, 2, 2, trim.base); rect(48, 50, 7, 2, trim.base); rect(54, 48, 2, 2, trim.base); rect(55, 46, 2, 2, trim.base);
+  rect(48, 51, 7, 1, trim.shade); rect(46, 49, 1, 1, trim.shade);
+  rect(39, 46, 2, 3, trim.base); rect(40, 49, 2, 3, trim.base); rect(39, 52, 2, 3, trim.base); rect(39, 55, 1, 2, trim.shade);
+  rect(61, 46, 2, 3, trim.shade); rect(62, 49, 1, 5, trim.shade);
 
-  rect(39, 65, 23, 2, shadow);
-  rect(39, 67, 23, 2, kit);
-  rect(39, 67, 23, 1, trim);
-  // Unequal hems separate the thighs even on a very dark uniform.
-  bands(rect, 69, [[2, 38, 24], [2, 37, 26]], kit);
-  bands(rect, 73, [[2, 36, 14], [2, 35, 14], [1, 36, 11]], kit);
-  bands(rect, 73, [[2, 51, 12], [2, 53, 11]], kit);
-  rect(50, 70, 2, 3, shadow);
-  rect(48, 73, 2, 3, shadow);
-  rect(59, 69, 3, 4, shadow);
-  rect(60, 73, 3, 3, shadow);
-  rect(37, 70, 2, 4, trim);
-  rect(36, 74, 2, 2, trim);
-  rect(36, 76, 12, 1, trim);
-  rect(54, 75, 9, 1, trim);
+  // Shorts: a striped waistband, side panel, a fold at each hip and a clean hem.
+  const shorts = new PixelMask().shape([[39, 66], [62, 66], [63, 70], [64, 77], [53, 77], [51, 72], [49, 77], [36, 77], [36, 73]]);
+  shorts.paint(rect, (x, y) => {
+    const right = shorts.reach(x, y, 1, 0, 5);
+    if (x > 49 && x < 53 && y > 69) return kit.deep;
+    if (right < 2 || (x > 46 && x < 50 && y > 71)) return kit.shade;
+    if (x > 59) return kit.shade;
+    if ((x - 43 === Math.floor((y - 69) / 3) || x - 57 === -Math.floor((y - 69) / 3)) && y > 69 && y < 75) return kit.shade;
+    if (x > 39 && x < 42 && y > 69 && y < 75) return kit.light;
+    return kit.base;
+  });
+  rect(39, 65, 23, 1, kit.deep);
+  rect(39, 66, 23, 2, trim.base); rect(39, 67, 23, 1, trim.shade); rect(49, 66, 3, 2, trim.light);
+  rect(37, 69, 2, 4, trim.base); rect(36, 72, 2, 4, trim.base); rect(63, 71, 1, 5, trim.shade);
+  rect(36, 76, 13, 1, trim.base); rect(53, 76, 11, 1, trim.shade);
 }
 
-function standingLegs(rect: Stamp, skin: string, shadow: string, kit: string, kitDark: string, trim: string, shoes: boolean) {
-  bands(rect, 75, [[3, 54, 8], [3, 55, 8], [4, 56, 7]], shadow);
-  rect(56, 77, 4, 4, skin);
-  rect(56, 83, 7, 4, CREAM);
-  bands(rect, 76, [[3, 37, 10], [3, 36, 9], [4, 35, 8]], skin);
-  rect(42, 78, 3, 3, shadow);
-  rect(40, 81, 3, 3, shadow);
-  rect(35, 84, 8, 4, CREAM);
+function standingLegs(rect: Stamp, t: HeadPalette, kit: ClothPalette, trim: ClothPalette, shoes: boolean) {
+  const skin = skinLimb(t);
+  paintLimb(rect, new PixelMask().shape([[54, 73], [63, 73], [63, 78], [64, 82], [63, 88], [56, 88], [56, 82], [55, 78]]), skin, true);
+  rect(57, 77, 3, 1, t.skinShade); rect(57, 78, 2, 1, t.skin);
+  paintLimb(rect, new PixelMask().shape([[37, 73], [47, 73], [46, 78], [45, 82], [43, 88], [35, 88], [35, 82], [36, 78]]), skin);
+  rect(38, 77, 4, 1, t.skinLight); rect(38, 79, 5, 1, t.skinShade);
+  drawSock(rect, 56, 82, 7, 6, trim, true); drawSock(rect, 35, 83, 8, 6, trim, false);
   if (shoes) for (const leg of [JERSEY_FEET.far, JERSEY_FEET.near]) {
-    drawPlayerShoe(rect, leg.ankle, leg.floor - 2, kit, kitDark, trim, leg.toes);
+    drawPlayerShoe(rect, leg.ankle, leg.floor - 2, kit.base, kit.shade, trim.base, leg.toes);
   }
 }
 
-const color = (value: string, fallback: string) =>
+/** A white crew sock with one team stripe. */
+export function drawSock(rect: Stamp, x: number, y: number, w: number, h: number, trim: ClothPalette, far: boolean) {
+  rect(x, y, w, h, far ? SOCK_SHADE : SOCK); rect(x + w - 2, y, 2, h, SOCK_SHADE);
+  rect(x, y + 1, w, 1, far ? trim.shade : trim.base);
+}
+
+/** Any custom kit colour as #rrggbb; broken imports fall back. */
+export const kitColor = (value: string, fallback = '#096259') =>
   /^#[\da-f]{6}$/i.test(value) ? value : /^#[\da-f]{3}$/i.test(value) ? '#' + [...value.slice(1)].map(c => c + c).join('') : fallback;
 const leftView = (view?: PlayerView) => view?.toLowerCase().endsWith('left') ?? false;
 
@@ -135,14 +160,17 @@ function numberColor(kit: string, trim: string) {
   return contrast(CREAM) >= contrast(INK) ? CREAM : INK;
 }
 
+/** A mid-top sneaker: padded collar, laces, a side stripe, toe cap and a two-layer sole. The ankle sits at (x, y). */
 export function drawPlayerShoe(rect: Stamp, x: number, y: number, kit: string, kitDark: string, trim: string, direction = 1) {
   const shoe: Stamp = (dx, dy, w, h, fill) => rect(x + (direction < 0 ? 1 - dx - w : dx), y + dy, w, h, fill);
-  shoe(-5, -6, 8, 3, kitDark);
-  shoe(-5, -4, 11, 3, kit);
-  shoe(-5, -2, 14, 3, kit);
-  shoe(0, -5, 4, 2, CREAM);
-  shoe(3, -3, 4, 1, trim);
-  shoe(-5, 0, 14, 2, CREAM);
+  const upper = clothPalette(kit);
+  shoe(-5, -7, 8, 2, kitDark);
+  shoe(-5, -5, 9, 2, kit); shoe(-5, -3, 12, 1, kit); shoe(-5, -2, 14, 2, kit);
+  shoe(-5, -5, 2, 5, kitDark); shoe(-4, -7, 5, 1, upper.light);
+  shoe(2, -6, 2, 2, SOCK); shoe(3, -4, 2, 1, SOCK); shoe(5, -3, 2, 1, SOCK);
+  shoe(-2, -3, 2, 1, trim); shoe(-1, -2, 3, 1, trim); shoe(1, -1, 4, 1, trim);
+  shoe(6, -2, 3, 1, upper.light); shoe(8, -1, 1, 1, kitDark);
+  shoe(-5, 0, 15, 2, SOLE); shoe(-5, 1, 15, 1, SOLE_SHADE);
   shoe(-4, 2, 12, 1, kitDark);
 }
 
@@ -156,29 +184,29 @@ export function buildPixelPlayer(opts: SpriteOptions): SpriteGrid {
   };
   const mirrored = leftView(opts.view);
   const rect: Stamp = (x, y, w, h, fill) => stamp(mirrored ? PLAYER_PIXELS - x - w : x, y, w, h, fill);
-  const kit = color(opts.primary, '#096259'), trim = color(opts.secondary, CREAM);
-  const kitLight = mix(kit, CREAM, .23), kitDark = mix(kit, INK, .32);
-  const skin = traits.skin, highlight = mix(skin, '#ffe2af', .23);
-  const skinDark = mix(skin, '#442329', .39);
-  if (opts.legs !== false) standingLegs(rect, skin, skinDark, kit, kitDark, trim, opts.shoes !== false);
+  const kitHex = kitColor(opts.primary), trimHex = kitColor(opts.secondary, CREAM);
+  const kit = clothPalette(kitHex), trim = clothPalette(trimHex);
+  const tones = headPalette(traits.skin, traits.hair);
+  if (opts.legs !== false) standingLegs(rect, tones, kit, trim, opts.shoes !== false);
   const uniform = opts.uniform !== false;
   const showArms = opts.pose !== 'none' && opts.pose !== 'raise';
-  rect(46, 43, 10, 8, skinDark);
-  rect(47, 45, 7, 4, skin);
+  // Neck and the slope of the traps, with the chin's shadow across them.
+  if (uniform) { rect(42, 46, 18, 3, tones.skin); rect(55, 46, 5, 3, tones.skinShade); }
+  rect(45, 42, 11, 9, tones.skin); rect(53, 42, 3, 9, tones.skinShade); rect(45, 45, 11, 3, tones.skinDeep); rect(47, 48, 6, 1, tones.skinShade);
   if (uniform) {
-    if (showArms) standingArms(rect, skin, skinDark, highlight, traits.sleeve ? trim : null);
-    uniformTorso(rect, kit, trim, kitDark, kitLight, opts.jerseyStyle);
+    if (showArms) standingArms(rect, tones, traits.sleeve ? trimHex : null, opts.wristbands ? [traits.seed % 3 === 0 ? trimHex : null, traits.seed % 4 < 2 ? trimHex : null] : [null, null]);
+    uniformTorso(rect, kit, trim, opts.jerseyStyle);
   } else if (showArms) {
-    drawArcadeArms(rect, arcadeSkinShade(skin), opts.stance ?? 'athletic');
+    drawArcadeArms(rect, arcadeSkinShade(traits.skin), opts.stance ?? 'athletic');
   }
 
   if (opts.pose === 'raise') {
-    for (const x of [33, 59]) {
-      rect(x, 29, 7, 22, INK);
-      rect(x + 1, 29, 5, 20, skin);
-      rect(x, 22, 7, 9, INK);
-      rect(x + 1, 23, 5, 8, skin);
-      rect(x + 2, 24, 2, 1, highlight);
+    for (const x of [30, 61]) {
+      paintLimb(rect, new PixelMask().rect(x, 27, 7, 24), skinLimb(tones), x > 48);
+      rect(x - 1, 27, 1, 24, INK); rect(x + 7, 27, 1, 24, INK);
+      rect(x - 1, 20, 9, 8, INK); rect(x, 19, 7, 1, INK);
+      rect(x, 20, 7, 8, x > 48 ? tones.skinShade : tones.skin); rect(x + 1, 21, 3, 3, x > 48 ? tones.skin : tones.skinLight);
+      rect(x + 2, 20, 1, 3, tones.skinDeep); rect(x + 4, 20, 1, 3, tones.skinDeep);
     }
   }
 
@@ -186,14 +214,17 @@ export function buildPixelPlayer(opts: SpriteOptions): SpriteGrid {
   const label = opts.jerseyLabel ?? (opts.jerseyNumber != null && Number.isFinite(opts.jerseyNumber)
     ? String(Math.max(0, Math.min(99, Math.round(opts.jerseyNumber)))) : '');
   if (uniform && /^\d{1,2}$/.test(label)) {
-    const lettering = numberColor(kit, trim);
+    const lettering = numberColor(kitHex, trimHex);
     const width = label.length * 6 - 1, start = 45 + (label.length === 1 ? 3 : 0);
     const x = mirrored ? PLAYER_PIXELS - start - width : start;
-    [...label].forEach((digit, i) => DIGITS[digit].forEach((row, dy) => [...row].forEach((cell, dx) => {
-      if (cell === '1') stamp(x + i * 6 + dx, 54 + dy, 1, 1, lettering);
-    })));
+    // A one-cell drop shade stitches the digits onto the fabric.
+    for (const [offset, fill] of [[1, kit.deep], [0, lettering]] as const) {
+      [...label].forEach((digit, i) => DIGITS[digit].forEach((row, dy) => [...row].forEach((cell, dx) => {
+        if (cell === '1') stamp(x + i * 6 + dx + offset, 54 + dy + offset, 1, 1, fill);
+      })));
+    }
   }
 
-  drawPlayerHead(rect, traits, opts.age, opts.appearance?.eyeColor);
+  if (opts.head !== false) drawPlayerHead(rect, traits, { age: opts.age, eyeColor: opts.appearance?.eyeColor, bead: trimHex });
   return grid;
 }
