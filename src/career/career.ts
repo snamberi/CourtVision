@@ -96,6 +96,8 @@ export interface CareerMeta {
   bigMoments?: MomentPick[];
   retired?: { age: number; season: string; legacy: number; rank: number | null; hallOfFame: 'first-ballot' | 'yes' | 'no'; jerseys?: string[] };
   retiredBuild?: CareerPlayerBuild;
+  /** Set on a finished career that came from the account: only what the leaderboards use (finished.ts), with his best overall. */
+  summary?: { peak: number };
   /** Rookie grows faster and ages slower; Legend the other way (absent = Pro). Rookie careers stay off the online boards. */
   difficulty?: Level;
   /** Create Anything: ratings locked at the value they were built with ("group.field" → value); no growth, no aging. */

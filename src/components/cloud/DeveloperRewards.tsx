@@ -71,9 +71,10 @@ function SignedInRewards({ userId, canShow }: { userId: string; canShow: boolean
   const notice = snapshot?.updates.findLast(item => !seen.has(item.id) && (!item.ability || abilityBoostIsActive(item.ability, now)));
 
   useEffect(() => {
-    const refresh = () => { if (!document.hidden) void loadDevRewards(userId).catch(() => {}); };
+    // Coming back to the tab fires two events, and the inbox asks for the same thing: one answer does for all of them.
+    const refresh = () => { if (!document.hidden) void loadDevRewards(userId, 10_000).catch(() => {}); };
     refresh();
-    const timer = window.setInterval(refresh, 20_000);
+    const timer = window.setInterval(() => { if (!document.hidden) void loadDevRewards(userId, 45_000).catch(() => {}); }, 60_000);
     document.addEventListener('visibilitychange', refresh);
     window.addEventListener('focus', refresh);
     return () => {

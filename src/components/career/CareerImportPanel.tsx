@@ -24,7 +24,7 @@ export function CareerImportPanel({ league, extras, onChange, onToast, allowTeam
   useEffect(() => {
     if (!open || tools) return;
     let live = true;
-    Promise.all([import('../../career/storage'), import('../../career/importCareer')]).then(([s, mod]) => s.listCareers().then(list => { if (live) { setTools({ list: list.filter(m => m.years.length > 0), mod }); } }));
+    Promise.all([import('../../career/storage'), import('../../career/importCareer')]).then(([s, mod]) => s.listCareers().then(list => { if (live) { setTools({ list: list.filter(m => m.years.length > 0 && !m.summary), mod }); } }));
     return () => { live = false; };
   }, [open, tools]);
   const meta = tools?.list.find(m => m.id === pick) ?? tools?.list[0];
@@ -39,7 +39,7 @@ export function CareerImportPanel({ league, extras, onChange, onToast, allowTeam
     <h3><PixelIcon name="star" /> Bring in a Career Mode player</h3>
     {!open ? <><p className="hint-text">Your created players can play in this league too: as a rookie, at his prime, or as he was at the end.</p><button onClick={() => setOpen(true)}>Choose a player</button></>
       : !tools ? <p className="hint-text">Loading your careers…</p>
-      : !tools.list.length ? <p className="hint-text">No careers with a season played yet. Play one in Career Mode first.</p>
+      : !tools.list.length ? <p className="hint-text">No careers with a season played on this device yet. Play one in Career Mode first.</p>
       : <div className="sandbox-import-form">
         <label>Player <select value={meta?.id ?? ''} onChange={e => setPick(e.target.value)}>{tools.list.map(m => <option key={m.id} value={m.id}>{m.playerId} · {plural(m.years.length, 'season')}{m.retired ? ` · retired, legacy ${m.retired.legacy}` : ''}</option>)}</select></label>
         <label>As <select value={stage} onChange={e => setStage(e.target.value as typeof stage)}>{(Object.keys(tools.mod.STAGE_LABEL) as (typeof stage)[]).map(s => <option key={s} value={s}>{tools.mod.STAGE_LABEL[s]}</option>)}</select></label>

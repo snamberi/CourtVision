@@ -161,7 +161,7 @@ const ago = (at: number) => { const m = Math.round((Date.now() - at) / 60000); r
 function SyncChip() {
   const a = useAccount(), s = a.sync;
   const label = s.state === 'syncing' ? 'Syncing…' : s.state === 'error' ? 'Saved on this device' : s.at ? `Synced ${ago(s.at)}` : 'Not synced yet';
-  const tip = `Your level, records, character and finished careers follow @${a.profile?.username ?? '…'} to any device.${s.size ? ` Last upload ${kb(s.size.raw)} (${kb(s.size.wire)} sent).` : ''}${s.state === 'error' ? ' It will sync again shortly.' : ''}`;
+  const tip = `Your level, records, character and career results follow @${a.profile?.username ?? '…'} to any device.${s.size ? ` Last upload ${kb(s.size.raw)} (${kb(s.size.wire)} sent).` : ''}${s.state === 'error' ? ' It will sync again shortly.' : ''}`;
   return <div className={`sync-chip ${s.state === 'error' ? 'waiting' : s.state}`} role="status" title={tip}>
     <span className="sync-dot" aria-hidden="true" /><span>{label}</span>
     <button className="link-button" onClick={() => void syncNow()} disabled={s.state === 'syncing'}>Sync now</button>

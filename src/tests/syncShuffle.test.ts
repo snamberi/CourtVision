@@ -13,9 +13,9 @@ const h = vi.hoisted(() => ({ userId: 'me', row: null as Record<string, unknown>
 const accountMock = vi.hoisted(() => () => {
   let state = { status: 'signedIn', profile: null, sync: { state: 'idle', at: null, message: null } } as Record<string, unknown>;
   return {
-    supa: async () => ({ from: () => ({ select: (c: string) => ({ eq: () => ({ maybeSingle: async () => (h.offline ? { data: null, error: { message: 'offline' } } : { data: h.row ? (c === 'data' ? { data: structuredClone(h.row.data) } : { [c]: h.row[c] }) : null, error: null }) }) }) }) }),
+    supa: async () => ({ from: () => ({ select: (c: string) => ({ eq: () => ({ maybeSingle: async () => (h.offline ? { data: null, error: { message: 'offline' } } : { data: h.row ? Object.fromEntries(c.split(',').map(k => [k, structuredClone(h.row![k]) ?? null])) : null, error: null }) }) }) }) }),
     accessToken: () => 'token', getAccount: () => ({ ...state, userId: h.userId }), setAccount: (p: Record<string, unknown>) => { state = { ...state, ...p }; },
-    refreshProfile: async () => null, updateProfile: async () => null, SIGNED_IN_EVENT: 'x',
+    refreshProfile: async () => null, applyProfile: () => {}, updateProfile: async () => null, SIGNED_IN_EVENT: 'x',
   };
 });
 vi.mock('../cloud/account', accountMock);

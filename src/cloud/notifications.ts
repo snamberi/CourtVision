@@ -43,7 +43,7 @@ export function inboxItems(activity: ActivityItem[], gifts: WaitingGift[]): Inbo
 export interface InboxSnapshot { items: InboxItem[]; errors: string[] }
 /** Retain a failed source's previous entries and report partial failures explicitly. */
 export async function loadInbox(previous: InboxItem[] = []): Promise<InboxSnapshot> {
-  const [activity, gifts, developer] = await Promise.allSettled([friendActivity(30), loadGifts(), loadDevRewards()]);
+  const [activity, gifts, developer] = await Promise.allSettled([friendActivity(30), loadGifts(), loadDevRewards(undefined, 45_000)]);
   const fresh = inboxItems(activity.status === 'fulfilled' ? activity.value : [], gifts.status === 'fulfilled' ? gifts.value.waiting : []);
   const errors: string[] = [];
   if (activity.status === 'rejected') { errors.push('Friend activity could not refresh.'); fresh.push(...previous.filter(i => i.kind === 'activity')); }

@@ -1,7 +1,7 @@
 /*
  * Compact storage for restore points: the league as JSON, gzip-compressed with the browser's CompressionStream. A long
  * league shrinks to a fraction of its size, and a compressed point is one binary value, so listing a save's backups no
- * longer rebuilds every league in memory. Browsers without CompressionStream keep plain JSON bytes; unpacking reads both.
+ * longer rebuilds every league in memory. Browsers without CompressionStream keep plain JSON bytes; unpacking reads both, on every browser.
  */
 
 async function pipe(bytes: Uint8Array, transform: CompressionStream | DecompressionStream): Promise<Uint8Array> {
@@ -32,7 +32,6 @@ export async function packJson(value: unknown): Promise<Uint8Array> {
 }
 
 export async function unpackJson<T>(bytes: Uint8Array): Promise<T> {
-  if (isGzip(bytes) && typeof DecompressionStream === 'undefined') throw new Error('This browser cannot open compressed backups. Try a current Chrome, Edge, Firefox or Safari.');
-  const raw = isGzip(bytes) ? await pipe(bytes, new DecompressionStream('gzip')) : bytes;
+  const raw = !isGzip(bytes) ? bytes : typeof DecompressionStream === 'undefined' ? (await import('./inflate')).gunzip(bytes) : await pipe(bytes, new DecompressionStream('gzip'));
   return JSON.parse(new TextDecoder().decode(raw)) as T;
 }

@@ -68,7 +68,7 @@ export function CareerCard({ meta, overall, age, teamName, teamId, prime }: { me
       {line ? <dl className="cv-card-strip"><div><dt>{line.label}</dt><dd>{line.g} GP</dd></div><div><dt>PTS</dt><dd>{per(line.pts, line.g)}</dd></div><div><dt>REB</dt><dd>{per(line.reb, line.g)}</dd></div><div><dt>AST</dt><dd>{per(line.ast, line.g)}</dd></div></dl>
         : <p className="cv-card-empty">No games yet. His card fills in as he plays.</p>}
       {badges.length > 0 && <ul className="cv-card-badges">{badges.map(b => <li key={b.k} className={`b-${b.k}`} title={b.t}>{b.s}</li>)}</ul>}
-      {meta.years.length > 0 && <ol className="cv-card-pips" aria-label="Overall by season">{meta.years.map(y => <li key={y.season} className={pipTier(y.overall)} title={`${fy(y.season)}: ${displayRating(y.overall)} overall`} />)}</ol>}
+      {meta.years.length > 0 && !meta.summary && <ol className="cv-card-pips" aria-label="Overall by season">{meta.years.map(y => <li key={y.season} className={pipTier(y.overall)} title={`${fy(y.season)}: ${displayRating(y.overall)} overall`} />)}</ol>}
     </div>
   </figure>;
 }

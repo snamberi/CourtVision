@@ -4,6 +4,7 @@ import type { GMLeagueExtras } from '../simulation/gm';
 import type { AutoPlayHalfSeason } from '../simulation/autoPlay';
 import type { CareerMeta } from './career';
 import type { UniverseSeason } from './universe';
+import { finishedCareer, keepsFull } from './finished';
 
 /*
  * Saved careers, in their own IndexedDB database (apart from the main game's saves). The small part (the career
@@ -29,7 +30,13 @@ class CareerDatabase extends Dexie {
 const db = new CareerDatabase();
 
 export async function listCareers(): Promise<CareerMeta[]> {
-  try { return (await db.metas.toArray()).sort((a, b) => b.updatedAt - a.updatedAt); } catch { return []; }
+  try {
+    const saved = await db.metas.toArray(), metas = saved.map(finishedCareer);
+    // Careers finished in Update 51 are made smaller the first time they are listed.
+    const large = metas.filter((m, i) => m !== saved[i]).map(m => m.id);
+    if (large.length) await db.transaction('rw', db.metas, async () => { for (const m of await db.metas.bulkGet(large)) if (m) await db.metas.put(finishedCareer(m)); }).catch(() => {});
+    return metas.sort((a, b) => b.updatedAt - a.updatedAt);
+  } catch { return []; }
 }
 export async function loadWorld(id: string): Promise<CareerWorld | undefined> {
   try { return await db.worlds.get(id); } catch { return undefined; }
@@ -37,7 +44,7 @@ export async function loadWorld(id: string): Promise<CareerWorld | undefined> {
 export async function saveCareer(meta: CareerMeta, world?: CareerWorld): Promise<boolean> {
   try {
     await db.transaction('rw', db.metas, db.worlds, async () => {
-      await db.metas.put({ ...meta, updatedAt: Date.now() });
+      await db.metas.put({ ...finishedCareer(meta), updatedAt: Date.now() });
       if (world) await db.worlds.put(world);
     });
     if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(CAREER_SAVED_EVENT, { detail: meta.id }));
@@ -63,14 +70,15 @@ export async function deleteCareer(id: string): Promise<void> {
 export async function dumpCareers(): Promise<{ metas: CareerMeta[]; worlds: CareerWorld[] }> {
   return { metas: await db.metas.toArray(), worlds: await db.worlds.toArray() };
 }
-/** Puts careers back from a backup: adds or replaces by id, never deletes. */
+/** Puts careers back from a backup or the account: adds or replaces by id, never deletes. */
 export async function restoreCareers(data: { metas: CareerMeta[]; worlds: CareerWorld[] }, addOnly = false): Promise<void> {
   await db.transaction('rw', db.metas, db.worlds, async () => {
     if (addOnly) {
-      if (data.metas.length) await db.metas.bulkAdd(data.metas);
+      if (data.metas.length) await db.metas.bulkAdd(data.metas.map(finishedCareer));
       if (data.worlds.length) await db.worlds.bulkAdd(data.worlds);
     } else {
-      if (data.metas.length) await db.metas.bulkPut(data.metas);
+      const here = await db.metas.bulkGet(data.metas.map(m => m.id));
+      await db.metas.bulkPut(data.metas.filter((m, i) => !keepsFull(here[i], m)).map(finishedCareer));
       if (data.worlds.length) await db.worlds.bulkPut(data.worlds);
     }
   });

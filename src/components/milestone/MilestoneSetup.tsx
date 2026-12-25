@@ -183,7 +183,7 @@ export function MilestoneSetup({ history, config, change, onStart }: {
   useEffect(() => {
     if (!careerSource) return;
     let live = true;
-    void listCareers().then(saves => { if (live) setCareers(saves); });
+    void listCareers().then(saves => { if (live) setCareers(saves.filter(save => !save.summary)); });
     return () => { live = false; };
   }, [careerSource]);
   const selectedSave = careerSource && !config.careerPlayer ? careers?.find(save => save.id === config.player) : undefined;

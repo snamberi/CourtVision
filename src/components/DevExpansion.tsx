@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import update51Draft from '../../docs/UPDATE_51_RELEASE.md?raw';
-import { loadGiveawayReceipts, loadGiveaways, loadModeMilestones, loadOperationReport, type GiftReceipt, type Giveaways, type ModeMilestone, type OperationReport } from '../cloud/devExpansion';
+import { loadGiveawayReceipts, loadGiveaways, type GiftReceipt, type Giveaways } from '../cloud/devExpansion';
 
 import { deskOwner } from '../cloud/communityDesk';
 import { UPDATE_URL } from '../lib/updateCheck';
@@ -34,31 +34,6 @@ export function GiveawayDashboard({ revision }: { revision: number }) {
   </section>;
 }
 
-const MODE_LABELS: Record<string, string> = { franchise: 'Franchise', yourCareer: 'Your Career', career: 'Career', hunt: 'League Hunt', perfect: '82–0', worldgames: 'World Games' };
-
-export function ModeProgressDashboard({ revision }: { revision: number }) {
-  const [rows, setRows] = useState<ModeMilestone[] | null>(null);
-  const [error, setError] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    void loadModeMilestones().then(value => {
-      if (alive) { setRows(value); setError(false); }
-    }, () => { if (alive) setError(true); });
-    return () => { alive = false; };
-  }, [revision]);
-  const modes = new Map<string, Partial<Record<ModeMilestone['step'], number>>>();
-  for (const row of rows ?? []) modes.set(row.mode, { ...modes.get(row.mode), [row.step]: row.hits });
-  return <section className="cvd-panel">
-    <h2>Mode progress · Last 30 days</h2>
-    {error ? <p role="alert">Mode progress is unavailable. Check the database migration.</p> : !rows ? <p role="status">Loading progress…</p> : modes.size === 0 ? <p>No milestones recorded yet.</p> :
-      <div className="cvd-tablewrap"><table><thead><tr><th>Mode</th><th>Starts</th><th>First decision</th><th>First result</th><th>Finishes</th></tr></thead>
-        <tbody>{[...modes].map(([mode, counts]) => <tr key={mode}><th scope="row">{MODE_LABELS[mode] ?? mode}</th>
-          <td>{counts.start ?? 0}</td><td>{counts.first_decision ?? '—'}</td><td>{counts.first_result ?? '—'}</td><td>{counts.finish ?? 0}</td></tr>)}</tbody>
-      </table></div>}
-    <p className="cvd-note">Counts signed-in milestone events. A finish can come from a run started earlier. Franchise finishes represent completed regular seasons.</p>
-  </section>;
-}
-
 function GiftReceipts({ campaign }: { campaign: string }) {
   const [rows, setRows] = useState<GiftReceipt[] | 'error' | null>(null);
   useEffect(() => {
@@ -72,31 +47,6 @@ function GiftReceipts({ campaign }: { campaign: string }) {
         {row.latest_gift_failure && ` · Account reported a gift error ${new Date(row.latest_gift_failure).toLocaleString()}`}</li>)}</ul>
         : <p>No receipts for this campaign.</p>}
     {Array.isArray(rows) && rows.length === 100 && <p>Showing the first 100 receipts.</p>}
-  </section>;
-}
-
-export function OperationalDashboard({ revision }: { revision: number }) {
-  const [data, setData] = useState<OperationReport | 'error' | null>(null);
-  useEffect(() => {
-    let live = true;
-    void loadOperationReport().then(report => { if (live) setData(report); }, () => { if (live) setData('error'); });
-    return () => { live = false; };
-  }, [revision]);
-  return <section className="cvd-panel">
-    <h2>Player activity and simulation · Last 30 days</h2>
-    {!data ? <p role="status">Loading operations…</p> : data === 'error' ? <p role="alert">Operation metrics are unavailable. Check the branch database migration.</p> : <>
-      <h3>Returning by first mode</h3>
-      {data.cohorts.length ? <ul>{data.cohorts.map(row => <li key={row.mode}>
-        {MODE_LABELS[row.mode] ?? row.mode} · {row.players} new players · Day 1 {row.returned_1}/{row.eligible_1} · Day 7 {row.returned_7}/{row.eligible_7}
-      </li>)}</ul> : <p>No player activity recorded yet.</p>}
-      <h3>Mode stop points</h3>
-      <ul>{data.funnels.map(row => <li key={row.mode}>{MODE_LABELS[row.mode] ?? row.mode} · {row.player_days} active player-days · {row.stopped_before_decision} before a first decision · {row.stopped_after_decision} after a first decision</li>)}</ul>
-      <h3>Simulation performance</h3>
-      {data.simulations.length ? <ul>{data.simulations.map(row => <li key={row.section + row.league_size}>{MODE_LABELS[row.section] ?? row.section}
-        {' · '}{row.league_size} teams · {row.runs} runs · Median {(row.median_ms / 1000).toFixed(1)}s · 95th percentile {(row.p95_ms / 1000).toFixed(1)}s</li>)}</ul> : <p>No completed simulations recorded.</p>}
-      <h3>Save recovery</h3>
-      <p>{data.saves.failed ?? 0} failures · {data.saves.retry ?? 0} retries · {data.saves.recovered ?? 0} recovered</p>
-    </>}
   </section>;
 }
 
@@ -146,7 +96,7 @@ export function ReleaseWorkspace() {
     </div>
     <label>Update notes <textarea value={draft.notes} rows={8} maxLength={12000} onChange={e => update({ notes: e.target.value })} /></label>
     <div className="cvd-formrow">
-      <a href="https://github.com/snamberi/CourtVision/commits/feat/update-51-universe/" target="_blank" rel="noreferrer">GitHub branch and commit checks</a>
+      <a href="https://github.com/snamberi/CourtVision/branches" target="_blank" rel="noreferrer">Branches and checks on GitHub</a>
       <button type="button" onClick={async () => {
         try {
           const response = await fetch(UPDATE_URL, { cache: 'no-store' });

@@ -85,19 +85,16 @@ export async function refreshProfile(client?: SupabaseClient): Promise<CloudProf
   const c = client ?? await supa();
   const roleUser = session?.user.id;
   if (!roleUser) return null;
-  // Accounts made before icons and name colours read without them (older databases may not have the columns yet).
-  let { data, error } = await c.from('profiles').select('id, username, title, frame, icon, color, level, xp, stats').eq('id', roleUser).maybeSingle();
+  // The role (profiles.role, set only from the SQL editor) comes along; a database without that column, or without icons
+  // and name colours, is read without them and leaves owner access as it was.
+  const read = async (columns: string) => c.from('profiles').select(columns).eq('id', roleUser).maybeSingle();
+  let { data, error } = await read('id, username, title, frame, icon, color, level, xp, stats, role');
   if (session?.user.id !== roleUser) return null;
-  if (error) ({ data, error } = await c.from('profiles').select('id, username, title, frame, level, xp, stats').eq('id', roleUser).maybeSingle());
+  if (error) ({ data, error } = await read('id, username, title, frame, icon, color, level, xp, stats'));
+  if (error) ({ data, error } = await read('id, username, title, frame, level, xp, stats'));
   if (error || session?.user.id !== roleUser) return null;
-  const profile = (data as CloudProfile | null) ?? null;
-  // Leaderboard honors are granted by the server at sync; they unlock titles, the medal icon and the prism colour.
-  noteHonors(profile?.stats?.honors);
-  // Owner access (profiles.role, set only from the SQL editor). A database without the column yet leaves it as it was.
-  const role = await c.from('profiles').select('role').eq('id', roleUser).maybeSingle();
-  if (session?.user.id !== roleUser) return null;
-  const owner = !role.error && (role.data as { role?: string | null } | null)?.role === 'owner';
-  if (!role.error) noteOwnerAccess(owner);
+  const { role, ...row } = (data ?? {}) as unknown as CloudProfile & { role?: string | null };
+  const profile = data ? row : null, owner = role === undefined ? undefined : role === 'owner';
   if (owner) {
     try {
       const [luck, bonus] = await Promise.all([c.rpc('cv_dev_get_luck'), c.rpc('cv_dev_get_spin_bonus')]);
@@ -105,13 +102,21 @@ export async function refreshProfile(client?: SupabaseClient): Promise<CloudProf
     } catch { if (session?.user.id === roleUser) { setOwnerLuck(null); setOwnerSpinBonus(0); } }
   } else { setOwnerLuck(null); setOwnerSpinBonus(0); }
   if (session?.user.id !== roleUser) return null;
+  applyProfile(profile, owner);
+  return profile;
+}
+
+/** Takes in the player's own profile row, from the database or from a sync that just wrote it. */
+export function applyProfile(profile: CloudProfile | null, owner?: boolean): void {
+  // Leaderboard honors are granted by the server at sync; they unlock titles, the medal icon and the prism colour.
+  noteHonors(profile?.stats?.honors);
+  if (owner !== undefined) noteOwnerAccess(owner);
   const best = profile?.stats?.rankedBest;
   if (typeof best === 'string') {
     try { localStorage.setItem('cv-ranked-best', best); } catch { /* storage blocked */ }
     noteFeat('rankedTier', TIERS.findIndex(t => t.id === best), 'max');
   }
   setAccount({ profile });
-  return profile;
 }
 
 /** Why the last sign-in didn't finish (shown in the sign-in dialog), or null. */
@@ -229,6 +234,7 @@ export async function deleteAccount(): Promise<string | null> {
   if (!token) return 'Sign in first.';
   const res = await fetch('/api/sync', { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
   if (!res.ok) return ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? 'Could not delete the account.';
+  await import('./cloudCopy').then(m => m.forgetCloudCopy()).catch(() => {});
   await signOut({ sync: false }).catch(() => {});
   return null;
 }

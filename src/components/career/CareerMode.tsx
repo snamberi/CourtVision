@@ -35,6 +35,7 @@ import { legacyScore, top100, top100Rank } from '../../career/legacy';
 import { HallOfFameMeter } from './HallOfFameMeter';
 import { bestSeason, seasonChange } from '../../career/seasonMarks';
 import { superstarTraits, seasonGoals, gradeGoals, leagueRanks, draftRival, careerRecordTotal, type DraftRival } from '../../career/insights';
+import { finishedCareer } from '../../career/finished';
 import { listCareers, loadWorld, saveCareer, setCareerAutoRetire, dropWorld, deleteCareer, type CareerWorld } from '../../career/storage';
 import { runCareerStep } from '../../career/runner';
 import { careerRankReason, countsForCareerRewards, isUniverseCareer } from '../../career/modes';
@@ -132,6 +133,7 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
   const persist = useCallback((meta: CareerMeta, world: CareerWorld | null): Promise<boolean> | undefined => {
     meta = { ...meta, updatedAt: Date.now() };
     if (world) meta = { ...meta, mentee: currentMentee(world, meta), international: careerInternationalResults(world, meta) };
+    meta = finishedCareer(meta);
     if (isUniverseCareer(meta)) {
       return saveCareer(meta, world ?? undefined).then(saved => {
         if (!saved) return false;
@@ -811,11 +813,11 @@ export function HallOfFame({ careers, onOpen }: { careers: CareerMeta[]; onOpen?
     <p className="hint-text">{inducted.length} of your {retired} retired player{retired === 1 ? '' : 's'} made the Hall of Fame.</p>
     <ul>{inducted.map(m => {
       const r = careerResume(m), g = r.games, ret = m.retired!;
-      const teams = [...new Set(m.years.map(y => y.teamName).filter(t => t !== 'Free agent'))];
+      const teams = [...new Set(m.years.map(y => y.teamName).filter(t => t && t !== 'Free agent'))];
       return <li key={m.id} className={ret.hallOfFame === 'first-ballot' ? 'first' : ''}>
         <div className="cv-plaque-top"><PlayerAvatar playerId={m.playerId} primaryColor="#ffd166" secondaryColor="#f4f0e6" size={56} />
           <div><span className="pixel-eyebrow">CLASS OF {Number(fy(ret.season)) + 3}{ret.hallOfFame === 'first-ballot' ? ' · FIRST BALLOT' : ''}</span><strong>{m.playerId}</strong>
-            <small>{fy(m.years[0]?.season)}-{fy(m.years.at(-1)?.season)} · {teams.join(', ')}</small></div></div>
+            <small>{fy(m.years[0]?.season)}-{fy(m.years.at(-1)?.season)}{teams.length > 0 && ` · ${teams.join(', ')}`}</small></div></div>
         <p>{per(r.pts, g)} PTS · {per(r.reb, g)} REB · {per(r.ast, g)} AST · {r.pts.toLocaleString()} points{ret.rank ? ` · #${ret.rank} all time` : ''}</p>
         <TrophyShelf entries={careerShelf(m)} size={28} />
         {ret.jerseys?.length ? <small>#{m.identity.jersey} retired by {ret.jerseys.join(' and ')}</small> : null}
@@ -887,6 +889,7 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
   const [agentPriority, setAgentPriority] = useState<CareerContractTerms['priority'] | ''>('');
   const [destination, setDestination] = useState('');
   const planRef = useRef<HTMLElement>(null);
+  if (meta.summary) return <Legacy h={h} meta={meta} onNew={onNew} />;
   if (meta.status === 'retired') return <>
     {isUniverseCareer(meta) && <UniverseJobs key={meta.id} meta={meta} world={world} onOpen={onOpenUniverse} />}
     <Legacy h={h} meta={meta} onNew={onNew} />
@@ -1139,7 +1142,7 @@ function Moments({ moments, title = 'Moments' }: { moments: Moment[]; title?: st
 function Legacy({ h, meta, onNew }: { h: NbaHistory; meta: CareerMeta; onNew: () => void }) {
   const [copied, setCopied] = useState(false);
   const [all, setAll] = useState(false);
-  const r = careerResume(meta), score = legacyScore(r), list = top100(h), rank = top100Rank(list, score);
+  const r = careerResume(meta), score = meta.summary ? meta.retired!.legacy : legacyScore(r), list = top100(h), rank = top100Rank(list, score);
   const ret = meta.retired!;
   const g = r.games;
   const shelf = [['titles', 'Championships'], ['fmvp', 'Finals MVP'], ['mvp', 'MVP'], ['allNba1', 'All-NBA 1st'], ['allNba2', 'All-NBA 2nd'], ['allNba3', 'All-NBA 3rd'], ['allStar', 'All-Star'], ['dpoy', 'DPOY'], ['allDef1', 'All-Defense 1st'], ['allDef2', 'All-Defense 2nd'], ['roy', 'Rookie of the Year']] as const;
@@ -1151,7 +1154,7 @@ function Legacy({ h, meta, onNew }: { h: NbaHistory; meta: CareerMeta; onNew: ()
     `Hall of Fame: ${ret.hallOfFame === 'first-ballot' ? 'first ballot' : ret.hallOfFame === 'yes' ? 'yes' : 'no'} · ${rank ? `#${rank} all time` : 'outside the all-time Top 100'} (Court Vision Career Mode)`].filter(Boolean).join('\n');
   return <section className="hunt-stage hunt-over cv-page career-retirement">
     <div className="cv-panel career-retirement-hero">
-      <div className="cv-legacy-card"><CareerCard meta={meta} overall={meta.years.reduce((m, y) => Math.max(m, y.overall), 0)} teamName={meta.years.at(-1)?.teamName ?? ''} /></div>
+      <div className="cv-legacy-card"><CareerCard meta={meta} overall={meta.summary?.peak ?? meta.years.reduce((m, y) => Math.max(m, y.overall), 0)} teamName={meta.years.at(-1)?.teamName ?? ''} /></div>
       <div className="career-retirement-copy">
         <header className="career-retirement-title">
           <div><span>Retired at {ret.age} · {fy(ret.season)}</span><h2>{meta.playerId}</h2></div>
@@ -1182,9 +1185,11 @@ function Legacy({ h, meta, onNew }: { h: NbaHistory; meta: CareerMeta; onNew: ()
     <h3 className="hunt-subhead">All-time Top 100 {rank ? '' : <small>(he is outside it: it takes a Legacy Score above {Math.min(...list.map(e => e.score))})</small>}</h3>
     <ol className="cv-top">{shown.map(e => <li key={`${e.rank}-${e.name}`} className={e.me ? 'me' : ''}><span>#{e.me ? e.rank : e.rank + (rank && e.rank >= rank ? 1 : 0)}</span><b>{e.name}</b><small>{e.score}</small></li>)}</ol>
     <button className="link-button" onClick={() => setAll(!all)}>{all ? (rank ? 'Show the players around him' : 'Show the bottom of the list') : 'Show the whole Top 100'}</button>
-    <OverallChart years={meta.years} />
-    <Moments moments={careerMoments(meta)} title="Career moments" />
-    <YearsTable years={meta.years} />
+    {meta.summary ? <p className="hint-text">This is the record your account keeps. If you played this career on another device, that one still has every season.</p> : <>
+      <OverallChart years={meta.years} />
+      <Moments moments={careerMoments(meta)} title="Career moments" />
+      <YearsTable years={meta.years} />
+    </>}
     <div className="contest-actions"><button className="primary" onClick={onNew}>New career</button><ShareCardButton fileName={`${meta.playerId.replace(/\W+/g, '-')}-legacy.png`} text={share} spec={{
       kicker: `${meta.weekly ? `Career of the Week ${meta.weekly}` : 'Career Mode'} · ${meta.years.length} season${meta.years.length === 1 ? '' : 's'}${meta.draftYear ? ` · ${meta.draftYear} draft class` : ''}`, title: meta.playerId,
       subtitle: `${per(r.pts, g)} PTS · ${per(r.reb, g)} REB · ${per(r.ast, g)} AST · ${r.pts.toLocaleString()} career points`,
