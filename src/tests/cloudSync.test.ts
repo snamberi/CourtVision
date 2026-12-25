@@ -21,7 +21,7 @@ vi.mock('../career/storage', () => ({
   restoreCareers: async ({ metas }: { metas: CareerMeta[] }) => { for (const m of metas) h.careers = [...h.careers.filter(c => c.id !== m.id), m]; },
 }));
 
-const { syncNow } = await import('../cloud/sync');
+const { syncNow, startSync } = await import('../cloud/sync');
 const career = (id: string, owner?: string) => ({ id, name: id, status: 'retired', updatedAt: 1, cloudOwner: owner }) as unknown as CareerMeta;
 
 beforeEach(() => {
@@ -83,4 +83,27 @@ it('uploads only changed progress keys and new careers when the cloud already ha
   expect(h.pushed[0]).toMatchObject({ storage: { 'cv-hunt-album': '["kept","new"]' }, careers: [career('new', h.userId)] });
   expect((h.pushed[0] as { storage: Record<string, string> }).storage).not.toHaveProperty('cv-profile-name');
   expect(localStorage.getItem('cv-profile-name')).toBe('"Existing Name"');
+});
+
+it('sends a season nobody announced when the game is put away, and nothing when nothing changed', async () => {
+  h.userId = 'away';
+  startSync();
+  await syncNow();
+  const hide = async () => {
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await new Promise(r => setTimeout(r, 30));
+    vi.restoreAllMocks();
+  };
+  const sent = vi.fn(async (_u: unknown, init?: RequestInit) => { h.pushed.push(JSON.parse(String(init?.body))); return new Response('{}', { status: 200 }); });
+  globalThis.fetch = sent as typeof fetch;
+  await hide();
+  expect(h.pushed).toHaveLength(1);
+  localStorage.setItem('cv-play-time', '{"total":60}');
+  await hide();
+  expect(h.pushed).toHaveLength(1);
+  localStorage.setItem('cv-your-career', '{"v":1,"name":"Ada","age":15,"seasons":[{}]}');
+  await hide();
+  expect(h.pushed).toHaveLength(2);
+  expect((h.pushed.at(-1) as { storage: Record<string, string> }).storage['cv-your-career']).toContain('Ada');
 });

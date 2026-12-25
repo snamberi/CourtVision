@@ -33,6 +33,14 @@ let lastPushed = '';
 /** When this device last pushed: an unchanged save is pushed again after SEEN_EVERY, so "last seen" stays fresh. */
 let lastPushAt = 0;
 const SEEN_EVERY = 15 * 60_000;
+/**
+ * What this device held after its last sync. Some progress changes without announcing itself (a Your Career season, a
+ * relic spin): it goes up when the game is put away, or within five minutes. Values that tick by themselves don't count.
+ */
+let lastLocal: string | null = null;
+const TICKING = new Set<string>(['cv-play-time', 'cv-activity', 'cv-week-log', 'cv-theme', 'cv-menu-style', 'cv-phone-order']);
+const localMark = (s = readLocal()) => hashText(Object.keys(s).filter(k => !TICKING.has(k)).sort().map(k => `${k}=${s[k]}`).join('\n'));
+const unsent = () => lastLocal !== null && lastLocal !== localMark();
 /** The site answered 503 (its Supabase settings are missing): stop posting until the page reloads. */
 let serverOff = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -116,6 +124,7 @@ export function syncNow(force = false): Promise<void> {
       if (foreign) for (const k of SYNC_KEYS) if (!(k in storage)) { try { localStorage.removeItem(k); } catch { /* storage blocked */ } }
       includeLocalRankedResults(userId, storage);
       writeLocal(storage);
+      const held = readLocal();
       // Careers: yours, plus careers made on this device before any account claimed it.
       const mine = (await localCareers()).filter(c => c.cloudOwner === userId || (!c.cloudOwner && !foreign));
       if (getAccount().userId !== userId) return;
@@ -149,7 +158,12 @@ export function syncNow(force = false): Promise<void> {
         if (getAccount().userId !== userId) return;
         if (typeof out?.rewardXp === 'number') noteRewardXp(out.rewardXp);
         noteUploaded(userId, cloud, payload, out?.save, out?.vault);
-        if (out?.vault) writeLocal(mergeStorage(readLocal(), { 'cv-relics': out.vault }));
+        if (out?.vault) {
+          const was = readLocal()['cv-relics'];
+          writeLocal(mergeStorage(readLocal(), { 'cv-relics': out.vault }));
+          // A relic won while the upload was on its way is still to be sent.
+          if (was === held['cv-relics']) held['cv-relics'] = readLocal()['cv-relics'];
+        }
         if (out?.skipped?.includes('ranked_hunt')) throw new Error('Ranked is still waiting for a server receipt.');
         agreed = true;
         lastPushed = fingerprint;
@@ -168,7 +182,7 @@ export function syncNow(force = false): Promise<void> {
       if (prof && (prof.title !== e.title || prof.frame !== e.frame || (prof.icon ?? 'ball') !== e.icon || (prof.color ?? 'cream') !== packed)) await updateProfile({ title: e.title, frame: e.frame, icon: e.icon, color: packed });
       if (getAccount().userId !== userId) return;
       writeOwner(userId);
-      if (agreed) writeAgreed(userId, storage, seen.cleared);
+      if (agreed) { writeAgreed(userId, storage, seen.cleared); lastLocal = localMark(held); }
       setAccount({ sync: { state: 'ok', at: Date.now(), publishedAt, message: null, size: lastSize ?? undefined } });
       // The public Ninefold profile card (never blocks or fails the sync).
       if (publishedAt !== previousPublication) void publishNinefold(client, userId, getAccount().profile, earned);
@@ -214,7 +228,7 @@ export function startSync(): void {
     if (e.title !== p.title || e.frame !== p.frame || (p.icon ?? 'ball') !== e.icon || (p.color ?? 'cream') !== packed) void updateProfile({ title: e.title, frame: e.frame, icon: e.icon, color: packed });
   });
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden || getAccount().status !== 'signedIn' || (!timer && Date.now() - lastPushAt <= SEEN_EVERY)) return;
+    if (!document.hidden || getAccount().status !== 'signedIn' || (!timer && Date.now() - lastPushAt <= SEEN_EVERY && !unsent())) return;
     if (timer) clearTimeout(timer);
     timer = null;
     const force = forceNextPush;
@@ -222,5 +236,5 @@ export function startSync(): void {
     void syncNow(force);
   });
   // While the game is open, a quiet check-in now and then keeps "last seen" on your public profile current.
-  window.setInterval(() => { if (!document.hidden && getAccount().status === 'signedIn' && Date.now() - lastPushAt > SEEN_EVERY) void syncNow(); }, 5 * 60_000);
+  window.setInterval(() => { if (!document.hidden && getAccount().status === 'signedIn' && (Date.now() - lastPushAt > SEEN_EVERY || (!timer && unsent()))) void syncNow(); }, 5 * 60_000);
 }

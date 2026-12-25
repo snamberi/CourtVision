@@ -13037,8 +13037,7 @@ async function packJson(value) {
 	return typeof CompressionStream === "undefined" ? bytes : pipe(bytes, new CompressionStream("gzip"));
 }
 async function unpackJson(bytes) {
-	if (isGzip(bytes) && typeof DecompressionStream === "undefined") throw new Error("This browser cannot open compressed backups. Try a current Chrome, Edge, Firefox or Safari.");
-	const raw = isGzip(bytes) ? await pipe(bytes, new DecompressionStream("gzip")) : bytes;
+	const raw = !isGzip(bytes) ? bytes : typeof DecompressionStream === "undefined" ? (await import("./inflate-CcJN43gu.js")).gunzip(bytes) : await pipe(bytes, new DecompressionStream("gzip"));
 	return JSON.parse(new TextDecoder().decode(raw));
 }
 //#endregion
