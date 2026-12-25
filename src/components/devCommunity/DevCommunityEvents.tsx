@@ -46,7 +46,7 @@ export function DevCommunityEvents({ refresh }: { refresh: number }) {
       </div>
       <div className="cvd-formrow">{([['coins', 'Coins', 100_000], ['spins', 'Relic Spins', 100], ['lucky', 'Lucky Spins', 100], ['gems', 'Gems', 1000]] as const).map(([k, label, max]) =>
         <label key={k}>{label} <input type="number" min={0} max={max} value={pay[k]} onChange={e => setPay(p => ({ ...p, [k]: e.target.value }))} /></label>)}
-        <button disabled={busy || title.trim().length < 3 || !(Number(goal) >= 1) || !rewardText(reward)}>Start event</button></div>
+        <button className="cvd-primary" disabled={busy || title.trim().length < 3 || !(Number(goal) >= 1) || !rewardText(reward)}>Start event</button></div>
       <p>What players will see, before anyone has played:</p>
       <EventCard event={{ id: 0, title: title.trim() || 'Your event', board, week, goal: Math.max(1, Number(goal) || 1), ...reward }} players={0} note="7 days left" />
     </form>
