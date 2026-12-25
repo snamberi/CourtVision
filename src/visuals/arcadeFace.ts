@@ -1,5 +1,7 @@
 import type { WardrobeRect as Rect } from './wardrobeFit';
-import { mix } from './playerSprite';
+import type { HeadView } from './arcadeHair';
+import { PixelMask } from './pixelMask';
+import { clothPalette, type ClothPalette } from './playerTones';
 
 export const PLAYER_INK = '#100b12';
 const RIM = '#343047', RIM_LIGHT = '#6d657b', IVORY = '#f4dcc0';
@@ -8,48 +10,87 @@ const LENSES = [[42, 13], [57, 11]] as const;
 export const coversCrown = (hat: string | null | undefined) =>
   !!hat && /^(cap|capBack|beanie|beanieCuffed|skullCap|bucket|durag|propeller|santaHat|elfHat|chefHat|strawHat|wizardHat|witchHat|topHat|vikingHelmet|guardMask|pumpkinHead)$/.test(hat);
 
-/** Headwear follows the same side turn and low brow as the reference face. */
-export function drawClassicHeadwear(r: Rect, id: string, color: string, hair: string) {
-  const dark = mix(color, PLAYER_INK, .34), light = mix(color, IVORY, .2);
+type Point = readonly [x: number, y: number];
+/** Cloth over the skull: lit from the upper left, with knit ribs, panel seams or folds drawn by `weave`. */
+function paintHat(r: Rect, mask: PixelMask, tone: ClothPalette, weave?: (x: number, y: number) => number) {
+  const ramp = [tone.deep, tone.shade, tone.base, tone.light, tone.shine], [top] = mask.rows;
+  mask.paint(r, (x, y) => {
+    let level = 2.5 - (x - 47) * .05 - (y - top - 8) * .045;
+    if (!mask.at(x + 1, y) || !mask.at(x + 2, y)) level -= .9;
+    if (!mask.at(x, y - 1)) level += .6;
+    level += weave?.(x, y) ?? 0;
+    return ramp[Math.max(0, Math.min(4, Math.round(level)))];
+  });
+}
+const shape = (points: readonly Point[]) => new PixelMask().shape(points);
+
+/** Headwear follows the turn of the skull: it wraps the temples, sits low on the brow and casts a brim the right way. */
+export function drawClassicHeadwear(r: Rect, id: string, color: string, hair: string, cut?: string, view: HeadView = 'angled') {
+  const tone = clothPalette(color);
   if (id === 'headband' || id === 'headbandWide' || id === 'visor') {
-    const height = id === 'headbandWide' ? 5 : 3;
-    r(34, 21, 34, height, dark); r(36, 21, 29, height - 1, color);
-    r(37, 21, 12, 1, light);
-    if (id === 'visor') { r(53, 23, 20, 3, dark); r(58, 23, 12, 1, color); }
+    // Big hair pushes the band outwards.
+    const extra = cut === 'afroLarge' ? 7 : cut === 'afroMedium' ? 5 : cut?.startsWith('dreads') || cut === 'boxBraids' ? 1
+      : cut?.startsWith('afro') || cut === 'twists' || cut === 'curlyMedium' ? 2 : 0;
+    const left = 33 - extra, right = (view === 'front' || view === 'back' ? 65 : 66) + extra, tall = id === 'headbandWide' ? 6 : 4;
+    const drop = view === 'back' || view === 'front' ? 0 : 1, band = shape([[left, 19 + drop], [left + 5, 19], [right, 19], [right, 19 + tall], [left + 5, 19 + tall], [left, 19 + tall + drop]]);
+    band.paint(r, (x, y) => !band.at(x, y + 1) ? tone.shade : right - x < 4 ? tone.shade : !band.at(x, y - 1) && x < 56 ? tone.light : tone.base);
+    if (id === 'headbandWide') { r(view === 'angled' ? 52 : 47, 20, 4, 3, tone.light); r(view === 'angled' ? 53 : 48, 21, 2, 1, tone.deep); }
+    if (id === 'visor') drawBrim(r, tone, view);
     return;
   }
   if (id === 'beanie' || id === 'beanieCuffed' || id === 'skullCap') {
-    const top = id === 'skullCap' ? 9 : 4;
-    r(43, top, 16, 3, color); r(37, top + 3, 27, 4, color);
-    r(33, top + 7, 34, 19 - top - 7, color);
-    r(35, 17, 30, 4, color); r(58, top + 5, 7, 16 - top - 5, dark);
-    r(40, top + 4, 11, 2, light);
-    const cuff = id === 'beanieCuffed' ? 5 : 2;
-    r(32, 20, 36, cuff, dark); r(35, 20, 25, 1, color);
+    const tight = id === 'skullCap', top = tight ? 9 : 4, cuff = id === 'beanieCuffed' ? 6 : tight ? 2 : 4;
+    const dome = shape([[32, 23], [32, 17], [35, top + 6], [41, top + 1], [47, top], [54, top], [61, top + 3], [65, top + 8], [67, 17], [67, 23]]);
+    // Ribs gather towards the crown.
+    paintHat(r, dome, tone, (x, y) => tight ? 0 : (Math.round((x - 49) / (.55 + Math.min(1, (y - top) / 14) * .6)) + 96) % 4 === 0 ? -.9 : 0);
+    if (!tight) r(47, top, 4, 1, tone.shine);
+    const fold = shape([[31, 23 - cuff + 1], [40, 23 - cuff], [60, 23 - cuff - 1], [68, 23 - cuff], [68, 23], [60, 23], [40, 24], [31, 24]]);
+    paintHat(r, fold, id === 'beanieCuffed' ? { ...tone, base: tone.light, light: tone.shine, shade: tone.base, deep: tone.shade } : tone, (x, y) => (x % 3 === 0 ? -1 : 0) + (fold.at(x, y + 1) ? 0 : -1) - (tight ? .6 : 0));
     return;
   }
   if (id === 'bucket') {
-    r(40, 7, 23, 3, color); r(37, 10, 28, 8, color);
-    r(34, 17, 34, 3, dark); r(30, 19, 43, 4, color); r(27, 23, 49, 2, dark);
-    r(40, 11, 10, 2, light);
+    const dome = shape([[36, 19], [37, 12], [40, 7], [45, 5], [56, 5], [61, 8], [64, 13], [65, 19]]);
+    paintHat(r, dome, tone, (x, y) => y === 17 || y === 8 && x > 40 && x < 61 ? -.8 : 0);
+    const brim = shape([[35, 17], [66, 16], [74, 22], [75, 25], [64, 24], [49, 23], [36, 25], [27, 26], [28, 23]]);
+    paintHat(r, brim, tone, (x, y) => brim.at(x, y + 1) ? (y % 3 === 0 ? -.6 : 0) - .2 : -1.4);
     return;
   }
   if (id === 'durag') {
-    r(40, 9, 21, 4, color); r(35, 13, 31, 9, color);
-    r(33, 18, 6, 13, dark); r(34, 29, 4, 9, color);
-    r(36, 21, 31, 3, dark); r(42, 11, 9, 2, light);
+    if (view !== 'front') {
+      const tails = shape(view === 'back' ? [[46, 34], [52, 34], [53, 50], [49, 52], [45, 50]] : [[34, 24], [30, 26], [27, 36], [25, 43], [29, 45], [32, 38], [36, 30]]);
+      paintHat(r, tails, tone, x => x % 3 === 0 ? -1 : -.3);
+    }
+    const dome = shape([[33, 28], [32, 19], [35, 13], [41, 9], [48, 8], [55, 8], [61, 11], [65, 16], [66, 22], [59, 20], [49, 20], [41, 22], [37, 27]]);
+    paintHat(r, dome, tone, (x, y) => { const fold = Math.round(Math.hypot(x - 34, (y - 26) * 1.1)) % 6; return fold === 0 ? -1 : fold === 1 ? .7 : 0; });
+    const band = shape([[33, 25], [40, 20], [49, 18], [59, 18], [66, 20], [66, 23], [59, 21], [49, 21], [41, 23], [35, 28]]);
+    band.paint(r, (x, y) => band.at(x, y - 1) ? tone.shade : tone.light);
     return;
   }
   if (id === 'cap' || id === 'capBack') {
-    r(41, 6, 19, 3, color); r(35, 9, 30, 5, color);
-    r(32, 14, 35, 8, color); r(59, 11, 6, 10, dark);
-    r(38, 10, 9, 2, light); r(34, 21, 32, 2, dark);
-    if (id === 'capBack') {
-      r(27, 21, 19, 3, dark); r(54, 18, 8, 3, hair);
-    } else {
-      r(52, 21, 18, 3, color); r(59, 23, 15, 2, dark); r(50, 13, 3, 3, IVORY);
+    const dome = shape([[32, 23], [32, 16], [35, 10], [41, 6], [48, 4], [55, 5], [61, 8], [65, 14], [67, 19], [67, 23]]);
+    const back = id === 'capBack', seam = view === 'angled' ? 55 : 49;
+    // Six stitched panels meet at the button.
+    paintHat(r, dome, tone, (x, y) => { const t = (y - 5) / 18; return y > 5 && [seam, seam - 14 * t - 1, seam + 9 * t + 1].some(line => Math.round(line) === x) ? -1 : !dome.at(x, y + 1) || !dome.at(x, y + 2) ? -.8 : 0; });
+    r(48, 3, 4, 2, tone.shade); r(48, 3, 3, 1, tone.light);
+    const brimAway = back ? view !== 'back' : view === 'back';
+    if (back && view !== 'back') {
+      // The adjuster gap frames a tuft of hair over the brow.
+      const x = view === 'angled' ? 51 : view === 'front' ? 44 : 57;
+      r(x + 1, 16, 9, 1, tone.deep); r(x, 17, 11, 3, cut === 'bald' ? tone.deep : hair); r(x, 20, 11, 1, tone.light); r(x, 21, 11, 2, tone.base); r(x + 5, 20, 1, 3, tone.deep);
+      if (view !== 'front') paintHat(r, shape([[34, 18], [34, 24], [27, 27], [23, 27], [23, 25], [28, 21]]), tone, (x2, y) => (x2 + y) % 5 === 0 ? -.6 : -.4);
     }
+    if (!brimAway) drawBrim(r, tone, back ? 'front' : view);
+    if (!back && view !== 'back') { const x = view === 'angled' ? 53 : view === 'front' ? 47 : 58; r(x, 13, 5, 5, tone.shine); r(x + 1, 14, 3, 3, tone.deep); r(x + 2, 14, 1, 3, tone.shine); }
   }
+}
+
+/** A curved peak with a stitched edge and its own shadow underneath. */
+function drawBrim(r: Rect, tone: ClothPalette, view: HeadView) {
+  if (view === 'back') return;
+  const peak = shape(view === 'angled' ? [[48, 21], [54, 19], [65, 19], [73, 21], [77, 24], [76, 26], [68, 25], [58, 25], [48, 25]]
+    : view === 'front' ? [[36, 21], [42, 19], [56, 19], [62, 21], [65, 25], [58, 27], [40, 27], [33, 25]]
+      : [[54, 20], [66, 19], [76, 21], [80, 24], [79, 26], [68, 25], [55, 24]]);
+  peak.paint(r, (x, y) => !peak.at(x, y + 1) ? tone.deep : !peak.at(x, y - 1) ? tone.light : !peak.at(x, y - 3) ? tone.base : tone.shade);
 }
 
 /** Stepped corners and an offset bridge fit the turn of the face. Clear lenses leave the eyes exposed. */

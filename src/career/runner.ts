@@ -20,7 +20,8 @@ function releaseWorker(worker: Worker) {
 /** Runs one Career Mode step in the background (see careerWorker.ts). `cancel` stops it. */
 export function runCareerStep(msg: Omit<CareerWorkerIn, 'ports'>, onProgress: (pct: number) => void, trackFeats = true): { done: Promise<Exclude<CareerWorkerOut, { type: 'progress' | 'error' }>>; cancel: () => void } {
   const worker = acquireWorker();
-  const engines = startEngineWorkers();
+  const engines = msg.backgroundPlayerId === undefined && msg.type !== 'playoffs' && (msg.type !== 'fromDraft' || msg.thenToDraft)
+    ? startEngineWorkers() : { ports: [], stop: () => {}, release: () => {} };
   let settled = false;
   let rejectFn: (e: Error) => void = () => {};
   const finish = (clean: boolean) => { settled = true; if (clean) { releaseWorker(worker); engines.release(); } else { worker.terminate(); engines.stop(); } };

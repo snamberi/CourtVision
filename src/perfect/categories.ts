@@ -160,7 +160,7 @@ const ERAS: Def[] = [
   { id: 'd1950', name: '1950s players', blurb: 'At their best season of the 50s', group: 'Eras', test: c => c.end - 1 < 1960 },
   ...[1960, 1970, 1980, 1990, 2000, 2010].map(y => ({ id: `d${y}`, name: `${String(y).slice(2)}s players`, blurb: `At their best season of the ${y}s`, group: 'Eras' as const, test: decade(y) })),
   { id: 'd2020', name: '2020s players', blurb: 'Today\'s league, at its best', group: 'Eras', test: c => c.end - 1 >= 2020 },
-  { id: 'threeless', name: 'Before the three', blurb: 'Seasons before the three-point line (1979-80)', group: 'Eras', test: c => c.end <= 1979 },
+  { id: 'threeless', name: 'Before the three', blurb: 'Seasons before the three-point line (1980 season)', group: 'Eras', test: c => c.end <= 1979 },
   { id: 'jordanera', name: 'The Jordan years', blurb: 'At a season between 1985 and 1998', group: 'Eras', test: c => c.end >= 1985 && c.end <= 1998 },
   { id: 'lebronera', name: 'The LeBron years', blurb: 'At a season since 2004', group: 'Eras', test: c => c.end >= 2004 },
   { id: 'abaish', name: 'The 70s merger years', blurb: 'At a season between 1974 and 1980', group: 'Eras', test: c => c.end >= 1974 && c.end <= 1980 },

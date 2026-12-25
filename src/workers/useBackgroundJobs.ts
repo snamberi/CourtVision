@@ -1,10 +1,11 @@
+import { trackOperation } from '../analytics/track';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
 import type { AwardSettings } from '../components/LeagueSettingsPage';
 import type { AutoPlaySeasonSummary } from '../simulation/autoPlay';
 import type { AutoPlayWorkerOutMessage } from './autoPlayWorker';
-import type { SeasonWorkerOutMessage } from './seasonWorker';
+import type { SeasonWorkerInMessage, SeasonWorkerOutMessage } from './seasonWorker';
 import { startEngineWorkers } from './enginePool';
 import { createProgressStore } from './progressStore';
 import { restoreRetirees, slimRetirees } from '../history/retirees';
@@ -26,7 +27,7 @@ interface Handlers {
   /** Called every time Auto Play lands a season (and once more at the end) so the app's live state tracks the worker. */
   onAutoPlayLeague: (league: League, extras: GMLeagueExtras) => void;
   /** Called with the finished (or All-Star-break-paused) league from "Simulate Remaining Season". */
-  onSeasonSimLeague: (league: League) => void;
+  onSeasonSimLeague: (league: League, paused?: boolean) => void;
   onToast: (message: string, tone?: 'info' | 'success' | 'error') => void;
   /** Optional async step before Auto Play starts (historical leagues load upcoming real draft classes here). */
   prepareAutoPlay?: (args: AutoPlayStartArgs) => Promise<AutoPlayStartArgs>;
@@ -140,6 +141,9 @@ export function useBackgroundJobs(handlers: Handlers) {
 
     const worker = new Worker(new URL('./seasonWorker.ts', import.meta.url), { type: 'module' });
     const full = league;
+    const started = performance.now();
+    const mode = league.rebuildChallenge ? 'rebuild' : 'franchise';
+    const report = (result: 'completed' | 'paused' | 'failed') => trackOperation(mode, result, league.teams.length, performance.now() - started);
     const engines = startEngineWorkers();
     seasonWorker.current = worker;
     seasonEngines.current = engines.stop;
@@ -155,18 +159,26 @@ export function useBackgroundJobs(handlers: Handlers) {
       if (msg.type === 'progress') {
         seasonSimProgress.set({ pct: msg.pct, played: msg.played, total: msg.total });
       } else if (msg.type === 'done') {
+        report('completed');
         handlersRef.current.onSeasonSimLeague(restoreRetirees(msg.league, full));
         handlersRef.current.onToast(rounds == null ? 'Season simulation finished.' : `Simulated ${total} games.`, 'success');
         finish(true);
+      } else if (msg.type === 'paused') {
+        report('paused');
+        handlersRef.current.onSeasonSimLeague(restoreRetirees(msg.league, full), true);
+        finish(true);
       } else if (msg.type === 'blocked') {
+        report('paused');
         handlersRef.current.onSeasonSimLeague(restoreRetirees(msg.league, full));
         finish(true);
       } else if (msg.type === 'error') {
+        report('failed');
         handlersRef.current.onToast(`Season simulation failed: ${msg.message}`, 'error');
         finish();
       }
     };
     worker.onerror = () => {
+      report('failed');
       handlersRef.current.onToast('Season simulation stopped unexpectedly.', 'error');
       finish();
     };
@@ -201,7 +213,8 @@ export function useBackgroundJobs(handlers: Handlers) {
   return {
     busy,
     autoPlay: { running: autoPlayRunning, progress: autoPlayProgress, log: autoPlayLog, start: startAutoPlay, cancel: cancelAutoPlay },
-    seasonSim: { running: seasonSimRunning, progress: seasonSimProgress, start: startSeasonSim, cancel: cancelSeasonSim },
+    seasonSim: { running: seasonSimRunning, progress: seasonSimProgress, start: startSeasonSim, cancel: cancelSeasonSim,
+      pause: () => seasonWorker.current?.postMessage({ type: 'pause' } satisfies SeasonWorkerInMessage) },
     resetAll,
   };
 }

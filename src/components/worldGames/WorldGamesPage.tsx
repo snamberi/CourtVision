@@ -56,7 +56,8 @@ export function WorldGamesPage({ league, freeAgents, controlledTeamId, seed, onC
       note={`The ${pending.year} World Games in ${pending.city} start now. You coach ${myCountry}.`}
       onStart={chosen => {
         const { teams, host, city } = buildTeams(league, freeAgents, pending.year, seed, { country: myCountry, chosen });
-        setRun({ state: startTournament([...teams.values()], pending.year, city, host, seed), teams });
+        const soloCountry = league.online || league.settings.sandboxMode ? undefined : myCountry;
+        setRun({ state: startTournament([...teams.values()], pending.year, city, host, seed, league.settings.ratingBalance, soloCountry), teams });
       }} />}
 
     {!pending && latest && <section className="wg-card">

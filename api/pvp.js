@@ -424,6 +424,7 @@ const EXPERIMENTAL_BADGES = [
 	}
 ];
 [...NORMAL_BADGES, ...EXPERIMENTAL_BADGES];
+Math.floor(Math.log(Number.MAX_VALUE / 0xde0b6b3a7640000) / Math.log(5));
 //#endregion
 //#region src/simulation/types.ts
 function emptySeasonStatTotals() {
@@ -451,25 +452,85 @@ function emptySeasonStatTotals() {
 }
 Object.keys(emptySeasonStatTotals());
 //#endregion
-//#region src/simulation/awards.ts
+//#region src/simulation/awardModel.ts
 const DEFAULT_MVP_WEIGHTS = {
 	ppg: 1,
 	apg: 1.5,
-	rpg: 1.2,
-	spg: 1.5,
-	bpg: 1.5,
-	tov: -.5,
-	teamWinPct: 10,
+	rpg: 1.15,
+	spg: .35,
+	bpg: .35,
+	tov: 0,
+	teamWinPct: 47,
 	efficiency: 0,
-	winShares: 1.2
+	winShares: .9
 };
 const DEFAULT_DPOY_WEIGHTS = {
-	spg: 3,
-	bpg: 3,
-	rpg: .3,
-	defensiveIQ: .1,
-	defensiveWinShares: 1.8
+	spg: 1,
+	bpg: 1.05,
+	rpg: 0,
+	defensiveIQ: .05,
+	defensiveWinShares: .7,
+	teamDefense: .155
 };
+//#endregion
+//#region src/simulation/awardVoting.ts
+/** The four kinds of voter on every media panel: their share of the panel, and what each counts more (or less) than usual. */
+const VOTER_TYPES = [
+	{
+		id: "numbers",
+		label: "Numbers voters",
+		about: "start from Win Shares and shooting efficiency",
+		share: .28,
+		weights: {
+			stats: .92,
+			impact: 1.75,
+			team: .85,
+			story: .4
+		}
+	},
+	{
+		id: "winning",
+		label: "Winning voters",
+		about: "want the best player on a top team",
+		share: .25,
+		weights: {
+			stats: .92,
+			impact: .8,
+			team: 1.45,
+			story: .9
+		}
+	},
+	{
+		id: "traditional",
+		label: "Box score voters",
+		about: "go by points, rebounds, assists and stops",
+		share: .27,
+		weights: {
+			stats: 1.18,
+			impact: .5,
+			team: .85,
+			story: .6
+		}
+	},
+	{
+		id: "story",
+		label: "Story voters",
+		about: "like a breakthrough and are slow to repeat a name",
+		share: .2,
+		weights: {
+			stats: .96,
+			impact: .9,
+			team: .95,
+			story: 2.5
+		}
+	}
+];
+Object.fromEntries([
+	"stats",
+	"impact",
+	"team",
+	"story"
+].map((k) => [k, VOTER_TYPES.reduce((n, t) => n + t.share * t.weights[k], 0)]));
 ({ ...DEFAULT_MVP_WEIGHTS }), { ...DEFAULT_DPOY_WEIGHTS };
 new Map([
 	{
@@ -2423,7 +2484,7 @@ const ERAS = [
 		pace: 45,
 		threes: "normal",
 		handCheck: false,
-		blurb: "Hand-checking gone in 2004-05; the drive-and-kick era begins."
+		blurb: "Hand-checking gone in the 2005 season; the drive-and-kick era begins."
 	},
 	{
 		id: "10s",
@@ -3662,7 +3723,8 @@ async function getUser(env, token, f = fetch) {
 	const u = await res.json();
 	return u.id ? {
 		id: u.id,
-		email: u.email
+		email: u.email,
+		created_at: u.created_at
 	} : null;
 }
 /** A PostgREST call with the service key (row level security does not apply). */

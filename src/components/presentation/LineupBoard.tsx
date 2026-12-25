@@ -5,7 +5,7 @@ import { PlayerAvatar } from '../PlayerAvatar';
 import { PixelIcon } from '../PixelIcon';
 import type { LeagueTeam, InjuryRecord } from '../../simulation/league';
 import { getRotationOrder, primaryPosition } from '../../simulation/teamStatus';
-import { calculateOverall } from '../../simulation/engine/overall';
+import { displayOverall } from '../../simulation/engine/overall';
 import { strongDuos } from '../../simulation/chemistryWeb';
 import { resolveTeamIdentity } from '../../simulation/teamIdentity';
 import './nextLevel.css';
@@ -47,7 +47,7 @@ export function FranchiseLineup({ team, injuries, onOpenPlayer }: { team: League
   const ordered = getRotationOrder(team).flatMap(id => {
     const p = roster.get(id); if (!p) return [];
     const out = (injuries?.[id]?.gamesRemaining ?? 0) > 0;
-    return [{ id, name: id, teamId: team.teamId, pos: primaryPosition(p), colors: [kit.primary, kit.secondary] as [string, string], sub: `${calculateOverall(p)} OVR${out ? ' · OUT' : ''}` }];
+    return [{ id, name: id, teamId: team.teamId, pos: primaryPosition(p), colors: [kit.primary, kit.secondary] as [string, string], sub: `${displayOverall(p)} OVR${out ? ' · OUT' : ''}` }];
   });
   const bonds = strongDuos(team).map(d => ({ label: `${d.a} + ${d.b} · ${Math.round(d.bond)}/100 bond`, cards: [d.a, d.b] }));
   return <LineupBoard title={`${team.name} · depth chart`} players={ordered.slice(0, 5)} bench={ordered.slice(5)} bonds={bonds} paint={kit.courtPaint} onOpenPlayer={onOpenPlayer} />;

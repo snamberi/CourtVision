@@ -2634,25 +2634,85 @@ function emptySeasonStatTotals() {
 }
 Object.keys(emptySeasonStatTotals());
 //#endregion
-//#region src/simulation/awards.ts
+//#region src/simulation/awardModel.ts
 const DEFAULT_MVP_WEIGHTS = {
 	ppg: 1,
 	apg: 1.5,
-	rpg: 1.2,
-	spg: 1.5,
-	bpg: 1.5,
-	tov: -.5,
-	teamWinPct: 10,
+	rpg: 1.15,
+	spg: .35,
+	bpg: .35,
+	tov: 0,
+	teamWinPct: 47,
 	efficiency: 0,
-	winShares: 1.2
+	winShares: .9
 };
 const DEFAULT_DPOY_WEIGHTS = {
-	spg: 3,
-	bpg: 3,
-	rpg: .3,
-	defensiveIQ: .1,
-	defensiveWinShares: 1.8
+	spg: 1,
+	bpg: 1.05,
+	rpg: 0,
+	defensiveIQ: .05,
+	defensiveWinShares: .7,
+	teamDefense: .155
 };
+//#endregion
+//#region src/simulation/awardVoting.ts
+/** The four kinds of voter on every media panel: their share of the panel, and what each counts more (or less) than usual. */
+const VOTER_TYPES = [
+	{
+		id: "numbers",
+		label: "Numbers voters",
+		about: "start from Win Shares and shooting efficiency",
+		share: .28,
+		weights: {
+			stats: .92,
+			impact: 1.75,
+			team: .85,
+			story: .4
+		}
+	},
+	{
+		id: "winning",
+		label: "Winning voters",
+		about: "want the best player on a top team",
+		share: .25,
+		weights: {
+			stats: .92,
+			impact: .8,
+			team: 1.45,
+			story: .9
+		}
+	},
+	{
+		id: "traditional",
+		label: "Box score voters",
+		about: "go by points, rebounds, assists and stops",
+		share: .27,
+		weights: {
+			stats: 1.18,
+			impact: .5,
+			team: .85,
+			story: .6
+		}
+	},
+	{
+		id: "story",
+		label: "Story voters",
+		about: "like a breakthrough and are slow to repeat a name",
+		share: .2,
+		weights: {
+			stats: .96,
+			impact: .9,
+			team: .95,
+			story: 2.5
+		}
+	}
+];
+Object.fromEntries([
+	"stats",
+	"impact",
+	"team",
+	"story"
+].map((k) => [k, VOTER_TYPES.reduce((n, t) => n + t.share * t.weights[k], 0)]));
 ({ ...DEFAULT_MVP_WEIGHTS }), { ...DEFAULT_DPOY_WEIGHTS };
 //#endregion
 //#region src/history/jerseyNumbers.ts
@@ -4978,6 +5038,25 @@ new Map([
 	}
 ].map((a) => [a.id, a]));
 //#endregion
+//#region src/retention/week.ts
+/** ISO week in UTC, e.g. "2026-W39". Weeks start on Monday. */
+function weekKey(now = /* @__PURE__ */ new Date()) {
+	const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+	const day = d.getUTCDay() || 7;
+	d.setUTCDate(d.getUTCDate() + 4 - day);
+	const yearStart = Date.UTC(d.getUTCFullYear(), 0, 1);
+	const week = Math.ceil(((d.getTime() - yearStart) / 864e5 + 1) / 7);
+	return `${d.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
+}
+/** Monday of an ISO week. Invalid week numbers do not roll into a neighboring year. */
+function weekStart(week) {
+	if (!/^\d{4}-W\d{2}$/.test(week)) return null;
+	const [year, number] = week.split("-W").map(Number);
+	const monday = new Date(Date.UTC(year, 0, 4));
+	monday.setUTCDate(4 - (monday.getUTCDay() + 6) % 7 + (number - 1) * 7);
+	return weekKey(monday) === week ? monday : null;
+}
+//#endregion
 //#region src/hunt/eras.ts
 const ERAS$1 = [
 	{
@@ -5028,7 +5107,7 @@ const ERAS$1 = [
 		pace: 45,
 		threes: "normal",
 		handCheck: false,
-		blurb: "Hand-checking gone in 2004-05; the drive-and-kick era begins."
+		blurb: "Hand-checking gone in the 2005 season; the drive-and-kick era begins."
 	},
 	{
 		id: "10s",
@@ -5270,6 +5349,8 @@ const DIFFICULTIES = {
 };
 Object.keys(DECKS);
 Object.keys(DIFFICULTIES);
+const LAST_LEGACY_MONDAY = weekStart("2026-W53").getTime() - 6048e5;
+weekKey(new Date(LAST_LEGACY_MONDAY));
 const player = (c, x) => x.h.byId.get(c.playerId);
 const decade = (from) => (c) => c.end - 1 >= from && c.end - 1 < from + 10;
 [...[
@@ -6166,6 +6247,186 @@ const MISSION_POOL = [
 	}
 ];
 new Map(MISSION_POOL.map((m) => [m.id, m]));
+//#endregion
+//#region src/profile/rankedPassCosmetics.ts
+const PASS_ICONS = [
+	{
+		id: "ranked-pass-clock",
+		name: "Shot Clock",
+		tier: 31,
+		rows: [
+			"..........",
+			".kkkkkkkk.",
+			"kgwwwwwwgk",
+			"kgkkkkkkgk",
+			"kgkwkwwkgk",
+			"kgkkkwkkgk",
+			"kgkwkkwkgk",
+			"kgkwwwwkgk",
+			"kggggggggk",
+			".kkkkkkkk."
+		],
+		palette: {
+			g: "#24a382",
+			w: "#d7ffaf"
+		}
+	},
+	{
+		id: "ranked-pass-rim",
+		name: "Rim Rattle",
+		tier: 34,
+		rows: [
+			"..s.....s.",
+			"...s...s..",
+			"....gg....",
+			"..kgggk...",
+			".kggGgGk..",
+			"kwwwwwwwwk",
+			".kbbbbbbk.",
+			"..kbwbwk..",
+			"...kwbk...",
+			"....kk...."
+		],
+		palette: {
+			s: "#9eebff",
+			g: "#ffb85b",
+			G: "#d47645",
+			b: "#3387d7",
+			w: "#e5f6ff"
+		}
+	},
+	{
+		id: "ranked-pass-playbook",
+		name: "Ghost Playbook",
+		tier: 37,
+		rows: [
+			"....pp....",
+			"..ppwwpp..",
+			".pwppppwp.",
+			".pwpBwpwp.",
+			".pwwpwpwp.",
+			".pwpppwpp.",
+			".pwpwwpwp.",
+			".pwwppwwp.",
+			".pwpwwpwp.",
+			"..p....p.."
+		],
+		palette: {
+			p: "#8262d2",
+			w: "#f0c8ff",
+			B: "#56438d"
+		}
+	},
+	{
+		id: "ranked-pass-bolt",
+		name: "Buzzer Bolt",
+		tier: 40,
+		rows: [
+			".....www..",
+			"....wggw..",
+			"...wggw...",
+			"..wggw....",
+			".wgggww...",
+			".wwGggw..s",
+			"...wGw..s.",
+			"..wGw.....",
+			"..ww..s...",
+			".w........"
+		],
+		palette: {
+			g: "#ffca4f",
+			G: "#e57f31",
+			w: "#fff3a6",
+			s: "#f5a544"
+		}
+	},
+	{
+		id: "ranked-pass-prism",
+		name: "Prism Hoops",
+		tier: 43,
+		rows: [
+			"..s....s..",
+			"...wkkw...",
+			"..wbbppw..",
+			".wbbkwppw.",
+			".wbkkgwpw.",
+			"wbbkgwpppw",
+			".wbwkkppw.",
+			".wbpkkppw.",
+			"..wppbbw..",
+			"...wwww..."
+		],
+		palette: {
+			s: "#a4ffed",
+			g: "#ffe890",
+			b: "#54dcf5",
+			p: "#bc86ff",
+			w: "#fff0f8"
+		}
+	}
+];
+const PASS_NAME_COLORS = [
+	{
+		id: "ranked-pass-mint",
+		name: "Backboard Mint",
+		tier: 32,
+		css: "linear-gradient(90deg, #64dfbf, #ddffba, #64dfbf)",
+		anim: "shimmer"
+	},
+	{
+		id: "ranked-pass-steel",
+		name: "Cold Steel",
+		tier: 35,
+		css: "linear-gradient(90deg, #8eb8fe, #f0faff 53%, #8eb8fe)",
+		anim: "flow"
+	},
+	{
+		id: "ranked-pass-blacklight",
+		name: "Blacklight",
+		tier: 38,
+		css: "linear-gradient(90deg, #c5a0ff, #ff9ed9, #c5a0ff)",
+		anim: "pulse"
+	},
+	{
+		id: "ranked-pass-gold",
+		name: "Overtime Gold",
+		tier: 41,
+		css: "linear-gradient(90deg, #ffaa5a, #fff1ac, #ffaa5a)",
+		anim: "shimmer"
+	},
+	{
+		id: "ranked-pass-spectrum",
+		name: "Spectrum Shift",
+		tier: 44,
+		css: "linear-gradient(90deg, #77f2d6, #8ebdff, #ebafff, #ffd59c, #77f2d6)",
+		anim: "flow"
+	}
+];
+const rankedPassHow = (tier) => `Ranked Pass tier ${tier}`;
+//#endregion
+//#region src/profile/memberPerks.ts
+/** Cosmetics only registered players can have. The server decides who holds them, so they can't be typed into a save. */
+const MEMBER_COSMETICS = {
+	icon: "member-ball",
+	color: "member-ink",
+	halfYearColor: "member-letterman",
+	yearIcon: "member-year-ball"
+};
+/** "One-Year GM" to "Five-Year GM", each with its own vault key. */
+const YEAR_TITLES = [
+	"One",
+	"Two",
+	"Three",
+	"Four",
+	"Five"
+].map((word, i) => ({
+	title: `${word}-Year GM`,
+	key: `member-year-title-${i + 1}`,
+	how: `Keep your account for ${i + 1} year${i ? "s" : ""}`
+}));
+MEMBER_COSMETICS.icon, MEMBER_COSMETICS.color;
+MEMBER_COSMETICS.halfYearColor;
+MEMBER_COSMETICS.icon, MEMBER_COSMETICS.color, MEMBER_COSMETICS.halfYearColor, MEMBER_COSMETICS.yearIcon, { ...Object.fromEntries(YEAR_TITLES.map((t) => [t.key, `"${t.title}" title`])) };
 //#endregion
 //#region src/profile/cosmetics.ts
 const byTrophies = (kind, id) => ({ trophies: trophyNeed(kind, id) ?? 5e3 });
@@ -7316,7 +7577,40 @@ const ICONS = [
 		anim: "twinkle",
 		rule: { shop: "evt-christmas-icon" },
 		how: "Winter Wonderland event shop"
-	}
+	},
+	{
+		id: MEMBER_COSMETICS.icon,
+		name: "Members' Ball",
+		base: "ball",
+		recolor: {
+			o: "#1f4fd9",
+			O: "#ffd166"
+		},
+		anim: "shine",
+		rule: { shop: MEMBER_COSMETICS.icon },
+		how: "Create a free account"
+	},
+	{
+		id: MEMBER_COSMETICS.yearIcon,
+		name: "Anniversary Ball",
+		base: "ball",
+		recolor: {
+			o: "#ffd166",
+			O: "#7a1f3d"
+		},
+		anim: "glow",
+		rule: { shop: MEMBER_COSMETICS.yearIcon },
+		how: "Keep your account for 1 year"
+	},
+	...PASS_ICONS.map(({ id, name, tier, palette }) => ({
+		id,
+		name,
+		base: id,
+		recolor: palette,
+		nativeGrid: true,
+		rule: { shop: id },
+		how: rankedPassHow(tier)
+	}))
 ];
 const color = (id, name, css, rule = byRoad("color", id)) => ({
 	id,
@@ -7522,9 +7816,35 @@ const NAME_COLORS = [
 		anim: "flow",
 		rule: { shop: "evt-christmas-color" },
 		how: "Winter Wonderland event shop"
-	}
+	},
+	{
+		id: "ink",
+		name: "Signed Ink",
+		css: "linear-gradient(90deg, #7fb2ff, #ffffff, #7fb2ff)",
+		anim: "shimmer",
+		rule: { shop: MEMBER_COSMETICS.color },
+		how: "Create a free account"
+	},
+	{
+		id: "letterman",
+		name: "Letterman",
+		css: "linear-gradient(90deg, #ff7a6b, #fff3c4, #ff7a6b)",
+		anim: "shimmer",
+		rule: { shop: MEMBER_COSMETICS.halfYearColor },
+		how: "Keep your account for 6 months"
+	},
+	...PASS_NAME_COLORS.map(({ id, name, tier, css, anim }) => ({
+		id,
+		name,
+		css,
+		anim,
+		rule: { shop: id },
+		how: rankedPassHow(tier)
+	}))
 ];
 [...LEVEL_ROAD.filter(([, k]) => k === "title").map(([, , id]) => id)];
+[...YEAR_TITLES];
+({ ...Object.fromEntries(PASS_ICONS.map(({ id, rows }) => [id, rows])) });
 //#endregion
 //#region src/relics/shopCosmetics.ts
 const SHOP_COSMETIC_PRICE = {
@@ -7570,8 +7890,8 @@ const RARITY = {
 	"shop-tc-candy": "rare",
 	"shop-tc-void": "legendary"
 };
-/** Relic Shop keys: not the secret pieces, and not the holiday event pieces (those have their own shops). */
-const keyOf = (rule) => "shop" in rule && !/^(secret|evt|gem)-/.test(rule.shop) ? rule.shop : null;
+/** Relic Shop keys: not the secret pieces, the holiday event pieces (those have their own shops), or the pieces only the Ranked Pass or an account gives. */
+const keyOf = (rule) => "shop" in rule && !/^(secret|evt|gem|ranked-pass|member)-/.test(rule.shop) ? rule.shop : null;
 const priced = (c) => {
 	const rarity = RARITY[c.key] ?? "rare";
 	return {
@@ -7700,7 +8020,8 @@ async function getUser(env, token, f = fetch) {
 	const u = await res.json();
 	return u.id ? {
 		id: u.id,
-		email: u.email
+		email: u.email,
+		created_at: u.created_at
 	} : null;
 }
 /** A PostgREST call with the service key (row level security does not apply). */

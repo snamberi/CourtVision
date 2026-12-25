@@ -462,6 +462,7 @@ button.tcard:hover, button.tcard:focus-visible { transform: translateY(-3px); ou
 .showcase-facts h2 { margin: 4px 0 10px; }
 .showcase-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .showcase-list li { display: grid; gap: 2px; padding: 8px 10px; background: var(--c-bg-0b1018, #0b1018); border-left: 3px solid var(--c-border-f47b20, #f47b20); }
+.showcase-list li.showcase-wide { grid-column: 1 / -1; }
 .showcase-list small, .showcase-sub { font-size: 10px; letter-spacing: .08em; color: var(--c-fg-94a0b2, #94a0b2); }
 .showcase-rare { margin-top: 6px; }
 .friendly { display: grid; gap: 6px; margin-top: 12px; justify-items: start; }

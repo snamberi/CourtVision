@@ -26,7 +26,8 @@ async function getUser(env, token, f = fetch) {
 	const u = await res.json();
 	return u.id ? {
 		id: u.id,
-		email: u.email
+		email: u.email,
+		created_at: u.created_at
 	} : null;
 }
 /** A PostgREST call with the service key (row level security does not apply). */

@@ -1,3 +1,4 @@
+import { displayRating } from '../../simulation/engine/overall';
 import { OfficeArt } from '../OfficeDisplay';
 import '../extrasRooms.css';
 import { challengePrefs, saveChallengePrefs, type Level } from '../../retention/challenge';
@@ -24,7 +25,7 @@ import './draft.css';
 import { stat1 } from '../statFormat';
 
 type Base = { league: League; extras: GMLeagueExtras };
-const season = (end: number) => `${end - 1}-${String(end).slice(2)}`;
+const season = (end: number) => String(end);
 const POS: ('ALL' | 'G' | 'F' | 'C')[] = ['ALL', 'G', 'F', 'C'];
 /** The franchises the draft fills (fixed, so a saved draft resumes into the same league). */
 const BASE_SEED = 1;
@@ -140,7 +141,7 @@ function Setup({ h, teams, saved, onResume, onStart }: { h: NbaHistory; teams: D
       <button onClick={() => start(true)}>Draft this week's board</button>
     </div>
     <h3 className="hunt-subhead">The top of the board</h3>
-    <ol className="draft-top">{top.map(c => <li key={c.id}><PlayerAvatar playerId={c.name} primaryColor="#f47b20" secondaryColor="#f4f0e6" size={36} /><b>{c.name}</b><small>{season(c.end)} · {c.pos} · {c.ovr}</small></li>)}</ol>
+    <ol className="draft-top">{top.map(c => <li key={c.id}><PlayerAvatar playerId={c.name} primaryColor="#f47b20" secondaryColor="#f4f0e6" size={36} /><b>{c.name}</b><small>{season(c.end)} · {c.pos} · {displayRating(c.ovr)}</small></li>)}</ol>
   </section>;
 }
 
@@ -188,7 +189,7 @@ function Board({ h, s, onPick, onAutoRest }: { h: NbaHistory; s: DraftState; onP
         <div className="feature-table-scroll"><table className="db-table draft-table">
           <thead><tr><th className="col-name">Player</th><th>All-time</th><th>Pos</th><th className="col-name">Best season</th><th>OVR</th><th>PPG</th><th>RPG</th><th>APG</th><th /></tr></thead>
           <tbody>{shown.map(c => <tr key={c.id}>
-            <td className="col-name">{c.name}</td><td>{legendRank(h, c.playerId) ? `#${legendRank(h, c.playerId)}` : ''}</td><td>{c.pos}</td><td className="col-name">{season(c.end)} {c.teamName}</td><td><b>{c.ovr}</b></td>
+            <td className="col-name">{c.name}</td><td>{legendRank(h, c.playerId) ? `#${legendRank(h, c.playerId)}` : ''}</td><td>{c.pos}</td><td className="col-name">{season(c.end)} {c.teamName}</td><td><b>{displayRating(c.ovr)}</b></td>
             <td>{stat1(c.ppg)}</td><td>{stat1(c.rpg)}</td><td>{stat1(c.apg)}</td>
             <td>{clock.teamId === me && <button className="primary" onClick={() => onPick(c.id)}>Draft</button>}</td>
           </tr>)}</tbody>
@@ -198,7 +199,7 @@ function Board({ h, s, onPick, onAutoRest }: { h: NbaHistory; s: DraftState; onP
       <aside className="draft-side">
         <h3 className="hunt-subhead">Your team · {mine.length}/{ROUNDS}</h3>
         <small className="hint-text">{counts} · strength {teamStrength(mine) || '—'}</small>
-        <ol className="draft-mine">{Array.from({ length: ROUNDS }, (_, i) => { const c = mine[i]; return <li key={i} className={c ? '' : 'empty'}>{c ? <><b>{c.name}</b><small>{c.pos} · {season(c.end)} · {c.ovr}</small></> : <small>Round {i + 1}</small>}</li>; })}</ol>
+        <ol className="draft-mine">{Array.from({ length: ROUNDS }, (_, i) => { const c = mine[i]; return <li key={i} className={c ? '' : 'empty'}>{c ? <><b>{c.name}</b><small>{c.pos} · {season(c.end)} · {displayRating(c.ovr)}</small></> : <small>Round {i + 1}</small>}</li>; })}</ol>
         <button onClick={onAutoRest}>Auto-draft the rest for me</button>
         <h3 className="hunt-subhead">Latest picks</h3>
         <ol className="draft-log">{recent.map(p => { const c = byId(p.cardId); return <li key={p.overall} className={p.teamId === me ? 'mine' : ''}><small>#{p.overall}</small><span>{teamName(p.teamId)}</span><b>{c?.name}</b></li>; })}</ol>
@@ -221,7 +222,7 @@ function Results({ h, s, onStart, onRedo }: { h: NbaHistory; s: DraftState; onSt
     <div className="contest-actions"><button className="primary" onClick={onStart}>Start the season</button><button className="link-button" onClick={onRedo}>Draft again</button></div>
     <div className="draft-grid">
       <div><h3 className="hunt-subhead">Your roster</h3>
-        <ol className="draft-mine">{mine.roster.map(c => <li key={c.id}><b>{c.name}</b><small>{c.pos} · {season(c.end)} {c.teamName} · {c.ovr}</small></li>)}</ol></div>
+        <ol className="draft-mine">{mine.roster.map(c => <li key={c.id}><b>{c.name}</b><small>{c.pos} · {season(c.end)} {c.teamName} · {displayRating(c.ovr)}</small></li>)}</ol></div>
       <div><h3 className="hunt-subhead">Power rankings after the draft</h3>
         <ol className="draft-log">{ranked.map((t, i) => <li key={t.id} className={t.id === me ? 'mine' : ''}><small>{i + 1}</small><span>{t.name}</span><b>{t.strength}</b><small>{t.roster[0]?.name}</small></li>)}</ol></div>
     </div>

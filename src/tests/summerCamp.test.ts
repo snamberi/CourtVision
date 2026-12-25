@@ -31,11 +31,12 @@ describe('Summer camp', () => {
     const planned = setSummerPlan(league, team.teamId, young.playerId, { focus: 'shooting', trainer: 'elite' }).league;
     const without = beginNewSeasonRoster(league, extras, 11).league;
     const withCamp = beginNewSeasonRoster(planned, extras, 11).league;
-    const find = (l: League) => l.teams.flatMap(t => t.seasons).find(p => p.playerId === young.playerId)!;
+    // Development (camp included) is held until preseason ends, so compare what will be revealed.
+    const find = (l: League) => { const p = l.teams.flatMap(t => t.seasons).find(x => x.playerId === young.playerId)!; return { ...p, attributes: p.pendingSeasonAttributes ?? p.attributes }; };
     expect(find(withCamp).attributes.offense.threePoint).toBeGreaterThan(find(without).attributes.offense.threePoint);
     // Everyone else developed exactly the same.
     const other = team.seasons.find(p => p.playerId !== young.playerId && without.teams[0].seasons.some(x => x.playerId === p.playerId))!;
-    expect(withCamp.teams[0].seasons.find(p => p.playerId === other.playerId)?.attributes).toEqual(without.teams[0].seasons.find(p => p.playerId === other.playerId)?.attributes);
+    expect(withCamp.teams[0].seasons.find(p => p.playerId === other.playerId)?.pendingSeasonAttributes).toEqual(without.teams[0].seasons.find(p => p.playerId === other.playerId)?.pendingSeasonAttributes);
     // The report: every player still on the team, with the camp noted.
     const report = withCamp.campReport!;
     expect(report.season).toBe(withCamp.season);

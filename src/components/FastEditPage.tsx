@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { LeagueTeam } from '../simulation/league';
 import type { PlayerSeason } from '../simulation/types';
-import { calculateOverall } from '../simulation/engine/overall';
+import { displayOverall, displayRating, OVERALL_OFFSET } from '../simulation/engine/overall';
 
 interface Props {
   teams: LeagueTeam[];
@@ -29,7 +29,7 @@ export function FastEditPage({ teams, sandboxMode, onUpdatePlayer, onSelectPlaye
   const setValue = (season: PlayerSeason, col: (typeof COLUMNS)[number], value: number) => {
     if (!team) return;
     if (col.group === 'development') {
-      onUpdatePlayer(team.teamId, { ...season, development: { ...season.development, potential: value } });
+      onUpdatePlayer(team.teamId, { ...season, development: { ...season.development, potential: value + OVERALL_OFFSET } });
     } else {
       const groupObj = { ...(season.attributes as any)[col.group], [col.key]: value };
       onUpdatePlayer(team.teamId, { ...season, attributes: { ...season.attributes, [col.group]: groupObj } });
@@ -37,7 +37,7 @@ export function FastEditPage({ teams, sandboxMode, onUpdatePlayer, onSelectPlaye
   };
 
   const getValue = (season: PlayerSeason, col: (typeof COLUMNS)[number]): number => {
-    if (col.group === 'development') return season.development.potential;
+    if (col.group === 'development') return displayRating(season.development.potential);
     return (season.attributes as any)[col.group][col.key];
   };
 
@@ -64,13 +64,13 @@ export function FastEditPage({ teams, sandboxMode, onUpdatePlayer, onSelectPlaye
               <tr key={s.playerId}>
                 <td className="fe-name" onClick={() => onSelectPlayer(s.playerId)}>{s.playerId}</td>
                 <td>{s.age}</td>
-                <td>{calculateOverall(s)}</td>
+                <td>{displayOverall(s)}</td>
                 {COLUMNS.map((c) => {
                   const locked = c.group !== 'development' && !sandboxMode;
                   return (
                     <td key={c.label}>
                       <input
-                        type="number" className="fe-input" min={0} max={max} disabled={locked}
+                        type="number" className="fe-input" min={0} max={c.group === 'development' ? displayRating(max) : max} disabled={locked}
                         value={getValue(s, c)}
                         onChange={(e) => setValue(s, c, Number(e.target.value))}
                       />

@@ -55,4 +55,4 @@ export function huntTeams(h: NbaHistory): HuntTeam[] {
   return out;
 }
 
-export const teamLabel = (t: HuntTeam) => `${t.end - 1}-${String(t.end).slice(2)} ${t.name}`;
+export const teamLabel = (t: HuntTeam) => `${t.end} ${t.name}`;

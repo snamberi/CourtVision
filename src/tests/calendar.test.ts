@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { addDays, daysBetween, seasonStartDate, formatDisplayDate, DAYS_PER_ROUND } from '../simulation/calendar';
+import { addDays, daysBetween, seasonStartDate, formatDisplayDate, formatSeasonYear, DAYS_PER_ROUND } from '../simulation/calendar';
 import { generateFullLeague } from '../simulation/leagueGenerator';
 import { simulateNextGame, simulateRounds } from '../simulation/league';
 
@@ -18,6 +18,14 @@ describe('calendar utilities', () => {
 
   it('formatDisplayDate renders a readable date', () => {
     expect(formatDisplayDate('2026-10-21')).toMatch(/Oct/);
+  });
+
+  it('shows the ending year of saved seasons and preserves custom labels', () => {
+    expect(['2015', 2015, '2015-16', '2015–2016'].map(formatSeasonYear)).toEqual(Array(4).fill('2016'));
+    expect(formatSeasonYear('1999-00')).toBe('2000');
+    expect(formatSeasonYear('2020-2020')).toBe('2020');
+    expect(formatSeasonYear('Legends')).toBe('Legends');
+    expect(formatSeasonYear(undefined)).toBe('—');
   });
 });
 

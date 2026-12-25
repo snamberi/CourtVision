@@ -24,17 +24,19 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
 export function teamBonds(team: LeagueTeam): Record<string, number> {
   const ids = new Set(team.seasons.map(s => s.playerId));
   const out: Record<string, number> = {};
-  for (const [k, v] of Object.entries(team.bonds ?? {})) { const [a, b] = split(k); if (ids.has(a) && ids.has(b)) out[k] = v; }
+  for (const k in team.bonds) {
+    const at = k.indexOf('|');
+    if (at !== -1 && ids.has(k.slice(0, at)) && ids.has(k.slice(at + 1))) out[k] = team.bonds[k];
+  }
   return out;
 }
 
 /** One game's change to a team's bonds, from its box score. Players who didn't dress (injured) are left alone. */
 export function bondsAfterGame(team: LeagueTeam, box: TeamBoxScore): Record<string, number> {
   const bonds = teamBonds(team);
-  const minutes = new Map(Object.values(box.players).map(l => [l.playerId, l.minutes]));
-  const ids = team.seasons.map(s => s.playerId).filter(id => minutes.has(id));
+  const ids = team.seasons.filter(s => box.players[s.playerId]).map(s => s.playerId);
   for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
-    const ma = minutes.get(ids[i]) ?? 0, mb = minutes.get(ids[j]) ?? 0, k = bondKey(ids[i], ids[j]);
+    const ma = box.players[ids[i]].minutes, mb = box.players[ids[j]].minutes, k = bondKey(ids[i], ids[j]);
     const now = bonds[k] ?? 0;
     let next = now;
     if (ma >= REAL_MINUTES && mb >= REAL_MINUTES) next = now + 1.2 * Math.min(ma, mb) / 36 * (1 - now / 115);
@@ -54,8 +56,15 @@ export function applyGameBonds(teams: LeagueTeam[], result: GameResult): LeagueT
 export interface Duo { a: string; b: string; key: string; bond: number }
 /** The team's strong duos, strongest first (at most three). */
 export function strongDuos(team: LeagueTeam): Duo[] {
-  return Object.entries(teamBonds(team)).filter(([, v]) => v >= DUO_BOND).sort((x, y) => y[1] - x[1]).slice(0, MAX_DUOS)
-    .map(([key, bond]) => { const [a, b] = split(key); return { a, b, key, bond }; });
+  const ids = new Set(team.seasons.map(s => s.playerId));
+  const strong: Duo[] = [];
+  for (const key in team.bonds) {
+    const bond = team.bonds[key];
+    if (bond < DUO_BOND) continue;
+    const [a, b] = split(key);
+    if (ids.has(a) && ids.has(b)) strong.push({ a, b, key, bond });
+  }
+  return strong.sort((a, b) => b.bond - a.bond).slice(0, MAX_DUOS);
 }
 export const duoKeys = (team: LeagueTeam | undefined) => new Set(team ? strongDuos(team).map(d => d.key) : []);
 

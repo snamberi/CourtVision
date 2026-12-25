@@ -1,3 +1,5 @@
+import { counterOffer } from '../simulation/tradeTalks';
+import { classifyBuyerSeller } from '../simulation/aiGM';
 import { useState } from 'react';
 import { ARCHETYPE, rivalAgenda, relationLabel } from '../simulation/gmRivals';
 import type { League } from '../simulation/league';
@@ -88,6 +90,16 @@ export function DeadlineDayPage({ league, extras, controlledTeamId, onChange, on
       <h5><PixelIcon name="trade" size={16} /> Your GM rivals are working the phones</h5>
       <ul>{league.gmRivals!.rivals.map(r => <li key={r.teamId}><b>{r.name}</b> <small>({ARCHETYPE[r.archetype].label}, {league.teams.find(t => t.teamId === r.teamId)?.name})</small>: {rivalAgenda(league, extras, r).text} <em className={r.relation <= -15 ? 'bad' : r.relation >= 15 ? 'good' : ''}>{relationLabel(r.relation)}</em></li>)}</ul>
     </section>}
+    <details className="dashboard-panel"><summary>Deadline market board</summary>
+      <div className="finances-table-wrap"><table className="db-table"><thead><tr><th>Team</th><th>Market</th><th>Available players</th></tr></thead><tbody>
+        {league.teams.filter(team => team.teamId !== controlledTeamId).map(team => {
+          const market = classifyBuyerSeller(league, extras, team.teamId);
+          const listed = team.seasons.filter(p => extras.tradeBlock.includes(p.playerId) || day.rumors.some(r => r.playerId === p.playerId && r.kind !== 'buying'));
+          return <tr key={team.teamId}><th scope="row">{team.name}</th><td>{market === 'buyer' ? 'Buyer' : market === 'seller' ? 'Seller' : 'Listening'}</td>
+            <td>{listed.map(p => p.playerId).join(', ') || '—'}</td></tr>;
+        })}
+      </tbody></table></div>
+    </details>
     <div className="deadline-grid">
       <section className="dashboard-panel deadline-ticker" aria-label="Breaking deals">
         <h5>Breaking</h5>
@@ -125,6 +137,7 @@ function Phone({ league, extras, controlledTeamId, offers, day, name, onChange, 
   name: (id: string) => string; onChange: Props['onChange']; onGoTo: Props['onGoTo'];
 }) {
   const [message, setMessage] = useState<string | null>(null);
+  const [counter, setCounter] = useState<{ proposal: TradeProposal; original: TradeProposal; text: string; hour: number } | null>(null);
   const drop = (offer: TradeProposal) => extras.pendingTradeOffers.filter(o => o !== offer);
   const accept = (offer: TradeProposal) => {
     const check = validateTrade(league, extras, offer);
@@ -155,16 +168,32 @@ function Phone({ league, extras, controlledTeamId, offers, day, name, onChange, 
       const verdict = tradeVerdict(mine.give, mine.receive);
       return <div key={i} className="deadline-offer">
         <p className="deadline-offer-from"><TeamLink name={name(partner)} /> on the line <span className={`trade-verdict ${verdict.className}`}>{verdict.label}</span></p>
+        {offer.deadlineExpiresHour != null && <small>Expires at {deadlineClock(offer.deadlineExpiresHour)}</small>}
         <p><span className="hint-text">You give</span> {give.join(', ') || 'nobody'}{givePicks ? ` + ${givePicks} pick${givePicks === 1 ? '' : 's'}` : ''}</p>
         <p><span className="hint-text">You get</span> {get.join(', ') || 'nobody'}{getPicks ? ` + ${getPicks} pick${getPicks === 1 ? '' : 's'}` : ''}</p>
         <div className="trade-actions">
           <button className="primary" onClick={() => accept(offer)}>Accept</button>
+          <button type="button" onClick={() => {
+            const answer = counterOffer(league, extras, offer, controlledTeamId);
+            if (answer) { setCounter({ ...answer, original: offer, hour: day.hour }); setMessage(null); }
+            else { setCounter(null); setMessage(`${name(partner)} is sticking with the current package at this deadline.`); }
+          }}>Ask for a counter</button>
           <button onClick={() => decline(offer)}>Pass</button>
           <button className="link-button" onClick={() => onGoTo('tradeOffers')}>Full details</button>
         </div>
       </div>;
     })}
-    {message && <p className="hint-text">{message}</p>}
+    {counter && counter.hour === day.hour && offers.includes(counter.original) && <section aria-label="Deadline counteroffer">
+      <p><TeamText text={counter.text} /></p>
+      <button type="button" onClick={() => {
+        const check = validateTrade(league, extras, counter.proposal);
+        if (!check.valid) { setMessage(check.reasons.join(' ')); setCounter(null); return; }
+        const done = executeTrade(league, { ...extras, pendingTradeOffers: drop(counter.original) }, counter.proposal);
+        onChange(done.league, pruneOffers(done.league, done.extras)); setCounter(null); setMessage('Counteroffer accepted.');
+      }}>Accept counteroffer</button>
+      <button type="button" onClick={() => setCounter(null)}>Dismiss counter</button>
+    </section>}
+    {message && <p className="hint-text" role="status">{message}</p>}
     {day.calls.length > 0 && <p className="hint-text deadline-call-log">Calls today: {day.calls.map(c => `${deadlineClock(c.hour)} ${name(c.teamId)}`).join(' · ')}</p>}
   </section>;
 }

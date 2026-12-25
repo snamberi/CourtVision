@@ -1,3 +1,4 @@
+import { displayRating } from '../simulation/engine/overall';
 import { PixelIcon } from './PixelIcon';
 import { CupBanner, DynastyBanner, JerseyBanner, TitleBanner } from './Banners';
 import { TeamLink } from './TeamLink';
@@ -137,7 +138,7 @@ export function TeamHistoryPage({ league, extras, initialTeamId, onSelectPlayer,
         <thead><tr><th>Season</th><th>W</th><th>L</th><th>Win%</th><th>ORtg</th><th>DRtg</th><th>Playoffs</th><th className="col-name">Best player</th><th /></tr></thead>
         <tbody>{[...seasons].reverse().map(s => { const top = s.roster[0]; const isOpen = open === s.season; return <Fragment key={s.season}>
           <tr className={`${s.inProgress ? 'current-season-row' : ''} finish-${(s.finish ?? 'unknown').toLowerCase().replace(/\s/g, '-')}`}>
-            <td title={s.imported ? `Real NBA season ${s.season}–${String((Number(s.season) + 1) % 100).padStart(2, '0')} (imported)` : undefined}>{formatSeasonYear(s.season)}{s.inProgress && ' *'}{s.imported && s.teamName && s.teamName !== team.name ? <small> {s.teamName}</small> : null}</td><td>{s.wins ?? '—'}</td><td>{s.losses ?? '—'}</td>
+            <td title={s.imported ? `Real NBA season ${formatSeasonYear(s.season)} (imported)` : undefined}>{formatSeasonYear(s.season)}{s.inProgress && ' *'}{s.imported && s.teamName && s.teamName !== team.name ? <small> {s.teamName}</small> : null}</td><td>{s.wins ?? '—'}</td><td>{s.losses ?? '—'}</td>
             <td>{s.wins != null && s.losses != null && s.wins + s.losses > 0 ? (s.wins / (s.wins + s.losses)).toFixed(3).replace(/^0/, '') : '—'}</td>
             <td>{fx(s.ortg)}</td><td>{fx(s.drtg)}</td>
             <td className="history-finish">{s.finish === 'Champion' ? <><PixelIcon name="trophy" size={12} /> Champion</> : s.finish ?? '—'}{s.playoffRecord && <small> ({s.playoffRecord})</small>}</td>
@@ -147,7 +148,7 @@ export function TeamHistoryPage({ league, extras, initialTeamId, onSelectPlayer,
           {isOpen && <tr className="history-roster-row"><td colSpan={9}>
             {s.reconstructed && <p className="hint-text">Rebuilt from player career logs (team record and playoff results were not archived for this season).</p>}
             {s.roster.length === 0 ? <p className="hint-text">No player lines on record.</p> : <table className="db-table stat-line-table"><thead><tr><th>#</th><th className="col-name">Player</th><th>Pos</th><th>Age</th><th>OVR</th><th>GP</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>PER</th><th>WS</th></tr></thead>
-              <tbody>{s.roster.map(r => <tr key={r.playerId}><td>{r.jerseyNumber ?? ''}</td><td className="col-name"><button className="link-button" onClick={() => onSelectPlayer(r.playerId)}>{r.playerId}</button></td><td>{r.position}</td><td>{r.age}</td><td>{r.overall}</td><td>{r.gp}</td>
+              <tbody>{s.roster.map(r => <tr key={r.playerId}><td>{r.jerseyNumber ?? ''}</td><td className="col-name"><button className="link-button" onClick={() => onSelectPlayer(r.playerId)}>{r.playerId}</button></td><td>{r.position}</td><td>{r.age}</td><td>{displayRating(r.overall)}</td><td>{r.gp}</td>
                 <td>{r.min.toFixed(1)}</td><td>{r.pts.toFixed(1)}</td><td>{r.reb.toFixed(1)}</td><td>{r.ast.toFixed(1)}</td><td>{r.stl.toFixed(1)}</td><td>{r.blk.toFixed(1)}</td><td>{r.per ? r.per.toFixed(1) : '—'}</td><td>{r.ws ? r.ws.toFixed(1) : '—'}</td></tr>)}</tbody></table>}
           </td></tr>}
         </Fragment>; })}</tbody>

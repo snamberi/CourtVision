@@ -49,12 +49,13 @@ function developSummer(season: PlayerSeason, rng: RNG, rules: LeagueRulesSetting
   const next: PlayerSeason = { ...season, attributes: { physical: { ...season.attributes.physical }, offense: { ...season.attributes.offense }, defense: { ...season.attributes.defense }, mental: { ...season.attributes.mental } }, development: { ...season.development } };
   next.age = season.age + 1;
   // Locked ratings (Edit Player): a year older, not a point different.
-  if (season.lockRatings) return { ...next, previousOverall: beforeOverall, previousFullOverall: beforeFullOverall };
+  const progression = season.development.progressionMultiplier ?? 1;
+  if (season.lockRatings || progression === 0) return { ...next, previousOverall: beforeOverall, previousFullOverall: beforeFullOverall };
 
-  const speedMult = ((rules?.developmentSpeed ?? 100) / 100) * facilityMultiplier;
+  const speedMult = ((rules?.developmentSpeed ?? 100) / 100) * facilityMultiplier * progression;
   const randomnessMult = (rules?.developmentRandomness ?? 100) / 100;
   const playingTimeMult = (rules?.developmentFromPlayingTime ?? 100) / 100;
-  const declineSpeedMult = ((rules?.lateCareerDecline ?? 100) / 100) * ((rules?.declineSpeed ?? 100) / 100);
+  const declineSpeedMult = ((rules?.lateCareerDecline ?? 100) / 100) * ((rules?.declineSpeed ?? 100) / 100) * progression;
   const peakAgeShift = rules?.peakAgeShiftYears ?? 0;
   const effectivePeakAge = season.development.peakAge + peakAgeShift;
   // Higher "veteran development" means a savvier vet resists decline better (a 150 slider halves decline; 50 doubles it).
@@ -196,11 +197,16 @@ function developSummer(season: PlayerSeason, rng: RNG, rules: LeagueRulesSetting
   }
   // Development rate 100 or more: he reaches his potential by the first year of his prime, however far he has to go,
   // unless injuries got in the way (a missed season takes its share of the gain).
-  if (season.development.developmentRate >= GUARANTEE_RATE && next.age >= window.start && phase !== 'decline') {
-    const target = next.development.potential, gapNow = target - calculateOverallExact(next);
-    if (gapNow > 0.5) growOverall(gapNow * (missedShare > 0.3 ? injuryGrowthPenalty : 1));
+  const guaranteed = season.development.developmentRate >= GUARANTEE_RATE && next.age >= window.start && phase !== 'decline';
+  if (guaranteed) {
+    // Skills that hit their ceiling stop adding to Overall, so keep stepping until he gets there.
+    const target = next.development.potential * (missedShare > 0.3 ? injuryGrowthPenalty : 1) + calculateOverallExact(next) * (missedShare > 0.3 ? 1 - injuryGrowthPenalty : 0);
+    for (let step = 0; step < 6; step++) {
+      const gapNow = target - calculateOverallExact(next);
+      if (gapNow <= 0.5) break;
+      growOverall(gapNow);
+    }
   }
-  if (phase === 'growth' || phase === 'prime') capToPotential(season, next, next.development.potential);
   // Default annual movement clusters near three points, with rare 8–10 point seasons.
   // Keep coaching/age/injury-driven attribute shape, then normalize the headline change.
   const rollAnnual = rng.next();
@@ -216,11 +222,13 @@ function developSummer(season: PlayerSeason, rng: RNG, rules: LeagueRulesSetting
   let target = sign * Math.min(10, Math.max(1, Math.round((breakout ? 8 + Math.floor(rng.next() * 3) : rust ? 5 : magnitude) * (sign > 0 ? Math.min(1.15, Math.max(.8, minutesFactor)) * Math.max(.75, Math.min(1.2, workEthic)) : 1) * speed)));
   if (speed === 0) target = 0;
   if (target > 0) target = Math.min(target, Math.max(0, next.development.potential - calculateOverallExact(season)));
-  for (let correction = 0; correction < 3; correction++) {
+  // The guarantee above is the season's movement for a 100+ development rate: the annual cluster doesn't undo it.
+  for (let correction = 0; correction < 3 && !guaranteed; correction++) {
     const difference = target - (calculateOverallExact(next) - calculateOverallExact(season));
     if (Math.abs(difference) < .15) break;
     growOverall(difference);
   }
+  if (phase === 'growth' || phase === 'prime') capToPotential(season, next, next.development.potential);
   next.developmentReason = breakout ? 'Late breakout: a bench player earned a higher ceiling through work ethic.' : rust ? 'Lost rhythm: limited playing time contributed to a five-point decline.' : target > 0 ? 'Annual development and training.' : target < 0 ? 'Annual aging and development.' : 'Maintained current level.';
   const synced = syncPotential(next, rules);
   synced.previousOverall = beforeOverall;
@@ -256,6 +264,5 @@ export function developOffseasonLeague<T extends { seasons: PlayerSeason[]; expe
 
 /** Unrounded Overall, for measuring small growth steps. */
 function calculateOverallExact(p: PlayerSeason): number {
-  const r = calculateRatings({ ...p, overall: { ...p.overall, mode: 'AUTO' } });
-  return r.rawOverall ?? r.overall;
+  return calculateRatings({ ...p, overall: { ...p.overall, mode: 'AUTO' } }).exactOverall;
 }

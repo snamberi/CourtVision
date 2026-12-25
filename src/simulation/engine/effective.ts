@@ -1,6 +1,6 @@
 import type { Attributes, Badge, BadgeEffect, PlayerSeason } from '../types';
 import { getBadgeById } from '../badges';
-import { EXTENDED_CAREER_RATING_MAX } from './createAnything';
+import { EXTENDED_CAREER_RATING_MAX, usesExtendedRatings } from './createAnything';
 import { isCareerGod } from './godMode';
 
 export interface AggregatedFlags {
@@ -69,11 +69,15 @@ export function resolveEffectivePlayer(
   customBadges: Badge[] = [],
   sandboxMode = false,
 ): EffectivePlayer {
-  const attributes: Attributes = JSON.parse(JSON.stringify(season.attributes));
-  const createAnythingRatings = season.careerPlayer && season.extendedCareerRatings ? season.attributes : undefined;
+  const attributes: Attributes = {
+    physical: { ...season.attributes.physical }, offense: { ...season.attributes.offense },
+    defense: { ...season.attributes.defense }, mental: { ...season.attributes.mental },
+  };
+  const createAnythingRatings = usesExtendedRatings(season) ? season.attributes : undefined;
   const flags = emptyFlags();
 
-  for (const badgeId of new Set(season.badges)) {
+  const badgeIds = season.badges ?? [];
+  for (const badgeId of badgeIds.length > 1 ? new Set(badgeIds) : badgeIds) {
     const badge = getBadgeById(badgeId, customBadges);
     if (!badge || (!sandboxMode && badge.category === 'experimental')) continue;
     applyEffect(attributes, flags, badge.effect);
@@ -123,7 +127,7 @@ function applyEffect(attributes: Attributes, flags: AggregatedFlags, effect: Bad
 /** The highest rating Career Mode's player can carry: 120 (the best ever at something), 125 from Ultra Cheat. */
 export const CAREER_RATING_MAX = 125;
 export const onCourtRatingCap = (player: PlayerSeason) =>
-  player.careerPlayer && player.extendedCareerRatings ? EXTENDED_CAREER_RATING_MAX
+  usesExtendedRatings(player) ? EXTENDED_CAREER_RATING_MAX
     : player.careerPlayer || player.highRatings ? CAREER_RATING_MAX : 99;
 
 /** Past 99 a rating counts half on the court: a 120 shooter is the best ever, not a 70% three-point shooter. */

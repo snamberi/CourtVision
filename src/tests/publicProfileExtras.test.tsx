@@ -16,7 +16,7 @@ const stats = (storage: Record<string, unknown>) => derive(blob(storage), NOW).p
 describe('bio and banner', () => {
   it('a bio is short, clean and has no links', () => {
     expect(bioProblem('Rebuilding the Kings, one pick at a time.')).toBeNull();
-    expect(bioProblem('x'.repeat(81))).toMatch(/80/);
+    expect(bioProblem('x'.repeat(161))).toMatch(/160/);
     expect(bioProblem('join www.spam.com')).toMatch(/links/);
     expect(bioProblem('what the fuck')).toMatch(/different/);
     expect(cleanBio('  two   spaces  ')).toBe('two spaces');
@@ -73,7 +73,10 @@ describe('time-played frames', () => {
       expect(avatarFrameOpen(avatarFrameDef(id), ctx(h)), id).toBe(true);
     }
     // Append-only: the new frames come last, so older look codes keep their frames.
-    expect(AVATAR_FRAMES.slice(-4).map(f => f.id)).toEqual(['clock10', 'clock50', 'clock100', 'clock500']);
+    const ids = AVATAR_FRAMES.map(f => f.id), at = ids.indexOf('clock10');
+    expect(ids.slice(at, at + 4)).toEqual(['clock10', 'clock50', 'clock100', 'clock500']);
+    // Frames added since (the Ranked Pass) come after them, never before.
+    expect(ids.slice(at + 4).every(id => id.startsWith('ranked-pass-'))).toBe(true);
   });
   it('the boards show the frame only once the synced time is there', () => {
     const save = (seconds: number) => ({ version: 1 as const, updatedAt: 0, careers: [], storage: { 'cv-avatar': JSON.stringify(DEFAULT_AVATAR), 'cv-profile-equip': JSON.stringify({ avatarFrame: 'clock10' }), 'cv-play-time': JSON.stringify({ total: seconds, areas: {} }) } });

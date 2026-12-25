@@ -2,7 +2,7 @@ import type { League, TeamSeasonSummary, PlayoffFinish } from './league';
 import { computeConferenceStandings, computeStandings } from './league';
 import type { PlayoffBracket } from './playoffs';
 import type { GMLeagueExtras } from './gm';
-import type { AwardWinner, SeasonAwards, AwardBallotKey, VotedAwardKey } from './awards';
+import type { AwardVote, AwardWinner, SeasonAwards, AwardBallotKey, VotedAwardKey } from './awards';
 import { seasonRows, type SeasonRow } from './records';
 
 /* League almanac: one page per season with standings, the playoff bracket, stat leaders and the award vote.
@@ -33,10 +33,12 @@ export interface VoteRow { playerId: string; teamId: string | null; teamName: st
   unanimous?: boolean }
 
 /** The vote for one award: the panel's saved ballots, the real vote for imported seasons, or an estimate for older saves. */
+/** A saved vote as table rows, the leader marked when he took every first-place vote. */
+export const savedVoteRows = (saved: AwardVote): VoteRow[] => saved.lines.map((l, i) => ({ playerId: l.id, teamId: l.teamId, teamName: l.teamName, first: l.firstVotes, points: l.points, share: l.share,
+  ...(i === 0 && saved.winners.length === 1 && saved.voters > 0 && l.firstVotes === saved.voters ? { unanimous: true } : {}) }));
 export function voteRows(awards: SeasonAwards, key: VotedAwardKey | AwardBallotKey, season: string): VoteRow[] {
   const saved = awards.votes?.[key as VotedAwardKey];
-  if (saved && saved.lines.length) return saved.lines.map((l, i) => ({ playerId: l.id, teamId: l.teamId, teamName: l.teamName, first: l.firstVotes, points: l.points, share: l.share,
-    ...(i === 0 && saved.winners.length === 1 && saved.voters > 0 && l.firstVotes === saved.voters ? { unanimous: true } : {}) }));
+  if (saved && saved.lines.length) return savedVoteRows(saved);
   const ballot = awards.ballots?.[key as AwardBallotKey] ?? [];
   const winner = (awards as unknown as Record<string, AwardWinner | null | undefined>)[key];
   const field = ballot.length ? ballot : winner && 'playerId' in winner ? [winner] : [];
@@ -97,7 +99,7 @@ export function seasonLeaders(rows: SeasonRow[], season: string, minGames: numbe
 export interface AlmanacStanding { teamId: string; teamName: string; wins: number; losses: number; finish?: PlayoffFinish; ortg?: number; drtg?: number }
 export interface AlmanacSeason {
   season: string; inProgress: boolean;
-  championTeamId: string | null; fmvpPlayerId: string | null;
+  championTeamId: string | null; fmvpPlayerId: string | null; fmvpTeamId?: string | null; fmvpTeamName?: string | null; fmvpVote?: AwardVote;
   standings: AlmanacStanding[];
   bracket: PlayoffBracket | null; seeds: Record<string, number> | null;
   awards: SeasonAwards | null;
@@ -125,7 +127,7 @@ export function almanacSeason(league: League, extras: GMLeagueExtras | undefined
     const standings = (record.teamSeasons ?? []).map((t: TeamSeasonSummary) => ({ teamId: t.teamId, teamName: t.teamName, wins: t.wins, losses: t.losses, finish: t.playoffFinish, ortg: t.ortg, drtg: t.drtg }))
       .sort((a, b) => b.wins - a.wins || a.losses - b.losses);
     const games = standings[0] ? standings[0].wins + standings[0].losses : 82;
-    return { season, inProgress: false, championTeamId: record.championTeamId, fmvpPlayerId: record.fmvpPlayerId, standings, bracket: record.bracket ?? null, seeds: record.seeds ?? null,
+    return { season, inProgress: false, championTeamId: record.championTeamId, fmvpPlayerId: record.fmvpPlayerId, fmvpTeamId: record.fmvpTeamId, fmvpTeamName: record.fmvpTeamName, fmvpVote: record.fmvpVote, standings, bracket: record.bracket ?? null, seeds: record.seeds ?? null,
       awards: record.fullAwards ?? null, leaders: seasonLeaders(rows, season, Math.max(5, Math.round(games * 0.35))) };
   }
   if (season !== league.season) return null;

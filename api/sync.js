@@ -26,7 +26,8 @@ async function getUser(env, token, f = fetch) {
 	const u = await res.json();
 	return u.id ? {
 		id: u.id,
-		email: u.email
+		email: u.email,
+		created_at: u.created_at
 	} : null;
 }
 /** A PostgREST call with the service key (row level security does not apply). */
@@ -73,6 +74,10 @@ const json$3 = (body, status = 200) => new Response(JSON.stringify(body), {
 	}
 });
 const bearer = (req) => req.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1] ?? null;
+//#endregion
+//#region src/profile/rewardMultipliers.ts
+let bonusXp$1 = 0;
+const rewardBonusXp = () => bonusXp$1;
 //#endregion
 //#region src/relics/mastery50.ts
 const masteryNeed50 = (rarity) => ({
@@ -1540,18 +1545,272 @@ function applyDeliveries(state, deliveries) {
 	return next;
 }
 //#endregion
+//#region src/profile/memberPerks.ts
+/** Cosmetics only registered players can have. The server decides who holds them, so they can't be typed into a save. */
+const MEMBER_COSMETICS = {
+	icon: "member-ball",
+	color: "member-ink",
+	halfYearColor: "member-letterman",
+	yearIcon: "member-year-ball"
+};
+/** "One-Year GM" to "Five-Year GM", each with its own vault key. */
+const YEAR_TITLES = [
+	"One",
+	"Two",
+	"Three",
+	"Four",
+	"Five"
+].map((word, i) => ({
+	title: `${word}-Year GM`,
+	key: `member-year-title-${i + 1}`,
+	how: `Keep your account for ${i + 1} year${i ? "s" : ""}`
+}));
+const isMemberCosmetic = (key) => key.startsWith("member-");
+const WELCOME_PACK = {
+	id: "member-welcome",
+	coins: 1e3,
+	spins: 5,
+	lucky: 1,
+	gems: 20,
+	items: [],
+	cosmetics: [MEMBER_COSMETICS.icon, MEMBER_COSMETICS.color],
+	label: "Welcome pack"
+};
+const MONTH_REWARDS = [{
+	months: 1,
+	id: "member-1m",
+	name: "1 month",
+	pay: {
+		coins: 500,
+		spins: 2,
+		lucky: 0,
+		gems: 0,
+		cosmetics: []
+	}
+}, {
+	months: 6,
+	id: "member-6m",
+	name: "6 months",
+	pay: {
+		coins: 1500,
+		spins: 5,
+		lucky: 1,
+		gems: 10,
+		cosmetics: [MEMBER_COSMETICS.halfYearColor]
+	}
+}];
+const yearPay = (year) => ({
+	coins: 3e3,
+	spins: 10,
+	lucky: 2,
+	gems: 25,
+	cosmetics: [...year === 1 ? [MEMBER_COSMETICS.yearIcon] : [], ...YEAR_TITLES[year - 1] ? [YEAR_TITLES[year - 1].key] : []]
+});
+/** The same day of the month, `months` later (the 31st becomes the last day of a shorter month). */
+function addMonths(from, months) {
+	const first = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + months, 1));
+	const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+	first.setUTCDate(Math.min(from.getUTCDate(), last));
+	return first;
+}
+/** Every anniversary up to `until`, plus the next one after it. */
+function anniversaries(createdAt, until) {
+	const created = new Date(createdAt);
+	if (!Number.isFinite(created.getTime())) return [];
+	const make = (id, name, months, pay) => ({
+		id,
+		name,
+		at: addMonths(created, months),
+		reward: {
+			id,
+			items: [],
+			label: `Account anniversary · ${name}`,
+			...pay
+		}
+	});
+	const out = MONTH_REWARDS.map((m) => make(m.id, m.name, m.months, m.pay));
+	for (let year = 1; year <= 50; year++) {
+		const a = make(`member-year-${year}`, `${year} year${year > 1 ? "s" : ""}`, year * 12, yearPay(year));
+		out.push(a);
+		if (a.at > until) break;
+	}
+	const due = out.filter((a) => a.at <= until), next = out.find((a) => a.at > until);
+	return next ? [...due, next] : due;
+}
+/** The receipts an account has earned by `now`: the welcome pack, then each anniversary that has come. */
+function memberReceipts(createdAt, now) {
+	const created = createdAt ? new Date(createdAt) : null;
+	if (!created || !Number.isFinite(created.getTime()) || created > now) return [];
+	return [WELCOME_PACK, ...anniversaries(created, now).filter((a) => a.at <= now).map((a) => a.reward)];
+}
+MEMBER_COSMETICS.icon, MEMBER_COSMETICS.color, MEMBER_COSMETICS.halfYearColor, MEMBER_COSMETICS.yearIcon, { ...Object.fromEntries(YEAR_TITLES.map((t) => [t.key, `"${t.title}" title`])) };
+//#endregion
 //#region server/deliveries.ts
-async function addServerDeliveries(storage, userId, env, f) {
+/** Puts a player's receipts in their vault: the ones in the database, and the ones an account earns by its age (memberPerks.ts). */
+async function addServerDeliveries(storage, userId, env, f, createdAt, now = /* @__PURE__ */ new Date()) {
 	let vault = loadRelics((key) => storage[key] ?? null);
+	const passCosmetics = /* @__PURE__ */ new Set();
 	for (let offset = 0;; offset += 1e3) {
 		const rows = await rest(env, "GET", `reward_receipts?user_id=eq.${userId}&select=id,coins,spins,lucky,gems,items,cosmetics,label&order=id&limit=1000&offset=${offset}`, void 0, void 0, f);
 		vault = applyDeliveries(vault, rows);
+		for (const receipt of rows) {
+			if (!receipt.id.startsWith(`ranked-pass-cosmetic:${userId}:`)) continue;
+			for (const id of receipt.cosmetics ?? []) passCosmetics.add(id);
+		}
 		if (rows.length < 1e3) break;
 	}
+	const member = memberReceipts(createdAt, now);
+	vault = applyDeliveries(vault, member);
+	const cosmetics = [
+		...(vault.cosmetics ?? []).filter((id) => !id.startsWith("ranked-pass-") && !(createdAt && isMemberCosmetic(id))),
+		...passCosmetics,
+		...member.flatMap((r) => r.cosmetics)
+	];
 	return {
 		...storage,
-		"cv-relics": JSON.stringify(vault)
+		"cv-relics": JSON.stringify({
+			...vault,
+			cosmetics
+		})
 	};
+}
+/** Puts more receipts in a vault that addServerDeliveries has already been through. */
+function addReceipts(storage, receipts) {
+	return receipts.length ? {
+		...storage,
+		"cv-relics": JSON.stringify(applyDeliveries(loadRelics((key) => storage[key] ?? null), receipts))
+	} : storage;
+}
+//#endregion
+//#region src/retention/week.ts
+/** ISO week in UTC, e.g. "2026-W39". Weeks start on Monday. */
+function weekKey(now = /* @__PURE__ */ new Date()) {
+	const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+	const day = d.getUTCDay() || 7;
+	d.setUTCDate(d.getUTCDate() + 4 - day);
+	const yearStart = Date.UTC(d.getUTCFullYear(), 0, 1);
+	const week = Math.ceil(((d.getTime() - yearStart) / 864e5 + 1) / 7);
+	return `${d.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
+}
+function weeklySeed(kind, week) {
+	let h = 2166136261;
+	for (const ch of `courtvision-weekly|${kind}|${week}`) {
+		h ^= ch.charCodeAt(0);
+		h = Math.imul(h, 16777619);
+	}
+	return (h >>> 0) % 1e9;
+}
+/** Monday of an ISO week. Invalid week numbers do not roll into a neighboring year. */
+function weekStart(week) {
+	if (!/^\d{4}-W\d{2}$/.test(week)) return null;
+	const [year, number] = week.split("-W").map(Number);
+	const monday = new Date(Date.UTC(year, 0, 4));
+	monday.setUTCDate(4 - (monday.getUTCDay() + 6) % 7 + (number - 1) * 7);
+	return weekKey(monday) === week ? monday : null;
+}
+//#endregion
+//#region src/cloud/communityEvents.ts
+/** The boards an event can use, by the name a player knows. */
+const EVENT_BOARDS = {
+	hunt: "Weekly Hunt",
+	rebuild: "Rebuild of the Week",
+	career: "Career of the Week",
+	guess: "Guess the Player",
+	hilo: "Higher or Lower",
+	bracket: "Bracket Challenge"
+};
+const DAY = 864e5;
+/** Monday 00:00 UTC to the next Monday. */
+function eventWindow(week) {
+	const from = weekStart(week);
+	if (!from) return null;
+	const to = new Date(from.getTime() + 7 * DAY);
+	return {
+		from,
+		to,
+		claimBy: new Date(to.getTime() + 14 * DAY)
+	};
+}
+const amount = (v, max) => {
+	const n = Number(v);
+	return Number.isSafeInteger(n) && n >= 0 && n <= max ? n : 0;
+};
+/** One row of community_events, or null when it doesn't look right. */
+function readEvent(row) {
+	if (!row || typeof row !== "object") return null;
+	const r = row;
+	const id = Number(r.id), goal = Number(r.goal);
+	if (!Number.isSafeInteger(id) || id <= 0 || !Number.isSafeInteger(goal) || goal < 1 || typeof r.title !== "string" || typeof r.week !== "string") return null;
+	if (typeof r.board !== "string" || !Object.hasOwn(EVENT_BOARDS, r.board) || !eventWindow(r.week)) return null;
+	return {
+		id,
+		title: r.title.slice(0, 60),
+		board: r.board,
+		week: r.week,
+		goal,
+		coins: amount(r.coins, 1e5),
+		spins: amount(r.spins, 100),
+		lucky: amount(r.lucky, 100),
+		gems: amount(r.gems, 1e3)
+	};
+}
+const eventReceiptId = (e) => `event:${e.id}`;
+const eventReceipt = (e) => ({
+	id: eventReceiptId(e),
+	coins: e.coins,
+	spins: e.spins,
+	lucky: e.lucky,
+	gems: e.gems,
+	items: [],
+	cosmetics: [],
+	label: `Community event · ${e.title}`
+});
+/** The event has begun and still pays. */
+function eventPays(e, now) {
+	const w = eventWindow(e.week);
+	return !!w && now >= w.from && now < w.claimBy;
+}
+//#endregion
+//#region server/perks.ts
+/** The events still paying, read at most once a minute per server. A database without the table yet has none. */
+let cache = null;
+async function payingEvents(env, now, f) {
+	if (!cache || cache.url !== env.url || Math.abs(now.getTime() - cache.at) > 6e4) {
+		const rows = await rest(env, "GET", `community_events?week=gte.${weekKey(/* @__PURE__ */ new Date(now.getTime() - 24192e5))}&select=id,title,board,week,goal,coins,spins,lucky,gems&order=id.desc&limit=20`, void 0, void 0, f).catch(() => []);
+		cache = {
+			url: env.url,
+			at: now.getTime(),
+			events: (Array.isArray(rows) ? rows : []).map(readEvent).filter((e) => !!e)
+		};
+	}
+	return cache.events.filter((e) => eventPays(e, now));
+}
+/**
+* Community event rewards this player has earned and not been paid: they have a score on the event's weekly board and
+* the event reached its goal. Their own score may not be on the board yet (it is written later in the same sync), so
+* the others are counted and one is added.
+*/
+async function eventReceipts(env, id, weekly, paid, now, f) {
+	if (!weekly.length) return [];
+	try {
+		const mine = (await payingEvents(env, now, f)).filter((e) => !Object.hasOwn(paid, eventReceiptId(e)) && weekly.some((w) => w.board === e.board && w.week === e.week));
+		const reached = await Promise.all(mine.map(async (e) => await count$1(env, `lb_weekly?select=user_id&board=eq.${e.board}&week=eq.${encodeURIComponent(e.week)}&user_id=neq.${id}`, f) + 1 >= e.goal));
+		return mine.filter((_, i) => reached[i]).map(eventReceipt);
+	} catch {
+		return [];
+	}
+}
+/** Honors for the GM awards a player has won: a title to wear for each kind. Null when they can't be read. */
+async function awardHonors(env, id, f) {
+	const rows = await rest(env, "GET", `gm_awards?user_id=eq.${id}&select=kind`, void 0, void 0, f).catch(() => null);
+	if (!Array.isArray(rows)) return [];
+	const kinds = new Set(rows.map((r) => String(r.kind)));
+	return [...[
+		"year",
+		"month",
+		"legacy",
+		"week"
+	].filter((k) => kinds.has(k)).map((k) => `award-${k}`), ...[...kinds].some((k) => k.startsWith("all-gm-")) ? ["award-all-gm"] : []];
 }
 /** Today's franchises by city (the game ships no official team names). */
 const REAL_FRANCHISES = [
@@ -1600,10 +1859,46 @@ function readFavorites(read = localRead) {
 			if (str(f.playerName)) out.playerName = str(f.playerName);
 			if (str(f.playerTeam)) out.playerTeam = str(f.playerTeam);
 		}
+		if (Array.isArray(f.players)) {
+			const seen = /* @__PURE__ */ new Set(), list = [];
+			for (const p of f.players) {
+				const r = p ?? {}, id = str(r.id), name = str(r.name);
+				if (!id || !name || seen.has(id) || list.length >= 5) continue;
+				seen.add(id);
+				list.push(str(r.team) ? {
+					id,
+					name,
+					team: str(r.team)
+				} : {
+					id,
+					name
+				});
+			}
+			if (out.player && list[0]?.id !== out.player) {
+				const i = list.findIndex((p) => p.id === out.player);
+				const top = i >= 0 ? list.splice(i, 1)[0] : out.playerName ? {
+					id: out.player,
+					name: out.playerName,
+					...out.playerTeam ? { team: out.playerTeam } : {}
+				} : null;
+				if (top) list.unshift(top);
+				list.length = Math.min(list.length, 5);
+			}
+			if (list.length) out.players = list;
+		}
 		return out;
 	} catch {
 		return {};
 	}
+}
+/** Your favourite players, top pick first: the list, or the one favourite an older save kept. */
+function favoritePlayers(f = readFavorites()) {
+	if (f.players?.length) return f.players;
+	return f.player && f.playerName ? [{
+		id: f.player,
+		name: f.playerName,
+		...f.playerTeam ? { team: f.playerTeam } : {}
+	}] : [];
 }
 //#endregion
 //#region src/lib/names.ts
@@ -1650,6 +1945,19 @@ function mergeActivityScore(a, b) {
 	return cleanActivityScore(Object.fromEntries([.../* @__PURE__ */ new Set([...Object.keys(a), ...Object.keys(b)])].map((day) => [day, [...a[day] ?? [], ...b[day] ?? []]])));
 }
 const activityScore = (s) => Object.values(s).reduce((n, ids) => n + ids.length * 20, 0);
+//#endregion
+//#region src/career/modes.ts
+const isUniverseCareer = (career) => career.mode === "universe";
+const isSandboxCareer = (career) => career.mode === "sandbox";
+const countsForCareerRewards = (career) => !isSandboxCareer(career) && !isUniverseCareer(career);
+function careerRankReason(career) {
+	if (isUniverseCareer(career)) return "Universe careers stay off the Legacy leaderboard.";
+	if (isSandboxCareer(career)) return "Create Anything stays off the Legacy leaderboard and earns no Career XP or rewards.";
+	if (career.mode === "yourplayer") return "Your Player careers earn XP and rewards and stay off the Legacy leaderboard.";
+	if (career.setup) return "Custom career starts stay off the Legacy leaderboard.";
+	if (career.difficulty === "rookie") return "Rookie careers earn XP and rewards and stay off the Legacy leaderboard.";
+	return null;
+}
 function readPickemWins(read = localRead) {
 	try {
 		const v = JSON.parse(read("cv-pickem") ?? "[]");
@@ -2282,6 +2590,7 @@ const EXPERIMENTAL_BADGES = [
 	}
 ];
 [...NORMAL_BADGES, ...EXPERIMENTAL_BADGES];
+Math.floor(Math.log(Number.MAX_VALUE / 0xde0b6b3a7640000) / Math.log(5));
 //#endregion
 //#region src/simulation/types.ts
 function emptySeasonStatTotals() {
@@ -2309,26 +2618,93 @@ function emptySeasonStatTotals() {
 }
 Object.keys(emptySeasonStatTotals());
 //#endregion
-//#region src/simulation/awards.ts
+//#region src/simulation/awardModel.ts
 const DEFAULT_MVP_WEIGHTS = {
 	ppg: 1,
 	apg: 1.5,
-	rpg: 1.2,
-	spg: 1.5,
-	bpg: 1.5,
-	tov: -.5,
-	teamWinPct: 10,
+	rpg: 1.15,
+	spg: .35,
+	bpg: .35,
+	tov: 0,
+	teamWinPct: 47,
 	efficiency: 0,
-	winShares: 1.2
+	winShares: .9
 };
 const DEFAULT_DPOY_WEIGHTS = {
-	spg: 3,
-	bpg: 3,
-	rpg: .3,
-	defensiveIQ: .1,
-	defensiveWinShares: 1.8
+	spg: 1,
+	bpg: 1.05,
+	rpg: 0,
+	defensiveIQ: .05,
+	defensiveWinShares: .7,
+	teamDefense: .155
 };
+//#endregion
+//#region src/simulation/awardVoting.ts
+/** The four kinds of voter on every media panel: their share of the panel, and what each counts more (or less) than usual. */
+const VOTER_TYPES = [
+	{
+		id: "numbers",
+		label: "Numbers voters",
+		about: "start from Win Shares and shooting efficiency",
+		share: .28,
+		weights: {
+			stats: .92,
+			impact: 1.75,
+			team: .85,
+			story: .4
+		}
+	},
+	{
+		id: "winning",
+		label: "Winning voters",
+		about: "want the best player on a top team",
+		share: .25,
+		weights: {
+			stats: .92,
+			impact: .8,
+			team: 1.45,
+			story: .9
+		}
+	},
+	{
+		id: "traditional",
+		label: "Box score voters",
+		about: "go by points, rebounds, assists and stops",
+		share: .27,
+		weights: {
+			stats: 1.18,
+			impact: .5,
+			team: .85,
+			story: .6
+		}
+	},
+	{
+		id: "story",
+		label: "Story voters",
+		about: "like a breakthrough and are slow to repeat a name",
+		share: .2,
+		weights: {
+			stats: .96,
+			impact: .9,
+			team: .95,
+			story: 2.5
+		}
+	}
+];
+Object.fromEntries([
+	"stats",
+	"impact",
+	"team",
+	"story"
+].map((k) => [k, VOTER_TYPES.reduce((n, t) => n + t.share * t.weights[k], 0)]));
 ({ ...DEFAULT_MVP_WEIGHTS }), { ...DEFAULT_DPOY_WEIGHTS };
+const RACE_LABELS = {
+	mvp: "MVP",
+	dpoy: "Defensive Player",
+	roy: "Rookie of the Year",
+	smoy: "Sixth Man",
+	mip: "Most Improved"
+};
 //#endregion
 //#region src/history/jerseyNumbers.ts
 const TABLE$1 = {
@@ -4714,7 +5090,7 @@ function mergeFeats(a, b) {
 }
 //#endregion
 //#region src/hunt/eras.ts
-const ERAS$1 = [
+const ERAS$2 = [
 	{
 		id: "60s",
 		label: "The 1960s",
@@ -4763,7 +5139,7 @@ const ERAS$1 = [
 		pace: 45,
 		threes: "normal",
 		handCheck: false,
-		blurb: "Hand-checking gone in 2004-05; the drive-and-kick era begins."
+		blurb: "Hand-checking gone in the 2005 season; the drive-and-kick era begins."
 	},
 	{
 		id: "10s",
@@ -5036,25 +5412,6 @@ Object.keys(DECKS);
 Object.keys(DIFFICULTIES);
 /** How a Daily Legend or Weekly Hunt result ranks: winning beats everything, then how far you got. */
 const huntScore = (d) => d.won ? 1e3 + (d.wins - d.losses) * 10 : d.stop * 100 + d.wins * 2;
-//#endregion
-//#region src/retention/week.ts
-/** ISO week in UTC, e.g. "2026-W39". Weeks start on Monday. */
-function weekKey(now = /* @__PURE__ */ new Date()) {
-	const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-	const day = d.getUTCDay() || 7;
-	d.setUTCDate(d.getUTCDate() + 4 - day);
-	const yearStart = Date.UTC(d.getUTCFullYear(), 0, 1);
-	const week = Math.ceil(((d.getTime() - yearStart) / 864e5 + 1) / 7);
-	return `${d.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
-}
-function weeklySeed(kind, week) {
-	let h = 2166136261;
-	for (const ch of `courtvision-weekly|${kind}|${week}`) {
-		h ^= ch.charCodeAt(0);
-		h = Math.imul(h, 16777619);
-	}
-	return (h >>> 0) % 1e9;
-}
 /** The most bonus XP one week can give. */
 const WEEKLY_BONUS_CAP = 3e3;
 function readBonusLog(read = localRead) {
@@ -6435,6 +6792,20 @@ function mergeStreak(a, b) {
 }
 const streakTrophies = (s) => STREAK_REWARDS.filter((r) => s.best >= r.days).reduce((n, r) => n + r.trophies, 0);
 const streakTitles = (best) => STREAK_REWARDS.filter((r) => r.title && best >= r.days).map((r) => r.title);
+//#endregion
+//#region src/perfect/rules.ts
+/** First Monday UTC on the tougher shared rules. Legacy boards keep their original IDs and rows. */
+const PERFECT_HARD_FIRST_WEEK = "2026-W53";
+const LAST_LEGACY_MONDAY = weekStart(PERFECT_HARD_FIRST_WEEK).getTime() - 6048e5;
+weekKey(new Date(LAST_LEGACY_MONDAY));
+const perfectHardWeek = (week) => week >= PERFECT_HARD_FIRST_WEEK;
+function perfectDayWeek(day) {
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
+	const date = /* @__PURE__ */ new Date(`${day}T12:00:00Z`);
+	if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== day) return;
+	return weekKey(date);
+}
+const perfectWeeklyBoard = (kind, week) => perfectHardWeek(week) ? kind === "perfect" ? "perfect_hard" : "category_hard" : kind;
 const player = (c, x) => x.h.byId.get(c.playerId);
 const decade = (from) => (c) => c.end - 1 >= from && c.end - 1 < from + 10;
 [...[
@@ -6569,7 +6940,7 @@ const NAME_FIRST = [
 	group: "Jerseys",
 	test: ((c) => realJerseyNumber(c.playerId, c.team, c.end) === n)
 }));
-[{ ...ERAS$1[0] }, ...ERAS$1];
+[{ ...ERAS$2[0] }, ...ERAS$2];
 const EMPTY$1 = {
 	runs: 0,
 	titles: 0,
@@ -6589,33 +6960,37 @@ function loadPerfectRecords(read = localRead) {
 }
 /** A title beats no title; then more wins. */
 const bestCategory = (a, b) => !a ? b : b.champion && !a.champion || b.champion === a.champion && b.w > a.w ? b : a;
-/** Best of both devices. */
-function mergePerfectRecords(a, b) {
-	const daily = { ...b.daily ?? {} };
-	for (const [day, x] of Object.entries(a.daily ?? {})) {
-		const y = daily[day];
-		daily[day] = !y ? x : {
+/** Untagged pre-update saves had only the original rules. */
+const legacyPerfectWins = (r) => r.legacyBestWins ?? r.bestWins;
+const perfectDailyDays = (r) => (/* @__PURE__ */ new Set([...Object.keys(r.daily ?? {}), ...Object.keys(r.harderDaily ?? {})])).size;
+function mergeScores(a, b) {
+	if (!a && !b) return;
+	const out = { ...b };
+	for (const [date, x] of Object.entries(a ?? {})) {
+		const y = out[date];
+		out[date] = !y ? x : {
 			...x.score >= y.score ? x : y,
 			tries: Math.max(x.tries, y.tries)
 		};
 	}
+	return out;
+}
+/** Best of both devices, without letting one ruleset overwrite the other. */
+function mergePerfectRecords(a, b) {
 	const best = !a.best ? b.best : !b.best ? a.best : a.best.score >= b.best.score ? a.best : b.best;
 	const huntSquadBest = !a.huntSquadBest ? b.huntSquadBest : !b.huntSquadBest ? a.huntSquadBest : a.huntSquadBest.score >= b.huntSquadBest.score ? a.huntSquadBest : b.huntSquadBest;
 	const categories = { ...b.categories ?? {} };
 	for (const [id, x] of Object.entries(a.categories ?? {})) categories[id] = bestCategory(categories[id], x);
 	const whatIf = { ...b.whatIf ?? {} };
 	for (const [id, x] of Object.entries(a.whatIf ?? {})) whatIf[id] = bestCategory(whatIf[id], x);
-	const weekCat = { ...b.weekCat ?? {} };
-	for (const [wk, x] of Object.entries(a.weekCat ?? {})) {
-		const y = weekCat[wk];
-		weekCat[wk] = !y ? x : {
-			...x.score >= y.score ? x : y,
-			tries: Math.max(x.tries, y.tries)
-		};
-	}
 	return {
 		...Object.keys(categories).length ? { categories } : {},
-		...Object.keys(weekCat).length ? { weekCat } : {},
+		weekCat: mergeScores(a.weekCat, b.weekCat),
+		harderWeekCat: mergeScores(a.harderWeekCat, b.harderWeekCat),
+		daily: mergeScores(a.daily, b.daily),
+		harderDaily: mergeScores(a.harderDaily, b.harderDaily),
+		legacyBestWins: Math.max(legacyPerfectWins(a), legacyPerfectWins(b)),
+		harderBestWins: Math.max(a.harderBestWins ?? 0, b.harderBestWins ?? 0),
 		...Object.keys(whatIf).length ? { whatIf } : {},
 		runs: Math.max(a.runs, b.runs),
 		titles: Math.max(a.titles, b.titles),
@@ -6623,17 +6998,15 @@ function mergePerfectRecords(a, b) {
 		perfect98: Math.max(a.perfect98, b.perfect98),
 		bestWins: Math.max(a.bestWins, b.bestWins),
 		...best ? { best } : {},
-		...huntSquadBest ? { huntSquadBest } : {},
-		...Object.keys(daily).length ? { daily } : {}
+		...huntSquadBest ? { huntSquadBest } : {}
 	};
 }
 /** Your best Daily 82-0 score in each week (the online weekly board). */
 function perfectWeeks(r) {
 	const out = {};
-	for (const [day, d] of Object.entries(r.daily ?? {})) {
-		const t = Date.parse(`${day}T12:00:00Z`);
-		if (!Number.isFinite(t)) continue;
-		const wk = weekKey(new Date(t));
+	for (const [hard, scores] of [[false, r.daily], [true, r.harderDaily]]) for (const [day, d] of Object.entries(scores ?? {})) {
+		const wk = perfectDayWeek(day);
+		if (!wk || perfectHardWeek(wk) !== hard || !d) continue;
 		if (!out[wk] || d.score > out[wk].score) out[wk] = {
 			score: d.score,
 			w: d.w,
@@ -6645,6 +7018,10 @@ function perfectWeeks(r) {
 		};
 	}
 	return out;
+}
+/** Eligible Weekly Category results, kept separate by the week's rules. */
+function perfectCategoryWeeks(r) {
+	return Object.fromEntries([...Object.entries(r.weekCat ?? {}).filter(([week]) => !perfectHardWeek(week)), ...Object.entries(r.harderWeekCat ?? {}).filter(([week]) => perfectHardWeek(week))]);
 }
 /** Trophy Road points: your best season, your titles and the perfect seasons. */
 const perfectTrophies = (r) => r.bestWins * 10 + Math.min(r.titles, 50) * 60 + r.perfectSeasons * 1500 + r.perfect98 * 3e3 + categoryTitles(r) * 100;
@@ -6822,11 +7199,6 @@ const TROPHY_ROAD = [
 	],
 	[
 		5e4,
-		"look",
-		"royalcourt"
-	],
-	[
-		5e4,
 		"icon",
 		"crown-spin"
 	],
@@ -6848,11 +7220,6 @@ const TROPHY_ROAD = [
 	[
 		7e4,
 		"color",
-		"galaxy"
-	],
-	[
-		75e3,
-		"look",
 		"galaxy"
 	],
 	[
@@ -6917,11 +7284,6 @@ const TROPHY_ROAD = [
 	],
 	[
 		125e3,
-		"look",
-		"hallowed"
-	],
-	[
-		125e3,
 		"titleColor",
 		"platinum"
 	],
@@ -6979,11 +7341,6 @@ const TROPHY_ROAD = [
 		17e4,
 		"color",
 		"nebula"
-	],
-	[
-		175e3,
-		"look",
-		"eclipse"
 	],
 	[
 		175e3,
@@ -7971,6 +8328,199 @@ function shopOwned(read = localRead) {
 	}
 }
 //#endregion
+//#region src/profile/rankedPassCosmetics.ts
+const PASS_ICONS = [
+	{
+		id: "ranked-pass-clock",
+		name: "Shot Clock",
+		tier: 31,
+		rows: [
+			"..........",
+			".kkkkkkkk.",
+			"kgwwwwwwgk",
+			"kgkkkkkkgk",
+			"kgkwkwwkgk",
+			"kgkkkwkkgk",
+			"kgkwkkwkgk",
+			"kgkwwwwkgk",
+			"kggggggggk",
+			".kkkkkkkk."
+		],
+		palette: {
+			g: "#24a382",
+			w: "#d7ffaf"
+		}
+	},
+	{
+		id: "ranked-pass-rim",
+		name: "Rim Rattle",
+		tier: 34,
+		rows: [
+			"..s.....s.",
+			"...s...s..",
+			"....gg....",
+			"..kgggk...",
+			".kggGgGk..",
+			"kwwwwwwwwk",
+			".kbbbbbbk.",
+			"..kbwbwk..",
+			"...kwbk...",
+			"....kk...."
+		],
+		palette: {
+			s: "#9eebff",
+			g: "#ffb85b",
+			G: "#d47645",
+			b: "#3387d7",
+			w: "#e5f6ff"
+		}
+	},
+	{
+		id: "ranked-pass-playbook",
+		name: "Ghost Playbook",
+		tier: 37,
+		rows: [
+			"....pp....",
+			"..ppwwpp..",
+			".pwppppwp.",
+			".pwpBwpwp.",
+			".pwwpwpwp.",
+			".pwpppwpp.",
+			".pwpwwpwp.",
+			".pwwppwwp.",
+			".pwpwwpwp.",
+			"..p....p.."
+		],
+		palette: {
+			p: "#8262d2",
+			w: "#f0c8ff",
+			B: "#56438d"
+		}
+	},
+	{
+		id: "ranked-pass-bolt",
+		name: "Buzzer Bolt",
+		tier: 40,
+		rows: [
+			".....www..",
+			"....wggw..",
+			"...wggw...",
+			"..wggw....",
+			".wgggww...",
+			".wwGggw..s",
+			"...wGw..s.",
+			"..wGw.....",
+			"..ww..s...",
+			".w........"
+		],
+		palette: {
+			g: "#ffca4f",
+			G: "#e57f31",
+			w: "#fff3a6",
+			s: "#f5a544"
+		}
+	},
+	{
+		id: "ranked-pass-prism",
+		name: "Prism Hoops",
+		tier: 43,
+		rows: [
+			"..s....s..",
+			"...wkkw...",
+			"..wbbppw..",
+			".wbbkwppw.",
+			".wbkkgwpw.",
+			"wbbkgwpppw",
+			".wbwkkppw.",
+			".wbpkkppw.",
+			"..wppbbw..",
+			"...wwww..."
+		],
+		palette: {
+			s: "#a4ffed",
+			g: "#ffe890",
+			b: "#54dcf5",
+			p: "#bc86ff",
+			w: "#fff0f8"
+		}
+	}
+];
+const PASS_NAME_COLORS = [
+	{
+		id: "ranked-pass-mint",
+		name: "Backboard Mint",
+		tier: 32,
+		css: "linear-gradient(90deg, #64dfbf, #ddffba, #64dfbf)",
+		anim: "shimmer"
+	},
+	{
+		id: "ranked-pass-steel",
+		name: "Cold Steel",
+		tier: 35,
+		css: "linear-gradient(90deg, #8eb8fe, #f0faff 53%, #8eb8fe)",
+		anim: "flow"
+	},
+	{
+		id: "ranked-pass-blacklight",
+		name: "Blacklight",
+		tier: 38,
+		css: "linear-gradient(90deg, #c5a0ff, #ff9ed9, #c5a0ff)",
+		anim: "pulse"
+	},
+	{
+		id: "ranked-pass-gold",
+		name: "Overtime Gold",
+		tier: 41,
+		css: "linear-gradient(90deg, #ffaa5a, #fff1ac, #ffaa5a)",
+		anim: "shimmer"
+	},
+	{
+		id: "ranked-pass-spectrum",
+		name: "Spectrum Shift",
+		tier: 44,
+		css: "linear-gradient(90deg, #77f2d6, #8ebdff, #ebafff, #ffd59c, #77f2d6)",
+		anim: "flow"
+	}
+];
+const PASS_FRAMES = [
+	{
+		id: "ranked-pass-press",
+		name: "Full-Court Press",
+		tier: 33,
+		blurb: "A mint hardwood frame with a half-court diagram in each corner.",
+		accent: "#75e8b1"
+	},
+	{
+		id: "ranked-pass-glass",
+		name: "Glass Backboard",
+		tier: 36,
+		blurb: "Brushed steel, blue glass brackets, and a red breakaway rim.",
+		accent: "#9edfff"
+	},
+	{
+		id: "ranked-pass-afterhours",
+		name: "After Hours",
+		tier: 39,
+		blurb: "Violet arena lights on a midnight frame.",
+		accent: "#d69eff"
+	},
+	{
+		id: "ranked-pass-foundry",
+		name: "Finals Foundry",
+		tier: 42,
+		blurb: "An amber ring capped by molten score bars.",
+		accent: "#ffbf65"
+	},
+	{
+		id: "ranked-pass-lastshot",
+		name: "The Last Shot",
+		tier: 45,
+		blurb: "A prismatic championship frame with a starburst at the buzzer.",
+		accent: "#b8f3ff"
+	}
+];
+const rankedPassHow = (tier) => `Ranked Pass tier ${tier}`;
+//#endregion
 //#region src/profile/cosmetics.ts
 /** Complete team sets and legendary cards in the album (read straight from storage; see cards/cards.ts). */
 function albumCounts(read) {
@@ -8006,7 +8556,7 @@ const OWNER_TITLES = [{
 const trophyHow = (r) => "trophies" in r ? `${r.trophies.toLocaleString()} trophies` : "";
 const ownerHow = (r) => "owner" in r ? `Owner legacy ${r.owner}` : "";
 const albumHow = (r) => "album" in r ? r.album === "sets" ? `Complete ${r.n} team card set${r.n === 1 ? "" : "s"}` : `Collect ${r.n} legendary cards` : "";
-/** Every 5 levels, one or two rewards (levels 5 to 250); every 25 levels also an app look (src/theme/themes.ts). */
+/** Regular profile rewards, with app looks at selected milestones. */
 const LEVEL_ROAD = [
 	[
 		5,
@@ -8057,11 +8607,6 @@ const LEVEL_ROAD = [
 		25,
 		"color",
 		"sky"
-	],
-	[
-		25,
-		"look",
-		"frontoffice"
 	],
 	[
 		30,
@@ -8229,11 +8774,6 @@ const LEVEL_ROAD = [
 		"Dynasty Builder"
 	],
 	[
-		100,
-		"look",
-		"playbook"
-	],
-	[
 		105,
 		"color",
 		"sand"
@@ -8282,11 +8822,6 @@ const LEVEL_ROAD = [
 		125,
 		"color",
 		"gold"
-	],
-	[
-		125,
-		"look",
-		"handheld"
 	],
 	[
 		130,
@@ -8439,11 +8974,6 @@ const LEVEL_ROAD = [
 		"crown-ruby"
 	],
 	[
-		200,
-		"look",
-		"arcade"
-	],
-	[
 		205,
 		"title",
 		"Kingmaker"
@@ -8467,11 +8997,6 @@ const LEVEL_ROAD = [
 		225,
 		"title",
 		"Living Legend"
-	],
-	[
-		225,
-		"look",
-		"comicpop"
 	],
 	[
 		230,
@@ -9034,6 +9559,17 @@ const jersey = (id, name, main, dark, trim = "#f4f0e6") => icon(id, name, "jerse
 		anim,
 		rule: { shop: id },
 		how: "Relic Shop"
+	})),
+	(MEMBER_COSMETICS.icon, MEMBER_COSMETICS.icon),
+	(MEMBER_COSMETICS.yearIcon, MEMBER_COSMETICS.yearIcon),
+	...PASS_ICONS.map(({ id, name, tier, palette }) => ({
+		id,
+		name,
+		base: id,
+		recolor: palette,
+		nativeGrid: true,
+		rule: { shop: id },
+		how: rankedPassHow(tier)
 	}))
 ];
 const color = (id, name, css, rule = byRoad("color", id)) => ({
@@ -9166,7 +9702,17 @@ const animated = (id, name, css, anim) => {
 		rule: { shop: id },
 		how: "Relic Shop"
 	})),
-	animated("immortal", "Immortal", "linear-gradient(90deg, #ff4d2e, #ffd166, #6fdc93, #4fd6d6, #c79bff, #ff4dd2, #ff4d2e)", "flow")
+	animated("immortal", "Immortal", "linear-gradient(90deg, #ff4d2e, #ffd166, #6fdc93, #4fd6d6, #c79bff, #ff4dd2, #ff4d2e)", "flow"),
+	MEMBER_COSMETICS.color,
+	MEMBER_COSMETICS.halfYearColor,
+	...PASS_NAME_COLORS.map(({ id, name, tier, css, anim }) => ({
+		id,
+		name,
+		css,
+		anim,
+		rule: { shop: id },
+		how: rankedPassHow(tier)
+	}))
 ];
 /** Titles on the level road, in order (Rookie GM is everyone's first). */
 const ROAD_TITLES = ["Rookie GM", ...LEVEL_ROAD.filter(([, k]) => k === "title").map(([, , id]) => id)];
@@ -9256,6 +9802,31 @@ const HONORS = [
 		id: "pvp-10",
 		title: "PvP Elite",
 		how: "Top 10 in Hunt PvP"
+	},
+	{
+		id: "award-year",
+		title: "GM of the Year",
+		how: "Win GM of the Year"
+	},
+	{
+		id: "award-all-gm",
+		title: "All-GM",
+		how: "Make an All-GM Team"
+	},
+	{
+		id: "award-month",
+		title: "GM of the Month",
+		how: "Win GM of the Month"
+	},
+	{
+		id: "award-legacy",
+		title: "Legacy Maker",
+		how: "Win Legacy Maker"
+	},
+	{
+		id: "award-week",
+		title: "GM of the Week",
+		how: "Win GM of the Week"
 	}
 ];
 /** Titles earned by mode achievements. */
@@ -9430,7 +10001,8 @@ const EVENT_TITLES = [
 		title: "Holiday Hooper",
 		key: "evt-christmas-title",
 		how: "Winter Wonderland event shop"
-	}
+	},
+	...YEAR_TITLES
 ];
 /** Titles from the leaderboards and the modes that are open. */
 const earnedExtraTitles = (c) => [
@@ -9474,6 +10046,7 @@ const ALBUM_TITLES = [
 		n: 15
 	}
 ];
+({ ...Object.fromEntries(PASS_ICONS.map(({ id, rows }) => [id, rows])) });
 //#endregion
 //#region src/profile/avatarFrames.ts
 const lvl = (id) => roadLevel("avatarFrame", id) ?? 750;
@@ -9619,7 +10192,14 @@ const AVATAR_FRAMES = [
 		name: "Five Hundred Hours",
 		blurb: "A sapphire clock ring under a crown: 500 hours played.",
 		hours: 500
-	}
+	},
+	...PASS_FRAMES.map(({ id, name, tier, blurb }) => ({
+		id,
+		name,
+		blurb,
+		shop: id,
+		passTier: tier
+	}))
 ];
 const avatarFrameDef = (id) => AVATAR_FRAMES.find((f) => f.id === id) ?? AVATAR_FRAMES[0];
 //#endregion
@@ -9627,7 +10207,7 @@ const avatarFrameDef = (id) => AVATAR_FRAMES.find((f) => f.id === id) ?? AVATAR_
 const CAREER_KEY = "cv-profile-careers";
 /** The career summary behind XP and the Career achievements (the server builds the same one from synced careers). */
 function careerCacheOf(all) {
-	const metas = all.filter((m) => m.mode !== "sandbox");
+	const metas = all.filter(countsForCareerRewards);
 	const retired = metas.filter((m) => m.retired);
 	const awards = (m, key) => (m.years ?? []).reduce((n, y) => n + (y.awards ?? []).filter((a) => a.key === key).length, 0);
 	const points = (m) => (m.years ?? []).reduce((n, y) => n + (y.stats?.points ?? 0), 0);
@@ -9681,7 +10261,7 @@ const XP = {
 	perfectSeason: 1e3,
 	perfect98: 1500
 };
-function xpParts(read = localRead) {
+function xpParts(read = localRead, boosted = read === localRead ? rewardBonusXp() : 0) {
 	const gm = legacyTotals(readLegacy(read));
 	const hunt = loadRecords(read);
 	const daily = Object.keys(hunt.daily ?? {}).length;
@@ -9690,7 +10270,7 @@ function xpParts(read = localRead) {
 	const c = careerCache(read);
 	const weeks = Object.values(loadWeeklyRecords(read)).reduce((n, w) => n + (w.rebuild ? 1 : 0) + (w.career ? 1 : 0), 0);
 	const goals = dailyGoalXp(read);
-	const p820 = loadPerfectRecords(read), p820Days = Object.keys(p820.daily ?? {}).length;
+	const p820 = loadPerfectRecords(read), p820Days = perfectDailyDays(p820);
 	const bonus = bonusXp(readBonusLog(read));
 	const arcade = arcadeXp(readArcade(read));
 	const missions = readMissions(read), done = missionsClaimed(missions);
@@ -9752,6 +10332,12 @@ function xpParts(read = localRead) {
 			xp: bonus.xp,
 			detail: `Double XP on ${bonus.runs} run${bonus.runs === 1 ? "" : "s"}`
 		},
+		...boosted > 0 ? [{
+			id: "developerBoost",
+			label: "XP boosts",
+			xp: boosted,
+			detail: "Bonus XP earned during developer boosts"
+		}] : [],
 		{
 			id: "quests",
 			label: "Tutorial quests",
@@ -10910,6 +11496,13 @@ function earnedModeAchievements(read = localRead, extra = {}) {
 //#endregion
 //#region src/cloud/ranked.ts
 const seasonOf = (isoDay) => isoDay.slice(0, 7);
+const currentSeason = (now = /* @__PURE__ */ new Date()) => now.toISOString().slice(0, 7);
+const rankedHuntEvent = (week) => `rh:${week}`;
+function rankedHuntSeason(week) {
+	const start = weekStart(week);
+	return start ? currentSeason(start) : null;
+}
+const rankedHuntPoints = (won, stop) => won ? 120 : Math.min(108, Math.max(0, stop) * 12);
 const dailyLegendPoints = (won, stop) => won ? 40 : Math.min(27, Math.max(0, stop) * 3);
 const weeklyRebuildPoints = (stars, title) => Math.min(100, Math.max(0, stars) * 25 + (title ? 25 : 0));
 const weeklyCareerPoints = (legacy) => Math.min(100, Math.max(0, Math.round(legacy / 2)));
@@ -11194,7 +11787,8 @@ const SYNC_KEYS = [
 	"cv-pickem",
 	"cv-daily-draft",
 	"cv-your-career",
-	"cv-your-career-records"
+	"cv-your-career-records",
+	"cv-your-career-parked"
 ];
 const parse = (raw, fallback) => {
 	if (!raw) return fallback;
@@ -11238,7 +11832,12 @@ function mergeHunt(a, b) {
 			tries: max(r.tries, o.tries)
 		};
 	}
+	const ranked = {
+		...a.ranked ?? {},
+		...b.ranked ?? {}
+	};
 	return {
+		...Object.keys(ranked).length ? { ranked } : {},
 		runs: max(a.runs, b.runs),
 		wins: max(a.wins, b.wins),
 		bestStop: max(a.bestStop, b.bestStop),
@@ -11365,6 +11964,42 @@ function mergeOwners(a, b) {
 	}
 	return [...byKey.values()];
 }
+const readRun = (raw) => {
+	const r = parse(raw, null);
+	return r && r.v === 1 && Array.isArray(r.seasons) ? r : null;
+};
+const sameRun = (a, b) => a.seed === b.seed && a.name === b.name;
+/** Two copies of the same Your Career run: the one that has gone further. Two different runs: this device's. */
+function furtherRun(local, cloud) {
+	const a = readRun(local), b = readRun(cloud);
+	if (!a) return b ? cloud : local;
+	if (!b || !sameRun(a, b)) return local;
+	const at = (r) => (r.done ? 1e3 : 0) + r.seasons.length;
+	return at(b) > at(a) ? cloud : local;
+}
+/**
+* The runs set aside, put in order: each one once, at the point it got furthest, without the one being played (which
+* takes over a copy that got further). `dropped` is a run about to be replaced in the cloud because two devices were
+* each playing their own; an unfinished one joins the list instead of being lost.
+*/
+function tidyRuns(playing, lists, dropped) {
+	const lost = readRun(dropped), list = [];
+	for (const run of [...lost && !lost.done && lost.seasons.length ? [lost] : [], ...lists.flatMap((raw) => parse(raw, []))]) {
+		if (!run || !Array.isArray(run.seasons)) continue;
+		const now = readRun(playing);
+		if (now && sameRun(now, run)) {
+			playing = furtherRun(playing, JSON.stringify(run));
+			continue;
+		}
+		const at = list.findIndex((r) => sameRun(r, run));
+		if (at < 0) list.push(run);
+		else if (run.seasons.length > list[at].seasons.length) list[at] = run;
+	}
+	return {
+		playing,
+		parked: list.slice(0, 1)
+	};
+}
 /** Merges one stored value. `local` wins ties for per-device choices (the frame and floor you just equipped). */
 function mergeValue(key, local, cloud) {
 	if (key === "cv-activity-score") return JSON.stringify(mergeActivityScore(cleanActivityScore(parse(local, {})), cleanActivityScore(parse(cloud, {}))));
@@ -11406,7 +12041,8 @@ function mergeValue(key, local, cloud) {
 		case "cv-bonus-xp": return JSON.stringify(mergeBonusLog(readBonusLog(() => local), readBonusLog(() => cloud)));
 		case "cv-perfect-records": return JSON.stringify(mergePerfectRecords(loadPerfectRecords(() => local), loadPerfectRecords(() => cloud)));
 		case "cv-record-book": return JSON.stringify(mergeRecordBook(readRecordBook(() => local), readRecordBook(() => cloud)));
-		case "cv-your-career": return local;
+		case "cv-your-career": return furtherRun(local, cloud);
+		case "cv-your-career-parked": return local;
 		case "cv-your-career-records": {
 			const all = [...parse(local, []), ...parse(cloud, [])];
 			return JSON.stringify([...new Map(all.map((r) => [`${r.name}-${r.at}`, r])).values()].sort((a, b) => b.legacy - a.legacy).slice(0, 10));
@@ -11492,14 +12128,29 @@ function mergeValue(key, local, cloud) {
 		case "cv-my-ratings": return local;
 	}
 }
-function mergeStorage(local, cloud) {
+/**
+* Merges this device's values with the cloud's. `untouched` holds the CHOICE_KEYS this device hasn't changed since its
+* last sync; `changedThere` says the cloud's copy of a key isn't the one this device last saw.
+*/
+function mergeStorage(local, cloud, seen) {
 	const out = {};
 	for (const k of SYNC_KEYS) {
-		const v = mergeValue(k, local[k], cloud[k]);
+		const v = seen?.untouched.has(k) && cloud[k] ? k === "cv-your-career" && local[k] ? newerCopy(local[k], cloud[k]) : cloud[k] : mergeValue(k, local[k], cloud[k]);
 		if (v != null) out[k] = v;
+	}
+	if (seen) {
+		const mine = "cv-your-career", aside = "cv-your-career-parked", conflict = (k) => !seen.untouched.has(k) && seen.changedThere(k);
+		const { playing, parked } = tidyRuns(out[mine], conflict(aside) ? [local[aside], cloud[aside]] : [out[aside]], conflict(mine) ? cloud[mine] : void 0);
+		if (playing) out[mine] = playing;
+		if (out[aside] || parked.length) out[aside] = JSON.stringify(parked);
 	}
 	return out;
 }
+/** The cloud's run, unless it is an earlier point of the very run on this device. */
+const newerCopy = (local, cloud) => {
+	const a = readRun(local), b = readRun(cloud);
+	return a && b && sameRun(a, b) ? furtherRun(cloud, local) : cloud;
+};
 /** Careers: the newer copy of each (a retired one never goes back to active). */
 function mergeCareers(local, cloud) {
 	const byId = new Map(cloud.map((c) => [c.id, c]));
@@ -11614,6 +12265,7 @@ const emptyResume = () => ({
 //#endregion
 //#region src/career/bigMoments.ts
 const storyLegacy = (picks) => (picks ?? []).reduce((n, p) => n + (p.legacy ?? 0), 0);
+Object.keys(RACE_LABELS);
 //#endregion
 //#region src/career/career.ts
 function careerResume(meta) {
@@ -11720,11 +12372,122 @@ function encodeAvatar(look, frame = "none") {
 		f.toString(36)
 	].join(".");
 }
+/** The short picks on the profile's About card: a fixed list each, so nothing typed goes on show but the bio. */
+const ERAS = [
+	{
+		id: "60s",
+		name: "1960s"
+	},
+	{
+		id: "70s",
+		name: "1970s"
+	},
+	{
+		id: "80s",
+		name: "1980s"
+	},
+	{
+		id: "90s",
+		name: "1990s"
+	},
+	{
+		id: "00s",
+		name: "2000s"
+	},
+	{
+		id: "10s",
+		name: "2010s"
+	},
+	{
+		id: "20s",
+		name: "2020s"
+	}
+];
+const GM_STYLES = [
+	{
+		id: "rebuilder",
+		name: "Rebuilder"
+	},
+	{
+		id: "win-now",
+		name: "Win now"
+	},
+	{
+		id: "trader",
+		name: "Trade machine"
+	},
+	{
+		id: "draft",
+		name: "Draft and develop"
+	},
+	{
+		id: "analytics",
+		name: "Analytics"
+	},
+	{
+		id: "old-school",
+		name: "Old school"
+	},
+	{
+		id: "defense",
+		name: "Defense first"
+	},
+	{
+		id: "pace",
+		name: "Pace and space"
+	}
+];
+const FAVORITE_MODES = [
+	{
+		id: "gm",
+		name: "GM Mode"
+	},
+	{
+		id: "career",
+		name: "Career"
+	},
+	{
+		id: "hunt",
+		name: "League Hunt"
+	},
+	{
+		id: "milestone",
+		name: "Milestone Hunt"
+	},
+	{
+		id: "ranked",
+		name: "Ranked"
+	},
+	{
+		id: "perfect",
+		name: "82-0 Challenge"
+	},
+	{
+		id: "draft",
+		name: "All-Time Draft"
+	},
+	{
+		id: "rebuild",
+		name: "Rebuild"
+	},
+	{
+		id: "clutch",
+		name: "Clutch Calls"
+	},
+	{
+		id: "arcade",
+		name: "Quick games"
+	}
+];
+const pickOf = (list) => (raw) => typeof raw === "string" && list.some((x) => x.id === raw) ? raw : void 0;
+const cleanEra = pickOf(ERAS);
+const cleanStyle = pickOf(GM_STYLES);
+const cleanMode = pickOf(FAVORITE_MODES);
 /** Why a bio can't be shown, or null when it can (an empty bio is fine). */
 function bioProblem(raw) {
 	const bio = raw.replace(/\s+/g, " ").trim();
 	if (!bio) return null;
-	if (bio.length > 80) return `Keep it to 80 characters.`;
+	if (bio.length > 160) return `Keep it to 160 characters.`;
 	if (/[\p{Cc}\p{Cf}<>]/u.test(bio)) return "Use letters, numbers and everyday punctuation.";
 	if (/https?:|www\.|\.(com|net|org|gg|io|ru|xyz)\b/i.test(bio)) return "No links in your bio.";
 	if (!isClean(bio)) return "Pick different words.";
@@ -11747,6 +12510,10 @@ function readPublicProfile(read = localRead) {
 		if (featured) out.featured = featured;
 		if (bio) out.bio = bio;
 		if (banner !== "none") out.banner = banner;
+		const era = cleanEra(r.era), style = cleanStyle(r.style), mode = cleanMode(r.mode);
+		if (era) out.era = era;
+		if (style) out.style = style;
+		if (mode) out.mode = mode;
 		return out;
 	} catch {
 		return {};
@@ -11779,7 +12546,7 @@ function sanitizeBlob(raw) {
 		careers: b.careers.filter((c) => c && typeof c === "object").slice(0, 500)
 	};
 }
-function derive(blob, now = /* @__PURE__ */ new Date()) {
+function derive(blob, now = /* @__PURE__ */ new Date(), boostedXp = 0, rank) {
 	const read = objectRead(blob.storage);
 	const today = now.toISOString().slice(0, 10), thisWeek = weekKey(now);
 	const players = [];
@@ -11788,8 +12555,8 @@ function derive(blob, now = /* @__PURE__ */ new Date()) {
 	for (const m of blob.careers) {
 		const r = m.retired, name = cleanName(m.playerId);
 		if (m.status !== "retired" || !r || !name || !int(Math.round(r.legacy), 0, 400) || !Array.isArray(m.years) || !int(m.years.length, 1, 25)) continue;
-		if (m.mode === "sandbox") continue;
-		if (m.difficulty === "rookie" || m.mode === "yourplayer") {
+		if (!countsForCareerRewards(m)) continue;
+		if (careerRankReason(m)) {
 			counted.push(m);
 			continue;
 		}
@@ -11824,7 +12591,7 @@ function derive(blob, now = /* @__PURE__ */ new Date()) {
 	}
 	const careerCache = {
 		...careerCacheOf(counted),
-		careers: blob.careers.filter((c) => c && c.mode !== "sandbox").length,
+		careers: blob.careers.filter((c) => c && countsForCareerRewards(c)).length,
 		retired: players.length,
 		legacy: legacySum,
 		hallOfFame: hof
@@ -11885,20 +12652,32 @@ function derive(blob, now = /* @__PURE__ */ new Date()) {
 			detail: won ? `Beat the boss · ${w.wins}-${w.losses} in games` : `Reached series ${w.stop + 1} · ${w.wins}-${w.losses}`
 		});
 	}
+	if (rank?.confirmedRanked) ranked.push(...rank.confirmedRanked);
+	else for (const [week, result] of Object.entries(hunt.ranked ?? {})) {
+		const season = rankedHuntSeason(week);
+		if (!season || week < FIRST_WEEK || week > thisWeek || !result || rank && result.accountId !== void 0 && result.accountId !== rank.accountId || !int(result.stop, 0, 9) || !int(result.wins, 0, 10) || !int(result.losses, 0, 12)) continue;
+		const won = result.won === true;
+		if (won ? result.wins !== 10 || result.stop !== 9 : result.wins !== result.stop || result.losses < 1) continue;
+		ranked.push({
+			event: rankedHuntEvent(week),
+			season,
+			points: rankedHuntPoints(won, result.stop)
+		});
+	}
 	const p82 = loadPerfectRecords(read);
 	for (const [week, d] of Object.entries(perfectWeeks(p82))) {
 		if (!/^\d{4}-W\d{2}$/.test(week) || week < FIRST_WEEK || week > thisWeek || !int(d.score, 0, 6e4) || !int(d.w, 0, 82) || !int(d.l, 0, 82) || d.w + d.l > 82 || !int(d.pw, 0, 16) || !int(d.pl, 0, 12)) continue;
 		weekly.push({
-			board: "perfect",
+			board: perfectWeeklyBoard("perfect", week),
 			week,
 			score: d.score,
 			detail: `${d.w}-${d.l}${d.pw + d.pl ? ` · playoffs ${d.pw}-${d.pl}` : ""}${d.champion ? " · champions" : ""}`
 		});
 	}
-	for (const [week, d] of Object.entries(p82.weekCat ?? {})) {
+	for (const [week, d] of Object.entries(perfectCategoryWeeks(p82))) {
 		if (!/^\d{4}-W\d{2}$/.test(week) || week < FIRST_WEEK || week > thisWeek || !d || !int(d.score, 0, 6e4) || !int(d.w, 0, 82) || !int(d.l, 0, 82) || d.w + d.l > 82 || !int(d.pw, 0, 16) || !int(d.pl, 0, 12)) continue;
 		weekly.push({
-			board: "category",
+			board: perfectWeeklyBoard("category", week),
 			week,
 			score: d.score,
 			detail: `${d.w}-${d.l}${d.pw + d.pl ? ` · playoffs ${d.pw}-${d.pl}` : ""}${d.champion ? " · champions" : ""}`
@@ -11992,7 +12771,7 @@ function derive(blob, now = /* @__PURE__ */ new Date()) {
 			});
 		}
 	} catch {}
-	const parts = xpParts(readWithCareers), xp = totalXp(parts);
+	const parts = xpParts(readWithCareers, boostedXp), xp = totalXp(parts);
 	const legacy = readLegacy(read), gm = legacyTotals(legacy);
 	const bySeason = {};
 	for (const e of ranked) bySeason[e.season] = (bySeason[e.season] ?? 0) + e.points;
@@ -12001,6 +12780,7 @@ function derive(blob, now = /* @__PURE__ */ new Date()) {
 	const stats = {
 		favoriteTeam: REAL_FRANCHISES.find((t) => t.id === favorites.team)?.city ?? "",
 		favoritePlayer: favorites.playerName ?? favorites.player ?? "",
+		favoritePlayers: favoritePlayers(favorites).map((p) => cleanName(p.name, 40)).filter((n) => !!n),
 		ranked: bySeason,
 		rankedBest: tierFor(rankedBest).tier.id,
 		seasons: gm.seasons,
@@ -12088,6 +12868,9 @@ function publicExtras(read, level, gmAchievements, modeAchievements) {
 		featured,
 		bio: pick.bio ?? null,
 		banner: pick.banner ?? "none",
+		era: pick.era ?? null,
+		gmStyle: pick.style ?? null,
+		favoriteMode: pick.mode ?? null,
 		activity,
 		playAreas
 	};
@@ -12156,6 +12939,7 @@ function publicAvatar(blob, level, honors, owner = false) {
 		frame = JSON.parse(read("cv-profile-equip") ?? "{}").avatarFrame;
 	} catch {}
 	const f = avatarFrameDef(frame);
+	if (f.passTier != null && !owner && !bought.includes(f.id)) return encodeAvatar(look, "none");
 	const modes = f.modes ? earnedModeAchievements(read) : [];
 	const hours = playTime(read, /* @__PURE__ */ new Date()).playSeconds / 3600;
 	const ok = owner || (f.staff ? false : f.account ? true : f.hours != null ? hours >= f.hours : f.modes ? f.modes.some((m) => modes.includes(m)) : f.honors ? f.honors.some((h) => honors.includes(h)) : f.level != null ? level >= f.level : true);
@@ -12301,11 +13085,16 @@ async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch)
 		};
 		blob = {
 			...blob,
-			storage: await addServerDeliveries(blob.storage, id, env, f)
+			storage: await addServerDeliveries(blob.storage, id, env, f, user.created_at, now)
 		};
 		const size = JSON.stringify(blob).length;
 		if (size > 6e6) return tooLarge(size);
-		const d = derive(blob, now);
+		const base = derive(blob, now, 0, { accountId: id });
+		const events = await eventReceipts(env, id, base.weekly, loadRelics((k) => blob.storage[k] ?? null).deliveries ?? {}, now, f);
+		if (events.length) blob = {
+			...blob,
+			storage: addReceipts(blob.storage, events)
+		};
 		const own = (rows) => rows.map((r) => ({
 			...r,
 			user_id: id
@@ -12317,17 +13106,52 @@ async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch)
 			updated_at: now.toISOString()
 		}], "user_id", f);
 		const current = (await rest(env, "GET", `profiles?id=eq.${id}&select=stats,role`, void 0, void 0, f).catch(() => rest(env, "GET", `profiles?id=eq.${id}&select=stats`, void 0, void 0, f)))?.[0];
+		const previousParts = current?.stats?.xpParts;
+		const previousBonus = Math.max(0, Number(previousParts?.developerBoost) || 0);
+		const previousBase = previousParts && Object.values(previousParts).every(Number.isSafeInteger) ? Object.entries(previousParts).reduce((sum, [key, value]) => sum + (key === "developerBoost" ? 0 : value), 0) : null;
+		const bonusResult = await rest(env, "POST", "rpc/cv_sync_reward_xp", {
+			player_id: id,
+			base_xp: base.profile.xp,
+			previous_base: previousBase
+		}, void 0, f).catch(() => null);
+		const bonus = typeof bonusResult === "number" && Number.isSafeInteger(bonusResult) ? bonusResult : previousBonus;
 		const owner = current?.role === "owner";
+		const hunt = base.ranked.filter((row) => row.event.startsWith("rh:"));
+		let rankedHuntFailed = false;
+		let confirmedRanked = [];
+		if (!owner) try {
+			if (hunt.length) await rest(env, "POST", "ranked_events?on_conflict=user_id,event", own(hunt), "resolution=ignore-duplicates,return=minimal", f);
+			const rows = await rest(env, "GET", `ranked_events?${eq}&select=event,season,points&or=(event.like.rh:*,event.like.cc:*)`, void 0, void 0, f);
+			if (!Array.isArray(rows)) throw new Error("Ranked receipts were unavailable.");
+			confirmedRanked = rows;
+		} catch (error) {
+			console.error("sync: ranked receipts unavailable", error);
+			rankedHuntFailed = true;
+		}
+		const d = bonus > 0 || hunt.length || confirmedRanked.length ? derive(blob, now, bonus, {
+			accountId: id,
+			confirmedRanked
+		}) : base;
 		const previous = Array.isArray(current?.stats?.honors) ? current.stats.honors.filter((h) => typeof h === "string") : [];
 		let honors = previous;
 		try {
-			if (!owner) honors = await computeHonors(env, id, d, now, previous, f);
+			if (!owner && !rankedHuntFailed) honors = await computeHonors(env, id, d, now, previous, f);
+			if (!owner) honors = [.../* @__PURE__ */ new Set([...honors, ...await awardHonors(env, id, f)])].sort();
 			const ghost = (await rest(env, "GET", `hunt_ghosts?${eq}&select=rating`, void 0, void 0, f))?.[0];
 			if (ghost && !owner && !honors.includes("pvp-10") && await pvpHonor(env, id, ghost.rating, f)) honors = [...honors, "pvp-10"].sort();
 		} catch {}
 		const avatar = publicAvatar(blob, d.profile.level, honors, owner);
 		if (avatar) await rest(env, "PATCH", `profiles?id=eq.${id}`, { avatar }, "return=minimal", f).catch(() => null);
 		const stamp = now.toISOString();
+		const stats = {
+			...d.profile.stats,
+			...rankedHuntFailed ? {
+				ranked: current?.stats?.ranked ?? {},
+				rankedBest: current?.stats?.rankedBest ?? "bronze"
+			} : {},
+			honors,
+			lastSeen: stamp
+		};
 		const weeklyRow = (w) => ({
 			...w,
 			updated_at: stamp
@@ -12336,14 +13160,10 @@ async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch)
 			["profile", rest(env, "PATCH", `profiles?id=eq.${id}`, {
 				level: d.profile.level,
 				xp: d.profile.xp,
-				stats: {
-					...d.profile.stats,
-					honors,
-					lastSeen: stamp
-				},
+				stats,
 				updated_at: stamp
 			}, "return=minimal", f)],
-			["achievements", rest(env, "DELETE", `user_achievements?${eq}`, void 0, "return=minimal", f).then(() => upsert(env, "user_achievements", own(d.achievements.map((a) => ({ achievement_id: a }))), "user_id,achievement_id", f))],
+			["achievements", rankedHuntFailed ? Promise.resolve(null) : rest(env, "DELETE", `user_achievements?${eq}`, void 0, "return=minimal", f).then(() => upsert(env, "user_achievements", own(d.achievements.map((a) => ({ achievement_id: a }))), "user_id,achievement_id", f))],
 			["created_players", upsert(env, "created_players", own(d.players), "user_id,career_id", f)],
 			...[...new Set(d.weekly.map((w) => w.board))].map((board) => [`weekly:${board}`, upsert(env, "weekly_scores", own(d.weekly.filter((w) => w.board === board).map(weeklyRow)), "board,week,user_id", f)]),
 			["daily_legend", upsert(env, "daily_legend", own(d.daily), "day,user_id", f)],
@@ -12352,16 +13172,18 @@ async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch)
 				...c,
 				updated_at: stamp
 			}))), "code,user_id", f)],
-			["ranked_events", upsert(env, "ranked_events", own(d.ranked), "user_id,event", f)]
+			["ranked_events", upsert(env, "ranked_events", own(d.ranked.filter((row) => !row.event.startsWith("rh:") && !row.event.startsWith("cc:"))), "user_id,event", f)]
 		];
 		const settled = await Promise.allSettled(writes.map(([, w]) => w));
 		const skipped = writes.map(([name], i) => settled[i].status === "rejected" ? name : null).filter((n) => !!n);
 		if (skipped.length) console.error("sync: skipped", skipped.join(", "), settled.filter((r) => r.status === "rejected").map((r) => String(r.reason)).join(" | "));
+		if (rankedHuntFailed) skipped.push("ranked_hunt");
 		return json$3({
 			ok: true,
 			vault: blob.storage["cv-relics"],
 			level: d.profile.level,
 			xp: d.profile.xp,
+			rewardXp: bonus,
 			honors,
 			avatar,
 			owner,

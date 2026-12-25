@@ -31,7 +31,7 @@ export function chemistry(cards: HuntCard[], era?: HuntEra): ChemistryBond[] {
     return [...m.entries()].filter(([, v]) => v.length >= 2);
   };
   for (const [, list] of group(c => `${c.team}@${c.end}`)) {
-    bonds.push({ kind: 'teammates', label: `${list[0].end - 1}-${String(list[0].end).slice(2)} ${list[0].teamName} teammates`, cards: list.map(c => c.id), bonus: list.length >= 3 ? 3 : 2 });
+    bonds.push({ kind: 'teammates', label: `${list[0].end} ${list[0].teamName} teammates`, cards: list.map(c => c.id), bonus: list.length >= 3 ? 3 : 2 });
   }
   const inTeammates = new Set(bonds.flatMap(b => b.cards));
   for (const [, list] of group(c => c.franchise)) {

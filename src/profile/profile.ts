@@ -1,5 +1,6 @@
 import { rewardBonusXp } from './rewardMultipliers';
 import { readActivityScore, activityScore } from './activityScore';
+import { countsForCareerRewards } from '../career/modes';
 import { readPickemWins, PICKEM_XP } from './pickem';
 import { readDailyDraftWith, dailyDraftXp } from '../arcade/dailyDraft';
 import { seasonTier, seasonRule, seasonHow } from '../retention/season';
@@ -9,7 +10,7 @@ import { avatarItem, type AvatarCategory } from './avatar';
 import { loadRecords } from '../hunt/storage';
 import { loadRebuildRecords } from '../simulation/rebuildChallenge';
 import { loadWeeklyRecords } from '../retention/weekly';
-import { loadPerfectRecords } from '../perfect/storage';
+import { loadPerfectRecords, perfectDailyDays } from '../perfect/storage';
 import { readBonusLog, bonusXp } from '../retention/modeOfWeek';
 import { dailyGoalXp } from './dailyGoals';
 import { readArcade, arcadeXp } from '../arcade/storage';
@@ -40,8 +41,7 @@ const CAREER_KEY = 'cv-profile-careers';
 type CareerLike = { mode?: string; retired?: { legacy: number; hallOfFame: string; rank?: number | null }; years?: { stats?: { points?: number }; awards?: { key: string }[] }[] };
 /** The career summary behind XP and the Career achievements (the server builds the same one from synced careers). */
 export function careerCacheOf(all: CareerLike[]): CareerXpCache {
-  // Create Anything careers are just for fun: no XP, achievements or Trophy Road.
-  const metas = all.filter(m => m.mode !== 'sandbox');
+  const metas = all.filter(countsForCareerRewards);
   const retired = metas.filter(m => m.retired);
   const awards = (m: CareerLike, key: string) => (m.years ?? []).reduce((n, y) => n + (y.awards ?? []).filter(a => a.key === key).length, 0);
   const points = (m: CareerLike) => (m.years ?? []).reduce((n, y) => n + (y.stats?.points ?? 0), 0);
@@ -85,7 +85,7 @@ export function xpParts(read: Read = localRead, boosted = read === localRead ? r
   const c = careerCache(read);
   const weeks = Object.values(loadWeeklyRecords(read)).reduce((n, w) => n + (w.rebuild ? 1 : 0) + (w.career ? 1 : 0), 0);
   const goals = dailyGoalXp(read);
-  const p820 = loadPerfectRecords(read), p820Days = Object.keys(p820.daily ?? {}).length;
+  const p820 = loadPerfectRecords(read), p820Days = perfectDailyDays(p820);
   const bonus = bonusXp(readBonusLog(read));
   const arcade = arcadeXp(readArcade(read));
   const missions = readMissions(read), done = missionsClaimed(missions);

@@ -22,8 +22,7 @@ describe('trade counter-offers in the Trade page', () => {
     render(<Harness />);
     const theirs = [...them.seasons].sort((a, b) => calculateOverall(b) - calculateOverall(a))[1];
     const mine = [...me.seasons].sort((a, b) => calculateOverall(a) - calculateOverall(b))[0];
-    const boxes = screen.getAllByRole('checkbox');
-    const labelFor = (id: string) => boxes.find(b => b.closest('label')?.textContent?.includes(id))!;
+    const labelFor = (id: string) => screen.getByRole('checkbox', { name: `Include ${id} in trade` });
     fireEvent.click(labelFor(mine.playerId));
     fireEvent.click(labelFor(theirs.playerId));
     fireEvent.click(screen.getByRole('button', { name: /Propose Trade/ }));

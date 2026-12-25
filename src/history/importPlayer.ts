@@ -2,7 +2,8 @@ import type { NbaHistory, HistPlayer } from './nbaHistoryData';
 import { NBA_HISTORY_DATASET } from './datasetInfo';
 import { franchiseRatings } from './ratingSmoothing';
 import { seedFor } from './historicalLeague';
-import { buildRealPlayer } from './realPlayers';
+import { buildRealPlayer, type HistoricalAttributeModel } from './realPlayers';
+import { archiveOverall } from './impactProfiles';
 import { realJerseyNumber, plausibleJerseyNumber } from './jerseyNumbers';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
@@ -39,18 +40,19 @@ export function importableSeasons(h: NbaHistory, p: HistPlayer): ImportableSeaso
     const rs = rows.filter(r => r.season === end);
     const agg = rs.find(r => r.isAggregate) ?? rs[0];
     const g = agg.stats.g ?? 0;
-    return { end, team: rs.filter(r => !r.isAggregate).map(r => r.team).join('/') || agg.team, age: agg.age, ovr: franchiseRatings(h).get(p.idx)?.get(end)?.ovr ?? null,
+    const rating = franchiseRatings(h).get(p.idx)?.get(end);
+    return { end, team: rs.filter(r => !r.isAggregate).map(r => r.team).join('/') || agg.team, age: agg.age, ovr: rating ? archiveOverall(h, agg, rating.ovr) : null,
       ppg: g ? Math.round(((agg.stats.pts ?? 0) / g) * 10) / 10 : null };
   });
 }
 
 /** Adds the player (as of END year `end`) to `teamId`'s roster, or to free agency when `teamId` is null. */
-export function importHistoricalPlayer(h: NbaHistory, realId: string, end: number, league: League, extras: GMLeagueExtras, teamId: string | null): { league: League; extras: GMLeagueExtras; playerId: string } {
+export function importHistoricalPlayer(h: NbaHistory, realId: string, end: number, league: League, extras: GMLeagueExtras, teamId: string | null, attributeModel?: HistoricalAttributeModel): { league: League; extras: GMLeagueExtras; playerId: string } {
   const hp = h.byId.get(realId);
   if (!hp) throw new Error(`No player ${realId} in the NBA history data.`);
   const season = importableSeasons(h, hp).find(s => s.end === end);
-  if (!season) throw new Error(`${hp.displayName} did not play in ${end - 1}-${String(end).slice(2)}.`);
-  const seed = { ...seedFor(h, hp, end, [end - 1, end, end - 2]), frames: [] };
+  if (!season) throw new Error(`${hp.displayName} did not play in the ${end} season.`);
+  const seed = { ...seedFor(h, hp, end, [end - 1, end, end - 2], attributeModel), frames: [] };
   const age = season.age ?? 27;
   const built = buildRealPlayer(seed, league.season ?? String(end - 1), teamId, age, seed.rating.ovr, NBA_HISTORY_DATASET);
   const playerId = uniquePlayerId(hp.displayName, collectPlayerIds(league, extras));
@@ -63,7 +65,7 @@ export function importHistoricalPlayer(h: NbaHistory, realId: string, end: numbe
     ...built, playerId, firstName: built.firstName, lastName: built.lastName, teamId, jerseyNumber: jersey,
     importedFrom: { season: end, realId },
     real: built.real ? { ...built.real, frames: [], coverageEndYear: Number(league.season) } : built.real,
-  }, 'created', `Brought in from ${end - 1}-${String(end).slice(2)} (${season.team}) by Sandbox import`, teamId ?? undefined);
+  }, 'created', `Brought in from the ${end} season (${season.team}) by Sandbox import`, teamId ?? undefined);
   if (!team) return { league, extras: { ...extras, freeAgents: [...extras.freeAgents, player] }, playerId };
   const contracts = { ...extras.contracts, [playerId]: { playerId, teamId: team.teamId, annualSalary: computeAskingSalary(calculateOverall(player), extras.capSettings), yearsRemaining: 2, playerOption: false, teamOption: false } };
   return { league: { ...league, teams: league.teams.map(t => t.teamId === team.teamId ? { ...t, seasons: [...t.seasons, player] } : t) }, extras: { ...extras, contracts }, playerId };

@@ -5,10 +5,10 @@ import { useState } from 'react';
 import type { League } from '../simulation/league';
 import { computeStandings } from '../simulation/league';
 import {
-  computeTeamOverallSum, computeTeamOverallAverage, computeTeamStatus, teamLeader,
+  computeTeamStatus, teamLeader,
   getRotationOrder, moveInRotation, moveToPosition, primaryPosition,
 } from '../simulation/teamStatus';
-import { calculateOverall } from '../simulation/engine/overall';
+import { displayOverall, displayPotential } from '../simulation/engine/overall';
 import { computeTradeValue } from '../simulation/gm';
 import { perGameAverages } from '../simulation/careerStats';
 import type { PlayerSeason } from '../simulation/types';
@@ -33,8 +33,8 @@ export function YourTeamPage({ league, controlledTeamId, onSelectPlayer, onChang
   const standings = computeStandings(league);
   const row = standings.find((r) => r.teamId === controlledTeamId) ?? null;
   const status = computeTeamStatus(team, row);
-  const overallSum = computeTeamOverallSum(team);
-  const overallAvg = computeTeamOverallAverage(team);
+  const overallSum = team.seasons.reduce((sum, player) => sum + displayOverall(player), 0);
+  const overallAvg = overallSum / Math.max(1, team.seasons.length);
   const leader = teamLeader(team);
 
   const order = getRotationOrder(team);
@@ -89,8 +89,8 @@ export function YourTeamPage({ league, controlledTeamId, onSelectPlayer, onChang
         </td>
         <td>{primaryPosition(s)}</td>
         <td>{s.age}</td>
-        <td>{calculateOverall(s)}</td>
-        <td>{s.development.potential.toFixed(0)}</td>
+        <td>{displayOverall(s)}</td>
+        <td>{displayPotential(s)}</td>
         <td>{computeTradeValue(s).toFixed(0)}</td>
         <td>{avg.gamesPlayed > 0 ? stat1(avg.ppg) : '—'}</td>
         <td>{avg.gamesPlayed > 0 ? stat1(avg.rpg) : '—'}</td>

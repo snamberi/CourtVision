@@ -61,16 +61,16 @@ export function packResult(result: GameResult): GameResult {
  * Returns the same league object when there is nothing new to pack, so React state stays stable.
  */
 export function compactLeagueLogs(league: League, keepRecentRounds = 1): League {
-  const played = league.schedule.filter(g => g.played && g.result);
-  if (!played.length) return compactBracket(league, keepRecentRounds === 0);
-  const lastRound = Math.max(...played.map(g => g.round));
-  let changed = false;
-  const schedule = league.schedule.map(g => {
-    if (!g.result || g.result.packedLog || !g.result.possessionLog.length || g.round > lastRound - keepRecentRounds) return g;
-    changed = true;
-    return { ...g, result: packResult(g.result) };
-  });
-  return compactBracket(changed ? { ...league, schedule } : league, keepRecentRounds === 0);
+  let lastRound = -Infinity;
+  for (const game of league.schedule) if (game.played && game.result) lastRound = Math.max(lastRound, game.round);
+  let schedule: League['schedule'] | undefined;
+  if (lastRound !== -Infinity) for (let i = 0; i < league.schedule.length; i++) {
+    const game = league.schedule[i];
+    if (!game.result || game.result.packedLog || !game.result.possessionLog.length || game.round > lastRound - keepRecentRounds) continue;
+    schedule ??= league.schedule.slice();
+    schedule[i] = { ...game, result: packResult(game.result) };
+  }
+  return compactBracket(schedule ? { ...league, schedule } : league, keepRecentRounds === 0);
 }
 function compactBracket(league: League, all: boolean): League {
   const bracket = league.playoffBracket;

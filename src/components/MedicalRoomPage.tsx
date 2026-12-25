@@ -1,5 +1,5 @@
 import type { League } from '../simulation/league';
-import { calculateOverall } from '../simulation/engine/overall';
+import { displayOverall } from '../simulation/engine/overall';
 import { chooseTreatment, medicalState, pendingDecisions, REST_LABEL, setRestPlan, treatmentOptions, type RestPlan } from '../simulation/medical';
 import { PixelIcon } from './PixelIcon';
 
@@ -18,7 +18,7 @@ export function MedicalRoomPage({ league, controlledTeamId, onChange, onSelectPl
   const decisions = pendingDecisions(league, team.teamId);
   const out = Object.values(league.injuries ?? {}).filter(r => r.teamId === team.teamId && r.treatment);
   const fragile = team.seasons.filter(p => med.fragile[p.playerId]);
-  const rotation = [...team.seasons].sort((a, b) => b.minutes.target - a.minutes.target || calculateOverall(b) - calculateOverall(a)).slice(0, 10);
+  const rotation = [...team.seasons].sort((a, b) => b.minutes.target - a.minutes.target || displayOverall(b) - displayOverall(a)).slice(0, 10);
 
   return <div className="medical-room">
     <header><span className="pixel-eyebrow">TRAINING STAFF</span><h2><PixelIcon name="warning" size={24} /> Medical Room</h2></header>
@@ -46,7 +46,7 @@ export function MedicalRoomPage({ league, controlledTeamId, onChange, onSelectPl
       <p className="hint-text">Resting a player keeps his workload down, and with it his fatigue and injury risk. Rested games are regular-season only; everyone plays in the playoffs.</p>
       <div className="finances-table-wrap"><table className="db-table"><thead><tr><th className="col-name">Player</th><th>OVR</th><th>Age</th><th>Workload</th><th>Plan</th></tr></thead><tbody>
         {rotation.map(p => { const load = Math.round(p.training?.workload ?? 0); return <tr key={p.playerId}>
-          <td className="col-name">{p.playerId}</td><td>{calculateOverall(p)}</td><td>{p.age}</td>
+          <td className="col-name">{p.playerId}</td><td>{displayOverall(p)}</td><td>{p.age}</td>
           <td className={load >= 70 ? 'minus' : undefined}>{load}{load >= 70 ? ' (heavy)' : ''}</td>
           <td><select aria-label={`Rest plan for ${p.playerId}`} value={med.rest[p.playerId] ?? 'none'} onChange={e => onChange(setRestPlan(league, p.playerId, e.target.value as RestPlan))}>
             {(Object.keys(REST_LABEL) as RestPlan[]).map(k => <option key={k} value={k}>{REST_LABEL[k]}</option>)}</select></td></tr>; })}

@@ -67,7 +67,9 @@ export function OnlineLeaguesPage({ onExit, onOpen }: { onExit: () => void; onOp
 }
 
 function JoinLeague({ onJoined }: { onJoined: () => void }) {
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(() => {
+    try { return sessionStorage.getItem('courtvision:onlineInvite') ?? ''; } catch { return ''; }
+  });
   const [peek, setPeek] = useState<Peek | null>(null);
   const [team, setTeam] = useState('');
   const [msg, setMsg] = useState<string | null>(null);

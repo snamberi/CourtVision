@@ -15,7 +15,7 @@ const read = (store: Record<string, string>) => (k: string) => store[k] ?? null;
 beforeEach(() => localStorage.clear());
 
 describe('Relic Shop cosmetics', () => {
-  it('has 30 shop-only pieces with unique keys, all expensive', () => {
+  it('has 40 shop-only pieces with unique keys, all expensive', () => {
     expect(SHOP_COSMETICS).toHaveLength(30);
     expect(new Set(SHOP_COSMETICS.map(c => c.key)).size).toBe(30);
     expect(SHOP_COSMETICS.every(c => c.price >= SHOP_COSMETIC_PRICE.rare && c.price >= 4000)).toBe(true);

@@ -6,7 +6,7 @@ import { beginNewSeasonRoster, finalizeNewSeasonSchedule } from '../simulation/s
 import { computeFinalsMVP } from '../simulation/awards';
 import { getPlayerAwardsHistory, teamTrophyEntries } from '../simulation/leagueAnalytics';
 import { generateNewsFeed } from '../simulation/news';
-import { cupGroupStageComplete, cupGroupTable, cupLines, setupCup } from '../simulation/cup';
+import { advanceCup, cupGroupStageComplete, cupGroupTable, cupLines, setupCup } from '../simulation/cup';
 
 describe('In-Season Cup', { timeout: 60_000 }, () => {
   const { league: base, extras } = generateFullLeague(61, 30, 13, 82, '2026');
@@ -48,6 +48,10 @@ describe('In-Season Cup', { timeout: 60_000 }, () => {
     expect(computeStandings(l).reduce((n, r) => n + r.wins, 0)).toBe(played);
     expect(cupLines(l).some(x => x.playerId === c.mvpId)).toBe(true);
     expect(generateNewsFeed(l, extras, 500).some(n => n.id.endsWith('cup:champion'))).toBe(true);
+    const lightweight = advanceCup({ ...l, cup: { ...c, knockout: undefined } }, true).cup;
+    expect(lightweight?.knockout).toEqual(c.knockout?.map(({ replay: _replay, ...box }) => box));
+    expect(lightweight?.mvpId).toBe(c.mvpId);
+    expect(lightweight?.allCup).toEqual(c.allCup);
   });
 
   it('shorter seasons still hold a Cup', () => {

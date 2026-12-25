@@ -1,4 +1,7 @@
-import { addServerDeliveries } from './deliveries';
+import type { RankedEvent } from '../src/cloud/ranked';
+import { addReceipts, addServerDeliveries } from './deliveries';
+import { awardHonors, eventReceipts } from './perks';
+import { loadRelics } from '../src/relics/relics';
 import { derive, sanitizeBlob, publicAvatar } from './derive';
 import { mergeStorage, mergeCareers } from '../src/cloud/merge';
 import { computeHonors, pvpHonor } from './honors';
@@ -64,15 +67,18 @@ export async function handleSync(req: Request, env: SupaEnv | null, now = new Da
     if (stored && now.getTime() - Date.parse(stored.updated_at) < MIN_GAP_MS) return json({ error: 'Syncing too often.', retry: true }, 429);
     const prev = stored ? sanitizeBlob(stored.data) : null;
     if (prev) blob = { ...blob, storage: mergeStorage(blob.storage, prev.storage), careers: mergeCareers(careerRows(blob.careers), careerRows(prev.careers)) };
-    blob = { ...blob, storage: await addServerDeliveries(blob.storage, id, env, f) };
+    blob = { ...blob, storage: await addServerDeliveries(blob.storage, id, env, f, user.created_at, now) };
     const size = JSON.stringify(blob).length;
     if (size > MAX_RAW_BYTES) return tooLarge(size);
-    const base = derive(blob, now);
+    const base = derive(blob, now, 0, { accountId: id });
+    // Community events this player took part in (their weekly results are worked out by now).
+    const events = await eventReceipts(env, id, base.weekly, loadRelics(k => blob!.storage[k] ?? null).deliveries ?? {}, now, f);
+    if (events.length) blob = { ...blob, storage: addReceipts(blob.storage, events) };
     const own = <T extends object>(rows: T[]) => rows.map(r => ({ ...r, user_id: id }));
     await upsert(env, 'progress', [{ user_id: id, data: blob, size, updated_at: now.toISOString() }], 'user_id', f);
     // Leaderboard honors: compared with everyone else now; once earned they stay. A failure keeps what was there.
     // A database without the role column yet reads without it.
-    const current = ((await rest(env, 'GET', `profiles?id=eq.${id}&select=stats,role`, undefined, undefined, f).catch(() => rest(env, 'GET', `profiles?id=eq.${id}&select=stats`, undefined, undefined, f))) as { stats?: { honors?: unknown; xpParts?: Record<string, number> }; role?: string | null }[] | null)?.[0];
+    const current = ((await rest(env, 'GET', `profiles?id=eq.${id}&select=stats,role`, undefined, undefined, f).catch(() => rest(env, 'GET', `profiles?id=eq.${id}&select=stats`, undefined, undefined, f))) as { stats?: { honors?: unknown; xpParts?: Record<string, number>; ranked?: Record<string, number>; rankedBest?: string }; role?: string | null }[] | null)?.[0];
     const previousParts = current?.stats?.xpParts;
     const previousBonus = Math.max(0, Number(previousParts?.developerBoost) || 0);
     const previousBase = previousParts && Object.values(previousParts).every(Number.isSafeInteger)
@@ -81,13 +87,28 @@ export async function handleSync(req: Request, env: SupaEnv | null, now = new Da
     const bonusResult = await rest(env, 'POST', 'rpc/cv_sync_reward_xp',
       { player_id: id, base_xp: base.profile.xp, previous_base: previousBase }, undefined, f).catch(() => null);
     const bonus = typeof bonusResult === 'number' && Number.isSafeInteger(bonusResult) ? bonusResult : previousBonus;
-    const d = bonus > 0 ? derive(blob, now, bonus) : base;
     const owner = current?.role === 'owner';
+    const hunt = base.ranked.filter(row => row.event.startsWith('rh:'));
+    let rankedHuntFailed = false;
+    let confirmedRanked: RankedEvent[] = [];
+    if (!owner) {
+      try {
+        if (hunt.length) await rest(env, 'POST', 'ranked_events?on_conflict=user_id,event', own(hunt), 'resolution=ignore-duplicates,return=minimal', f);
+        const rows = await rest(env, 'GET', `ranked_events?${eq}&select=event,season,points&or=(event.like.rh:*,event.like.cc:*)`, undefined, undefined, f);
+        if (!Array.isArray(rows)) throw new Error('Ranked receipts were unavailable.');
+        confirmedRanked = rows as RankedEvent[];
+      } catch (error) {
+        console.error('sync: ranked receipts unavailable', error);
+        rankedHuntFailed = true;
+      }
+    }
+    const d = bonus > 0 || hunt.length || confirmedRanked.length ? derive(blob, now, bonus, { accountId: id, confirmedRanked }) : base;
     const previous = Array.isArray(current?.stats?.honors) ? (current!.stats!.honors as unknown[]).filter((h): h is string => typeof h === 'string') : [];
     let honors = previous;
     try {
       // The owner is on no board, so it earns no board honors either.
-      if (!owner) honors = await computeHonors(env, id, d, now, previous, f);
+      if (!owner && !rankedHuntFailed) honors = await computeHonors(env, id, d, now, previous, f);
+      if (!owner) honors = [...new Set([...honors, ...await awardHonors(env, id, f)])].sort();
       const ghost = ((await rest(env, 'GET', `hunt_ghosts?${eq}&select=rating`, undefined, undefined, f)) as { rating: number }[] | null)?.[0];
       if (ghost && !owner && !honors.includes('pvp-10') && await pvpHonor(env, id, ghost.rating, f)) honors = [...honors, 'pvp-10'].sort();
     } catch { /* keep the honors already earned */ }
@@ -97,21 +118,27 @@ export async function handleSync(req: Request, env: SupaEnv | null, now = new Da
     // Each public table on its own: one a database rejects (an older schema without a newer weekly board, say) is
     // skipped and logged, and never fails the sync: the progress itself is already saved above.
     const stamp = now.toISOString();
+    const stats = {
+      ...d.profile.stats,
+      ...(rankedHuntFailed ? { ranked: current?.stats?.ranked ?? {}, rankedBest: current?.stats?.rankedBest ?? 'bronze' } : {}),
+      honors, lastSeen: stamp,
+    };
     const weeklyRow = (w: (typeof d.weekly)[number]) => ({ ...w, updated_at: stamp });
     const writes: [string, Promise<unknown>][] = [
-      ['profile', rest(env, 'PATCH', `profiles?id=eq.${id}`, { level: d.profile.level, xp: d.profile.xp, stats: { ...d.profile.stats, honors, lastSeen: stamp }, updated_at: stamp }, 'return=minimal', f)],
-      ['achievements', rest(env, 'DELETE', `user_achievements?${eq}`, undefined, 'return=minimal', f).then(() => upsert(env, 'user_achievements', own(d.achievements.map(a => ({ achievement_id: a }))), 'user_id,achievement_id', f))],
+      ['profile', rest(env, 'PATCH', `profiles?id=eq.${id}`, { level: d.profile.level, xp: d.profile.xp, stats, updated_at: stamp }, 'return=minimal', f)],
+      ['achievements', rankedHuntFailed ? Promise.resolve(null) : rest(env, 'DELETE', `user_achievements?${eq}`, undefined, 'return=minimal', f).then(() => upsert(env, 'user_achievements', own(d.achievements.map(a => ({ achievement_id: a }))), 'user_id,achievement_id', f))],
       ['created_players', upsert(env, 'created_players', own(d.players), 'user_id,career_id', f)],
       // One write per weekly board, so a board the database does not allow yet (82-0, the quick games) skips alone.
       ...[...new Set(d.weekly.map(w => w.board))].map((board): [string, Promise<unknown>] => [`weekly:${board}`, upsert(env, 'weekly_scores', own(d.weekly.filter(w => w.board === board).map(weeklyRow)), 'board,week,user_id', f)]),
       ['daily_legend', upsert(env, 'daily_legend', own(d.daily), 'day,user_id', f)],
       ['rebuild_records', upsert(env, 'rebuild_records', own(d.rebuild), 'scenario,user_id', f)],
       ['code_results', upsert(env, 'code_results', own(d.codes.map(c => ({ ...c, updated_at: stamp }))), 'code,user_id', f)],
-      ['ranked_events', upsert(env, 'ranked_events', own(d.ranked), 'user_id,event', f)],
+      ['ranked_events', upsert(env, 'ranked_events', own(d.ranked.filter(row => !row.event.startsWith('rh:') && !row.event.startsWith('cc:'))), 'user_id,event', f)],
     ];
     const settled = await Promise.allSettled(writes.map(([, w]) => w));
     const skipped = writes.map(([name], i) => (settled[i].status === 'rejected' ? name : null)).filter((n): n is string => !!n);
     if (skipped.length) console.error('sync: skipped', skipped.join(', '), settled.filter(r => r.status === 'rejected').map(r => String((r as PromiseRejectedResult).reason)).join(' | '));
+    if (rankedHuntFailed) skipped.push('ranked_hunt');
     return json({ ok: true, vault: blob.storage['cv-relics'], level: d.profile.level, xp: d.profile.xp, rewardXp: bonus, honors, avatar, owner, ...(skipped.length ? { skipped } : {}) });
   } catch (e) {
     console.error('sync: failed', e instanceof Error ? e.message : String(e));

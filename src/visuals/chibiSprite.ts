@@ -1,5 +1,7 @@
-import { playerTraits, mix, outlineGrid, gridToPaths, type HairStyle, type BeardStyle, type HatStyle, type SpriteGrid, type SpritePath } from './playerSprite';
+import { playerTraits, mix, gridToPaths, type HairStyle, type BeardStyle, type HatStyle, type SpritePath } from './playerSprite';
 import type { ActionLook, Pose } from './actionSprites';
+import { PLAYER_PIXEL_SCALE, RIG_X_SCALE, RIG_Y_SCALE } from './pixelPlayer';
+import { coversCrown } from './arcadeFace';
 
 /*
  * CourtVision v2 characters: 44 px tall, slightly cartoonish (a big head on a compact body), drawn from four
@@ -19,7 +21,8 @@ export const COURT_VIEWS: readonly CourtView[] = ['front', 'angled', 'side', 'ba
 const W = 44, H = 44, FOOT = 43;
 const PAD_X = 18, PAD_TOP = 16;
 export const CHIBI_SIZE = 44;
-export const CHIBI_W = W + PAD_X * 2, CHIBI_H = H + PAD_TOP + 3;
+export const CHIBI_W = W + PAD_X * 2, CHIBI_H = H + PAD_TOP + 9;
+export const CHIBI_RATIO = PLAYER_PIXEL_SCALE * 1.38;
 /** The point on the floor under the player, in sprite pixels. */
 export const CHIBI_ORIGIN_X = 22 + PAD_X, CHIBI_ORIGIN_Y = FOOT + 1 + PAD_TOP;
 
@@ -40,7 +43,7 @@ const hex = (v: string, fallback: string) => /^#[\da-f]{6}$/i.test(v) ? v
 
 type Grid = (string | null)[][];
 const blank = (): Grid => Array.from({ length: H }, () => Array(W).fill(null));
-interface Upper { grid: Grid; digits: [number, number][] }
+interface Upper { runs: [number, number, number, string][]; digits: [number, number][]; numberColor: string }
 
 /** Head silhouette by row: [left, right] columns (front, angled and back views). */
 const HEAD_ROWS: Record<number, [number, number]> = { 4: [15, 28], 5: [14, 29], 18: [14, 29], 19: [14, 29], 20: [15, 28], 21: [17, 26] };
@@ -87,12 +90,12 @@ function buildUpper(look: ActionLook, view: CourtView): Upper {
   const front = view === 'front', side = view === 'side', angled = view === 'angled', back = view === 'back';
 
   // ---- shorts and jersey
-  const [jl, jr] = side ? [17, 26] : [15, 28];
-  rect(jl - 1, 31, jr - jl + 3, 5, kit);
+  const [jl, jr] = side ? [17, 26] : [16, 27];
+  rect(jl - 1, 31, jr - jl + 3, 4, kit);
   rect(jl - 1, 31, jr - jl + 3, 1, trim);
-  rect(jl - 1, 35, jr - jl + 3, 1, trim);
-  if (!side) { rect(21, 34, 2, 2, null); rect(jl - 1, 32, 1, 3, trim); rect(jr + 1, 32, 1, 3, trim); rect(jl, 32, 2, 2, kitLight); rect(jr - 1, 32, 2, 3, kitDark); }
-  else { rect(21, 32, 1, 3, trim); rect(jr, 32, 2, 3, kitDark); }
+  rect(jl - 1, 34, jr - jl + 3, 1, trim);
+  if (!side) { rect(21, 33, 2, 2, null); rect(jl - 1, 32, 1, 2, trim); rect(jr + 1, 32, 1, 2, trim); rect(jl, 32, 2, 2, kitLight); rect(jr - 1, 32, 2, 2, kitDark); }
+  else { rect(21, 32, 1, 2, trim); rect(jr, 32, 2, 2, kitDark); }
   rect(jl, 22, jr - jl + 1, 9, kit);
   rect(jl, 23, 1, 8, kitLight);
   rect(jr - 1, 23, 2, 8, kitDark);
@@ -105,8 +108,8 @@ function buildUpper(look: ActionLook, view: CourtView): Upper {
       const cx = angled ? 23 : 21;
       rect(cx - 1, 22, 4, 1, skinDark); rect(cx, 23, 2, 1, skinDark); rect(cx - 2, 22, 1, 1, trim); rect(cx + 3, 22, 1, 1, trim); rect(cx - 1, 23, 1, 1, trim); rect(cx + 2, 23, 1, 1, trim); rect(cx, 24, 2, 1, trim);
     }
-    if (look.jerseyStyle === 'stripe') rect(jl + 1, 29, jr - jl - 1, 1, trim);
-    if (look.jerseyStyle === 'split') rect(angled ? 24 : 22, 25, 1, 6, trim);
+    if (look.jerseyStyle === 'stripe') rect(jl + 1, 24, jr - jl - 1, 1, trim);
+    if (look.jerseyStyle === 'split') rect(jl + 1, 25, 1, 6, trim);
     if (angled) rect(jl, 23, 2, 8, kitDark); // the far side turns away
   } else {
     rect(jl, 22, jr - jl + 1, 1, trim);
@@ -115,11 +118,12 @@ function buildUpper(look: ActionLook, view: CourtView): Upper {
   }
   rect(jl, 30, jr - jl + 1, 1, kitDark);
 
-  // The number (front, angled, back); drawn last by the rasterizer so it is never mirrored.
-  if (!side && look.jerseyNumber != null && Number.isFinite(look.jerseyNumber)) {
-    const n = String(Math.max(0, Math.min(99, Math.round(look.jerseyNumber))));
+  // Keep the same label as the base player, including a leading zero.
+  const n = look.jerseyLabel && /^\d{1,2}$/.test(look.jerseyLabel) ? look.jerseyLabel
+    : look.jerseyNumber != null && Number.isFinite(look.jerseyNumber) ? String(Math.max(0, Math.min(99, Math.round(look.jerseyNumber)))) : '';
+  if (!side && n) {
     const top = back ? 24 : 25;
-    const start = (angled ? 23 : 22) - (n.length === 1 ? 1 : 4);
+    const start = (angled ? 23 : 22) - (n.length === 1 ? 2 : 4);
     for (let i = 0; i < n.length; i++) DIGITS[n[i]].forEach((row, y) => [...row].forEach((b, x) => { if (b === '1') digits.push([start + i * 4 + x, top + y]); }));
   }
 
@@ -140,19 +144,15 @@ function buildUpper(look: ActionLook, view: CourtView): Upper {
   else { rect(18, 11, 3, 5, skinDark); rect(19, 12, 1, 3, skin); }
 
   // ---- face
-  const eyeRows = t.eyeStyle === 'relaxed' ? [12, 14] : t.eyeStyle === 'wide' ? [10, 14] : [11, 14];
-  const eye = (x: number, w: number, lookRight: boolean) => {
-    for (let y = eyeRows[0]; y <= eyeRows[1]; y++) rect(x, y, w, 1, WHITE);
-    const ix = lookRight ? x + w - 2 : x;
-    rect(ix, eyeRows[0] + 1, 2, eyeRows[1] - eyeRows[0], t.eyeColor);
-    rect(lookRight ? ix + 1 : ix, eyeRows[0] + 1, 1, eyeRows[1] - eyeRows[0], OUTLINE);
-    set(lookRight ? ix + 1 : ix, eyeRows[0] + 1, WHITE);
-    rect(x, eyeRows[0] - 1, w, 1, OUTLINE);
-    rect(x, eyeRows[1] + 1, w, 1, skinDark);
-  };
-  const brow = (x: number, w: number, inner: number) => {
-    rect(x, 9, w, 1, hairDark);
-    if (t.eyeStyle === 'focused') set(inner, 10, hairDark);
+  const eye = (x: number, w: number) => {
+    const top = t.eyeStyle === 'relaxed' ? 12 : t.eyeStyle === 'wide' ? 10 : 11;
+    const iris = front ? x + 1 : x + w - 2;
+    const brow = top - 1;
+    rect(x, top, w, 15 - top, WHITE);
+    rect(iris, top, 2, 15 - top, mix(t.eyeColor, OUTLINE, .45));
+    rect(iris + 1, top, 1, 15 - top, OUTLINE);
+    rect(x, brow, w, 1, OUTLINE);
+    if (t.eyeStyle === 'focused') set(x < 22 ? x + w - 1 : x, top, OUTLINE);
   };
   const mouth = (x: number, w: number) => {
     if (t.expression === 'grin') { rect(x, 18, w, 1, WHITE); rect(x, 19, w, 1, skinDeep); set(x - 1, 17, skinDeep); set(x + w, 17, skinDeep); }
@@ -161,20 +161,17 @@ function buildUpper(look: ActionLook, view: CourtView): Upper {
     else rect(x + 1, 18, w - 2, 1, skinDeep);
   };
   if (front) {
-    eye(15, 4, false); eye(25, 4, true);
-    brow(15, 4, 18); brow(25, 4, 25);
+    eye(16, 4); eye(24, 4);
     rect(21, 15, 2, 1, skinLight); rect(21, 16, 2, 1, skinDark);
     rect(15, 16, 2, 1, blush); rect(27, 16, 2, 1, blush);
     mouth(19, 6);
   } else if (angled) {
-    eye(18, 4, true); eye(26, 3, true);
-    brow(18, 4, 21); brow(26, 3, 26);
+    eye(18, 4); eye(26, 4);
     rect(28, 15, 2, 2, skinDark); set(28, 15, skinLight); set(30, 16, skinDark);
     rect(18, 16, 2, 1, blush);
     mouth(23, 5);
   } else if (side) {
-    eye(26, 3, true);
-    brow(25, 4, 26);
+    eye(25, 4);
     rect(23, 16, 2, 1, blush);
     rect(26, 18, 3, 1, skinDeep);
     if (t.expression === 'smile' || t.expression === 'grin') set(25, 17, skinDeep);
@@ -189,7 +186,10 @@ function buildUpper(look: ActionLook, view: CourtView): Upper {
   }
 
   // ---- hair
-  const shape = hairShape(t.hairStyle);
+  // A fitted cap tucks the hair underneath its crown. Headbands and visors
+  // allow the original hairstyle to extend over the top.
+  const style = coversCrown(t.hatStyle) && t.hairStyle !== 'bald' ? 'lowFade' : t.hairStyle;
+  const shape = hairShape(style);
   if (shape) {
     const cx = side ? 20.5 : 21.5, rx = 9.5 + shape.bulge, ry = 7.5 + shape.extra, cy = 11.5;
     const limit = (x: number) => {
@@ -213,7 +213,6 @@ function buildUpper(look: ActionLook, view: CourtView): Upper {
       set(x, y, hair);
     }
     if (shape.flat) for (let x = 0; x < W; x++) if (g[flatTop]?.[x] === hair) set(x, flatTop, hairLight);
-    const style = t.hairStyle;
     if (style.startsWith('mohawk')) {
       // Shave the sides back to skin (a shadow of stubble), keep a crest.
       const [c0, c1] = side ? [14, 27] : style === 'mohawkThick' ? [18, 25] : [19, 24];
@@ -238,10 +237,10 @@ function buildUpper(look: ActionLook, view: CourtView): Upper {
       }
       if (front) { rect(12, 9, 2, 6, hair); rect(30, 9, 2, 6, hair); }
     }
-    // Texture: broken highlights on the upper left, shade on the far side.
+    // Keep highlights in small clusters so the crown reads at court scale.
     for (let y = 0; y < 26; y++) for (let x = 0; x < W; x++) {
       if (g[y][x] !== hair) continue;
-      if ((x * 3 + y * 7 + t.seed) % 11 < 2 && x < 26 && y < 8) g[y][x] = hairLight;
+      if (x >= 14 && x <= 21 && y === (x < 17 ? 5 : 4) && x !== 17) g[y][x] = hairLight;
       else if (x > (side ? 25 : 27)) g[y][x] = hairDark;
     }
   }
@@ -255,14 +254,24 @@ function buildUpper(look: ActionLook, view: CourtView): Upper {
 
   // ---- goggles
   if (t.goggles && !back) {
-    if (front) { rect(12, 10, 20, 1, OUTLINE); for (const x of [14, 24]) { rect(x, 10, 6, 6, OUTLINE); rect(x + 1, 11, 4, 4, '#9fd3e6'); set(x + 1, 11, WHITE); } }
+    if (front) { rect(12, 10, 20, 1, OUTLINE); for (const x of [15, 23]) { rect(x, 10, 6, 6, OUTLINE); rect(x + 1, 11, 4, 4, '#9fd3e6'); set(x + 1, 11, WHITE); } }
     else if (angled) { rect(12, 10, 19, 1, OUTLINE); rect(17, 10, 6, 6, OUTLINE); rect(18, 11, 4, 4, '#9fd3e6'); rect(25, 10, 5, 6, OUTLINE); rect(26, 11, 3, 4, '#9fd3e6'); }
-    else { rect(14, 11, 12, 1, OUTLINE); rect(25, 10, 5, 6, OUTLINE); rect(26, 11, 3, 4, '#9fd3e6'); }
+    else { rect(14, 11, 12, 1, OUTLINE); rect(24, 10, 6, 6, OUTLINE); rect(25, 11, 4, 4, '#9fd3e6'); }
   }
   // A small earring on one ear for some players (a stable trait).
   if (t.seed % 6 === 0 && (front || back)) set(11, 16, '#ffd166');
 
-  return { grid: g, digits };
+  const color = parseInt(kit.slice(1), 16);
+  const light = (color >> 16) * .3 + ((color >> 8) & 255) * .59 + (color & 255) * .11 > 156;
+  const runs: Upper['runs'] = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W;) {
+    const c = g[y][x];
+    let end = x + 1;
+    while (end < W && g[y][end] === c) end++;
+    if (c) runs.push([x, y, end - x, c]);
+    x = end;
+  }
+  return { runs, digits, numberColor: light ? OUTLINE : WHITE };
 }
 
 type RectFn = (x: number, y: number, w: number, h: number, c: string | null) => void;
@@ -328,9 +337,8 @@ function drawHat(style: HatStyle | null, color: string, view: CourtView, rect: R
   // Caps and beanies cover the crown down to the brow.
   const top = style.startsWith('beanie') ? 0 : 2;
   for (let y = top; y <= 8; y++) {
-    const half = y < 4 ? 6 + (y - top) * 1.4 : 9;
-    const cx = side ? 21 : 21.5;
-    rect(Math.ceil(cx - half), y, Math.floor(half * 2) + 1, 1, color);
+    const inset = y === top ? 3 : y === top + 1 ? 1 : 0;
+    rect(l - 1 + inset, y, r - l + 3 - inset * 2, 1, color);
   }
   rect(l, 8, r - l + 1, 1, dark);
   rect(16, top + 1, 3, 3, light);
@@ -355,12 +363,12 @@ function drawHat(style: HatStyle | null, color: string, view: CourtView, rect: R
 }
 
 const upperCache = new Map<string, Upper>();
-const lookKey = (l: ActionLook) => `${l.playerId}|${l.primary}|${l.secondary}|${l.jerseyNumber ?? ''}|${l.age ?? ''}|${l.jerseyStyle ?? ''}|${l.appearance ? JSON.stringify(l.appearance) : ''}`;
+const lookKey = (l: ActionLook) => `${l.playerId}|${l.primary}|${l.secondary}|${l.jerseyLabel ?? ''}|${l.jerseyNumber ?? ''}|${l.age ?? ''}|${l.jerseyStyle ?? ''}|${l.appearance ? JSON.stringify(l.appearance) : ''}`;
 function upper(look: ActionLook, view: CourtView): Upper {
   const key = `${view}|${lookKey(look)}`;
   let u = upperCache.get(key);
   if (!u) {
-    if (upperCache.size > 800) upperCache.clear();
+    if (upperCache.size >= 280) upperCache.delete(upperCache.keys().next().value!);
     u = buildUpper(look, view);
     upperCache.set(key, u);
   }
@@ -371,76 +379,129 @@ function upper(look: ActionLook, view: CourtView): Upper {
 
 type P = readonly [number, number];
 type V = [number, number];
-/** Shoulders and hips per view (facing right; the near side is his right). */
-const JOINTS: Record<CourtView, { lS: V; rS: V; lHip: V; rHip: V }> = {
-  front: { lS: [15, 24], rS: [28, 24], lHip: [18, 35], rHip: [25, 35] },
-  back: { lS: [15, 24], rS: [28, 24], lHip: [18, 35], rHip: [25, 35] },
-  angled: { lS: [16, 24], rS: [27, 24], lHip: [19, 35], rHip: [25, 35] },
-  side: { lS: [20, 24], rS: [23, 24], lHip: [20, 35], rHip: [23, 35] },
+/** Shoulders are narrower in profile. Hip and shoe spacing are kept separate:
+ * a sideways player still has a planted back foot when the knees overlap. */
+const JOINTS: Record<CourtView, { shoulders: P; hips: P; feet: P; stride: number }> = {
+  front: { shoulders: [15, 28], hips: [18, 25], feet: [16, 27], stride: .65 },
+  back: { shoulders: [15, 28], hips: [18, 25], feet: [16, 27], stride: .65 },
+  angled: { shoulders: [16, 28], hips: [18, 25], feet: [16, 27], stride: .8 },
+  side: { shoulders: [19, 24], hips: [19, 24], feet: [17, 26], stride: .94 },
 };
-/** How much of the classic sprite's sideways spread each view keeps, and how a forward reach reads (toward camera in front views). */
-const LENS: Record<CourtView, { lat: number; fwd: number; rise: number }> = {
-  front: { lat: 1, fwd: .3, rise: .3 }, back: { lat: 1, fwd: .3, rise: .3 }, angled: { lat: .6, fwd: .7, rise: .12 }, side: { lat: .12, fwd: 1, rise: 0 },
-};
-const OLD = { lS: [11, 27] as P, rS: [29, 27] as P, lHip: [15, 41] as P, rHip: [25, 41] as P };
-const REST = { lE: -3, lH: -5, rE: 3, rH: 5, lK: -1, lF: -1, rK: 1, rF: 1 };
-const ARM_K = .85;
-
 interface Projected { body: V; lean: number; lie: number; air: boolean; lS: V; rS: V; lE: V; lH: V; rE: V; rH: V; lHip: V; rHip: V; lK: V; lF: V; rK: V; rF: V }
+/** Ball centre relative to the foot anchor in v2 cells, before mirroring. */
+export interface ChibiContact { x: number; y: number; both: boolean }
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+/** Fit the authored bend to a compact two-link arm. The elbow may fold in
+ * perspective, but neither link can stretch when a pass leaves the hand. */
+function armJoints(s: V, e: V, h: V, side: number, shift: number, ball?: ChibiContact): [V, V] {
+  let dx = h[0] - s[0], dy = h[1] - s[1];
+  if (ball) {
+    const x = 21.5 + ball.x - s[0], y = 43.5 + ball.y - s[1];
+    const radius = 5.5;
+    // Contact rolls from the top of the dribble to the underside of a
+    // raised shot. Two hands cup opposite sides just below the equator.
+    const angle = ball.both ? .4 : -Math.PI * (.4 + clamp((-y - 1) / 6, 0, 1) * 1.05);
+    const weight = clamp((24 - Math.hypot(x, y)) / 5, 0, 1);
+    const grip = ball.both ? side : -side;
+    dx += (x + radius * Math.cos(angle) * grip - dx) * weight;
+    dy += (y + radius * Math.sin(angle) - dy) * weight;
+  }
+  // Keep raised hands alongside the face. Eyes and headbands must stay
+  // readable during a closeout or the follow-through of a jumper.
+  const up = clamp((-dy - 2) / 6, 0, 1);
+  const outward = (side < 0 ? 8 : 35) + shift - s[0];
+  dx += (side < 0 ? Math.min(0, outward - dx) : Math.max(0, outward - dx)) * up;
+  dy = Math.max(-12, dy);
+  const distance = Math.hypot(dx, dy) || 1;
+  const max = 10.8 + up * 3.2;
+  const reach = Math.min(distance, max - .45);
+  const ux = dx / distance, uy = dy / distance;
+  const hand: V = [s[0] + ux * reach, s[1] + uy * reach];
+  const bendLimit = Math.sqrt(Math.max(0, max * max - reach * reach)) / 2;
+  const hint = (e[1] - s[1]) * ux - (e[0] - s[0]) * uy;
+  const bend = clamp(hint * (1 - up) + side * (up * 3 + .65), -bendLimit, bendLimit);
+  return [[s[0] + ux * reach / 2 - uy * bend, s[1] + uy * reach / 2 + ux * bend], hand];
+}
+
 /** A classic pose (40 × 52, facing right) in v2 pixels for one view, still facing right. */
-export function projectPose(p: Pose, view: CourtView): Projected {
-  const J = JOINTS[view], L = LENS[view];
-  const body: V = [Math.round(p.body[0] * .85), Math.round(p.body[1] * .85)];
+export function projectPose(p: Pose, view: CourtView, contact?: ChibiContact): Projected {
+  const joints = JOINTS[view];
+  const lean = Math.round((p.lean ?? 0) * .5);
+  const body: V = [Math.round(p.body[0] * .85) + lean, Math.round(p.body[1] * .85)];
   const lie = p.lie ?? 0;
   const abs = (q: P): V => [22 + (q[0] - 20) * .85, FOOT - (49 - q[1]) * .85];
-  const limb = (q: P, from: P, to: V, rest: number, k: number): V => {
-    if (lie) return abs(q);
-    const fwd = q[0] - from[0] - rest;
-    return [to[0] + body[0] + (rest * L.lat + fwd * L.fwd) * k, to[1] + body[1] + (q[1] - from[1]) * k - Math.abs(fwd) * L.rise * k];
+  const arm = (i: 0 | 1, elbow: P, hand: P): [V, V, V] => {
+    const sign = i * 2 - 1;
+    const shoulder: V = lie ? [22 + body[0] + lie * 10, 33 + body[1] + sign * 3]
+      : [joints.shoulders[i] + body[0], 23 + body[1]];
+    const local = (q: P): V => lie ? abs(q) : [
+      shoulder[0] + (q[0] - (20 + sign * 7)) * .82,
+      shoulder[1] + (q[1] - 27) * .85,
+    ];
+    const ball = contact && !lie && (contact.both || (contact.x < 0) === (i === 0)) ? contact : undefined;
+    const [e, h] = armJoints(shoulder, local(elbow), local(hand), sign, body[0], ball);
+    return [shoulder, e, h];
   };
-  const lHip: V = lie ? [22 + body[0], 32 + body[1]] : [J.lHip[0] + body[0], J.lHip[1] + body[1]];
-  const rHip: V = lie ? [22 + body[0], 36 + body[1]] : [J.rHip[0] + body[0], J.rHip[1] + body[1]];
-  // Legs stand on the floor: knees and feet are floor coordinates, not moved by the body shift.
-  const leg = (q: P, hip: P, to: V, rest: number): V => {
-    if (lie) return abs(q);
-    const fwd = q[0] - hip[0] - rest;
-    return [to[0] + rest * L.lat + fwd * L.fwd, to[1] + (q[1] - hip[1]) - Math.abs(fwd) * L.rise * .5];
+  const [lS, lE, lH] = arm(0, p.lE, p.lH), [rS, rE, rH] = arm(1, p.rE, p.rH);
+  const leg = (i: 0 | 1, knee: P, foot: P): [V, V, V] => {
+    if (lie) return [[22 + body[0], 32 + body[1] + i * 4], abs(knee), abs(foot)];
+    const rest = i ? 26 : 14;
+    const hip: V = [joints.hips[i] + body[0], 33 + body[1]];
+    if (p.plant!==undefined) {
+      // Use the same floor mark on both sprite grids. No view-dependent
+      // stretch: it would move a planted foot when the player turns.
+      const onGrid=(v:P):V=>[21.5+(v[0]-20)*RIG_X_SCALE/CHIBI_RATIO, FOOT+(v[1]-49)*RIG_Y_SCALE/CHIBI_RATIO];
+      return [hip,onGrid(knee),onGrid(foot)];
+    }
+    // Bend into the stride, with the grounded shoe pinned when the torso bobs.
+    const shoe: V = [joints.feet[i] + (foot[0] - rest) * joints.stride, FOOT + foot[1] - 49];
+    const kneecap: V = [joints.hips[i] + (knee[0] - rest) * joints.stride + (i ? 1 : -1),
+      37 + (knee[1] - 44) + body[1] * .25];
+    return [hip, kneecap, shoe];
   };
-  return {
-    body, lean: Math.round((p.lean ?? 0) * .85), lie, air: !!p.air,
-    lS: J.lS, rS: J.rS,
-    lE: limb(p.lE, OLD.lS, J.lS, REST.lE, ARM_K), lH: limb(p.lH, OLD.lS, J.lS, REST.lH, ARM_K),
-    rE: limb(p.rE, OLD.rS, J.rS, REST.rE, ARM_K), rH: limb(p.rH, OLD.rS, J.rS, REST.rH, ARM_K),
-    lHip, rHip,
-    lK: leg(p.lK, OLD.lHip, J.lHip, REST.lK), lF: leg(p.lF, OLD.lHip, J.lHip, REST.lF),
-    rK: leg(p.rK, OLD.rHip, J.rHip, REST.rK), rF: leg(p.rF, OLD.rHip, J.rHip, REST.rF),
-  };
+  const [lHip, lK, lF] = leg(0, p.lK, p.lF), [rHip, rK, rF] = leg(1, p.rK, p.rF);
+  return { body, lean, lie, air: !!p.air, lS, rS, lE, lH, rE, rH, lHip, rHip, lK, lF, rK, rF };
 }
 
-/** How far above the feet the highest hand reaches, in v2 pixels (for meeting the rim on a dunk). */
-export function chibiHandReach(p: Pose, view: CourtView = 'side'): number {
-  const q = projectPose(p, view);
-  return FOOT - Math.min(q.lH[1], q.rH[1]);
+/** Palm centre relative to the feet, in the same cells used by the rasterizer. */
+export function chibiUpperHand(p: Pose, view: CourtView, facing: number, contact?: ChibiContact): V {
+  const q = projectPose(p, view, contact);
+  const [x, y] = q.lH[1] < q.rH[1] ? q.lH : q.rH;
+  return [(Math.round(x) - 21.5) * (facing < 0 ? -1 : 1), Math.round(y) - 43.5];
 }
-/** How far above the feet the top of the head is, in v2 pixels. */
-export const chibiHeadTop = (p: Pose) => FOOT - 4 - Math.round(p.body[1] * .85);
+export const chibiHandReach = (p: Pose, view: CourtView = 'side') => -chibiUpperHand(p, view, 1)[1];
+/** Distance from feet to the top of the skull, excluding hair and headwear. */
+export const chibiHeadTop = (p: Pose) => FOOT - 3 - Math.round(p.body[1] * .85);
 
 // ---------------------------------------------------------------- the rasterizer
 
-/** Draws one pose for one player from one direction, as run-length SVG paths. `facing` -1 turns him to the left. */
-export function rasterizeChibi(pose: Pose, look: ActionLook, view: CourtView = 'side', facing = 1): SpritePath[] {
+// One synchronous painter serves both live bitmaps and SVG exports. The
+// working layers are private so a new pose cannot alter a cached frame.
+const grid = new Array<string>(CHIBI_H * CHIBI_W);
+const part = new Int8Array(grid.length);
+const startCell = new Uint8Array(CHIBI_H), endCell = new Uint8Array(CHIBI_H);
+function paintChibi(pose: Pose, look: ActionLook, view: CourtView, facing: number,
+  contact: ChibiContact | undefined, emit: (i: number, c: string) => void) {
   const t = playerTraits(look.playerId, look.appearance);
-  const q = projectPose(pose, view);
+  const q = projectPose(pose, view, contact);
   const left = facing < 0;
-  const grid: SpriteGrid = Array.from({ length: CHIBI_H }, () => Array(CHIBI_W).fill(null));
-  const part: number[][] = Array.from({ length: CHIBI_H }, () => Array(CHIBI_W).fill(-1));
+  part.fill(-1);
+  startCell.fill(CHIBI_W);
+  endCell.fill(0);
   const skinSet = new Set<string>();
   let layer = 0;
   // Facing left mirrors the whole figure about its centre column (the number is put back the right way round below).
   const mx = (x: number) => left ? 43 - x : x;
   const set = (x: number, y: number, c: string) => {
     const gx = Math.round(mx(x)) + PAD_X, gy = Math.round(y) + PAD_TOP;
-    if (gx >= 0 && gx < CHIBI_W && gy >= 0 && gy < CHIBI_H) { grid[gy][gx] = c; part[gy][gx] = layer; }
+    if (gx >= 0 && gx < CHIBI_W && gy >= 0 && gy < CHIBI_H) {
+      const index = gy * CHIBI_W + gx;
+      startCell[gy] = Math.min(startCell[gy], gx);
+      endCell[gy] = Math.max(endCell[gy], gx+1);
+      grid[index] = c;
+      part[index] = layer;
+    }
   };
   const seg = (a: V, b: V, w: number, c: string) => {
     const r = w / 2, dx = b[0] - a[0], dy = b[1] - a[1], len2 = dx * dx + dy * dy || 1;
@@ -457,69 +518,93 @@ export function rasterizeChibi(pose: Pose, look: ActionLook, view: CourtView = '
   const kit = hex(look.primary, '#4a5160'), trim = hex(look.secondary, '#c9ccd1'), kitLight = mix(kit, WHITE, .22), kitDark = mix(kit, OUTLINE, .4);
   for (const c of [skin, skinLight, skinDark, skinFar]) skinSet.add(c);
   const [bx, by] = q.body;
-  const lean = q.lean, lie = q.lie;
-  const shear = (y: number) => Math.round(lean * Math.max(0, 34 - y) / 30);
-  const place = (x: number, y: number): V => lie ? [22 + bx + lie * (33 - y), 33 + by + Math.round((x - 22) * .5)] : [x + bx + shear(y), y + by];
-
-  // Poses are projected facing right, so his right side is nearer the camera; the mirror handles facing left.
+  const lie = q.lie;
+  // The head, accessories and uniform move as a rigid piece on the pixel grid.
+  const place = (x: number, y: number): V => lie ? [22 + bx + lie * (34 - y), 33 + by + Math.round((x - 22) * .5)] : [x + bx, y + by - 1];
   const profile = view === 'side' || view === 'angled';
 
-  // Legs: skin, a white sock with a trim band, a two-tone high-top with a white sole that points the way he faces.
   const leg = (hip: V, knee: V, foot: V, far: boolean) => {
     const sk = far && profile ? skinFar : skin;
     const ankle: V = [foot[0], foot[1] - 2];
-    seg(hip, knee, 4, sk);
-    seg(knee, ankle, 4, sk);
-    if (!far) seg(lerp(hip, knee, .3), lerp(knee, ankle, .6), 1, skinDark);
-    seg([ankle[0], ankle[1] - 2], ankle, 4, WHITE);
-    seg([ankle[0] - 1.5, ankle[1] - 2], [ankle[0] + 1.5, ankle[1] - 2], 1, trim);
+    seg(hip, knee, 3.8, sk);
+    seg(knee, ankle, 3, sk);
     const fx = Math.round(foot[0]), fy = Math.round(foot[1]);
+    const toe = profile ? 1 : fx < 22 ? -1 : 1;
     const shoe = far && profile ? kitDark : kit;
-    const [x0, x1] = view === 'front' || view === 'back' ? [-2, 2] : view === 'angled' ? [-2, 3] : [-2, 4];
-    for (let x = x0; x <= x1; x++) for (let y = -2; y <= 0; y++) {
-      const c = y === 0 ? SOLE : y === -2 && x <= 0 ? (far ? shoe : kitLight) : x === x1 - 1 && y === -1 && view !== 'back' ? WHITE : shoe;
-      set(fx + x, fy + y, c);
+    // Socks, laces and sole stay locked to a single ankle across the run cycle.
+    for (let i = -1; i <= 1; i++) {
+      set(fx + i, fy - 4, trim);
+      set(fx + i, fy - 3, WHITE);
+    }
+    const kick=profile && pose.plant!==undefined && fy<FOOT-3 && fx<19;
+    for (let i = -2; i <= (profile ? 4 : 3); i++) {
+      const x = fx + i * toe;
+      const y=fy+(kick?Math.floor(i*.66):0);
+      if (i <= 1) set(x, y - 2, i < 0 ? shoe : WHITE);
+      set(x, y - 1, i >= 2 ? (far ? shoe : kitLight) : shoe);
+      set(x, y, SOLE);
     }
   };
   const legs = () => {
-    if (profile) { layer = 0; leg(q.lHip, q.lK, q.lF, true); layer = 1; leg(q.rHip, q.rK, q.rF, false); }
-    else { layer = 1; leg(q.lHip, q.lK, q.lF, false); leg(q.rHip, q.rK, q.rF, false); }
+    layer = 0; leg(q.lHip, q.lK, q.lF, profile);
+    layer = 1; leg(q.rHip, q.rK, q.rF, false);
   };
 
-  // Arms: upper arm, forearm and a round hand; a wristband or the shooting sleeve when he wears one.
-  const arm = (shoulder: V, e: V, h: V, band: boolean, sleeve: boolean, far: boolean) => {
-    const sh = lie ? place(shoulder[0], shoulder[1]) : [shoulder[0] + bx + shear(24), shoulder[1] + by] as V;
-    const lift = lie ? 0 : shear(24) - shear(34);
-    const E: V = [e[0] + lift, e[1]], Hd: V = [h[0] + lift, h[1]];
+  // A three-cell upper arm tapers to a two-cell wrist. Attach bands to the
+  // forearm, then place a compact palm with a thumb on the inside edge.
+  const arm = (sh: V, e: V, h: V, sign: number, far: boolean) => {
     const sk = far && profile ? skinFar : skin;
-    seg(sh, E, 3.6, sleeve ? WHITE : sk);
-    seg(E, Hd, 3.4, sleeve ? WHITE : sk);
-    if (!far && !sleeve) seg(sh, lerp(sh, E, .6), 1, skinLight);
-    if (band && !sleeve) { const b = lerp(E, Hd, .55); seg(b, b, 3.2, trim); }
-    seg(Hd, Hd, 4, sk);
-    if (!far) set(Hd[0] - 1, Hd[1] - 1, skinLight);
+    const sleeveSide = left !== (view === 'back') ? 1 : -1;
+    const sleeve = t.sleeve && sign === sleeveSide;
+    const band = sign < 0 ? t.seed % 3 === 0 : t.seed % 4 < 2;
+    const shade = sleeve ? '#b9bdc9' : skinDark;
+    const cloth = sleeve ? WHITE : sk;
+    const wrist = lerp(e, h, .75);
+    seg(sh, e, 3.1, cloth);
+    seg(e, wrist, 2.6, cloth);
+    seg(wrist, h, 2.2, sk);
+    if (band || sleeve) {
+      const c = lerp(e, h, .56);
+      const across = Math.abs(h[0] - e[0]) > Math.abs(h[1] - e[1]);
+      for (let i = -1; i <= 1; i++) set(c[0] + (across ? 0 : i), c[1] + (across ? i : 0), sleeve ? shade : trim);
+    }
+    const x = Math.round(h[0]), y = Math.round(h[1]);
+    const raised = y < sh[1] - 3;
+    for (let i = -1; i <= 1; i++) {
+      set(x + i, y - 1, sk);
+      set(x + i, y, sk);
+      set(x + i, y + 1, i === -sign ? skinDark : sk);
+    }
+    set(x - sign * 2, y, sk);
+    if (raised) { set(x, y - 2, sk); set(x + sign, y - 2, sk); }
   };
-  const leftArm = (far: boolean) => arm(q.lS, q.lE, q.lH, t.seed % 3 === 0, t.sleeve, far);
-  const rightArm = (far: boolean) => arm(q.rS, q.rE, q.rH, t.seed % 4 < 2, false, far);
+  const leftArm = (far: boolean) => arm(q.lS, q.lE, q.lH, -1, far);
+  const rightArm = (far: boolean) => arm(q.rS, q.rE, q.rH, 1, far);
 
   // The head and body from the cached view, shifted, leaned or laid down with the pose.
   const u = upper(look, view);
   const torso = () => {
     layer = 2;
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const c = u.grid[y][x];
-      if (!c) continue;
-      const [px, py] = place(x, y);
-      set(px, py, c);
+    for (const [x, y, len, c] of u.runs) {
+      const gx = (left ? W - x - bx - len : x + bx) + PAD_X, gy = y + by - 1 + PAD_TOP;
+      if (lie || gx < 0 || gx + len > CHIBI_W || gy < 0 || gy >= CHIBI_H) {
+        for (let dx = 0; dx < len; dx++) {
+          const [px, py] = place(x + dx, y);
+          set(px, py, c);
+        }
+        continue;
+      }
+      startCell[gy] = Math.min(startCell[gy], gx);
+      endCell[gy] = Math.max(endCell[gy], gx + len);
+      const start = gy * CHIBI_W + gx;
+      for (let i = start; i < start + len; i++) {
+        grid[i] = c;
+        part[i] = layer;
+      }
     }
   };
 
-  if (view === 'side') {
-    layer = 0; leftArm(true);
-    legs();
-    torso();
-    layer = 3; rightArm(false);
-  } else if (view === 'angled') {
+  if (profile) {
     layer = 0; leftArm(true);
     legs();
     torso();
@@ -546,33 +631,56 @@ export function rasterizeChibi(pose: Pose, look: ActionLook, view: CourtView = '
     const minX = Math.min(...placed.map(p => p[0])), maxX = Math.max(...placed.map(p => p[0]));
     for (const [x, y] of placed) {
       const gx = (left ? (43 - maxX) + (x - minX) : x) + PAD_X, gy = y + PAD_TOP;
-      if (gx >= 0 && gx < CHIBI_W && gy >= 0 && gy < CHIBI_H) grid[gy][gx] = WHITE;
+      if (gx >= 0 && gx < CHIBI_W && part[gy * CHIBI_W + gx] === 2) grid[gy * CHIBI_W + gx] = u.numberColor;
     }
   }
 
-  // Inner outlines where a limb in front meets skin behind it.
-  const out = grid.map(row => [...row]);
-  for (let y = 0; y < CHIBI_H; y++) for (let x = 0; x < CHIBI_W; x++) {
-    const c = grid[y][x];
-    if (!c || !skinSet.has(c)) continue;
-    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
-      const xx = x + dx, yy = y + dy;
-      if (xx < 0 || xx >= CHIBI_W || yy < 0 || yy >= CHIBI_H) continue;
-      const n = grid[yy][xx];
-      if (n && part[yy][xx] > part[y][x] && part[yy][xx] >= 3 && skinSet.has(n)) { out[y][x] = mix(c, OUTLINE, .7); break; }
+  // Resolve inner and outer edges from the unmodified layers, so an
+  // outline never grows another outline. Only four adjacent cells count.
+  const inFront = (i: number, j: number) => part[j] > part[i] && part[j] >= 3 && skinSet.has(grid[j]);
+  for (let y = 0; y < CHIBI_H; y++) {
+    const row = y * CHIBI_W;
+    for (let x = startCell[y]; x < endCell[y]; x++) {
+      const i = row + x;
+      if (part[i] === -1) continue;
+      if (x && part[i-1] === -1) emit(i-1, OUTLINE);
+      if (x < CHIBI_W-1 && part[i+1] === -1) emit(i+1, OUTLINE);
+      if (part[i-CHIBI_W] === -1) emit(i-CHIBI_W, OUTLINE);
+      if (part[i+CHIBI_W] === -1) emit(i+CHIBI_W, OUTLINE);
+      const c = grid[i];
+      const shade = skinSet.has(c) && ((x && inFront(i,i-1)) || (x < CHIBI_W-1 && inFront(i,i+1))
+        || inFront(i,i-CHIBI_W) || inFront(i,i+CHIBI_W));
+      emit(i, shade ? mix(c, OUTLINE, .7) : c);
     }
   }
-  return gridToPaths(outlineGrid(out));
+}
+
+/** Draws one pose for one player from one direction, as run-length SVG paths. `facing` -1 turns him to the left. */
+export function rasterizeChibi(pose: Pose, look: ActionLook, view: CourtView = 'side', facing = 1, contact?: ChibiContact): SpritePath[] {
+  const outlined = new Array<string | null>(grid.length).fill(null);
+  paintChibi(pose, look, view, facing, contact, (i, c) => { outlined[i] = c; });
+  return gridToPaths(Array.from({length: CHIBI_H}, (_, y) => outlined.slice(y * CHIBI_W, (y+1) * CHIBI_W)));
+}
+
+export function paintChibiBitmap(pose: Pose, look: ActionLook, view: CourtView, facing: number,
+  contact: ChibiContact | undefined, output: Uint32Array, pack: (hex: string) => number) {
+  output.fill(0);
+  let prev = '', color = 0;
+  paintChibi(pose, look, view, facing, contact, (i,c) => {
+    if (prev !== c) { color = pack(c); prev = c; }
+    output[i] = color;
+  });
 }
 
 const cache = new Map<string, SpritePath[]>();
 /** One player in one frame, view and facing, drawn once and reused. */
-export function chibiSprite(frameId: string, pose: Pose, look: ActionLook, view: CourtView = 'side', facing = 1): SpritePath[] {
-  const key = `${frameId}|${view}|${facing < 0 ? 'L' : 'R'}|${lookKey(look)}`;
+export function chibiSprite(frameId: string, pose: Pose, look: ActionLook, view: CourtView = 'side', facing = 1, contact?: ChibiContact): SpritePath[] {
+  const reach = contact ? `${contact.x},${contact.y},${contact.both}` : '';
+  const key = `${frameId}|${view}|${facing < 0 ? 'L' : 'R'}|${reach}|${lookKey(look)}`;
   let hit = cache.get(key);
   if (!hit) {
-    if (cache.size > 5000) cache.clear();
-    hit = rasterizeChibi(pose, look, view, facing);
+    if (cache.size >= 2800) cache.delete(cache.keys().next().value!);
+    hit = rasterizeChibi(pose, look, view, facing, contact);
     cache.set(key, hit);
   }
   return hit;

@@ -1,3 +1,4 @@
+import { displayRating } from '../../simulation/engine/overall';
 import { ModeIcon } from '../ModeIcon';
 import { useMemo, useState } from 'react';
 import type { NbaHistory } from '../../history/nbaHistoryData';
@@ -58,7 +59,7 @@ export function DraftBattle({ h, battle, setBattle, onDone }: { h: NbaHistory; b
     const cards = sideCards(battle, s).map(id => pool.byId.get(id)!);
     return <div className={`p820-battle-side ${clock === s ? 'on-clock' : ''} ${winner === s ? 'winner' : ''}`}>
       <div className="p820-battle-name"><b>{battle.names[s]}</b>{battle.stage !== 'draft' && <span>Team rating {battleRating(h, battle, s)}</span>}{clock === s && <em>ON THE CLOCK</em>}</div>
-      <ol>{Array.from({ length: BATTLE_PICKS }, (_, i) => <li key={i}>{cards[i] ? <><span className="p820-slot">{i < 5 ? 'START' : 'BENCH'}</span><b>{cards[i].name}</b><small>{cards[i].pos}{battle.stage !== 'draft' ? ` · ${seasonLabel(cards[i].end)} · ${cards[i].ovr}` : ''}</small></> : <span className="p820-slot">{i < 5 ? 'START' : 'BENCH'} —</span>}</li>)}</ol>
+      <ol>{Array.from({ length: BATTLE_PICKS }, (_, i) => <li key={i}>{cards[i] ? <><span className="p820-slot">{i < 5 ? 'START' : 'BENCH'}</span><b>{cards[i].name}</b><small>{cards[i].pos}{battle.stage !== 'draft' ? ` · ${seasonLabel(cards[i].end)} · ${displayRating(cards[i].ovr)}` : ''}</small></> : <span className="p820-slot">{i < 5 ? 'START' : 'BENCH'} —</span>}</li>)}</ol>
     </div>;
   };
   return <section className="p820-battle">
@@ -91,7 +92,7 @@ export function DraftBattle({ h, battle, setBattle, onDone }: { h: NbaHistory; b
             subtitle: `${battle.names[0]} vs ${battle.names[1]} · ${winner === 0 ? `${battle.names[0]} wins` : `${battle.names[1]} wins`}`,
             badge: score.a + score.b === 7 ? 'WENT THE DISTANCE · GAME 7' : Math.min(score.a, score.b) === 0 ? 'SWEEP' : undefined,
             stats: [{ label: battle.names[0], value: String(battleRating(h, battle, 0)) }, { label: battle.names[1], value: String(battleRating(h, battle, 1)) }, { label: 'Series', value: `${score.a}-${score.b}` }, { label: 'Tier', value: cat?.tier ?? '-' }],
-            lines: sideCards(battle, 0).slice(0, 5).map(id => { const c = pool.byId.get(id)!; return `${c.name} ${seasonLabel(c.end)} · ${c.ovr}`; }),
+            lines: sideCards(battle, 0).slice(0, 5).map(id => { const c = pool.byId.get(id)!; return `${c.name} ${seasonLabel(c.end)} · ${displayRating(c.ovr)}`; }),
             results: battle.games.map(g => ({ won: g.a > g.b })),
             avatar: (() => { const top = sideCards(battle, 0).map(id => pool.byId.get(id)!).sort((a, b) => b.ovr - a.ovr)[0]; return top ? { playerId: top.name, primary: POS_COLOR[top.pos] } : undefined; })(),
             accent: winner === 0 ? 'green' : 'red',

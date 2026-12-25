@@ -469,6 +469,8 @@ function runDraft(s: YcState): void {
 
 // ---------------------------------------------------------------- playing a season
 
+const TITLE_CHANCE_MULTIPLIER = 0.9;
+
 interface AwardCtx { s: YcState; ovr: number; rel: number; ppg: number; gp: number; winPct: number; champ: boolean; r: Ratings; trophies: string[] }
 const proAwards = (name: string) => ({ s, rel, champ, trophies }: AwardCtx) => { if (champ) trophies.push(name); if (rel >= 10 && next(s) < 0.5) trophies.push('League MVP'); };
 const collegeAwards = ({ s, rel, ppg, champ, winPct, trophies }: AwardCtx) => {
@@ -495,7 +497,7 @@ const AWARDS: Record<Level, (x: AwardCtx) => void> = {
     if (ovr >= 89 && gp >= 65 && winPct >= 0.6 && next(s) < 0.35 + (ovr - 89) * 0.1) trophies.push('MVP');
     if (r.defense >= 88 && gp >= 60 && next(s) < 0.45) trophies.push('Defensive Player of the Year');
     if (s.role === 'bench' && ppg >= 14) trophies.push('Sixth Man of the Year');
-    if (winPct >= 0.66 && next(s) < (winPct - 0.55) * 1.4) { trophies.push('Champion'); if (s.role !== 'bench' && ovr >= 84 && next(s) < 0.45) trophies.push('Finals MVP'); }
+    if (winPct >= 0.66 && next(s) < (winPct - 0.55) * 1.4 * TITLE_CHANCE_MULTIPLIER) { trophies.push('Champion'); if (s.role !== 'bench' && ovr >= 84 && next(s) < 0.45) trophies.push('Finals MVP'); }
   },
 };
 
@@ -536,7 +538,7 @@ export function playSeason(prev: YcState): YcState {
   const winPct = clamp(0.5 + (s.club.strength - 55) / 150 + rel / 80 + (s.role === 'star' ? 0.03 : 0) + between(s, -0.08, 0.08), 0.15, 0.84);
   const games = lvl.games, wins = Math.round(games * winPct);
   const trophies: string[] = [];
-  const champ = winPct > 0.62 && next(s) < (winPct - 0.5) * 1.6;
+  const champ = winPct > 0.62 && next(s) < (winPct - 0.5) * 1.6 * TITLE_CHANCE_MULTIPLIER;
   const year = START_YEAR + (s.age - START_AGE);
   const award: AwardCtx = { s, ovr, rel, ppg, gp, winPct, champ, r, trophies };
   AWARDS[s.club.level](award);
@@ -601,6 +603,22 @@ export function loadCareer(): YcState | null {
 }
 export function saveCareer(s: YcState | null): void {
   try { if (s) localStorage.setItem(YC_KEY, JSON.stringify(s)); else localStorage.removeItem(YC_KEY); } catch { /* storage blocked */ }
+}
+/** Unfinished runs set aside because two devices each had their own (cloud/merge.ts), newest first. */
+export const YC_PARKED_KEY = 'cv-your-career-parked';
+export function loadParked(): YcState[] {
+  try { const v = JSON.parse(localStorage.getItem(YC_PARKED_KEY) ?? '[]') as unknown; return Array.isArray(v) ? (v as YcState[]).filter(s => s?.v === 1 && Array.isArray(s.seasons)) : []; } catch { return []; }
+}
+/** An empty list is stored rather than removed, so the next sync knows they were dealt with. */
+export function saveParked(list: YcState[]): void {
+  try { localStorage.setItem(YC_PARKED_KEY, JSON.stringify(list)); } catch { /* storage blocked */ }
+}
+/** Takes a parked run back up; the one being played takes its place when it is unfinished and under way. */
+export function swapParked(current: YcState | null, seed: number): YcState | null {
+  const list = loadParked(), picked = list.find(s => s.seed === seed);
+  if (!picked) return current;
+  saveParked([...(current && !current.done && current.seasons.length ? [current] : []), ...list.filter(s => s !== picked)]);
+  return picked;
 }
 export interface YcRecord { name: string; pos: Pos; nation: string; seasons: number; legacy: number; hallOfFame: boolean; trophies: number; ppg: number; at: number }
 export function loadRecords(): YcRecord[] {

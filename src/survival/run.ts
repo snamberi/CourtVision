@@ -1,7 +1,7 @@
 import type { NbaHistory } from '../history/nbaHistoryData';
 import { RNG } from '../simulation/engine/rng';
 import { simulateGame } from '../simulation/engine/game';
-import { DEFAULT_GAME_SETTINGS, ERA_PRESETS } from '../simulation/types';
+import { CARD_GAME_SETTINGS, DEFAULT_GAME_SETTINGS, ERA_PRESETS } from '../simulation/types';
 import { cardPool, cardPlayer, ownerSpinPlayer, type HuntCard } from '../hunt/cards';
 import { huntTeams, teamLabel, type HuntTeam } from '../hunt/teams';
 import { eraOf, eraCoach, eraRules, underEra, type HuntEra } from '../hunt/eras';
@@ -37,6 +37,7 @@ export interface SurvivalGame {
 }
 
 export interface SurvivalRun {
+  harderOpponents?: boolean;
   v: 1;
   seed: number;
   /** Relic luck when the run began (not in the Daily). */
@@ -94,7 +95,7 @@ export function dealLegends(h: NbaHistory, seed: number, luck = 0): string[] {
 export function newSurvivalRun(h: NbaHistory, seed: number, level: SurvivalLevel = 'pro', daily?: string, relics?: { ownerOvr?: number; secrets?: readonly string[]; luck?: number; ironWill?: boolean; pet?: string | null }): SurvivalRun {
   // The Daily Survival is the same for everyone: no relics there.
   const r = daily ? undefined : relics;
-  return { v: 1, seed, level, ...(daily ? { daily } : {}), ...(r?.luck ? { luck: r.luck } : {}), ...(r?.ownerOvr ? { ownerOvr: r.ownerOvr } : {}), dealt: dealLegends(h, seed, r?.luck ?? 0), roster: [], franchise: null, secondLife: r?.secrets?.includes('secondLife'), shields: 1 + ['winterGuard', 'playoffArmor'].filter(id => r?.secrets?.includes(id)).length + (r?.ironWill ? 1 : 0) + (r?.pet === 'dog' ? 1 : 0), games: [], faced: [], next: null, stage: 'draft' };
+  return { v: 1, seed, level, harderOpponents: true, ...(daily ? { daily } : {}), ...(r?.luck ? { luck: r.luck } : {}), ...(r?.ownerOvr ? { ownerOvr: r.ownerOvr } : {}), dealt: dealLegends(h, seed, r?.luck ?? 0), roster: [], franchise: null, secondLife: r?.secrets?.includes('secondLife'), shields: 1 + ['winterGuard', 'playoffArmor'].filter(id => r?.secrets?.includes(id)).length + (r?.ironWill ? 1 : 0) + (r?.pet === 'dog' ? 1 : 0), games: [], faced: [], next: null, stage: 'draft' };
 }
 
 /** Keep ten of the fourteen. */
@@ -164,8 +165,8 @@ export function playRound(h: NbaHistory, run: SurvivalRun): SurvivalRun {
   const home = round % 2 === 1;
   const us = { teamId: 'SURV', seasons: mine, coach: { ...eraCoach(era), rotationDepth: ROSTER }, chemistry: 70 };
   const them = { teamId: oppId, seasons: theirs, coach: { ...eraCoach(era), rotationDepth: ROSTER }, chemistry: 75 };
-  const r = simulateGame({ home: home ? us : them, away: home ? them : us, rules: eraRules(era),
-    settings: { ...DEFAULT_GAME_SETTINGS, era: ERA_PRESETS[decadeOf(opp.end)] ?? DEFAULT_GAME_SETTINGS.era, seed: run.seed * 101 + round * 7919, injuriesEnabled: false, teamChemistryEnabled: false } });
+  const r = simulateGame({ soloTeamId: run.harderOpponents ? us.teamId : undefined, home: home ? us : them, away: home ? them : us, rules: eraRules(era),
+    settings: { ...CARD_GAME_SETTINGS, era: ERA_PRESETS[decadeOf(opp.end)] ?? DEFAULT_GAME_SETTINGS.era, seed: run.seed * 101 + round * 7919, injuriesEnabled: false, teamChemistryEnabled: false } });
   const ours = home ? r.homeScore : r.awayScore, theirsPts = home ? r.awayScore : r.homeScore;
   let top = { name: '', pts: -1 };
   for (const [name, l] of Object.entries((home ? r.homeBox : r.awayBox).players)) if (l.minutes && l.points > top.pts) top = { name, pts: l.points };
@@ -193,6 +194,12 @@ function signOffer(h: NbaHistory, run: SurvivalRun, opp: HuntTeam): string[] {
   const options = opp.roster.filter(id => !have.has(card(h, id).playerId)).slice(0, 6);
   const rng = new RNG(run.seed * 43 + run.games.length * 7);
   const out: string[] = [];
+  if (!run.daily && run.level !== 'legend' && run.roster.length <= 7 && options.length > 3) {
+    const byPosition = run.roster.map(id => card(h, id).pos);
+    const needed = options.reduce((best, id, index) =>
+      byPosition.filter(pos => pos === card(h, id).pos).length < byPosition.filter(pos => pos === card(h, options[best]).pos).length ? index : best, 0);
+    out.push(options.splice(needed, 1)[0]);
+  }
   while (out.length < 3 && options.length) out.push(options.splice(rng.nextInt(options.length), 1)[0]);
   return out.sort((a, b) => card(h, b).ovr - card(h, a).ovr);
 }
@@ -236,6 +243,12 @@ export function emergencyOffer(h: NbaHistory, run: SurvivalRun): string[] {
   const options = pool.cards.filter(c => !have.has(c.playerId) && c.ovr >= avg - 6 && c.ovr <= avg - 1);
   const rng = new RNG(run.seed * 263 + roundNo(run) * 41);
   const out: string[] = [];
+  if (!run.daily && run.level !== 'legend' && run.roster.length <= 7 && options.length > 3) {
+    const byPosition = run.roster.map(id => card(h, id).pos);
+    const needed = options.reduce((best, candidate, index) =>
+      byPosition.filter(pos => pos === candidate.pos).length < byPosition.filter(pos => pos === options[best].pos).length ? index : best, 0);
+    out.push(options.splice(needed, 1)[0].id);
+  }
   while (out.length < 3 && options.length) out.push(options.splice(rng.nextInt(options.length), 1)[0].id);
   return out.sort((a, b) => card(h, b).ovr - card(h, a).ovr);
 }

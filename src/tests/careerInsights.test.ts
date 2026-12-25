@@ -49,6 +49,25 @@ describe('Career insights', () => {
     const rookie = allTimeRanks(h, [year('2026', 10, 2, 1, 1)])[0];
     expect(rookie.next?.total).toBeGreaterThan(rookie.total);
   });
+
+  it('ranks steals and blocks using aggregate rows or the sum of team stints', async () => {
+    const archive = await loadHistoryForTests();
+    const sample = archive.seasons[0];
+    const row = (player: number, stl: number, blk: number, isAggregate = false) =>
+      ({ ...sample, player, isAggregate, stats: { ...sample.stats, stl, blk } });
+    const history = { ...archive, seasons: [
+      row(0, 8, 9), row(0, 7, 10), row(0, 11, 12, true),
+      row(1, 4, 6), row(1, 6, 8),
+      { ...row(2, 100, 100), league: 'ABA' as const },
+    ] };
+    const season = year('2026', 5, 0, 0, 0);
+    season.stats.stl = 10;
+    season.stats.blk = 13;
+    expect(allTimeRanks(history, [season]).slice(-2)).toMatchObject([
+      { stat: 'Steals', rank: 2, total: 10, next: { total: 11 } },
+      { stat: 'Blocks', rank: 2, total: 13, next: { total: 14 } },
+    ]);
+  });
 });
 
 describe('Draft-class rival', () => {

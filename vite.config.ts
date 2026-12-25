@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { defineConfig, type Plugin } from 'vite'
+import { RELEASES } from './src/content/whatsNew.ts'
+import { LATEST_RELEASE } from './src/content/whatsNewLatest.ts'
 
 /** The offline Windows edition shows no network ads, so its page drops the AdSense tag. */
 const stripAdsense = (): Plugin => ({
@@ -90,8 +92,14 @@ const versionFile = (): Plugin => ({
   name: 'version-file',
   apply: 'build',
   generateBundle() {
-    const release = /LATEST_RELEASE = '([^']+)'/.exec(readFileSync(new URL('./src/content/whatsNewLatest.ts', import.meta.url), 'utf8'))?.[1] ?? ''
-    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ release, build: buildStamp }) + '\n' })
+    const latest = RELEASES.findIndex(entry => entry.id === LATEST_RELEASE)
+    const publishedUpdates = latest === -1 ? [] : RELEASES.slice(latest).flatMap(entry => {
+      const titleNumber = /^Update (\d+(?:\.\d+)?)(?=\s|:|$)/i.exec(entry.title)?.[1]
+      const number = entry.number ?? (titleNumber ? Number(titleNumber) : undefined)
+      return number !== undefined && Number.isFinite(number) ? [number] : []
+    })
+    this.emitFile({ type: 'asset', fileName: 'version.json',
+      source: JSON.stringify({ release: LATEST_RELEASE, build: buildStamp, publishedUpdates }) + '\n' })
   },
 })
 

@@ -43,15 +43,20 @@ describe('cloud endpoints', () => {
 
   it('sync: merges with the stored progress and slows down rapid pushes', async () => {
     const now = new Date('2026-09-28T12:00:00Z');
-    const stored = { version: 1, updatedAt: 1, storage: { 'cv-hunt-album': JSON.stringify(['a']) }, careers: [] };
+    const stored = { version: 1, updatedAt: 1, storage: { 'cv-hunt-album': JSON.stringify(['a']), 'cv-profile-name': '"Existing Name"' },
+      careers: [{ id: 'older-career', status: 'retired', updatedAt: 1 }] };
     const recent = fakeFetch({ progress: [{ data: stored, updated_at: new Date(now.getTime() - 1000).toISOString() }] });
     expect((await handleSync(req('POST', { version: 1, updatedAt: 2, storage: {}, careers: [] }), env, now, recent.f)).status).toBe(429);
     let body = '';
     const older = fakeFetch({ progress: [{ data: stored, updated_at: new Date(now.getTime() - 60_000).toISOString() }] });
     const spy = (async (url: string, init?: RequestInit) => { if (String(url).includes('/progress?on_conflict') || (init?.method === 'POST' && String(url).includes('/progress'))) body = String(init?.body); return older.f(url, init); }) as unknown as typeof fetch;
-    const res = await handleSync(req('POST', { version: 1, updatedAt: 2, storage: { 'cv-hunt-album': JSON.stringify(['b']) }, careers: [] }), env, now, spy);
+    const res = await handleSync(req('POST', { version: 1, updatedAt: 2, storage: { 'cv-hunt-album': JSON.stringify(['b']) },
+      careers: [{ id: 'new-career', status: 'retired', updatedAt: 2 }] }), env, now, spy);
     expect(res.status).toBe(200);
-    expect(JSON.parse(JSON.parse(body)[0].data.storage['cv-hunt-album']).sort()).toEqual(['a', 'b']);
+    const merged = JSON.parse(body)[0].data;
+    expect(JSON.parse(merged.storage['cv-hunt-album']).sort()).toEqual(['a', 'b']);
+    expect(merged.storage['cv-profile-name']).toBe('"Existing Name"');
+    expect(merged.careers.map((career: { id: string }) => career.id)).toEqual(['older-career', 'new-career']);
   });
 
   it('sync: a table the database rejects is skipped, and the progress is still saved', async () => {
@@ -65,6 +70,40 @@ describe('cloud endpoints', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ ok: true, skipped: ['profile'] });
     expect(base.calls.some(c => c.startsWith('POST /rest/v1/progress'))).toBe(true);
+  });
+
+  it('records a first Ranked Hunt result separately from weekly and rejects inconsistent results', async () => {
+    const now = new Date('2026-11-26T12:00:00Z');
+    const base = fakeFetch({ ranked_events: [
+      { event: 'rh:2026-W48', season: '2026-11', points: 60 },
+      { event: 'rh:2026-W46', season: '2026-11', points: 48 },
+      { event: 'cc:2026-11', season: '2026-11', points: 50 },
+    ] });
+    const rankWrites: { body: { event: string; points: number }[]; prefer: string | undefined }[] = [];
+    let profile: unknown;
+    const f = (async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST' && url.includes('/ranked_events?')) {
+        rankWrites.push({ body: JSON.parse(String(init.body)), prefer: (init.headers as Record<string, string>).Prefer });
+      }
+      if (init?.method === 'PATCH' && url.includes('/profiles?') && String(init.body).includes('"stats"')) profile = JSON.parse(String(init.body));
+      return base.f(url, init);
+    }) as unknown as typeof fetch;
+    const result = await handleSync(req('POST', { version: 1, updatedAt: 2, storage: { 'cv-hunt-records': JSON.stringify({
+      runs: 0, wins: 0, bestStop: 0, ranked: {
+        '2026-W48': { won: true, wins: 10, losses: 0, stop: 9 },
+        '2026-W47': { won: true, wins: 5, losses: 0, stop: 9 },
+        '2026-W46': { accountId: 'u1', won: false, wins: 4, losses: 2, stop: 4 },
+        '2026-W45': { accountId: 'different-player', won: true, wins: 10, losses: 0, stop: 9 },
+      },
+    }) }, careers: [] }), env, now, f);
+    expect(result.status).toBe(200);
+    const written = rankWrites.flatMap(entry => entry.body);
+    expect(written.filter(entry => entry.event.startsWith('rh:'))).toMatchObject([
+      { event: 'rh:2026-W48', points: 120 }, { event: 'rh:2026-W46', points: 48 },
+    ]);
+    expect(rankWrites.find(entry => entry.body.some(row => row.event.startsWith('rh:')))?.prefer).toContain('resolution=ignore-duplicates');
+    expect(written.some(row => row.event.startsWith('cc:'))).toBe(false);
+    expect(profile).toMatchObject({ stats: { ranked: { '2026-11': 158 }, rankedBest: 'silver' } });
   });
 
   it('pvp: needs a team, rejects results that do not add up', async () => {

@@ -1,3 +1,4 @@
+import { displayRating } from '../simulation/engine/overall';
 import type { League } from '../simulation/league';
 import { SmallRoom } from './presentation/SmallRoom';
 import { plural } from '../lib/humanize';
@@ -32,8 +33,8 @@ function Side({ label, when, snap, vs }: { label: string; when: string; snap: Re
       <div><dt>Payroll</dt><dd>{money(snap.payroll)}{vs && vs.payroll !== snap.payroll && <i className="flat">{signed(Math.round((snap.payroll - vs.payroll) / 100_000) / 10, 'M')}</i>}</dd></div>
       <div><dt>Best player</dt><dd>{top ?? '—'}{top != null && topThen != null && top !== topThen && <i className={top > topThen ? 'up' : 'down'}><PixelIcon name={top > topThen ? 'up' : 'down'} size={12} /> {signed(top - topThen)}</i>}</dd></div>
     </dl>
-    <ul className="rb-stars-row" aria-label="Best three players">{snap.stars.map(p => <li key={p.id} title={`${p.id}: ${p.ovr} overall`}>
-      <PlayerAvatar playerId={p.id} mode="portrait" size={26} primaryColor="#f47b20" secondaryColor="#f4f0e6" /><span>{p.id.split(' ').slice(-1)[0]}</span><b>{p.ovr}</b></li>)}</ul>
+    <ul className="rb-stars-row" aria-label="Best three players">{snap.stars.map(p => <li key={p.id} title={`${p.id}: ${displayRating(p.ovr)} overall`}>
+      <PlayerAvatar playerId={p.id} mode="portrait" size={26} primaryColor="#f47b20" secondaryColor="#f4f0e6" /><span>{p.id.split(' ').slice(-1)[0]}</span><b>{displayRating(p.ovr)}</b></li>)}</ul>
   </div>;
 }
 

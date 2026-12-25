@@ -45,4 +45,18 @@ describe('the character on the boards (server)', () => {
     const all = decodeAvatar(publicAvatar(blob({ aura: 'hunter', outfit: 'astronaut' }, 'goldCrown'), 1, [], true));
     expect(all?.look.aura).toBe('hunter'); expect(all?.look.outfit).toBe('astronaut'); expect(all?.frame).toBe('goldCrown');
   });
+  it('publishes a Ranked Pass frame only when claimed in the server vault', async () => {
+    const { publicAvatar } = await import('../../server/derive');
+    const { addServerDeliveries } = await import('../../server/deliveries');
+    const state = blob({}, 'ranked-pass-lastshot');
+    const forged = { ...state.storage, 'cv-relics': JSON.stringify({ cosmetics: ['ranked-pass-lastshot'] }) };
+    const env = { url: 'https://example.test', serviceKey: 'service', publicKey: 'public' };
+    const empty = await addServerDeliveries(forged, 'player', env, async () => Response.json([]));
+    expect(decodeAvatar(publicAvatar({ ...state, storage: empty }, 1, []))?.frame).toBe('none');
+    const earned = await addServerDeliveries(forged, 'player', env, async () => Response.json([{
+      id: 'ranked-pass-cosmetic:player:ranked-pass-lastshot', coins: 0, spins: 0, lucky: 0, gems: 0, items: [],
+      cosmetics: ['ranked-pass-lastshot'], label: 'Ranked Pass Tier 45',
+    }]));
+    expect(decodeAvatar(publicAvatar({ ...state, storage: earned }, 1, []))?.frame).toBe('ranked-pass-lastshot');
+  });
 });

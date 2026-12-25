@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
 import { RNG } from '../simulation/engine/rng';
-import { calculateOverall } from '../simulation/engine/overall';
+import { displayOverall, displayPotential } from '../simulation/engine/overall';
 import { primaryPosition } from '../simulation/teamStatus';
 import { prepareExpansionDraft, pickBlocked, autoPick, completeExpansionDraft, type ExpansionSetup } from '../simulation/expansionDraft';
 import { TeamLogo } from './TeamLogo';
@@ -65,8 +65,8 @@ export function ExpansionDraftBoard({ league, extras, onDone }: Props) {
           <TeamLogo team={t} size={28} /><span>{t.name}</span><small>{kept.length} protected · {exposed.length} exposed</small>
         </button>
         {open && <div className="expansion-lists">
-          <div><h5>Protected</h5><ul>{kept.map(id => { const p = t.seasons.find(s => s.playerId === id)!; return <li key={id}><PixelIcon name="lock" size={12} /> {id} <small>{calculateOverall(p)} OVR · {p.age}</small></li>; })}</ul></div>
-          <div><h5>Exposed</h5><ul>{exposed.map(e => <li key={e.player.playerId}>{e.player.playerId} <small>{e.overall} OVR · {e.player.age}</small></li>)}</ul></div>
+          <div><h5>Protected</h5><ul>{kept.map(id => { const p = t.seasons.find(s => s.playerId === id)!; return <li key={id}><PixelIcon name="lock" size={12} /> {id} <small>{displayOverall(p)} OVR · {p.age}</small></li>; })}</ul></div>
+          <div><h5>Exposed</h5><ul>{exposed.map(e => <li key={e.player.playerId}>{e.player.playerId} <small>{displayOverall(e.player)} OVR · {e.player.age}</small></li>)}</ul></div>
         </div>}
       </article>;
     })}</div>
@@ -97,7 +97,7 @@ export function ExpansionDraftBoard({ league, extras, onDone }: Props) {
         <tbody>{board.map(e => { const c = extras.contracts[e.player.playerId], why = pickBlocked(setup, picks, e.player.playerId);
           return <tr key={e.player.playerId} className={why ? 'is-blocked' : ''}>
             <td className="col-name">{e.player.playerId}</td><td>{teamName(e.fromTeamId)}</td><td>{primaryPosition(e.player)}</td><td>{e.player.age}</td>
-            <td>{e.overall}</td><td>{Math.round(e.player.development?.potential ?? e.overall)}</td><td>{c ? money(c.annualSalary) : '—'}</td><td>{c?.yearsRemaining ?? '—'}</td><td>{e.value.toFixed(0)}</td>
+            <td>{displayOverall(e.player)}</td><td>{displayPotential(e.player)}</td><td>{c ? money(c.annualSalary) : '—'}</td><td>{c?.yearsRemaining ?? '—'}</td><td>{e.value.toFixed(0)}</td>
             <td><button className={why ? '' : 'primary'} disabled={!!why} title={why ?? 'Draft this player'} onClick={() => draft(e.player.playerId)}>Draft</button></td>
           </tr>; })}</tbody>
       </table></div>
@@ -107,7 +107,7 @@ export function ExpansionDraftBoard({ league, extras, onDone }: Props) {
       <p className="hint-text">{picks.length} of {setup.rosterSize} picked · payroll {money(payroll)}</p>
       <ol>{picks.map(id => { const e = byId.get(id)!; return <li key={id}>
         <PlayerAvatar playerId={id} jerseyNumber={e.player.jerseyNumber} age={e.player.age} size={26} />
-        <span>{id}<small>{primaryPosition(e.player)} · {e.overall} OVR · from {teamName(e.fromTeamId)}</small></span>
+        <span>{id}<small>{primaryPosition(e.player)} · {displayOverall(e.player)} OVR · from {teamName(e.fromTeamId)}</small></span>
         <button className="link-button" onClick={() => setPicks(picks.filter(p => p !== id))} aria-label={`Release ${id}`}>✕</button>
       </li>; })}</ol>
       <div className="expansion-actions">

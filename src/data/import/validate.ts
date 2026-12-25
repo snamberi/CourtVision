@@ -1,3 +1,4 @@
+import { formatSeasonYear } from '../../simulation/calendar';
 import type { NormalizedImportRow } from './normalizer';
 import { normalizeNameForMatching } from './nameMatching';
 
@@ -24,7 +25,7 @@ export function validateImportBatch(rows: NormalizedImportRow[]): DataQualityRep
   for (const r of rows) {
     const key = `${normalizeNameForMatching(r.displayName)}::${r.season.season}`;
     seen.set(key, (seen.get(key) ?? 0) + 1);
-    if ((seen.get(key) ?? 0) > 1) duplicates.add(`${r.displayName} (${r.season.season})`);
+    if ((seen.get(key) ?? 0) > 1) duplicates.add(`${r.displayName} (${formatSeasonYear(r.season.season)})`);
 
     if (!r.displayName || r.displayName.startsWith('unknown-')) missingNames++;
     if (!r.season.season || r.season.season === 'unknown-season') missingSeasons++;

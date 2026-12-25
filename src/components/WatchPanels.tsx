@@ -28,6 +28,47 @@ function TeamTable({ team, name, foulLimit }: { team: LiveTeam; name: string; fo
     </table></div>
   </div>;
 }
+/** The final buzzer's card: the best line of the game (by Game Score). */
+export function PlayerOfGameCard({ pick, teamName }: { pick: import('../simulation/playerOfGame').PlayerOfGame; teamName: string }) {
+  return <aside className="watch-player-of-game" aria-label="Player of the game">
+    <span className="pixel-eyebrow">PLAYER OF THE GAME</span>
+    <strong>{pick.playerId}</strong> <small>{teamName}{pick.won ? ' · win' : ' · in a loss'}</small>
+    <p>{pick.summary}</p>
+  </aside>;
+}
+
+/** A thin line of the home team's live win chance, with the current number for each side. */
+export const WinChanceLine = memo(function WinChanceLine({ points, homeName, awayName }: { points: number[]; homeName: string; awayName: string }) {
+  if (points.length < 2) return null;
+  const w = 240, h = 36, now = points[points.length - 1];
+  const path = points.map((p, i) => `${(i / (points.length - 1) * w).toFixed(1)},${((1 - p) * h).toFixed(1)}`).join(' ');
+  const home = Math.round(now * 100);
+  return <figure className="watch-win-chance" aria-label={`Win chance: ${homeName} ${home}%, ${awayName} ${100 - home}%`}>
+    <figcaption><span>{awayName} {100 - home}%</span><b>WIN CHANCE</b><span>{homeName} {home}%</span></figcaption>
+    <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
+      <line x1="0" x2={w} y1={h / 2} y2={h / 2} className="watch-win-mid" />
+      <polyline points={path} fill="none" className="watch-win-line" />
+    </svg>
+  </figure>;
+});
+
+/** The final shot chart: each team's shooting by period, with the game total. */
+export function ShotSplitsPanel({ rows, home, away, regulation }: { rows: import('../simulation/shotSplits').PeriodShots[]; home: { teamId: string; name: string }; away: { teamId: string; name: string }; regulation: number }) {
+  const pct = (m: number, a: number) => a ? `${m}-${a} (${Math.round(m / a * 100)}%)` : '—';
+  const label = (p: number) => p <= regulation ? `Q${p}` : `OT${p - regulation > 1 ? p - regulation : ''}`;
+  const sum = (teamId: string) => rows.reduce((acc, r) => { const t = r.teams[teamId]; return t ? { fgm: acc.fgm + t.fgm, fga: acc.fga + t.fga, tpm: acc.tpm + t.tpm, tpa: acc.tpa + t.tpa } : acc; }, { fgm: 0, fga: 0, tpm: 0, tpa: 0 });
+  return <details className="watch-shot-splits">
+    <summary>Shot chart by team and period</summary>
+    <div className="live-box-scroll"><table className="live-box-table">
+      <thead><tr><th>Period</th><th>{away.name} FG</th><th>3P</th><th>{home.name} FG</th><th>3P</th></tr></thead>
+      <tbody>{rows.map(r => { const a = r.teams[away.teamId], h = r.teams[home.teamId]; return <tr key={r.period}>
+        <td>{label(r.period)}</td><td>{pct(a?.fgm ?? 0, a?.fga ?? 0)}</td><td>{pct(a?.tpm ?? 0, a?.tpa ?? 0)}</td><td>{pct(h?.fgm ?? 0, h?.fga ?? 0)}</td><td>{pct(h?.tpm ?? 0, h?.tpa ?? 0)}</td>
+      </tr>; })}
+      {(() => { const a = sum(away.teamId), h = sum(home.teamId); return <tr><td><b>Game</b></td><td><b>{pct(a.fgm, a.fga)}</b></td><td>{pct(a.tpm, a.tpa)}</td><td><b>{pct(h.fgm, h.fga)}</b></td><td>{pct(h.tpm, h.tpa)}</td></tr>; })()}</tbody>
+    </table></div>
+  </details>;
+}
+
 export const LiveBoxPanel = memo(function LiveBoxPanel({ home, away, homeName, awayName, foulLimit = 6 }: { home: LiveTeam; away: LiveTeam; homeName: string; awayName: string; foulLimit?: number }) {
   return <div className="live-box" aria-label="Live box score">
     <TeamTable team={home} name={homeName} foulLimit={foulLimit} /><TeamTable team={away} name={awayName} foulLimit={foulLimit} />

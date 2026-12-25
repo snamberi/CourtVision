@@ -56,7 +56,7 @@ const seedStrength = (t: TourTeam) => t.players.reduce((n, b) => n + b.ovr, 0);
 const gameSeed = (week: string, round: number, a: TourTeam, b: TourTeam) => weeklySeed(`gm-tour|${round}|${[a.gm, b.gm].sort().join('|')}`, week);
 
 /** The whole bracket for your team: every game of every round, seeded 1 v 16 by team strength. */
-export function runTournament(mine: TourTeam, ai: TourTeam[], week: string): { games: TourGame[]; seeds: TourTeam[]; champion: TourTeam } {
+export function runTournament(mine: TourTeam, ai: TourTeam[], week: string, harderOpponents = true): { games: TourGame[]; seeds: TourTeam[]; champion: TourTeam } {
   const seeds = [mine, ...ai].sort((a, b) => seedStrength(b) - seedStrength(a) || (a.you ? -1 : 1));
   let alive = bracketOrder(TOUR_SIZE).map(i => seeds[i]);
   const games: TourGame[] = [];
@@ -64,7 +64,8 @@ export function runTournament(mine: TourTeam, ai: TourTeam[], week: string): { g
     const next: TourTeam[] = [];
     for (let i = 0; i < alive.length; i += 2) {
       const a = alive[i], b = alive[i + 1];
-      const g = playStreet(a.players, b.players, TOUR_TO, gameSeed(week, round, a, b));
+      const opponent = a === mine ? 1 : b === mine ? 0 : undefined;
+      const g = playStreet(a.players, b.players, TOUR_TO, gameSeed(week, round, a, b), harderOpponents ? opponent : undefined);
       const winner = g.winner === 0 ? a : b;
       games.push({ round, a, b, score: g.score, winner, game: g });
       next.push(winner);

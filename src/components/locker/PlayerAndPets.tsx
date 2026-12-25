@@ -1,3 +1,4 @@
+import { displayRating } from '../../simulation/engine/overall';
 import { useEffect, useState } from 'react';
 import { PixelIcon } from '../PixelIcon';
 import { MyFramedAvatar } from '../AvatarFrame';
@@ -30,7 +31,7 @@ export function MyRatingsPanel() {
       <MyFramedAvatar size={88} title="Your player" />
       <div>
         <span className="pixel-eyebrow">YOUR PLAYER</span>
-        <h2>{myOverall(r)} <small>OVR</small></h2>
+        <h2>{displayRating(myOverall(r))} <small>OVR</small></h2>
         <p>{feetInches(r.height)} · Level {level} · <b>{left}</b> point{left === 1 ? '' : 's'} to spend · {POINTS_PER_STEP} more at level {nextAt}</p>
         <p className="hint-text">Everyone starts at {feetInches(BASE_HEIGHT)} with every skill at {BASE_RATING}. You earn {POINTS_PER_STEP} points every {LEVELS_PER_STEP} levels ({pointsEarned(level)} so far). A point is +1 to a skill up to 70; then each +1 costs 2, from 90 it costs 3 and from 100 it costs 5 (up to {MAX_RATING}). An inch of height costs {INCH_COST}, then 7 from 6'2", 12 from 6'8" and 20 from 7'5". Only {ELITE_SLOTS} skills can be rated {ELITE_FROM}+ ({elite} now). Your player plays 3v3 Street and 1v1 with these ratings.</p>
       </div>

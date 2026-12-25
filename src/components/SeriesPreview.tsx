@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { League } from '../simulation/league';
 import { computeStandings } from '../simulation/league';
-import { calculateOverall } from '../simulation/engine/overall';
+import { calculateOverall, displayOverall } from '../simulation/engine/overall';
 import type { PlayoffSeries } from '../simulation/playoffs';
 import { TeamLogo } from './TeamLogo';
 
@@ -41,7 +41,7 @@ export function SeriesPreview({ league, series, round }: { league: League; serie
       <TeamLogo team={s.team} size={48} />
       <b>{s.team.name}</b>
       <small>{s.row ? `${s.row.wins}-${s.row.losses} · ${s.row.pointDiff > 0 ? '+' : ''}${s.row.pointDiff} pts` : ''}</small>
-      <ul>{s.stars.map(p => <li key={p.playerId}><span>{p.playerId}</span><em>{calculateOverall(p)} OVR · {ppg(p)} ppg</em></li>)}</ul>
+      <ul>{s.stars.map(p => <li key={p.playerId}><span>{p.playerId}</span><em>{displayOverall(p)} OVR · {ppg(p)} ppg</em></li>)}</ul>
     </div>)}</div>
     <p className="series-preview-line">{view.meetings ? `Season series: ${a.team.name} ${view.aWins}-${view.meetings - view.aWins}.` : 'They did not meet in the regular season.'} <b>The pick: {view.fav.team.name} in {view.games}</b> ({Math.round(view.p * 100)}% to win the series).</p>
   </section>;

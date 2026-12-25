@@ -17,7 +17,7 @@ export const QUIZ_LENGTH = 10;
 
 export interface QuizQuestion { kind: string; text: string; options: string[]; answer: number; fact: string }
 
-const seasonLabel = (s: number) => `${s - 1}-${String(s).slice(2)}`;
+const seasonLabel = (end: number) => String(end);
 
 interface QuizData {
   facts: PlayerFacts[]; byIdx: Map<number, PlayerFacts>; nameOf: (idx: number) => string;

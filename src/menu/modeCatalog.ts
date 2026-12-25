@@ -12,7 +12,7 @@ export type ModeAction =
   | { kind: 'create'; challenge: CreateChallengeId }
   | { kind: 'start'; mode: StartModeId }
   | { kind: 'arcade'; tab: ArcadeTabId }
-  | { kind: 'screen'; screen: 'clubs' | 'online' | 'community' | 'friends' };
+  | { kind: 'screen'; screen: 'clubs' | 'online' | 'community' | 'friends' | 'ranked' | 'milestoneHunt' };
 
 export type ModeGroup = 'main' | 'franchise' | 'perfect' | 'quick' | 'compete';
 export interface ModeEntry {
@@ -47,6 +47,8 @@ export const MODE_CATALOG: ModeEntry[] = [
   { id: 'yourCareer', group: 'main', parent: 'yourCareer', title: 'Your Career', desc: 'Build a player at 13. Every season you choose: school, draft, contracts.', icon: 'user', art: ['#1a2b45', '#b98a55', '#ffd166'], action: { kind: 'start', mode: 'yourCareer' } },
   { id: 'story', group: 'main', parent: 'story', title: 'Story Mode', desc: 'From the park to fifteen seasons in the real NBA: your choices, nine endings.', icon: 'book', art: ['#22223b', '#9a7048', '#f4a259'], action: { kind: 'start', mode: 'story' } },
 
+  { id: 'milestoneHunt', group: 'main', title: 'Milestone Hunt', desc: 'Pick an NBA player and simulate your own records and what-ifs.', icon: 'trophy', art: ['#222b33', '#6f777c', '#f47b20'], action: { kind: 'screen', screen: 'milestoneHunt' } },
+
   // Quick Games
   { id: 'grid', group: 'quick', title: 'Daily Grid', desc: 'Three teams, three categories. Fill all nine squares.', icon: 'grid', art: ['#123a2c', '#a8814f', '#55c878'], action: { kind: 'arcade', tab: 'grid' } },
   { id: 'guess', group: 'quick', title: 'Guess the Player', desc: 'A daily mystery player for everyone, then endless.', icon: 'question', art: ['#1b2550', '#a57a4a', '#4da3ff'], action: { kind: 'arcade', tab: 'guess' } },
@@ -62,7 +64,7 @@ export const MODE_CATALOG: ModeEntry[] = [
   { id: 'tour', group: 'compete', title: 'GM Tournament', desc: 'Sixteen GMs, one bracket, one week. Draft three legends.', icon: 'swords', art: ['#3a2a05', '#b8913f', '#ffd166'], action: { kind: 'arcade', tab: 'tour' } },
 
   // Compete and online
-  { id: 'ranked', group: 'compete', title: 'Leaderboards', desc: 'Weekly boards, ranked seasons and the PvP ladder.', icon: 'podium', art: ['#1d2a44', '#a5824f', '#ffd166'], action: { kind: 'screen', screen: 'community' } },
+  { id: 'ranked', group: 'compete', title: 'Ranked', desc: 'Play the weekly Ranked Hunt and climb the seasonal ladder.', icon: 'podium', art: ['#1d2a44', '#a5824f', '#ffd166'], action: { kind: 'screen', screen: 'ranked' } },
   { id: 'clubs', group: 'compete', title: 'Clans', desc: 'Team up under your own flag. Weekend Showdowns every Friday.', icon: 'team', art: ['#16324a', '#9f7a4e', '#55c878'], action: { kind: 'screen', screen: 'clubs' } },
   { id: 'online', group: 'compete', title: 'Online Leagues', desc: 'Two to eight friends share one league.', icon: 'online', art: ['#14304a', '#a07c50', '#4da3ff'], action: { kind: 'screen', screen: 'online' } },
   { id: 'friends', group: 'compete', title: 'Challenge a Friend', desc: 'Same spins, head to head. No rating on the line.', icon: 'heart', art: ['#3d1630', '#a06d4f', '#ff7aa2'], action: { kind: 'screen', screen: 'friends' } },

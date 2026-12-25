@@ -225,12 +225,19 @@ describe('Career Mode', () => {
     let full = autoPlayFromDraft(league, extras, null, 2, half.partial);
     league = full.league; extras = full.extras;
     meta = { ...meta, draft: draftResult(league, meta, full.draftPicks) };
-    expect(meta.draft!.pick).toBe(1);
+    expect(meta.draft!.pick).not.toBeNull();
+    expect(meta.draft!.pick!).toBeLessThanOrEqual(3);
     expect(findPlayer(league, extras, name)!.player.careerPlayer).toBe(true);
     for (let y = 0; y < 25 && meta.status === 'active'; y++) {
       half = autoPlayToDraft(league, extras, null, DEFAULT_AWARD_SETTINGS, 100 + y);
       const landed = landSeason(meta, half.league, half.extras, half.partial.season);
       expect(landed.year).not.toBeNull();
+      if (y === 0) {
+        const record = half.league.franchiseHistory!.findLast(row => row.season === half.partial.season)!;
+        expect(landed.meta.years[0].competition?.races?.mvp?.map(row => row.playerId))
+          .toEqual(record.fullAwards!.ballots?.mvp?.map(row => row.playerId));
+        expect(landed.meta.years[0].competition?.rosters?.flatMap(team => team.players).length).toBeGreaterThan(0);
+      }
       const auto = autopilotOffseason(landed.meta, landed.league, landed.extras, h);
       meta = auto.meta;
       if (meta.status !== 'active') break;

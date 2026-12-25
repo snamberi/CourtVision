@@ -1,3 +1,4 @@
+import { weeklySeed } from '../retention/week';
 import { localRead, type Read } from '../lib/kv';
 import { noteFeat } from '../profile/feats';
 import { DECKS, DIFFICULTIES, draftGrade, migrateDraft, type HuntRun, type DeckId, type Difficulty, type DraftGrade } from './run';
@@ -6,11 +7,13 @@ import { DECKS, DIFFICULTIES, draftGrade, migrateDraft, type HuntRun, type DeckI
  * be blocked in a private window; everything then lasts as long as the page is open. */
 
 const RUN_KEY = 'cv-hunt-run';
+const RANKED_RUN_KEY = 'cv-ranked-hunt-run';
 const RECORDS_KEY = 'cv-hunt-records';
 const ALBUM_KEY = 'cv-hunt-album';
 
 export interface DailyResult { won: boolean; stop: number; wins: number; losses: number }
-export interface HuntRecords { runs: number; wins: number; bestStop: number; lastSeed?: number; daily?: Record<string, DailyResult>; /** The Weekly Hunt: your best attempt each week. */ weekly?: Record<string, DailyResult & { tries?: number }>; bestGrade?: DraftGrade }
+export interface RankedHuntResult extends DailyResult { accountId?: string }
+export interface HuntRecords { runs: number; wins: number; bestStop: number; lastSeed?: number; daily?: Record<string, DailyResult>; /** The Weekly Hunt: your best attempt each week. */ weekly?: Record<string, DailyResult & { tries?: number }>; ranked?: Record<string, RankedHuntResult>; bestGrade?: DraftGrade }
 const GRADE_ORDER: DraftGrade[] = ['A+', 'A', 'B', 'C', 'D', 'F'];
 const EMPTY: HuntRecords = { runs: 0, wins: 0, bestStop: 0 };
 
@@ -27,13 +30,52 @@ export function saveRun(run: HuntRun): void {
 }
 export function clearRun(): void { try { localStorage.removeItem(RUN_KEY); } catch { /* storage blocked */ } }
 
+export function loadRankedRun(accountId: string, week: string): HuntRun | null {
+  try {
+    const key = `${RANKED_RUN_KEY}:${accountId}`;
+    const owned = localStorage.getItem(key);
+    const legacy = localStorage.getItem('cv-cloud-owner') === accountId ? localStorage.getItem(RANKED_RUN_KEY) : null;
+    const run = JSON.parse(owned ?? legacy ?? 'null') as HuntRun | null;
+    return run?.version === 3 && run.ranked && run.weekly === week ? migrateDraft(run) : null;
+  } catch { return null; }
+}
+
+export function saveRankedRun(accountId: string, run: HuntRun): void {
+  if (!run.ranked || !run.weekly) return;
+  try { localStorage.setItem(`${RANKED_RUN_KEY}:${accountId}`, JSON.stringify(run)); } catch { /* storage blocked */ }
+}
+
+const rankedResultKey = (accountId: string, week: string) => `cv-ranked-hunt-result:${accountId}:${week}`;
+
+export function localRankedResult(accountId: string, week: string, records = loadRecords()): RankedHuntResult | undefined {
+  try {
+    const local = JSON.parse(localStorage.getItem(rankedResultKey(accountId, week)) ?? 'null') as RankedHuntResult | null;
+    if (local?.accountId === accountId) return local;
+    const result = records.ranked?.[week];
+    if (result?.accountId === accountId) return result;
+    return result && !result.accountId && localStorage.getItem('cv-cloud-owner') === accountId ? result : undefined;
+  }
+  catch { return undefined; }
+}
+
 export function loadRecords(read: Read = localRead): HuntRecords {
   try { return { ...EMPTY, ...(JSON.parse(read(RECORDS_KEY) ?? '{}') as Partial<HuntRecords>) }; } catch { return { ...EMPTY }; }
 }
 
 /** Counts a finished run once (by its seed); a Daily Legend also records the day's result. */
-export function recordRun(run: HuntRun): HuntRecords {
+export function recordRun(run: HuntRun, accountId?: string): HuntRecords {
   const r = loadRecords();
+  if (run.ranked && run.weekly) {
+    if (!accountId || localRankedResult(accountId, run.weekly, r)) return r;
+    const result = { accountId, won: run.stage === 'won', stop: run.stage === 'won' ? run.series.length - 1 : run.seriesIndex,
+      wins: run.results.filter(x => x.won).length, losses: run.results.filter(x => !x.won).length };
+    const next = { ...r, ranked: { ...r.ranked, [run.weekly]: result } };
+    try {
+      localStorage.setItem(rankedResultKey(accountId, run.weekly), JSON.stringify(result));
+      localStorage.setItem(RECORDS_KEY, JSON.stringify(next));
+    } catch { /* storage blocked */ }
+    return next;
+  }
   if (r.lastSeed === run.seed) return r;
   const wins = run.results.filter(x => x.won).length;
   const g = draftGrade(run)?.grade;
@@ -89,6 +131,11 @@ export function weeklyHunt(week: string): { seed: number; deck: DeckId; difficul
   return { seed: n % 1_000_000_000, deck: decks[n % decks.length], difficulty: (n >>> 8) % 3 === 0 ? 'legend' : 'pro' };
 }
 
+/** The scored event has a separate schedule from the regular Weekly Hunt. */
+export function rankedHunt(week: string): ReturnType<typeof weeklyHunt> {
+  return { ...weeklyHunt(week), seed: weeklySeed('ranked-hunt', week) };
+}
+
 // ---------------------------------------------------------------- the Daily Legend
 
 /** Today's date in UTC (the Daily Legend changes at midnight UTC, the same moment for everyone). */
@@ -98,4 +145,21 @@ export function dailySeed(date: string): number {
   let hsh = 2166136261;
   for (const ch of `league-hunt-daily|${date}`) { hsh ^= ch.charCodeAt(0); hsh = Math.imul(hsh, 16777619); }
   return (hsh >>> 0) % 1_000_000_000;
+}
+
+/** Include this account's pending receipts even if another account signed in on this browser meanwhile. */
+export function includeLocalRankedResults(accountId: string, storage: Record<string, string>): void {
+  const key = 'cv-hunt-records';
+  const records = loadRecords(name => storage[name] ?? null);
+  const entries = Object.entries(records.ranked ?? {}).filter(([, row]) => row && (!row.accountId || row.accountId === accountId));
+  const ranked = Object.fromEntries(entries);
+  try {
+    const prefix = rankedResultKey(accountId, '');
+    Object.keys(localStorage).filter(name => name.startsWith(prefix)).slice(-60).forEach(name => {
+      const week = name.slice(prefix.length);
+      const result = JSON.parse(localStorage.getItem(name) ?? 'null') as RankedHuntResult | null;
+      if (!ranked[week] && result?.accountId === accountId) ranked[week] = result;
+    });
+  } catch { /* storage blocked */ }
+  if (storage[key] || Object.keys(ranked).length) storage[key] = JSON.stringify({ ...records, ranked });
 }

@@ -174,10 +174,15 @@ export const titleColorDef = (id: string | null | undefined) => TITLE_COLORS.fin
 
 // ---------------------------------------------------------------- stored as "nameColour|titleColour"
 /** The profile's colour field carries both colours ("gold|fire") so the boards need no new column. */
-export const packColors = (color: string, titleColor: string) => titleColor && titleColor !== 'plain' ? `${color}|${titleColor}`.slice(0, 20) : color;
+/** Ranked Pass colour ids are long ("ranked-pass-blacklight" is 22 characters), so the field stores them as "rp-…". */
+const PASS_LONG = 'ranked-pass-', PASS_SHORT = 'rp-';
+const shortColor = (id: string) => (id.startsWith(PASS_LONG) ? PASS_SHORT + id.slice(PASS_LONG.length) : id);
+const longColor = (id: string) => (id.startsWith(PASS_SHORT) ? PASS_LONG + id.slice(PASS_SHORT.length) : id);
+export const packColors = (color: string, titleColor: string) =>
+  (titleColor && titleColor !== 'plain' ? `${shortColor(color)}|${shortColor(titleColor)}` : shortColor(color)).slice(0, 20);
 export const unpackColors = (v: string | null | undefined): { color: string; titleColor: string } => {
   const [color, titleColor] = (v ?? 'cream').split('|');
-  return { color: color || 'cream', titleColor: titleColor || 'plain' };
+  return { color: color ? longColor(color) : 'cream', titleColor: titleColor ? longColor(titleColor) : 'plain' };
 };
 
 const SEEN_KEY = 'cv-trophy-seen';

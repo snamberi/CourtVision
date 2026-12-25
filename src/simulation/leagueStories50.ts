@@ -1,4 +1,5 @@
 import type { League, RetiredPlayerRecord } from './league';
+import { formatSeasonYear } from './calendar';
 import type { GMLeagueExtras, TradeProposal, DraftProspect } from './gm';
 import type { PlayerSeason } from './types';
 import type { GameResult } from './boxscore';
@@ -15,6 +16,12 @@ export interface DuoSeason50 { a: string; b: string; season: string; teamId: str
 export interface PickRollover50 { from: string; to?: string; owner: string; note: string }
 export interface Stories50 { pickRollovers?: PickRollover50[]; trades: TradeReceipt50[]; drafts: DraftReceipt50[]; duos: DuoSeason50[] }
 export const stories50 = (league: League): Stories50 => league.stories50 ?? { trades: [], drafts: [], duos: [] };
+
+export function tradeAssetLabel50(asset: TradeAsset50): string {
+  if (asset.kind === 'player') return asset.label;
+  const match = /^(.+) (pick #\d+)$/.exec(asset.label);
+  return match ? `${formatSeasonYear(match[1])} ${match[2]}` : asset.label;
+}
 export function currentPickAsset(league: League, extras: GMLeagueExtras, slot: number): string { return extras.draftAssetIds?.[slot] ?? `${league.season ?? 'draft'}-slot-${slot}`; }
 export function recordTrade50(before: League, after: League, extras: GMLeagueExtras, p: TradeProposal): League {
   const s = stories50(before), names = new Map(before.teams.map(t => [t.teamId, t.name]));
@@ -61,13 +68,20 @@ export function playerAfterDraft(league: League, receipt: DraftReceipt50, extras
   return { player: p, peak: p ? Math.max(calculateOverall(p), ...(p.careerHistory ?? []).map(y => y.overall)) : null,
     awards, seasons: p?.careerHistory?.length ?? 0, retired: league.retiredPlayers?.some(r => r.playerId === receipt.playerId) ?? false };
 }
+export function gameAssistPairs(result: GameResult): Record<string, number> {
+  if (result.assistPairs) return result.assistPairs;
+  const assisted: Record<string, number> = {};
+  for (const e of gameLog(result)) if (e.playback?.shotMade && e.playback.assistId && e.playback.shooterId) {
+    const key = [e.playback.assistId, e.playback.shooterId].sort().join('|');
+    assisted[key] = (assisted[key] ?? 0) + 1;
+  }
+  return assisted;
+}
+
 export function seasonDuos50(league: League): DuoSeason50[] {
   const rows = new Map<string, DuoSeason50>();
   const add = (result: GameResult, id: string, playoffs: boolean) => {
-    const assisted = new Map<string, number>();
-    for (const e of gameLog(result)) if (e.playback?.shotMade && e.playback.assistId && e.playback.shooterId) {
-      const key = [e.playback.assistId, e.playback.shooterId].sort().join('|'); assisted.set(key, (assisted.get(key) ?? 0) + 1);
-    }
+    const assisted = gameAssistPairs(result);
     for (const [box, won] of [[result.homeBox, result.homeScore > result.awayScore], [result.awayBox, result.awayScore > result.homeScore]] as const) {
       const players = Object.values(box.players).filter(p => p.minutes > 0).sort((a, b) => a.playerId.localeCompare(b.playerId));
       for (let i = 0; i < players.length; i++) for (let j = i + 1; j < players.length; j++) {
@@ -75,7 +89,7 @@ export function seasonDuos50(league: League): DuoSeason50[] {
         const titleRoster = league.teams.find(t => t.teamId === league.playoffBracket?.championTeamId)?.seasons;
         const champion = league.playoffBracket?.championTeamId === box.teamId && !!titleRoster?.some(p => p.playerId === a.playerId) && !!titleRoster?.some(p => p.playerId === b.playerId);
         const r = rows.get(key) ?? { a: a.playerId, b: b.playerId, season: league.season ?? '', teamId: box.teamId, games: 0, wins: 0, playoffGames: 0, playoffWins: 0, assists: 0, points: 0, bestPoints: 0, bestGame: '', champion };
-        r.games++; r.wins += Number(won); r.playoffGames += Number(playoffs); r.playoffWins += Number(playoffs && won); r.assists += assisted.get(pair) ?? 0; r.points += points;
+        r.games++; r.wins += Number(won); r.playoffGames += Number(playoffs); r.playoffWins += Number(playoffs && won); r.assists += assisted[pair] ?? 0; r.points += points;
         if (points > r.bestPoints) { r.bestPoints = points; r.bestGame = id; } rows.set(key, r);
       }
     }

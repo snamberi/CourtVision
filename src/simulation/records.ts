@@ -76,13 +76,6 @@ const TEAM_GAME: TeamGameCat[] = [
   { id: 'fgPct', title: 'Field-goal percentage (60+ FGA)', format: 'pct', value: o => o.fga >= 60 ? o.fgm / o.fga : null },
 ];
 
-function insert(list: RecordEntry[] | undefined, entry: RecordEntry, lower = false): RecordEntry[] | null {
-  const cur = list ?? [];
-  const worst = cur[cur.length - 1];
-  if (cur.length >= KEEP && worst && (lower ? entry.value >= worst.value : entry.value <= worst.value)) return null;
-  const next = [...cur, entry].sort((a, b) => lower ? a.value - b.value : b.value - a.value);
-  return next.slice(0, KEEP);
-}
 function teamLine(box: GameResult['homeBox']): TeamGameLine {
   const t: TeamGameLine = { pts: box.points, fgm: 0, fga: 0, tpm: 0, tpa: 0, ftm: 0, fta: 0, oreb: 0, dreb: 0, ast: 0, stl: 0, blk: 0, tov: 0 };
   for (const l of Object.values(box.players)) { t.fgm += l.fgm; t.fga += l.fga; t.tpm += l.tpm; t.tpa += l.tpa; t.ftm += l.ftm; t.fta += l.fta; t.oreb += l.oreb; t.dreb += l.dreb; t.ast += l.ast; t.stl += l.stl; t.blk += l.blk; t.tov += l.tov; }
@@ -94,9 +87,11 @@ export function recordGame(book: RecordBook | undefined, result: GameResult, ctx
   const base: RecordBook = book ?? { version: 1, game: {} };
   let game = base.game, changed = false;
   const scope = ctx.playoffs ? 'po' : 'rs';
-  const put = (key: string, entry: RecordEntry, lower = false) => {
-    const next = insert(game[key], entry, lower);
-    if (!next) return;
+  const put = (key: string, value: number, entry: () => RecordEntry, lower = false) => {
+    const current = game[key];
+    const worst = current?.[current.length - 1];
+    if (current && current.length >= KEEP && worst && (lower ? value >= worst.value : value <= worst.value)) return;
+    const next = [...(current ?? []), entry()].sort((a, b) => lower ? a.value - b.value : b.value - a.value).slice(0, KEEP);
     if (!changed) { game = { ...game }; changed = true; }
     game[key] = next;
   };
@@ -104,13 +99,15 @@ export function recordGame(book: RecordBook | undefined, result: GameResult, ctx
     for (const line of Object.values(box.players)) {
       if (line.minutes <= 0) continue;
       const rookie = ctx.isRookie(line.playerId);
+      let detail: string | undefined;
       for (const cat of PLAYER_GAME) {
         const v = cat.value(line, won, rookie);
         if (v == null || v <= 0) continue;
-        put(`p:${scope}:${cat.id}`, { value: Math.round(v * 1000) / 1000, playerId: line.playerId, teamId, opponentId: oppId, season: ctx.season, date: ctx.date,
-          detail: `${line.points} PTS · ${line.oreb + line.dreb} REB · ${line.ast} AST · ${result.homeTeamId === teamId ? result.homeScore : result.awayScore}–${result.homeTeamId === teamId ? result.awayScore : result.homeScore} ${won ? 'W' : 'L'}` });
-        put(`franchise:${teamId}:${scope}:${cat.id}`, { value: Math.round(v * 1000) / 1000, playerId: line.playerId, teamId, opponentId: oppId, season: ctx.season, date: ctx.date,
-          detail: `${line.points} PTS · ${line.oreb + line.dreb} REB · ${line.ast} AST · ${result.homeTeamId === teamId ? result.homeScore : result.awayScore}–${result.homeTeamId === teamId ? result.awayScore : result.homeScore} ${won ? 'W' : 'L'}` });
+        const value = Math.round(v * 1000) / 1000;
+        const entry = () => ({ value, playerId: line.playerId, teamId, opponentId: oppId, season: ctx.season, date: ctx.date,
+          detail: detail ??= `${line.points} PTS · ${line.oreb + line.dreb} REB · ${line.ast} AST · ${result.homeTeamId === teamId ? result.homeScore : result.awayScore}–${result.homeTeamId === teamId ? result.awayScore : result.homeScore} ${won ? 'W' : 'L'}` });
+        put(`p:${scope}:${cat.id}`, value, entry);
+        put(`franchise:${teamId}:${scope}:${cat.id}`, value, entry);
       }
     }
   }
@@ -120,7 +117,8 @@ export function recordGame(book: RecordBook | undefined, result: GameResult, ctx
       if ((cat.id === 'combined' || cat.id === 'fewestCombined') && teamId !== result.homeTeamId) continue; // count each game once
       const v = cat.value(own, opp);
       if (v == null || (!cat.lower && v <= 0)) continue;
-      put(`t:${scope}:${cat.id}`, { value: Math.round(v * 1000) / 1000, teamId, opponentId: oppId, season: ctx.season, date: ctx.date, detail: `${own.pts}–${opp.pts}` }, cat.lower);
+      const value = Math.round(v * 1000) / 1000;
+      put(`t:${scope}:${cat.id}`, value, () => ({ value, teamId, opponentId: oppId, season: ctx.season, date: ctx.date, detail: `${own.pts}–${opp.pts}` }), cat.lower);
     }
   }
   return changed ? { ...base, game } : base;

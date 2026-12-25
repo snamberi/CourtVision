@@ -46,8 +46,8 @@ const historyField: Partial<Record<TrophyKey, keyof FranchiseHistoryRecord>> = {
   threePoint: 'threePointChampionId', dunk: 'dunkChampionId',
 };
 const defaults: Partial<Record<TrophyKey, Partial<Record<AwardMetric, number>>>> = {
-  mvp: { ppg: 1, apg: 1.5, rpg: 1.2, spg: 1.5, bpg: 1.5, tovPg: -.5, winPct: 10, ws: 1.2 },
-  dpoy: { spg: 3, bpg: 3, rpg: .3, defensiveIQ: .1, dws: 1.8 }, roy: { ppg: 1, apg: 1, rpg: 1, ws: .8 },
+  mvp: { ppg: 1, apg: 1.5, rpg: 1.15, spg: .35, bpg: .35, winPct: 47, ws: .9 },
+  dpoy: { spg: 1, bpg: 1.05, defensiveIQ: .05, dws: .7, winPct: 4.2 }, roy: { ppg: 1, apg: 1.28, rpg: .7, ws: .9 },
   scoringChamp: { ppg: 1 }, reboundingChamp: { rpg: 1 }, assistsChamp: { apg: 1 }, stealsChamp: { spg: 1 }, blocksChamp: { bpg: 1 },
   mip: { improvement: 1 }, cpoy: { clutchPoints: 1 }, coy: { wins: 1 }, eoy: { wins: 1 }, champion: { wins: 1 },
   hustle: { spg: 3, bpg: 3, orpg: 2.5 }, teammate: { apg: 2, tovPg: -1.5, leadership: .04 },

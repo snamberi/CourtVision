@@ -6,36 +6,57 @@ import type { BigMoment } from '../../career/bigMoments';
 import { plural } from '../../lib/humanize';
 import { CATEGORY_BY_ID } from '../../career/categories';
 import { noteFeaturedXp } from '../../retention/modeOfWeek';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { readFavorites } from '../../profile/favorites';
 import type { NbaHistory } from '../../history/nbaHistoryData';
+import { topUpHistoricalClasses } from '../../history/historicalLeague';
+import { saveCompetitionHistory } from '../../career/competition';
+import { CURRENT_HISTORICAL_ATTRIBUTES } from '../../history/datasetInfo';
 import type { SeasonStatTotals } from '../../simulation/types';
-import { calculateOverall } from '../../simulation/engine/overall';
+import { calculateOverall, displayOverall, displayRating, playerCaliber } from '../../simulation/engine/overall';
+import { needsHistoricalStyles } from '../../simulation/engine/teamMatchup';
+import { teamColors } from '../../simulation/teamColors';
 import { godModeLabel } from '../../simulation/engine/godMode';
-import { formatSeasonYear as fy } from '../../simulation/calendar';
+import { addDays, formatSeasonYear as fy, seasonStartDate } from '../../simulation/calendar';
+import { chooseTreatment, treatmentOptions, type Treatment } from '../../simulation/medical';
+import { setDevelopmentPlan } from '../../simulation/playerDevelopment';
 import { initializeCoaching } from '../../simulation/staffManagement';
 import { DEFAULT_AWARD_SETTINGS } from '../../simulation/awards';
 import { CATEGORIES, CATEGORY_ICON, categoryScore, type CategoryId } from '../../career/categories';
-import { startProgress, valuesAt, primeOverall, primeFromRatings, primeShape, type Prime } from '../../career/create';
+import { preDraftWorkout, startProgress, valuesAt, primeOverall, primeFromRatings, primeShape, type Prime } from '../../career/create';
 import { loadMyRatings } from '../../profile/myRatings';
 import { totalXp, levelFor } from '../../profile/profile';
 import { PrototypeCard } from '../locker/PrototypeCard';
 import {
-  newCareerMeta, isSandboxCareer, isYourPlayerCareer, joinDraft, draftResult, landSeason, chooseMoment, careerMoments, careerShelf, type Moment, autopilotOffseason, findPlayer, freeAgentOffers, signOffer, requestTrade, retire, uniqueName, careerResume,
-  OFFER_LABEL, type CareerMeta, type CareerMode as Mode, type CareerYear, type TradeWish,
+  newCareerMeta, isSandboxCareer, joinDraft, draftResult, landSeason, chooseMoment, careerMoments, careerShelf, type Moment, autopilotOffseason, findPlayer, freeAgentOffers, signOffer, negotiateCareerOffer, quoteCareerOffer, requestTrade, retire, uniqueName, careerResume,
+  OFFER_LABEL, careerStopReason, startOnTeam, replacePlayer, type CareerMeta, type CareerMode as Mode, type CareerYear, type CareerContractTerms, type TradeWish,
 } from '../../career/career';
 import { legacyScore, top100, top100Rank } from '../../career/legacy';
-import { superstarTraits, seasonGoals, gradeGoals, goalRecord, leagueRanks, careerHighs, allTimeRanks, draftRival, type DraftRival } from '../../career/insights';
+import { HallOfFameMeter } from './HallOfFameMeter';
+import { bestSeason, seasonChange } from '../../career/seasonMarks';
+import { superstarTraits, seasonGoals, gradeGoals, leagueRanks, draftRival, careerRecordTotal, type DraftRival } from '../../career/insights';
 import { listCareers, loadWorld, saveCareer, setCareerAutoRetire, dropWorld, deleteCareer, type CareerWorld } from '../../career/storage';
 import { runCareerStep } from '../../career/runner';
+import { careerRankReason, countsForCareerRewards, isUniverseCareer } from '../../career/modes';
+import { UniverseLeague } from './UniverseLeague';
+import { CAREER_ROLE_GOALS, careerDecisionCheckpoint, careerRole, discussCareerRole, type CareerRoleGoal } from '../../career/careerOffice';
+import { UniverseArchive } from './UniverseArchive';
+import { UniverseJobs } from './UniverseJobs';
+import { recordUniverseRetirement } from '../../career/universeHandoff';
 import { PixelIcon } from '../PixelIcon';
 import { PlayerAvatar } from '../PlayerAvatar';
 import { OverallChart } from './CareerChart';
 import { CareerCard } from './CareerCard';
+import { CareerCompetition } from './CareerCompetition';
+import { CareerHeadToHead } from './CareerHeadToHead';
+import { CareerFitReport, CareerLegacyChoices, CareerRecordChase, CareerSeasonChoices, type CareerChoice } from './CareerSeasonChoices';
+import { answerCareerInvitation, careerInternationalResults, chooseCareerMentee, createCareerDuo, currentMentee } from '../../career/seasonChoices';
+import { withCareerPlaystyle } from '../../career/playstyle';
+import { CareerRecords } from './CareerRecords';
 import { TrophyShelf } from '../TrophyShelf';
 import { ShareCardButton } from '../ShareCardButton';
 import { weeklyCareer, loadWeeklyRecords, recordWeekly, weekEndsAt, type WeeklyCareer } from '../../retention/weekly';
-import { track, trackOnce } from '../../analytics/track';
+import { track, trackOnce, trackOperation } from '../../analytics/track';
 import { noteCareers } from '../../profile/profile';
 import { PostScore } from '../WeeklyBoard';
 import { ClaimRankCard } from '../cloud/ClaimRankCard';
@@ -51,31 +72,48 @@ import './career.css';
 import './careerWorkspace.css';
 import { Modal } from '../Modal';
 import { useConfirmation } from '../useConfirmation';
+import { useRememberedTab } from '../../qol/rememberTab';
+import { universeParents } from '../../career/familyLegacy';
+import { LegendsPassed } from './LegendsPassed';
 
 type View =
   | { k: 'hub' | 'career' }
-  | { k: 'wheel' | 'myplayer'; seed: number }
+  | { k: 'wheel' | 'myplayer' | 'universe'; seed: number }
   | { k: 'sandbox'; seed: number; draft?: SandboxDraft }
   | { k: 'identity'; seed: number; prime: Prime; mode: Mode; locks?: Record<string, number>; sandboxDraft?: SandboxDraft };
 interface Active { meta: CareerMeta; world: CareerWorld | null }
 const newSeed = () => Math.floor(Math.random() * 1_000_000_000);
+const careerDetail = (meta: CareerMeta) => meta.weekly ? 'full'
+  : meta.simulationDetail ?? (isUniverseCareer(meta) ? 'full' : 'fast');
 
-/** Career Mode: create one player and live his career in today's league, season by season. */
-export function CareerMode({ onExit }: { onExit: () => void }) {
+function careerLeagueForSim(history: NbaHistory | null, { league, extras, phase }: CareerWorld, meta: CareerMeta) {
+  if (!history || meta.weekly || phase !== 'atDraft' || !league.historical?.realDevelopment) return league;
+  const year = Number.parseInt(league.season ?? '', 10);
+  if (!Number.isFinite(year)) return league;
+  const historical = topUpHistoricalClasses(history, league, extras, year + 5);
+  return historical ? { ...league, historical } : league;
+}
+
+/** Career Mode: play one player's career through a real NBA era. */
+export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCareerId, weeklyFirst = false }: { weeklyFirst?: boolean; requestedCareerId?: string | null; onExit: () => void; onOpenUniverse: (id: string) => Promise<void>; initialDraft?: CareerWorld | null }) {
   const [h, setH] = useState<NbaHistory | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [view, setView] = useState<View>({ k: 'hub' });
+  const [linkedSeed] = useState(() => newSeed());
+  const [view, setView] = useState<View>(() => initialDraft ? { k: 'universe', seed: linkedSeed } : { k: 'hub' });
   const [careers, setCareers] = useState<CareerMeta[]>([]);
   const [active, setActive] = useState<Active | null>(null);
   const [busy, setBusy] = useState<{ label: string; pct: number | null } | null>(null);
   /** The season before his draft, played in the background while he is being created. */
-  const pre = useRef<{ done: Promise<CareerWorld>; cancel: () => void; seed: number; draftYear: number | null } | null>(null);
+  const pre = useRef<{ done: Promise<CareerWorld>; cancel: () => void; seed: number; draftYear: number | null } | null>(
+    initialDraft ? { done: Promise.resolve(initialDraft), cancel: () => {}, seed: linkedSeed, draftYear: null } : null,
+  );
   const [prePct, setPrePct] = useState<number | null>(null);
-  const [preReady, setPreReady] = useState(false);
+  const [preReady, setPreReady] = useState(!!initialDraft);
+  const preVersion = useRef(0);
   const operation = useRef(0);
   const autopilotEnabled = useRef(false);
   const autoRetireEnabled = useRef(true);
-  const [pace, setPace] = useState(2500);
+  const [pace, setPace] = useState(600);
   const cancelRef = useRef<() => void>(() => {});
   const [tradeAsked, setTradeAsked] = useState<string | null>(null);
   const [draftYear, setDraftYear] = useState<number | null>(null);
@@ -87,11 +125,22 @@ export function CareerMode({ onExit }: { onExit: () => void }) {
     let live = true;
     import('../../history/nbaHistoryData').then(m => m.loadNbaHistory()).then(d => { if (live) setH(d); }, e => { if (live) setError(e instanceof Error ? e.message : String(e)); });
     listCareers().then(c => { noteCareers(c); if (live) setCareers(c); });
-    return () => { live = false; operation.current++; pre.current?.cancel(); cancelRef.current(); };
+    return () => { live = false; operation.current++; preVersion.current++; pre.current?.cancel(); cancelRef.current(); };
   }, []);
 
   const refresh = () => listCareers().then(c => { noteCareers(c); setCareers(c); });
-  const persist = useCallback((meta: CareerMeta, world: CareerWorld | null) => {
+  const persist = useCallback((meta: CareerMeta, world: CareerWorld | null): Promise<boolean> | undefined => {
+    meta = { ...meta, updatedAt: Date.now() };
+    if (world) meta = { ...meta, mentee: currentMentee(world, meta), international: careerInternationalResults(world, meta) };
+    if (isUniverseCareer(meta)) {
+      return saveCareer(meta, world ?? undefined).then(saved => {
+        if (!saved) return false;
+        if (meta.status === 'retired' && meta.retired) trackOnce(`career-${meta.id}`, 'mode_finish', { mode: 'career', variant: 'universe', seasons: meta.years.length });
+        setActive({ meta, world });
+        void refresh();
+        return true;
+      });
+    }
     setActive({ meta, world });
     if (meta.status === 'retired' && isSandboxCareer(meta)) {
       noteHolidayFinish(false, `career-${meta.id}`);
@@ -100,7 +149,7 @@ export function CareerMode({ onExit }: { onExit: () => void }) {
     }
     if (meta.status === 'retired') {
       const xpBefore = totalXp();
-      if (meta.weekly && meta.retired) recordWeekly('career', meta.weekly, { best: meta.retired.legacy, label: meta.playerId });
+      if (meta.weekly && meta.retired && !careerRankReason(meta)) recordWeekly('career', meta.weekly, { best: meta.retired.legacy, label: meta.playerId });
       if (meta.retired) rewardRun(careerRewardKey(meta), careerSpins(meta.retired.hallOfFame), { secret: careerSecret(meta.retired.hallOfFame), why: 'Career Mode' });
       if (meta.retired) noteWeekRun('career', { score: meta.retired.legacy, line: `${meta.playerId}, Legacy ${meta.retired.legacy.toFixed(1)}` }, `career-${meta.id}`);
       if (meta.retired) setPendingReward({ rewardKey: careerRewardKey(meta), xpBefore, mode: 'Career', result: 'retired' });
@@ -108,35 +157,43 @@ export function CareerMode({ onExit }: { onExit: () => void }) {
       trackOnce(`career-${meta.id}`, 'mode_finish', { mode: 'career', variant: meta.weekly ? 'weekly' : meta.mode, seasons: meta.years.length, legacy: meta.retired?.legacy ?? 0, hall: meta.retired?.hallOfFame ?? 'no', past_draft: !!meta.draftYear });
       saveCareer(meta).then(() => dropWorld(meta.id)).then(refresh); return;
     }
-    saveCareer(meta, world ?? undefined).then(refresh);
+    return saveCareer(meta, world ?? undefined).then(saved => {
+      if (saved) void refresh();
+      else setError('Could not save this Career checkpoint. Check browser storage before leaving.');
+      return saved;
+    });
   }, []);
 
   /** Starts a new career: builds today's league and plays the season before his draft in the background. */
   /** `draftYear`: null for today's league, or a past draft (the league starts the season before it, real players on real careers). */
   /** Builds the league and plays the season before the draft in the background. */
-  const launchPre = useCallback(async (seed: number, draftYear: number | null) => {
+  const launchPre = useCallback(async (seed: number, draftYear: number | null, fast = true) => {
     if (!h) return;
+    const version = ++preVersion.current;
     pre.current?.cancel();
+    pre.current = null;
     setPreReady(false); setPrePct(0);
-    const { buildHistoricalLeague, topUpHistoricalClasses } = await import('../../history/historicalLeague');
+    const { buildHistoricalLeague } = await import('../../history/historicalLeague');
+    if (version !== preVersion.current) return;
     const start = draftYear ? draftYear - 1 : h.manifest.coverage.seasons[1] - 1;
     const built = buildHistoricalLeague(h, start, { realDevelopment: !!draftYear, difficulty: 'normal', seed });
     let league = initializeCoaching(built.league, null);
     // A past draft: the real classes of the next 25 years join the league as their years come.
     const classes = draftYear ? topUpHistoricalClasses(h, league, built.extras, draftYear + 25) : null;
     if (classes) league = { ...league, historical: classes };
-    const step = runCareerStep({ type: 'toDraft', league, extras: built.extras, seed, awardSettings: DEFAULT_AWARD_SETTINGS }, setPrePct);
-    const done = step.done.then(r => { setPreReady(true); return { id: '', league: r.league, extras: r.extras, phase: 'atDraft' as const, ...(r.type === 'atDraft' ? { partial: r.partial } : {}) }; });
+    const step = runCareerStep({ type: 'toDraft', league, extras: built.extras, seed, awardSettings: DEFAULT_AWARD_SETTINGS, ...(fast ? { backgroundPlayerId: null } : {}) }, setPrePct, false);
+    const done = step.done.then(r => { if (version === preVersion.current) setPreReady(true); return { id: '', league: r.league, extras: r.extras, phase: 'atDraft' as const, ...(r.type === 'atDraft' ? { partial: r.partial } : {}) }; });
     done.catch(() => {});
     pre.current = { done, cancel: step.cancel, seed, draftYear };
+    return pre.current;
   }, [h]);
 
   // A head start: today's league starts playing its pre-draft season as soon as the hub is open (most careers start
   // there), so it is well on its way by the time the player is built. Another era or the weekly career replaces it.
   useEffect(() => {
-    if (!h || view.k !== 'hub' || pre.current) return;
+    if (!h || requestedCareerId || view.k !== 'hub' || pre.current) return;
     void launchPre(newSeed(), null);
-  }, [h, view.k, launchPre]);
+  }, [h, view.k, launchPre, requestedCareerId]);
 
   const startNew = async (mode: Mode, draftYear: number | null = null, weekly: WeeklyCareer | null = null) => {
     if (!h) return;
@@ -146,36 +203,70 @@ export function CareerMode({ onExit }: { onExit: () => void }) {
     const seed = weekly ? weekly.seed : warm ? warm.seed : newSeed();
     setWeekly(weekly?.week ?? null);
     if (mode === 'yourplayer') { const r = loadMyRatings(levelFor(totalXp()).level); setView({ k: 'identity', seed, prime: primeFromRatings(r.skills, r.height), mode }); }
-    else setView(mode === 'wheel' ? { k: 'wheel', seed } : mode === 'sandbox' ? { k: 'sandbox', seed } : { k: 'myplayer', seed });
+    else if (mode === 'sandbox') setView({ k: 'sandbox', seed });
+    else setView({ k: mode, seed });
     setDraftYear(draftYear);
-    if (!warm) await launchPre(seed, draftYear);
+    if (!warm) await launchPre(seed, draftYear, !weekly && mode !== 'universe');
   };
 
   /** Name chosen: into the draft he goes. */
   const enterDraft = async (v: Extract<View, { k: 'identity' }>, c: IdentityChoice) => {
-    if (!h || !pre.current) return;
+    if (!h) return;
     const ticket = ++operation.current;
-    setBusy({ label: 'The season before your draft is being played…', pct: prePct });
+    const startingTeam = c.setup?.teamId;
+    const chosenDraft = c.setup ? (startingTeam ? null : c.setup.seasonYear) : draftYear;
+    setBusy({ label: startingTeam ? 'Building your starting league…' : 'The season before your draft is being played…', pct: startingTeam ? null : prePct });
     try {
-      const w = await pre.current.done;
+      let w: CareerWorld;
+      if (startingTeam && c.setup) {
+        preVersion.current++;
+        pre.current?.cancel();
+        pre.current = null;
+        const { buildHistoricalLeague } = await import('../../history/historicalLeague');
+        if (ticket !== operation.current) return;
+        const built = buildHistoricalLeague(h, c.setup.seasonYear, { realDevelopment: true, difficulty: 'normal', seed: v.seed });
+        w = { id: '', phase: 'inSeason', league: initializeCoaching(built.league, null), extras: built.extras };
+      } else {
+        const pending = pre.current?.seed === v.seed && pre.current.draftYear === chosenDraft ? pre.current
+          : await launchPre(v.seed, chosenDraft, !weekly && !isUniverseCareer(v));
+        if (!pending) return;
+        cancelRef.current = pending.cancel;
+        w = await pending.done;
+      }
       if (ticket !== operation.current) return;
-      const id = `career-${Date.now()}`;
+      const id = isUniverseCareer(v) ? `universe-${crypto.randomUUID()}` : `career-${Date.now()}`;
       const playerId = uniqueName(w.league, w.extras, c.name);
       // Career of the Week is always Pro (everyone plays the same game).
       const level = weekly ? 'pro' : challengePrefs('career').level;
-      let meta = { ...newCareerMeta(id, v.seed, v.mode, { name: c.name, pos: c.pos, jersey: c.jersey }, v.prime, c.readiness, playerId, w.league.season ?? '', startProgress()), ...(draftYear ? { draftYear } : {}), ...(weekly ? { weekly } : {}), ...(level !== 'pro' ? { difficulty: level } : {}), ...(v.locks ? { locks: v.locks } : {}) };
+      let meta: CareerMeta = { ...newCareerMeta(id, v.seed, v.mode, { name: c.name, pos: c.pos, jersey: c.jersey, nationality: c.nationality }, (c.inheritedPrime ?? v.prime), c.readiness, playerId, w.league.season ?? '', startProgress()), ...(chosenDraft ? { draftYear: chosenDraft } : {}), ...(weekly ? { weekly } : {}), ...(level !== 'pro' ? { difficulty: level } : {}), ...(v.locks ? { locks: v.locks } : {}), ...(c.setup ? { setup: c.setup } : {}) };
+      if (c.workout && c.workout !== 'skip' && !weekly && !isSandboxCareer(meta)) {
+        const workout = preDraftWorkout((c.inheritedPrime ?? v.prime), v.seed, c.workout);
+        meta.workout = c.workout;
+        meta.progress = { ...meta.progress, athleticism: meta.progress.athleticism + workout.development };
+        meta.notes = [workout.setback ? 'The pre-draft workout caused a setback in early conditioning.'
+          : `The pre-draft workout raised conditioning. Scout interest ${workout.interest >= 0 ? '+' : ''}${workout.interest}.`];
+      }
       if (v.sandboxDraft?.build.extendedRatings) meta.extendedRatings = true;
       if (v.sandboxDraft?.build.godMode) meta.godMode = v.sandboxDraft.build.godMode;
-      track('mode_start', { mode: 'career', variant: weekly ? 'weekly' : v.mode, past_draft: !!draftYear });
+      track('mode_start', { mode: 'career', variant: weekly ? 'weekly' : v.mode, past_draft: !!chosenDraft });
+      trackOnce(`career-first-decision-${id}`, 'mode_first_decision', { mode: 'career' });
+      if (startingTeam) {
+        const started = startOnTeam(w.league, w.extras, meta, startingTeam);
+        if (await persist(started.meta, { id, league: started.league, extras: started.extras, phase: 'inSeason' }) === false) throw new Error('Could not save your custom career.');
+        setView({ k: 'career' });
+        return;
+      }
       const joined = joinDraft(w.league, w.extras, meta);
       setBusy({ label: 'Draft night…', pct: null });
-      const step = runCareerStep({ type: 'fromDraft', league: joined.league, extras: joined.extras, seed: v.seed + 7, partial: w.partial, awardSettings: DEFAULT_AWARD_SETTINGS }, () => {}, !meta.godMode);
+      const step = runCareerStep({ type: 'fromDraft', league: joined.league, extras: joined.extras, seed: v.seed + 7, partial: w.partial, awardSettings: w.league.awardSettings ?? DEFAULT_AWARD_SETTINGS }, () => {}, !meta.godMode && !isUniverseCareer(meta));
       cancelRef.current = step.cancel;
       const r = await step.done;
       if (ticket !== operation.current) return;
       meta = { ...meta, draft: draftResult(r.league, meta, r.type === 'inSeason' ? r.draftPicks : []) };
-      if (meta.draft?.pick == null) meta = { ...meta, notes: ['Undrafted: he signs wherever there is a spot.'] };
-      persist(meta, { id, league: r.league, extras: r.extras, phase: 'inSeason' });
+      if (meta.draft?.pick == null) meta = { ...meta, notes: [...meta.notes, 'Undrafted: he signs wherever there is a spot.'] };
+      if (await persist(meta, { id, league: r.league, extras: r.extras, phase: 'inSeason' }) === false) {
+        throw new Error('Could not save your Universe. Check browser storage and try again.');
+      }
       setView({ k: 'career' });
     } catch (e) {
       if (ticket === operation.current && (e as Error).message !== 'cancelled') setError((e as Error).message);
@@ -188,18 +279,37 @@ export function CareerMode({ onExit }: { onExit: () => void }) {
     const ticket = ++operation.current;
     const { meta, world } = a;
     const seed = meta.seed + (meta.years.length + 1) * 1000;
+    const started = performance.now();
     setBusy({ label: `Playing the ${fy(world.league.season)} season…`, pct: 0 });
     try {
+      const base = { league: { ...careerLeagueForSim(h, world, meta), soloPlayerId: meta.playerId }, extras: world.extras, seed, awardSettings: world.league.awardSettings ?? DEFAULT_AWARD_SETTINGS,
+        careerPlayerId: meta.playerId,
+        keepUniverseGames: isUniverseCareer(meta),
+        partnerId: meta.duo?.playerId, backgroundPlayerId: careerDetail(meta) === 'fast' ? meta.playerId : undefined };
       const step = runCareerStep(world.phase === 'atDraft'
-        ? { type: 'fromDraft', league: world.league, extras: world.extras, seed, partial: world.partial, thenToDraft: true, awardSettings: DEFAULT_AWARD_SETTINGS }
-        : { type: 'toDraft', league: world.league, extras: world.extras, seed, awardSettings: DEFAULT_AWARD_SETTINGS }, pct => { if (ticket === operation.current) setBusy(b => (b ? { ...b, pct: Math.max(b.pct ?? 0, Math.min(100, pct)) } : b)); }, !meta.godMode);
+        ? { ...base, type: 'fromDraft', partial: world.partial, thenToDraft: true }
+        : { ...base, type: 'toDraft' }, pct => { if (ticket === operation.current) setBusy(b => (b ? { ...b, pct: Math.max(b.pct ?? 0, Math.min(100, pct)) } : b)); }, !meta.godMode && !isUniverseCareer(meta));
       cancelRef.current = step.cancel;
       const r = await step.done;
       if (ticket !== operation.current) return;
       if (r.type !== 'atDraft') return;
-      const landed = landSeason(meta, r.league, r.extras, r.partial.season);
+      trackOperation('career', 'completed', world.league.teams.length, performance.now() - started);
+      const landed = landSeason(meta, r.league, r.extras, r.partial.season, r.headToHead);
+      const pause = autopilotEnabled.current ? careerStopReason(landed.meta, landed.league, landed.extras) : undefined;
+      if (pause) autopilotEnabled.current = false;
       setTradeAsked(null);
-      persist({ ...landed.meta, autopilot: autopilotEnabled.current, autoRetire: autoRetireEnabled.current }, { ...world, league: landed.league, extras: landed.extras, phase: 'atDraft', partial: r.partial });
+      if (await persist({ ...landed.meta, autopilot: autopilotEnabled.current, autoRetire: autoRetireEnabled.current,
+        ...(pause ? { autopilotStop: undefined, autopilotPause: pause } : {}) }, {
+        ...world, league: landed.league, extras: landed.extras, phase: 'atDraft', partial: r.partial,
+        ...(r.universeSeason ? {
+          lastUniverseSeason: r.universeSeason,
+          earlierUniverseSeasons: world.lastUniverseSeason && world.lastUniverseSeason.season !== r.universeSeason.season
+            ? [...(world.earlierUniverseSeasons ?? []), world.lastUniverseSeason] : world.earlierUniverseSeasons,
+        } : {}),
+      }) === false) {
+        throw new Error('Could not save the season. Your last Universe checkpoint is available.');
+      }
+      if (landed.year) trackOnce(`career-first-${meta.id}`, 'mode_first_result', { mode: 'career' });
     } catch (e) {
       if (ticket === operation.current && (e as Error).message !== 'cancelled') setError((e as Error).message);
     } finally { if (ticket === operation.current) setBusy(null); }
@@ -212,8 +322,19 @@ export function CareerMode({ onExit }: { onExit: () => void }) {
       if (!autopilotEnabled.current) return;
       const { meta, world } = active;
       if (world!.phase === 'atDraft') {
-        const next = autopilotOffseason({ ...meta, autoRetire: autoRetireEnabled.current }, world!.league, world!.extras, h);
-        if (next.meta.status === 'retired') { persist(next.meta, null); return; }
+        const pause = careerStopReason(meta, world!.league, world!.extras);
+        if (pause) {
+          autopilotEnabled.current = false;
+          void persist({ ...meta, autopilot: false, autopilotStop: undefined, autopilotPause: pause }, world);
+          return;
+        }
+        const years = saveCompetitionHistory(meta.years, world!.league.franchiseHistory, meta.playerId);
+        const next = autopilotOffseason({ ...meta, years, autoRetire: autoRetireEnabled.current }, world!.league, world!.extras, h);
+        if (next.meta.status === 'retired') {
+          const preserved = isUniverseCareer(meta) && world ? recordUniverseRetirement(world, next.meta) : null;
+          persist(next.meta, preserved);
+          return;
+        }
         const a = { meta: next.meta, world: { ...world!, league: next.league, extras: next.extras } };
         persist(a.meta, a.world);
         playSeason(a);
@@ -222,14 +343,72 @@ export function CareerMode({ onExit }: { onExit: () => void }) {
     return () => clearTimeout(t);
   }, [h, active, busy, persist, playSeason, pace]);
 
-  const open = async (m: CareerMeta) => {
+  const open = useCallback(async (m: CareerMeta) => {
     // An existing career needs the CPU for its own seasons: drop the head start.
+    preVersion.current++;
     pre.current?.cancel(); pre.current = null;
-    const world = m.status === 'active' ? await loadWorld(m.id) : null;
+    let world = m.status === 'active' || isUniverseCareer(m) ? await loadWorld(m.id) : null;
+    if (world?.league.historical) {
+      const saved = world;
+      const upgradeRatings = saved.league.historical?.attributeModel !== CURRENT_HISTORICAL_ATTRIBUTES;
+      if (upgradeRatings || needsHistoricalStyles(saved.league)) {
+        world = await Promise.all([import('../../history/nbaHistoryData'), import('../../history/historicalLeague'), import('../../history/upgradeHistoricalAttributes')])
+          .then(async ([data, history, ratings]) => {
+            const archive = await data.loadNbaHistory();
+            const league = history.hydrateHistoricalStyles(archive, saved.league);
+            if (!upgradeRatings) return { ...saved, league };
+            const upgrade = ratings.historicalAttributeUpgrade(archive);
+            return { ...saved, league: upgrade.league(league), extras: upgrade.extras(saved.extras) };
+          }).catch(() => saved);
+      }
+    }
     autopilotEnabled.current = false;
     autoRetireEnabled.current = m.autoRetire !== false;
     setActive({ meta: { ...m, autopilot: false }, world: world ?? null });
     setView({ k: 'career' });
+  }, []);
+
+  useEffect(() => {
+    if (!requestedCareerId) return;
+    let live = true;
+    void listCareers().then(rows => {
+      const match = rows.find(row => row.id === requestedCareerId);
+      if (live && match) void open(match);
+    });
+    return () => { live = false; };
+  }, [requestedCareerId, open]);
+
+  const playTrainingWeek = async (plan?: 'skills' | 'film' | 'recovery') => {
+    if (!active?.world || busy) return;
+    const { world, meta } = active;
+    const role = careerRole(world, meta);
+    const opening = !plan && world.phase === 'atDraft' && !!world.partial;
+    if (!opening && (!plan || !role || world.phase !== 'inSeason')) return;
+    const start = world.league.calendarDate ?? seasonStartDate(world.league.season ?? meta.startSeason);
+    const until = addDays(start, 7);
+    const ticket = ++operation.current;
+    const label = opening ? 'Preparing the new season…' : 'Simulating your training week…';
+    setBusy({ label, pct: 0 });
+    try {
+      const base = { league: { ...careerLeagueForSim(h, world, meta), soloPlayerId: meta.playerId }, extras: world.extras, awardSettings: world.league.awardSettings ?? DEFAULT_AWARD_SETTINGS,
+        seed: meta.seed + (meta.years.length + 1) * 1000 + (opening ? 0 : 1),
+        partnerId: meta.duo?.playerId, backgroundPlayerId: careerDetail(meta) === 'fast' ? meta.playerId : undefined };
+      const step = runCareerStep(opening ? { ...base, type: 'fromDraft', partial: world.partial } : {
+        ...base, type: 'stretch', league: { ...base.league, careerTraining: { playerId: meta.playerId, plan: plan!, until } },
+        stop: { teamId: role!.team.teamId, games: Infinity, untilDate: until },
+      }, pct => { if (ticket === operation.current) setBusy({ label, pct }); }, false);
+      cancelRef.current = step.cancel;
+      const result = await step.done;
+      if (ticket !== operation.current || (result.type !== 'stretched' && result.type !== 'inSeason')) return;
+      const next: CareerWorld = { ...world, league: result.league, extras: result.extras, phase: 'inSeason' };
+      const updated = { ...meta, mentee: currentMentee(next, meta), international: careerInternationalResults(next, meta) };
+      if (!(await saveCareer(updated, next))) throw new Error('Your training week could not be saved.');
+      if (ticket === operation.current) setActive({ meta: updated, world: next });
+    } catch (error) {
+      if (ticket === operation.current) setError(error instanceof Error ? error.message : 'Could not finish your training week.');
+    } finally {
+      if (ticket === operation.current) setBusy(null);
+    }
   };
 
   const changeAutoRetire = (enabled: boolean) => {
@@ -242,7 +421,7 @@ export function CareerMode({ onExit }: { onExit: () => void }) {
     void setCareerAutoRetire(id, enabled).then(refresh);
   };
 
-  const stopRun = () => { autopilotEnabled.current = false; operation.current++; cancelRef.current(); pre.current?.cancel(); pre.current = null; setBusy(null); setActive(a => a ? { ...a, meta: { ...a.meta, autopilot: false } } : a); };
+  const stopRun = () => { autopilotEnabled.current = false; operation.current++; preVersion.current++; cancelRef.current(); pre.current?.cancel(); pre.current = null; setBusy(null); setActive(a => a ? { ...a, meta: { ...a.meta, autopilot: false } } : a); };
   const abandonRun = async () => {
     if (!active) return;
     const id = active.meta.id; stopRun();
@@ -289,23 +468,51 @@ export function CareerMode({ onExit }: { onExit: () => void }) {
         <p role="alert">{error}</p>
         <button className="arena-secondary" onClick={() => { setError(null); setView({ k: 'hub' }); }}>Back to careers</button>
       </div> : !h ? <p className="empty-state" role="status">Loading basketball history…</p> : <>
-      {busy && <div className="cv-busy" role="status"><span>{busy.label}</span><button className="arena-secondary" onClick={() => { stopRun(); if (!active) setView({ k: 'hub' }); }}>Stop simulation</button>{busy.pct != null && <div className="hunt-cap-bar"><i style={{ width: `${busy.pct}%` }} /></div>}
-        {active?.meta.autopilot && <button className="link-button" onClick={() => { autopilotEnabled.current = false; setActive(a => (a ? { ...a, meta: { ...a.meta, autopilot: false } } : a)); }}>Stop autopilot after this season</button>}</div>}
+      {busy && <section className="cv-busy" aria-label="Career simulation">
+        <div className="career-progress-copy">
+          <span role="status">{busy.label}</span>
+          {busy.pct != null && <strong aria-hidden="true">{busy.pct}%</strong>}
+        </div>
+        <progress aria-label="Simulation progress" max={100} value={busy.pct ?? undefined} />
+        <div className="career-actions">
+          <button className="arena-secondary" onClick={() => { stopRun(); if (!active) setView({ k: 'hub' }); }}>Stop simulation</button>
+          {active?.meta.autopilot && <button className="link-button" onClick={() => { autopilotEnabled.current = false; setActive(a => (a ? { ...a, meta: { ...a.meta, autopilot: false } } : a)); }}>Stop Autopilot after this season</button>}
+        </div>
+      </section>}
       {view.k === 'career' && active?.meta.whatIf50 && <p className="hint-text">What-if career · {active.meta.whatIf50.label} · Sandbox</p>}
-      {view.k === 'hub' ? <Hub careers={careers} onNew={startNew} onOpen={open} onDelete={id => deleteCareer(id).then(refresh)} />
+      {view.k === 'hub' ? <Hub h={h} weeklyFirst={weeklyFirst} careers={careers} onNew={startNew} onOpen={open} onDelete={id => deleteCareer(id).then(refresh)} />
         : view.k === 'wheel' ? <WheelBuilder h={h} seed={view.seed} fav={weekly ? undefined : readFavorites().player} relics={weekly ? undefined : relicRunOpts()} onBack={() => setView({ k: 'hub' })} onDone={prime => setView({ k: 'identity', seed: view.seed, prime, mode: 'wheel' })} />
-        : view.k === 'myplayer' ? <MyPlayerBuilder seed={view.seed} onBack={() => setView({ k: 'hub' })} onDone={prime => setView({ k: 'identity', seed: view.seed, prime, mode: 'myplayer' })} />
+        : view.k === 'myplayer' || view.k === 'universe' ? <MyPlayerBuilder seed={view.seed} onBack={() => setView({ k: 'hub' })} onDone={prime => setView({ k: 'identity', seed: view.seed, prime, mode: view.k })} />
         : view.k === 'sandbox' ? <SandboxBuilder draft={view.draft} onBack={() => setView({ k: 'hub' })}
           onDone={(prime, locks, sandboxDraft) => setView({ k: 'identity', seed: view.seed, prime, mode: 'sandbox', sandboxDraft, ...(Object.keys(locks).length ? { locks } : {}) })} />
-        : view.k === 'identity' ? (busy ? null : <IdentityView prime={view.prime} seed={view.seed} ready={preReady} pct={prePct} sandbox={view.mode === 'sandbox'} h={h} locks={view.locks}
+        : view.k === 'identity' ? (busy ? null : <IdentityView family={initialDraft ? universeParents(initialDraft.league) : undefined} prime={view.prime} seed={view.seed} allowCustomStart={!weekly && !initialDraft} allowWorkout={!weekly && view.mode !== 'sandbox'} ready={preReady} pct={prePct} rankedNotice={careerRankReason({ mode: view.mode, difficulty: weekly ? 'pro' : challengePrefs('career').level }) ?? 'Eligible for the Legacy leaderboard.'} sandbox={view.mode === 'sandbox'} h={h} locks={view.locks}
           onBack={() => {
             if (view.mode === 'yourplayer') setView({ k: 'hub' });
             else if (view.mode === 'sandbox') setView({ k: 'sandbox', seed: view.seed, draft: view.sandboxDraft });
             else setView({ k: view.mode, seed: view.seed });
           }} onDone={c => enterDraft(view, c)} />)
-        : active ? <CareerView h={h} a={active} busy={!!busy} tradeAsked={tradeAsked}
+        : active ? <CareerView key={active.meta.id} h={h} a={active} busy={!!busy} tradeAsked={tradeAsked} onOpenUniverse={onOpenUniverse}
             simulationControls={<>
+              {!active.meta.weekly && <div>
+                <label>League simulation <select value={careerDetail(active.meta)} disabled={!!busy || active.meta.autopilot}
+                  onChange={event => void persist({ ...active.meta, simulationDetail: event.target.value === 'full' ? 'full' : 'fast' }, active.world)}>
+                  <option value="fast">Fast · detailed player games</option><option value="full">Full · detailed league games</option>
+                </select></label>
+                <p className="hint-text">Fast uses a box-score simulation for other teams in the regular season. Your team and the playoffs use the full engine.</p>
+              </div>}
               <label>Autopilot pause <select value={pace} onChange={e => setPace(Number(e.target.value))}><option value={600}>Fast · 0.6 sec</option><option value={2500}>Balanced · 2.5 sec</option><option value={6000}>Relaxed · 6 sec</option></select></label>
+              <label>Stop Autopilot at <select disabled={!!busy || active.meta.autopilot} value={active.meta.autopilotStop ?? ''} onChange={e => {
+                const stop = (e.target.value || undefined) as CareerMeta['autopilotStop'];
+                void persist({ ...active.meta, autopilotStop: stop, autopilotSeason: active.meta.autopilotSeason ?? active.meta.years.length + 1, autopilotPause: undefined }, active.world);
+              }}>
+                <option value="">Manual stop</option><option value="season">End of a career season</option><option value="free-agency">Free agency</option>
+                <option value="trade">Next offseason trade decision</option><option value="points">10,000 career points</option><option value="title">A championship</option>
+              </select></label>
+              {active.meta.autopilotStop === 'season' && <label>Career season <input type="number" min={active.meta.years.length + 1}
+                disabled={!!busy || active.meta.autopilot} value={active.meta.autopilotSeason ?? active.meta.years.length + 1} onChange={e => {
+                  const target = Math.max(active.meta.years.length + 1, Math.floor(e.target.valueAsNumber));
+                  if (Number.isFinite(target)) void persist({ ...active.meta, autopilotSeason: target }, active.world);
+                }} /></label>}
               <div>
                 <label><input type="checkbox" checked={active.meta.autoRetire !== false} aria-describedby="cv-auto-retire-note"
                   onChange={e => changeAutoRetire(e.target.checked)} /> Auto-retire</label>
@@ -320,37 +527,123 @@ export function CareerMode({ onExit }: { onExit: () => void }) {
               </div>
             </>}
             onPlay={() => playSeason(active)}
-            onAutopilot={on => { autopilotEnabled.current = on; setActive({ ...active, meta: { ...active.meta, autopilot: on } }); }}
-            onTraining={training => persist({ ...active.meta, training }, active.world)}
-            onSign={offerIdx => { const w = active.world!; const offers = freeAgentOffers(w.league, w.extras, active.meta); const o = offers[offerIdx]; if (!o) return; const r = signOffer(w.league, w.extras, active.meta, o); persist({ ...active.meta, notes: [...active.meta.notes, r.note] }, { ...w, league: r.league, extras: r.extras }); }}
-            onTrade={wish => { const w = active.world!; const r = requestTrade(w.league, w.extras, active.meta, wish); setTradeAsked(r.note); persist({ ...active.meta, notes: [...active.meta.notes, r.note] }, { ...w, league: r.league, extras: r.extras }); }}
-            onRetire={() => { const w = active.world!; const f = findPlayer(w.league, w.extras, active.meta.playerId); const done = retire(active.meta, h, w.league.season ?? '', f?.player.age ?? 0); if (done.retired && !isSandboxCareer(done)) noteFeaturedXp('career', `career-${done.id}`, 150 + done.retired.legacy + (done.retired.hallOfFame !== 'no' ? 150 : 0)); persist(done, null); }}
+            onChoice={async choice => {
+              const { meta, world } = active;
+              if (!world || busy || meta.autopilot || meta.weekly && choice.type !== 'record') return;
+              try {
+                if (choice.type === 'duo') {
+                  setBusy({ label: 'Creating the duo save…', pct: null });
+                  const id = `universe-${crypto.randomUUID()}`;
+                  const duo = createCareerDuo(meta, world, choice.name, choice.teamId, choice.build, id);
+                  if (!await saveCareer(duo.meta, duo.world)) throw new Error('Your duo could not be saved.');
+                  setActive(duo);
+                  void refresh();
+                } else if (choice.type === 'playstyle') {
+                  const found = findPlayer(world.league, world.extras, meta.playerId);
+                  if (found) void persist({ ...meta, playstyle: choice.style }, { ...world,
+                    ...replacePlayer(world.league, world.extras, withCareerPlaystyle(found.player, choice.style)) });
+                } else if (choice.type === 'mentor') {
+                  const { league, mentee } = chooseCareerMentee(world, meta, choice.playerId);
+                  void persist({ ...meta, mentee }, { ...world, league });
+                } else if (choice.type === 'record') void persist({ ...meta, recordTarget: choice.target }, world);
+                else void persist(meta, answerCareerInvitation(world, meta, choice.year, choice.play));
+              } catch (e) {
+                setError(e instanceof Error ? e.message : 'Could not save the Career choice.');
+              } finally {
+                if (choice.type === 'duo') setBusy(null);
+              }
+            }}
+            onWeek={plan => void playTrainingWeek(plan)}
+            onOpenSeason={() => void playTrainingWeek()}
+            onDiscuss={goal => {
+              if (!active.world || busy) return;
+              const answer = discussCareerRole(active.world, active.meta, goal);
+              if (answer) {
+                const entry = { season: active.world.league.season ?? '', date: active.world.league.calendarDate, text: answer.text };
+                void persist({ ...active.meta, roleConversation: answer.text, roleHistory: [...(active.meta.roleHistory ?? []), entry].slice(-50) }, answer.world);
+              }
+            }}
+            onTreat={treatment => {
+              if (!active.world || busy) return;
+              const league = chooseTreatment(active.world.league, active.meta.playerId, treatment);
+              void persist(active.meta, { ...active.world, league });
+            }}
+            onMentor={mentorId => {
+              if (!active.world || busy) return;
+              const role = careerRole(active.world, active.meta);
+              if (!role) return;
+              const result = setDevelopmentPlan(active.world.league, active.meta.playerId, { mentorId: mentorId || undefined }, role.team.teamId);
+              void persist({ ...active.meta, roleConversation: result.message }, { ...active.world, league: result.league });
+            }}
+            onDestinations={tradePreferences => void persist({ ...active.meta, tradePreferences }, active.world)}
+            onAutopilot={on => { autopilotEnabled.current = on; setActive({ ...active, meta: { ...active.meta, autopilot: on, autopilotPause: undefined } }); }}
+            onTraining={(training, undo) => {
+              const world = active.world;
+              if (!world || busy) return;
+              const checkpoint = careerDecisionCheckpoint(world, active.meta);
+              if (undo && checkpoint !== active.meta.trainingUndo?.checkpoint) return;
+              void persist({ ...active.meta, training, trainingUndo: undo ? undefined : { checkpoint, categories: active.meta.training } }, world);
+            }}
+            onSign={(teamId, terms, confirm) => {
+              const w = active.world;
+              if (!w || busy) return;
+              if (!teamId) { void persist({ ...active.meta, agentOffer: undefined }, w); return; }
+              const offer = freeAgentOffers(w.league, w.extras, active.meta).find(item => item.teamId === teamId);
+              if (!offer) return;
+              if (terms && !confirm) {
+                const quote = quoteCareerOffer(w.league, w.extras, active.meta, offer, terms);
+                if (quote) void persist({ ...active.meta, agentOffer: { teamId, terms, years: quote.years, salary: quote.salary } }, w);
+                return;
+              }
+              const result = terms ? negotiateCareerOffer(w.league, w.extras, active.meta, offer, terms) : signOffer(w.league, w.extras, active.meta, offer);
+              void persist({ ...active.meta, agentOffer: undefined, notes: [...active.meta.notes, result.note] }, { ...w, league: result.league, extras: result.extras });
+            }}
+            onTrade={(wish, destination) => { const w = active.world!; const r = requestTrade(w.league, w.extras, active.meta, wish, destination); setTradeAsked(r.note); persist({ ...active.meta, notes: [...active.meta.notes, r.note] }, { ...w, league: r.league, extras: r.extras }); }}
+            onRetire={() => {
+              const w = active.world!;
+              const f = findPlayer(w.league, w.extras, active.meta.playerId);
+              const years = saveCompetitionHistory(active.meta.years, w.league.franchiseHistory, active.meta.playerId);
+              const done = retire({ ...active.meta, years }, h, w.league.season ?? '', f?.player.age ?? active.meta.years.at(-1)?.age ?? 0, f?.player);
+              if (done.retired && countsForCareerRewards(done)) noteFeaturedXp('career', `career-${done.id}`, 150 + done.retired.legacy + (done.retired.hallOfFame !== 'no' ? 150 : 0));
+              persist(done, isUniverseCareer(done) ? recordUniverseRetirement(w, done) : null);
+            }}
             onNew={() => setView({ k: 'hub' })} />
         : null}
       {active?.meta.pendingMoment && active.world && !busy && view.k !== 'hub' && <MomentDialog moment={active.meta.pendingMoment} name={active.meta.identity.name}
-        onChoose={i => { const w = active.world!; const r = chooseMoment(active.meta, w.league, w.extras, i); persist(r.meta, { ...w, league: r.league, extras: r.extras }); }} />}
+        onChoose={i => { const w = active.world!; const r = chooseMoment(active.meta, w.league, w.extras, i); return persist(r.meta, { ...w, league: r.league, extras: r.extras }); }} />}
       </>}
     </main>
   </div>;
 }
 
 /** The season's big moment: two calls, each worth Legacy or a summer of work. */
-function MomentDialog({ moment, name, onChoose }: { moment: BigMoment; name: string; onChoose: (index: number) => void }) {
+function MomentDialog({ moment, name, onChoose }: { moment: BigMoment; name: string; onChoose: (index: number) => Promise<boolean> | undefined }) {
   const [picked, setPicked] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
   const c = picked != null ? moment.choices[picked] : null;
-  return <Modal label={moment.title} className="cv-moment">
-      <span className="pixel-eyebrow">BIG MOMENT · {moment.season}</span>
+  const confirm = async (index: number) => {
+    setSaving(true);
+    setFailed(false);
+    if (await onChoose(index) === false) {
+      setFailed(true);
+      setSaving(false);
+    }
+  };
+  return <Modal label={moment.title} className="cv-moment" panelClassName="career-moment-panel">
+      <p className="career-moment-season">{fy(moment.season)} season</p>
       <h2 id="cv-moment-title">{moment.title}</h2>
       <p>{moment.text}</p>
-      {!c ? <div className="cv-moment-choices">{moment.choices.map((ch, i) => <button key={i} onClick={() => setPicked(i)}>
+      {!c ? <div className="cv-moment-choices">{moment.choices.map((ch, i) => <button type="button" key={i} data-dialog-focus={i === 0 ? '' : undefined} onClick={() => setPicked(i)}>
         <b>{ch.label}</b><small>{[ch.legacy ? `+${ch.legacy} Legacy` : '', ch.train ? `Training: ${CATEGORY_BY_ID.get(ch.train.cat)?.name ?? ch.train.cat}` : ''].filter(Boolean).join(' · ')}</small></button>)}</div>
-        : <><p className="cv-moment-result"><b>{name}:</b> {c.result}</p><button className="primary" onClick={() => onChoose(picked!)}>Continue</button></>}
+        : <><p className="cv-moment-result"><b>{name}:</b> {c.result}</p>
+          {failed && <p role="alert">Could not save your choice. Try again.</p>}
+          <button type="button" autoFocus className="arena-gold" disabled={saving} onClick={() => void confirm(picked!)}>{saving ? 'Saving…' : 'Continue'}</button></>}
   </Modal>;
 }
 
 // ---------------------------------------------------------------- the hub
 
-const PAST_DRAFTS = Array.from({ length: 2025 - 1947 + 1 }, (_, i) => 2025 - i);
 const FAMOUS: Record<number, string> = { 1984: 'Jordan, Hakeem, Barkley', 1996: 'Kobe, Iverson, Nash, Allen', 2003: 'LeBron, Wade, Melo, Bosh', 1979: 'Magic', 1978: 'Bird', 1969: 'Kareem', 1992: 'Shaq', 1997: 'Duncan', 2009: 'Curry, Harden', 2007: 'Durant', 2014: 'Jokić, Embiid', 2018: 'Luka, Trae, SGA', 1985: 'Ewing, Karl Malone', 1987: 'Pippen, Robinson', 1998: 'Dirk, Pierce, Carter' };
 
 const CAREER_LEVEL_BLURB: Record<Level, string> = {
@@ -371,6 +664,7 @@ function CareerNavigation<Section extends string>({ label, items, current, onSel
 }
 
 const CAREER_MODES = [
+  { id: 'universe', label: 'One Basketball Universe', icon: 'globe', description: 'Play a career, run the front office after retirement, then return as a new prospect in the same league.' },
   { id: 'wheel', label: 'Random mode', icon: 'shuffle', description: 'Spin for NBA players and combine their best skills.' },
   { id: 'myplayer', label: 'MyPlayer', icon: 'team', description: 'Spend points to build a player around their draft potential.' },
   { id: 'sandbox', label: 'Create Anything', icon: 'hammer', description: 'Set every rating freely in a sandbox career.' },
@@ -384,22 +678,29 @@ function careerSummary(career: CareerMeta) {
   }
   const last = career.years.at(-1);
   const seasons = plural(career.years.length, 'season');
-  if (last) return `${seasons} · ${last.teamName} · ${last.overall} OVR`;
+  if (last) return `${seasons} · ${last.teamName} · ${displayRating(last.overall)} OVR`;
   if (career.draft) return career.draft.pick ? `Drafted #${career.draft.pick} · ${career.draft.teamName}` : 'Undrafted';
   return seasons;
 }
 
-function Hub({ careers, onNew, onOpen, onDelete }: { careers: CareerMeta[]; onNew: (m: Mode, draftYear: number | null, weekly?: WeeklyCareer | null) => void; onOpen: (m: CareerMeta) => void; onDelete: (id: string) => void }) {
+function Hub({ h, weeklyFirst, careers, onNew, onOpen, onDelete }: { h: NbaHistory; weeklyFirst: boolean; careers: CareerMeta[]; onNew: (m: Mode, draftYear: number | null, weekly?: WeeklyCareer | null) => void; onOpen: (m: CareerMeta) => void; onDelete: (id: string) => void }) {
   const [confirm, setConfirm] = useState<string | null>(null);
   const [allRetired, setAllRetired] = useState(false);
   const [era, setEra] = useState<number | null>(null);
-  const [tab, setTab] = useState<'start' | 'saved' | 'hof'>('start');
+  const [tab, setTab] = useRememberedTab('career-hub', ['start', 'saved', 'hof'] as const, 'start');
   const [level, setLevel] = useState(() => challengePrefs('career').level);
   const active = careers.filter(m => m.status !== 'retired'), retired = careers.filter(m => m.status === 'retired');
   const latest = active[0];
+  const [firstStart, lastStart] = h.manifest.coverage.supportedStartYears;
+  const currentDraft = lastStart + 1;
+  const pastDrafts = Array.from({ length: lastStart - firstStart }, (_, index) => lastStart - index);
+  const latestTeam = latest?.years.at(-1)?.teamId ?? latest?.setup?.teamId ?? latest?.draft?.teamId;
   const row = (m: CareerMeta) => <li key={m.id}>
-    <PlayerAvatar playerId={m.playerId} primaryColor="#f47b20" secondaryColor="#f4f0e6" size={40} />
-    <div className="career-save-copy"><b>{m.identity.name}</b><small>{careerSummary(m)}</small></div>
+    <PlayerAvatar playerId={m.playerId} teamId={m.years.at(-1)?.teamId ?? m.setup?.teamId ?? m.draft?.teamId} jerseyNumber={m.identity.jersey} mode="portrait" size={44} />
+    <div className="career-save-copy"><b>{m.identity.name}</b><small>{isUniverseCareer(m) ? 'Universe · ' : ''}{careerSummary(m)}</small>
+      {m.status === 'active' && <small>Auto-retire {m.autoRetire === false ? 'off' : 'on'}</small>}
+      {m.status === 'active' && m.pendingMoment && <small>Decision waiting</small>}
+    </div>
     <div className="career-actions career-save-actions">
       <button className={m.status === 'retired' ? 'arena-secondary' : 'arena-gold'} aria-label={`${m.status === 'retired' ? 'View legacy for' : 'Continue'} ${m.identity.name}`} onClick={() => onOpen(m)}>{m.status === 'retired' ? 'Legacy' : 'Continue'}</button>
       {confirm === m.id ? <>
@@ -408,41 +709,64 @@ function Hub({ careers, onNew, onOpen, onDelete }: { careers: CareerMeta[]; onNe
       </> : <button className="link-button" aria-label={`Delete ${m.identity.name}`} onClick={() => setConfirm(m.id)}>Delete</button>}
     </div>
   </li>;
+  const weeklyCard = <WeeklyCareerCard careers={careers} onPlay={w => onNew('wheel', w.draftYear, w)} />;
 
   return <>
     <CareerNavigation label="Career sections" items={[
       { id: 'start', label: 'New career' }, { id: 'saved', label: 'Saved careers' }, { id: 'hof', label: 'Hall of Fame' },
     ]} current={tab} onSelect={next => { setConfirm(null); setTab(next); }} />
     {tab === 'start' && <>
-      {latest && <button className="arena-resume" type="button" onClick={() => onOpen(latest)}>
-        <span className="arena-mode-icon"><PixelIcon name="play" size={16} /></span>
-        <span><strong>Resume career</strong><small>{latest.identity.name} · {careerSummary(latest)}</small></span>
-        <span className="arena-chevron" aria-hidden="true">›</span>
-      </button>}
-      <section className="arena-section career-hub-section">
-        <h2>Choose a mode</h2>
-        <div className="arena-mode-grid">
-          {CAREER_MODES.map(mode => <button className="arena-row" key={mode.id} type="button" onClick={() => onNew(mode.id, era)}>
-            <span className="arena-mode-icon"><PixelIcon name={mode.icon} size={19} /></span>
-            <span className="arena-row-copy"><strong>{mode.label}</strong><small>{mode.description}</small></span>
-            <span className="arena-chevron" aria-hidden="true">›</span>
-          </button>)}
-        </div>
-        <details className="career-options career-start-options">
-          <summary>Draft year & difficulty <small>{era ?? 2026} draft · {LEVEL_NAME[level]}</small></summary>
-          <div className="career-options-body">
-            <label>Draft year <select value={era ?? ''} onChange={e => setEra(e.target.value ? Number(e.target.value) : null)}>
-              <option value="">2026 · Current league</option>
-              {PAST_DRAFTS.map(year => <option key={year} value={year}>{year}{FAMOUS[year] ? ` · ${FAMOUS[year]}` : ''}</option>)}
-            </select></label>
-            <label>Difficulty <select value={level} onChange={e => { const next = e.target.value as Level; setLevel(next); saveChallengePrefs('career', { level: next }); }}>
-              {LEVELS.map(option => <option key={option} value={option}>{LEVEL_NAME[option]}</option>)}
-            </select></label>
-            <p className="hint-text">{CAREER_LEVEL_BLURB[level]}</p>
+      {weeklyFirst && weeklyCard}
+      <div className="career-hub-lead">
+        <section className="career-spotlight career-court-panel" aria-labelledby="career-spotlight-title"
+          style={latestTeam ? { '--career-team-color': teamColors(latestTeam).primary } as CSSProperties : undefined}>
+          <div className="career-spotlight-copy">
+            {latest && <p className="career-kicker">Last played</p>}
+            <h2 id="career-spotlight-title">{latest ? latest.identity.name : 'Build your player'}</h2>
+            <p>{latest ? careerSummary(latest) : 'Choose your strengths and take your player from the draft to retirement.'}</p>
+            <button className="arena-gold" type="button" onClick={() => latest ? onOpen(latest) : onNew('myplayer', era)}>
+              <PixelIcon name={latest ? 'play' : 'team'} size={16} /> {latest ? 'Resume career' : 'Start with MyPlayer'}
+            </button>
           </div>
-        </details>
+          <div className="career-court-art" aria-hidden="true">
+            <PlayerAvatar playerId={latest?.playerId ?? 'Career prospect'} teamId={latestTeam}
+              jerseyNumber={latest?.identity.jersey} size={latest ? 178 : 190}
+              {...(!latest ? { age: 19, primaryColor: '#14675f', secondaryColor: '#ffe2a7',
+                appearance: { hairStyle: 'curlyMedium', hairColor: 1, beardStyle: 'none', hatStyle: 'none' } } as const : {})} />
+          </div>
+        </section>
+        <div className="career-hub-tools">
+          {!weeklyFirst && weeklyCard}
+          <section className="career-court-panel career-start-options">
+            <div className="career-options-body">
+              <label>Opponents <select value={era ?? ''} onChange={e => setEra(e.target.value ? Number(e.target.value) : null)}>
+                <option value="">Current NBA · {currentDraft} draft</option>
+                {pastDrafts.map(year => <option key={year} value={year}>{year} draft{FAMOUS[year] ? ` · ${FAMOUS[year]}` : ''}</option>)}
+              </select></label>
+              <p className="hint-text">The draft year sets your starting era. Play with and against real players from that era as new draft classes enter the league.</p>
+              <label>Difficulty <select value={level} onChange={e => { const next = e.target.value as Level; setLevel(next); saveChallengePrefs('career', { level: next }); }}>
+                {LEVELS.map(option => <option key={option} value={option}>{LEVEL_NAME[option]}</option>)}
+              </select></label>
+              <p className="hint-text">{CAREER_LEVEL_BLURB[level]}</p>
+            </div>
+          </section>
+        </div>
+      </div>
+      <section className="arena-section career-hub-section">
+        <h2>{latest ? 'Start a new career' : 'More ways to start'}</h2>
+        <div className="career-mode-grid" data-resume={latest ? '' : undefined}>
+          {CAREER_MODES.filter(mode => latest || mode.id !== 'myplayer').map(mode => {
+            const rankReason = careerRankReason({ mode: mode.id, difficulty: level });
+            return <button className="arena-row career-mode-tile" key={mode.id} type="button" onClick={() => onNew(mode.id, era)}>
+              <span className="arena-mode-icon"><PixelIcon name={mode.icon} size={20} /></span>
+              <strong>{mode.label}</strong>
+              <small>{mode.description}</small>
+              {rankReason && <small className="career-mode-rank" title={rankReason}>Unranked</small>}
+              <span className="arena-chevron" aria-hidden="true">›</span>
+            </button>;
+          })}
+        </div>
       </section>
-      <WeeklyCareerCard careers={careers} onPlay={w => onNew('wheel', w.draftYear, w)} />
     </>}
     {tab === 'saved' && <>
       {careers.length === 0 && <p className="empty-state">No saved careers yet.</p>}
@@ -463,12 +787,11 @@ function WeeklyCareerCard({ careers, onPlay }: { careers: CareerMeta[]; onPlay: 
   const mine = careers.filter(m => m.weekly === w.week);
   const [now] = useState(() => new Date());
   const days = Math.max(1, Math.ceil((weekEndsAt(now) - now.getTime()) / 86_400_000));
-  return <section className="arena-section career-weekly">
-    <h2>Career of the Week</h2>
-    <button type="button" className="arena-row" onClick={() => onPlay(w)}>
+  return <section className="career-weekly" aria-labelledby="career-weekly-title">
+    <button type="button" className="arena-row career-weekly-link" onClick={() => onPlay(w)}>
       <span className="arena-mode-icon"><PixelIcon name="calendar" size={19} /></span>
       <span className="arena-row-copy">
-        <strong>Spin this week’s wheel</strong>
+        <strong id="career-weekly-title">Career of the Week</strong>
         <small>{w.draftYear ?? 2026} draft · {plural(days, 'day')} left</small>
         {best ? <small>Best Legacy {best.best} · {best.label}</small> : mine.length > 0 && <small>{mine.length} in progress</small>}
       </span>
@@ -516,14 +839,22 @@ function StatLine({ s }: { s: SeasonStatTotals }) {
   </div>;
 }
 
+/** A per-game change from the season before, such as +2.4, beside the stat. */
+function Change({ value }: { value: number | null }) {
+  if (value == null || value === 0) return null;
+  return <small className={`cv-change ${value > 0 ? 'is-up' : 'is-down'}`} aria-label={`${value > 0 ? 'up' : 'down'} ${Math.abs(value)} from the season before`}>
+    {value > 0 ? '+' : '−'}{Math.abs(value).toFixed(1)}</small>;
+}
+
 function YearsTable({ years }: { years: CareerYear[] }) {
   if (!years.length) return null;
+  const best = bestSeason(years);
   const tot = years.reduce((t, y) => ({ g: t.g + y.stats.gamesPlayed, pts: t.pts + y.stats.points, reb: t.reb + y.stats.oreb + y.stats.dreb, ast: t.ast + y.stats.ast, stl: t.stl + y.stats.stl, blk: t.blk + y.stats.blk }), { g: 0, pts: 0, reb: 0, ast: 0, stl: 0, blk: 0 });
   return <><CareerDetailedStats years={years} /><div className="feature-table-scroll"><table className="db-table cv-years">
     <thead><tr><th className="col-name">Season</th><th>Age</th><th className="col-name">Team</th><th>OVR</th><th>GP</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>FG%</th><th>3P%</th><th className="col-name">Team result</th><th className="col-name">Awards</th></tr></thead>
-    <tbody>{years.map(y => { const s = y.stats, g = s.gamesPlayed; return <tr key={y.season}>
-      <td className="col-name">{fy(y.season)}</td><td>{y.age}</td><td className="col-name">{y.teamName}</td><td>{y.overall}</td><td>{g}</td>
-      <td>{per(s.points, g)}</td><td>{per(s.oreb + s.dreb, g)}</td><td>{per(s.ast, g)}</td><td>{per(s.stl, g)}</td><td>{per(s.blk, g)}</td><td>{pct(s.fgm, s.fga)}</td><td>{pct(s.tpm, s.tpa)}</td>
+    <tbody>{years.map((y, i) => { const s = y.stats, g = s.gamesPlayed; return <tr key={y.season} className={y.season === best ? 'cv-best-season' : undefined}>
+      <td className="col-name">{fy(y.season)}{y.season === best && <small className="cv-best-badge" title="Highest points, rebounds, assists, steals and blocks per game">Best season</small>}</td><td>{y.age}</td><td className="col-name">{y.teamName}</td><td>{displayRating(y.overall)}</td><td>{g}</td>
+      <td>{per(s.points, g)}<Change value={seasonChange(years, i, 'pts')} /></td><td>{per(s.oreb + s.dreb, g)}<Change value={seasonChange(years, i, 'reb')} /></td><td>{per(s.ast, g)}<Change value={seasonChange(years, i, 'ast')} /></td><td>{per(s.stl, g)}</td><td>{per(s.blk, g)}</td><td>{pct(s.fgm, s.fga)}</td><td>{pct(s.tpm, s.tpa)}</td>
       <td className="col-name">{y.record ? `${y.record.w}-${y.record.l}` : ''} {y.finish ?? ''}</td>
       <td className="col-name cv-award-cell">{y.awards.map(a => a.label).join(' · ')}</td>
     </tr>; })}
@@ -537,14 +868,36 @@ function Ratings({ meta }: { meta: CareerMeta }) {
     <span><PixelIcon name={CATEGORY_ICON[c.id]} size={13} />{c.name}</span><div className="hunt-cap-bar"><i className={v > 99 ? 'elite' : ''} style={{ width: `${Math.min(100, v)}%` }} /></div><b className={v > 99 ? 'cv-elite' : ''}>{v}</b><small>/ {top}</small></li>; })}</ul>;
 }
 
-function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onAutopilot, onTraining, onSign, onTrade, onRetire, onNew }: {
+function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek, onOpenSeason, onDiscuss, onTreat, onMentor, onDestinations, onAutopilot, onTraining, onSign, onTrade, onRetire, onNew, onOpenUniverse, onChoice }: {
   h: NbaHistory; a: Active; busy: boolean; tradeAsked: string | null; simulationControls: ReactNode;
-  onPlay: () => void; onAutopilot: (on: boolean) => void; onTraining: (t: CategoryId[]) => void; onSign: (i: number) => void; onTrade: (w: TradeWish) => void; onRetire: () => void; onNew: () => void;
+  onPlay: () => void; onAutopilot: (on: boolean) => void; onTraining: (t: CategoryId[], undo?: boolean) => void; onSign: (teamId: string, terms?: CareerContractTerms, confirm?: boolean) => void; onTrade: (w: TradeWish, destination?: string | string[]) => void; onRetire: () => void; onNew: () => void;
+  onOpenSeason: () => void;
+  onWeek: (plan: 'skills' | 'film' | 'recovery') => void;
+  onDiscuss: (goal: CareerRoleGoal) => void;
+  onTreat: (treatment: Treatment) => void;
+  onMentor: (playerId: string) => void;
+  onDestinations: (ids: string[]) => void;
+  onOpenUniverse: (id: string) => Promise<void>;
+  onChoice: (choice: CareerChoice) => void;
 }) {
   const { meta, world } = a;
   const [sure, setSure] = useState(false);
-  const [tab, setTab] = useState<CareerTab>('season');
-  if (meta.status === 'retired') return <Legacy h={h} meta={meta} onNew={onNew} />;
+  const [tab, setTab] = useRememberedTab<CareerTab>('career-player', isUniverseCareer(meta) ? CAREER_TABS : CAREER_TABS.filter(t => t !== 'universe'), 'plan');
+  const [copyStatus, setCopyStatus] = useState('');
+  const [agentPriority, setAgentPriority] = useState<CareerContractTerms['priority'] | ''>('');
+  const [destination, setDestination] = useState('');
+  const planRef = useRef<HTMLElement>(null);
+  if (meta.status === 'retired') return <>
+    {isUniverseCareer(meta) && <UniverseJobs key={meta.id} meta={meta} world={world} onOpen={onOpenUniverse} />}
+    <Legacy h={h} meta={meta} onNew={onNew} />
+    <CareerLegacyChoices meta={meta} world={world} />
+    {meta.years.length > 0 && <div className="career-competition-stack">
+      <CareerHeadToHead playerId={meta.playerId} years={meta.years} lastSeason={world?.lastUniverseSeason} earlierSeasons={world?.earlierUniverseSeasons} />
+      <CareerCompetition meta={meta} league={world?.league} />
+    </div>}
+    {world && isUniverseCareer(meta) && <UniverseLeague league={world.league} lastUniverseSeason={world.lastUniverseSeason}
+      earlierSeasons={world.earlierUniverseSeasons} playerId={meta.playerId} draft={meta.draft} timeline={meta.years} />}
+  </>;
   if (!world) return <p className="empty-state">This career's league could not be loaded from this browser.</p>;
   const found = findPlayer(world.league, world.extras, meta.playerId);
   const p = found?.player;
@@ -553,69 +906,189 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onAuto
   const offers = world.phase === 'atDraft' ? freeAgentOffers(world.league, world.extras, meta) : [];
   const toggle = (id: CategoryId) => onTraining(meta.training.includes(id) ? meta.training.filter(x => x !== id) : [...meta.training, id].slice(-2));
   const rookieYear = meta.years.length === 0;
+  const role = !meta.weekly && !isSandboxCareer(meta) ? careerRole(world, meta) : null;
+  const injury = role ? world.league.injuries?.[meta.playerId] : undefined;
+  const mentors = role?.team.seasons.filter(player => player.playerId !== meta.playerId && player.age >= Math.max(27, role.player.age + 4)) ?? [];
+  const preferences = (meta.tradePreferences ?? []).filter(id => id !== found?.teamId && world.league.teams.some(team => team.teamId === id));
+  const pendingOffer = offers.find(offer => offer.teamId === meta.agentOffer?.teamId);
   const offseason = world.phase === 'atDraft';
+  const record = meta.recordTarget;
+  const recordLeft = record ? record.total + 1 - careerRecordTotal(record.stat, meta.years, offseason ? undefined : p?.seasonStats) : 0;
+  const teamId = team?.teamId;
+  const overall = p ? displayOverall(p) : null;
+  const prime = primeOverall(meta.prime, meta.readiness, meta.identity.pos);
+  const seasonLabel = fy(world.league.season);
+  const savedAt = new Date(meta.updatedAt);
+  const nextDecision = pendingOffer ? 'Review your agent’s counteroffer' : injury && !injury.treatment ? 'Choose an injury return plan'
+    : offers.length ? 'Review your free agency offers' : rookieYear ? 'Set your rookie training' : 'Choose your training focus';
   const tabList: { id: CareerTab; label: string }[] = [
-    { id: 'plan', label: offseason ? 'Offseason' : 'Before the season' },
-    ...(last && offseason ? [{ id: 'season' as const, label: `Last season (${fy(last.season)})` }] : []),
+    { id: 'plan', label: 'Career Office' },
+    ...(last ? [{ id: 'season' as const, label: 'Season recap' }] : []),
     { id: 'ratings', label: 'Ratings' },
+    { id: 'competition', label: 'Competition' },
     { id: 'history', label: 'Career stats' },
+    ...(isUniverseCareer(meta) ? [{ id: 'universe' as const, label: 'League' }] : []),
   ];
   const current = tabList.some(t => t.id === tab) ? tab : tabList[0].id;
   return <section className="hunt-stage cv-page career-dashboard">
-    <div className="cv-hero cv-hero-card">
-      <div className="cv-hero-info"><span className="pixel-eyebrow">#{meta.identity.jersey} · {meta.identity.pos} · AGE {p?.age ?? ''}{meta.draftYear ? ` · ${meta.draftYear} DRAFT CLASS` : ''}</span><h2>{meta.playerId}</h2>
-        <p>{team ? team.name : 'Free agent'} · <b className="hunt-rating">{p ? calculateOverall(p) : '—'}</b> OVR · prime {primeOverall(meta.prime, meta.readiness, meta.identity.pos)}</p>
-        {meta.godMode && <p className="hint-text">{godModeLabel(meta.godMode)} active</p>}
-        {meta.draft && <p className="hint-text">{meta.draft.pick ? `Drafted #${meta.draft.pick} overall by ${meta.draft.teamName} (${meta.draft.season} draft)` : `Undrafted (${meta.draft.season} draft)`}</p>}
+    <div className="career-dashboard-lead">
+      <section className="career-spotlight career-court-panel" aria-labelledby="career-player-name"
+        style={teamId ? { '--career-team-color': teamColors(teamId).primary } as CSSProperties : undefined}>
+        <div className="career-spotlight-copy">
+          <p className="career-kicker">{team?.name ?? 'Free agent'}</p>
+          <h2 id="career-player-name">{meta.playerId}</h2>
+          <p>#{meta.identity.jersey} · {meta.identity.pos}{p ? ` · Age ${p.age}` : ''}</p>
+          <dl className="career-player-metrics">
+            <div><dt>Overall</dt><dd title={overall == null ? undefined : playerCaliber(overall)}>{overall ?? '—'}</dd></div>
+            <div><dt>Prime OVR</dt><dd>{displayRating(prime)}</dd></div>
+          </dl>
+          {overall != null && <p className="career-caliber">{playerCaliber(overall)}</p>}
+          {meta.years.length > 0 && <HallOfFameMeter legacy={legacyScore(careerResume(meta))} />}
+          {meta.years.length > 0 && <LegendsPassed h={h} meta={meta} />}
+          {meta.godMode && <p className="career-caliber">{godModeLabel(meta.godMode)} active</p>}
+          {meta.draft && <p className="career-draft-info">{meta.draft.pick ? `Drafted #${meta.draft.pick} by ${meta.draft.teamName}` : `Undrafted in ${fy(meta.draft.season)}`}</p>}
+        </div>
+        <div className="career-court-art" aria-hidden="true">
+          <PlayerAvatar playerId={meta.playerId} teamId={teamId} jerseyNumber={p?.jerseyNumber ?? meta.identity.jersey}
+            heightInches={p?.attributes.physical.heightInches} age={p?.age} size={174} />
+        </div>
+      </section>
+      <section className="career-sim-panel" aria-labelledby="career-simulation-title">
+        <div className="career-sim-heading">
+          <div><h3 id="career-simulation-title">Simulation</h3><p>{seasonLabel} · {offseason ? 'Offseason' : rookieYear ? 'Rookie season' : 'In season'}</p></div>
+          <span className="arena-mode-icon"><PixelIcon name="calendar" size={18} /></span>
+        </div>
+        {meta.autopilotPause && <p className="career-sim-message" role="status">Autopilot stopped. {meta.autopilotPause}</p>}
+        {record && <p className="career-sim-message" role="status">{recordLeft > 0
+          ? `${recordLeft.toLocaleString()} ${record.stat.toLowerCase()} to pass ${record.name}`
+          : `Passed ${record.name} on the all-time ${record.stat.toLowerCase()} list.`}</p>}
         <div className="career-actions">
-          <button className="arena-gold" disabled={busy} onClick={onPlay}>{offseason ? 'Play next season' : rookieYear ? 'Play rookie season' : 'Play the season'}</button>
+          <button className="arena-gold career-sim-primary" disabled={busy} onClick={onPlay}><PixelIcon name="play" size={16} /> {offseason ? 'Play next season' : rookieYear ? 'Play rookie season' : 'Play the season'}</button>
+          {offseason && !meta.weekly && !isSandboxCareer(meta) && <button className="arena-secondary" disabled={busy} onClick={onOpenSeason}>Begin next season at camp</button>}
           <button className="arena-secondary" aria-pressed={!!meta.autopilot} disabled={busy} onClick={() => onAutopilot(!meta.autopilot)}>{meta.autopilot ? 'Stop Autopilot' : 'Start Autopilot'}</button>
         </div>
-      </div>
+        <details className="career-options career-sim-settings">
+          <summary><PixelIcon name="settings" size={16} /><span>Simulation settings<small>{careerDetail(meta) === 'fast' ? 'Fast' : 'Full'} · Auto-retire {meta.autoRetire === false ? 'off' : 'on'}</small></span></summary>
+          <div className="career-options-body">
+            {simulationControls}
+            {offseason && <div className="career-actions">{sure ? <>
+              <button className="danger" disabled={busy} onClick={onRetire}>Yes, retire now</button>
+              <button className="arena-secondary" onClick={() => setSure(false)}>Cancel</button>
+            </> : <button className="arena-secondary" disabled={busy} onClick={() => setSure(true)}>Retire player…</button>}</div>}
+          </div>
+        </details>
+      </section>
     </div>
-    <details className="career-options">
-      <summary>Simulation options <small>Auto-retire {meta.autoRetire === false ? 'off' : 'on'}</small></summary>
-      <div className="career-options-body">
-        {simulationControls}
-        {offseason && <div className="career-actions">{sure ? <>
-          <button className="danger" disabled={busy} onClick={onRetire}>Yes, retire now</button>
-          <button className="arena-secondary" onClick={() => setSure(false)}>Cancel</button>
-        </> : <button className="arena-secondary" disabled={busy} onClick={() => setSure(true)}>Retire player…</button>}</div>}
-      </div>
-    </details>
-    <details className="career-options">
-      <summary>Player card</summary>
-      <div className="career-options-body">
-        <CareerCard meta={meta} overall={p ? calculateOverall(p) : null} age={p?.age} teamName={team ? team.name : 'Free agent'} teamId={team?.teamId ?? null} prime={primeOverall(meta.prime, meta.readiness, meta.identity.pos)} />
-      </div>
-    </details>
-    {meta.notes.length > 0 && <p className="hunt-note" role="status">{meta.notes.join(' ')}</p>}
+    <div className="career-checkpoint">
+      {Number.isFinite(savedAt.valueOf()) && <span><PixelIcon name="check" size={14} /> Saved <time dateTime={savedAt.toISOString()}>{savedAt.toLocaleString()}</time></span>}
+      {world.league.calendarDate && <span><PixelIcon name="calendar" size={14} /> League date <time dateTime={world.league.calendarDate}>{world.league.calendarDate}</time></span>}
+    </div>
     <CareerNavigation label="Your career sections" items={tabList} current={current} onSelect={setTab} />
-    {current === 'season' && last && <div className="cv-recap">
-      <span className="pixel-eyebrow">{fy(last.season)} · {last.teamName}{last.record ? ` · ${last.record.w}-${last.record.l}` : ''}{last.finish ? ` · ${last.finish}` : ''}</span>
+    {current !== 'plan' && (pendingOffer || injury && !injury.treatment || offers.length > 0) && <button type="button" className="arena-secondary career-open-decision" onClick={() => {
+      setTab('plan');
+      requestAnimationFrame(() => planRef.current?.focus());
+    }}>{nextDecision} <span aria-hidden="true">›</span></button>}
+    {current === 'season' && last && <section className="cv-recap career-season-recap" aria-labelledby="career-recap-title">
+      <div className="career-recap-header">
+        <div><h3 id="career-recap-title">{fy(last.season)} season recap</h3><p>{last.teamName}{last.record ? ` · ${last.record.w}–${last.record.l}` : ''}{last.finish ? ` · ${last.finish}` : ''}</p></div>
+        <button type="button" className="arena-secondary" onClick={() => {
+          const line = (s: SeasonStatTotals) => `${s.gamesPlayed} GP, ${s.minutes.toFixed(1)} MIN, ${s.points} PTS, ${s.oreb+s.dreb} REB (${s.oreb} ORB), ${s.ast} AST, ${s.stl} STL, ${s.blk} BLK, ${s.tov} TOV, ${s.pf} PF, ${s.fgm}/${s.fga} FG, ${s.tpm}/${s.tpa} 3P, ${s.ftm}/${s.fta} FT`;
+          const text = [`${meta.playerId} · ${fy(last.season)} · ${last.teamName}`, line(last.stats), ...(last.playoffs ? [`Playoffs · ${line(last.playoffs)}`] : [])].join('\n');
+          void Promise.resolve().then(() => navigator.clipboard.writeText(text)).then(() => setCopyStatus('Season stats copied.'), () => setCopyStatus('Could not copy season stats.'));
+        }}>Copy season stats</button>
+      </div>
+      {copyStatus && <p role="status">{copyStatus}</p>}
       <StatLine s={last.stats} />
       <LeagueRanks ranks={leagueRanks(world.league, world.extras, meta.playerId, last.season)} />
       <GoalList title="Season goals" results={gradeGoals(seasonGoals(meta.years.at(-2)), last)} />
       {last.awards.length > 0 ? <ul className="cv-awards">{last.awards.map(x => <li key={x.label} className={['champion', 'mvp', 'fmvp'].includes(x.key) ? 'gold' : ''}>{x.label}</li>)}</ul> : <p className="hint-text">No awards this season.</p>}
       {last.playoffs && <p className="hint-text">Playoffs: {plural(last.playoffs.gamesPlayed, 'game')}, {per(last.playoffs.points, last.playoffs.gamesPlayed)} PTS · {per(last.playoffs.oreb + last.playoffs.dreb, last.playoffs.gamesPlayed)} REB · {per(last.playoffs.ast, last.playoffs.gamesPlayed)} AST</p>}
       <Moments moments={careerMoments(meta).filter(m => m.season === last.season)} />
+    </section>}
+    {current === 'plan' && <section className="career-plan" ref={planRef} tabIndex={-1} aria-label="Career Office">
+      {injury && <section className="cv-panel career-plan-wide" aria-label="Injury return plan"><h3 className="hunt-subhead">Injury return plan</h3><p>{plural(injury.gamesRemaining, 'game')} remaining</p>
+        {!injury.treatment && <div className="career-actions">{treatmentOptions(injury).map(option => <button type="button" className="arena-secondary" disabled={busy} key={option.id} onClick={() => onTreat(option.id)}>{option.label} · {option.games} games · {option.risk}</button>)}</div>}
+      </section>}
+      {offers.length > 0 && <section className="cv-panel career-plan-wide career-free-agency"><h3 className="hunt-subhead">Free agency</h3>
+        {p && <CareerFitReport world={world} offers={offers} player={p} />}
+        {!meta.weekly && !isSandboxCareer(meta) && <label>Agent priority <select value={agentPriority} onChange={e => setAgentPriority(e.target.value as typeof agentPriority)}>
+          <option value="">Original offers</option><option value="salary">Counter for higher salary</option><option value="security">Longer deal and player option</option><option value="minutes">Short deal and more minutes</option>
+        </select></label>}
+        {pendingOffer && meta.agentOffer && <section aria-label="Agent inbox">
+          <h4>Agent inbox</h4><p>{pendingOffer.teamName} · {meta.agentOffer.years} years · ${(meta.agentOffer.salary / 1_000_000).toFixed(2)}M per year · {meta.agentOffer.terms.priority === 'security' ? 'Player option' : meta.agentOffer.terms.priority === 'minutes' ? '22+ minute rotation target' : 'Standard role'}</p>
+          <button disabled={busy} onClick={() => onSign(pendingOffer.teamId, meta.agentOffer?.terms, true)}>Accept counteroffer</button>
+          <button disabled={busy} onClick={() => onSign('')}>Dismiss</button>
+        </section>}
+        <div className="hunt-roads">{offers.map(o => <button key={o.teamId} className="hunt-road" disabled={busy} onClick={() => onSign(o.teamId, agentPriority ? { priority: agentPriority } : undefined)}><b>{o.teamName}</b><span>{OFFER_LABEL[o.kind]} · {o.years} years · ${(o.salary / 1_000_000).toFixed(1)}M/yr · No option · {agentPriority ? 'Request counteroffer' : 'Accept offer'}</span></button>)}</div>
+        <p className="hint-text">Play on to let the market decide.</p></section>}
+      <section className="cv-panel career-training-panel">
+        <h3 className="hunt-subhead">Training focus</h3>
+        <p className="hint-text">Pick two skills to develop faster and raise beyond their projected prime.</p>
+        <div className="hunt-replace career-training-choices">{CATEGORIES.filter(c => c.id !== 'size').map(c => <button key={c.id} aria-pressed={meta.training.includes(c.id)} className={meta.training.includes(c.id) ? 'active' : ''} disabled={busy} onClick={() => toggle(c.id)}><PixelIcon name={CATEGORY_ICON[c.id]} size={15} />{c.name}</button>)}</div>
+        {meta.trainingUndo?.checkpoint === careerDecisionCheckpoint(world, meta) &&
+          <button type="button" className="link-button career-undo" disabled={busy} onClick={() => onTraining(meta.trainingUndo!.categories, true)}>Undo training change</button>}
+        {role && <details className="career-options"><summary>Coach meeting & training week</summary><div className="career-options-body">
+          <p>Coach trust {role.trust}/100 · Practice workload {role.workload}/100 · {role.minutes.toFixed(1)} MPG</p>
+          <div className="career-actions">{Object.entries(CAREER_ROLE_GOALS).map(([goal, entry]) =>
+            <button key={goal} disabled={busy} onClick={() => onDiscuss(goal as CareerRoleGoal)}>{entry.label}</button>)}</div>
+          {meta.roleConversation && <p role="status">{meta.roleConversation}</p>}
+          {mentors.length > 0 && <label>Veteran mentor <select disabled={busy} value={role.player.training?.plan.mentorId ?? ''} onChange={e => onMentor(e.target.value)}>
+            <option value="">No assigned mentor</option>{mentors.map(player => <option key={player.playerId} value={player.playerId}>{player.playerId} · {displayOverall(player)} OVR</option>)}
+          </select></label>}
+          {!!meta.roleHistory?.length && <details><summary>Role progression history</summary><ol>{[...meta.roleHistory].reverse().map((entry, i) => <li key={i}>{entry.date ?? fy(entry.season)} · {entry.text}</li>)}</ol></details>}
+          {!offseason && world.league.schedule.some(g => !g.played) && <>
+            <h4>Sim a training week</h4>
+            <div className="career-actions">
+              <button disabled={busy} onClick={() => onWeek('skills')}>Hard skill sessions</button>
+              <button disabled={busy} onClick={() => onWeek('film')}>Light film sessions</button>
+              <button disabled={busy} onClick={() => onWeek('recovery')}>Recovery week</button>
+            </div>
+            <p className="hint-text">Hard sessions build skills with more workload. Film builds familiarity. Recovery clears fatigue.</p>
+          </>}
+        </div></details>}
+      </section>
+      <aside className="cv-panel career-season-goals">
+        <GoalList title={offseason ? 'Next season’s goals' : 'Season goals'} goals={seasonGoals(last)} />
+        {rookieYear && role && <p className="hint-text"><strong>{role.team.name} rotation goal</strong><br />Aim for {role.team.seasons.filter(player => player.age >= 28).length >= 6 ? '12 minutes per game as a reserve' : '20 minutes per game in the rotation'}. Current average {role.minutes.toFixed(1)} MPG.</p>}
+      </aside>
+      {offseason && found?.teamId && !tradeAsked && <section className="cv-panel career-plan-wide"><h3 className="hunt-subhead">Request a trade</h3>
+        <div className="hunt-replace"><button disabled={busy} onClick={() => onTrade('contender')}>To a contender</button><button disabled={busy} onClick={() => onTrade('role')}>For a bigger role</button><button disabled={busy} onClick={() => onTrade('anywhere')}>Anywhere but here</button></div>
+        {!meta.weekly && !isSandboxCareer(meta) && <div className="career-actions">
+          <label>Preferred destinations <select value={destination} onChange={e => setDestination(e.target.value)}>
+            <option value="">Select team</option>{world.league.teams.filter(t => t.teamId !== found.teamId && !preferences.includes(t.teamId)).map(t => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}
+          </select></label><button disabled={!destination || busy || preferences.length >= 3} onClick={() => { onDestinations([...preferences, destination]); setDestination(''); }}>Add to ranking</button>
+          {preferences.length > 0 && <><ol>{preferences.map((id, i) => <li key={id}>{world.league.teams.find(t => t.teamId === id)?.name} {i > 0 && <button type="button" disabled={busy} onClick={() => { const order = [...preferences]; [order[i - 1], order[i]] = [order[i], order[i - 1]]; onDestinations(order); }}>Move up</button>} <button type="button" disabled={busy} onClick={() => onDestinations(preferences.filter(value => value !== id))}>Remove</button></li>)}</ol><button disabled={busy} onClick={() => onTrade('anywhere', preferences)}>Ask your agent</button></>}
+        </div>}</section>}
+      {meta.notes.length > 0 && <section className="cv-panel career-plan-wide career-news">
+        <h3 className="hunt-subhead">Career updates</h3><ul>{meta.notes.map((note, index) => <li key={`${index}-${note}`}>{note}</li>)}</ul>
+      </section>}
+    </section>}
+    {current === 'plan' && <div className="career-plan">
+      <CareerSeasonChoices meta={meta} world={world} busy={busy} onChoice={onChoice} />
+      <CareerRecordChase history={h} meta={meta} world={world} busy={busy} onChoice={onChoice} />
     </div>}
-    {current === 'plan' && <div className="cv-panel">
-      <GoalList title={`Goals for ${offseason ? 'next' : 'this'} season`} goals={seasonGoals(last)} />
-      <h3 className="hunt-subhead">Training focus <small>(pick two; they grow faster and can pass his prime)</small></h3>
-      <div className="hunt-replace">{CATEGORIES.filter(c => c.id !== 'size').map(c => <button key={c.id} aria-pressed={meta.training.includes(c.id)} className={meta.training.includes(c.id) ? 'active' : ''} disabled={busy} onClick={() => toggle(c.id)}><PixelIcon name={CATEGORY_ICON[c.id]} size={13} />{c.name}</button>)}</div>
-      {offers.length > 0 && <><h3 className="hunt-subhead">Free agency: pick your team</h3>
-        <div className="hunt-roads">{offers.map((o, i) => <button key={o.teamId} className="hunt-road" disabled={busy} onClick={() => onSign(i)}><b>{o.teamName}</b><span>{OFFER_LABEL[o.kind]} · {o.years} yrs · ${(o.salary / 1_000_000).toFixed(1)}M/yr · won {o.wins} last season</span></button>)}</div>
-        <p className="hint-text">Or play on and let the market decide.</p></>}
-      {offseason && found?.teamId && !tradeAsked && <><h3 className="hunt-subhead">Ask for a trade?</h3>
-        <div className="hunt-replace"><button disabled={busy} onClick={() => onTrade('contender')}>To a contender</button><button disabled={busy} onClick={() => onTrade('role')}>For a bigger role</button><button disabled={busy} onClick={() => onTrade('anywhere')}>Anywhere but here</button></div></>}
+    {current === 'ratings' && <div className="career-ratings-layout">
+      <section className="cv-panel"><h3 className="hunt-subhead">Ratings <small>Current / prime</small></h3><Ratings meta={meta} />{p && <Traits p={p} />}</section>
+      <aside className="cv-panel"><h3 className="hunt-subhead">Player card</h3>
+        <CareerCard meta={meta} overall={p ? calculateOverall(p) : null} age={p?.age} teamName={team?.name ?? 'Free agent'} teamId={teamId ?? null} prime={prime} />
+        <PrototypeCard shape={primeShape(meta.prime)} h={h} />
+      </aside>
     </div>}
-    {current === 'ratings' && <div className="cv-panel"><h3 className="hunt-subhead">Ratings <small>(now / prime; green = training focus)</small></h3><Ratings meta={meta} />{p && <Traits p={p} />}<PrototypeCard shape={primeShape(meta.prime)} h={h} /></div>}
-    {current === 'history' && <><OverallChart years={meta.years} />{meta.years.length ? <><YearsTable years={meta.years} /><RivalPanel r={draftRival(world.league, world.extras, meta.playerId)} /><CareerExtras h={h} years={meta.years} /></> : <p className="empty-state">No seasons played yet.</p>}</>}
+    {current === 'history' && <><OverallChart years={meta.years} />{meta.years.length ? <><YearsTable years={meta.years} /><RivalPanel r={draftRival(world.league, world.extras, meta.playerId)} /><CareerRecords history={h} years={meta.years} /><CareerMilestones meta={meta} world={world} /></> : <p className="empty-state">No seasons played yet.</p>}</>}
+    {current === 'competition' && <div className="career-competition-stack" key={meta.id}>
+      <CareerHeadToHead playerId={meta.playerId} years={meta.years}
+        liveLeague={offseason ? undefined : world.league} lastSeason={world.lastUniverseSeason} earlierSeasons={world.earlierUniverseSeasons} />
+      <CareerCompetition meta={meta} league={world.league} live={!offseason} />
+    </div>}
+    {current === 'universe' && <>
+      <UniverseLeague league={world.league} lastUniverseSeason={world.lastUniverseSeason} earlierSeasons={world.earlierUniverseSeasons} playerId={meta.playerId} draft={meta.draft} timeline={meta.years} />
+      {world.league.universe && <UniverseArchive league={world.league} />}
+    </>}
   </section>;
 }
 
-type CareerTab = 'plan' | 'season' | 'ratings' | 'history';
+type CareerTab = 'plan' | 'season' | 'ratings' | 'history' | 'competition' | 'universe';
+const CAREER_TABS: readonly CareerTab[] = ['plan', 'season', 'ratings', 'history', 'competition', 'universe'];
 
 /** What each rating past 99 (and height past 7'0") does for him; locked ones show what to train toward. */
 function Traits({ p }: { p: import('../../simulation/types').PlayerSeason }) {
@@ -648,26 +1121,11 @@ function LeagueRanks({ ranks }: { ranks: { stat: string; rank: number; value: nu
 function RivalPanel({ r }: { r: DraftRival | null }) {
   if (!r || (!r.you.seasons && !r.rival.seasons)) return null;
   const pg = (n: number, g: number) => (g ? (n / g).toFixed(1) : '0.0');
-  const row = (x: DraftRival['you'], label: string) => <tr><td className="col-name">{label}</td><td className="col-name">{x.name}</td><td>{x.pick ? `#${x.pick}` : '—'}</td><td>{x.ovr}</td><td>{x.g}</td><td>{pg(x.pts, x.g)}</td><td>{pg(x.reb, x.g)}</td><td>{pg(x.ast, x.g)}</td><td>{x.pts.toLocaleString()}</td></tr>;
+  const row = (x: DraftRival['you'], label: string) => <tr><td className="col-name">{label}</td><td className="col-name">{x.name}</td><td>{x.pick ? `#${x.pick}` : '—'}</td><td>{displayRating(x.ovr)}</td><td>{x.g}</td><td>{pg(x.pts, x.g)}</td><td>{pg(x.reb, x.g)}</td><td>{pg(x.ast, x.g)}</td><td>{x.pts.toLocaleString()}</td></tr>;
   const ahead = r.you.pts >= r.rival.pts;
   return <div className="cv-panel"><h3 className="hunt-subhead">Draft-class rival <small>({r.draftYear} draft · {ahead ? 'you lead on career points' : 'he leads on career points'})</small></h3>
     <div className="feature-table-scroll"><table className="db-table"><thead><tr><th className="col-name" /><th className="col-name">Player</th><th>Pick</th><th>OVR</th><th>GP</th><th>PTS</th><th>REB</th><th>AST</th><th>Total PTS</th></tr></thead>
       <tbody>{row(r.you, 'You')}{row(r.rival, 'Rival')}</tbody></table></div></div>;
-}
-
-function CareerExtras({ h, years }: { h: NbaHistory; years: CareerYear[] }) {
-  const hi = careerHighs(years), goals = goalRecord(years), all = allTimeRanks(h, years);
-  return <div className="cv-extras">
-    <div className="cv-panel"><h3 className="hunt-subhead">Career highs <small>(one game)</small></h3>
-      <div className="hunt-over-stats cv-line">
-        <div><small>PTS</small><b>{hi.points}</b></div><div><small>REB</small><b>{hi.rebounds}</b></div><div><small>AST</small><b>{hi.assists}</b></div>
-        <div><small>STL</small><b>{hi.steals}</b></div><div><small>BLK</small><b>{hi.blocks}</b></div><div><small>DBL-DBL</small><b>{hi.doubleDoubles}</b></div><div><small>TRP-DBL</small><b>{hi.tripleDoubles}</b></div>
-        <div><small>GOALS</small><b>{goals.hit}/{goals.total}</b></div>
-      </div></div>
-    <div className="cv-panel"><h3 className="hunt-subhead">All-time NBA ranks <small>(regular season, every player since 1946)</small></h3>
-      <ul className="cv-alltime">{all.map(r => <li key={r.stat}><b>#{r.rank.toLocaleString()}</b> in {r.stat.toLowerCase()} <small>({r.total.toLocaleString()})</small>
-        {r.next && <span className="hint-text"> · {(r.next.total - r.total + 1).toLocaleString()} more to pass {r.next.name}</span>}{r.rank === 1 && <span className="cv-elite"> · the all-time leader</span>}</li>)}</ul></div>
-  </div>;
 }
 
 function Moments({ moments, title = 'Moments' }: { moments: Moment[]; title?: string }) {
@@ -691,24 +1149,32 @@ function Legacy({ h, meta, onNew }: { h: NbaHistory; meta: CareerMeta; onNew: ()
   const share = [`${meta.playerId}: ${plural(meta.years.length, 'season')}, ${per(r.pts, g)} PPG / ${per(r.reb, g)} RPG / ${per(r.ast, g)} APG`,
     shelf.filter(([k]) => r[k] > 0).map(([k, l]) => `${r[k]}x ${l}`).join(', '),
     `Hall of Fame: ${ret.hallOfFame === 'first-ballot' ? 'first ballot' : ret.hallOfFame === 'yes' ? 'yes' : 'no'} · ${rank ? `#${rank} all time` : 'outside the all-time Top 100'} (Court Vision Career Mode)`].filter(Boolean).join('\n');
-  return <section className="hunt-stage hunt-over won cv-page">
-    <div className="cv-legacy-card"><CareerCard meta={meta} overall={meta.years.reduce((m, y) => Math.max(m, y.overall), 0)} teamName={meta.years.at(-1)?.teamName ?? ''} /></div>
-    {!isSandboxCareer(meta) && <><RelicReward rewardKey={careerRewardKey(meta)} />
-    <RelicCase /></>}
-    <div className="hunt-over-banner result-hero"><ResultCrest celebrateWin={ret.hallOfFame !== 'no'} label="COURT VISION · CAREER LEGACY" /><span className="pixel-eyebrow">RETIRED AT {ret.age} · {fy(ret.season)}</span><h2>The legacy of {meta.playerId}</h2>
-      <div className="hunt-over-stats">
-        <div><small>ALL-TIME RANK</small><b>{rank ? `#${rank}` : '—'}</b></div>
-        <div><small>HALL OF FAME</small><b>{ret.hallOfFame === 'first-ballot' ? 'First ballot' : ret.hallOfFame === 'yes' ? 'Inducted' : 'No'}</b></div>
-        <div><small>LEGACY SCORE</small><b><ResultCount value={Number(score)} decimals={1} /></b></div>
-        <div><small>SEASONS</small><b>{meta.years.length}</b></div>
-      </div></div>
-    {isSandboxCareer(meta) ? <p className="hint-text">A Create Anything career: just for fun, so it stays off the leaderboards, XP and rewards.</p>
-      : isYourPlayerCareer(meta) ? <p className="hint-text">A Your Player career: XP and rewards count, but it stays off the leaderboards.</p> : <ClaimRankCard id={`career:${meta.id}`} board={{ kind: 'players' }} score={Math.round(ret.legacy)} scored={`Your career scored ${ret.legacy.toFixed(1)}`} where="globally" pitchOnly={meta.difficulty === 'rookie'} />}
-    {meta.difficulty && <p className="hint-text">{LEVEL_NAME[meta.difficulty]} career{meta.difficulty === 'rookie' ? ': it stays off the online Legacy board.' : '.'}</p>}
+  return <section className="hunt-stage hunt-over cv-page career-retirement">
+    <div className="cv-panel career-retirement-hero">
+      <div className="cv-legacy-card"><CareerCard meta={meta} overall={meta.years.reduce((m, y) => Math.max(m, y.overall), 0)} teamName={meta.years.at(-1)?.teamName ?? ''} /></div>
+      <div className="career-retirement-copy">
+        <header className="career-retirement-title">
+          <div><span>Retired at {ret.age} · {fy(ret.season)}</span><h2>{meta.playerId}</h2></div>
+          {ret.hallOfFame !== 'no' && <div aria-hidden="true"><ResultCrest celebrateWin label="" /></div>}
+        </header>
+        <dl className="career-record-grid">
+          <div className="career-record"><dt>Legacy rank</dt><dd>{rank ? `#${rank}` : '—'}</dd></div>
+          <div className="career-record"><dt>Hall of Fame</dt><dd>{ret.hallOfFame === 'first-ballot' ? 'First ballot' : ret.hallOfFame === 'yes' ? 'Inducted' : 'No'}</dd></div>
+          <div className="career-record"><dt>Legacy score</dt><dd><ResultCount value={Number(score)} decimals={1} /></dd></div>
+          <div className="career-record"><dt>Seasons</dt><dd>{meta.years.length}</dd></div>
+        </dl>
+      </div>
+    </div>
+    {meta.years.length > 0 && <CareerRecords history={h} years={meta.years} retired />}
+    {countsForCareerRewards(meta) && <><RelicReward rewardKey={careerRewardKey(meta)} /><RelicCase /></>}
+    {careerRankReason(meta)
+      ? <p className="hint-text">{careerRankReason(meta)}</p>
+      : <ClaimRankCard id={`career:${meta.id}`} board={{ kind: 'players' }} score={Math.round(ret.legacy)} scored={`Your career scored ${ret.legacy.toFixed(1)}`} where="globally" />}
     <h3 className="hunt-subhead">Career</h3>
     <div className="hunt-over-stats cv-line">
       <div><small>GAMES</small><b><ResultCount value={g} /></b></div><div><small>POINTS</small><b><ResultCount value={r.pts} /></b></div><div><small>REBOUNDS</small><b><ResultCount value={r.reb} /></b></div><div><small>ASSISTS</small><b><ResultCount value={r.ast} /></b></div>
-      <div><small>PPG</small><b>{per(r.pts, g)}</b></div><div><small>RPG</small><b>{per(r.reb, g)}</b></div><div><small>APG</small><b>{per(r.ast, g)}</b></div><div><small>STL+BLK</small><b>{(r.stl + r.blk).toLocaleString()}</b></div>
+      <div><small>PPG</small><b>{per(r.pts, g)}</b></div><div><small>RPG</small><b>{per(r.reb, g)}</b></div><div><small>APG</small><b>{per(r.ast, g)}</b></div>
+      <div><small>STEALS</small><b>{r.stl.toLocaleString()}</b></div><div><small>BLOCKS</small><b>{r.blk.toLocaleString()}</b></div>
     </div>
     {ret.jerseys && ret.jerseys.length > 0 && <div className="hunt-result won cv-jersey"><span className="pixel-eyebrow">JERSEY RETIREMENT</span><h2>#{meta.identity.jersey} hangs in the rafters</h2><p>Retired by {ret.jerseys.join(' and ')}.</p></div>}
     <h3 className="hunt-subhead">Trophy shelf</h3>
@@ -729,4 +1195,31 @@ function Legacy({ h, meta, onNew }: { h: NbaHistory; meta: CareerMeta; onNew: ()
     }} /><button onClick={() => navigator.clipboard?.writeText(share).then(() => setCopied(true), () => {})}>{copied ? 'Copied!' : 'Copy as text'}</button></div>
     {meta.weekly && <PostScore board="career" week={meta.weekly} guestPitch={false} />}
   </section>;
+}
+
+function CareerMilestones({ meta, world }: { meta: CareerMeta; world: CareerWorld }) {
+  const byTeam = new Map<string, { points: number; team: string }>();
+  for (const year of meta.years) {
+    if (!year.teamId) continue;
+    const tally = byTeam.get(year.teamId) ?? { points: 0, team: year.teamName };
+    byTeam.set(year.teamId, { ...tally, points: tally.points + year.stats.points });
+  }
+  const players = [...world.league.teams.flatMap(team => team.seasons), ...(world.league.retiredPlayers ?? []).flatMap(row => row.finalSeasonData ? [row.finalSeasonData] : [])];
+  const seasons = new Map(meta.years.map(year => [year.season, year.teamId]));
+  const former = players.filter(player => player.playerId !== meta.playerId && player.careerHistory?.some(year => !!year.teamId && seasons.get(year.season) === year.teamId))
+    .sort((a, b) => calculateOverall(b) - calculateOverall(a)).slice(0, 10);
+  const resume = careerResume(meta);
+  const records = [...byTeam].flatMap(([id, tally]) => ['pts', 'reb', 'ast'].flatMap(key => {
+    const entries = world.league.recordBook?.game[`franchise:${id}:rs:${key}`];
+    const rank = entries?.findIndex(entry => entry.playerId === meta.playerId) ?? -1;
+    return rank >= 0 ? [{ team: tally.team, rank: rank + 1, stat: key.toUpperCase(), entry: entries![rank] }] : [];
+  }));
+  return <details className="career-options"><summary>Milestones and former teammates</summary>
+    <p>{resume.pts.toLocaleString()} career points · {resume.pts >= 10_000 ? '10,000-point milestone reached' : `${(10_000 - resume.pts).toLocaleString()} to 10,000`}</p>
+    {byTeam.size > 0 && <ul>{[...byTeam.values()].map(tally => <li key={tally.team}>{tally.team} · {tally.points.toLocaleString()} regular-season points</li>)}</ul>}
+    {records.length > 0 && <ul aria-label="Franchise single-game records">{records.map(record => <li key={record.team + record.stat}>
+      {record.team} · #{record.rank} in single-game {record.stat} · {record.entry.value.toLocaleString()} · {fy(record.entry.season)}
+    </li>)}</ul>}
+    {former.length > 0 && <p>Former teammates · {former.map(player => player.playerId).join(', ')}</p>}
+  </details>;
 }

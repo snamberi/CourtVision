@@ -1,3 +1,4 @@
+import { displayRating } from '../../simulation/engine/overall';
 import { MenuHeading } from '../menu/MenuScreen';
 import { useConfirmation } from '../useConfirmation';
 import '../modeRooms.css';
@@ -24,7 +25,10 @@ import {
 } from '../../perfect/run';
 import { categories, categoryById, weeklyCategory, scoutTag, comboSize, TIER_LABEL, TIER_MULTIPLIER, MIN_CATEGORY, type CategoryInfo } from '../../perfect/categories';
 import { CourtAudio } from '../../audio/courtAudio';
-import { loadPerfectRun, savePerfectRun, loadPerfectRecords, recordPerfect, dailyPerfect, perfectWeeks, type PerfectRecords } from '../../perfect/storage';
+import { loadPerfectRun, savePerfectRun, loadPerfectRecords, recordPerfect, dailyPerfect, legacyPerfectWins, perfectCategoryBest, perfectDailyBest, perfectWeeks, type PerfectRecords } from '../../perfect/storage';
+import { perfectDayWeek, perfectHardWeek, perfectRunCountsForWeek, perfectWeeklyBoard } from '../../perfect/rules';
+import { webVersionBehind } from '../../lib/updateCheck';
+import { IS_DESKTOP_BUILD } from '../../appMode';
 import { weekKey } from '../../retention/week';
 import { ClaimRankCard } from '../cloud/ClaimRankCard';
 import { DuelPanel, DuelBanner } from '../hunt/DuelPanel';
@@ -124,7 +128,7 @@ export function PerfectChallenge({ onExit }: { onExit: () => void }) {
     const d = takePendingDuel('perfect');
     if (!d || !d.pm) return;
     if (run && run.stage !== 'done' && !window.confirm(`${d.n} challenged you to an 82-0 duel. Start it? Your run in progress will be replaced.`)) return;
-    setRun({ ...newPerfectRun(h, d.pm, d.s, undefined, { level: isLevel(d.diff) ? d.diff : 'pro', view: d.vw ?? STANDARD_VIEW, catOpts: d.co, custom: d.cc }), duel: encodeDuel(d) });
+    setRun({ ...newPerfectRun(h, d.pm, d.s, undefined, { level: isLevel(d.diff) ? d.diff : 'pro', view: d.vw ?? STANDARD_VIEW, catOpts: d.co, custom: d.cc, harderOpponents: d.harderOpponents === true }), duel: encodeDuel(d) });
   }, [h]); // eslint-disable-line react-hooks/exhaustive-deps
   // From the menu's Category Draft card: start a Category Roll unless a run is going.
   useEffect(() => {
@@ -137,7 +141,7 @@ export function PerfectChallenge({ onExit }: { onExit: () => void }) {
     if (!h) return;
     track('mode_start', { mode: 'perfect', variant: opts?.weekly ? 'weekly-category' : daily ? 'daily' : mode, level: daily ? 'pro' : opts?.level ?? 'pro' });
     const relic = relicRunOpts();
-    setRun(newPerfectRun(h, mode, seed, daily, { ...opts, luck: relic.luck, ownerOvr: relic.ownerOvr, extraPick: relic.extraPick, pet: relic.pet, catOpts: isCategoryMode(mode) ? opts?.catOpts ?? readCatOpts() : undefined }));
+    setRun(newPerfectRun(h, mode, seed, daily, { ...opts, balancedRerolls: true, luck: relic.luck, ownerOvr: relic.ownerOvr, extraPick: relic.extraPick, pet: relic.pet, catOpts: isCategoryMode(mode) ? opts?.catOpts ?? readCatOpts() : undefined }));
   };
   const startWhatIf = (w: WhatIf, opts?: StartOpts) => {
     if (!h) return;
@@ -189,18 +193,35 @@ const readCatOpts = (): CategoryOptions => { try { return JSON.parse(localStorag
 /** The Weekly Category Challenge's seed: the same bench rolls for everyone that week. */
 const weekSeed = (week: string) => { let x = 2166136261; for (const ch of `cat-week|${week}`) { x ^= ch.charCodeAt(0); x = Math.imul(x, 16777619); } return (x >>> 0) % 1_000_000_000; };
 
+/** A tab opened before an update keeps the old rules: ask for a reload before its scores can place on the boards. */
+export function BoardUpdateNotice() {
+  const [behind, setBehind] = useState(false);
+  useEffect(() => {
+    if (IS_DESKTOP_BUILD) return;
+    let live = true;
+    void webVersionBehind().then(id => { if (live) setBehind(!!id); });
+    return () => { live = false; };
+  }, []);
+  if (!behind) return null;
+  return <div className="p820-update-notice" role="alert">
+    <b>A new version of CourtVision is out.</b> Reload to play by this week's board rules, or your scores won't place on the 82–0 boards.
+    <button type="button" className="primary" onClick={() => location.reload()}>Reload</button>
+  </div>;
+}
+
 function Hub({ h, records, onStart, onWhatIf, onBattle }: { h: NbaHistory; records: PerfectRecords; onStart: (mode: PerfectMode, seed: number, daily?: string, opts?: StartOpts) => void; onWhatIf: (w: WhatIf, opts?: StartOpts) => void; onBattle: () => void }) {
   const battles = loadBattleRecords();
   const [building, setBuilding] = useState(false);
   const [whatIf, setWhatIf] = useState<WhatIfKind | null>(null);
   const [catOpts, setCatOptsState] = useState<CategoryOptions>(readCatOpts);
   const setCatOpts = (o: CategoryOptions) => { setCatOptsState(o); try { localStorage.setItem(CAT_OPTS_KEY, JSON.stringify(o)); } catch { /* storage blocked */ } };
-  const week = weekKey(), weekCat = weeklyCategory(h, week), weekBest = records.weekCat?.[week], weekRule = weeklyRule(week);
-  const today = todayUtc(), daily = dailyPerfect(today), todayBest = records.daily?.[today];
+  const week = weekKey(), weekCat = weeklyCategory(h, week), weekBest = perfectCategoryBest(records, week), weekRule = weeklyRule(week);
+  const today = todayUtc(), daily = dailyPerfect(today), todayBest = perfectDailyBest(records, today);
   const [prefs, setPrefs] = useState(() => challengePrefs('perfect'));
   const set = (p: Partial<typeof prefs>) => { const next = { ...prefs, ...p }; setPrefs(next); saveChallengePrefs('perfect', next); };
   const mult = challengeMultiplier(prefs.level, prefs.view);
   return <section className="p820-hub">
+    <BoardUpdateNotice />
     <section className="p820-quickstart"><h2>Quick start</h2><p>Draft ten players, go 82–0, and sweep all four playoff rounds. This run uses Rookie difficulty, visible ratings, and untimed picks.</p><button className="arena-gold" onClick={() => onStart('quick', Math.floor(Math.random() * 1_000_000_000), undefined, { level: 'rookie', view: { numbers: true, colors: true }, catOpts: { tips: true, clock: false, mixed: false } })}>Start my first run</button></section>
     <details className="p820-setup-details"><summary>Customize difficulty & draft rules</summary>
     <div className="p820-options">
@@ -219,7 +240,7 @@ function Hub({ h, records, onStart, onWhatIf, onBattle }: { h: NbaHistory; recor
       <button className="p820-mode p820-weekly" onClick={() => onStart('category', weekSeed(week), undefined, { weekly: week, catOpts })}>
         <span className="p820-new-tag">THIS WEEK</span>
         <span className="hunt-mode-icon"><ModeIcon mode="perfect-weekly" size={64} /></span><b>Weekly Category Challenge</b>
-        <small>Everyone's starters come from <strong>{weekCat.name}</strong> (tier {weekCat.tier}, ×{TIER_MULTIPLIER[weekCat.tier]}). Same bench rolls for everyone; your best try counts on the weekly board.</small>
+        <small>Everyone's starters come from <strong>{weekCat.name}</strong> (tier {weekCat.tier}, ×{TIER_MULTIPLIER[weekCat.tier]}). Same bench rolls for everyone; your best try counts on the weekly board. {perfectHardWeek(week) ? 'Tougher opponents.' : 'Original opponent rules.'}</small>
         <em>{weekBest ? `Best this week: ${weekBest.w}-${weekBest.l} · ${weekBest.score.toLocaleString()}` : 'Play this week'}</em></button>
       <button className="p820-mode p820-weekly" onClick={() => onStart('quick', Math.floor(Math.random() * 1_000_000_000), undefined, { ...prefs, rule: weekRule })}>
         <span className="p820-new-tag">WEEKLY RULE</span>
@@ -240,7 +261,7 @@ function Hub({ h, records, onStart, onWhatIf, onBattle }: { h: NbaHistory; recor
         <em>{battles.played ? `${battles.won}-${battles.played - battles.won} in battles` : 'Start'}</em></button>
       <button className="p820-mode p820-daily" onClick={() => onStart(daily.mode, daily.seed, today)}>
         <span className="hunt-mode-icon"><ModeIcon mode="perfect-daily" size={64} /></span><b>Daily 82-0</b>
-        <small>Today: {MODE_INFO[daily.mode].name}. The same spins for everyone; your best try counts on the weekly board.</small>
+        <small>Today: {MODE_INFO[daily.mode].name}. The same spins for everyone; your best try counts on the weekly board. {perfectHardWeek(week) ? 'Tougher opponents.' : 'Original opponent rules.'}</small>
         <em>{todayBest ? `Best today: ${todayBest.w}-${todayBest.l} · ${todayBest.score.toLocaleString()}` : 'Play today'}</em></button>
     </div>
     {building && <CustomBuilder h={h} onPlay={custom => onStart('category', Math.floor(Math.random() * 1_000_000_000), undefined, { ...prefs, catOpts, custom })} />}
@@ -248,7 +269,9 @@ function Hub({ h, records, onStart, onWhatIf, onBattle }: { h: NbaHistory; recor
     {whatIf && <WhatIfSetup key={whatIf} h={h} kind={whatIf} records={records} numbers={!!prefs.view?.numbers} onPlay={w => onWhatIf(w, prefs)} />}
     </details>
     <div className="p820-records">
-      <span><b>{records.best ? `${records.best.w}-${records.best.l}` : '—'}</b><small>Best record</small></span>
+      <span><b>{records.best ? `${records.best.w}-${records.best.l}` : '—'}</b><small>Best record (all rules)</small></span>
+      {legacyPerfectWins(records) > 0 && <span><b>{legacyPerfectWins(records)} wins</b><small>Your legacy record</small></span>}
+      {!!records.harderBestWins && <span><b>{records.harderBestWins} wins</b><small>Your tougher-rules best</small></span>}
       <span><b>{records.best?.score.toLocaleString() ?? '—'}</b><small>Best score</small></span>
       <span><b>{records.titles}</b><small>Titles</small></span>
       <span><b>{records.perfectSeasons}</b><small>82-0 seasons</small></span>
@@ -337,7 +360,7 @@ function CardTile({ c, onPick, prime, hide, bare, tip }: { c: HuntCard; onPick?:
   const body = <>
     <PlayerAvatar playerId={c.name} primaryColor={teamColors(c.team).primary} secondaryColor={teamColors(c.team).secondary} size={44} mode="portrait" />
     <span className="p820-card-text"><b>{c.name}</b><small>{seasonLabel(c.end)} · {c.team} · {c.pos}</small><i>{c.ppg} pts · {c.rpg} reb · {c.apg} ast</i></span>
-    <span className={`p820-ovr rarity-${c.rarity}`} title={hide ? `${RARITY_LABEL[c.rarity]} · rating hidden until the season is over` : RARITY_LABEL[c.rarity]}>{hide ? HIDDEN : c.ovr}</span>
+    <span className={`p820-ovr rarity-${c.rarity}`} title={hide ? `${RARITY_LABEL[c.rarity]} · rating hidden until the season is over` : RARITY_LABEL[c.rarity]}>{hide ? HIDDEN : displayRating(c.ovr)}</span>
     {prime && <em className="p820-prime-tag">PRIME</em>}
   </>;
   return onPick ? <button className={`p820-card player-finish rarity-${c.rarity}`} style={playerFinish(c.team)} onClick={onPick}>{body}</button> : <div className={`p820-card player-finish rarity-${c.rarity}`} style={playerFinish(c.team)}>{body}</div>;
@@ -657,8 +680,8 @@ function ReportCard({ h, run }: { h: NbaHistory; run: PerfectRun }) {
     <div className="p820-report-head"><span className="p820-grade">{grade}</span><div><span className="pixel-eyebrow">DRAFT REPORT CARD</span>
       <p>{top ? `Your starting five averaged ${mine.toFixed(1)}. The best five ${run.cats[0] ? categoryById(h, run.cats[0])?.name ?? 'the category' : ''} had to offer averaged ${top.toFixed(1)}.` : 'Each pick ranked against everyone in his category.'}</p></div></div>
     <ol>{rows.map(({ c, cat, rank, of }, i) => <li key={c.id} className={`verdict-${verdictOf(rank, of).toLowerCase().replace(' ', '-')}`}>
-      <span className="p820-slot">{i < STARTERS ? 'START' : 'BENCH'}</span><b>{c.name}</b><small>{seasonLabel(c.end)} · {c.ovr} · #{rank} of {of} in {cat?.name ?? 'the category'}</small><em>{verdictOf(rank, of)}</em></li>)}</ol>
-    {best.length > 0 && <p className="hint-text">The best five: {best.map(c => `${c.name} (${c.ovr})`).join(', ')}.</p>}
+      <span className="p820-slot">{i < STARTERS ? 'START' : 'BENCH'}</span><b>{c.name}</b><small>{seasonLabel(c.end)} · {displayRating(c.ovr)} · #{rank} of {of} in {cat?.name ?? 'the category'}</small><em>{verdictOf(rank, of)}</em></li>)}</ol>
+    {best.length > 0 && <p className="hint-text">The best five: {best.map(c => `${c.name} (${displayRating(c.ovr)})`).join(', ')}.</p>}
   </section>;
 }
 
@@ -693,8 +716,8 @@ function TradePanel({ h, run, onTrade }: { h: NbaHistory; run: PerfectRun; onTra
     <h3>One trade, then the second half</h3>
     <p className="hint-text">Pick a player on the market and one of yours to send. The new man can be at most {TRADE_UP} better than the one you give up.</p>
     <div className="p820-trade-cols">
-      <div><small>ON THE MARKET</small>{run.trade!.offers.map(id => { const c = pool.byId.get(id)!; return <button key={id} className={inId === id ? 'selected' : ''} aria-pressed={inId === id} onClick={() => setIn(id)}><b>{c.name}</b> <small>{seasonLabel(c.end)} · {c.pos}{showOvr ? ` · ${c.ovr}` : ''}</small></button>; })}</div>
-      <div><small>YOU SEND</small>{run.squad.map(id => { const c = pool.byId.get(id)!; const ok = !inId || tradeFits(h, id, inId); return <button key={id} disabled={!ok} className={outId === id ? 'selected' : ''} aria-pressed={outId === id} onClick={() => setOut(id)}><b>{c.name}</b> <small>{c.pos}{showOvr ? ` · ${c.ovr}` : ''}</small></button>; })}</div>
+      <div><small>ON THE MARKET</small>{run.trade!.offers.map(id => { const c = pool.byId.get(id)!; return <button key={id} className={inId === id ? 'selected' : ''} aria-pressed={inId === id} onClick={() => setIn(id)}><b>{c.name}</b> <small>{seasonLabel(c.end)} · {c.pos}{showOvr ? ` · ${displayRating(c.ovr)}` : ''}</small></button>; })}</div>
+      <div><small>YOU SEND</small>{run.squad.map(id => { const c = pool.byId.get(id)!; const ok = !inId || tradeFits(h, id, inId); return <button key={id} disabled={!ok} className={outId === id ? 'selected' : ''} aria-pressed={outId === id} onClick={() => setOut(id)}><b>{c.name}</b> <small>{c.pos}{showOvr ? ` · ${displayRating(c.ovr)}` : ''}</small></button>; })}</div>
     </div>
     <div className="p820-actions"><button className="primary" disabled={!fits} onClick={() => onTrade(outId, inId)}>Make the trade</button><button onClick={() => onTrade(null, null)}>Keep the team</button></div>
   </div>;
@@ -767,7 +790,7 @@ function LineupPanel({ h, run, setRun, locked }: { h: NbaHistory; run: PerfectRu
   const preview = (custom ?? [...run.squad].sort((a, b) => (pool.byId.get(b)?.ovr ?? 0) - (pool.byId.get(a)?.ovr ?? 0))).flatMap(id => {
     const c = pool.byId.get(id); if (!c) return [];
     const kit = teamColors(c.team);
-    return [{ id, name: nameIn(run, c), pos: c.pos, colors: [kit.primary, kit.secondary] as [string, string], sub: `${ratingsShown(run) ? `${c.ovr} OVR · ` : ''}${seasonLabel(c.end)}`, hot: c.rarity === 'legendary' && run.view?.colors !== false }];
+    return [{ id, name: nameIn(run, c), pos: c.pos, colors: [kit.primary, kit.secondary] as [string, string], sub: `${ratingsShown(run) ? `${displayRating(c.ovr)} OVR · ` : ''}${seasonLabel(c.end)}`, hot: c.rarity === 'legendary' && run.view?.colors !== false }];
   });
   const [picked, setPicked] = useState<string | null>(null);
   const bonds = teamBonds(h, run);
@@ -808,9 +831,10 @@ function RunMvps({ run, h }: { run: PerfectRun; h: NbaHistory }) {
 /** The guest pitch: a Daily 82-0 counts for the week's board (your best day of the week); other runs get the plain pitch. */
 function PerfectClaim({ run, records, score }: { run: PerfectRun; records: PerfectRecords; score: number }) {
   const id = `perfect:${run.seed}:${run.daily ?? run.mode}`;
-  if (run.daily) {
-    const week = weekKey(new Date(`${run.daily}T12:00:00Z`)), best = perfectWeeks(records)[week]?.score ?? score;
-    return <ClaimRankCard id={id} board={{ kind: 'weekly', board: 'perfect', week }} score={best} scored={`Your Daily 82-0 scored ${best.toLocaleString()}`} where="on this week's 82-0 board" />;
+  const week = run.daily ? perfectDayWeek(run.daily) : undefined;
+  if (week && perfectRunCountsForWeek(run, week)) {
+    const best = perfectWeeks(records)[week]?.score ?? score;
+    return <ClaimRankCard id={id} board={{ kind: 'weekly', board: perfectWeeklyBoard('perfect', week), week }} score={best} scored={`Your Daily 82-0 scored ${best.toLocaleString()}`} where={perfectHardWeek(week) ? 'on the tougher-rules 82-0 board' : 'on the original-rules 82-0 board'} />;
   }
   return <ClaimRankCard id={id} board={{ kind: 'players' }} score={0} scored={`Your 82-0 run scored ${score.toLocaleString()}`} where="" pitchOnly />;
 }
@@ -822,6 +846,9 @@ function Finished({ h, run, records, onAgain }: { h: NbaHistory; run: PerfectRun
   const lastSeries = run.playoffs.at(-1);
   const report = reportOf(h, run);
   const free = isFreeMode(run.mode);
+  const competitionWeek = run.daily ? perfectDayWeek(run.daily) : run.weekly;
+  const boardNote = !competitionWeek ? '' : !perfectRunCountsForWeek(run, competitionWeek) ? ' · Saved to your records; these rules do not count for this week’s board.'
+    : perfectHardWeek(competitionWeek) ? ' · Counts on the tougher-rules board.' : ' · Counts on the original-rules board.';
   const frame = free ? null : s.perfectSeason && s.perfectPlayoffs ? 'perfectGold' : s.perfectSeason ? 'undefeated' : null;
   return <section className="p820-done">
     <div className={`p820-final result-hero fx-pop ${s.champion ? 'champ fx-shine' : ''}`}>
@@ -833,7 +860,7 @@ function Finished({ h, run, records, onAgain }: { h: NbaHistory; run: PerfectRun
       {!s.champion && lastSeries && teams.get(lastSeries.opp) && <p className="hint-text">Knocked out by the {teamLabel(teams.get(lastSeries.opp)!)} (their rating {teamRating(h, teams.get(lastSeries.opp)!)}).</p>}
     </div>
     <RunMvps run={run} h={h} />
-    {!run.weekly && !isFreeMode(run.mode) && <DuelPanel setup={{ m: 'perfect', s: run.seed, pm: run.mode, ...(run.level ? { diff: run.level } : {}), ...(run.view ? { vw: run.view } : {}), ...(run.catOpts ? { co: run.catOpts } : {}), ...(run.custom ? { cc: run.custom } : {}) }} duel={run.duel}
+    {!run.weekly && !isFreeMode(run.mode) && <DuelPanel setup={{ m: 'perfect', s: run.seed, pm: run.mode, diff: run.level, vw: run.view, co: run.catOpts, cc: run.custom, harderOpponents: run.harderOpponents }} duel={run.duel}
       mine={{ score: s.score, won: s.champion, line: `${s.w}-${s.l} · playoffs ${s.pw}-${s.pl}${s.champion ? ' · champions' : ''}` }} />}
     {free ? <p className="hint-text p820-unranked">{run.mode === 'fun' ? 'A Fun run' : 'A What If run'}: just for fun, so it doesn't count for records, leaderboards or rewards.</p>
       : <><RelicReward rewardKey={perfectRewardKey(run)} />
@@ -851,7 +878,7 @@ function Finished({ h, run, records, onAgain }: { h: NbaHistory; run: PerfectRun
       <tr className="total"><td>Score</td><td><ResultCount value={s.score} /></td></tr>
     </tbody></table>
     <BestComparison current={s.score} best={records.best?.score} />
-    <p className="hint-text">Best ever: {records.best ? `${records.best.w}-${records.best.l}, ${records.best.score.toLocaleString()} points` : '—'} · {records.titles} title{records.titles === 1 ? '' : 's'} · {records.perfectSeasons} perfect season{records.perfectSeasons === 1 ? '' : 's'}{run.daily ? ' · Daily 82-0: your best try today counts on the weekly board.' : ''}</p>
+    <p className="hint-text">Best ever: {records.best ? `${records.best.w}-${records.best.l}, ${records.best.score.toLocaleString()} points` : '—'} · {records.titles} title{records.titles === 1 ? '' : 's'} · {records.perfectSeasons} perfect season{records.perfectSeasons === 1 ? '' : 's'}{boardNote}</p>
     <SquadPanel h={h} run={run} />
     <RunStatsTable lines={run.lines} title="Regular season stats" />
     <RunStatsTable lines={run.playoffLines} title="Playoff stats" />
@@ -864,7 +891,7 @@ function Finished({ h, run, records, onAgain }: { h: NbaHistory; run: PerfectRun
         badge: s.perfectSeason && s.perfectPlayoffs ? 'PERFECTION · 98-0' : s.perfectSeason ? 'UNDEFEATED · 82-0' : report ? `DRAFT GRADE ${report.grade}${run.tiers?.[0] ? ` · TIER ${run.tiers[0]} CATEGORY` : ''}` : s.bossWins === s.bosses && s.bosses > 0 ? 'EVERY BOSS BEATEN' : undefined,
         stats: [{ label: 'Record', value: `${s.w}-${s.l}` }, { label: 'Playoffs', value: `${s.pw}-${s.pl}` }, { label: 'Bosses', value: `${s.bossWins}/${s.bosses}` }, { label: 'Score', value: s.score.toLocaleString() }],
         results: run.games.map(g => ({ won: g.won, boss: g.boss })),
-        lines: report ? [...(() => { const m = runMvp(run.lines, 20); return m ? [`Run MVP: ${m.name} ${perGame(m.pts, m.g)} PPG`] : []; })(), ...report.rows.slice(0, STARTERS).map(r => `${r.c.name} · #${r.rank} of ${r.of} · ${report.verdictOf(r.rank, r.of)}`)] : [...(() => { const m = runMvp(run.lines, 20); return m ? [`Run MVP: ${m.name} ${perGame(m.pts, m.g)} PPG`] : []; })(), ...[...run.squad].map(id => cardPool(h).byId.get(id)!).sort((a, b) => b.ovr - a.ovr).map(c => `${c.name} ${seasonLabel(c.end)} · ${c.ovr}`)],
+        lines: report ? [...(() => { const m = runMvp(run.lines, 20); return m ? [`Run MVP: ${m.name} ${perGame(m.pts, m.g)} PPG`] : []; })(), ...report.rows.slice(0, STARTERS).map(r => `${r.c.name} · #${r.rank} of ${r.of} · ${report.verdictOf(r.rank, r.of)}`)] : [...(() => { const m = runMvp(run.lines, 20); return m ? [`Run MVP: ${m.name} ${perGame(m.pts, m.g)} PPG`] : []; })(), ...[...run.squad].map(id => cardPool(h).byId.get(id)!).sort((a, b) => b.ovr - a.ovr).map(c => `${c.name} ${seasonLabel(c.end)} · ${displayRating(c.ovr)}`)],
         spotlight: (() => { const m = runMvp(run.lines, 20); return m ? { label: 'RUN MVP', name: m.name } : undefined; })(),
         avatar: (() => { const m = runMvp(run.lines, 20), cards = run.squad.map(id => cardPool(h).byId.get(id)!); const top = (m ? cards.find(c => matchesRunName(c, m.name)) : undefined) ?? [...cards].sort((a, b) => b.ovr - a.ovr)[0]; return top ? { playerId: top.name, primary: teamColors(top.team).primary, secondary: teamColors(top.team).secondary } : undefined; })(),
         accent: s.perfectSeason ? 'gold' : s.champion ? 'green' : 'orange',

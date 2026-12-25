@@ -69,9 +69,10 @@ const NO_FEATS: PlayerGameFeats = { zones: [], buzzerBeaters: 0, gameWinners: 0 
 
 /** Applies one game's box score to every participating player — regular-season games to `seasonStats`,
  * playoff games to `playoffStats` — and adds the game to the league record book. Returns a new League. */
-export function applyGameResultToLeague(league: League, result: GameResult, opts: { playoffs?: boolean; /** Feats worked out where the game was played (engine workers return the result without its log). */ feats?: GameFeatsRecord } = {}): League {
+export function applyGameResultToLeague(league: League, result: GameResult, opts: { playoffs?: boolean; feats?: GameFeatsRecord; skipRecordBook?: boolean } = {}): League {
   const playoffs = !!opts.playoffs;
-  const recordBook = recordGame(league.recordBook, result, { season: league.season ?? '', date: league.calendarDate, playoffs, isRookie: rookieCheck(league) });
+  const recordBook = opts.skipRecordBook ? league.recordBook
+    : recordGame(league.recordBook, result, { season: league.season ?? '', date: league.calendarDate, playoffs, isRookie: rookieCheck(league) });
   const feats = playoffs ? new Map<string, PlayerGameFeats>() : opts.feats ? new Map(Object.entries(opts.feats)) : gameFeats(result);
   const teams = league.teams.map((t) => {
     const box = t.teamId === result.homeTeamId ? result.homeBox : t.teamId === result.awayTeamId ? result.awayBox : null;

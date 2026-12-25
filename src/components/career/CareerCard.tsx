@@ -6,6 +6,7 @@ import { cardTier, type CardTier } from '../../career/card';
 import { formatSeasonYear as fy } from '../../simulation/calendar';
 import { PlayerAvatar } from '../PlayerAvatar';
 import { categoryScore } from '../../career/categories';
+import { displayRating } from '../../simulation/engine/overall';
 import { PURE_SCORER_FROM } from '../../simulation/engine/superstar';
 
 /*
@@ -46,7 +47,7 @@ export function CareerCard({ meta, overall, age, teamName, teamId, prime }: { me
     pureScorer(meta) && { k: 'pure', t: 'Pure Scorer: Finishing 105+, about 10-15% more points and that much fewer assists', s: 'PURE SCORER' },
   ].filter(Boolean) as { k: string; t: string; s: string }[];
   const circ = 2 * Math.PI * 26;
-  return <figure style={playerFinish(team)} className={`cv-card player-finish tier-${tier}`} aria-label={`${meta.playerId}: ${TIER_NAME[tier]} card, ${ovr} overall`}>
+  return <figure style={playerFinish(team)} className={`cv-card player-finish tier-${tier}`} aria-label={`${meta.playerId}: ${TIER_NAME[tier]} card, ${displayRating(ovr)} overall`}>
     <div className="cv-card-inner">
       <div className="cv-card-top">
         <span>{retired ? `RETIRED · ${fy(retired.season)}` : `${teamName.toUpperCase()}${last ? ` · SEASON ${meta.years.length + (meta.status === 'active' ? 1 : 0)}` : ' · ROOKIE'}`}</span>
@@ -57,7 +58,7 @@ export function CareerCard({ meta, overall, age, teamName, teamId, prime }: { me
         <svg className="cv-card-ring" viewBox="0 0 64 64" aria-hidden="true">
           <circle cx="32" cy="32" r="26" className="ring-back" />
           <circle cx="32" cy="32" r="26" className="ring-fill" strokeDasharray={`${(Math.min(99, ovr) / 99) * circ} ${circ}`} transform="rotate(-90 32 32)" />
-          <text x="32" y="36" textAnchor="middle">{ovr || '—'}</text>
+          <text x="32" y="36" textAnchor="middle">{ovr ? displayRating(ovr) : '—'}</text>
         </svg>
       </div>
       <div className="cv-card-name">
@@ -67,7 +68,7 @@ export function CareerCard({ meta, overall, age, teamName, teamId, prime }: { me
       {line ? <dl className="cv-card-strip"><div><dt>{line.label}</dt><dd>{line.g} GP</dd></div><div><dt>PTS</dt><dd>{per(line.pts, line.g)}</dd></div><div><dt>REB</dt><dd>{per(line.reb, line.g)}</dd></div><div><dt>AST</dt><dd>{per(line.ast, line.g)}</dd></div></dl>
         : <p className="cv-card-empty">No games yet. His card fills in as he plays.</p>}
       {badges.length > 0 && <ul className="cv-card-badges">{badges.map(b => <li key={b.k} className={`b-${b.k}`} title={b.t}>{b.s}</li>)}</ul>}
-      {meta.years.length > 0 && <ol className="cv-card-pips" aria-label="Overall by season">{meta.years.map(y => <li key={y.season} className={pipTier(y.overall)} title={`${fy(y.season)}: ${y.overall} overall`} />)}</ol>}
+      {meta.years.length > 0 && <ol className="cv-card-pips" aria-label="Overall by season">{meta.years.map(y => <li key={y.season} className={pipTier(y.overall)} title={`${fy(y.season)}: ${displayRating(y.overall)} overall`} />)}</ol>}
     </div>
   </figure>;
 }

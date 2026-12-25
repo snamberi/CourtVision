@@ -87,7 +87,7 @@ export function perceivedPotential(prospect: DraftProspect, league: League, extr
   const workedOut = workoutsFor(extras, teamId).includes(prospect.playerId);
   const tested = revealedBy(extras, teamId, prospect.playerId).size > 0;
   const fog = fogFor(scoutingAccuracy(league, teamId), workedOut) * scoutFactor(league, extras, teamId, prospect.playerId, 'upside') * (tested ? 0.7 : 1);
-  const truth = prospect.trueSeason.development.potential;
+  const truth = prospect.trueSeason.careerPlayer ? prospect.scoutedPotential : prospect.trueSeason.development.potential;
   return Math.max(35, Math.min(99, Math.round(truth + hashUnit(`${prospect.playerId}|${teamId}|pot`) * fog)));
 }
 

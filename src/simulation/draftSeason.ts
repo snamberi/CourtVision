@@ -198,6 +198,7 @@ export function simulateSummerLeague(league: League, extras: GMLeagueExtras, con
   const games: SummerGame[] = [];
   const play = (home: string, away: string, day: number, final = false) => {
     const result = simulateGame({
+      soloTeamId: league.online ? undefined : controlledTeamId,
       home: { teamId: home, seasons: minutesFor(rosters[home]), coach, chemistry: 50 },
       away: { teamId: away, seasons: minutesFor(rosters[away]), coach, chemistry: 50 },
       settings: { ...league.settings, era, seed: seed + games.length * 7919, teamChemistryEnabled: false, injuriesEnabled: false },

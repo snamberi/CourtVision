@@ -145,7 +145,7 @@ function pickMoment(roster: PlayerSeason[], season: string, played: number, aske
   return null;
 }
 
-const CAP = (p: PlayerSeason) => p.careerPlayer && p.extendedCareerRatings ? EXTENDED_CAREER_RATING_MAX
+const CAP = (p: PlayerSeason) => p.extendedCareerRatings ? EXTENDED_CAREER_RATING_MAX
   : p.careerPlayer || p.highRatings ? 120 : 99;
 function applyBumps(p: PlayerSeason, bumps: Bump[]): PlayerSeason {
   const attributes = { physical: { ...p.attributes.physical }, offense: { ...p.attributes.offense }, defense: { ...p.attributes.defense }, mental: { ...p.attributes.mental } };

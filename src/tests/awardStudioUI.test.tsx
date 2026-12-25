@@ -35,7 +35,9 @@ describe('Award Studio workflows', () => {
     const id = latest.awardStudio!.definitions[0].id;
     expect(latest.awardStudio!.definitions[0].weights.ws).toBe(4);
     click('Edit award history');
-    fireEvent.change(screen.getByLabelText('Award season'), { target: { value: '1970' } });
+    const awardSeason = screen.getByLabelText<HTMLInputElement>('Award season');
+    expect(awardSeason.value).toBe('2027');
+    fireEvent.change(awardSeason, { target: { value: '1971' } });
     click('Add winner');
     const player = league.teams[0].seasons[0].playerId;
     fireEvent.change(screen.getByLabelText('Winner 1'), { target: { value: player } });

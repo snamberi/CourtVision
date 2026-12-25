@@ -1,8 +1,9 @@
 import { OfficeArt } from './OfficeDisplay';
+import { useScreenRecall } from '../navigation/screenRecall';
 import { Fragment, useMemo, useState } from 'react';
 import type { League } from '../simulation/league';
 import type { DraftProspect, GMLeagueExtras } from '../simulation/gm';
-import { calculateOverall } from '../simulation/engine/overall';
+import { calculateOverall, displayOverall, displayRatingRange } from '../simulation/engine/overall';
 import { primaryPosition } from '../simulation/teamStatus';
 import { combineResults, perceivedPotential, scoutingAccuracy, scoutingLevel, scoutingReport, toggleWorkout, workoutSlots, workoutsFor, drillsFor, COMBINE_TESTS, type CombineResults } from '../simulation/scouting';
 import { CombineDrills } from './CombineDrills';
@@ -11,6 +12,7 @@ import { TeamLink } from './TeamLink';
 import { classHonors, collegeSeason, collegeSeasonToDate, type CollegeSeason } from '../simulation/collegeSeason';
 import { mockDraft, draftRumors, seasonProgress } from '../simulation/draftSeason';
 import { assignScout, scoutDept, prospectRegion, EYE_LABEL, scoutVerdict } from '../simulation/scoutDept';
+import { draftQueueFor } from '../simulation/draftQueue';
 
 const ftIn = (inches: number) => `${Math.floor(inches / 12)}′ ${(inches % 12).toFixed(inches % 1 ? 2 : 0).replace(/\.?0+$/, '')}″`;
 type View = 'board' | 'scouts' | 'college' | 'mock' | 'rumors' | 'combine' | 'drills' | 'workouts';
@@ -25,16 +27,30 @@ const COMBINE_COLS: { key: CombineKey; label: string; fmt: (v: number) => string
 
 interface Props {
   league: League; extras: GMLeagueExtras; controlledTeamId: string | null; myTurn: boolean;
+  recallKey?: string;
   onDraft: (prospectId: string) => void; onChange: (league: League, extras: GMLeagueExtras) => void; onSelectPlayer: (id: string) => void;
 }
 
 /** The draft board as the user's front office sees it: fogged potential ranges, combine numbers and workouts. */
-export function ScoutingBoard({ league, extras, controlledTeamId, myTurn, onDraft, onChange, onSelectPlayer }: Props) {
-  const [view, setView] = useState<View>('board');
-  const [open, setOpen] = useState<string | null>(null);
-  const [sort, setSort] = useState<{ key: CombineKey; dir: 1 | -1 }>({ key: 'maxVertical', dir: -1 });
+export function ScoutingBoard({ league, extras, controlledTeamId, myTurn, onDraft, onChange, onSelectPlayer: openProfile, recallKey }: Props) {
+  const recall = useScreenRecall<{ view: View; open: string | null; sort: { key: CombineKey; dir: 1 | -1 } }>(recallKey);
+  const [view, setView] = useState<View>(recall.previous?.view ?? 'board');
+  const [open, setOpen] = useState<string | null>(recall.previous?.open ?? null);
+  const [sort, setSort] = useState<{ key: CombineKey; dir: 1 | -1 }>(recall.previous?.sort ?? { key: 'maxVertical', dir: -1 });
+  const onSelectPlayer = (id: string) => { recall.remember({ view, open, sort }); openProfile(id); };
   const [note, setNote] = useState<string | null>(null);
   const team = controlledTeamId;
+  const queue = team && league.teams.some(t => t.teamId === team) ? draftQueueFor(league, extras, team) : null;
+  const updateQueue = (ids: string[], useOnSim: boolean) => {
+    if (!team || !queue) return;
+    onChange(league, { ...extras, draftQueue: { ...extras.draftQueue, [team]: { ...queue, ids, useOnSim } } });
+  };
+  const moveQueued = (index: number, offset: number) => {
+    if (!queue) return;
+    const ids = [...queue.ids];
+    [ids[index], ids[index + offset]] = [ids[index + offset], ids[index]];
+    updateQueue(ids, queue.useOnSim);
+  };
   const workouts = workoutsFor(extras, team);
   const slots = workoutSlots(league, team);
   const level = scoutingLevel(league, team), accuracy = scoutingAccuracy(league, team);
@@ -69,11 +85,28 @@ export function ScoutingBoard({ league, extras, controlledTeamId, myTurn, onDraf
         {team && <span>Workouts <b>{workouts.length}/{slots}</b></span>}
       </div>
     </header>
+    <details className="franchise-disclosure"><summary>Scouting coverage</summary>
+      <p>{board.length} prospects on the board · {workouts.length} private workouts</p>
+      <ul>{[...new Set(board.map(row => row.report.confidence))].map(confidence => <li key={confidence}>{confidence} · {board.filter(row => row.report.confidence === confidence).length} prospects</li>)}</ul>
+    </details>
     <p className="hint-text">Potential shows as your scouts' range. A bigger scouting budget narrows it and adds workout slots; a workout nearly removes the guesswork and reveals character. Other front offices draft from their own reads.</p>
     <div className="stats-view-toggle" role="tablist" aria-label="Scouting views">
       {(['board', ...(team ? ['scouts' as View] : []), 'college', 'mock', 'rumors', 'combine', ...(team ? ['drills' as View] : []), 'workouts'] as View[]).map(v => <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'active' : ''} onClick={() => setView(v)}>{v === 'board' ? 'Big Board' : v === 'scouts' ? 'Scouts' : v === 'college' ? 'College Stats' : v === 'mock' ? 'Mock Draft' : v === 'rumors' ? 'Rumour Mill' : v === 'combine' ? 'Draft Combine' : v === 'drills' ? `Combine Drills (${Object.keys(drillsFor(extras, team)).length}/${COMBINE_TESTS})` : `Workouts (${workouts.length})`}</button>)}
     </div>
     {note && <p className="hint-text" role="status">{note}</p>}
+    {view === 'board' && queue && <details className="franchise-disclosure">
+      <summary>Draft queue ({queue.ids.length})</summary>
+      <label><input type="checkbox" checked={queue.useOnSim} onChange={event => updateQueue(queue.ids, event.target.checked)} /> Pick my highest available prospect when simulating</label>
+      {queue.ids.length > 0 ? <ol>{queue.ids.map((id, index) => {
+        const taken = extras.draftPicksMade?.find(pick => pick.playerId === id);
+        return <li key={id}>
+          {id}{taken ? ` · Taken #${taken.pickNumber + 1} by ${teamName(taken.teamId)}` : !board.some(row => row.p.playerId === id) ? ' · Unavailable' : ''}
+          <button type="button" aria-label={`Move ${id} higher`} disabled={index === 0} onClick={() => moveQueued(index, -1)}>↑</button>
+          <button type="button" aria-label={`Move ${id} lower`} disabled={index === queue.ids.length - 1} onClick={() => moveQueued(index, 1)}>↓</button>
+          <button type="button" onClick={() => updateQueue(queue.ids.filter(player => player !== id), queue.useOnSim)}>Remove</button>
+        </li>;
+      })}</ol> : <p>Add prospects from the Big Board.</p>}
+    </details>}
 
     {view === 'drills' && team ? <CombineDrills league={league} extras={extras} teamId={team} board={board} onChange={onChange} onSelectPlayer={onSelectPlayer} />
       : view === 'scouts' && team ? <ScoutsPanel league={league} extras={extras} team={team} board={board} onChange={onChange} onSelectPlayer={onSelectPlayer} />
@@ -104,8 +137,8 @@ export function ScoutingBoard({ league, extras, controlledTeamId, myTurn, onDraf
           <tr className={isOpen ? 'scouting-row-open' : ''}>
             <td>{view === 'board' ? i + 1 : board.indexOf(b) + 1}</td>
             <td><button className="prospect-name" onClick={() => onSelectPlayer(p.playerId)}><PlayerNameTag playerId={p.playerId} size={24} /></button></td>
-            <td>{primaryPosition(p.trueSeason)}</td><td>{p.trueSeason.age}</td><td>{b.ovr}</td>
-            <td className="scouting-pot"><PotBar low={r.potLow} high={r.potHigh} />{r.potLow === r.potHigh ? r.potLow : `${r.potLow}–${r.potHigh}`}</td>
+            <td>{primaryPosition(p.trueSeason)}</td><td>{p.trueSeason.age}</td><td>{displayOverall(p.trueSeason)}</td>
+            <td className="scouting-pot"><PotBar low={r.potLow} high={r.potHigh} />{displayRatingRange(r.potLow, r.potHigh)}</td>
             <td><span className={`scout-conf scout-conf-${r.confidence.toLowerCase()}`}>{r.confidence}</span></td>
             <td>{r.looks >= 0.5 ? r.looks.toFixed(1) : '—'}</td>
             <td>{topGrade ? `${topGrade[0]} ${topGrade[1]}` : '—'}</td>
@@ -113,6 +146,8 @@ export function ScoutingBoard({ league, extras, controlledTeamId, myTurn, onDraf
             <td className="scouting-actions">
               <button onClick={() => setOpen(isOpen ? null : p.playerId)} aria-expanded={isOpen}>{isOpen ? 'Close' : 'Report'}</button>
               {team && <button className={worked ? 'active' : ''} aria-pressed={worked} onClick={() => invite(p)} disabled={!worked && workouts.length >= slots}>{worked ? 'Worked out' : 'Invite'}</button>}
+              {view === 'board' && queue && <button type="button" aria-pressed={queue.ids.includes(p.playerId)} onClick={() =>
+                updateQueue(queue.ids.includes(p.playerId) ? queue.ids.filter(id => id !== p.playerId) : [...queue.ids, p.playerId], queue.useOnSim)}>Queue</button>}
             </td>
             <td><button disabled={!myTurn} onClick={() => onDraft(p.playerId)}>Draft</button></td>
           </tr>
@@ -146,7 +181,7 @@ function ReportCard({ b, season, honors }: { b: { p: DraftProspect; report: Retu
       {Object.entries(r.grades).map(([k, g]) => <div key={k} className={`grade-chip grade-${g[0]}`}><small>{k}</small><b>{g}</b></div>)}
     </div>
     <div className="scouting-report-text">
-      <p><b>Projects as:</b> {p.trueSeason.archetypeLabel ?? primaryPosition(p.trueSeason)} · potential {r.potLow === r.potHigh ? r.potLow : `${r.potLow}–${r.potHigh}`} ({r.confidence === 'Workout' ? 'seen in a private workout' : `${r.confidence.toLowerCase()} confidence`})</p>
+      <p><b>Projects as:</b> {p.trueSeason.archetypeLabel ?? primaryPosition(p.trueSeason)} · potential {displayRatingRange(r.potLow, r.potHigh)} ({r.confidence === 'Workout' ? 'seen in a private workout' : `${r.confidence.toLowerCase()} confidence`})</p>
       <p><b>Scouts' verdict:</b> "{scoutVerdict(r.potMid)}"{r.looks >= 0.5 ? ` (${r.looks.toFixed(1)} looks)` : ' (no scout has seen him in person)'}</p>
       <p className="scout-plus">+ {r.strengths.join(' · ')}</p>
       <p className="scout-minus">− {r.weaknesses.join(' · ')}</p>
@@ -193,8 +228,35 @@ function ScoutsPanel({ league, extras, team, board, onChange, onSelectPlayer }: 
 }) {
   const dept = scoutDept(league, extras, team);
   const offseason = league.schedule.length > 0 && league.schedule.every(g => g.played);
+  const needs = {
+    rim: { label: 'Rim protection', grade: 'Defense' }, shooting: { label: 'Shooting', grade: 'Shooting' },
+    passing: { label: 'Playmaking', grade: 'Playmaking' }, rebounding: { label: 'Rebounding', grade: 'Rebounding' },
+  } as const;
+  const assignment = extras.draftScoutNeeds?.[team];
+  const [need, setNeed] = useState(assignment?.need ?? 'rim');
+  const [fromPick, setFromPick] = useState(assignment?.fromPick ?? 15);
+  const candidates = (target: typeof need, from: number) => board.map((row, index) => ({ ...row, pick: index + 1 }))
+    .filter(row => row.pick >= from && (target !== 'rim' || ['PF', 'C'].includes(primaryPosition(row.p.trueSeason))))
+    .sort((a, b) => gradeRank(b.report.grades[needs[target].grade]) - gradeRank(a.report.grades[needs[target].grade]) || a.pick - b.pick);
+  const assignNeed = () => {
+    const best = candidates(need, fromPick);
+    let next = extras;
+    dept.scouts.slice(0, Math.min(best.length, 3)).forEach((scout, index) => { next = assignScout(league, next, team, scout.id, best[index].p.playerId); });
+    onChange(league, { ...next, draftScoutNeeds: { ...next.draftScoutNeeds, [team]: { need, fromPick } } });
+  };
   return <div className="scouts-panel">
     <p className="hint-text">Each scout files a look every few days of your season on the prospect he is watching, more often in his own region. Looks narrow your read on potential; a scout's specialty adds what only he notices. The scouting budget sets how many scouts you have.{offseason ? ' The season is over: no new looks until next season.' : ''}</p>
+    <details className="franchise-disclosure"><summary>Scout for a team need</summary>
+      <label>Need <select value={need} onChange={event => setNeed(event.target.value as typeof need)}>
+        {Object.entries(needs).map(([id, item]) => <option key={id} value={id}>{item.label}</option>)}</select></label>
+      <label>From projected pick <input type="number" min={1} max={80} value={fromPick} onChange={event => setFromPick(Math.max(1, Math.min(80, Number(event.target.value) || 1)))} /></label>
+      <button type="button" disabled={!candidates(need, fromPick).length || !dept.scouts.length} onClick={assignNeed}>Assign scouts</button>
+      {assignment && <section aria-label="Team need reports"><h4>{needs[assignment.need].label} reports</h4>
+        <ul>{candidates(assignment.need, assignment.fromPick).slice(0, 5).map(row => <li key={row.p.playerId}>
+          <button type="button" onClick={() => onSelectPlayer(row.p.playerId)}>{row.p.playerId}</button> · projected #{row.pick} · {row.report.grades[needs[assignment.need].grade]} fit · {row.report.confidence} confidence · {row.report.looks.toFixed(1)} looks
+        </li>)}</ul>
+      </section>}
+    </details>
     <div className="finances-table-wrap"><table className="db-table scouts-table">
       <thead><tr><th className="col-name">Scout</th><th>Region</th><th>Eye</th><th>Skill</th><th>Watching</th></tr></thead>
       <tbody>{dept.scouts.map(sc => { const a = dept.assignments[sc.id]; return <tr key={sc.id}>

@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { pickFrame, smoothFrame, rasterizePose, rasterizePoseGrid, actionSprite, POSES, ANIMATIONS } from '../visuals/actionSprites';
+import { pickFrame, smoothFrame, rasterizePose, rasterizePoseGrid, actionSprite, POSES, ANIMATIONS, rigPoint, type P, type CourtView } from '../visuals/actionSprites';
+import { armSocket, fitArm } from '../visuals/courtArms';
+import { courtTorso } from '../visuals/courtFacing';
 
 const look = { playerId: 'Test Player', primary: '#1d428a', secondary: '#f58426', jerseyNumber: 23 };
 const base = { pose: 'run', carrier: false, moving: true, ballZ: 20 };
@@ -17,20 +19,17 @@ describe('court animations', () => {
     expect(run.every(f => Math.max(f.pose.lF[1], f.pose.rF[1]) === 49)).toBe(true);
     expect(pickFrame({ ...base, carrier: true, ballZ: 25, cycle: 0 }).id).toBe('RD00');
     expect(pickFrame({ ...base, carrier: true, ballZ: 5, cycle: 0 }).id).toBe('RD20');
-    expect(pickFrame({ ...base, pose: 'dribble', moving: false, ballZ: 15 }).id).toBe('D1');
+    expect(pickFrame({ ...base, pose: 'dribble', moving: false, ballZ: 6 }).id).toBe('D1');
     expect(new Set([0, .6].map(c => pickFrame({ ...base, pose: 'guard', moving: false, cycle: c }).id))).toEqual(new Set(['G0', 'G1']));
     // On the move, a defender slides.
     expect(pickFrame({ ...base, pose: 'guard', cycle: 0 }).id).toBe('SL0');
     expect(pickFrame({ ...base, pose: 'idle', carrier: true }).id).toBe('RDY');
   });
-  it('draws the player from his avatar: his kit colour, an outline, raised arms above the head, and a mirrored pose that keeps his number', () => {
+  it('keeps the avatar kit, outline and legible jersey digits when turning', () => {
     const sprite = rasterizePose(POSES.STAND, look);
     const fills = sprite.map(p => p.fill);
     expect(fills).toContain('#1d428a');
     expect(fills).toContain('#100b12');
-    const top = (paths: ReturnType<typeof rasterizePose>) => Math.min(...paths.flatMap(p => [...p.d.matchAll(/M\d+(?:\.\d+)? (\d+(?:\.\d+)?)/g)].map(m => +m[1])));
-    // A raised hand clears the enlarged head instead of ending inside the hair.
-    expect(top(rasterizePose(POSES.REACH, look))).toBeLessThanOrEqual(top(sprite) - 3);
     expect(actionSprite('S', POSES.STAND, look)).toBe(actionSprite('S', POSES.STAND, look)); // cached
     // The blue and orange kit uses cream lettering for contrast on both facings.
     const digits = (facing: number) => rasterizePoseGrid(POSES.STAND, look, facing)
@@ -40,6 +39,31 @@ describe('court animations', () => {
       '01110011110','11011000011','00011000011','00110001110',
       '01100000011','11000000011','11111011110',
     ].map(row => [...row].map(Number)));
+  });
+  it('bounds the two arm segments and keeps raised hands beside the face on all eight turns', () => {
+    const distance=(a:P,b:P)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+    let longest=0,totalReach=0;
+    for(const view of ['front','frontRight','right','backRight','back','backLeft','left','frontLeft'] as CourtView[]){
+      for(const side of [-1,1] as const){
+        const sh=armSocket(side,view);
+        for(const frames of Object.values(ANIMATIONS))for(const p of frames){
+          const a=fitArm(side,sh,rigPoint(side===1?p.rE:p.lE),rigPoint(side===1?p.rH:p.lH),!!p.lie);
+          longest=Math.max(longest,distance(sh,a.elbow),distance(a.elbow,a.hand));
+          totalReach=Math.max(totalReach,distance(sh,a.hand));
+        }
+        const raised=fitArm(side,sh,rigPoint(side===1?POSES.REACH.rE:POSES.REACH.lE),rigPoint(side===1?POSES.REACH.rH:POSES.REACH.lH));
+        expect(raised.hand[1]).toBeLessThan(sh[1]-18);
+        expect((raised.hand[0]-sh[0])*side).toBeGreaterThan(11);
+      }
+      const dressed = {...look,appearance:{hairStyle:'dreadsLong',hatStyle:'cap',hatHex:'#03f4f4',goggles:true}} as const;
+      const base=courtTorso({...dressed,appearance:{...dressed.appearance,beardStyle:'none'}},view);
+      const beard=courtTorso({...dressed,appearance:{...dressed.appearance,beardStyle:'lumberjackXL'}},view);
+      expect(beard.slice(54,64)).toEqual(base.slice(54,64));
+      expect(beard.slice(0,23).flat()).toContain('#03f4f4');
+      expect(beard.slice(27,38).flat()).toContain('#343047');
+    }
+    expect(longest).toBeLessThan(16);
+    expect(totalReach).toBeLessThan(28);
   });
   it('draws every action as whole pixel cells, from idle to celebrate', () => {
     expect(Object.keys(ANIMATIONS).length).toBeGreaterThanOrEqual(35);
@@ -83,7 +107,7 @@ describe('court animations', () => {
 });
 
 describe('discrete player poses', () => {
-  it('holds each authored pose until the next frame without tweening the body', () => {
+  it('retains the base gait sheet and rounds all action in-betweens to the grid', () => {
     const a = smoothFrame({...base,cycle:.08});
     expect(a).toEqual(pickFrame({...base,cycle:.08}));
     expect(a.pose).toBe(smoothFrame({...base,cycle:.12}).pose);

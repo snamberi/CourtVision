@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { DevSupport } from './DevSupport';
 import { DevCommunityCalendar, DevRoadmap } from './DevCommunityPlans';
 import { DevCommunityResults, DevModeration, DevPlayerHistory, DevSpotlights } from './DevCommunityCare';
+import { DevCommunityEvents } from './DevCommunityEvents';
 import { DeskStatus } from './DeskStatus';
 import { useDeskQuery } from './useDesk';
 import './communityDesk.css';
 
-const views = ['Support', 'Poll follow-ups', 'Calendar', 'Player history', 'Moderation', 'Results', 'Spotlights'] as const;
+const views = ['Support', 'Poll follow-ups', 'Events', 'Calendar', 'Player history', 'Moderation', 'Results', 'Spotlights'] as const;
 type DeskView = typeof views[number];
 type Counts = { cases: number; reports: number; appeals: number; nominations: number };
 export function CommunityDesk({ refresh, openTool }: { refresh: number; openTool: (tool: 'Gifts' | 'Luck override') => void }) {
@@ -27,6 +28,7 @@ export function CommunityDesk({ refresh, openTool }: { refresh: number; openTool
     </nav>
     {view === 'Support' && <DevSupport refresh={refresh + revision} changed={overview.reload} />}
     {view === 'Poll follow-ups' && <DevRoadmap refresh={refresh + revision} />}
+    {view === 'Events' && <DevCommunityEvents refresh={refresh + revision} />}
     {view === 'Calendar' && <DevCommunityCalendar refresh={refresh + revision} openTool={tool => tool === 'Polls' ? setView('Poll follow-ups') : openTool(tool)} />}
     {view === 'Player history' && <DevPlayerHistory refresh={refresh + revision} />}
     {view === 'Moderation' && <DevModeration refresh={refresh + revision} changed={overview.reload} />}

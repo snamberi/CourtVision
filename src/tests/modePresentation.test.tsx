@@ -47,7 +47,7 @@ describe('Franchise Continue', () => {
   });
   it('handles empty saves and failed mutations', async () => {
     const p = props(); const view = render(<ContinueFranchise {...p} saves={[]} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Play · new franchise' })); expect(p.onCreate).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'New franchise' })); expect(p.onCreate).toHaveBeenCalledOnce();
     view.rerender(<ContinueFranchise {...p} onDeleteSave={() => Promise.reject(new Error('storage blocked'))} />);
     fireEvent.click(within(screen.getAllByRole('article')[0]).getByRole('button', { name: 'Delete' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm delete' }));

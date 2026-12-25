@@ -2,7 +2,7 @@ import type { GameSettings, PlayerSeason } from '../simulation/types';
 import { DEFAULT_GAME_SETTINGS } from '../simulation/types';
 import type { GameResult } from '../simulation/boxscore';
 import { simulateGame } from '../simulation/engine/game';
-import { calculateOverall } from '../simulation/engine/overall';
+import { gameOverall } from '../simulation/engine/overall';
 import { RNG } from '../simulation/engine/rng';
 import { defaultCoachTendencies } from '../simulation/league';
 import { generatePlayer } from '../simulation/leagueGenerator';
@@ -40,13 +40,14 @@ export interface NationalTeam {
   strength: number;
 }
 
-const strengthOf = (players: PlayerSeason[]) => {
-  const top = players.map(calculateOverall).sort((a, b) => b - a).slice(0, 8);
+const strengthOf = (players: PlayerSeason[], balance: GameSettings['ratingBalance']) => {
+  const top = players.map(p => gameOverall(p, balance)).sort((a, b) => b - a).slice(0, 8);
   return top.length ? Math.round(top.reduce((a, b) => a + b, 0) / top.length * 10) / 10 : 0;
 };
 
 export interface PickOptions {
   rng: RNG;
+  ratingBalance?: GameSettings['ratingBalance'];
   /** The season label for generated home-league players. */
   season: string;
   /** Names already in use. */
@@ -55,6 +56,7 @@ export interface PickOptions {
   declines?: (p: PlayerSeason) => boolean;
   /** Ids to take first, in this order (your own picks). */
   chosen?: string[];
+  invited?: string;
 }
 
 /** A country's twelve: its best available players, then home-league players for any spots left. */
@@ -62,10 +64,11 @@ export function pickTeam(country: string, pool: PlayerSeason[], o: PickOptions):
   const byId = new Map(pool.map(p => [p.playerId, p]));
   const declined: string[] = [];
   const team: PlayerSeason[] = [];
-  for (const id of o.chosen ?? []) { const p = byId.get(id); if (p && team.length < ROSTER_SIZE && !team.includes(p)) team.push(p); }
+  for (const id of o.chosen ?? (o.invited ? [o.invited] : [])) { const p = byId.get(id); if (p && team.length < ROSTER_SIZE && !team.includes(p)) team.push(p); }
   if (!o.chosen?.length) {
-    for (const p of [...pool].sort((a, b) => calculateOverall(b) - calculateOverall(a))) {
+    for (const p of [...pool].sort((a, b) => gameOverall(b, o.ratingBalance) - gameOverall(a, o.ratingBalance))) {
       if (team.length >= ROSTER_SIZE) break;
+      if (o.invited === p.playerId && team.includes(p)) continue;
       if (o.declines?.(p)) { declined.push(p.playerId); continue; }
       team.push(p);
     }
@@ -80,12 +83,12 @@ export function pickTeam(country: string, pool: PlayerSeason[], o: PickOptions):
     team.push(generatePlayer(name, o.season, null, age, o.rng.nextInt(1000), o.rng, { caliber, origin: { name, nationality: country, college: null } }));
     homeLeague++;
   }
-  return { country, players: team, picked, declined, homeLeague, strength: strengthOf(team) };
+  return { country, players: team, picked, declined, homeLeague, strength: strengthOf(team, o.ratingBalance) };
 }
 
 /** The twelve countries: the host, then the strongest by their best eight. Each pool is that country's players. */
-export function selectField(pools: Map<string, PlayerSeason[]>, host: string): string[] {
-  return selectFieldByRatings(new Map([...pools].map(([c, ps]) => [c, ps.map(calculateOverall)])), host);
+export function selectField(pools: Map<string, PlayerSeason[]>, host: string, ratingBalance?: GameSettings['ratingBalance']): string[] {
+  return selectFieldByRatings(new Map([...pools].map(([c, ps]) => [c, ps.map(p => gameOverall(p, ratingBalance))])), host);
 }
 
 /** The same from each country's player ratings (home-league players fill the gaps at the country's home level). */
@@ -111,6 +114,8 @@ export interface GroupRow { country: string; w: number; l: number; pf: number; p
 
 export interface WGState {
   year: number; city: string; host: string; seed: number;
+  soloCountry?: string;
+  ratingBalance?: GameSettings['ratingBalance'];
   /** Groups of four countries, A to C. */
   groups: string[][];
   games: WGGame[];
@@ -127,30 +132,34 @@ export const GROUP_NAMES = ['A', 'B', 'C'];
 const ROUND_ROBIN: [number, number][][] = [[[0, 1], [2, 3]], [[0, 2], [1, 3]], [[0, 3], [1, 2]]];
 
 /** Draws the groups (snake by strength, so each group gets one of the top three) and sets up the tournament. */
-export function startTournament(teams: NationalTeam[], year: number, city: string, host: string, seed: number): WGState {
+export function startTournament(teams: NationalTeam[], year: number, city: string, host: string, seed: number,
+  ratingBalance?: GameSettings['ratingBalance'], soloCountry?: string): WGState {
   const sorted = [...teams].sort((a, b) => b.strength - a.strength);
   const groups: string[][] = [[], [], []];
   sorted.forEach((t, i) => { const row = Math.floor(i / 3), col = i % 3; groups[row % 2 ? 2 - col : col].push(t.country); });
   return {
-    year, city, host, seed, groups, games: [], step: 0, lines: {}, done: false,
+    year, city, host, seed, ratingBalance, soloCountry, groups, games: [], step: 0, lines: {}, done: false,
     rosters: Object.fromEntries(teams.map(t => [t.country, t.players.map(p => p.playerId)])),
     strength: Object.fromEntries(teams.map(t => [t.country, t.strength])),
   };
 }
 
-const rotation = (players: PlayerSeason[], teamId: string) => [...players].sort((a, b) => calculateOverall(b) - calculateOverall(a))
+const rotation = (players: PlayerSeason[], teamId: string, balance: GameSettings['ratingBalance']) => [...players].sort((a, b) => gameOverall(b, balance) - gameOverall(a, balance))
   .map((p, i) => ({ ...p, teamId, rotationRole: i < 5 ? 'starter' as const : 'bench' as const, minutes: { mode: 'TARGET' as const, target: MINUTES[i] ?? 0 } }));
 
 /** One game between two national teams (the host, when playing, is at home). */
-export function playGame(s: WGState, teams: Map<string, NationalTeam>, a: string, b: string, stage: Stage, seed: number, group?: number): { game: WGGame; result: GameResult } {
+export function playGame(s: WGState, teams: Map<string, NationalTeam>, a: string, b: string, stage: Stage, seed: number, group?: number, boxOnly = false): { game: WGGame; result: GameResult } {
   const [home, away] = b === s.host ? [b, a] : [a, b];
   const code = (c: string) => COUNTRY_BY_NAME.get(c)?.code ?? c.slice(0, 3).toUpperCase();
   // FIBA games run slower than the NBA (fewer possessions in 40 minutes): about 80-85 points a team.
   const coach = { ...defaultCoachTendencies(), rotationDepth: 10, paceTendency: 25 };
   const result = simulateGame({
-    home: { teamId: code(home), seasons: rotation(teams.get(home)!.players, code(home)), coach, chemistry: 70 },
-    away: { teamId: code(away), seasons: rotation(teams.get(away)!.players, code(away)), coach, chemistry: 70 },
-    settings: { ...DEFAULT_GAME_SETTINGS, era: FIBA_ERA, seed, injuriesEnabled: false, teamChemistryEnabled: false, homeCourtAdvantage: home === s.host ? 0.03 : 0 },
+    ...(boxOnly ? { capture: 'box' as const } : {}),
+    soloTeamId: s.soloCountry === home || s.soloCountry === away ? code(s.soloCountry) : undefined,
+    home: { teamId: code(home), seasons: rotation(teams.get(home)!.players, code(home), s.ratingBalance), coach, chemistry: 70 },
+    away: { teamId: code(away), seasons: rotation(teams.get(away)!.players, code(away), s.ratingBalance), coach, chemistry: 70 },
+    settings: { ...DEFAULT_GAME_SETTINGS, ratingBalance: s.ratingBalance, era: FIBA_ERA, seed,
+      injuriesEnabled: false, teamChemistryEnabled: false, homeCourtAdvantage: home === s.host ? 0.03 : 0 },
     rules: FIBA_RULES,
   });
   const score = { [home]: result.homeScore, [away]: result.awayScore };
@@ -212,7 +221,7 @@ export function playStep(s: WGState, teams: Map<string, NationalTeam>): WGState 
   for (const id of Object.keys(next.lines)) next.lines[id] = { ...next.lines[id] };
   const codeToCountry = Object.fromEntries([...teams.keys()].map(c => [COUNTRY_BY_NAME.get(c)?.code ?? c.slice(0, 3).toUpperCase(), c]));
   nextPairs(s).forEach(([a, b, stage, group], i) => {
-    const { game, result } = playGame(next, teams, a, b, stage, (s.seed * 31 + s.step * 97 + i * 7919) % 2_147_483_647, group);
+    const { game, result } = playGame(next, teams, a, b, stage, (s.seed * 31 + s.step * 97 + i * 7919) % 2_147_483_647, group, true);
     next.games.push(game);
     addLines(next, result, codeToCountry);
   });

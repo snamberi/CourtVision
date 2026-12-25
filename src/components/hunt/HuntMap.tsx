@@ -1,3 +1,4 @@
+import { displayRating } from '../../simulation/engine/overall';
 import { useEffect, useMemo, useState } from 'react';
 import type { NbaHistory } from '../../history/nbaHistoryData';
 import { cardPool } from '../../hunt/cards';
@@ -72,8 +73,8 @@ export function HuntMap({ h, run }: { h: NbaHistory; run: HuntRun }) {
           <span className="hm-node" aria-hidden="true">{done && res?.won ? <PixelIcon name="check" size={18} /> : <PixelIcon name={s.kind === 'boss' ? 'trophy' : s.kind === 'semi' ? 'star' : 'court'} size={s.kind === 'normal' ? 18 : 22} />}</span>
           <span className="hm-label">
             <small>{kindName(s, i)}{i % 2 === 0 ? ' · shop first' : ''}</small>
-            <b>{seen && t ? `'${String(t.end).slice(2)} ${t.name}` : '???'}</b>
-            <em>{res ? `${res.won ? 'Won' : 'Lost'} ${w}-${res.games.length - w}` : seen ? `${era?.label ?? ''} · ${opponentRating(h, run, s)}` : era?.label ?? ''}</em>
+            <b>{seen && t ? `${t.end} ${t.name}` : '???'}</b>
+            <em>{res ? `${res.won ? 'Won' : 'Lost'} ${w}-${res.games.length - w}` : seen ? `${era?.label ?? ''} · ${displayRating(opponentRating(h, run, s))}` : era?.label ?? ''}</em>
           </span>
         </div>;
       })}

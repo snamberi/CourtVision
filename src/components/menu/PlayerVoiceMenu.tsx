@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { cloudEnabled, useAccount } from '../../cloud/account';
 import { openSignIn } from '../../cloud/signIn';
-import { castVote, FEEDBACK_CATEGORIES, loadBallots, loadPolls, PAGE_SIZE, submitFeedback, type FeedbackCategory, type Poll } from '../../cloud/playerVoice';
+import { castVote, FEEDBACK_CATEGORIES, loadBallots, loadPollResults, loadPolls, PAGE_SIZE, pollClosed, submitFeedback, type FeedbackCategory, type Poll } from '../../cloud/playerVoice';
 import { Modal } from '../Modal';
 import { CommunityPanel, MySupportRequests, useCommunityFeed } from './CommunityPanel';
 import { PixelIcon } from '../PixelIcon';
+import { PollBallot } from '../PollBallot';
 import './playerVoice.css';
 
 export function PlayerVoiceMenu() {
@@ -38,7 +39,7 @@ export function PlayerVoiceMenu() {
             <button aria-pressed={support === 'new'} className={support === 'new' ? 'primary' : undefined} onClick={() => setSupport('new')}>New request</button>
             <button aria-pressed={support === 'mine'} className={support === 'mine' ? 'primary' : undefined} onClick={() => setSupport('mine')}>My requests</button>
           </div>
-          {support === 'new' ? <FeedbackForm key={userId} /> : <MySupportRequests key={userId} />}
+          {support === 'new' ? <FeedbackForm key={userId} userId={userId} /> : <MySupportRequests key={userId} />}
         </> : <SignInNote text="Sign in to send a private message to the CourtVision developer." />
         : panel === 'polls' ? <Polls key={userId ?? 'guest'} userId={userId} />
         : <CommunityPanel key={userId ?? 'guest'} userId={userId} feed={community.feed} error={community.error} onRetry={community.retry} initialView={featured ? 'Spotlights' : 'Roadmap'} onClose={() => setPanel(null)} />}
@@ -50,13 +51,24 @@ function SignInNote({ text }: { text: string }) {
   return <div className="player-voice-signin"><p>{text}</p><button className="primary" onClick={openSignIn}>Sign in</button></div>;
 }
 
-function FeedbackForm() {
-  const [category, setCategory] = useState<FeedbackCategory>('Idea');
-  const [subject, setSubject] = useState('');
-  const [message, setMessage] = useState('');
+function FeedbackForm({ userId }: { userId: string }) {
+  const draftKey = `courtvision:feedbackDraft:${userId}`;
+  const [draft, setDraft] = useState<{ category: FeedbackCategory; subject: string; message: string }>(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(draftKey) ?? '{}');
+      return { category: FEEDBACK_CATEGORIES.includes(saved.category) ? saved.category : 'Idea',
+        subject: typeof saved.subject === 'string' ? saved.subject.slice(0, 100) : '', message: typeof saved.message === 'string' ? saved.message.slice(0, 2000) : '' };
+    } catch { return { category: 'Idea', subject: '', message: '' }; }
+  });
+  const { category, subject, message } = draft;
+  const updateDraft = (next: typeof draft) => {
+    setDraft(next);
+    try { sessionStorage.setItem(draftKey, JSON.stringify(next)); } catch { /* storage blocked */ }
+  };
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
+
 
   async function send() {
     if (busy || subject.trim().length < 3 || message.trim().length < 10) return;
@@ -64,6 +76,7 @@ function FeedbackForm() {
     setError('');
     try {
       await submitFeedback(category, subject, message);
+      updateDraft({ category: 'Idea', subject: '', message: '' });
       setSent(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not send your message.');
@@ -72,15 +85,15 @@ function FeedbackForm() {
     }
   }
 
-  if (sent) return <p role="status">Your message was sent to the CourtVision developer.</p>;
-  return <form className="player-voice-form" onSubmit={e => { e.preventDefault(); void send(); }}>
+  return <>{sent ? <p role="status">Your message was sent to the CourtVision developer.</p>
+  : <form className="player-voice-form" onSubmit={e => { e.preventDefault(); void send(); }}>
     <p>Messages go privately to the developer.</p>
-    <label>Category<select value={category} onChange={e => setCategory(e.target.value as FeedbackCategory)}>{FEEDBACK_CATEGORIES.map(value => <option key={value}>{value}</option>)}</select></label>
-    <label>Subject<input value={subject} onChange={e => setSubject(e.target.value)} required minLength={3} maxLength={100} /></label>
-    <label>Message<textarea value={message} onChange={e => setMessage(e.target.value)} required minLength={10} maxLength={2000} rows={5} /></label>
+    <label>Category<select value={category} onChange={e => updateDraft({ ...draft, category: e.target.value as FeedbackCategory })}>{FEEDBACK_CATEGORIES.map(value => <option key={value}>{value}</option>)}</select></label>
+    <label>Subject<input value={subject} onChange={e => updateDraft({ ...draft, subject: e.target.value })} required minLength={3} maxLength={100} /></label>
+    <label>Message<textarea value={message} onChange={e => updateDraft({ ...draft, message: e.target.value })} required minLength={10} maxLength={2000} rows={5} /></label>
     {error && <p role="alert">{error}</p>}
     <div className="dialog-actions"><button className="primary" disabled={busy || subject.trim().length < 3 || message.trim().length < 10}>{busy ? 'Sending…' : 'Send message'}</button></div>
-  </form>;
+  </form>}</>;
 }
 
 function Polls({ userId }: { userId: string | null }) {
@@ -91,19 +104,31 @@ function Polls({ userId }: { userId: string | null }) {
   const [page, setPage] = useState(0);
   const [problem, setProblem] = useState('');
   const [revision, setRevision] = useState(0);
+  const [totals, setTotals] = useState<Record<string, Record<number, number>>>({});
   useEffect(() => {
     let current = true;
     void (async () => {
       try {
         const result = await loadPolls(page, true);
-        const ballots = userId ? await loadBallots(userId, result.rows.map(row => row.id)) : {};
-        if (current) { setPolls(result); setVotes(ballots); }
+        const [ballots, counts] = userId ? await Promise.all([
+          loadBallots(userId, result.rows.map(row => row.id)),
+          loadPollResults(result.rows.filter(poll => poll.publish_results && pollClosed(poll)).map(poll => poll.id)),
+        ]) : [{}, {}];
+        if (current) { setPolls(result); setVotes(ballots); setTotals(counts); }
       } catch {
         if (current) setProblem('Could not load community polls.');
       }
     })();
     return () => { current = false; };
   }, [userId, page, revision]);
+  useEffect(() => {
+    if (!polls) return;
+    const now = Date.now();
+    const deadline = Math.min(...polls.rows.flatMap(poll => !pollClosed(poll, now) && poll.scheduled_close_at ? [Date.parse(poll.scheduled_close_at)] : []));
+    if (!Number.isFinite(deadline)) return;
+    const timer = window.setTimeout(() => setRevision(value => value + 1), Math.min(deadline - now + 100, 2_147_000_000));
+    return () => window.clearTimeout(timer);
+  }, [polls]);
   const loadPage = (next: number) => { setPolls(null); setProblem(''); setPage(next); };
   const vote = async (id: string, option: number) => {
     if (busy) return;
@@ -125,16 +150,12 @@ function Polls({ userId }: { userId: string | null }) {
     {!polls && (problem ? <button onClick={() => { setProblem(''); setRevision(previous => previous + 1); }}>Retry</button> : <p role="status">Loading polls…</p>)}
     {polls && !polls.rows.length && <p>There are no open polls right now.</p>}
     {!userId && !!polls?.rows.length && <SignInNote text="Sign in to vote. Each player gets one vote per poll." />}
-    {polls?.rows.map(poll => <fieldset key={poll.id} className="player-voice-poll" disabled={!userId || !!votes[poll.id] || !!busy}>
-      <legend>{poll.question}</legend>
-      {poll.options.map((option, index) => <label key={index}>
-        <input type="radio" name={poll.id} checked={(votes[poll.id] ?? choices[poll.id]) === index + 1}
-          onChange={() => setChoices(previous => ({ ...previous, [poll.id]: index + 1 }))} />
-        {option}
-      </label>)}
-      {votes[poll.id] ? <p role="status">Vote recorded.</p>
-        : userId && <button className="primary" disabled={!choices[poll.id]} onClick={() => void vote(poll.id, choices[poll.id])}>{busy === poll.id ? 'Saving vote…' : 'Vote'}</button>}
-    </fieldset>)}
+    {polls?.rows.map(poll => pollClosed(poll) ? poll.publish_results && <div key={poll.id} className="player-voice-poll">
+      <h3>{poll.question}</h3><p>Voting closed.</p>
+      {userId ? <ul>{poll.options.map((option, index) => <li key={index}>{option} · {totals[poll.id]?.[index + 1] ?? 0} votes</li>)}</ul> : <SignInNote text="Sign in to see the final results." />}
+    </div> : <PollBallot key={poll.id} poll={poll} picked={choices[poll.id]} recorded={votes[poll.id]} disabled={!userId || !!busy}
+      busy={busy === poll.id} onChoose={option => setChoices(previous => ({ ...previous, [poll.id]: option }))}
+      onVote={userId ? () => void vote(poll.id, choices[poll.id]) : undefined} />)}
     {polls && (page > 0 || polls.count > PAGE_SIZE) && <div className="dialog-actions">
       <button disabled={page === 0 || !!busy} onClick={() => loadPage(page - 1)}>Previous</button>
       <button disabled={(page + 1) * PAGE_SIZE >= polls.count || !!busy} onClick={() => loadPage(page + 1)}>Next</button>

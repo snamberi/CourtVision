@@ -1,3 +1,5 @@
+import { displayRating } from '../simulation/engine/overall';
+import { formatSeasonYear as seasonName } from '../simulation/calendar';
 import { PixelIcon } from './PixelIcon';
 import { useEffect, useMemo, useState } from 'react';
 import type { NbaHistory } from '../history/nbaHistoryData';
@@ -7,7 +9,6 @@ import { FAMOUS, destinationTeams, defaultReplacement } from '../history/timeMac
 
 export interface TimeMachinePick { from: string; label: string; year: number; replace: string; replaceName: string }
 
-const seasonName = (y: number) => `${y}–${String(y + 1).slice(2)}`;
 const YEARS = Array.from({ length: 2025 - 1946 + 1 }, (_, i) => 2025 - i);
 const DECADES = [1940, 1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020];
 
@@ -27,7 +28,7 @@ export function TimeMachinePicker({ onChange }: { onChange: (p: TimeMachinePick 
   const teams = useMemo(() => (h ? huntTeams(h) : []), [h]);
   const team = teams.find(t => t.id === from) ?? null;
   const famous = useMemo(() => FAMOUS.map(id => teams.find(t => t.id === id)).filter(Boolean), [teams]);
-  const inDecade = useMemo(() => teams.filter(t => t.end - 1 >= decade && t.end - 1 < decade + 10).sort((a, b) => b.strength - a.strength), [teams, decade]);
+  const inDecade = useMemo(() => teams.filter(t => t.end >= decade && t.end < decade + 10).sort((a, b) => b.strength - a.strength), [teams, decade]);
   const dest = useMemo(() => (h ? destinationTeams(h, year) : []), [h, year]);
   const auto = h && team ? defaultReplacement(h, team, year) : null;
   const chosen = replace && dest.some(d => d.abbr === replace) ? replace : auto ?? dest[0]?.abbr ?? null;
@@ -40,7 +41,7 @@ export function TimeMachinePicker({ onChange }: { onChange: (p: TimeMachinePick 
   const pool = cardPool(h);
   return <div>
     <div className="create-field"><span>Bring this team</span>
-      <div className="tm-famous" role="radiogroup" aria-label="Famous teams">{famous.map(t => t && <button key={t.id} role="radio" aria-checked={from === t.id} className={from === t.id ? 'selected' : ''} onClick={() => setFrom(t.id)}>{t.end - 1}-{String(t.end).slice(2)} {t.abbr}{t.champion ? <> <PixelIcon name="trophy" size={12} /></> : ''}</button>)}</div>
+      <div className="tm-famous" role="radiogroup" aria-label="Famous teams">{famous.map(t => t && <button key={t.id} role="radio" aria-checked={from === t.id} className={from === t.id ? 'selected' : ''} onClick={() => setFrom(t.id)}>{t.end} {t.abbr}{t.champion ? <> <PixelIcon name="trophy" size={12} /></> : ''}</button>)}</div>
     </div>
     <div className="create-fields">
       <label className="create-field"><span>Or any team: decade</span>
@@ -58,7 +59,7 @@ export function TimeMachinePicker({ onChange }: { onChange: (p: TimeMachinePick 
     </div>
     {team && <div className="tm-preview">
       <b>{teamLabel(team)}</b> ({team.w}-{team.l}{team.champion ? ', champions' : ''}) arrive in the <b>{seasonName(year)}</b> NBA in place of the {chosenName}. Their players come exactly as they were that season; everyone else is real NBA history from {seasonName(year)}.
-      <ol>{team.roster.map(id => { const c = pool.byId.get(id); return c && <li key={id}>{c.name} <small>{c.pos} · {c.ovr}</small></li>; })}</ol>
+      <ol>{team.roster.map(id => { const c = pool.byId.get(id); return c && <li key={id}>{c.name} <small>{c.pos} · {displayRating(c.ovr)}</small></li>; })}</ol>
     </div>}
   </div>;
 }

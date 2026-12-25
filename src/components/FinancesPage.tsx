@@ -1,3 +1,4 @@
+import { formatSeasonYear } from '../simulation/calendar';
 import { OfficeArt, OfficeFigures } from './OfficeDisplay';
 import { TeamLink } from './TeamLink';
 import { useState } from 'react';
@@ -7,6 +8,7 @@ import { computeTeamFinances } from '../simulation/finances';
 import type { GMLeagueExtras } from '../simulation/gm';
 import { teamPayroll, capSpaceRemaining } from '../simulation/gm';
 import { ExpenseLevelsPanel } from './ExpenseLevelsPanel';
+import { CapPlanner } from './CapPlanner';
 import { BusinessPanel } from './BusinessPanel';
 import { gate } from '../simulation/business';
 import { hashRating } from './gmShared';
@@ -25,12 +27,13 @@ export function FinancesPage({ league, extras, controlledTeamId, onChange, sandb
   const myTeam = league.teams.find(t => t.teamId === (sandboxMode ? selectedTeamId : controlledTeamId));
   return (
     <div className="league-finances-page office-page">
-      <header className="office-heading"><OfficeArt name="coin" /><div><span className="pixel-eyebrow">{myTeam?.name ?? league.season}</span><h2>Finances</h2></div></header>
+      <header className="office-heading"><OfficeArt name="coin" /><div><span className="pixel-eyebrow">{myTeam?.name ?? formatSeasonYear(league.season)}</span><h2>Finances</h2></div></header>
       {myTeam && <OfficeFigures items={[
         ['Player payroll', teamPayroll(extras.contracts, myTeam)],
         ['Cap space', capSpaceRemaining(extras.contracts, myTeam, extras.capSettings)],
       ]} />}
       {sandboxMode && <label>Manage finances for<select value={selectedTeamId} onChange={e => setSelectedTeamId(e.target.value)}>{league.teams.map(t => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}</select></label>}
+      {myTeam && <CapPlanner contracts={Object.values(extras.contracts).filter(deal => deal.teamId === myTeam.teamId)} cap={extras.capSettings} />}
       {myTeam && <BusinessPanel key={myTeam.teamId} league={league} team={myTeam} onChange={team => onChange({ ...league, teams: league.teams.map(t => t.teamId === team.teamId ? team : t) }, extras)} />}
       {myTeam && (
         <ExpenseLevelsPanel

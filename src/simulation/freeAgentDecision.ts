@@ -67,7 +67,11 @@ export function freeAgentVerdict(league: League, extras: GMLeagueExtras, player:
   if (market <= 35) notes.push('small market');
   const pos = primaryPosition(player);
   const blockers = team.seasons.filter(s => primaryPosition(s) === pos && calculateOverall(s) > overall).length;
-  if (blockers >= 2) { premium += 0.15; notes.push('bench role'); }
+  if (blockers >= 2) { premium += 0.18; notes.push('crowded rotation'); }
+  else if (blockers === 0 && team.seasons.length >= 5) {
+    premium -= 0.07;
+    notes.push('path to start');
+  }
   // Stars get other offers: every AI team with room to pay him pushes his price up.
   if (star) {
     const rivals = league.teams.filter(t => t.teamId !== teamId && t.teamId !== ranking[0] && capSpaceRemaining(extras.contracts, t, cap) >= asking * 0.9).length;

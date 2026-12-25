@@ -1,3 +1,4 @@
+import { useScreenRecall } from '../navigation/screenRecall';
 import { RosterHeading } from './RosterHeading';
 import { LockerRoomPanel, MoraleCell } from './MoralePanels';
 import { FranchiseLineup } from './presentation/LineupBoard';
@@ -10,7 +11,7 @@ import { useMemo, useState } from 'react';
 import { recentForm } from '../simulation/form';
 import { FormCell } from './FormCell';
 import type { LeagueTeam, InjuryRecord, StandingsRow, ScheduledGame } from '../simulation/league';
-import { calculateOverall } from '../simulation/engine/overall';
+import { calculateOverall, displayOverall, displayPotential, displayRating } from '../simulation/engine/overall';
 import { computeTradeValue } from '../simulation/gm';
 import type { Contract, SalaryCapSettings } from '../simulation/gm';
 import type { PlayerSeason } from '../simulation/types';
@@ -32,6 +33,7 @@ interface Props {
   showTradeValues?: boolean;
   teams: LeagueTeam[];
   onRunDevelopmentPass?: () => void;
+  recallKey?: string;
   onSelectPlayer?: (playerId: string) => void;
   injuries?: Record<string, InjuryRecord>;
   contracts?: Record<string, Contract>;
@@ -56,15 +58,20 @@ interface Props {
 }
 
 export function TeamRosterPage({
-  showTradeValues = false, initialTeamId, teams, onRunDevelopmentPass, onSelectPlayer, injuries,
+  showTradeValues = false, initialTeamId, teams, onRunDevelopmentPass, onSelectPlayer, recallKey, injuries,
   contracts, capSettings, standings, onRelease, onTradeAway, schedule,
   onOpenCoachMarket, onHireCoach, coachCandidates,
   retiredPlayers, onRetireJersey, onUnretireJersey, onScoringOption, onPlaytime, gameMinutes = 48, franchiseHistory, currentChampion, currentSeason, canEditIdentity, onIdentityChange,
 }: Props) {
   const [retireNumber, setRetireNumber] = useState('');
   const [retirePlayerId, setRetirePlayerId] = useState('');
-  const [teamId, setTeamId] = useState(initialTeamId ?? teams[0]?.teamId ?? '');
-  const [showDetails, setShowDetails] = useState(false);
+  const recall = useScreenRecall<{ teamId: string; showDetails: boolean }>(recallKey);
+  const [teamId, setTeamId] = useState(recall.previous?.teamId ?? initialTeamId ?? teams[0]?.teamId ?? '');
+  const [showDetails, setShowDetails] = useState(recall.previous?.showDetails ?? false);
+  const openPlayer = onSelectPlayer && ((id: string) => {
+    recall.remember({ teamId, showDetails });
+    onSelectPlayer(id);
+  });
   const team = teams.find((t) => t.teamId === teamId) ?? teams[0];
   const form = useMemo(() => showDetails && schedule && team ? recentForm(schedule, team.teamId, id => perGameAverages(team.seasons.find(p => p.playerId === id)?.seasonStats).ppg) : null, [schedule, showDetails, team]);
   const canManage = !!team && canEditIdentity?.(team.teamId) === true;
@@ -93,7 +100,7 @@ export function TeamRosterPage({
         </button>}
       {team && <TeamIdentityPanel key={`identity-${team.teamId}`} team={team} history={franchiseHistory} currentChampion={currentChampion} currentSeason={currentSeason}
         onChange={onIdentityChange && canEditIdentity?.(team.teamId) ? identity => onIdentityChange(team.teamId, identity) : undefined} />}
-      {team && <FranchiseLineup key={`lineup-${team.teamId}`} team={team} injuries={injuries} onOpenPlayer={onSelectPlayer} />}
+      {team && <FranchiseLineup key={`lineup-${team.teamId}`} team={team} injuries={injuries} onOpenPlayer={openPlayer} />}
       {team && (
         <div className="roster-team-summary">
           {(() => {
@@ -107,7 +114,7 @@ export function TeamRosterPage({
               <>
                 <span><strong>Record:</strong> {record ? `${record.wins}-${record.losses}` : '0-0'}</span>
                 <span><strong>MOV:</strong> {mov >= 0 ? '+' : ''}{mov.toFixed(1)}</span>
-                <span><strong>Team rating:</strong> {rating}/100</span>
+                <span><strong>Team OVR</strong> {displayRating(rating)}</span>
                 <span><strong>Avg age:</strong> {avgAge.toFixed(1)}</span>
                 <span><strong>Open spots:</strong> {Math.max(0, 15 - team.seasons.length)}</span>
                 {contracts && <span><strong>Payroll:</strong> ${(payroll / 1_000_000).toFixed(1)}M</span>}
@@ -127,7 +134,7 @@ export function TeamRosterPage({
             ) : (team.retiredJerseys ?? []).map((j) => (
               <div key={j.number} className="retired-jersey-banner">
                 <span className="retired-jersey-number">{j.number}</span>
-                <span className="award-team-player" onClick={() => onSelectPlayer?.(j.playerId)}>
+                <span className="award-team-player" onClick={() => openPlayer?.(j.playerId)}>
                   <PlayerNameTag playerId={j.playerId} teamId={team.teamId} jerseyNumber={j.number} size={20} />
                 </span>
                 <span className="hint-text">{formatSeasonYear(j.season)}</span>
@@ -231,7 +238,7 @@ export function TeamRosterPage({
       )}
 
       {team && <LockerRoomPanel team={team} />}
-      <ChemistryWeb team={team} onSelectPlayer={onSelectPlayer} />
+      <ChemistryWeb team={team} onSelectPlayer={openPlayer} />
       </details>}
 
       {showDetails && team && canPlan && <div className={`roster-plan-note ${setMinutes > teamMinutes ? 'over' : ''}`} role="status">
@@ -271,11 +278,11 @@ export function TeamRosterPage({
                 return (
                   <tr key={s.playerId}>
                     <td className="col-name">
-                      {onSelectPlayer ? <button type="button" className="player-name-button" onClick={() => onSelectPlayer(s.playerId)}>{playerName}</button> : playerName}
+                      {openPlayer ? <button type="button" className="player-name-button" onClick={() => openPlayer(s.playerId)}>{playerName}</button> : playerName}
                     </td>
                     <td>{primaryPosition(s)}</td>
                     <td>{rotation[s.playerId] === 'starter' ? 'Starter' : 'Bench'}</td>
-                    <td>{overall}</td>
+                    <td>{displayOverall(s)}</td>
                     <td>{isInjured ? <span className="injury-out-tag" title="Injured">{injury!.gamesRemaining}d</span> : '—'}</td>
                     {showDetails && <>
                     {canPlan && <>
@@ -291,7 +298,7 @@ export function TeamRosterPage({
                       </td>
                     </>}
                     <td>{s.age}</td>
-                    <td>{s.development.potential.toFixed(0)}</td>
+                    <td>{displayPotential(s)}</td>
                     <td className={delta == null ? '' : delta > 0 ? 'delta-up' : delta < 0 ? 'delta-down' : ''}>
                       {delta == null ? '—' : `${delta > 0 ? '+' : ''}${delta}`}
                     </td>

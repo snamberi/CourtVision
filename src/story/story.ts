@@ -1,5 +1,5 @@
 import type { PlayerSeason } from '../simulation/types';
-import { DEFAULT_GAME_SETTINGS } from '../simulation/types';
+import { CARD_GAME_SETTINGS } from '../simulation/types';
 import { RNG } from '../simulation/engine/rng';
 import { simulateGame } from '../simulation/engine/game';
 import { calculateOverall } from '../simulation/engine/overall';
@@ -461,8 +461,8 @@ export function playStoryGame(s: StoryState): StoryState {
   const rotation = (ps: PlayerSeason[]) => ps.map((p, i) => ({ ...p, rotationRole: (i < 5 ? 'starter' : 'bench') as 'starter' | 'bench', minutes: { mode: 'TARGET' as const, target: mins[i] ?? 8 } }));
   const us = [hero, ...rotation(mates).slice(0, 9)];
   const coach = { ...defaultCoachTendencies(), rotationDepth: 10 };
-  const r = simulateGame({ home: { teamId: 'YOU', seasons: us, coach, chemistry: 70 + Math.max(0, s.bonds.dre) * 2 }, away: { teamId: 'OPP', seasons: rotation(opps), coach, chemistry: 70 },
-    rules: DEFAULT_LEAGUE_RULES, settings: { ...DEFAULT_GAME_SETTINGS, seed, injuriesEnabled: false, teamChemistryEnabled: true } });
+  const r = simulateGame({ soloTeamId: 'YOU', home: { teamId: 'YOU', seasons: us, coach, chemistry: 70 + Math.max(0, s.bonds.dre) * 2 }, away: { teamId: 'OPP', seasons: rotation(opps), coach, chemistry: 70 },
+    rules: DEFAULT_LEAGUE_RULES, settings: { ...CARD_GAME_SETTINGS, seed, injuriesEnabled: false, teamChemistryEnabled: true } });
   const l = r.homeBox.players[s.hero.playerId];
   const line = l ? { pts: l.points, reb: l.oreb + l.dreb, ast: l.ast, stl: l.stl, blk: l.blk, fgm: l.fgm, fga: l.fga, min: Math.round(l.minutes) } : { pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, fgm: 0, fga: 0, min: 0 };
   const won = r.homeScore > r.awayScore;

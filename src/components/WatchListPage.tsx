@@ -3,7 +3,7 @@ import { TeamLink } from './TeamLink';
 import type { LeagueTeam } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
 import { toggleWatchList } from '../simulation/gm';
-import { calculateOverall } from '../simulation/engine/overall';
+import { displayOverall } from '../simulation/engine/overall';
 import { primaryPosition } from '../simulation/teamStatus';
 import { perGameAverages } from '../simulation/careerStats';
 import type { PlayerSeason } from '../simulation/types';
@@ -27,7 +27,7 @@ export function WatchListPage({ teams, extras, onExtrasChange, onSelectPlayer }:
   const rows = [...watchIds]
     .map((id) => seasonByPlayer.get(id))
     .filter((s): s is PlayerSeason => !!s)
-    .map((s) => ({ season: s, overall: calculateOverall(s), avg: perGameAverages(s.seasonStats) }))
+    .map((s) => ({ season: s, overall: displayOverall(s), avg: perGameAverages(s.seasonStats) }))
     .sort((a, b) => b.overall - a.overall);
 
   return (

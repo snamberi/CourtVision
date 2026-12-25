@@ -5,7 +5,7 @@ import type { League } from '../simulation/league';
 import type { GMLeagueExtras, FutureDraftPick } from '../simulation/gm';
 import { canManageTeam, toggleTradeBlock, computeTradeValue, tradeableFuturePicks, computeFutureDraftPickValue, togglePickOnBlock, isTradeDeadlinePassed, validateTrade, executeTrade } from '../simulation/gm';
 import { seekTradeOffers, type SoughtOffer } from '../simulation/seekOffers';
-import { calculateOverall } from '../simulation/engine/overall';
+import { displayOverall } from '../simulation/engine/overall';
 import { useState } from 'react';
 import { PlayerNameTag } from './PlayerAvatar';
 import './seekTrade.css';
@@ -56,7 +56,7 @@ export function TradeBlockPage({ league, extras, controlledTeamId, onChange, onS
     setOffers(null);
     setNote(`Deal done with ${league.teams.find(t => t.teamId === o.proposal.teamBId)?.name ?? o.proposal.teamBId}.`);
   };
-  const playerLine = (teamId: string, ids: string[]) => ids.map(id => { const p = league.teams.find(t => t.teamId === teamId)?.seasons.find(s => s.playerId === id); return p ? `${id} (${calculateOverall(p)})` : id; });
+  const playerLine = (teamId: string, ids: string[]) => ids.map(id => { const p = league.teams.find(t => t.teamId === teamId)?.seasons.find(s => s.playerId === id); return p ? `${id} (${displayOverall(p)})` : id; });
   const pickLine = (ids: string[] = []) => ids.map(id => { const pk = extras.futurePicks?.find(x => x.id === id); return pk ? pickLabel(pk) : id; });
 
   return (

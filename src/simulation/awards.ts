@@ -7,12 +7,18 @@ import { perGameAverages } from './careerStats';
 import { calculateOverall } from './engine/overall';
 import { computeStandings } from './league';
 import { primaryPosition } from './teamStatus';
-import type { GameResult } from './boxscore';
-import { currentSeasonAdvanced } from './advancedStats';
-import { panelVote, selectionVote, type AwardVote, type Position3, type StatSnapshot, type VoteCandidate, type VoteLine } from './awardVoting';
+import { currentSeasonAdvanced, regularSeasonContext } from './advancedStats';
+import {
+  allDefenseParts, allLeagueParts, DEFAULT_DPOY_WEIGHTS, DEFAULT_MVP_WEIGHTS, dpoyParts, mipParts, mvpParts, OLD_DPOY_WEIGHTS, OLD_MVP_WEIGHTS, partsTotal, royParts, smoyParts, VOTER_NOISE,
+  type AwardFacts, type AwardParts, type DPOYFormulaWeights, type MVPFormulaWeights,
+} from './awardModel';
+import { finalsMvpVote } from './finalsMvp';
+import { usesRecordedRates } from './engine/playerImpact';
+import { panelVote, selectionVote, VOTER_TYPES, type AwardVote, type Position3, type StatSnapshot, type VoteCandidate, type VoteLine } from './awardVoting';
 import type { PeriodHonor } from './awardRace';
 
 export type { AwardVote, VoteLine, StatSnapshot, Position3 } from './awardVoting';
+export { DEFAULT_DPOY_WEIGHTS, DEFAULT_MVP_WEIGHTS, type DPOYFormulaWeights, type MVPFormulaWeights } from './awardModel';
 
 export interface AwardWinner {
   playerId: string;
@@ -56,36 +62,6 @@ export interface TeamAwardWinner {
 /** A block of 5 (or fewer, if not enough qualifying candidates) players making up one "team" of an All-NBA/Defense/Rookie selection. */
 export type AwardTeamSelection = AwardWinner[];
 
-export interface MVPFormulaWeights {
-  ppg: number;
-  apg: number;
-  rpg: number;
-  spg: number;
-  bpg: number;
-  tov: number; // usually negative
-  teamWinPct: number; // multiplier applied to the player's team winPct (0-1), rewarding star players on winning teams
-  efficiency: number;
-  /** Per Win Share, projected to an 82-game pace so mid-season races stay comparable. */
-  winShares?: number;
-}
-
-export interface DPOYFormulaWeights {
-  spg: number;
-  bpg: number;
-  rpg: number;
-  defensiveIQ: number;
-  /** Per Defensive Win Share, projected to an 82-game pace. */
-  defensiveWinShares?: number;
-}
-
-export const DEFAULT_MVP_WEIGHTS: MVPFormulaWeights = {
-  ppg: 1, apg: 1.5, rpg: 1.2, spg: 1.5, bpg: 1.5, tov: -0.5, teamWinPct: 10, efficiency: 0, winShares: 1.2,
-};
-
-export const DEFAULT_DPOY_WEIGHTS: DPOYFormulaWeights = {
-  spg: 3, bpg: 3, rpg: 0.3, defensiveIQ: 0.1, defensiveWinShares: 1.8,
-};
-
 /** Share of the season a player must play for the major awards and All-League teams (65 of 82 games). */
 export const AWARD_GAMES_SHARE = 65 / 82;
 /** Statistical titles need 58 of 82 games; Rookie of the Year and All-Rookie need half the season. */
@@ -110,12 +86,17 @@ export const DEFAULT_AWARD_SETTINGS: AwardSettings = {
 
 const finite = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
 
+/** True when a league saved the old default weights without ever changing one: it moves to the new defaults. */
+const untouched = <T extends object>(saved: T | undefined, old: T) => !!saved && (Object.keys(old) as (keyof T)[]).every((k) => saved[k] == null || saved[k] === old[k])
+  && Object.keys(saved).every((k) => k in old);
+
 /** Fills anything missing or malformed with the defaults (older leagues never saved award settings). */
 export function normalizeAwardSettings(raw: Partial<AwardSettings> | undefined | null): AwardSettings {
   if (!raw || typeof raw !== 'object') return DEFAULT_AWARD_SETTINGS;
   const mvp = { ...DEFAULT_MVP_WEIGHTS }, dpoy = { ...DEFAULT_DPOY_WEIGHTS };
-  for (const k of Object.keys(mvp) as (keyof MVPFormulaWeights)[]) mvp[k] = finite(raw.mvpWeights?.[k], mvp[k]!);
-  for (const k of Object.keys(dpoy) as (keyof DPOYFormulaWeights)[]) dpoy[k] = finite(raw.dpoyWeights?.[k], dpoy[k]!);
+  if (!untouched(raw.mvpWeights, OLD_MVP_WEIGHTS)) for (const k of Object.keys(mvp) as (keyof MVPFormulaWeights)[]) mvp[k] = finite(raw.mvpWeights?.[k], mvp[k]!);
+  // A formula tuned before team defense had its own weight keeps ignoring it.
+  if (!untouched(raw.dpoyWeights, OLD_DPOY_WEIGHTS)) for (const k of Object.keys(dpoy) as (keyof DPOYFormulaWeights)[]) dpoy[k] = finite(raw.dpoyWeights?.[k], k === 'teamDefense' && raw.dpoyWeights ? 0 : dpoy[k]!);
   return {
     minGamesShare: Math.max(0, Math.min(1, finite(raw.minGamesShare, AWARD_GAMES_SHARE))),
     allStarCount: Math.max(4, Math.min(40, Math.round(finite(raw.allStarCount, 24)))),
@@ -253,42 +234,84 @@ function awardContext(league: League, opts: SeasonAwardsOptions) {
   const winPctByTeam = new Map(standings.map((r) => [r.teamId, r.winPct]));
   const rowByTeam = new Map(standings.map((r) => [r.teamId, r]));
   const rankByTeam = new Map([...standings].sort((a, b) => b.winPct - a.winPct || b.pointDiff - a.pointDiff).map((r, i) => [r.teamId, i + 1]));
-  const advanced = currentSeasonAdvanced(league);
+  const seasonContext = regularSeasonContext(league);
+  const advanced = currentSeasonAdvanced(league, seasonContext);
+  const leagueDrtg = 100 * seasonContext.lgPPP;
   const avgCache = new Map<string, ReturnType<typeof perGameAverages>>();
   const perGame = (c: Candidate) => {
     let a = avgCache.get(c.season.playerId);
     if (!a) { a = perGameAverages(c.season.seasonStats); avgCache.set(c.season.playerId, a); }
     return a;
   };
-  const pace82 = (c: Candidate, v: number) => v * 82 / Math.max(1, gp(c));
-  const wsWeight = mvpWeights.winShares ?? DEFAULT_MVP_WEIGHTS.winShares!;
-  const dwsWeight = dpoyWeights.defensiveWinShares ?? DEFAULT_DPOY_WEIGHTS.defensiveWinShares!;
 
-  const mvpScore = (c: Candidate) => {
-    const avg = perGame(c);
-    const winPct = winPctByTeam.get(c.teamId) ?? 0;
-    return mvpWeights.ppg * avg.ppg + mvpWeights.apg * avg.apg + mvpWeights.rpg * avg.rpg
-      + mvpWeights.spg * avg.spg + mvpWeights.bpg * avg.bpg + mvpWeights.tov * avg.tovPg
-      + mvpWeights.teamWinPct * winPct + mvpWeights.efficiency * avg.efficiency
-      + wsWeight * pace82(c, advanced.get(c.season.playerId)?.ws ?? 0);
+  // Last season's honors: voters remember who won, who was All-Defense and who was already a star.
+  const past = (league.franchiseHistory ?? []).filter((h) => h.season !== league.season);
+  const last = past.at(-1), before = past.at(-2);
+  const lastDefense = new Map((last?.fullAwards?.allDefense ?? []).flatMap((team, i) => team.map((w) => [w.playerId, i === 0 ? 1 : .5] as const)));
+  const lastLeague = new Set((last?.fullAwards?.allNBA ?? []).flat().map((w) => w.playerId));
+  const jumpByTeam = new Map(league.teams.map((t) => {
+    const prev = previousRecord(league, t.teamId), row = rowByTeam.get(t.teamId), games = row ? row.wins + row.losses : 0;
+    if (!prev || !row || prev.wins + prev.losses === 0 || !games) return [t.teamId, 0] as const;
+    // Early in the season a hot start is not a story yet.
+    return [t.teamId, 82 * (row.winPct - prev.wins / (prev.wins + prev.losses)) * Math.min(1, games / 40)] as const;
+  }));
+  /** Last season's line, or the one before when he hardly played: a star back from injury has not improved by 27 points. */
+  const improvedFrom = (c: Candidate) => {
+    const history = c.season.careerHistory ?? [];
+    return history.slice(-2).reverse().find((h) => h.stats.gamesPlayed >= 20);
   };
-  const dpoyScore = (c: Candidate) => {
-    const avg = perGame(c);
-    return dpoyWeights.spg * avg.spg + dpoyWeights.bpg * avg.bpg + dpoyWeights.rpg * avg.rpg
-      + dpoyWeights.defensiveIQ * c.season.attributes.defense.defensiveIQ
-      + dwsWeight * pace82(c, advanced.get(c.season.playerId)?.dws ?? 0);
-  };
-  // Rookies: raw production plus how much it helped win (Win Shares at an 82-game pace), so a winning rookie isn't buried by empty stats.
-  const royScore = (c: Candidate) => { const avg = perGame(c); return avg.ppg + avg.apg + avg.rpg + 0.8 * pace82(c, advanced.get(c.season.playerId)?.ws ?? 0); };
 
+  const facts = (c: Candidate, award: 'mvp' | 'dpoy'): AwardFacts => {
+    const avg = perGame(c), adv = advanced.get(c.season.playerId), id = c.season.playerId;
+    const winner = (h: typeof last) => (h ? (award === 'mvp' ? h.mvpPlayerId : h.dpoyPlayerId) : null);
+    return {
+      ppg: avg.ppg, rpg: avg.rpg, apg: avg.apg, spg: avg.spg, bpg: avg.bpg, tovPg: avg.tovPg, mpg: avg.mpg, efficiency: avg.efficiency,
+      games: Math.min(1, gp(c) / Math.max(1, teamGames)),
+      ws: (adv?.ws ?? 0) * 82 / Math.max(1, teamGames), ws82: (adv?.ws ?? 0) * 82 / Math.max(1, gp(c)), dws82: (adv?.dws ?? 0) * 82 / Math.max(1, gp(c)),
+      ts: avg.tsPct, winPct: winPctByTeam.get(c.teamId) ?? 0, winJump: jumpByTeam.get(c.teamId) ?? 0,
+      teamDefense: seasonContext.teams.has(c.teamId) ? leagueDrtg - seasonContext.teams.get(c.teamId)!.drtg : 0,
+      wonLast: winner(last) === id, wonBefore: winner(before) === id, allDefense: lastDefense.get(id) ?? 0, allLeague: lastLeague.has(id),
+      defensiveIQ: c.season.attributes.defense.defensiveIQ, age: c.season.age,
+    };
+  };
+  const usualMvp = (c: Candidate) => partsTotal(mvpParts(facts(c, 'mvp'))), usualDpoy = (c: Candidate) => partsTotal(dpoyParts(facts(c, 'dpoy')));
+  const mvpCase = (c: Candidate) => mvpParts(facts(c, 'mvp'), mvpWeights);
+  const dpoyCase = (c: Candidate) => dpoyParts(facts(c, 'dpoy'), dpoyWeights);
+  const allLeagueCase = (c: Candidate) => allLeagueParts(facts(c, 'mvp'), mvpWeights);
+  const allDefenseCase = (c: Candidate) => allDefenseParts(facts(c, 'dpoy'), dpoyWeights);
+  const royCase = (c: Candidate) => royParts(facts(c, 'mvp'));
+  const smoyCase = (c: Candidate) => smoyParts(facts(c, 'mvp'));
   // Most Improved: needs an archived prior season to compare against.
-  const mipScore = (c: Candidate) => {
-    const prev = c.season.careerHistory![c.season.careerHistory!.length - 1];
-    const prevAvg = perGameAverages(prev.stats);
-    const nowAvg = perGame(c);
-    // An imported season that did not record rebounds (before 1950-51) compares points and assists only.
-    const statImprovement = (nowAvg.ppg - prevAvg.ppg) + (nowAvg.apg - prevAvg.apg) + (prev.missing?.includes('dreb') ? 0 : nowAvg.rpg - prevAvg.rpg);
-    return statImprovement + 0.5 * (calculateOverall(c.season) - prev.overall);
+  const mipCase = (c: Candidate) => {
+    const prev = improvedFrom(c)!, was = perGameAverages(prev.stats), now = perGame(c), f = facts(c, 'mvp');
+    return mipParts({ ...f, jump: { ppg: now.ppg - was.ppg, apg: now.apg - was.apg,
+      // An imported season that did not record rebounds (before 1950-51) compares points and assists only.
+      rpg: prev.missing?.includes('dreb') ? 0 : now.rpg - was.rpg, ws82: prev.advanced ? f.ws82 - prev.advanced.ws * 82 / Math.max(1, prev.stats.gamesPlayed) : 0 } });
+  };
+  // The scores of Milestone Hunts saved before Update 51 (see classicPanel).
+  const oldMvp = sameWeights(mvpWeights, DEFAULT_MVP_WEIGHTS) ? OLD_MVP_WEIGHTS : mvpWeights, oldDpoy = sameWeights(dpoyWeights, DEFAULT_DPOY_WEIGHTS) ? OLD_DPOY_WEIGHTS : dpoyWeights;
+  const pace82 = (c: Candidate, v: number | undefined) => (v ?? 0) * 82 / Math.max(1, gp(c));
+  const classic = {
+    mvp: (c: Candidate) => {
+      const a = perGame(c), w = oldMvp;
+      return w.ppg * a.ppg + w.apg * a.apg + w.rpg * a.rpg + w.spg * a.spg + w.bpg * a.bpg + w.tov * a.tovPg
+        + w.teamWinPct * (winPctByTeam.get(c.teamId) ?? 0) + w.efficiency * a.efficiency + w.winShares! * pace82(c, advanced.get(c.season.playerId)?.ws);
+    },
+    dpoy: (c: Candidate) => {
+      const a = perGame(c), w = oldDpoy;
+      return w.spg * a.spg + w.bpg * a.bpg + w.rpg * a.rpg + w.defensiveIQ * c.season.attributes.defense.defensiveIQ + w.defensiveWinShares! * pace82(c, advanced.get(c.season.playerId)?.dws);
+    },
+    roy: (c: Candidate) => { const a = perGame(c); return a.ppg + a.apg + a.rpg + 0.8 * pace82(c, advanced.get(c.season.playerId)?.ws); },
+    mip: (c: Candidate) => {
+      const prev = c.season.careerHistory!.at(-1)!, was = perGameAverages(prev.stats), a = perGame(c);
+      return (a.ppg - was.ppg) + (a.apg - was.apg) + (prev.missing?.includes('dreb') ? 0 : a.rpg - was.rpg) + 0.5 * (calculateOverall(c.season) - prev.overall);
+    },
+  };
+  const improved = (c: Candidate) => {
+    const prev = improvedFrom(c);
+    if (!prev) return false;
+    const was = perGameAverages(prev.stats), now = perGame(c);
+    return (now.ppg - was.ppg) + .5 * (now.rpg - was.rpg) + .7 * (now.apg - was.apg) > 0;
   };
 
   const eligible = everyone.filter((c) => gp(c) >= minGames);
@@ -310,11 +333,16 @@ function awardContext(league: League, opts: SeasonAwardsOptions) {
   };
 
   return { standings, teamGames, minGames, statMinGames, rookieMinGames, everyone, eligible, statEligible, rookies, benchIds,
-    winPctByTeam, rowByTeam, rankByTeam, advanced, perGame, mvpScore, dpoyScore, royScore, mipScore, stats };
+    winPctByTeam, rowByTeam, rankByTeam, advanced, perGame, usualMvp, usualDpoy, mvpCase, dpoyCase, allLeagueCase, allDefenseCase, royCase, smoyCase, mipCase, improved, improvedFrom, classic, stats };
 }
 type AwardContext = ReturnType<typeof awardContext>;
 
-interface Scored { c: Candidate; s: number }
+interface Scored { c: Candidate; s: number; parts?: AwardParts }
+
+const rankCases = (pool: Candidate[], parts: (c: Candidate) => AwardParts): Scored[] => {
+  const cases = new Map(pool.map((c) => [c, parts(c)]));
+  return rank(pool, (c) => partsTotal(cases.get(c)!)).map((x) => ({ ...x, parts: cases.get(x.c) }));
+};
 
 function rank(pool: Candidate[], score: (c: Candidate) => number): Scored[] {
   return pool.map((c) => ({ c, s: score(c) })).filter((x) => Number.isFinite(x.s))
@@ -328,20 +356,27 @@ function toWinner(c: Candidate, score: number): AwardWinner {
 export type RaceKey = 'mvp' | 'dpoy' | 'roy' | 'smoy' | 'mip';
 export const RACE_LABELS: Record<RaceKey, string> = { mvp: 'MVP', dpoy: 'Defensive Player', roy: 'Rookie of the Year', smoy: 'Sixth Man', mip: 'Most Improved' };
 
-function racePools(ctx: AwardContext): Record<RaceKey, Scored[]> {
-  const mipPool = ctx.eligible.filter((c) => (c.season.careerHistory?.length ?? 0) > 0);
+/** Milestone Hunts keep the engine they were saved with, and its voting, so an old code still finds the same attempt. */
+const classicPanel = (league: League) => !usesRecordedRates(league.settings?.ratingBalance);
+
+function racePools(ctx: AwardContext, classic = false): Record<RaceKey, Scored[]> {
+  const bench = ctx.eligible.filter((c) => ctx.benchIds.has(c.season.playerId));
+  if (classic) return {
+    mvp: rank(ctx.eligible, ctx.classic.mvp), dpoy: rank(ctx.eligible, ctx.classic.dpoy), roy: rank(ctx.rookies, ctx.classic.roy), smoy: rank(bench, ctx.classic.mvp),
+    mip: rank(ctx.eligible.filter((c) => (c.season.careerHistory?.length ?? 0) > 0), ctx.classic.mip).filter((x) => x.s > 0),
+  };
   return {
-    mvp: rank(ctx.eligible, ctx.mvpScore),
-    dpoy: rank(ctx.eligible, ctx.dpoyScore),
-    roy: rank(ctx.rookies, ctx.royScore),
-    smoy: rank(ctx.eligible.filter((c) => ctx.benchIds.has(c.season.playerId)), ctx.mvpScore),
-    mip: rank(mipPool, ctx.mipScore).filter((x) => x.s > 0),
+    mvp: rankCases(ctx.eligible, ctx.mvpCase),
+    dpoy: rankCases(ctx.eligible, ctx.dpoyCase),
+    roy: rankCases(ctx.rookies, ctx.royCase),
+    smoy: rankCases(bench, ctx.smoyCase),
+    mip: rankCases(ctx.eligible.filter(ctx.improved), ctx.mipCase),
   };
 }
 
 /** The current top ten in each headline race, straight from the formulas (the weekly ladder). Cheaper than a full vote. */
 export function awardRaceStandings(league: League, opts: SeasonAwardsOptions = {}): Record<RaceKey, AwardWinner[]> {
-  const pools = racePools(awardContext(league, opts));
+  const pools = racePools(awardContext(league, opts), classicPanel(league));
   const out = {} as Record<RaceKey, AwardWinner[]>;
   for (const k of Object.keys(pools) as RaceKey[]) {
     const d = awardDefinition(league, k), edited = league.awardStudio?.history[league.season ?? '']?.[k];
@@ -368,6 +403,9 @@ function voteNotes(key: VotedAwardKey, vote: AwardVote, stats: StatSnapshot | un
     if (extra.rank) notes.push(extra.rank === 1 ? `${key === 'mvp' ? 'Led' : 'Played for'} the league's best team (${stats.w}–${stats.l})` : `His team went ${stats.w}–${stats.l}, ${ordinal(extra.rank)} of ${extra.teams}`);
   }
   if (extra.improvement) notes.push(extra.improvement);
+  // Where the voters split: the kind of voter that backed somebody else.
+  const rival = vote.winners.length === 1 ? (vote.blocs ?? []).filter((b) => b.first[0] && b.first[0][0] !== first.id).sort((a, b) => b.first[0][1] / b.voters - a.first[0][1] / a.voters)[0] : undefined;
+  if (rival) notes.push(`${VOTER_TYPES.find((t) => t.id === rival.type)!.label} preferred ${rival.first[0][0]} (${rival.first[0][1]} of ${rival.voters})`);
   if (extra.lastWinner) {
     if (extra.lastWinner === first.id) notes.push('Won it again: back-to-back');
     else { const place = vote.lines.findIndex((l) => l.id === extra.lastWinner); if (place > 0) notes.push(`Last year's winner ${extra.lastWinner} finished ${ordinal(place + 1)} — some voters wanted a new name`); }
@@ -375,6 +413,8 @@ function voteNotes(key: VotedAwardKey, vote: AwardVote, stats: StatSnapshot | un
   return notes;
 }
 
+const spread = (xs: number[]) => { const m = xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length); return Math.sqrt(xs.reduce((n, x) => n + (x - m) ** 2, 0) / Math.max(1, xs.length)); };
+const sameWeights = <T extends object>(a: T, b: T) => (Object.keys(b) as (keyof T)[]).every((k) => (a[k] ?? b[k]) === b[k]);
 const clampStory = (v: number) => Math.max(-1, Math.min(1, v));
 
 /** What each roster's talent projects: its top eight players against the league, spread like real standings (~.150 per SD). */
@@ -429,7 +469,7 @@ export function computeSeasonAwards(league: League, opts: SeasonAwardsOptions = 
   const allStarCount = opts.allStarCount ?? 24;
   const ctx = awardContext(league, opts);
   const season = league.season ?? '';
-  const pools = racePools(ctx);
+  const classic = classicPanel(league), pools = racePools(ctx, classic);
   const teams = league.teams.length;
   const coWinners: Partial<Record<AwardBallotKey, AwardWinner[]>> = {};
   const votes: Partial<Record<VotedAwardKey, AwardVote>> = {};
@@ -442,9 +482,9 @@ export function computeSeasonAwards(league: League, opts: SeasonAwardsOptions = 
 
   /** One panel award: vote, save the vote, and hand back the winner, co-winners and a ballot of vote-getters. */
   const voted = (key: VotedAwardKey & AwardBallotKey, pool: Scored[], cfg: { points: number[]; story?: (c: Candidate) => number; storyWeight?: number; noise?: number; fatigueId?: string | null; improvement?: (c: Candidate) => string | undefined }) => {
-    const candidates: VoteCandidate[] = pool.slice(0, 15).map(({ c, s }) => ({
+    const candidates: VoteCandidate[] = pool.slice(0, 15).map(({ c, s, parts }) => ({
       id: c.season.playerId, teamId: c.teamId, teamName: c.teamName, score: s,
-      story: cfg.story?.(c) ?? 0, fatigue: cfg.fatigueId && cfg.fatigueId === c.season.playerId ? 1 : 0,
+      ...(parts ? { parts } : { story: cfg.story?.(c) ?? 0, fatigue: cfg.fatigueId && cfg.fatigueId === c.season.playerId ? 1 : 0 }),
     }));
     const vote = panelVote(`${season}|${key}`, candidates, { voters: 100, points: cfg.points, storyWeight: cfg.storyWeight ?? 0, noise: cfg.noise ?? 0.4 });
     // Keep every vote-getter: the saved ballot must add up to all the points the panel cast.
@@ -458,17 +498,25 @@ export function computeSeasonAwards(league: League, opts: SeasonAwardsOptions = 
     return { winner: ballot[0] ?? null, ballot };
   };
 
-  // The formula already counts team success; the storyline adds the voters' extra love for the very best teams.
-  const mvp = voted('mvp', pools.mvp, { points: [10, 7, 5, 3, 1], story: (c) => teamStory(c, 2.5) + (ctx.rankByTeam.get(c.teamId) === 1 ? 0.15 : 0), storyWeight: 0.35, noise: 0.35, fatigueId: lastWinner(league, 'mvp') });
-  const dpoy = voted('dpoy', pools.dpoy, { points: [5, 3, 1], story: (c) => teamStory(c, 1.5), storyWeight: 0.2, fatigueId: lastWinner(league, 'dpoy') });
-  const roy = voted('roy', pools.roy, { points: [5, 3, 1], story: (c) => teamStory(c, 1), storyWeight: 0.15 });
-  const mip = voted('mip', pools.mip, { points: [5, 3, 1], noise: 0.45, improvement: (c) => {
-    const prev = c.season.careerHistory?.at(-1);
+  // Noise is in award points; a league with its own weights gets it in proportion to its own scale.
+  const scale = (pool: Scored[], usual: (c: Candidate) => number) => {
+    const field = pool.slice(0, 15), mine = spread(field.map((x) => x.s)), theirs = spread(field.map((x) => usual(x.c)));
+    return mine > 0 && theirs > 0 ? Math.max(.2, Math.min(8, mine / theirs)) : 1;
+  };
+  const mvpScale = opts.mvpWeights && !sameWeights(opts.mvpWeights, DEFAULT_MVP_WEIGHTS) ? scale(pools.mvp, ctx.usualMvp) : 1;
+  const dpoyScale = opts.dpoyWeights && !sameWeights(opts.dpoyWeights, DEFAULT_DPOY_WEIGHTS) ? scale(pools.dpoy, ctx.usualDpoy) : 1;
+  const mvp = voted('mvp', pools.mvp, { points: [10, 7, 5, 3, 1], fatigueId: lastWinner(league, 'mvp'),
+    ...(classic ? { story: (c) => teamStory(c, 2.5) + (ctx.rankByTeam.get(c.teamId) === 1 ? 0.15 : 0), storyWeight: 0.35, noise: 0.35 } : { noise: VOTER_NOISE.mvp * mvpScale }) });
+  const dpoy = voted('dpoy', pools.dpoy, { points: [5, 3, 1], fatigueId: lastWinner(league, 'dpoy'),
+    ...(classic ? { story: (c) => teamStory(c, 1.5), storyWeight: 0.2 } : { noise: VOTER_NOISE.dpoy * dpoyScale }) });
+  const roy = voted('roy', pools.roy, { points: [5, 3, 1], ...(classic ? { story: (c) => teamStory(c, 1), storyWeight: 0.15 } : { noise: VOTER_NOISE.roy }) });
+  const mip = voted('mip', pools.mip, { points: [5, 3, 1], noise: classic ? 0.45 : VOTER_NOISE.mip, improvement: (c) => {
+    const prev = classic ? c.season.careerHistory?.at(-1) : ctx.improvedFrom(c);
     if (!prev) return undefined;
     const before = perGameAverages(prev.stats).ppg, now = ctx.perGame(c).ppg;
     return `Scoring jumped from ${before.toFixed(1)} to ${now.toFixed(1)} a game`;
   } });
-  const smoy = voted('smoy', pools.smoy, { points: [5, 3, 1], story: (c) => teamStory(c, 1.5), storyWeight: 0.2 });
+  const smoy = voted('smoy', pools.smoy, { points: [5, 3, 1], ...(classic ? { story: (c) => teamStory(c, 1.5), storyWeight: 0.2 } : { noise: VOTER_NOISE.smoy }) });
 
   const perGame = ctx.perGame;
   // Clutch Player: real clutch-situation points, per game, with a nod to overall shot-making.
@@ -549,8 +597,9 @@ export function computeSeasonAwards(league: League, opts: SeasonAwardsOptions = 
     // Enough of each position that a thin one (centers) is still judged on merit.
     const byPos = (pos: Position3, n: number) => pool.filter((x) => positionGroup(x.c.season) === pos).slice(0, n);
     const field = cfg.slots.any ? pool.slice(0, 30) : [...byPos('G', 18), ...byPos('F', 18), ...byPos('C', 10)];
-    const candidates: VoteCandidate[] = field.map(({ c, s }) => ({ id: c.season.playerId, teamId: c.teamId, teamName: c.teamName, score: s, position: positionGroup(c.season), story: cfg.story?.(c) ?? 0 }));
-    const vote = selectionVote(`${season}|${key}`, candidates, { voters: 100, points: cfg.points, teams: cfg.teams, slots: cfg.slots, storyWeight: cfg.storyWeight ?? 0, noise: 0.4, field: candidates.length });
+    const candidates: VoteCandidate[] = field.map(({ c, s, parts }) => ({ id: c.season.playerId, teamId: c.teamId, teamName: c.teamName, score: s, position: positionGroup(c.season), ...(parts ? { parts } : { story: cfg.story?.(c) ?? 0 }) }));
+    const vote = selectionVote(`${season}|${key}`, candidates, { voters: 100, points: cfg.points, teams: cfg.teams, slots: cfg.slots, storyWeight: cfg.storyWeight ?? 0,
+      noise: classic ? 0.4 : VOTER_NOISE[key] * (key === 'allNBA' ? mvpScale : key === 'allDefense' ? dpoyScale : 1), field: candidates.length });
     const lines = new Map(vote.lines.map((l) => [l.id, l]));
     const teams = (vote.teams ?? []).map((team) => team.map((id) => lineToWinner(lines.get(id)!)));
     // Save the selected players and the closest misses.
@@ -559,13 +608,14 @@ export function computeSeasonAwards(league: League, opts: SeasonAwardsOptions = 
     votes[key] = vote;
     return teams;
   };
-  const allNBA = selection('allNBA', pools.mvp, { teams: 3, points: [5, 3, 1], slots: { G: 2, F: 2, C: 1 }, story: (c) => teamStory(c, 2), storyWeight: 0.3 });
-  const allDefense = selection('allDefense', pools.dpoy, { teams: 2, points: [2, 1], slots: { G: 2, F: 2, C: 1 }, story: (c) => teamStory(c, 1), storyWeight: 0.1 });
+  const leaguePool = classic ? pools.mvp : rankCases(ctx.eligible, ctx.allLeagueCase);
+  const allNBA = selection('allNBA', leaguePool, { teams: 3, points: [5, 3, 1], slots: { G: 2, F: 2, C: 1 }, story: (c) => teamStory(c, 2), storyWeight: 0.3 });
+  const allDefense = selection('allDefense', classic ? pools.dpoy : rankCases(ctx.eligible, ctx.allDefenseCase), { teams: 2, points: [2, 1], slots: { G: 2, F: 2, C: 1 }, story: (c) => teamStory(c, 1), storyWeight: 0.1 });
   const allRookie = selection('allRookie', pools.roy, { teams: 2, points: [2, 1], slots: { any: 5 } });
 
   // --- All-Stars: this season's weekend selection once voting locks; otherwise the leaders (per conference when there are conferences). ---
   const locked = league.allStarWeekend?.season === season ? league.allStarWeekend.voting?.selected : undefined;
-  const allStars = locked ?? projectedAllStars(ctx, pools.mvp, allStarCount);
+  const allStars = locked ?? projectedAllStars(ctx, leaguePool, allStarCount);
 
   // --- Stat titles and the minor awards: straight from the numbers; exact ties share the award. ---
   const titled = (key: AwardBallotKey, pool: Scored[]) => {
@@ -605,7 +655,7 @@ export function computeSeasonAwards(league: League, opts: SeasonAwardsOptions = 
     floorGeneral: titled('floorGeneral', rank(ctx.statEligible, floorGeneralScore)),
     paintScorer: titled('paintScorer', rank(ctx.statEligible, paintScore)),
     ironMan: titled('ironMan', rank(ctx.statEligible, ironScore)),
-    rookieDefender: titled('rookieDefender', rank(ctx.rookies, ctx.dpoyScore)),
+    rookieDefender: titled('rookieDefender', classic ? rank(ctx.rookies, ctx.classic.dpoy) : rankCases(ctx.rookies, ctx.dpoyCase)),
   };
 
   return applyAwardStudio(league, {
@@ -657,18 +707,23 @@ function projectedAllStars(ctx: AwardContext, mvpPool: Scored[], count: number):
 }
 
 /**
- * Finals MVP: aggregates box-score production across every game of the
- * championship series for players on the winning team, and picks the best by
- * the same shape of formula as regular-season MVP. Returns null until the
- * finals series has actually been won.
+ * Finals MVP: eleven voters look at both teams' box scores from the championship series (see finalsMvp.ts).
+ * It is nearly always a champion, but not by rule. Returns null until the finals series has actually been won.
  */
 export function computeFinalsMVP(finalsSeries: PlayoffSeries | undefined, league: League): AwardWinner | null {
   const line = finalsMVPLine(finalsSeries, league);
   return line ? line.winner : null;
 }
 
+export interface FinalsMVPLine {
+  winner: AwardWinner; games: number; ppg: number; rpg: number; apg: number;
+  vote?: AwardVote;
+  /** Why he won it although his team lost the series (the Jerry West exception). */
+  exception?: string;
+}
+
 /** Finals MVP with his series averages, for the ceremony card. */
-export function finalsMVPLine(finalsSeries: PlayoffSeries | undefined, league: League): { winner: AwardWinner; games: number; ppg: number; rpg: number; apg: number } | null {
+export function finalsMVPLine(finalsSeries: PlayoffSeries | undefined, league: League): FinalsMVPLine | null {
   if (!finalsSeries || !finalsSeries.winnerTeamId || finalsSeries.games.length === 0) return null;
   const custom = league.awardStudio?.history[league.season ?? '']?.fmvp;
   const definition = awardDefinition(league, 'fmvp');
@@ -679,44 +734,15 @@ export function finalsMVPLine(finalsSeries: PlayoffSeries | undefined, league: L
     const gp = lines.length || 1;
     return { winner, games: lines.length, ppg: round1(lines.reduce((n,p)=>n+p.points,0)/gp), rpg: round1(lines.reduce((n,p)=>n+p.oreb+p.dreb,0)/gp), apg: round1(lines.reduce((n,p)=>n+p.ast,0)/gp) };
   }
-  const winnerTeamId = finalsSeries.winnerTeamId;
-  const winnerTeam = league.teams.find((t) => t.teamId === winnerTeamId);
-  if (!winnerTeam) return null;
-
-  const totals = new Map<string, { points: number; ast: number; reb: number; stl: number; blk: number; tov: number; games: number }>();
-  const addLine = (box: GameResult['homeBox'] | GameResult['awayBox']) => {
-    if (box.teamId !== winnerTeamId) return;
-    for (const line of Object.values(box.players)) {
-      const entry = totals.get(line.playerId) ?? { points: 0, ast: 0, reb: 0, stl: 0, blk: 0, tov: 0, games: 0 };
-      entry.points += line.points;
-      entry.ast += line.ast;
-      entry.reb += line.oreb + line.dreb;
-      entry.stl += line.stl;
-      entry.blk += line.blk;
-      entry.tov += line.tov;
-      entry.games += 1;
-      totals.set(line.playerId, entry);
-    }
-  };
-  for (const game of finalsSeries.games) {
-    addLine(game.homeBox);
-    addLine(game.awayBox);
-  }
-  if (totals.size === 0) return null;
-
-  let bestId: string | null = null;
-  let bestScore = -Infinity;
-  for (const [playerId, t] of totals.entries()) {
-    const gp = Math.max(1, t.games);
-    const score = (t.points + t.ast * 1.5 + t.reb * 1.2 + t.stl * 1.5 + t.blk * 1.5 - t.tov * 0.5) / gp;
-    if (score > bestScore) { bestScore = score; bestId = playerId; }
-  }
-  if (!bestId) return null;
-  const t = totals.get(bestId)!;
-  const gp = Math.max(1, t.games);
-  return { winner: { playerId: bestId, teamId: winnerTeamId, teamName: winnerTeam.name, score: Math.round(bestScore * 10) / 10 },
-    games: t.games, ppg: round1(t.points / gp), rpg: round1(t.reb / gp), apg: round1(t.ast / gp) };
+  const result = finalsMvpVote(finalsSeries, league.season ?? '', new Map(league.teams.map((t) => [t.teamId, t.name])), classicPanel(league));
+  if (!result) return null;
+  const { winner: w, vote, exception } = result, line = vote.lines[0];
+  return { winner: { playerId: w.playerId, teamId: w.teamId, teamName: line.teamName, score: w.index, points: line.points, voteShare: line.share, firstVotes: line.firstVotes },
+    games: w.games, ppg: w.ppg, rpg: w.rpg, apg: w.apg, vote, ...(exception ? { exception } : {}) };
 }
+
+/** The team a season's Finals MVP played for: the champions, unless he won it from the losing side. */
+export const finalsMvpTeam = (r: { championTeamId: string | null; fmvpTeamId?: string | null }) => r.fmvpTeamId ?? r.championTeamId;
 
 /** A simple, transparent legacy score: production accumulation plus a bonus per award won. */
 export function computeLegacyScore(season: PlayerSeason, awardsWon: number): number {

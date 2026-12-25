@@ -1,6 +1,6 @@
 import type { League } from '../simulation/league';
 import { teamGamesPlayed } from '../simulation/league';
-import { calculateOverall } from '../simulation/engine/overall';
+import { displayOverall } from '../simulation/engine/overall';
 import { setTwoWay, setCalledUp, twoWayBlocker, twoWayEligible, TWO_WAY_SLOTS, standardRosterCount } from '../simulation/twoWay';
 import '../improvements.css';
 
@@ -18,14 +18,14 @@ export function TwoWayCard({ league, teamId, onChange, onSelectPlayer }: { leagu
       <h4>G League &amp; two-way contracts</h4>
       <p className="hint-text">{TWO_WAY_SLOTS} two-way slots for players 25 or younger. They don't count toward your 15-man roster ({standardRosterCount(team)} standard now), play in the G League and grow a little faster, suit up only when called up, and can't play in the playoffs.</p>
       {twoWay.length > 0 && <table className="db-table"><tbody>{twoWay.map(p => <tr key={p.playerId}>
-        <td className="col-name">{name(p.playerId)}</td><td className="num">{calculateOverall(p)} OVR</td><td className="num">{p.age} yrs</td>
+        <td className="col-name">{name(p.playerId)}</td><td className="num">{displayOverall(p)} OVR</td><td className="num">{p.age} yrs</td>
         <td>{p.calledUp ? <span className="cv-chip good">Called up</span> : <span className="cv-chip">G League</span>}</td>
         <td><button onClick={() => onChange(setCalledUp(league, teamId, p.playerId, !p.calledUp))}>{p.calledUp ? 'Send down' : 'Call up'}</button>{' '}
           <button onClick={() => onChange(setTwoWay(league, teamId, p.playerId, false))}>Standard contract</button></td>
       </tr>)}</tbody></table>}
       {twoWay.length < TWO_WAY_SLOTS && eligible.length > 0 && <div className="cv-chip-row">{eligible.map(p => (
         <button key={p.playerId} disabled={!!twoWayBlocker(team, p)} title={twoWayBlocker(team, p) ?? 'Move him to a two-way deal'} onClick={() => onChange(setTwoWay(league, teamId, p.playerId, true))}>
-          Two-way: {p.playerId} ({calculateOverall(p)})
+          Two-way: {p.playerId} ({displayOverall(p)})
         </button>))}</div>}
       {twoWay.length === 0 && eligible.length === 0 && <p className="hint-text">Nobody on the roster is young enough and raw enough for a two-way deal.</p>}
       {holdouts.length > 0 && <>

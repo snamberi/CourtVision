@@ -1,0 +1,50 @@
+/* The player page. The header, the stat tiles and the editor share the same 12, 16 and 24px steps. */
+
+.player-profile .profile-header { gap: 20px 28px; padding: 24px; margin-bottom: 24px; }
+.player-profile .profile-header-main { gap: 20px; padding-top: 0; }
+.player-profile .profile-identity h2 { margin: 4px 0 8px; }
+.player-profile .profile-meta { margin: 0; line-height: 1.6; }
+.player-profile .player-role-tags { margin: 14px 0 0; }
+
+/* Five even tiles. The overall leads; a scouted range like 72–88 still fits on one line. */
+.player-profile .profile-quickstats-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; max-width: 640px; border: 0; background: none;
+}
+.player-profile .profile-quickstats-grid > div {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  min-width: 0; min-height: 88px; padding: 14px 8px; border: 1px solid var(--line); background: var(--c-bg-0e1a2b, #0e1a2b);
+}
+.player-profile .profile-quickstats-grid > div:last-child { border-right: 1px solid var(--line); }
+.player-profile .profile-quickstats-grid > div:first-child { border-color: var(--amber); }
+.player-profile .profile-quickstats-grid .qs-label { line-height: 1; }
+.player-profile .profile-quickstats-grid .qs-value { font-size: clamp(20px, 2.3vw, 32px); line-height: 1; white-space: nowrap; }
+.player-profile .profile-quickstats-grid > div:first-child .qs-value { color: var(--amber); }
+
+.player-profile .profile-header-actions { gap: 12px; }
+.player-profile .profile-header-actions button { min-height: 44px; padding-inline: 18px; }
+.player-profile > .code-mode-actions { gap: 12px; margin: 0 0 24px; }
+
+/* The editor fills the page instead of scrolling inside a narrow box, and rating groups sit side by side. */
+.player-profile .full-editor { max-width: none; max-height: none; overflow: visible; padding: 24px; }
+.player-profile .player-editor-stats-panel { padding: 16px; margin-bottom: 20px; }
+.player-profile .player-editor-stats-header { gap: 10px 12px; margin-bottom: 14px; }
+.player-profile .full-editor .collapsible { margin-bottom: 16px; padding-bottom: 8px; }
+.player-profile .full-editor .collapsible-header { padding: 12px 0; }
+.player-profile .full-editor .rating-row { grid-template-columns: minmax(110px, 200px) minmax(0, 1fr) 72px; gap: 16px; margin-bottom: 8px; padding: 6px 0; }
+.player-profile .full-editor .rg-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; align-items: start; }
+.player-profile .full-editor .rg-list > li { gap: 12px; padding: 16px; }
+.player-profile .full-editor .rg-head { gap: 16px; align-items: end; }
+.player-profile .full-editor .rg-head label { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.player-profile .full-editor .rg-stepper { gap: 10px; }
+.player-profile .full-editor :is(.rg-stepper button, .rg-lock) { width: 36px; height: 36px; }
+.player-profile .full-editor .rg-fields { gap: 14px 20px; }
+.player-profile .full-editor .rg-field { gap: 10px; }
+
+@media (max-width: 640px) {
+  .player-profile .profile-header { padding: 16px; }
+  .player-profile .profile-quickstats-grid { gap: 6px; }
+  .player-profile .profile-quickstats-grid > div { min-height: 70px; padding: 10px 4px; }
+  .player-profile .full-editor { padding: 16px; }
+  .player-profile .full-editor .rating-row { grid-template-columns: 110px minmax(0, 1fr) 56px; gap: 10px; }
+  .player-profile .full-editor .rg-list > li { padding: 12px; }
+}

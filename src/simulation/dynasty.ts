@@ -1,3 +1,4 @@
+import { formatSeasonYear } from './calendar';
 import type { League, FranchiseHistoryRecord } from './league';
 import { newOffice, type LeagueOfficeEvent } from './ownerBox';
 import { RNG } from './engine/rng';
@@ -108,7 +109,7 @@ export function historyBook(league: League): HistoryChapter[] {
     if (dynasties[0]) story.push(`The ${decade}s belonged to the ${dynasties[0].team}: ${dynasties[0].titles} titles in ${list.length} seasons.`);
     else if (champions.length > 1) story.push(`No one ruled the ${decade}s: ${new Set(champions.map(c => c.team)).size} different champions in ${champions.length} seasons.`);
     if (mvps[0] && mvps[0].times >= 2) story.push(`${mvps[0].player} was the face of the league with ${mvps[0].times} MVP awards.`);
-    if (bestTeam) story.push(`The best record: the ${bestTeam.season} ${bestTeam.team} at ${bestTeam.wins}-${bestTeam.losses}.`);
+    if (bestTeam) story.push(`The best record: the ${formatSeasonYear(bestTeam.season)} ${bestTeam.team} at ${bestTeam.wins}-${bestTeam.losses}.`);
     if (moves.length) story.push(`${moves.length} franchise ${moves.length === 1 ? 'change' : 'changes'} off the court: moves, new teams and new owners.`);
     if (sons.length) story.push(`${sons.length} son${sons.length === 1 ? '' : 's'} of former players came into the league.`);
     return { title: `The ${decade}s`, from, to, champions, dynasties, mvps: mvps.slice(0, 5), bestTeam, moves, sons, story };

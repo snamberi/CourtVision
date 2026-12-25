@@ -3,7 +3,7 @@ import type { CareerGodMode, PlayerSeason } from '../types';
 import type { RNG } from './rng';
 
 export const isCareerGod = (player: PlayerSeason): player is PlayerSeason & { careerGodMode: CareerGodMode } =>
-  !!(player.careerPlayer && player.careerGodMode);
+  !!player.careerGodMode;
 
 export const isCareerGrowth = (player: PlayerSeason) => isCareerGod(player) && player.careerGodMode === 'growth';
 

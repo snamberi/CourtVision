@@ -1,3 +1,4 @@
+import { franchiseRoleOf } from './coachOnly';
 import { recordTargets50 } from './replayStories50';
 import { planExplosions, explosionRoster } from './rivalryExplosion';
 import { isHoldingOut } from './holdouts';
@@ -9,7 +10,7 @@ import { withContractYear } from './extensions';
 import { gameStaffCoach } from './staffManagement';
 import { reviewTeamRotation, type RotationReview } from './rotationReview';
 import type { GameSettings, PlayerSeason } from './types';
-import type { GameResult } from './boxscore';
+import { compactGameResult, type GameResult } from './boxscore';
 import { simulateGame, type LiveCoachingCommand } from './engine/game';
 import { applyGameResultToLeague } from './careerStats';
 import { restoreMinutesIfHealthy } from './injuryReport';
@@ -79,6 +80,8 @@ export function defaultCoachTendencies(): CoachTendencies {
 }
 
 export interface LeagueTeam {
+  historicalStyle?: import('./engine/teamMatchup').HistoricalTeamStyle;
+  savedRotations?: { name: string; policy: import('./coachingModel').RotationPolicy; minutes: Record<string, PlayerSeason['minutes']> }[];
   /** Ticket price, arena upgrades and their loans (see business.ts); set once the team's business is managed. */
   business?: import('./business').BusinessPlan;
   /** Chemistry web: bond strength (0-100) between two teammates, keyed "a|b" with the ids sorted (see chemistryWeb.ts). */
@@ -97,6 +100,8 @@ export interface LeagueTeam {
   offseasonStartRosterIds?: string[]; // roster snapshot taken right as the offseason begins (post-retirement, pre-draft/FA), used to measure continuity for chemistry drift
   /** The coach's shot pecking order (1st/2nd/3rd option), set on the Roster page; see scoringOptions.ts. */
   scoringOptions?: import('./scoringOptions').ScoringOptions;
+  lineupPresets?: { name: string; rotation: import('./lineupTest50').Rotation50 }[];
+  rotationUndo?: { at: string; rotation: import('./lineupTest50').Rotation50 };
   rotationOrder?: string[]; // explicit depth-chart order (drag-and-drop reorderable); first 5 are starters. Missing/new players are appended by minutes.target.
   conferenceId?: 'east' | 'west'; // absent on older saves / small sandbox leagues that predate conference support
   divisionId?: string; // e.g. "Atlantic" — always paired with a conferenceId when present
@@ -204,6 +209,8 @@ export interface ScheduledGame {
 export type SeasonPhase = 'regular_season' | 'all_star' | 'playoffs' | 'awards_recap' | 'draft' | 'resign_waive' | 'free_agency' | 'preseason';
 
 export interface League {
+  /** The player years this Franchise continued from. */
+  universe?: import('../career/universe').UniverseLineage;
   stories50?: import('./leagueStories50').Stories50;
   promises50?: import('./leagueStories50').Promise50[];
   /** Sandbox award definitions, embedded artwork and explicit season winner overrides. */
@@ -234,6 +241,8 @@ export interface League {
   timeMachine?: import('../history/timeMachine').TimeMachineInfo;
   coachingVersion?: 1;
   coachingUserTeamId?: string | null;
+  /** The player whose team takes on the solo challenge in Career or Story. */
+  soloPlayerId?: string;
   staffMarket?: CoachIdentity[];
   coachingSettings?: import('./coachingModel').CoachingSettings;
   newsArchive?: import('./news').NewsItem[];
@@ -280,6 +289,13 @@ export interface League {
   campReport?: import('./summerCamp').CampReport;
   /** Single-game bests, updated after every game (see simulation/records.ts). */
   recordBook?: import('./records').RecordBook;
+  scenarioChallenge?: import('../retention/scenarioCode').ScenarioChallenge;
+  filmRoom?: import('./filmRoom').FilmBookmark[];
+  /** Clips friends shared with you by code. */
+  sharedFilm?: import('./filmRoom').SharedClip[];
+  playoffPlans?: Record<string, import('./playoffPlans').PlayoffMatchupPlan>;
+  careerTraining?: { playerId: string; plan: 'skills' | 'film' | 'recovery'; until: string };
+  filmGames?: Record<string, import('./filmRoom').FilmGame>;
   franchiseHistory?: FranchiseHistoryRecord[]; // one entry per completed season, most recent last
   seasonPhase?: SeasonPhase; // where the league sits in the season lifecycle; absent/undefined means 'regular_season'
   calendarDate?: string; // in-universe ISO date (YYYY-MM-DD); absent on older saves until the next game simulated
@@ -338,6 +354,11 @@ export interface FranchiseHistoryRecord {
   dpoyPlayerId: string | null;
   royPlayerId: string | null;
   fmvpPlayerId: string | null;
+  /** Set when the Finals MVP's team lost the Finals (Jerry West in 1969): his team, not the champions. */
+  fmvpTeamId?: string | null;
+  fmvpTeamName?: string | null;
+  /** The eleven Finals MVP votes and why he won. Absent before Update 51. */
+  fmvpVote?: import('./awardVoting').AwardVote;
   allStarGameMVPPlayerId?: string | null;
   threePointChampionId?: string | null;
   dunkChampionId?: string | null;
@@ -668,6 +689,19 @@ export interface PreparedGame {
   homeAvailableIds: string[];
 }
 
+export function soloLeagueTeamId(league: League, homeId: string, awayId: string): string | undefined {
+  if (league.online) return;
+  const playerId = league.soloPlayerId;
+  if (playerId) {
+    return league.teams.find(team => (team.teamId === homeId || team.teamId === awayId)
+      && team.seasons.some(player => player.playerId === playerId))?.teamId;
+  }
+  const office = league.frontOffice;
+  if (office && office.status !== 'employed') return;
+  const managed = office ? office.teamId : league.coachingUserTeamId;
+  if (managed === homeId || managed === awayId) return managed;
+}
+
 /** True when no regular-season game can be played yet: the All-Star break or Trade Deadline Day is due. Roster sizes
  * never block a game: AI teams keep theirs inside the limits (coachRosters.ts) and yours can be short or long. */
 function gameBlocked(league: League, idx: number): boolean {
@@ -678,11 +712,26 @@ function gameBlocked(league: League, idx: number): boolean {
 
 /** A team as it would take the floor today: healthy players, its coach, chemistry and rotation. Used for games
  * outside the schedule (Cup knockouts). */
+export function delegatesTeamCoaching(league: League, teamId: string): boolean {
+  return franchiseRoleOf(league) === 'gm' && teamId === (league.frontOffice?.teamId ?? league.coachingUserTeamId);
+}
+
+export function gameRotationInput(league: League, team: LeagueTeam, seasons: PlayerSeason[]) {
+  const historicalStyle = team.historicalStyle?.season === league.season ? team.historicalStyle : undefined;
+  if (delegatesTeamCoaching(league, team.teamId)) {
+    return {
+      seasons: seasons.map(p => ({ ...p, rotationRole: undefined, minutes: { ...p.minutes, mode: 'AI' as const } })),
+      coach: defaultCoachTendencies(), rotationOrder: undefined, scoringOptions: undefined, historicalStyle,
+    };
+  }
+  return { seasons, coach: team.coach, rotationOrder: team.rotationOrder, scoringOptions: team.scoringOptions, historicalStyle };
+}
+
 export function teamGameInput(league: League, teamId: string): PreparedGame['input']['home'] {
   const team = league.teams.find((t) => t.teamId === teamId)!;
   const injuries = league.injuries ?? {};
   const available = ensureMinimumAvailable(team.seasons, team.seasons.filter((s) => !((injuries[s.playerId]?.gamesRemaining ?? 0) > 0)), injuries);
-  return { teamId, seasons: available, coach: team.coach, chemistry: team.chemistry, coachIdentity: gameStaffCoach(team), rotationOrder: team.rotationOrder, scoringOptions: team.scoringOptions };
+  return { teamId, ...gameRotationInput(league, team, available), chemistry: team.chemistry, coachIdentity: gameStaffCoach(team) };
 }
 
 /** Tonight's extra edge for a team: a strong duo whose partner dressed, and (at home) the arena's upgrades. */
@@ -694,7 +743,7 @@ export function gameBoost(league: League, team: LeagueTeam, dressedIds: string[]
 }
 
 /** Practice up to game day, then pick who is available (`injuries` decides who is out). */
-function prepareGame(league: League, idx: number, seedBase: number, injuries: Record<string, InjuryRecord>, liveCoaching?: LiveCoachingCommand[]): { league: League; prepared: PreparedGame } {
+function prepareGame(league: League, idx: number, seedBase: number, injuries: Record<string, InjuryRecord>, liveCoaching?: LiveCoachingCommand[], gamesPlayed?: ReadonlyMap<string, number>, headless = false): { league: League; prepared: PreparedGame } {
   league = planExplosions(league);
   const scheduled = league.schedule[idx];
   const trainingDate = addDays(league.calendarDate ?? seasonStartDate(league.season), Math.max(0, scheduled.round - (league.calendarRound ?? -1)) * DAYS_PER_ROUND);
@@ -704,7 +753,8 @@ function prepareGame(league: League, idx: number, seedBase: number, injuries: Re
   const away = league.teams.find((t) => t.teamId === g.awayTeamId)!;
 
   // Out: injured, or rested tonight by load management. Fragile returning players carry a raised injury risk.
-  const gameNumber = (teamId: string) => league.schedule.filter(x => x.played && (x.homeTeamId === teamId || x.awayTeamId === teamId)).length + 1;
+  const gameNumber = (teamId: string) => (gamesPlayed ? gamesPlayed.get(teamId) ?? 0
+    : league.schedule.filter(x => x.played && (x.homeTeamId === teamId || x.awayTeamId === teamId)).length) + 1;
   // Also out: a contract holdout, and two-way players who were not called up (they play in the G League).
   const gameNo = { [home.teamId]: gameNumber(home.teamId), [away.teamId]: gameNumber(away.teamId) };
   const isOut = (s: PlayerSeason, teamId: string) => (injuries[s.playerId]?.gamesRemaining ?? 0) > 0 || restsTonight(league.medical, s.playerId, gameNo[teamId], league.seasonPhase)
@@ -715,12 +765,13 @@ function prepareGame(league: League, idx: number, seedBase: number, injuries: Re
   awayAvailable = ensureMinimumAvailable(away.seasons, awayAvailable, injuries);
 
   const explosion = league.scoringShowcases?.games.includes(g.id) ?? false;
-  homeAvailable = explosionRoster(homeAvailable, explosion, home.scoringOptions?.[1]);
-  awayAvailable = explosionRoster(awayAvailable, explosion, away.scoringOptions?.[1]);
+  homeAvailable = explosionRoster(homeAvailable, explosion, delegatesTeamCoaching(league, home.teamId) ? undefined : home.scoringOptions?.[1]);
+  awayAvailable = explosionRoster(awayAvailable, explosion, delegatesTeamCoaching(league, away.teamId) ? undefined : away.scoringOptions?.[1]);
   const input: PreparedGame['input'] = {
-    recordTargets50: recordTargets50(league, [home.teamId, away.teamId]),
-    home: { teamId: home.teamId, seasons: homeAvailable, coach: home.coach, chemistry: home.chemistry, coachIdentity: gameStaffCoach(home), rotationOrder: home.rotationOrder, scoringOptions: home.scoringOptions, ...gameBoost(league, home, homeAvailable.map(s => s.playerId), true, g.id) },
-    away: { teamId: away.teamId, seasons: awayAvailable, coach: away.coach, chemistry: away.chemistry, coachIdentity: gameStaffCoach(away), rotationOrder: away.rotationOrder, scoringOptions: away.scoringOptions, ...gameBoost(league, away, awayAvailable.map(s => s.playerId), false, g.id) },
+    ...(headless ? { capture: 'development' as const } : {}),
+    soloTeamId: soloLeagueTeamId(league, home.teamId, away.teamId),
+    home: { teamId: home.teamId, ...gameRotationInput(league, home, homeAvailable), chemistry: home.chemistry, coachIdentity: gameStaffCoach(home), ...gameBoost(league, home, homeAvailable.map(s => s.playerId), true, g.id) },
+    away: { teamId: away.teamId, ...gameRotationInput(league, away, awayAvailable), chemistry: away.chemistry, coachIdentity: gameStaffCoach(away), ...gameBoost(league, away, awayAvailable.map(s => s.playerId), false, g.id) },
     settings: { ...league.settings, seed: seedBase + idx },
     rules: league.rulesSettings, moraleImpact: league.coachingSettings?.moraleImpact,
     liveCoaching,
@@ -729,11 +780,15 @@ function prepareGame(league: League, idx: number, seedBase: number, injuries: Re
 }
 
 /** Applies a finished game: injuries, chemistry, calendar, stats and records, then post-game development and rotation review. */
-function commitGame(league: League, prepared: PreparedGame, result: GameResult, evidence?: GameEvidence, feats?: import('./gameFeats').GameFeatsRecord): League {
+function commitGame(league: League, prepared: PreparedGame, result: GameResult, evidence?: GameEvidence, feats?: import('./gameFeats').GameFeatsRecord, privateSchedule = false, compact = false): League {
   const { idx } = prepared;
   const g = league.schedule[idx];
   const home = league.teams.find((t) => t.teamId === g.homeTeamId)!;
   const away = league.teams.find((t) => t.teamId === g.awayTeamId)!;
+  // Replay metadata depends on the game previously committed, even when both simulations ran in parallel.
+  if (!prepared.input.capture && result.simulationDetail !== 'background') {
+    result = { ...result, recordTargets50: recordTargets50(league, [home.teamId, away.teamId]) };
+  }
   const injuries = league.injuries ?? {};
   const isOut = (playerId: string) => (injuries[playerId]?.gamesRemaining ?? 0) > 0;
 
@@ -758,8 +813,9 @@ function commitGame(league: League, prepared: PreparedGame, result: GameResult, 
     injuredThisGame.set(inj.playerId, { teamId, severity: inj.severity as InjuryRecord['severity'], recoveryGames });
   }
 
-  const schedule = [...league.schedule];
-  schedule[idx] = { ...g, played: true, result };
+  const schedule = privateSchedule ? league.schedule : [...league.schedule];
+  const stored = compact ? compactGameResult(result) : prepared.input.capture === 'development' ? { ...result, possessionLog: [] } : result;
+  schedule[idx] = { ...g, played: true, result: stored };
 
   const homeStillInjured = Object.values(nextInjuries).some((r) => r.teamId === home.teamId);
   const awayStillInjured = Object.values(nextInjuries).some((r) => r.teamId === away.teamId);
@@ -797,10 +853,10 @@ function commitGame(league: League, prepared: PreparedGame, result: GameResult, 
   }
 
   teams = applyGameBonds(teams, result);
-  const updated = applyGameResultToLeague({ ...league, teams, schedule, injuries: nextInjuries, calendarDate, calendarRound, ...(medical ? { medical } : {}) }, result, feats ? { feats } : {});
+  const updated = applyGameResultToLeague({ ...league, teams, schedule, injuries: nextInjuries, calendarDate, calendarRound, ...(medical ? { medical } : {}) }, result, { feats, skipRecordBook: compact });
   // The last game of a game day moves the award races along (weekly ladder, Players of the Week/Month).
   // The same night decides the Cup: once the last group game is in, the knockout rounds are played (see cup.ts).
-  const dayDone = (l: League) => l.schedule.some((x) => !x.played && x.round === g.round) ? l : advanceCup(advanceAwardRace(l, g.round));
+  const dayDone = (l: League) => l.schedule.some((x) => !x.played && x.round === g.round) ? l : advanceCup(advanceAwardRace(l, g.round), compact);
   if ((updated.seasonPhase ?? 'regular_season') !== 'regular_season') return dayDone(updated);
   return dayDone(finishCoachingGame({ ...updated, teams: updated.teams.map(t => t.teamId === home.teamId || t.teamId === away.teamId ? reviewTeamRotation(t, updated) : t) }, result, false, evidence));
 }
@@ -816,6 +872,17 @@ export function simulateNextGame(league: League, seedBase = 1, liveCoaching?: Re
 /** A game simulated by `runGames`: the result (possibly with its log already packed) and its development evidence. */
 export interface SimulatedGame { result: GameResult; evidence?: GameEvidence; /** Shooting by distance, buzzer-beaters, game-winners (gameFeats.ts). */ feats?: import('./gameFeats').GameFeatsRecord }
 
+function countPlayedGame(played: Map<string, number>, game: ScheduledGame) {
+  played.set(game.homeTeamId, (played.get(game.homeTeamId) ?? 0) + 1);
+  if (game.homeTeamId !== game.awayTeamId) played.set(game.awayTeamId, (played.get(game.awayTeamId) ?? 0) + 1);
+}
+
+function countPlayedByTeam(schedule: ScheduledGame[]) {
+  const played = new Map<string, number>();
+  for (const game of schedule) if (game.played) countPlayedGame(played, game);
+  return played;
+}
+
 /**
  * The same game day as `simulateFullRound`, with the engine runs handed to `runGames` so they can happen in parallel
  * (background engine workers). Games in a round involve different teams, so practising every team first, running
@@ -823,7 +890,7 @@ export interface SimulatedGame { result: GameResult; evidence?: GameEvidence; /*
  * cross-game link — an injury record still filed under a player's old team, ticked by that team's game — is
  * replayed while preparing. Returns the same league object when the round is blocked.
  */
-export async function simulateRoundPhased(league: League, seedBase: number, runGames: (inputs: PreparedGame['input'][]) => Promise<SimulatedGame[]>): Promise<League> {
+export async function simulateRoundPhased(league: League, seedBase: number, runGames: (inputs: PreparedGame['input'][]) => Promise<SimulatedGame[]>, compact = false): Promise<League> {
   const first = league.schedule.findIndex((g) => !g.played);
   if (first === -1 || gameBlocked(league, first)) return league;
   const round = league.schedule[first].round;
@@ -838,9 +905,10 @@ export async function simulateRoundPhased(league: League, seedBase: number, runG
   const originalInjuries = league.injuries;
   let running = league.injuries ?? {};
   let current = league;
+  const played = countPlayedByTeam(league.schedule);
   const prepared: PreparedGame[] = [];
   for (const idx of order) {
-    const ready = prepareGame({ ...current, injuries: running }, idx, seedBase, running);
+    const ready = prepareGame({ ...current, injuries: running }, idx, seedBase, running, undefined, played, compact);
     current = { ...ready.league, injuries: originalInjuries };
     prepared.push(ready.prepared);
     const g = league.schedule[idx];
@@ -849,7 +917,8 @@ export async function simulateRoundPhased(league: League, seedBase: number, runG
   if (originalInjuries === undefined) delete current.injuries;
 
   const simulated = await runGames(prepared.map((p) => p.input));
-  for (let i = 0; i < prepared.length; i++) current = commitGame(current, prepared[i], simulated[i].result, simulated[i].evidence, simulated[i].feats);
+  current = { ...current, schedule: [...current.schedule] };
+  for (let i = 0; i < prepared.length; i++) current = commitGame(current, prepared[i], simulated[i].result, simulated[i].evidence, simulated[i].feats, true, compact);
   return current;
 }
 
@@ -861,13 +930,18 @@ export async function simulateRoundPhased(league: League, seedBase: number, runG
  * is blocked by a pending All-Star break - see `isAllStarBreakPending`.
  */
 export function simulateFullRound(league: League, seedBase = 1, liveCoaching?: Record<string, LiveCoachingCommand[]>): League {
-  const targetRound = league.schedule.find((g) => !g.played)?.round;
-  if (targetRound === undefined) return league;
-  let current = league;
-  while (current.schedule.find((g) => !g.played)?.round === targetRound) {
-    const next = simulateNextGame(current, seedBase, liveCoaching);
-    if (next === current) break; // blocked (All-Star break pending)
-    current = next;
+  const first = league.schedule.findIndex(g => !g.played);
+  if (first < 0 || gameBlocked(league, first)) return league;
+  const round = league.schedule[first].round;
+  const played = countPlayedByTeam(league.schedule);
+  let current = { ...league, schedule: [...league.schedule] };
+  for (let idx = first; idx < current.schedule.length; idx++) {
+    const game = current.schedule[idx];
+    if (game.played) continue;
+    if (game.round !== round || gameBlocked(current, idx)) break;
+    const { league: ready, prepared } = prepareGame(current, idx, seedBase, current.injuries ?? {}, liveCoaching?.[game.id], played);
+    current = commitGame(ready, prepared, simulateGame(prepared.input), undefined, undefined, true);
+    countPlayedGame(played, game);
   }
   return current;
 }
@@ -879,6 +953,24 @@ export function simulateRemainingSeason(league: League, seedBase = 1): League {
     const next = simulateFullRound(current, seedBase);
     if (next === current) break; // blocked (All-Star break pending) - stop instead of spinning forever
     current = next;
+  }
+  return current;
+}
+
+/** The same ordered prepare/engine/commit steps on an attempt-owned schedule. Replay logs
+ * stay available for training and feats during the commit and are never retained on the schedule. */
+export function simulateRemainingSeasonHeadless(league: League, seedBase: number, compact = false, stopAfterGame?: (league: League) => boolean): League {
+  let current = { ...league, schedule: [...league.schedule] };
+  const played = countPlayedByTeam(league.schedule);
+  for (let idx = 0; idx < current.schedule.length; idx++) {
+    const g = current.schedule[idx];
+    if (g.played) continue;
+    if (gameBlocked(current, idx)) break;
+    const { league: ready, prepared } = prepareGame(current, idx, seedBase, current.injuries ?? {}, undefined, played, true);
+    const result = simulateGame(compact ? { ...prepared.input, capture: 'simulation' } : prepared.input);
+    current = commitGame(ready, prepared, result, undefined, undefined, true, compact);
+    countPlayedGame(played, g);
+    if (stopAfterGame?.(current)) break;
   }
   return current;
 }

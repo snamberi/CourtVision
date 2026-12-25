@@ -12,7 +12,14 @@ export const FAVORITES_EVENT = 'courtvision:favorites';
 /** The extra chance to land your favourite player when a spin lands on his rarity. */
 export const FAV_BOOST = 0.15;
 
-export interface Favorites { team?: string; player?: string; /** His name and the team of his best season, for the profile card (older saves fill these in on the next search). */ playerName?: string; playerTeam?: string }
+export interface Favorites {
+  team?: string; player?: string; /** His name and the team of his best season, for the profile card (older saves fill these in on the next search). */ playerName?: string; playerTeam?: string;
+  /** Up to FAV_PLAYERS_MAX favourite players, top pick first (the top pick is `player` too, the one the wheels favour). */
+  players?: FavPlayer[];
+}
+export interface FavPlayer { id: string; name: string; team?: string }
+/** How many favourite players the profile shows. */
+export const FAV_PLAYERS_MAX = 5;
 
 /** Today's franchises by city (the game ships no official team names). */
 export const REAL_FRANCHISES: { id: string; city: string }[] = [
@@ -37,6 +44,17 @@ export function readFavorites(read: Read = localRead): Favorites {
     const out: Favorites = {};
     if (str(f.team)) out.team = str(f.team);
     if (str(f.player)) { out.player = str(f.player); if (str(f.playerName)) out.playerName = str(f.playerName); if (str(f.playerTeam)) out.playerTeam = str(f.playerTeam); }
+    if (Array.isArray(f.players)) {
+      const seen = new Set<string>(), list: FavPlayer[] = [];
+      for (const p of f.players as unknown[]) {
+        const r = (p ?? {}) as Record<string, unknown>, id = str(r.id), name = str(r.name);
+        if (!id || !name || seen.has(id) || list.length >= FAV_PLAYERS_MAX) continue;
+        seen.add(id); list.push(str(r.team) ? { id, name, team: str(r.team) } : { id, name });
+      }
+      // The top pick is the boosted player: when an older save set only `player`, it leads the list.
+      if (out.player && list[0]?.id !== out.player) { const i = list.findIndex(p => p.id === out.player); const top = i >= 0 ? list.splice(i, 1)[0] : out.playerName ? { id: out.player, name: out.playerName, ...(out.playerTeam ? { team: out.playerTeam } : {}) } : null; if (top) list.unshift(top); list.length = Math.min(list.length, FAV_PLAYERS_MAX); }
+      if (list.length) out.players = list;
+    }
     return out;
   } catch { return {}; }
 }
@@ -44,6 +62,20 @@ export function readFavorites(read: Read = localRead): Favorites {
 export function setFavorites(next: Favorites): void {
   try { localStorage.setItem(FAVORITES_KEY, JSON.stringify(next)); } catch { /* storage blocked */ }
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(FAVORITES_EVENT));
+}
+
+/** Your favourite players, top pick first: the list, or the one favourite an older save kept. */
+export function favoritePlayers(f: Favorites = readFavorites()): FavPlayer[] {
+  if (f.players?.length) return f.players;
+  return f.player && f.playerName ? [{ id: f.player, name: f.playerName, ...(f.playerTeam ? { team: f.playerTeam } : {}) }] : [];
+}
+
+/** Favourites with this player list; the first becomes the top pick the wheels favour. */
+export function withPlayers(f: Favorites, players: FavPlayer[]): Favorites {
+  const list = players.slice(0, FAV_PLAYERS_MAX), top = list[0];
+  const { player: _p, playerName: _n, playerTeam: _t, players: _l, ...rest } = f;
+  if (!top) return rest;
+  return { ...rest, player: top.id, playerName: top.name, ...(top.team ? { playerTeam: top.team } : {}), players: list };
 }
 
 /** Your favourite team among these team ids (or the city it played in back then), if it is there. */

@@ -1,8 +1,9 @@
 import type { NbaHistory, HistPlayer, HistSeasonRow } from '../history/nbaHistoryData';
-import { NBA_HISTORY_DATASET } from '../history/datasetInfo';
+import { CARD_HISTORICAL_ATTRIBUTES, NBA_HISTORY_DATASET } from '../history/datasetInfo';
 import { seedFor } from '../history/historicalLeague';
 import { buildRealPlayer } from '../history/realPlayers';
 import type { PlayerSeason } from '../simulation/types';
+import { archiveOverall } from '../history/impactProfiles';
 
 /*
  * League Hunt cards: one card is one real season of one real player ("1996 Michael Jordan"). Ratings come from the
@@ -22,6 +23,8 @@ export interface HuntCard {
   /** Season END year (1996 = 1995-96). */
   end: number;
   ovr: number;
+  /** Historical calibration used when building attributes from this card. */
+  referenceOverall?: number;
   pos: string;
   team: string;
   teamName: string;
@@ -33,7 +36,7 @@ export interface HuntCard {
 }
 
 const NBA = new Set(['BAA', 'NBA']);
-export const seasonLabel = (end: number) => `${end - 1}-${String(end).slice(2)}`;
+export const seasonLabel = (end: number) => String(end);
 
 export interface CardPool {
   cards: HuntCard[];
@@ -48,7 +51,7 @@ const pools = new WeakMap<NbaHistory, CardPool>();
 export function cardPool(h: NbaHistory): CardPool {
   const cached = pools.get(h);
   if (cached) return cached;
-  const raw: Omit<HuntCard, 'rarity' | 'cost'>[] = [];
+  const raw: (Omit<HuntCard, 'rarity' | 'cost' | 'referenceOverall'> & { referenceOverall: number })[] = [];
   const teamNames = new Map(h.teams.map(t => [`${t.abbr}|${t.season}`, t.name]));
   const franchises = new Map(h.teams.map(t => [`${t.abbr}|${t.season}`, t.franchise ?? t.abbr]));
   for (const p of h.players) {
@@ -64,16 +67,17 @@ export function cardPool(h: NbaHistory): CardPool {
       if (g < 25 || !rating) continue;
       const team = rs.filter(r => !r.isAggregate).at(-1)?.team ?? agg.team;
       const per = (v: number | null) => (v == null || !g ? 0 : Math.round(v / g * 10) / 10);
-      raw.push({ id: `${p.id}@${end}`, playerId: p.id, name: p.displayName, end, ovr: rating.ovr, pos: shortPos(agg.pos ?? p.pos), team, teamName: teamNames.get(`${team}|${end}`) ?? team, franchise: franchises.get(`${team}|${end}`) ?? team,
+      raw.push({ id: `${p.id}@${end}`, playerId: p.id, name: p.displayName, end, ovr: archiveOverall(h, agg, rating.ovr), referenceOverall: rating.ovr,
+        pos: shortPos(agg.pos ?? p.pos), team, teamName: teamNames.get(`${team}|${end}`) ?? team, franchise: franchises.get(`${team}|${end}`) ?? team,
         ppg: per(agg.stats.pts), rpg: per(agg.stats.trb), apg: per(agg.stats.ast) });
     }
   }
   // Rarity by rating across all of history: the top 2% are Legendary, the next 8% Epic, the next 25% Rare.
-  const sorted = raw.map(c => c.ovr).sort((a, b) => b - a);
+  const sorted = raw.map(c => c.referenceOverall).sort((a, b) => b - a);
   const at = (share: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))];
   const cut = { legendary: at(0.02), epic: at(0.1), rare: at(0.35) };
   const cards: HuntCard[] = raw.map(c => {
-    const rarity: Rarity = c.ovr >= cut.legendary ? 'legendary' : c.ovr >= cut.epic ? 'epic' : c.ovr >= cut.rare ? 'rare' : 'common';
+    const rarity: Rarity = c.referenceOverall >= cut.legendary ? 'legendary' : c.referenceOverall >= cut.epic ? 'epic' : c.referenceOverall >= cut.rare ? 'rare' : 'common';
     return { ...c, rarity, cost: RARITY_COST[rarity] };
   });
   const pool: CardPool = { cards, byId: new Map(cards.map(c => [c.id, c])), byRarity: { common: [], rare: [], epic: [], legendary: [] } };
@@ -92,10 +96,10 @@ function shortPos(pos: string | null): string {
 export function cardPlayer(h: NbaHistory, card: HuntCard, teamId: string, bonus = 0): PlayerSeason {
   const p: HistPlayer | undefined = h.byId.get(card.playerId);
   if (!p) throw new Error(`Unknown player ${card.playerId}`);
-  const seed = seedFor(h, p, card.end, [card.end]);
+  const seed = seedFor(h, p, card.end, [card.end], CARD_HISTORICAL_ATTRIBUTES);
   const row: HistSeasonRow | undefined = (h.seasonsByPlayer.get(p.idx) ?? []).find(r => r.season === card.end && NBA.has(r.league));
   const age = row?.age ?? 27;
-  const ovr = Math.max(25, Math.min(99, card.ovr + bonus));
+  const ovr = Math.max(25, Math.min(99, (card.referenceOverall ?? card.ovr) + bonus));
   const player = buildRealPlayer({ ...seed, rating: { ...seed.rating, ovr } }, String(card.end - 1), teamId, age, ovr, NBA_HISTORY_DATASET);
   return { ...player, playerId: `${card.name} '${String(card.end).slice(2)}`, seasonStats: undefined, careerHistory: [] };
 }

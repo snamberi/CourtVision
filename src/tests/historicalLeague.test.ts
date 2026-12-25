@@ -1,8 +1,12 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { loadHistoryForTests } from './helpers/nbaHistoryFixture';
 import type { NbaHistory } from '../history/nbaHistoryData';
-import { buildHistoricalLeague, supportedStartYears } from '../history/historicalLeague';
+import { buildHistoricalLeague, seedFor, supportedStartYears } from '../history/historicalLeague';
+import { buildRealPlayer, type HistoricalAttributeModel } from '../history/realPlayers';
+import { CURRENT_HISTORICAL_ATTRIBUTES, NBA_HISTORY_DATASET } from '../history/datasetInfo';
 import { calculateOverall } from '../simulation/engine/overall';
+import { applyThreePointOverride, freeThrowMakeProbability, THREE_POINT_TYPES } from '../simulation/engine/shot';
+import { buildStaticOnCourt } from '../simulation/engine/game';
 import { careerSummary } from '../simulation/careerStats';
 import { isRookieEligible } from '../simulation/rookieEligibility';
 import type { League } from '../simulation/league';
@@ -15,6 +19,72 @@ let l2016: { league: League; extras: GMLeagueExtras };
 beforeAll(async () => { h = await loadHistoryForTests(); l2016 = buildHistoricalLeague(h, 2016, { realDevelopment: true, difficulty: 'normal', seed: 1 }); }, 120_000);
 const everyone = (l: { league: League; extras: GMLeagueExtras }) => [...l.league.teams.flatMap(t => t.seasons), ...l.extras.freeAgents];
 const find = (l: { league: League; extras: GMLeagueExtras }, name: string) => everyone(l).find(p => p.playerId === name);
+
+function fromArchive(id: string, end: number, age: number, model: HistoricalAttributeModel = CURRENT_HISTORICAL_ATTRIBUTES) {
+  const seed = seedFor(h, h.byId.get(id)!, end, [end - 1, end - 2, end], model);
+  return buildRealPlayer(seed, String(end - 1), null, age, seed.rating.ovr, NBA_HISTORY_DATASET);
+}
+
+it('keeps historical shot and defensive specialties independent of overall', () => {
+  const oldCurry = fromArchive('curryst01', 2026, 37, 'season-v1');
+  const curry = fromArchive('curryst01', 2026, 37);
+  const shaq = fromArchive('onealsh01', 2000, 27);
+  const wallace = fromArchive('wallabe01', 2004, 27);
+  expect(curry.attributes.offense.threePoint).toBeGreaterThan(shaq.attributes.offense.threePoint + 35);
+  expect(curry.attributes.defense.interiorDefense).toBeLessThan(wallace.attributes.defense.interiorDefense - 30);
+  expect(curry.attributes.defense.perimeterDefense).toBeLessThan(oldCurry.attributes.defense.perimeterDefense);
+  expect(curry.attributes.offense.standingDunk).toBeLessThan(shaq.attributes.offense.standingDunk);
+  expect(curry.attributes.mental.clutch).toBe(oldCurry.attributes.mental.clutch);
+  const curryLine = curry.real!.impact!.role!.freeThrows!;
+  const shaqLine = shaq.real!.impact!.role!.freeThrows!;
+  expect(oldCurry.real?.impact?.role?.freeThrows).toBeUndefined();
+  expect(curryLine.attemptsPerFieldGoal).toBeLessThan(shaqLine.attemptsPerFieldGoal);
+  expect(freeThrowMakeProbability(curryLine.rating, 1, undefined, curryLine)).toBeCloseTo(.92, 2);
+  expect(freeThrowMakeProbability(curryLine.rating, 1.2, undefined, curryLine)).toBeLessThan(curryLine.accuracy);
+  expect(freeThrowMakeProbability(shaqLine.rating, 1, undefined, shaqLine)).toBeLessThan(.57);
+});
+
+it('turns recorded shot shares and playmaking into distinct on-court tendencies', () => {
+  const curry = fromArchive('curryst01', 2016, 27);
+  const before = fromArchive('curryst01', 2016, 27, 'season-v2');
+  const shaq = fromArchive('onealsh01', 2000, 27);
+  const wilt = fromArchive('chambwi01', 1962, 25);
+  const threeWeight = (player: typeof curry) => THREE_POINT_TYPES.reduce((total, type) => total + player.tendencies.shot[type], 0);
+  // Season-v3 only added tendencies; season-v4 also rebuilt athleticism and defense.
+  expect(fromArchive('curryst01', 2016, 27, 'season-v3').attributes).toEqual(before.attributes);
+  expect(curry.attributes.offense.threePoint).toBe(before.attributes.offense.threePoint);
+  expect(Object.values(curry.tendencies.shot).reduce((total, w) => total + w, 0)).toBe(100);
+  expect(threeWeight(curry)).toBe(Math.round(100 * 886 / 1598));
+  expect(threeWeight(shaq)).toBeLessThanOrEqual(1);
+  expect(threeWeight(wilt)).toBe(0);
+  expect(curry.tendencies.role.pnrBallHandler).toBeGreaterThan(shaq.tendencies.role.pnrBallHandler);
+  expect(shaq.tendencies.role.postUp).toBeGreaterThan(curry.tendencies.role.postUp);
+  expect(shaq.tendencies.role.pnrScreener).toBeGreaterThan(curry.tendencies.role.pnrScreener);
+  expect(curry.tendencies.driving.driveFrequency).toBeGreaterThan(shaq.tendencies.driving.driveFrequency);
+  expect(buildStaticOnCourt(curry, [], false, 0).driving).toEqual(curry.tendencies.driving);
+  expect(buildStaticOnCourt(before, [], false, 0).driving).toBeUndefined();
+  expect(applyThreePointOverride(wilt.tendencies.shot, 12, 1, true).aboveBreak3).toBeGreaterThan(0);
+});
+
+it('uses measured specialties, stabilizes small samples and assigns no identity-based attribute noise', () => {
+  const curry = fromArchive('curryst01', 2016, 27);
+  const shortSeason = fromArchive('curryst01', 2020, 27);
+  const shaq = fromArchive('onealsh01', 2000, 27);
+  const kerr = fromArchive('kerrst01', 1996, 27);
+  const wilt = fromArchive('chambwi01', 1962, 27);
+  expect(curry.real?.attributeSeason).toBe(2016);
+  expect(curry.attributes.offense.threePoint).toBeGreaterThanOrEqual(95);
+  expect(shortSeason.attributes.offense.threePoint).toBeGreaterThan(78);
+  expect(kerr.attributes.offense.threePoint).toBeGreaterThan(90);
+  expect(shaq.attributes.offense.freeThrow).toBeLessThan(30);
+  expect(shaq.attributes.offense.passing).toBeLessThan(curry.attributes.offense.passing);
+  expect(shaq.attributes.defense.block).toBeGreaterThan(curry.attributes.defense.block);
+  expect(wilt.attributes.offense.threePoint).toBeLessThan(60);
+  expect(wilt.attributes.defense.defensiveRebounding).toBeGreaterThan(curry.attributes.defense.defensiveRebounding);
+  const seed = seedFor(h, h.byId.get('curryst01')!, 2016, [2015, 2016]);
+  const fromSameData = buildRealPlayer({ ...seed, id: 'different-id' }, curry.season, null, curry.age, seed.rating.ovr, NBA_HISTORY_DATASET);
+  expect(fromSameData.attributes).toEqual(curry.attributes);
+});
 
 describe('historical NBA league (2016-17 start)', () => {
   it('opens 2016-17 unplayed with history through 2015-16 only', () => {
@@ -44,7 +114,8 @@ describe('historical NBA league (2016-17 start)', () => {
     // Rating: Court Vision's own, from his 2015-16 statistics (he was the league's most productive player).
     expect(curry.real!.rating).toMatchObject({ source: 'stats', startYear: 2016 });
     expect(curry.real!.rating.ovr).toBeGreaterThanOrEqual(88);
-    expect(Math.abs(calculateOverall(curry) - curry.real!.rating.ovr)).toBeLessThanOrEqual(1);
+    expect(calculateOverall(curry)).toBeGreaterThanOrEqual(85);
+    expect(calculateOverall(curry)).toBeGreaterThan(calculateOverall(find(l2016, 'Klay Thompson')!));
     expect(isRookieEligible(curry)).toBe(false);
   });
 

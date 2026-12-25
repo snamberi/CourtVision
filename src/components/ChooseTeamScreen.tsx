@@ -1,9 +1,10 @@
 import { lazy, Suspense, useState } from 'react';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
-import { calculateOverall } from '../simulation/engine/overall';
+import { displayOverall } from '../simulation/engine/overall';
 import { PlayerNameTag } from './PlayerAvatar';
 import { PixelIcon } from './PixelIcon';
+import { changeFranchiseRole, FRANCHISE_ROLES, type FranchiseRole } from '../simulation/coachOnly';
 import { defaultTeam } from '../profile/favorites';
 
 const ExpansionDraftBoard = lazy(() => import('./ExpansionDraftBoard').then(m => ({ default: m.ExpansionDraftBoard })));
@@ -16,6 +17,7 @@ interface Props {
 }
 
 export function ChooseTeamScreen({ league, extras, onConfirm, onBack }: Props) {
+  const [role, setRole] = useState<FranchiseRole>('combined');
   const [mode, setMode] = useState<'pick' | 'create' | 'own'>('pick');
   // Your favourite team (Profile) is picked for you when it is in this league; any team can still be chosen.
   const [pickedTeamId, setPickedTeamId] = useState(() => defaultTeam(league.teams.map(t => t.teamId)));
@@ -23,13 +25,13 @@ export function ChooseTeamScreen({ league, extras, onConfirm, onBack }: Props) {
   const avgOverall = (teamId: string) => {
     const t = league.teams.find((x) => x.teamId === teamId);
     if (!t || t.seasons.length === 0) return 0;
-    return Math.round(t.seasons.reduce((s, p) => s + calculateOverall(p), 0) / t.seasons.length);
+    return Math.round(t.seasons.reduce((s, p) => s + displayOverall(p), 0) / t.seasons.length);
   };
 
-  const confirmPick = () => onConfirm(league, extras, pickedTeamId);
+  const confirmPick = () => onConfirm(changeFranchiseRole(league, role), extras, pickedTeamId);
   const pickedTeam = league.teams.find(team => team.teamId === pickedTeamId);
   const previewPlayers = [...(pickedTeam?.seasons ?? [])]
-    .sort((a, b) => calculateOverall(b) - calculateOverall(a)).slice(0, 5);
+    .sort((a, b) => displayOverall(b) - displayOverall(a)).slice(0, 5);
 
   return (
     <main className="franchise-team-entry">
@@ -44,6 +46,9 @@ export function ChooseTeamScreen({ league, extras, onConfirm, onBack }: Props) {
 
       {(mode === 'pick' || mode === 'own') && (
         <section className="franchise-home-card franchise-team-picker">
+          {mode === 'pick' && <label>What do you want to control?<select value={role} onChange={e => setRole(e.target.value as FranchiseRole)}>
+            {FRANCHISE_ROLES.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+          </select><small>{FRANCHISE_ROLES.find(item => item.id === role)?.detail}</small></label>}
           {mode === 'own' && <p>Hire a GM to run the roster while you handle the budget, arena, and league votes.</p>}
           <label>Team<select aria-label={mode === 'own' ? 'Team to own' : 'Team to manage'} className="year-input" value={pickedTeamId} onChange={(e) => setPickedTeamId(e.target.value)}>
             {league.teams.map((t) => (
@@ -54,7 +59,7 @@ export function ChooseTeamScreen({ league, extras, onConfirm, onBack }: Props) {
             <h2>Top players</h2>
             <ul>{previewPlayers.map(player => <li key={player.playerId}>
               <PlayerNameTag playerId={player.playerId} teamId={player.teamId} jerseyNumber={player.jerseyNumber} size={26} />
-              <span>{calculateOverall(player)} OVR</span>
+              <span>{displayOverall(player)} OVR</span>
             </li>)}</ul>
           </div>}
           {mode === 'own'

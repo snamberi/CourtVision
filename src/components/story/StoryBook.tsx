@@ -1,3 +1,4 @@
+import { displayRating } from '../../simulation/engine/overall';
 import { useState } from 'react';
 import { ordinal, gameScore, PATHS, type JournalEntry, type StoryState } from '../../story/story';
 import { SEASON_STOPS, type NbaCtx, type NbaStop, type StoryNba } from '../../story/storyNba';
@@ -80,7 +81,7 @@ function peopleOf(s: StoryState, ctx: NbaCtx | null): Person[] {
   const seen = (id: string) => !!s.nba?.seen.includes(id);
   const nba = !!s.nba;
   const ice = ctx?.iceRetired ? 'Retired. Still posts photos from Carver Park.'
-    : ctx?.ice ? `${ctx.ice.teamName} · ${ctx.ice.ppg} points a game · OVR ${ctx.ice.ovr}`
+    : ctx?.ice ? `${ctx.ice.teamName} · ${ctx.ice.ppg} points a game · OVR ${displayRating(ctx.ice.ovr)}`
       : s.draft?.icePick ? `Drafted ${ordinal(s.draft.icePick)} by ${s.draft.iceTeam}.`
         : has('aauIce') ? 'Your AAU teammate, for one summer.' : 'The city\'s best player. For now.';
   return [

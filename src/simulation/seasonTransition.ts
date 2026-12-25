@@ -50,7 +50,7 @@ import { retireLegendJerseys } from './jerseyRetirement';
 import { offseasonCarousel } from './coachingCarousel';
 import { settleStaffOffers } from './staffPoaching';
 import { collectPlayerIds } from './playerIds';
-import { computeSeasonAwards, type SeasonAwards, type SeasonAwardsOptions, type AwardWinner } from './awards';
+import { computeSeasonAwards, type SeasonAwards, type SeasonAwardsOptions, type AwardVote, type AwardWinner } from './awards';
 import type { LeagueRulesSettings } from './leagueRules';
 import { followsRealDevelopment, ratingsHeld, LOCKED_KEEPS_PLAYING } from './realDevelopmentGate';
 import { applyRealDevelopment, markRealFallback, realCareerContinues, realDevelopmentNote } from '../history/realDevelopment';
@@ -60,6 +60,8 @@ export interface ChampionshipInfo {
   teamId: string | null;
   teamName: string | null;
   fmvp: AwardWinner | null;
+  /** The Finals MVP vote, archived with the season. */
+  fmvpVote?: AwardVote;
 }
 
 /**
@@ -98,9 +100,10 @@ export function rollFreeAgentsForward(league: League, freeAgents: PlayerSeason[]
     if (fa.season === newSeason) { out.push(fa); continue; }
     const lastTeam = fa.seasonStints?.at(-1)?.teamId ?? priorTeamId(fa);
     const stats = fa.seasonStats;
-    const played = !!stats && (stats.gamesPlayed > 0 || (fa.playoffStats?.gamesPlayed ?? 0) > 0);
-    const archived: CareerSeasonRecord | null = played ? {
-      season: fa.season, teamId: lastTeam, age: fa.age, overall: calculateOverall(fa), // his own season label (older saves could be a year behind)
+    const played = (stats?.gamesPlayed ?? 0) > 0 || (fa.playoffStats?.gamesPlayed ?? 0) > 0;
+    // The Career timeline records seasons spent entirely unsigned as zero-game years.
+    const archived: CareerSeasonRecord | null = played || fa.careerPlayer ? {
+      season: fa.season, teamId: played ? lastTeam : null, age: fa.age, overall: calculateOverall(fa), // his own season label (older saves could be a year behind)
       stats: stats ?? emptySeasonStatTotals(), milestones: fa.seasonMilestones ?? emptySeasonMilestones(),
       ...(fa.playoffStats ? { playoffStats: fa.playoffStats } : {}),
       ...(advanced.get(fa.playerId) ? { advanced: advanced.get(fa.playerId) } : {}),
@@ -419,6 +422,8 @@ export function beginNewSeasonRoster(
     dpoyPlayerId: seasonAwards.dpoy?.playerId ?? null,
     royPlayerId: seasonAwards.roy?.playerId ?? null,
     fmvpPlayerId: championship?.fmvp?.playerId ?? null,
+    ...(championship?.fmvp?.teamId && championship.teamId && championship.fmvp.teamId !== championship.teamId ? { fmvpTeamId: championship.fmvp.teamId, fmvpTeamName: championship.fmvp.teamName } : {}),
+    ...(championship?.fmvpVote ? { fmvpVote: championship.fmvpVote } : {}),
     allStarGameMVPPlayerId: league.allStarWeekend?.season === previousSeason ? league.allStarWeekend.mvp?.playerId ?? null : null,
     threePointChampionId: league.allStarWeekend?.season === previousSeason ? league.allStarWeekend.threePointChampionId ?? null : null,
     dunkChampionId: league.allStarWeekend?.season === previousSeason ? league.allStarWeekend.dunkChampionId ?? null : null,
@@ -455,6 +460,7 @@ export function beginNewSeasonRoster(
     draftClass,
     draftWorkouts: keepWorkouts ? extras.draftWorkouts ?? {} : {},
     draftOrder,
+    draftQueue: keepWorkouts && extras.draftQueue ? Object.fromEntries(Object.entries(extras.draftQueue).map(([team, queue]) => [team, { ...queue, season: newSeason }])) : undefined,
     draftAssetIds: Object.fromEntries(standingsDraftOrder.map((originalTeam, slot) => [slot, `${draftYear}-R${slot < teams.length ? 1 : 2}-${originalTeam}`])),
     futurePicks,
     draftDayOpen: true,

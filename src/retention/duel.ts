@@ -20,6 +20,8 @@ export interface Duel {
   co?: { tips?: boolean; clock?: boolean; mixed?: boolean };
   /** A custom category ("team-LAL+d1990"): the friend drafts from the same one. */
   cc?: string;
+  /** The solo opponent rules used to get the challenger's score. Old links use the original rules. */
+  harderOpponents?: boolean;
   /** Who sent it and how they did. */
   n: string; r: DuelResult;
 }
@@ -42,6 +44,7 @@ export function decodeDuel(code: string): Duel | null {
     return { v: 1, m: d.m, s: d.s!, ...(d.deck ? { deck: clean(d.deck, 20) } : {}), ...(d.diff ? { diff: clean(d.diff, 20) } : {}), ...(d.pm ? { pm: d.pm } : {}), ...(d.vw && typeof d.vw === 'object' ? { vw: { numbers: !!d.vw.numbers, colors: d.vw.colors !== false } } : {}),
       ...(typeof d.cc === 'string' && /^[a-z0-9-]+(\+[a-z0-9-]+){0,2}$/i.test(d.cc) && d.cc.length <= 80 ? { cc: d.cc } : {}),
       ...(d.co && typeof d.co === 'object' ? { co: { ...(d.co.tips ? { tips: true } : {}), ...(d.co.clock ? { clock: true } : {}), ...(d.co.mixed ? { mixed: true } : {}) } } : {}),
+      ...(d.harderOpponents === true ? { harderOpponents: true } : {}),
       n: clean(d.n, 24) || 'A friend', r: { score: Math.round(d.r.score), line: clean(d.r.line, 60), won: !!d.r.won } };
   } catch { return null; }
 }

@@ -4,7 +4,8 @@ import '../extrasRooms.css';
 import { PageJumps } from '../PageJumps';
 import { useEffect, useState } from 'react';
 import { listCareers } from '../../career/storage';
-import { careerShelf, careerResume, isSandboxCareer, type CareerMeta } from '../../career/career';
+import { careerShelf, careerResume, type CareerMeta } from '../../career/career';
+import { countsForCareerRewards } from '../../career/modes';
 import { loadRecords, loadAlbum, type HuntRecords } from '../../hunt/storage';
 import { readLegacy, legacyTotals, LEGACY_EVENT, type GmLegacy } from '../../storage/gmLegacy';
 import { ACHIEVEMENTS } from '../../simulation/frontOffice';
@@ -16,7 +17,6 @@ import { PixelIcon } from '../PixelIcon';
 import { PlayerAvatar } from '../PlayerAvatar';
 import { HallOfFame } from '../career/CareerMode';
 import { LegacyPanel } from '../FrontOfficePanels';
-import { FavoritesPanel } from '../FavoritesPanel';
 import { ProfilePanel } from '../ProfilePanel';
 import { TrophyCase } from '../TrophyCase';
 import { RelicShelf } from '../relics/RelicShelf';
@@ -59,7 +59,7 @@ export function ProfileHub({ onExit, onCloset, initialTab = 'profile' }: { onExi
   }, []);
 
   // Create Anything careers are just for fun: not on your shelf or in your Hall of Fame.
-  const all = (careers ?? []).filter(m => !isSandboxCareer(m));
+  const all = (careers ?? []).filter(countsForCareerRewards);
   const shelf = all.flatMap(careerShelf);
   const count = (k: string) => shelf.filter(e => e.key === k).length;
   const best = [...all].filter(m => m.retired).sort((a, b) => b.retired!.legacy - a.retired!.legacy)[0];
@@ -78,7 +78,7 @@ export function ProfileHub({ onExit, onCloset, initialTab = 'profile' }: { onExi
     <SectionLinks label="Profile sections" options={TABS} current={tab} onSelect={setTab} />
     <PageJumps />
 
-    {tab === 'profile' && <ProfilePanel onCloset={onCloset} extras={<><div className="profile-extras"><LegacyPanel legacy={legacy} compact /><FavoritesPanel /></div><TrophyCase /><RelicShelf /></>} />}
+    {tab === 'profile' && <ProfilePanel onCloset={onCloset} extras={<><div className="profile-extras"><LegacyPanel legacy={legacy} compact /></div><TrophyCase /><RelicShelf /></>} />}
     {tab === 'achievements' && <ModeAchievements stats={modes} rarity={rarity} />}
 
     {tab === 'trophies' && <>
@@ -121,7 +121,7 @@ export function ProfileHub({ onExit, onCloset, initialTab = 'profile' }: { onExi
       <h2><PixelIcon name="chart" size={18} /> Rebuild Challenge</h2>
       <ul className="locker-achievements">{SCENARIOS.map(sc => { const r = rebuild[sc.id]; return <li key={sc.id} className={r?.titleIn ? 'got' : ''}>
         <PixelTrophy award="champion" size={30} dim={!r?.titleIn} />
-        <div><b>{sc.title}</b><small>{sc.team} {sc.startYear}-{String(sc.startYear + 1).slice(2)} · {r ? `${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)} · best ${r.best.toLocaleString()}${r.titleIn ? ` · title in year ${r.titleIn}` : ''}` : 'Not played yet'}</small></div>
+        <div><b>{sc.title}</b><small>{sc.team} {formatSeasonYear(sc.startYear)} · {r ? `${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)} · best ${r.best.toLocaleString()}${r.titleIn ? ` · title in year ${r.titleIn}` : ''}` : 'Not played yet'}</small></div>
       </li>; })}</ul>
     </section>
 

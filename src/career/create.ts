@@ -19,7 +19,7 @@ export type Progress = Record<CategoryId, number>;
 export const MAX_PROGRESS = 1.15;
 export const START_AGE = 19;
 
-export interface Identity { name: string; pos: Position; jersey: number; hometown?: string }
+export interface Identity { name: string; pos: Position; jersey: number; hometown?: string; nationality?: string }
 /** How much of his prime a rookie brings: late bloomers start further back and peak a little higher. */
 export type Readiness = 'raw' | 'balanced' | 'ready' | 'exact';
 export const READINESS: Record<Readiness, { name: string; blurb: string; start: number; primeBonus: number }> = {
@@ -103,7 +103,7 @@ export function buildPlayer(id: Identity, prime: Prime, progress: Progress, read
   p = withLocks(p, locks);
   const rng = new RNG(seed);
   const positions = positionsFrom(id.pos, prime.size['physical.heightInches']);
-  p = { ...p, positions, jerseyNumber: id.jersey, source: 'user', firstName: id.name.split(' ')[0], lastName: id.name.split(' ').slice(1).join(' ') || id.name,
+  p = { ...p, positions, jerseyNumber: id.jersey, source: 'user', nationality: id.nationality, firstName: id.name.split(' ')[0], lastName: id.name.split(' ').slice(1).join(' ') || id.name,
   };
   p = { ...p, tendencies: tendenciesFor(p), ballHandlerPriority: clamp(categoryScore(vals.playmaking) - 10 + rng.nextInt(5), 5, 95) };
   const overall = calculateOverall(p);
@@ -255,4 +255,15 @@ export function rollPotential(seed: number, roll: number): { tier: PotentialTier
   let x = rng.next(), tier = POTENTIAL_TIERS[0];
   for (const t of POTENTIAL_TIERS) { tier = t; if ((x -= t.odds) < 0) break; }
   return { tier, budget: tier.budget + rng.nextInt(21) - 10 };
+}
+
+export type PreDraftWorkout = 'skip' | 'standard' | 'max';
+export function preDraftWorkout(prime: Prime, seed: number, workout: PreDraftWorkout) {
+  const rng = new RNG(seed + 51051);
+  const effort = workout === 'max' ? 2 : workout === 'standard' ? 1 : 0;
+  const risk = workout === 'max' ? 24 : workout === 'standard' ? 6 : 0;
+  const setback = effort > 0 && rng.next() * 100 < risk;
+  const score = effort === 0 ? 0 : categoryScore(prime.athleticism) * 0.55 + categoryScore(prime.iq) * 0.45 + effort * 3;
+  return { risk, setback, interest: setback ? -4 : effort ? Math.round((score - 45) / 9) : 0,
+    development: setback ? -0.08 : effort * 0.04 };
 }

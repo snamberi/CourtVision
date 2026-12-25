@@ -1,7 +1,7 @@
 import type { League } from '../simulation/league';
 import type { PlayerSeason } from '../simulation/types';
 import { RNG } from '../simulation/engine/rng';
-import { calculateOverall } from '../simulation/engine/overall';
+import { gameOverall } from '../simulation/engine/overall';
 import { hostOf, isGamesYear, type Medal, type WorldMedal } from './data';
 import {
   countryOf, pickTeam, selectField, startTournament, playAll, podium, placings, tournamentAwards, medalOf,
@@ -40,6 +40,7 @@ export interface LeagueWorldGames {
   coach?: string;
   /** A Games waiting for you to pick your twelve and play it (when you coach a country). */
   pending?: { year: number; city: string; host: string };
+  careerDecision?: { year: number; playerId: string; play: boolean };
 }
 
 /** The calendar year of the summer the league is in (the draft and free agency). */
@@ -73,14 +74,22 @@ export function poolsOf(players: PlayerSeason[]): Map<string, PlayerSeason[]> {
 /** The twelve national teams for a year (your country with your picks, when you coach one). */
 export function buildTeams(league: League, freeAgents: PlayerSeason[], year: number, seed: number, mine?: { country: string; chosen: string[] }): { teams: Map<string, NationalTeam>; host: string; city: string } {
   const { city, country: host } = hostOf(year);
-  const players = eligiblePlayers(league, freeAgents);
+  const decision = league.worldGames?.careerDecision;
+  const selected = decision?.year === year ? decision : undefined;
+  const players = eligiblePlayers(league, freeAgents).filter(p => selected?.play !== false || p.playerId !== selected.playerId);
   const pools = poolsOf(players);
-  const field = selectField(pools, host);
+  const ratingBalance = league.settings.ratingBalance;
+  const field = selectField(pools, host, ratingBalance);
+  const invited = selected?.play ? players.find(player => player.playerId === selected.playerId) : undefined;
+  const invitedCountry = invited && countryOf(invited);
+  if (invitedCountry && !field.includes(invitedCountry)) field[field.length - 1] = invitedCountry;
   if (mine && !field.includes(mine.country)) field[field.length - 1] = mine.country;
   const rng = new RNG(seed), used = new Set(players.map(p => p.playerId));
   // Older stars sometimes stay home for the summer.
   const declines = (p: PlayerSeason) => p.age >= 34 && rng.next() < 0.5;
-  const teams = new Map(field.map(c => [c, pickTeam(c, pools.get(c) ?? [], { rng, season: String(league.season ?? year), used, declines, chosen: mine?.country === c ? mine.chosen : undefined })]));
+  const teams = new Map(field.map(c => [c, pickTeam(c, pools.get(c) ?? [], { rng, ratingBalance,
+    season: String(league.season ?? year), used, declines, chosen: mine?.country === c ? mine.chosen : undefined,
+    invited: selected?.play ? selected.playerId : undefined })]));
   return { teams, host, city };
 }
 
@@ -106,6 +115,9 @@ export function applyResults(league: League, freeAgents: PlayerSeason[], s: WGSt
   const injuries = { ...(league.injuries ?? {}) };
   const update = (p: PlayerSeason): PlayerSeason => {
     const line = played.get(p.playerId);
+    const decision = league.worldGames?.careerDecision;
+    if (decision?.year === record.year && !decision.play && decision.playerId === p.playerId && p.training)
+      return { ...p, training: { ...p.training, workload: Math.max(0, p.training.workload - 18) } };
     if (!line || countryOf(p) !== line.country) return p;
     let next = p;
     const medal: Medal | null = medalOf(s, line.country);
@@ -114,7 +126,7 @@ export function applyResults(league: League, freeAgents: PlayerSeason[], s: WGSt
       next = { ...next, worldGames: [...(next.worldGames ?? []), m] };
       if (next.morale) next = { ...next, morale: { ...next.morale, score: Math.min(100, next.morale.score + (medal === 'gold' ? 6 : 3)) } };
     }
-    if (p.age <= 24 && line.g >= 3) next = { ...next, development: { ...next.development, potential: Math.max(calculateOverall(next), Math.min(99, next.development.potential + 1)) } };
+    if (p.age <= 24 && line.g >= 3) next = { ...next, development: { ...next.development, potential: Math.max(gameOverall(next, league.settings.ratingBalance), Math.min(99, next.development.potential + 1)) } };
     if (league.settings.injuriesEnabled && p.teamId && rng.next() < 0.012 * league.settings.injuryFrequencyMultiplier) {
       const games = 3 + rng.nextInt(8);
       injuries[p.playerId] = { playerId: p.playerId, teamId: p.teamId, severity: 'minor', gamesRemaining: games, totalGames: games } as NonNullable<League['injuries']>[string];
@@ -146,7 +158,7 @@ export function runWorldGamesIfDue(league: League, freeAgents: PlayerSeason[], s
     return { league: { ...league, worldGames: { ...(league.worldGames ?? { history: [] }), pending: { year, city, host } } }, freeAgents, pending: true };
   }
   const { teams } = buildTeams(league, freeAgents, year, seed);
-  const s = playAll(startTournament([...teams.values()], year, city, host, seed), teams);
+  const s = playAll(startTournament([...teams.values()], year, city, host, seed, league.settings.ratingBalance), teams);
   const record = recordOf(s);
   const out = applyResults(league, freeAgents, s, record, seed);
   return { ...out, record };
@@ -161,6 +173,6 @@ export function resolvePending(league: League, freeAgents: PlayerSeason[], seed:
   const p = league.worldGames?.pending;
   if (!p) return { league, freeAgents };
   const { teams } = buildTeams(league, freeAgents, p.year, seed);
-  const s = playAll(startTournament([...teams.values()], p.year, p.city, p.host, seed), teams);
+  const s = playAll(startTournament([...teams.values()], p.year, p.city, p.host, seed, league.settings.ratingBalance), teams);
   return applyResults(league, freeAgents, s, recordOf(s), seed);
 }

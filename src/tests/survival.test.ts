@@ -29,8 +29,9 @@ describe('Survival', () => {
     expect(run.dealt.length).toBe(DEALT);
     const cards = run.dealt.map(id => cardPool(h).byId.get(id)!);
     expect(new Set(cards.map(c => c.playerId)).size).toBe(DEALT);
-    expect(cards.filter(c => c.pos.includes('C')).length).toBeGreaterThanOrEqual(3);
-    expect(Math.min(...cards.map(c => c.ovr))).toBeGreaterThanOrEqual(68);
+    expect(cards.filter(c => c.pos.includes('C'))).toHaveLength(4);
+    expect(cards.filter(c => c.rarity === 'legendary')).toHaveLength(3);
+    expect(cards.filter(c => c.rarity === 'epic')).toHaveLength(DEALT - 3);
     // Same seed, same deal.
     expect(newSurvivalRun(h, 11).dealt).toEqual(run.dealt);
   });

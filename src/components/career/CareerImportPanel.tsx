@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { plural } from '../../lib/humanize';
 import type { League } from '../../simulation/league';
 import type { GMLeagueExtras } from '../../simulation/gm';
-import { calculateOverall } from '../../simulation/engine/overall';
+import { displayOverall } from '../../simulation/engine/overall';
 import type { CareerMeta } from '../../career/career';
 import { PixelIcon } from '../PixelIcon';
 
@@ -28,7 +28,7 @@ export function CareerImportPanel({ league, extras, onChange, onToast, allowTeam
     return () => { live = false; };
   }, [open, tools]);
   const meta = tools?.list.find(m => m.id === pick) ?? tools?.list[0];
-  const preview = meta && tools ? calculateOverall(tools.mod.careerPlayerAt(meta, stage, league.season ?? '')) : null;
+  const preview = meta && tools ? displayOverall(tools.mod.careerPlayerAt(meta, stage, league.season ?? '')) : null;
   const doImport = () => {
     if (!tools || !meta) return;
     const r = tools.mod.importCareerPlayer(meta, stage, league, extras, allowTeams && teamId ? teamId : null);

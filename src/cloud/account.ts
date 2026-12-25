@@ -10,6 +10,7 @@ import { setDevBoosts } from '../profile/devBoosts';
 import { clearRewardSchedule } from '../profile/rewardMultipliers';
 import { TIERS } from './ranked';
 import { IS_DESKTOP_BUILD } from '../appMode';
+import { nameChangeError } from '../profile/nameRule';
 
 /*
  * Accounts (web only): sign in with Discord, Google, or email through Supabase Auth. Signing in is optional;
@@ -33,8 +34,10 @@ export interface CloudProfile { id: string; username: string | null; title: stri
 export interface AccountState {
   status: 'off' | 'idle' | 'loading' | 'signedOut' | 'signedIn';
   userId: string | null; email: string | null; provider: string | null;
+  /** When the account was made (Supabase's clock): the anniversaries count from it. */
+  since?: string | null;
   profile: CloudProfile | null;
-  sync: { state: 'idle' | 'syncing' | 'ok' | 'error'; at: number | null; message: string | null; /** The last upload: unpacked bytes, bytes sent (compressed), and the careers' share. */ size?: { raw: number; wire: number; careers: number } };
+  sync: { state: 'idle' | 'syncing' | 'ok' | 'error'; at: number | null; publishedAt?: number; message: string | null; /** The last upload: unpacked bytes, bytes sent (compressed), and the careers' share. */ size?: { raw: number; wire: number; careers: number } };
 }
 
 let state: AccountState = { status: cloudEnabled ? 'idle' : 'off', userId: null, email: null, provider: null, profile: null, sync: { state: 'idle', at: null, message: null } };
@@ -68,8 +71,8 @@ async function applySession(client: SupabaseClient, s: Session | null) {
   if (!s || before !== s.user.id) { setOwnerLuck(null); setOwnerSpinBonus(0); setDevBoosts([]); clearRewardSchedule(); }
   void import('./push').then(m => m.clearForeignPush(s?.user.id ?? null)).catch(() => {});
   // Passes belong to the account: signed out, this browser forgets them (they come back on sign-in).
-  if (!s) { setAccount({ status: 'signedOut', userId: null, email: null, provider: null, profile: null }); if (before) noteOwnerAccess(false); return; }
-  setAccount({ status: 'signedIn', userId: s.user.id, email: s.user.email ?? null, provider: (s.user.app_metadata?.provider as string | undefined) ?? null,
+  if (!s) { setAccount({ status: 'signedOut', userId: null, email: null, provider: null, since: null, profile: null }); if (before) noteOwnerAccess(false); return; }
+  setAccount({ status: 'signedIn', userId: s.user.id, email: s.user.email ?? null, provider: (s.user.app_metadata?.provider as string | undefined) ?? null, since: s.user.created_at ?? null,
     ...(before !== s.user.id ? { profile: null } : {}) });
   noteFoundingAccount();
   if (before !== s.user.id || !state.profile) await refreshProfile(client);
@@ -213,7 +216,7 @@ export async function updateProfile(patch: Partial<Pick<CloudProfile, 'username'
     const { icon: _i, color: _c, ...rest } = patch;
     ({ error } = await client.from('profiles').update({ ...rest, updated_at: new Date().toISOString() }).eq('id', userId));
   }
-  if (error) return error.code === '23505' ? 'That name is taken.' : (error.code === '23514' || error.code === '23502') ? 'Use 1-18 letters, numbers or underscores.' : error.message;
+  if (error) return nameChangeError(error.message) ?? (error.code === '23505' ? 'That name is taken.' : (error.code === '23514' || error.code === '23502') ? 'Use 1-18 letters, numbers or underscores.' : error.message);
   if (session?.user.id !== userId) return 'Sign in first.';
   const saved = await refreshProfile(client);
   if (patch.username !== undefined && saved?.username !== patch.username) return 'We could not confirm your saved name. Try again.';

@@ -249,3 +249,13 @@
   .cv-franchise .roster-table-basic :is(th, td) { font-size: 11px; padding-inline: 4px; }
   .cv-franchise .play-button-root { right: 12px; bottom: calc(67px + env(safe-area-inset-bottom)); }
 }
+
+/* Update 51: five-season cap room chart. */
+.cap-room-chart { margin:10px 0; max-width:420px; }
+.cap-room-chart svg { width:100%; height:auto; display:block; }
+.cap-room-chart .cap-room-axis { stroke:var(--c-border-5a5468, #5a5468); stroke-width:1; }
+.cap-room-chart .cap-room-under { fill:var(--c-bg-55c878, #55c878); }
+.cap-room-chart .cap-room-over { fill:var(--c-bg-ff6f6f, #ff6f6f); }
+.cap-room-chart .cap-room-label, .cap-room-chart .cap-room-value { font-size:9px; fill:var(--c-bg-fff8ed, #fff8ed); }
+.career-legends-passed { margin:8px 0; padding:8px 10px; border:2px solid var(--c-border-ffd166, #ffd166); border-radius:8px; }
+.career-legends-passed ul { margin:4px 0 6px; padding-left:18px; }

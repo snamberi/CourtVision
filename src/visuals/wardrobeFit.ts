@@ -34,19 +34,23 @@ export const arcadeSkinShade = (c: string): WardrobeShade => ({ c, l: c, d: mix(
 export type ArcadeStance = 'athletic' | 'relaxed' | 'formal';
 
 interface LegPlacement { hip: number; knee: number; ankle: number; floor: number; toes: -1 | 1 }
+// Shoe origins are shared with the jersey model. Changing kicks never moves the legs.
+export const JERSEY_FEET = {
+  near: { hip: 43, knee: 41, ankle: 38, floor: 94, toes: -1 },
+  far: { hip: 55, knee: 58, ankle: 60, floor: 92, toes: 1 },
+} as const;
 const STANCES = {
   athletic: {
-    nearElbow: 29, nearWrist: 31, farElbow: 66, farWrist: 65,
-    near: { hip: 43, knee: 40, ankle: 36, floor: 94, toes: -1 },
-    far: { hip: 55, knee: 56, ankle: 59, floor: 93, toes: 1 },
+    nearElbow: 29, nearWrist: 30, farElbow: 66, farWrist: 66,
+    ...JERSEY_FEET,
   },
   relaxed: {
-    nearElbow: 31, nearWrist: 37, farElbow: 63, farWrist: 64,
+    nearElbow: 31, nearWrist: 34, farElbow: 64, farWrist: 65,
     near: { hip: 43, knee: 42, ankle: 41, floor: 94, toes: 1 },
     far: { hip: 55, knee: 57, ankle: 58, floor: 92, toes: 1 },
   },
   formal: {
-    nearElbow: 33, nearWrist: 34, farElbow: 62, farWrist: 62,
+    nearElbow: 33, nearWrist: 33, farElbow: 64, farWrist: 65,
     near: { hip: 44, knee: 43, ankle: 42, floor: 94, toes: 1 },
     far: { hip: 55, knee: 56, ankle: 58, floor: 93, toes: 1 },
   },
@@ -74,12 +78,20 @@ function paintLeg(r: WardrobeRect, leg: LegPlacement, shade: WardrobeShade, top:
 export function drawArcadeArms(r: WardrobeRect, skin: WardrobeShade, stance: ArcadeStance) {
   const { nearElbow, nearWrist, farElbow, farWrist } = STANCES[stance];
   r(35, 48, 8, 6, skin.c); r(33, 52, 9, 5, skin.c);
-  r(nearElbow, 55, 9, 6, skin.c); r(nearElbow + 2, 60, 8, 4, skin.c);
-  r(nearElbow + 2, 60, 4, 2, skin.d);
-  r(nearWrist, 63, 7, 4, skin.c); r(nearWrist + 1, 67, 5, 2, skin.c);
-  r(nearWrist + 5, 62, 3, 3, skin.c); r(nearWrist + 5, 65, 2, 2, skin.d);
-  r(59, 48, 6, 8, skin.d); r(farElbow - 3, 53, 7, 8, skin.d);
-  r(farWrist - 2, 60, 7, 6, skin.d); r(farWrist, 66, 4, 2, skin.d);
+  r(nearElbow, 55, 8, 6, skin.c); r(nearWrist, 60, 7, 4, skin.c);
+  r(nearElbow + 5, 57, 3, 3, skin.d);
+  r(59, 48, 6, 8, skin.d); r(farElbow - 3, 53, 7, 8, skin.d); r(farWrist - 3, 60, 6, 4, skin.d);
+  drawArcadeHands(r, skin, stance);
+}
+
+/** Paint knuckles in front of the garment, where a cuff or coat would hide the fist. */
+export function drawArcadeHands(r: WardrobeRect, skin: WardrobeShade, stance: ArcadeStance) {
+  const { nearWrist: x, farWrist: far } = STANCES[stance];
+  r(x, 63, 6, 4, skin.c); r(x + 1, 67, 5, 2, skin.d);
+  r(x + 1, 66, 3, 2, skin.c); r(x + 5, 64, 2, 3, skin.d);
+  r(x + 5, 63, 2, 2, skin.c);
+  r(far - 2, 62, 6, 4, skin.d); r(far - 1, 66, 4, 2, skin.d);
+  r(far - 1, 63, 3, 3, skin.c);
 }
 
 export function drawArcadeLowerLegs(r: WardrobeRect, skin: WardrobeShade, stance: ArcadeStance) {
@@ -113,10 +125,10 @@ export function arcadeGarmentCut(r: WardrobeRect, stance: ArcadeStance): Garment
   };
   const long: GarmentCut['long'] = s => {
     short(s);
-    r(nearElbow, 54, 10, 7, s.c); r(nearElbow + 1, 58, 9, 5, s.c);
-    r(nearElbow + 2, 59, 5, 2, s.d);
-    r(nearWrist - 1, 61, 9, 3, s.c); r(nearWrist - 1, 63, 8, 2, s.d);
-    r(farElbow - 4, 53, 8, 8, s.d); r(farWrist - 3, 59, 8, 5, s.d);
+    r(nearElbow - 1, 54, 10, 6, s.c); r(nearElbow, 58, 9, 3, s.c);
+    r(nearElbow + 6, 56, 3, 4, s.d);
+    r(nearWrist - 1, 60, 9, 2, s.c); r(nearWrist - 1, 62, 8, 2, s.d);
+    r(farElbow - 4, 53, 8, 8, s.d); r(farWrist - 3, 59, 7, 4, s.d);
   };
   const trousers: GarmentCut['trousers'] = s => {
     r(38, 67, 23, 6, s.c); r(54, 69, 7, 4, s.d);
@@ -145,17 +157,24 @@ export function drawArcadeShoes(r: WardrobeRect, style: ShoeStyle, skin: Wardrob
   const { upper, trim, sole, cut, effect } = style;
   const { near, far } = STANCES[stance];
   const dark = mix(upper, PLAYER_INK, .24);
-  for (const { ankle: x, floor, toes: direction } of [far, near]) {
+  for (const leg of [far, near]) {
+    const { ankle: x, floor, toes: direction } = leg;
     const y = floor - 2;
     const shoe: WardrobeRect = (dx, dy, w, h, fill) => r(x + (direction < 0 ? 1 - dx - w : dx), y + dy, w, h, fill);
     if (cut === 'boot') {
-      r(x - 5, y - 14, 10, 10, upper); r(x - 4, y - 14, 8, 2, trim);
-      r(x + 2, y - 12, 3, 7, dark);
+      // Follow the angled shin and leave the shorts hem visible.
+      const cuff = Math.max(78, y - 14);
+      for (let row = cuff; row < y - 4; row++) {
+        const center = legX(leg, row);
+        r(center - 5, row, 10, 1, upper);
+        if (row < cuff + 2) r(center - 4, row, 8, 1, trim);
+        else r(center + 2, row, 3, 1, dark);
+      }
     }
     if (cut === 'sandal') {
       shoe(-4, -8, 9, 4, skin.c); shoe(-4, -5, 13, 4, skin.c);
       shoe(0, -5, 2, 4, trim); shoe(4, -4, 3, 3, trim);
-      shoe(-5, -1, 14, 2, sole);
+      shoe(-5, -1, 14, 3, sole);
       continue;
     }
     if (!cut) {

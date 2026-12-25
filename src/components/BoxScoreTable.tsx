@@ -7,10 +7,10 @@ export function BoxScoreTable({ box, title, onSelectPlayer }: { box: TeamBoxScor
   return (
     <div className="box-score">
       <h4>{title} — {box.points} pts</h4>
-      <table>
+      <div className="box-score-scroll" tabIndex={0} role="region" aria-label={`${title} player statistics`}><table>
         <thead>
           <tr>
-            <th>Player</th><th>MIN</th><th>PTS</th><th>FG</th><th>3P</th><th>FT</th>
+            <th scope="col">Player</th><th>MIN</th><th>PTS</th><th>FG</th><th>3P</th><th>FT</th>
             <th>OREB</th><th>DREB</th><th>AST</th><th>STL</th><th>BLK</th><th>TOV</th><th>TS%</th>
           </tr>
         </thead>
@@ -18,8 +18,8 @@ export function BoxScoreTable({ box, title, onSelectPlayer }: { box: TeamBoxScor
           {rows.map((r) => {
             const d = derivedStats(r);
             return (
-              <tr key={r.playerId} onClick={() => onSelectPlayer?.(r.playerId)} style={onSelectPlayer ? { cursor: 'pointer' } : undefined}>
-                <td>{r.playerId}</td>
+              <tr key={r.playerId}>
+                <th scope="row">{onSelectPlayer ? <button type="button" className="link-button" onClick={() => onSelectPlayer(r.playerId)}>{r.playerId}</button> : r.playerId}</th>
                 <td>{formatPlayingTime(r.minutes)}</td>
                 <td>{r.points}</td>
                 <td>{r.fgm}-{r.fga}</td>
@@ -36,7 +36,7 @@ export function BoxScoreTable({ box, title, onSelectPlayer }: { box: TeamBoxScor
             );
           })}
         </tbody>
-      </table>
+      </table></div>
     </div>
   );
 }

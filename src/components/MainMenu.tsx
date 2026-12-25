@@ -23,6 +23,8 @@ import { SaveSafetyNudge } from './cloud/SaveSafetyNudge';
 import { WelcomeSignIn, needsSignInWelcome } from './cloud/WelcomeSignIn';
 import { useSignInOpen } from '../cloud/signIn';
 import { PlayerVoiceMenu } from './menu/PlayerVoiceMenu';
+import { MemberRewards } from './cloud/MemberRewards';
+import { CommunityEvents } from './cloud/CommunityEventCard';
 import { HolidayMenu } from './holiday/HolidayMenu';
 import { DISCORD_URL } from './DiscordLink';
 import { TrophyUnlock } from './locker/TrophyUnlock';
@@ -121,9 +123,10 @@ export function MainMenu({ section, onSection, onStart, saves, onOpenContinue, o
     <MenuMasthead design={design} xp={xp} wallet={wallet} onProfile={onProfile} onBoards={boards} onShop={onShop} onSettings={onSettings} onFriendList={onFriendList} onFriends={onFriends} />
     <MenuNavigation section={section} onSection={onSection} />
     {IS_DESKTOP_BUILD && <UpdateBanner />}
-    <SaveSafetyNudge /><RivalAlerts />
+    <SaveSafetyNudge /><MemberRewards onOpen={onRelics} /><RivalAlerts />
       <main className={`arena-content arena-view-${section}`}>
         <MainMenuRewardBoosts />
+        {(section === 'play' || section === 'weekly') && <CommunityEvents onPlay={board => { const quick = board === 'guess' || board === 'hilo' || board === 'bracket' ? modeById(board) : undefined; if (quick) openMode(quick); else onSection('weekly'); }} />}
         {section === 'play' && <PlayHub design={design} onOpen={openMode} onContinue={onOpenContinue} onResume={onResume} saves={saves} busy={busy}
           playerTools={<><HolidayMenu onOpen={onOpenHoliday} /><PlayerVoiceMenu /></>} />}
         {section === 'minigames' && <MinigamesHub onOpen={openMode} busy={busy} />}

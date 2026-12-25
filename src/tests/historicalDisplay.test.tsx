@@ -33,13 +33,15 @@ describe('historical data on screen', () => {
     const curry = find(l2016, 'Stephen Curry');
     const { container } = render(<PlayerProfile season={curry} teamName="Golden State Warriors" sandboxMode={false} onChange={() => {}} league={l2016.league} extras={l2016.extras} />);
     const text = container.textContent ?? '';
+    expect([...container.querySelectorAll('.profile-quickstats-grid .qs-label')].map(label => label.textContent)).toEqual(['OVR', 'POT', 'POS', '#', 'Age']);
+    expect(container.querySelector('.real-player-facts')?.textContent).toContain('Base skills use 2017 stats.');
     expect(text).not.toMatch(/NaN/);
     const awards = container.querySelector('.awards-by-origin')!;
-    expect(awards.textContent).toMatch(/Real NBA · before 2016–17/);
+    expect(awards.textContent).toMatch(/Real NBA · before 2017/);
     expect(awards.textContent).toMatch(/MVP ×2/);
     expect(awards.textContent).toMatch(/NBA Champion/);
     expect(awards.textContent).toMatch(/None yet/); // nothing simulated yet
-    expect(container.querySelector('.real-player-facts')?.textContent).toMatch(/2016–17 reference Overall \d+: Court Vision estimate from the previous season's statistics/);
+    expect(container.querySelector('.real-player-facts')?.textContent).toMatch(/2017 reference Overall \d+ · Court Vision estimate from the previous season's statistics/);
     expect(container.textContent).not.toMatch(/2K/);
     expect(container.querySelectorAll('.imported-row').length).toBe(curry.careerHistory!.length);
   });

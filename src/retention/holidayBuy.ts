@@ -16,10 +16,11 @@ export function buyEventPiece(key: string, now = new Date()): BuyResult {
   return 'ok';
 }
 
+export const EVENT_KEY_COST = 10;
 export function buyEventKey(event: import('./holiday').HolidayId, now = new Date()): BuyResult {
   const run = activeRun(event, now);
   if (!run) return 'closed';
-  const paid = spendEventCoins(loadHoliday(), 10, now, event);
+  const paid = spendEventCoins(loadHoliday(), EVENT_KEY_COST, now, event);
   if (!paid) return 'coins';
   const relics = loadRelics();
   saveHoliday(paid);

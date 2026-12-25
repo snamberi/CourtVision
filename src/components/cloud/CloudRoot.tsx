@@ -4,6 +4,7 @@ import { Modal } from '../Modal';
 import { cloudEnabled, explainAuthError, inAppBrowser, setAuthError, signInWith, signInWithEmail, updateProfile, useAccount, useAuthError, type Provider } from '../../cloud/account';
 import { usernameProblem } from '../../lib/names';
 import { track } from '../../analytics/track';
+import { RegisterPerks } from './RegisterPerks';
 
 /* Sign-in and first-time username dialogs, mounted once at the root so any screen can ask for them. */
 
@@ -54,7 +55,8 @@ function SignInDialog() {
   const problem = msg ?? lastError;
   return <Modal label="Sign in" onClose={closeSignIn} className="account-modal">
     <h2>Sign in</h2>
-    <p className="hint-text">Sync your progress across devices and join the leaderboards.</p>
+    <p className="hint-text">New here? Signing in makes your free account. It gives you:</p>
+    <RegisterPerks compact />
     {inApp && <p className="backup-msg err" role="alert">Google sign-in needs a regular browser. Use Discord here, or open CourtVision in your regular browser to sign in with Google or email.</p>}
     <label className="signin-age"><input type="checkbox" checked={ageOk} onChange={e => { setAgeOk(e.target.checked); writeAgeOk(e.target.checked); }} /> I am 13 or older, and I agree to the <a href="/terms.html" target="_blank" rel="noopener">Terms of Use</a> and <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</label>
     <div className="signin-options">
@@ -73,7 +75,7 @@ function SignInDialog() {
     </form>
     {sent && <p className="hint-text" role="status">Check <strong>{sent}</strong> for a one-time sign-in link. Open it in the same browser you started in.</p>}
     {problem && <p className="backup-msg err" role="alert">{problem}</p>}
-    <p className="hint-text signin-fine">Your GM leagues stay on this device. Use Backup everything to move them.</p>
+    <p className="hint-text signin-fine">Franchise leagues and unfinished Career Mode players stay on this device. Use Backup everything to move them. You can keep playing without an account.</p>
     <div className="dialog-actions"><button onClick={() => { setAuthError(null); closeSignIn(); }}>Not now</button></div>
   </Modal>;
 }

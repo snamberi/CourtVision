@@ -31,6 +31,7 @@ import App from './App.tsx'
 import { WebAnalytics } from './components/WebAnalytics'
 import { CloudRoot } from './components/cloud/CloudRoot'
 import { DeveloperRewards } from './components/cloud/DeveloperRewards'
+import { GmAwardsAnnouncement } from './components/cloud/GmAwards'
 import { startPwa } from './pwa/pwa'
 import { InstallGuideHost } from './components/InstallGuide'
 import { applyPerformanceMode } from './lib/performanceMode'
@@ -67,6 +68,7 @@ root.render(
     <WebAnalytics />
     <CloudRoot />
     <DeveloperRewards />
+    <GmAwardsAnnouncement />
     <InstallGuideHost />
   </StrictMode>,
 )
@@ -74,3 +76,4 @@ root.render(
 }
 
 import "./components/update50Polish.css";
+import "./components/update51Layout.css";

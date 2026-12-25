@@ -3,6 +3,7 @@ import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
 import type { AutoPlayHalfSeason } from '../simulation/autoPlay';
 import type { CareerMeta } from './career';
+import type { UniverseSeason } from './universe';
 
 /*
  * Saved careers, in their own IndexedDB database (apart from the main game's saves). The small part (the career
@@ -11,7 +12,11 @@ import type { CareerMeta } from './career';
 
 /** Where the league stands: stopped at the draft (with the half-season's results), or at the start of a season. */
 export type CareerPhase = 'atDraft' | 'inSeason' | 'over';
-export interface CareerWorld { id: string; league: League; extras: GMLeagueExtras; phase: CareerPhase; partial?: AutoPlayHalfSeason }
+export interface CareerWorld {
+  id: string; league: League; extras: GMLeagueExtras; phase: CareerPhase; partial?: AutoPlayHalfSeason;
+  lastUniverseSeason?: UniverseSeason;
+  earlierUniverseSeasons?: UniverseSeason[];
+}
 
 class CareerDatabase extends Dexie {
   metas!: Table<CareerMeta, string>;
@@ -29,14 +34,17 @@ export async function listCareers(): Promise<CareerMeta[]> {
 export async function loadWorld(id: string): Promise<CareerWorld | undefined> {
   try { return await db.worlds.get(id); } catch { return undefined; }
 }
-export async function saveCareer(meta: CareerMeta, world?: CareerWorld): Promise<void> {
+export async function saveCareer(meta: CareerMeta, world?: CareerWorld): Promise<boolean> {
   try {
     await db.transaction('rw', db.metas, db.worlds, async () => {
       await db.metas.put({ ...meta, updatedAt: Date.now() });
       if (world) await db.worlds.put(world);
     });
     if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(CAREER_SAVED_EVENT, { detail: meta.id }));
-  } catch { /* storage blocked or full: the career lasts as long as the page is open */ }
+    return true;
+  } catch {
+    return false;
+  }
 }
 /** Update a running career's preference without rewriting its current season snapshot. */
 export async function setCareerAutoRetire(id: string, autoRetire: boolean): Promise<void> {
@@ -45,7 +53,7 @@ export async function setCareerAutoRetire(id: string, autoRetire: boolean): Prom
     if (updated && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(CAREER_SAVED_EVENT, { detail: id }));
   } catch { /* the in-memory preference still applies to this session */ }
 }
-/** A finished career keeps its story; its league is dropped (it is big and nothing reads it again). */
+/** Free the league data for a finished career that does not keep its world. */
 export async function dropWorld(id: string): Promise<void> { try { await db.worlds.delete(id); } catch { /* ignore */ } }
 export async function deleteCareer(id: string): Promise<void> {
   try { await db.transaction('rw', db.metas, db.worlds, async () => { await db.metas.delete(id); await db.worlds.delete(id); }); } catch { /* ignore */ }
@@ -56,10 +64,15 @@ export async function dumpCareers(): Promise<{ metas: CareerMeta[]; worlds: Care
   return { metas: await db.metas.toArray(), worlds: await db.worlds.toArray() };
 }
 /** Puts careers back from a backup: adds or replaces by id, never deletes. */
-export async function restoreCareers(data: { metas: CareerMeta[]; worlds: CareerWorld[] }): Promise<void> {
+export async function restoreCareers(data: { metas: CareerMeta[]; worlds: CareerWorld[] }, addOnly = false): Promise<void> {
   await db.transaction('rw', db.metas, db.worlds, async () => {
-    if (data.metas.length) await db.metas.bulkPut(data.metas);
-    if (data.worlds.length) await db.worlds.bulkPut(data.worlds);
+    if (addOnly) {
+      if (data.metas.length) await db.metas.bulkAdd(data.metas);
+      if (data.worlds.length) await db.worlds.bulkAdd(data.worlds);
+    } else {
+      if (data.metas.length) await db.metas.bulkPut(data.metas);
+      if (data.worlds.length) await db.worlds.bulkPut(data.worlds);
+    }
   });
 }
 
@@ -82,7 +95,7 @@ export async function branchCareer50(meta: CareerMeta, world: CareerWorld, label
   const copy = structuredClone({ meta, world });
   copy.meta = { ...copy.meta, id, mode: 'sandbox', weekly: undefined, cloudOwner: undefined, createdAt: now, updatedAt: now, autopilot: false,
     whatIf50: { parentId: meta.id, label: label.trim().slice(0, 80) || 'Alternate timeline', season: world.league.season ?? '' }, notes: [...meta.notes, `What-if: ${label.trim() || 'Alternate timeline'}. Unranked Sandbox career.`] };
-  copy.world = { ...copy.world, id, league: { ...copy.world.league, online: undefined, settings: { ...copy.world.league.settings, sandboxMode: true },
+  copy.world = { ...copy.world, id, lastUniverseSeason: undefined, earlierUniverseSeasons: undefined, league: { ...copy.world.league, online: undefined, settings: { ...copy.world.league.settings, sandboxMode: true },
     ...(copy.world.league.frontOffice ? { frontOffice: { ...copy.world.league.frontOffice, sandboxUsed: true } } : {}) } };
   await db.transaction('rw', db.metas, db.worlds, async () => { await db.metas.put(copy.meta); await db.worlds.put(copy.world); });
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(CAREER_SAVED_EVENT, { detail: id }));

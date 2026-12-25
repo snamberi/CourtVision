@@ -1,3 +1,4 @@
+import { displayRating } from '../../simulation/engine/overall';
 import { useMemo } from 'react';
 import type { NbaHistory } from '../../history/nbaHistoryData';
 import type { HuntCard } from '../../hunt/cards';
@@ -36,10 +37,10 @@ export function DraftWall({ h, s }: { h: NbaHistory; s: DraftState }) {
             if (!p) return <td key={r} className={onIt ? 'dw-clock' : 'dw-empty'}>{onIt ? <span>ON THE CLOCK</span> : null}</td>;
             const c = byId.get(p.cardId);
             const verdict = pickVerdict(p.overall, boardRank.get(p.cardId) ?? p.overall);
-            return <td key={r} className={`dw-pick ${newest.has(p.overall) ? 'dw-new' : ''} ${verdict ?? ''}`} title={c ? `#${p.overall} overall: ${c.name} (${c.pos}, ${c.end}) · ${c.ovr} · board #${boardRank.get(p.cardId)}` : ''}>
+            return <td key={r} className={`dw-pick ${newest.has(p.overall) ? 'dw-new' : ''} ${verdict ?? ''}`} title={c ? `#${p.overall} overall: ${c.name} (${c.pos}, ${c.end}) · ${displayRating(c.ovr)} · board #${boardRank.get(p.cardId)}` : ''}>
               {c && <PlayerAvatar playerId={c.name} mode="portrait" size={22} primaryColor="#2f6fb8" secondaryColor="#f4f0e6" />}
               <span className="dw-name">{c ? lastName(c.name) : '?'}</span>
-              <span className="dw-meta">{c?.ovr}{verdict && <b>{verdict === 'steal' ? 'STEAL' : 'REACH'}</b>}</span>
+              <span className="dw-meta">{c ? displayRating(c.ovr) : undefined}{verdict && <b>{verdict === 'steal' ? 'STEAL' : 'REACH'}</b>}</span>
             </td>;
           })}
         </tr>)}</tbody>

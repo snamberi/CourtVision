@@ -8,7 +8,7 @@ import { SPRITE_CELL } from './spriteGrid';
 
 export const SPRITE_WIDTH = PLAYER_PIXELS;
 export const SPRITE_HEIGHT = PLAYER_PIXELS;
-export const PORTRAIT_VIEWBOX = '21 0 54 54';
+export const PORTRAIT_VIEWBOX = '21 0 54 54', PORTRAIT_ROWS = 54;
 
 export const HAIR_STYLES = [
   'bald', 'lowFade', 'buzzCut', 'short', 'shortWide', 'crop', 'cropWide',
@@ -130,16 +130,24 @@ export interface SpriteOptions {
   pose?: 'stand' | 'raise' | 'none';
   /** false: no legs or shoes (the court animations draw their own). */
   legs?: boolean;
+  /** false: keep the original shins and socks for a custom pair of shoes. */
+  shoes?: boolean;
   /** false: expose the native arms and neck so the Closet can draw its own clothes. */
   uniform?: boolean;
+  /** false: the body alone (the court turns the head separately). */
+  head?: boolean;
+  /** Wristbands in the trim colour, worn by some players. */
+  wristbands?: boolean;
   stance?: import('./wardrobeFit').ArcadeStance;
   appearance?: Appearance;
 }
 export interface SpritePath { fill: string; d: string }
 
 /** Rasterize the layers, then batch horizontal runs by color into a small SVG path set. */
-export function buildPlayerSprite(opts: SpriteOptions): SpritePath[] {
-  return gridToPaths(outlineGrid(buildPlayerGrid(opts)), SPRITE_CELL);
+export function buildPlayerSprite({ rows, ...opts }: SpriteOptions & { /** Only the first rows (a portrait never shows the legs). */ rows?: number }): SpritePath[] {
+  // One row past the crop decides where its outline goes.
+  const grid = buildPlayerGrid({ wristbands: true, ...opts }).slice(0, rows && rows + 1);
+  return gridToPaths(outlineGrid(grid).slice(0, rows), SPRITE_CELL);
 }
 
 export function buildPlayerGrid(opts: SpriteOptions): SpriteGrid { return buildPixelPlayer(opts); }

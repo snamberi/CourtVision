@@ -1,5 +1,7 @@
-import type { PlayerSeason } from '../types';
+import { usesExtendedRatings } from './createAnything';
+import type { GameSettings, PlayerSeason } from '../types';
 import { heightOverallContribution } from './effective';
+import { blendHistoricalOverall, carriedImpact, historicalImpactFor, historicalReboundingCredit, roleSkillOverall, usesCurrentBalance, usesRecordedRates, usesSpecialistBalance } from './playerImpact';
 
 export interface RatingBreakdown {
   overall: number;
@@ -12,10 +14,34 @@ export interface RatingBreakdown {
   physicalRating: number;
   /** Unrounded, unclamped composite (before any manual override). */
   rawOverall?: number;
+  exactOverall: number;
 }
 
-/** Computes the full Overall + sub-rating breakdown for a season. Overall is a summary display only. */
-export function calculateRatings(season: PlayerSeason): RatingBreakdown {
+/** Compress the ordinary NBA range without changing the attributes used on the court. */
+export function calibrateOverallExact(raw: number): number {
+  return raw <= 35 ? 25 + (raw - 25) * 1.5
+    : raw <= 50 ? raw + 5
+    : raw < 85 ? 55 + (raw - 50) * (30 / 35)
+    : raw;
+}
+
+export function calibrateOverall(raw: number): number {
+  return Math.round(Math.max(25, Math.min(199, calibrateOverallExact(raw))));
+}
+
+const CALIBERS = [
+  [80, 'Beyond historical NBA limits'], [75, 'Generational peak'], [70, 'All-time GOAT candidate'],
+  [65, 'Legendary superstar'], [60, 'MVP caliber'], [55, 'All-NBA caliber'], [50, 'All-Star caliber'],
+  [45, 'High-quality starter'], [40, 'Average starter / elite sixth man'], [35, 'Reliable rotation player'],
+  [30, 'Bench player'], [20, 'Fringe NBA player'],
+] as const;
+
+export function playerCaliber(overall: number): string {
+  return CALIBERS.find(([minimum]) => overall >= minimum)?.[1] ?? 'Below NBA caliber';
+}
+
+/** Computes the full Overall and sub-rating breakdown for a season. */
+export function calculateRatings(season: PlayerSeason, balance?: GameSettings['ratingBalance']): RatingBreakdown {
   const off = season.attributes.offense;
   const def = season.attributes.defense;
   const men = season.attributes.mental;
@@ -41,15 +67,57 @@ export function calculateRatings(season: PlayerSeason): RatingBreakdown {
     mentalBlend * 0.2 +
     heightBonus;
 
-  const overall = season.overall.mode === 'MANUAL' && season.overall.manualOverall != null
-    ? season.overall.manualOverall
-    : Math.round(Math.max(25, Math.min(199, rawOverall)));
+  const manual = season.overall.mode === 'MANUAL' ? season.overall.manualOverall : undefined;
+  let exactOverall = calibrateOverallExact(rawOverall);
+  if (manual == null && usesCurrentBalance(balance) && !usesExtendedRatings(season) && !season.highRatings && Number.isFinite(rawOverall)) {
+    const specialist = usesSpecialistBalance(balance);
+    exactOverall = roleSkillOverall(season.attributes, exactOverall, specialist);
+    const historical = historicalImpactFor(season);
+    if (historical && rawOverall < 100) {
+      const rebounding = specialist ? historicalReboundingCredit(historical.role) : 0;
+      exactOverall = blendHistoricalOverall(exactOverall + rebounding, historical, historical.skillOverall);
+    } else if (!historical && usesRecordedRates(balance) && rawOverall < 100) {
+      exactOverall = Math.min(99, exactOverall + carriedImpact(season));
+    }
+  }
+  exactOverall = manual ?? Math.max(25, Math.min(199, Number.isFinite(exactOverall) ? exactOverall : 25));
+  const overall = manual ?? Math.round(exactOverall);
 
-  return { overall, rawOverall, offensiveRating, defensiveRating, shootingRating, creationRating, playmakingRating, reboundingRating, physicalRating };
+  return { overall, exactOverall, rawOverall, offensiveRating, defensiveRating, shootingRating, creationRating, playmakingRating, reboundingRating, physicalRating };
 }
 
 export function calculateOverall(season: PlayerSeason): number {
   return calculateRatings(season).overall;
+}
+
+/** Stored game values keep their common units across old saves and the new rating labels. */
+export const OVERALL_OFFSET = 20;
+export function displayRating(value: number): number {
+  return Number.isFinite(value) ? Math.max(0, Math.round(value - OVERALL_OFFSET)) : 0;
+}
+
+export function displayOverall(season: PlayerSeason): number {
+  return season.overall.mode === 'MANUAL' && season.overall.manualOverall != null
+    ? season.overall.manualOverall : displayRating(calculateOverall(season));
+}
+
+export function displayPotential(season: PlayerSeason): number {
+  return Math.max(displayOverall(season), displayRating(season.development?.potential ?? 0));
+}
+
+export function displayRatingRange(low: number, high: number): string {
+  const from = displayRating(low), to = displayRating(high);
+  return from === to ? String(from) : `${from}–${to}`;
+}
+
+export function gameOverall(season: PlayerSeason, balance: GameSettings['ratingBalance']): number {
+  return calculateRatings(season, balance).overall;
+}
+
+/** Historical source files store targets on the original scale. Fit their attributes to that scale. */
+export function legacyOverall(season: PlayerSeason): number {
+  if (season.overall.mode === 'MANUAL' && season.overall.manualOverall != null) return season.overall.manualOverall;
+  return Math.round(Math.max(25, Math.min(199, calculateRatings(season, 'classic').rawOverall!)));
 }
 
 /**

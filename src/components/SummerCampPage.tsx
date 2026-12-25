@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { League } from '../simulation/league';
-import { calculateOverall } from '../simulation/engine/overall';
+import { calculateOverall, displayOverall, displayPotential } from '../simulation/engine/overall';
 import { campState, setSummerPlan, trainerSlots, FOCUS, TRAINER, type CampFocus, type TrainerTier, type CampReport } from '../simulation/summerCamp';
 import { PixelIcon } from './PixelIcon';
 
@@ -44,7 +44,7 @@ export function SummerCampPage({ league, controlledTeamId, onChange, onSelectPla
         <thead><tr><th className="col-name">Player</th><th>Age</th><th>OVR</th><th>POT</th><th>Work ethic</th><th>Focus</th><th>Trainer</th></tr></thead>
         <tbody>{roster.map(p => { const plan = state.plans[p.playerId]; return <tr key={p.playerId}>
           <td className="col-name"><button className="link-button" onClick={() => onSelectPlayer(p.playerId)}>{p.playerId}</button></td>
-          <td>{p.age}</td><td>{calculateOverall(p)}</td><td>{p.development.potential}</td><td>{p.development.workEthic}</td>
+          <td>{p.age}</td><td>{displayOverall(p)}</td><td>{displayPotential(p)}</td><td>{p.development.workEthic}</td>
           <td><select aria-label={`Summer focus for ${p.playerId}`} value={plan?.focus ?? ''} onChange={e => set(p.playerId, e.target.value as CampFocus | '', plan?.trainer ?? 'none')}>
             <option value="">— none —</option>{(Object.keys(FOCUS) as CampFocus[]).map(f => <option key={f} value={f} title={FOCUS[f].detail}>{FOCUS[f].label}</option>)}</select></td>
           <td><select aria-label={`Trainer for ${p.playerId}`} disabled={!plan || plan.focus === 'rest'} value={plan?.trainer ?? 'none'} onChange={e => plan && set(p.playerId, plan.focus, e.target.value as TrainerTier)}>

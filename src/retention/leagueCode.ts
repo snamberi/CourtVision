@@ -1,3 +1,4 @@
+import { formatSeasonYear } from '../simulation/calendar';
 import { SCENARIOS } from '../simulation/rebuildChallenge';
 import { TWISTS } from './weekly';
 import type { TradeDifficulty } from '../simulation/gm';
@@ -94,7 +95,7 @@ export function describeOrigin(o: LeagueOrigin, teamName?: string): string {
     const tw = TWISTS.find(t => t.id === o.twist);
     return `Rebuild Challenge: ${sc?.title ?? o.scenario}${tw && tw.id !== 'standard' ? ` (${tw.label})` : ''}${team}`;
   }
-  const season = `${o.year}-${String((o.year ?? 0) + 1).slice(2)}`;
+  const season = formatSeasonYear(o.year);
   if (o.kind === 'world') return `${WORLD_LEAGUES[o.world ?? 'euro'].name}, ${season}${team}`;
   return o.kind === 'random' ? `Random league, ${season}${team}` : `Real NBA history from ${season}${team}${o.forceRosters ? ', historical rosters' : ''}`;
 }

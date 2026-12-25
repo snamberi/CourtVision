@@ -3,7 +3,7 @@ import { computeStandings } from './league';
 import type { GMLeagueExtras } from './gm';
 import { computeAskingSalary } from './gm';
 import type { PlayerSeason } from './types';
-import { calculateOverall } from './engine/overall';
+import { legacyOverall } from './engine/overall';
 import { currentSeasonAdvanced, type PlayerAdvanced } from './advancedStats';
 import { strengthRanking } from './freeAgentDecision';
 import { expectedGrowth } from './growth';
@@ -49,7 +49,8 @@ function recentProduction(p: PlayerSeason, league: League): PlayerAdvanced | nul
 
 /** A player's worth in Overall-like units, before team-specific adjustments. */
 export function playerTradeScore(p: PlayerSeason, league: League): number {
-  const overall = calculateOverall(p);
+  // The player, production and draft-pick curves were tuned in the same original units.
+  const overall = legacyOverall(p);
   const adv = recentProduction(p, league);
   // Production on an Overall scale: PER 15 / .100 WS48 ≈ 66, PER 25 / .200 ≈ 85.
   const production = adv ? Math.max(40, Math.min(99, 40 + adv.per * 1.5 + adv.ws48 * 40)) : overall;
@@ -66,8 +67,8 @@ export function isProtectedCornerstone(p: PlayerSeason, league: League, teamId: 
   const team = league.teams.find(t => t.teamId === teamId);
   if (!team || !team.seasons.some(s => s.playerId === p.playerId)) return false;
   if (p.morale?.tradeRequest) return false;
-  const overall = calculateOverall(p);
-  if (team.seasons.some(s => s.playerId !== p.playerId && calculateOverall(s) > overall)) return false;
+  const overall = legacyOverall(p);
+  if (team.seasons.some(s => s.playerId !== p.playerId && legacyOverall(s) > overall)) return false;
   return teamDirection(league, teamId) !== 'rebuilding' || p.age <= CORNERSTONE_YOUNG;
 }
 /** A player from elsewhere who would become this team's leader: it prizes him as it would its own (so a star-for-star
@@ -75,8 +76,8 @@ export function isProtectedCornerstone(p: PlayerSeason, league: League, teamId: 
 export function wouldBeCornerstone(p: PlayerSeason, league: League, teamId: string): boolean {
   const team = league.teams.find(t => t.teamId === teamId);
   if (!team || team.seasons.some(s => s.playerId === p.playerId) || p.morale?.tradeRequest) return false;
-  const overall = calculateOverall(p);
-  if (team.seasons.some(s => calculateOverall(s) > overall)) return false;
+  const overall = legacyOverall(p);
+  if (team.seasons.some(s => legacyOverall(s) > overall)) return false;
   return teamDirection(league, teamId) !== 'rebuilding' || p.age <= CORNERSTONE_YOUNG;
 }
 
@@ -101,6 +102,11 @@ export function tradeAssetValue(p: PlayerSeason, league: League, extras: GMLeagu
   let value = assetCurve(base + Math.max(-12, adj));
   // True stars are rare: every point past 84 adds 3%, so a 91 is worth well over two good starters.
   if (base > 84) value *= 1 + (base - 84) * 0.03;
+  if (league.deadlineDay?.status === 'open' && !league.settings.sandboxMode) {
+    const fromElsewhere = p.teamId !== perspectiveTeamId;
+    if (fromElsewhere && dir === 'contender' && base >= 72) value *= 1.12;
+    if (!fromElsewhere && dir === 'rebuilding' && p.age >= 29) value *= 0.9;
+  }
   // A player who asked out is worth less to the team stuck with him: everyone knows they have to move him.
   if (p.morale?.tradeRequest && p.morale.teamId === perspectiveTeamId) return value * 0.85;
   // A team's leader is worth more to it than to anyone else (and so is the star who would take his place).
@@ -116,7 +122,8 @@ export function tradeAssetValue(p: PlayerSeason, league: League, extras: GMLeagu
 export const pickScoreToOverall = (pickScore: number) => 45 + Math.max(0, Math.min(125, pickScore)) * 0.26;
 export function pickAssetValue(pickScore: number, league: League, perspectiveTeamId: string): number {
   const dir = teamDirection(league, perspectiveTeamId);
-  return assetCurve(pickScoreToOverall(pickScore)) * (dir === 'rebuilding' ? 1.3 : dir === 'contender' ? 0.75 : 1);
+  const deadline = league.deadlineDay?.status === 'open' && !league.settings.sandboxMode;
+  return assetCurve(pickScoreToOverall(pickScore)) * (dir === 'rebuilding' ? (deadline ? 1.45 : 1.3) : dir === 'contender' ? (deadline ? 0.68 : 0.75) : 1);
 }
 
 /**

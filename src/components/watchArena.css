@@ -1,0 +1,29 @@
+/* Group selectors let a single change on the bowl drive a staggered reaction. */
+.court-bowl .bowl-hands { display: none; }
+.court-bowl .bowl-stand,
+.court-bowl:is([data-cheer="1"], [data-cheer="2"], [data-cheer="3"]) .bowl-wave-0,
+.court-bowl:is([data-cheer="2"], [data-cheer="3"]) .bowl-wave-1,
+.court-bowl[data-cheer="3"] .bowl-wave-2 {
+  transform: translateY(-6px);
+  & .bowl-hands { display: inline; }
+}
+@keyframes bowl-nod {
+  0%, 62%, 100% { transform: translateY(0); }
+  68%, 78% { transform: translateY(-2px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .court-bowl[data-cheer="0"] .bowl-wave-0:nth-child(3n):not(.bowl-stand) { animation: bowl-nod 4s steps(2) infinite; }
+  .court-bowl[data-cheer="0"] .bowl-wave-2:nth-child(2n):not(.bowl-stand) { animation: bowl-nod 5s steps(2) -2s infinite; }
+}
+
+/* Update 51: Player of the game, shown at the final buzzer. */
+.watch-player-of-game { margin:8px 0; padding:10px 12px; border:2px solid var(--c-border-ffd166, #ffd166); border-radius:8px; background:var(--c-bg-2e2410, #2e2410); color:var(--c-fg-fff8ed, #fff8ed); }
+.watch-player-of-game strong { font-size:1.15em; margin-right:6px; }
+.watch-player-of-game p { margin:4px 0 0; font-variant-numeric:tabular-nums; }
+
+/* Update 51: live win chance under the scoreboard. */
+.watch-win-chance { margin:6px 0; }
+.watch-win-chance figcaption { display:flex; justify-content:space-between; gap:8px; font-size:12px; font-variant-numeric:tabular-nums; color:var(--c-fg-fff8ed, #fff8ed); }
+.watch-win-chance svg { display:block; width:100%; height:36px; }
+.watch-win-chance .watch-win-mid { stroke:var(--c-border-5a5468, #5a5468); stroke-dasharray:3 3; stroke-width:1; }
+.watch-win-chance .watch-win-line { stroke:var(--c-border-ffd166, #ffd166); stroke-width:2; vector-effect:non-scaling-stroke; }

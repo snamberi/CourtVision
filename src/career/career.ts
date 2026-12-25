@@ -1,19 +1,26 @@
 import type { Level } from '../retention/challenge';
 import type { League } from '../simulation/league';
+import { addDays, seasonStartDate } from '../simulation/calendar';
 import type { GMLeagueExtras, DraftProspect } from '../simulation/gm';
-import { capSpaceRemaining, hasRosterRoom, movePlayerToTeam, signFreeAgent, computeAskingSalary } from '../simulation/gm';
+import { capSpaceRemaining, hasRosterRoom, movePlayerToTeam, signFreeAgent, computeAskingSalary, waiveToFreeAgency } from '../simulation/gm';
 import type { CareerGodMode, PlayerSeason, SeasonStatTotals, SeasonMilestones } from '../simulation/types';
 import { calculateOverall } from '../simulation/engine/overall';
 import { RNG } from '../simulation/engine/rng';
+import { recordTrade50 } from '../simulation/leagueStories50';
 import { getPlayerAwardsHistory } from '../simulation/leagueAnalytics';
 import type { TrophyKey } from '../simulation/trophies';
 import { signingDecision } from '../simulation/freeAgentDecision';
 import { primaryPosition } from '../simulation/teamStatus';
 import { CATEGORIES, categoryScore, withCategory, type CategoryId } from './categories';
-import { buildPlayer, withLocks, tendenciesFor, valuesAt, primeOverall, MAX_PROGRESS, START_AGE, type Identity, type Prime, type Progress, type Readiness } from './create';
+import { buildPlayer, withLocks, valuesAt, primeOverall, MAX_PROGRESS, START_AGE, type Identity, type Prime, type Progress, type Readiness, type PreDraftWorkout, preDraftWorkout } from './create';
 import { emptyResume, legacyScore, top100, top100Rank, type LegacyResume } from './legacy';
 import { seasonMoment, applyMomentChoice, storyLegacy, type BigMoment, type MomentPick } from './bigMoments';
 import type { NbaHistory } from '../history/nbaHistoryData';
+import { careerRankReason, isSandboxCareer, type CareerMode } from './modes';
+import { saveCompetitionHistory, seasonCompetition, type CareerCompetition } from './competition';
+import type { CareerMatchup } from './headToHead';
+import { withCareerPlaystyle, type CareerPlaystyle } from './playstyle';
+import type { CareerRecordTarget } from './insights';
 
 /*
  * Career Mode: one player's whole career in a real league. The league plays every season with the main game's engine
@@ -22,14 +29,21 @@ import type { NbaHistory } from '../history/nbaHistoryData';
  * may ask for a trade, and eventually retires.
  */
 
-export type CareerMode = 'wheel' | 'myplayer' | 'sandbox' | 'yourplayer';
-/** Create Anything careers are just for fun, never on boards, XP or rewards. */
-export const isSandboxCareer = (m: { mode?: string }) => m.mode === 'sandbox';
+import { captureCareerPlayerBuild, type CareerPlayerBuild } from './playerBuild';
+
+export { isSandboxCareer, type CareerMode } from './modes';
 /** Your Player careers (your own player from the Closet, simmed): XP and rewards count, the leaderboards don't. */
 export const isYourPlayerCareer = (m: { mode?: string }) => m.mode === 'yourplayer';
 /** Careers that never go on a leaderboard. */
-export const isUnrankedCareer = (m: { mode?: string }) => isSandboxCareer(m) || isYourPlayerCareer(m);
+export const isUnrankedCareer = (m: { mode?: string; difficulty?: string }) => careerRankReason(m) !== null;
 export interface CareerAward { key: string; label: string }
+export const CAREER_PROGRESSION = { normal: 1, slow: .5, fast: 1.5, fixed: 0 } as const;
+export interface CareerSetup {
+  age: number;
+  seasonYear: number;
+  teamId: string | null;
+  progression: keyof typeof CAREER_PROGRESSION;
+}
 export interface CareerYear {
   season: string; age: number; teamId: string | null; teamName: string; overall: number;
   stats: SeasonStatTotals; playoffs?: SeasonStatTotals;
@@ -37,16 +51,21 @@ export interface CareerYear {
   awards: CareerAward[]; training: CategoryId[]; note?: string;
   /** Single-game highs and double/triple-double counts that season. */
   highs?: SeasonMilestones;
+  competition?: CareerCompetition;
+  headToHead?: CareerMatchup[];
 }
 export interface CareerMeta {
   whatIf50?: { parentId: string; label: string; season: string };
   version: 1; id: string; createdAt: number; updatedAt: number; seed: number;
   mode: CareerMode; identity: Identity; prime: Prime; readiness: Readiness; progress: Progress;
   playerId: string; startSeason: string;
+  setup?: CareerSetup;
+  simulationDetail?: 'fast' | 'full';
   /** A past draft he entered (the league is NBA history from that year); absent for today's league. */
   draftYear?: number;
   /** Career of the Week (e.g. "2026-W39"): the wheel and the league came from that week's shared seed. */
   weekly?: string;
+  workout?: PreDraftWorkout;
   /** The account this career has been synced to (a career from another account on a shared device is never uploaded to yours). */
   cloudOwner?: string;
   status: 'active' | 'retired';
@@ -54,7 +73,20 @@ export interface CareerMeta {
   years: CareerYear[];
   /** Two categories the player works on this offseason. */
   training: CategoryId[];
+  trainingUndo?: { checkpoint: string; categories: CategoryId[] };
   autopilot: boolean;
+  autopilotStop?: 'season' | 'free-agency' | 'trade' | 'points' | 'title';
+  autopilotSeason?: number;
+  autopilotPause?: string;
+  roleConversation?: string;
+  playstyle?: CareerPlaystyle;
+  recordTarget?: CareerRecordTarget;
+  mentee?: { playerId: string; season: string; baseline: Record<string, number>; latest: Record<string, number> };
+  duo?: { playerId: string; years: CareerYear[] };
+  international?: { year: number; country: string; games: number; points: number; medal?: 'gold' | 'silver' | 'bronze' }[];
+  roleHistory?: { season: string; date?: string; text: string }[];
+  tradePreferences?: string[];
+  agentOffer?: { teamId: string; terms: CareerContractTerms; salary: number; years: number };
   /** Defaults to on for existing saves. Off lets Autopilot play past retirement age. */
   autoRetire?: boolean;
   /** Things that happened this offseason (signings, trades), shown with the next season. */
@@ -63,6 +95,7 @@ export interface CareerMeta {
   pendingMoment?: BigMoment;
   bigMoments?: MomentPick[];
   retired?: { age: number; season: string; legacy: number; rank: number | null; hallOfFame: 'first-ballot' | 'yes' | 'no'; jerseys?: string[] };
+  retiredBuild?: CareerPlayerBuild;
   /** Rookie grows faster and ages slower; Legend the other way (absent = Pro). Rookie careers stay off the online boards. */
   difficulty?: Level;
   /** Create Anything: ratings locked at the value they were built with ("group.field" → value); no growth, no aging. */
@@ -104,16 +137,42 @@ export function uniqueName(league: League, extras: GMLeagueExtras, name: string)
 
 // ---------------------------------------------------------------- the draft
 
-/** Year one: the player joins the draft class (the league must be stopped at the draft). */
-export function joinDraft(league: League, extras: GMLeagueExtras, meta: CareerMeta): { league: League; extras: GMLeagueExtras } {
-  const rookie: PlayerSeason = {
-    ...buildPlayer({ ...meta.identity, name: meta.playerId }, meta.prime, meta.progress, meta.readiness, league.season ?? meta.startSeason, START_AGE, meta.seed, meta.locks),
+function startingPlayer(league: League, meta: CareerMeta): PlayerSeason {
+  return {
+    ...buildPlayer({ ...meta.identity, name: meta.playerId }, meta.prime, meta.progress, meta.readiness, league.season ?? meta.startSeason, meta.setup?.age ?? START_AGE, meta.seed, meta.locks),
     careerPlayer: true,
     ...(isSandboxCareer(meta) && meta.extendedRatings ? { extendedCareerRatings: true } : {}),
     ...(isSandboxCareer(meta) && meta.extendedRatings && meta.godMode ? { careerGodMode: meta.godMode } : {}),
   };
-  const prospect: DraftProspect = { playerId: meta.playerId, trueSeason: rookie, scoutedPotential: rookie.development.potential, scoutingAccuracy: 0.95 };
+}
+
+/** Year one: the player joins the draft class (the league must be stopped at the draft). */
+export function joinDraft(league: League, extras: GMLeagueExtras, meta: CareerMeta): { league: League; extras: GMLeagueExtras } {
+  const rookie = startingPlayer(league, meta);
+  const workout = preDraftWorkout(meta.prime, meta.seed, meta.workout ?? 'skip');
+  const prospect: DraftProspect = { playerId: meta.playerId, trueSeason: rookie, scoutedPotential: Math.max(1, Math.min(125, rookie.development.potential + workout.interest)), scoutingAccuracy: 0.95 };
   return { league, extras: { ...extras, draftClass: [prospect, ...extras.draftClass.filter(d => d.playerId !== meta.playerId)] } };
+}
+
+/** Sign a custom career player at the opening of the chosen season. */
+export function startOnTeam(league: League, extras: GMLeagueExtras, meta: CareerMeta, teamId: string) {
+  const team = league.teams.find(t => t.teamId === teamId);
+  if (!team) throw new Error('That team is unavailable in the selected season.');
+  const usedJerseys = new Set(team.seasons.map(p => p.jerseyNumber));
+  let jersey = meta.identity.jersey;
+  while (usedJerseys.has(jersey)) jersey = (jersey + 1) % 100;
+  const player = { ...startingPlayer(league, meta), jerseyNumber: jersey };
+  const cut = hasRosterRoom(team, extras.capSettings) ? undefined
+    : team.seasons.filter(p => !p.careerPlayer).sort((a, b) => calculateOverall(a) - calculateOverall(b))[0];
+  if (cut) ({ league, extras } = waiveToFreeAgency(league, extras, cut.playerId, teamId));
+  const available = extras.freeAgencyOpen;
+  const signed = signFreeAgent(league, { ...extras, freeAgencyOpen: true, freeAgents: [...extras.freeAgents, player] }, player.playerId, teamId,
+    { annualSalary: computeAskingSalary(calculateOverall(player), extras.capSettings), yearsRemaining: 2, playerOption: false, teamOption: false });
+  if (!signed.extras.contracts[player.playerId]) throw new Error('The starting team could not sign the player under its current rules.');
+  return {
+    league: signed.league, extras: { ...signed.extras, freeAgencyOpen: available },
+    meta: { ...meta, identity: { ...meta.identity, jersey }, notes: [...meta.notes, `Signed with ${team.name} to start his career.`] },
+  };
 }
 
 /** Where he went in the draft (null pick = undrafted). */
@@ -130,12 +189,17 @@ const PHYSICAL: CategoryId[] = ['athleticism', 'body'];
 /** How fast he grows and how hard age hits him, by difficulty. */
 export const GROWTH_SCALE: Record<Level, { up: number; down: number }> = { rookie: { up: 1.3, down: 0.75 }, pro: { up: 1, down: 1 }, legend: { up: 0.8, down: 1.25 } };
 
-export function growth(cat: CategoryId, age: number, trained: boolean, rng: RNG, level: Level = 'pro'): number {
+export function growth(cat: CategoryId, age: number, trained: boolean, rng: RNG, level: Level = 'pro', sharedRules = false): number {
   if (cat === 'size') return 0;
   const physical = PHYSICAL.includes(cat), mind = cat === 'iq';
   let g = age <= 20 ? 0.22 : age <= 22 ? 0.19 : age <= 24 ? 0.14 : age <= 26 ? 0.08 : age <= 28 ? 0.02 : 0;
   const declineFrom = physical ? 29 : mind ? 34 : 31;
   if (age >= declineFrom) g = -(physical ? 0.07 : 0.05) * (1 + (age - declineFrom) * 0.35);
+  if (!sharedRules) {
+    if (age <= 24) g *= physical ? 1.2 : 1.06;
+    if (age >= 30 && mind) g += 0.04;
+    if (age >= 32 && physical) g -= 0.025;
+  }
   if (trained) g = g > 0 ? g + 0.12 : g * 0.5 + 0.02;
   const k = GROWTH_SCALE[level];
   return g * (g > 0 ? k.up : k.down) + (rng.next() * 2 - 1) * 0.04;
@@ -143,12 +207,14 @@ export function growth(cat: CategoryId, age: number, trained: boolean, rng: RNG,
 
 /** The player's summer: every category moves by age, training and luck (training can carry him past his prime). */
 export function developSummer(meta: CareerMeta, age: number): Progress {
+  const scale = meta.setup ? CAREER_PROGRESSION[meta.setup.progression] ?? 1 : 1;
+  if (scale === 0) return meta.progress;
   const rng = new RNG(meta.seed * 31 + age * 977);
   const next = { ...meta.progress };
   for (const c of CATEGORIES) {
     const trained = meta.training.includes(c.id);
     const cap = trained ? MAX_PROGRESS : Math.max(1, meta.progress[c.id]);
-    next[c.id] = Math.max(-1.5, Math.min(cap, meta.progress[c.id] + growth(c.id, age, trained, rng, meta.difficulty)));
+    next[c.id] = Math.max(-1.5, Math.min(cap, meta.progress[c.id] + scale * growth(c.id, age, trained, rng, meta.difficulty, !!meta.weekly || isSandboxCareer(meta))));
   }
   return next;
 }
@@ -161,7 +227,7 @@ export function applyProgress(league: League, extras: GMLeagueExtras, meta: Care
   let p = found.player;
   for (const c of CATEGORIES) p = withCategory(p, vals[c.id]);
   p = withLocks(p, meta.locks);
-  p = { ...p, tendencies: tendenciesFor(p), careerPlayer: true };
+  p = withCareerPlaystyle({ ...p, careerPlayer: true }, meta.playstyle);
   if (p.careerGodMode === 'growth') p.careerGrowthSeasons = meta.years.length;
   const overall = calculateOverall(p);
   const prime = primeOverall(meta.prime, meta.readiness, meta.identity.pos);
@@ -182,9 +248,9 @@ const AWARD_KEYS = new Set<string>(['champion', 'fmvp', 'mvp', 'dpoy', 'roy', 'm
 
 /** His line for the season that just ended (the league has rolled over into the next one). */
 export function seasonRecord(league: League, extras: GMLeagueExtras, meta: Pick<CareerMeta, 'playerId'> & { training?: CategoryId[] }, season: string): CareerYear | null {
-  const found = findPlayer(league, extras, meta.playerId);
-  const rec = found?.player.careerHistory?.findLast(r => r.season === season);
-  if (!found || !rec) return null;
+  const player = findPlayer(league, extras, meta.playerId)?.player ?? league.retiredPlayers?.find(row => row.playerId === meta.playerId)?.finalSeasonData;
+  const rec = player?.careerHistory?.findLast(r => r.season === season);
+  if (!rec) return null;
   const hist = league.franchiseHistory?.findLast(r => r.season === season);
   const teamId = rec.teamId;
   const ts = hist?.teamSeasons?.find(t => t.teamId === teamId);
@@ -240,9 +306,35 @@ export function signOffer(league: League, extras: GMLeagueExtras, meta: Pick<Car
   return { ...r, note: `Signed with ${offer.teamName}: ${offer.years} years, $${(offer.salary / 1_000_000).toFixed(1)}M a year.` };
 }
 
+export type CareerContractTerms = { priority: 'salary' | 'security' | 'minutes' };
+
+export function quoteCareerOffer(league: League, extras: GMLeagueExtras, meta: CareerMeta, offer: Offer, terms: CareerContractTerms) {
+  const team = league.teams.find(t => t.teamId === offer.teamId);
+  if (!team || findPlayer(league, extras, meta.playerId)?.teamId) return null;
+  const cap = extras.capSettings;
+  const room = capSpaceRemaining(extras.contracts, team, cap);
+  const years = terms.priority === 'security' ? Math.min(5, offer.years + 1) : terms.priority === 'minutes' ? 1 : offer.years;
+  const salary = terms.priority === 'salary' ? Math.max(offer.salary, Math.min(Math.round(offer.salary * 1.08 / 50_000) * 50_000, Math.max(room, cap.minSalary), cap.salaryCap * cap.maxSalaryPctOfCap))
+    : Math.max(cap.minSalary, Math.round(offer.salary * (terms.priority === 'security' ? .94 : .86) / 50_000) * 50_000);
+  return { team, salary, years, playerOption: terms.priority === 'security' };
+}
+
+export function negotiateCareerOffer(league: League, extras: GMLeagueExtras, meta: CareerMeta, offer: Offer, terms: CareerContractTerms) {
+  const quote = quoteCareerOffer(league, extras, meta, offer, terms);
+  if (!quote) return { league, extras, note: 'That offer is no longer available.' };
+  const { team, salary, years, playerOption } = quote;
+  const result = signFreeAgent(league, extras, meta.playerId, team.teamId, {
+    annualSalary: salary, yearsRemaining: years, playerOption, teamOption: false,
+  });
+  if (result.league === league) return { ...result, note: `${team.name} could not agree to those terms. Review their original offer.` };
+  const agreed = terms.priority === 'minutes' ? { ...result.league, teams: result.league.teams.map(t => t.teamId !== team.teamId ? t :
+    { ...t, seasons: t.seasons.map(p => p.playerId !== meta.playerId ? p : { ...p, minutes: { ...p.minutes, mode: 'TARGET' as const, target: Math.max(22, p.minutes.target) } }) }) } : result.league;
+  return { ...result, league: agreed, note: `Signed with ${team.name} for ${years} yr at $${(salary / 1_000_000).toFixed(2)}M/yr${terms.priority === 'security' ? ' with a player option' : terms.priority === 'minutes' ? ' with a 22+ minute rotation target' : ''}.` };
+}
+
 export type TradeWish = 'contender' | 'role' | 'anywhere';
 /** He asks out: the chosen kind of team gets him for its player closest to his level. */
-export function requestTrade(league: League, extras: GMLeagueExtras, meta: Pick<CareerMeta, 'playerId' | 'seed' | 'years'>, wish: TradeWish): { league: League; extras: GMLeagueExtras; note: string } {
+export function requestTrade(league: League, extras: GMLeagueExtras, meta: Pick<CareerMeta, 'playerId' | 'seed' | 'years'> & { mode?: CareerMode }, wish: TradeWish, destination?: string | string[]): { league: League; extras: GMLeagueExtras; note: string } {
   const found = findPlayer(league, extras, meta.playerId);
   if (!found?.teamId) return { league, extras, note: 'He is a free agent: nothing to trade.' };
   const p = found.player, pos = primaryPosition(p), ovr = calculateOverall(p);
@@ -250,7 +342,7 @@ export function requestTrade(league: League, extras: GMLeagueExtras, meta: Pick<
   const winsOf = (id: string) => last.find(t => t.teamId === id)?.wins ?? 41;
   const others = league.teams.filter(t => t.teamId !== found.teamId && t.seasons.some(s => !s.careerPlayer));
   const rng = new RNG(meta.seed + meta.years.length * 131);
-  const target = wish === 'contender' ? [...others].sort((a, b) => winsOf(b.teamId) - winsOf(a.teamId))[0]
+  const target = destination ? (typeof destination === 'string' ? [destination] : destination).map(id => others.find(team => team.teamId === id)).find(team => team !== undefined) : wish === 'contender' ? [...others].sort((a, b) => winsOf(b.teamId) - winsOf(a.teamId))[0]
     : wish === 'role' ? [...others].sort((a, b) => a.seasons.filter(s => primaryPosition(s) === pos && calculateOverall(s) >= ovr - 2).length - b.seasons.filter(s => primaryPosition(s) === pos && calculateOverall(s) >= ovr - 2).length)[0]
     : others[rng.nextInt(others.length)];
   if (!target) return { league, extras, note: 'Nobody was interested.' };
@@ -258,6 +350,11 @@ export function requestTrade(league: League, extras: GMLeagueExtras, meta: Pick<
   const fromTeam = league.teams.find(t => t.teamId === found.teamId)!;
   let r = movePlayerToTeam(league, extras, meta.playerId, target.teamId);
   if (back) r = movePlayerToTeam(r.league, r.extras, back.playerId, fromTeam.teamId);
+  if (meta.mode === 'universe') {
+    r = { ...r, league: recordTrade50(league, r.league, extras, {
+      teamAId: fromTeam.teamId, teamBId: target.teamId, playersFromA: [meta.playerId], playersFromB: back ? [back.playerId] : [],
+    }) };
+  }
   return { ...r, note: `Traded to ${target.name}${back ? ` for ${back.playerId}` : ''}.` };
 }
 
@@ -286,9 +383,10 @@ export function careerResume(meta: Pick<CareerMeta, 'years' | 'bigMoments'>): Le
 /** Hall of Fame by Legacy Score (real Hall of Famers mostly score 45+; the inner circle 90+). */
 export const hallOfFame = (legacy: number): 'first-ballot' | 'yes' | 'no' => (legacy >= 90 ? 'first-ballot' : legacy >= 45 ? 'yes' : 'no');
 
-export function retire(meta: CareerMeta, h: NbaHistory, season: string, age: number): CareerMeta {
+export function retire(meta: CareerMeta, h: NbaHistory, season: string, age: number, player?: PlayerSeason): CareerMeta {
   const legacy = legacyScore(careerResume(meta));
-  return { ...meta, status: 'retired', updatedAt: Date.now(), retired: { age, season, legacy, rank: top100Rank(top100(h), legacy), hallOfFame: hallOfFame(legacy), jerseys: retiredJerseys(meta) } };
+  return { ...meta, status: 'retired', updatedAt: Date.now(), retiredBuild: player ? captureCareerPlayerBuild(player) : meta.retiredBuild,
+    retired: { age, season, legacy, rank: top100Rank(top100(h), legacy), hallOfFame: hallOfFame(legacy), jerseys: retiredJerseys(meta) } };
 }
 
 /** Teams that retire his number: five seasons there, and three All-Star years, a title or an MVP with them. */
@@ -359,9 +457,13 @@ export function removeFromLeague(league: League, extras: GMLeagueExtras, playerI
  * The league has just stopped at the draft after a season: record his year, then his summer of development.
  * Returns the updated career and league (the free-agency and trade choices come after, from the offseason screen).
  */
-export function landSeason(meta: CareerMeta, league: League, extras: GMLeagueExtras, season: string): { meta: CareerMeta; league: League; extras: GMLeagueExtras; year: CareerYear | null } {
-  const year = seasonRecord(league, extras, meta, season);
-  const withYear: CareerMeta = { ...meta, years: year ? [...meta.years, { ...year, ...(meta.notes.length ? { note: meta.notes.join(' ') } : {}) }] : meta.years, notes: [] };
+export function landSeason(meta: CareerMeta, league: League, extras: GMLeagueExtras, season: string, headToHead?: CareerMatchup[]): { meta: CareerMeta; league: League; extras: GMLeagueExtras; year: CareerYear | null } {
+  const result = seasonRecord(league, extras, meta, season);
+  const year = result && { ...result, competition: seasonCompetition(league.franchiseHistory?.findLast(entry => entry.season === season), meta.playerId), headToHead };
+  const history = saveCompetitionHistory(meta.years, league.franchiseHistory, meta.playerId);
+  const partner = meta.duo && seasonRecord(league, extras, meta.duo, season);
+  const duo = meta.duo && partner && !meta.duo.years.some(y => y.season === season) ? { ...meta.duo, years: [...meta.duo.years, partner] } : meta.duo;
+  const withYear: CareerMeta = { ...meta, duo, years: year ? [...history, { ...year, ...(meta.notes.length ? { note: meta.notes.join(' ') } : {}) }] : history, notes: [] };
   const found = findPlayer(league, extras, meta.playerId);
   if (!found) return { meta: withYear, league, extras, year };
   const developed: CareerMeta = { ...withYear, progress: developSummer(withYear, found.player.age) };
@@ -387,18 +489,34 @@ export function autopilotOffseason(meta: CareerMeta, league: League, extras: GML
   const ovr = calculateOverall(found.player);
   if (meta.autoRetire !== false && autopilotRetires(found.player.age, ovr)) {
     const gone = removeFromLeague(league, extras, meta.playerId);
-    return { meta: retire(meta, h, league.season ?? '', found.player.age), ...gone };
+    return { meta: retire(meta, h, league.season ?? '', found.player.age, found.player), ...gone };
   }
-  let next = { ...meta, training: defaultTraining(meta.prime, meta.progress) };
+  const next = { ...meta, training: defaultTraining(meta.prime, meta.progress) };
+  if (meta.autoRetire === false && found.player.age >= 37 && !meta.weekly && !isSandboxCareer(meta) && found.teamId) {
+    league = { ...league, careerTraining: { playerId: meta.playerId, plan: 'recovery', until: addDays(seasonStartDate(league.season), 35) } };
+  }
   const offers = freeAgentOffers(league, extras, next);
   if (offers.length) {
     const pick = (ovr >= 72 ? offers.find(o => o.kind === 'contender') : undefined) ?? offers.find(o => o.kind === 'home') ?? offers.find(o => o.kind === 'money') ?? offers[0];
-    const signed = signOffer(league, extras, next, pick);
-    next = { ...next, notes: [...next.notes, signed.note] };
-    return { meta: next, league: signed.league, extras: signed.extras };
+    for (const offer of [pick, ...offers.filter(o => o !== pick)]) {
+      const signed = signOffer(league, extras, next, offer);
+      if (signed.league === league) continue;
+      return { meta: { ...next, notes: [...next.notes, signed.note] }, league: signed.league, extras: signed.extras };
+    }
   }
   return { meta: next, league, extras };
 }
 
 /** Every trophy of one career, for the pixel trophy shelf. */
 export const careerShelf = (m: CareerMeta): { key: string; season: string; who: string }[] => m.years.flatMap(y => y.awards.map(a => ({ key: a.key, season: y.season, who: m.playerId })));
+
+/** Check saved offseason state before Autopilot makes another decision. */
+export function careerStopReason(meta: CareerMeta, league: League, extras: GMLeagueExtras): string | undefined {
+  switch (meta.autopilotStop) {
+    case 'season': return meta.years.length >= (meta.autopilotSeason ?? 1) ? `Completed career season ${meta.autopilotSeason ?? 1}.` : undefined;
+    case 'free-agency': return freeAgentOffers(league, extras, meta).length ? 'Free agency is open for your player.' : undefined;
+    case 'trade': return findPlayer(league, extras, meta.playerId)?.teamId ? 'Your player can request an offseason trade.' : undefined;
+    case 'points': return careerResume(meta).pts >= 10_000 ? 'Your player reached 10,000 career points.' : undefined;
+    case 'title': return meta.years.some(year => year.awards.some(award => award.key === 'champion')) ? 'Your player won a championship.' : undefined;
+  }
+}

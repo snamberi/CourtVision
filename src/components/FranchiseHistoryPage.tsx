@@ -4,20 +4,25 @@ import { TeamLink } from './TeamLink';
 import type { League } from '../simulation/league';
 import { formatSeasonYear } from '../simulation/calendar';
 import { GmCareerTable } from './FrontOfficePanels';
+import { removeFilmMoment } from '../simulation/filmRoom';
+import { FilmRoom } from './FilmRoom';
+import { UniverseArchive } from './career/UniverseArchive';
 
 interface Props {
   extras?: GMLeagueExtras; controlledTeamId?: string | null; onChange?: (l: League) => void;
   league: League;
+  onWatchFilm?: (gameId: string, possession: number) => void;
   onSelectPlayer: (playerId: string) => void;
 }
 
-export function FranchiseHistoryPage({ league, extras, controlledTeamId, onChange, onSelectPlayer }: Props) {
+export function FranchiseHistoryPage({ league, extras, controlledTeamId, onChange, onSelectPlayer, onWatchFilm }: Props) {
   const history = [...(league.franchiseHistory ?? [])].reverse();
   const gm = league.frontOffice?.reviews.length ? league.frontOffice.reviews : null;
 
   return (
     <div className="franchise-history-page">
       <h2>Franchise History</h2>
+      {league.universe && <UniverseArchive league={league} />}
       {extras && onChange && <LeagueStories50 league={league} extras={extras} controlledTeamId={controlledTeamId ?? null} onChange={onChange} onSelectPlayer={onSelectPlayer} />}
       <p className="hint-text">One entry is archived every time you advance past a season's playoffs into the draft.</p>
       {history.length === 0 ? (
@@ -32,7 +37,7 @@ export function FranchiseHistoryPage({ league, extras, controlledTeamId, onChang
               <tr key={h.season}>
                 <td>{formatSeasonYear(h.season)}</td>
                 <td><TeamLink name={h.championTeamName ?? '—'} /></td>
-                <td>{h.fmvpPlayerId ? <span className="award-team-player" onClick={() => onSelectPlayer(h.fmvpPlayerId!)}>{h.fmvpPlayerId}</span> : '—'}</td>
+                <td>{h.fmvpPlayerId ? <span className="award-team-player" onClick={() => onSelectPlayer(h.fmvpPlayerId!)}>{h.fmvpPlayerId}{h.fmvpTeamId && h.fmvpTeamId !== h.championTeamId && <small className="hint-text"> ({h.fmvpTeamName ?? h.fmvpTeamId}, in defeat)</small>}</span> : '—'}</td>
                 <td>{h.mvpPlayerId ? <span className="award-team-player" onClick={() => onSelectPlayer(h.mvpPlayerId!)}>{h.mvpPlayerId}</span> : '—'}</td>
                 <td>{h.dpoyPlayerId ? <span className="award-team-player" onClick={() => onSelectPlayer(h.dpoyPlayerId!)}>{h.dpoyPlayerId}</span> : '—'}</td>
                 <td>{h.royPlayerId ? <span className="award-team-player" onClick={() => onSelectPlayer(h.royPlayerId!)}>{h.royPlayerId}</span> : '—'}</td>
@@ -42,6 +47,8 @@ export function FranchiseHistoryPage({ league, extras, controlledTeamId, onChang
           </tbody>
         </table>
       )}
+      {onWatchFilm && onChange && <FilmRoom league={league} onWatch={onWatchFilm} onChange={onChange}
+        onRemove={id => onChange(removeFilmMoment(league, id))} />}
       {league.frontOffice && <section className="franchise-gm-career">
         <h3>Your GM career</h3>
         <GmCareerTable league={league} />

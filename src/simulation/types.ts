@@ -246,6 +246,8 @@ export interface Badge {
 
 // ---- Development ----
 export interface Development {
+  /** Optional individual offseason growth and decline rate. Zero holds ratings while the player continues to age. */
+  progressionMultiplier?: number;
   potential: number; // independent of overall, can exceed 99 in sandbox
   developmentRate: number;
   developmentVariance: number;
@@ -313,6 +315,7 @@ export interface PlayerSeason {
   contractYear?: boolean;
   /** Career Mode's player: he retires only when his career says so, never on the league's random rolls. */
   careerPlayer?: boolean;
+  careerDefense?: 'creator' | 'scorer';
   /** An unlocked Create Anything career uses the extended rating cap on court. */
   extendedCareerRatings?: true;
   /** An unranked Create Anything player with God Mode enabled. */
@@ -523,6 +526,18 @@ export interface EraRules {
 }
 
 export interface GameSettings {
+  /** Current competitive balance by default. Classic is used for older Milestone Hunt seeds. */
+  ratingBalance?: 'classic' | 'calibrated-v1' | 'impact-v2' | 'role-v3' | 'role-v4' | 'role-v5';
+  /** Current rules by default. Classic is retained for reconstructing earlier hunt seeds. */
+  milestonePerformance?: 'streaks-v1' | 'historic-v2' | 'classic';
+  playerGameOverride?: {
+    playerId: PlayerId;
+    regulationMinutes?: readonly [number, number];
+    rotationRole?: PlayerSeason['rotationRole'];
+    usageMultiplier?: number;
+    threePointMultiplier?: number;
+    ignoreFatigue?: boolean;
+  };
   era: EraRules;
   pacePreset: 'realistic' | 'balanced' | 'arcade' | 'chaos' | 'simulation' | 'custom';
   shootingVariance: number; // 0-1, low = predictable, high = chaotic
@@ -553,6 +568,7 @@ export interface GameSettings {
   eraThreeVolume?: number;
   /** Coach-only: the AI runs your front office (trades, signings, draft, re-signing); you coach (see coachOnly.ts). */
   coachOnly?: boolean;
+  franchiseRole?: 'combined' | 'coach' | 'gm';
 }
 
 export const REALISTIC_ERA_MODERN: EraRules = {
@@ -580,6 +596,12 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   sandboxMode: false,
   teamChemistryEnabled: true,
 };
+
+/**
+ * The card games (League Hunt, 82–0, PvP, Battles, Survival, Story games) keep the engine their difficulty and shared
+ * boards were tuned on. Leagues, careers and the World Games use the current one.
+ */
+export const CARD_GAME_SETTINGS: GameSettings = { ...DEFAULT_GAME_SETTINGS, ratingBalance: 'role-v4' };
 
 // ---- Era presets (spec §39) ----
 export const ERA_PRESETS: Record<string, EraRules> = {

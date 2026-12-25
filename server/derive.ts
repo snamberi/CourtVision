@@ -1,4 +1,4 @@
-import { readFavorites, REAL_FRANCHISES } from '../src/profile/favorites';
+import { readFavorites, favoritePlayers, REAL_FRANCHISES } from '../src/profile/favorites';
 import { objectRead } from '../src/lib/kv';
 import { cleanName } from '../src/lib/names';
 import { xpParts, totalXp, levelFor, careerCacheOf, type CareerXpCache } from '../src/profile/profile';
@@ -7,17 +7,19 @@ import { TIERS } from '../src/cloud/ranked';
 import { readLegacy, legacyTotals } from '../src/storage/gmLegacy';
 import { totalTrophies } from '../src/profile/trophyRoad';
 import { loadRecords, huntScore } from '../src/hunt/storage';
-import { loadPerfectRecords, perfectWeeks } from '../src/perfect/storage';
+import { loadPerfectRecords, perfectCategoryWeeks, perfectWeeks } from '../src/perfect/storage';
 import { loadRebuildRecords } from '../src/simulation/rebuildChallenge';
 import { SCENARIOS, scoreResults, FINISH_POINTS, type ScoredSeason } from '../src/simulation/rebuildScenarios';
 import { loadWeeklyRecords, weeklyRebuild } from '../src/retention/weekly';
+import { perfectWeeklyBoard, type PerfectWeeklyBoard } from '../src/perfect/rules';
 import { weekKey } from '../src/retention/week';
 import { decodeLeagueCode } from '../src/retention/leagueCode';
 import { codeScore } from '../src/retention/codeResults';
 import { SYNC_KEYS, type ProgressBlob, type CodeResult } from '../src/cloud/merge';
-import { seasonOf, dailyLegendPoints, weeklyRebuildPoints, weeklyCareerPoints, dailyGoalPoints, tierFor } from '../src/cloud/ranked';
+import { seasonOf, dailyLegendPoints, weeklyRebuildPoints, weeklyCareerPoints, dailyGoalPoints, rankedHuntEvent, rankedHuntPoints, rankedHuntSeason, tierFor, type RankedEvent } from '../src/cloud/ranked';
 import type { CareerMeta } from '../src/career/career';
 import { careerResume } from '../src/career/career';
+import { careerRankReason, countsForCareerRewards } from '../src/career/modes';
 import { loadMyRatings } from '../src/profile/myRatings';
 import { AVATAR_CATEGORIES, DEFAULT_AVATAR, cleanAvatar, type AvatarLook } from '../src/profile/avatar';
 import { avatarFrameDef } from '../src/profile/avatarFrames';
@@ -41,7 +43,7 @@ import { isClean } from '../src/lib/names';
  * here and anything implausible is dropped: the browser's copy is never trusted as-is.
  */
 
-export type WeeklyBoard = 'rebuild' | 'career' | 'hunt' | 'perfect' | 'category' | 'guess' | 'hilo' | 'bracket';
+export type WeeklyBoard = 'rebuild' | 'career' | 'hunt' | PerfectWeeklyBoard | 'guess' | 'hilo' | 'bracket';
 /** The quick games' boards (added later: a database without them yet keeps the others). */
 export const ARCADE_BOARDS: readonly WeeklyBoard[] = ['guess', 'hilo', 'bracket'];
 
@@ -71,7 +73,7 @@ export function sanitizeBlob(raw: unknown): ProgressBlob | null {
   return { version: 1, updatedAt: Number(b.updatedAt) || Date.now(), storage, careers: b.careers.filter(c => c && typeof c === 'object').slice(0, 500) };
 }
 
-export function derive(blob: ProgressBlob, now = new Date(), boostedXp = 0): Derived {
+export function derive(blob: ProgressBlob, now = new Date(), boostedXp = 0, rank?: { accountId: string; confirmedRanked?: RankedEvent[] }): Derived {
   const read = objectRead(blob.storage);
   const today = now.toISOString().slice(0, 10), thisWeek = weekKey(now);
 
@@ -83,10 +85,10 @@ export function derive(blob: ProgressBlob, now = new Date(), boostedXp = 0): Der
     const r = m.retired, name = cleanName(m.playerId);
     if (m.status !== 'retired' || !r || !name || !int(Math.round(r.legacy), 0, 400) || !Array.isArray(m.years) || !int(m.years.length, 1, 25)) continue;
     // Create Anything careers (every rating chosen freely) count for nothing.
-    if (m.mode === 'sandbox') continue;
+    if (!countsForCareerRewards(m)) continue;
     // Rookie careers (the easy setting) and Your Player careers (your own player, simmed) count for your XP but stay
     // off the Legacy board.
-    if (m.difficulty === 'rookie' || m.mode === 'yourplayer') { counted.push(m); continue; }
+    if (careerRankReason(m)) { counted.push(m); continue; }
     const res = careerResume(m), legacy = Math.round(r.legacy), g = Math.max(1, res.games);
     if (res.titles > m.years.length || res.mvp > m.years.length || res.games > 30 * 110) continue;
     const hall = ['yes', 'first-ballot'].includes(r.hallOfFame) ? r.hallOfFame : 'no';
@@ -97,7 +99,7 @@ export function derive(blob: ProgressBlob, now = new Date(), boostedXp = 0): Der
     counted.push(m);
     if (!best || legacy > best.legacy) best = { name, legacy };
   }
-  const careerCache: CareerXpCache = { ...careerCacheOf(counted), careers: (blob.careers as CareerMeta[]).filter(c => c && c.mode !== 'sandbox').length, retired: players.length, legacy: legacySum, hallOfFame: hof };
+  const careerCache: CareerXpCache = { ...careerCacheOf(counted), careers: (blob.careers as CareerMeta[]).filter(c => c && countsForCareerRewards(c)).length, retired: players.length, legacy: legacySum, hallOfFame: hof };
   const readWithCareers = (k: string) => (k === 'cv-profile-careers' ? JSON.stringify(careerCache) : read(k));
 
   // Weekly results.
@@ -133,16 +135,26 @@ export function derive(blob: ProgressBlob, now = new Date(), boostedXp = 0): Der
     const won = !!w.won && w.wins >= 40;
     weekly.push({ board: 'hunt', week, score: huntScore({ ...w, won }), detail: won ? `Beat the boss · ${w.wins}-${w.losses} in games` : `Reached series ${w.stop + 1} · ${w.wins}-${w.losses}` });
   }
+  if (rank?.confirmedRanked) ranked.push(...rank.confirmedRanked);
+  else for (const [week, result] of Object.entries(hunt.ranked ?? {})) {
+    const season = rankedHuntSeason(week);
+    if (!season || week < FIRST_WEEK || week > thisWeek || !result
+      || (rank && result.accountId !== undefined && result.accountId !== rank.accountId)
+      || !int(result.stop, 0, 9) || !int(result.wins, 0, 10) || !int(result.losses, 0, 12)) continue;
+    const won = result.won === true;
+    if (won ? result.wins !== 10 || result.stop !== 9 : result.wins !== result.stop || result.losses < 1) continue;
+    ranked.push({ event: rankedHuntEvent(week), season, points: rankedHuntPoints(won, result.stop) });
+  }
   // The Daily 82-0: your best day of each week.
   const p82 = loadPerfectRecords(read);
   for (const [week, d] of Object.entries(perfectWeeks(p82))) {
     if (!/^\d{4}-W\d{2}$/.test(week) || week < FIRST_WEEK || week > thisWeek || !int(d.score, 0, 60_000) || !int(d.w, 0, 82) || !int(d.l, 0, 82) || d.w + d.l > 82 || !int(d.pw, 0, 16) || !int(d.pl, 0, 12)) continue;
-    weekly.push({ board: 'perfect', week, score: d.score, detail: `${d.w}-${d.l}${d.pw + d.pl ? ` · playoffs ${d.pw}-${d.pl}` : ''}${d.champion ? ' · champions' : ''}` });
+    weekly.push({ board: perfectWeeklyBoard('perfect', week), week, score: d.score, detail: `${d.w}-${d.l}${d.pw + d.pl ? ` · playoffs ${d.pw}-${d.pl}` : ''}${d.champion ? ' · champions' : ''}` });
   }
   // The Weekly Category Challenge: your best try each week (Category Draft scores run higher: tiers pay up to ×1.75).
-  for (const [week, d] of Object.entries(p82.weekCat ?? {})) {
+  for (const [week, d] of Object.entries(perfectCategoryWeeks(p82))) {
     if (!/^\d{4}-W\d{2}$/.test(week) || week < FIRST_WEEK || week > thisWeek || !d || !int(d.score, 0, 60_000) || !int(d.w, 0, 82) || !int(d.l, 0, 82) || d.w + d.l > 82 || !int(d.pw, 0, 16) || !int(d.pl, 0, 12)) continue;
-    weekly.push({ board: 'category', week, score: d.score, detail: `${d.w}-${d.l}${d.pw + d.pl ? ` · playoffs ${d.pw}-${d.pl}` : ''}${d.champion ? ' · champions' : ''}` });
+    weekly.push({ board: perfectWeeklyBoard('category', week), week, score: d.score, detail: `${d.w}-${d.l}${d.pw + d.pl ? ` · playoffs ${d.pw}-${d.pl}` : ''}${d.champion ? ' · champions' : ''}` });
   }
   // The quick games: Guess the Player (the week's days), Higher or Lower (best streak), the Bracket Challenge.
   const arcade = readArcade(read);
@@ -200,6 +212,7 @@ export function derive(blob: ProgressBlob, now = new Date(), boostedXp = 0): Der
   const favorites = readFavorites(read);
   const stats = {
     favoriteTeam: REAL_FRANCHISES.find(t => t.id === favorites.team)?.city ?? '', favoritePlayer: favorites.playerName ?? favorites.player ?? '',
+    favoritePlayers: favoritePlayers(favorites).map(p => cleanName(p.name, 40)).filter((n): n is string => !!n),
     ranked: bySeason, rankedBest: tierFor(rankedBest).tier.id,
     seasons: gm.seasons, wins: gm.wins, titles: gm.titles, achievements: gm.achievements,
     trophies: Math.max(0, Math.floor(totalTrophies(readWithCareers))), perfectTitles: p82.titles, perfect98: p82.perfect98,
@@ -233,7 +246,7 @@ function publicExtras(read: (k: string) => string | null, level: number, gmAchie
   const activity = readActivity(read).filter(a => isClean(a.line) && !/[<>]/.test(a.line)).slice(0, 5).map(a => ({ at: a.at, kind: a.kind.slice(0, 20), line: a.line.slice(0, 120) }));
   const areas = readPlayTime(read).areas;
   const playAreas = Object.fromEntries(Object.entries(areas).filter(([k, v]) => k in AREA_LABEL && Number.isFinite(v) && (v ?? 0) >= 60).map(([k, v]) => [k, Math.floor(v!)]));
-  return { featured, bio: pick.bio ?? null, banner: pick.banner ?? 'none', activity, playAreas };
+  return { featured, bio: pick.bio ?? null, banner: pick.banner ?? 'none', era: pick.era ?? null, gmStyle: pick.style ?? null, favoriteMode: pick.mode ?? null, activity, playAreas };
 }
 
 /** Time played for the profile and the Time played board: never more than the time since the game's first day. */
@@ -286,6 +299,7 @@ export function publicAvatar(blob: ProgressBlob, level: number, honors: string[]
   let frame: string | undefined;
   try { frame = (JSON.parse(read('cv-profile-equip') ?? '{}') as { avatarFrame?: string }).avatarFrame; } catch { /* none */ }
   const f = avatarFrameDef(frame);
+  if (f.passTier != null && !owner && !bought.includes(f.id)) return encodeAvatar(look, 'none');
   const modes = f.modes ? earnedModeAchievements(read) : [];
   const hours = playTime(read, new Date()).playSeconds / 3600;
   const ok = owner || (f.staff ? false : f.account ? true : f.hours != null ? hours >= f.hours : f.modes ? f.modes.some(m => modes.includes(m)) : f.honors ? f.honors.some(h => honors.includes(h)) : f.level != null ? level >= f.level : true);

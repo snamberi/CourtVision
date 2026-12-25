@@ -15,7 +15,7 @@ import { computeTeamFinances } from '../simulation/finances';
 import { computeTeamStats } from '../simulation/teamStats';
 import { generateNewsFeed } from '../simulation/news';
 import { perGameAverages } from '../simulation/careerStats';
-import { calculateOverall } from '../simulation/engine/overall';
+import { displayOverall } from '../simulation/engine/overall';
 import { primaryPosition, effectiveRotation } from '../simulation/teamStatus';
 import type { PlayerSeason } from '../simulation/types';
 import { PlayerNameTag } from './PlayerAvatar';
@@ -91,7 +91,7 @@ export function DashboardPage({ league, extras, controlledTeamId, seasonPhase, o
 
   const rotation = team ? effectiveRotation(team) : {};
   const starters = team
-    ? [...team.seasons].sort((a, b) => calculateOverall(b) - calculateOverall(a)).filter((s) => rotation[s.playerId] === 'starter').slice(0, 5)
+    ? [...team.seasons].sort((a, b) => displayOverall(b) - displayOverall(a)).filter((s) => rotation[s.playerId] === 'starter').slice(0, 5)
     : [];
 
   const nextGame = team
@@ -266,7 +266,7 @@ export function DashboardPage({ league, extras, controlledTeamId, seasonPhase, o
                     <td className="col-name"><button className="player-name-button" onClick={() => onSelectPlayer?.(s.playerId)}><PlayerNameTag playerId={s.playerId} teamId={s.teamId} jerseyNumber={s.jerseyNumber} size={24} /></button></td>
                     <td>{primaryPosition(s)}</td>
                     <td>{s.age}</td>
-                    <td>{calculateOverall(s)}</td>
+                    <td>{displayOverall(s)}</td>
                     <td>{s.development.potential.toFixed(0)}</td>
                     <td>{contract ? `$${(contract.annualSalary / 1_000_000).toFixed(1)}M · ${contract.yearsRemaining}y` : '—'}</td>
                     <td>{stat1(avg.mpg)}</td>

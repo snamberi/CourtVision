@@ -45,8 +45,11 @@ export function AlmanacPage({ league, extras, awardSettings, onSelectPlayer }: {
   // The live Finals (this season) have series stats; archived seasons keep the Finals MVP's name.
   const liveFinals = !record && league.playoffBracket?.championTeamId ? finalsMVPLine(league.playoffBracket.rounds.at(-1)?.[0], league) : null;
   const fmvpId = entry.fmvpPlayerId ?? liveFinals?.winner.playerId ?? null;
-  const fmvpTeam = entry.championTeamId;
-  const fmvpInfo = fmvpId ? { playerId: fmvpId, teamId: fmvpTeam, teamName: champ?.name ?? '',
+  const fmvpVote = entry.fmvpVote ?? liveFinals?.vote;
+  // Nearly always a champion. When his team lost (Jerry West in 1969), the record names it.
+  const otherTeam = entry.fmvpTeamId && entry.fmvpTeamId !== entry.championTeamId ? { id: entry.fmvpTeamId, name: entry.fmvpTeamName ?? team(entry.fmvpTeamId)?.name ?? entry.fmvpTeamId }
+    : liveFinals && liveFinals.winner.teamId !== entry.championTeamId ? { id: liveFinals.winner.teamId, name: liveFinals.winner.teamName } : undefined;
+  const fmvpInfo = fmvpId ? { playerId: fmvpId, teamId: otherTeam?.id ?? entry.championTeamId, teamName: otherTeam?.name ?? champ?.name ?? '', vote: fmvpVote,
     line: liveFinals ? `Finals: ${stat1(liveFinals.ppg)} points, ${stat1(liveFinals.rpg)} rebounds and ${stat1(liveFinals.apg)} assists a game over ${liveFinals.games} games` : undefined } : null;
   const canCelebrate = !!champ && !imported && (!record || !!record.championPlayerIds?.length);
   const award = (key: string): AwardWinner | null => (entry.awards as unknown as Record<string, AwardWinner | null> | null)?.[key] ?? null;
@@ -63,10 +66,10 @@ export function AlmanacPage({ league, extras, awardSettings, onSelectPlayer }: {
 
     <section className="almanac-banner">
       {champ ? <div className="almanac-champ"><TeamLogo team={champ} size={56} /><div><small>CHAMPIONS</small><b><TeamLink teamId={champ.teamId} name={champ.name} /></b>
-        {entry.fmvpPlayerId && <span className="hint-text">Finals MVP: <button className="link-button" onClick={() => onSelectPlayer(entry.fmvpPlayerId!)}>{entry.fmvpPlayerId}</button></span>}</div></div>
+        {entry.fmvpPlayerId && <span className="hint-text">Finals MVP: <button className="link-button" onClick={() => onSelectPlayer(entry.fmvpPlayerId!)}>{entry.fmvpPlayerId}</button>{otherTeam ? ` of the ${otherTeam.name}, in defeat` : ''}{fmvpVote ? ` · ${fmvpVote.lines[0]?.points} of ${fmvpVote.voters} votes` : ''}</span>}</div></div>
         : <div className="almanac-champ"><div><small>CHAMPIONS</small><b>{entry.inProgress ? 'To be decided' : '—'}</b></div></div>}
       <div className="almanac-banner-actions">
-        {canCelebrate && <button onClick={() => setCelebrate({ teamId: champ!.teamId, season: entry.season, fmvpId, playerIds: record?.championPlayerIds })}>Replay celebration</button>}
+        {canCelebrate && <button onClick={() => setCelebrate({ teamId: champ!.teamId, season: entry.season, fmvpId, ...(otherTeam ? { fmvpOtherTeam: otherTeam } : {}), playerIds: record?.championPlayerIds })}>Replay celebration</button>}
         {entry.awards && <button className="primary" onClick={() => setNight(true)}>{entry.inProgress ? 'Preview Awards Night' : 'Replay Awards Night'}</button>}
       </div>
     </section>

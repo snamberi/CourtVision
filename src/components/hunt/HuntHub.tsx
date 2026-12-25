@@ -1,3 +1,4 @@
+import { displayRating } from '../../simulation/engine/overall';
 import { ModeIcon } from '../ModeIcon';
 import { RecordBookPanel } from './RunStats';
 import { ViewToggles } from '../ChallengeOptions';
@@ -20,8 +21,8 @@ import { LegendChallenges } from './LegendChallenges';
 type HubTab = 'hunt' | 'weekly' | 'daily' | 'legend' | 'album' | 'dream';
 
 /** The League Hunt home: big tiles for each mode, then the chosen one in a centred panel. */
-export function HuntHub({ h, records, onStart }: { h: NbaHistory; records: HuntRecords; onStart: (seed: number, opts: NewRunOptions) => void }) {
-  const [tab, setTab] = useState<HubTab>('hunt');
+export function HuntHub({ h, records, onStart, initialTab = 'hunt' }: { h: NbaHistory; records: HuntRecords; initialTab?: HubTab; onStart: (seed: number, opts: NewRunOptions) => void }) {
+  const [tab, setTab] = useState<HubTab>(initialTab);
   const today = todayUtc(), week = weekKey();
   const weekBest = records.weekly?.[week], dayDone = records.daily?.[today];
   const tiles: { id: HubTab; icon: string; name: string; sub: string; badge?: string }[] = [
@@ -73,7 +74,7 @@ function NewHunt({ records, onStart }: { records: HuntRecords; onStart: (opts: N
         <li><b>Cards are player-seasons.</b> 1996 Jordan and 2003 Jordan are different cards, ranked within their season so every era is fair.</li>
         <li><b>Team rating, 0-100.</b> 70 is about 40 wins, 90 a 55-62 win team, 100 a 68-win all-time great. Your players play +{SQUAD_EDGE} above their cards; every team you face plays {ENEMY_EDGE} above its rating.</li>
         <li><b>Boosts and the shop.</b> Pick a boost after a series win ({MAX_BOOSTS} per hunt). The shop sells players, coaches, training and shop boosts ({MAX_ITEMS} per hunt).</li>
-        <li><b>Era rules and chemistry.</b> No three-point line before 1979-80, hand-checking in the 90s. Real teammates and rivals play better together.</li>
+        <li><b>Era rules and chemistry.</b> No three-point line before the 1980 season, hand-checking in the 90s. Real teammates and rivals play better together.</li>
       </ul></details>
   </div>;
 }
@@ -128,7 +129,7 @@ function Album({ h }: { h: NbaHistory }) {
     <div className="stats-view-toggle" role="tablist" aria-label="Eras">{ERAS.map(e => { const n = mine.filter(c => eraOf(c.end).id === e.id).length; return <button key={e.id} role="tab" aria-selected={e.id === eraId} className={e.id === eraId ? 'active' : ''} onClick={() => setEraId(e.id)}>{e.label} ({n})</button>; })}</div>
     <div className="hunt-album-progress"><span>{era.label}: {starsHave} of {stars.length} stars</span><div className="hunt-cap-bar"><i style={{ width: `${stars.length ? starsHave / stars.length * 100 : 0}%` }} /></div></div>
     {mineHere.length === 0 ? <p className="empty-state">No cards from {era.label} yet. Draft some on your next hunt.</p>
-      : <ul className="hunt-album-grid">{mineHere.map(c => <li key={c.id} className={`rarity-${c.rarity}`}><b>{c.ovr}</b><span>{c.name}</span><small>{seasonLabel(c.end)} · {c.teamName} · {RARITY_LABEL[c.rarity]}</small></li>)}</ul>}
+      : <ul className="hunt-album-grid">{mineHere.map(c => <li key={c.id} className={`rarity-${c.rarity}`}><b>{displayRating(c.ovr)}</b><span>{c.name}</span><small>{seasonLabel(c.end)} · {c.teamName} · {RARITY_LABEL[c.rarity]}</small></li>)}</ul>}
   </div>;
 }
 

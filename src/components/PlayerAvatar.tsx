@@ -4,7 +4,7 @@ import { useTeamIdentity, usePlayerLook } from '../visuals/TeamIdentityContext';
 import type { Appearance } from '../visuals/playerSprite';
 import { memo, useMemo } from 'react';
 import { teamColors } from '../simulation/teamColors';
-import { buildPlayerSprite, SPRITE_WIDTH, SPRITE_HEIGHT, PORTRAIT_VIEWBOX } from '../visuals/playerSprite';
+import { buildPlayerSprite, SPRITE_WIDTH, SPRITE_HEIGHT, PORTRAIT_VIEWBOX, PORTRAIT_ROWS } from '../visuals/playerSprite';
 import { spriteFrameStyle } from './spriteDisplay';
 
 export type AvatarMode = 'full' | 'portrait';
@@ -47,8 +47,8 @@ export const PlayerAvatar = memo(function PlayerAvatar({
   const style = jerseyStyle ?? identity?.jerseyStyle;
   const primary = primaryColor ?? colors.primary;
   const secondary = secondaryColor ?? colors.secondary;
-  const paths = useMemo(() => buildPlayerSprite({ playerId, primary, secondary, jerseyNumber, age, jerseyStyle: style, pose, appearance: stableLook }),
-    [playerId, primary, secondary, jerseyNumber, age, style, pose, stableLook]);
+  const paths = useMemo(() => buildPlayerSprite({ playerId, primary, secondary, jerseyNumber, age, jerseyStyle: style, pose, appearance: stableLook, rows: mode === 'portrait' ? PORTRAIT_ROWS : undefined }),
+    [playerId, primary, secondary, jerseyNumber, age, style, pose, stableLook, mode]);
   const scale = heightInches && Number.isFinite(heightInches) ? Math.max(0.86, Math.min(1.16, heightInches / 79)) : 1;
   const width = Math.round(size * scale);
   const height = Math.round(width * (mode === 'portrait' ? 1 : SPRITE_HEIGHT / SPRITE_WIDTH));

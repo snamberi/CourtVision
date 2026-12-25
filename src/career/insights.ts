@@ -130,7 +130,9 @@ export function careerHighs(years: CareerYear[]): CareerHighs {
 
 // ---------------------------------------------------------------- all-time ranks
 
-type Total = { pts: number; trb: number; ast: number };
+const RANK_STATS = [['Points', 'pts'], ['Rebounds', 'trb'], ['Assists', 'ast'], ['Steals', 'stl'], ['Blocks', 'blk']] as const;
+type Total = Record<typeof RANK_STATS[number][1], number>;
+const emptyTotals = (): Total => ({ pts: 0, trb: 0, ast: 0, stl: 0, blk: 0 });
 const totalsCache = new WeakMap<NbaHistory, Map<number, Total>>();
 /** Regular-season career totals of every BAA/NBA player (one row per season: the whole season for a traded player). */
 function historyTotals(h: NbaHistory): Map<number, Total> {
@@ -141,24 +143,44 @@ function historyTotals(h: NbaHistory): Map<number, Total> {
     if (r.league === 'ABA') continue;
     const k = `${r.player}:${r.season}`, cur = bySeason.get(k);
     if (!cur || r.isAggregate) bySeason.set(k, r);
-    else if (!cur.isAggregate) bySeason.set(k, { ...cur, stats: { ...cur.stats, pts: (cur.stats.pts ?? 0) + (r.stats.pts ?? 0), trb: (cur.stats.trb ?? 0) + (r.stats.trb ?? 0), ast: (cur.stats.ast ?? 0) + (r.stats.ast ?? 0) } });
+    else if (!cur.isAggregate) {
+      const stats = { ...cur.stats };
+      for (const [, key] of RANK_STATS) stats[key] = (stats[key] ?? 0) + (r.stats[key] ?? 0);
+      bySeason.set(k, { ...cur, stats });
+    }
   }
   const out = new Map<number, Total>();
   for (const r of bySeason.values()) {
-    const t = out.get(r.player) ?? { pts: 0, trb: 0, ast: 0 };
-    t.pts += r.stats.pts ?? 0; t.trb += r.stats.trb ?? 0; t.ast += r.stats.ast ?? 0;
+    const t = out.get(r.player) ?? emptyTotals();
+    for (const [, key] of RANK_STATS) t[key] += r.stats[key] ?? 0;
     out.set(r.player, t);
   }
   totalsCache.set(h, out);
   return out;
 }
 
-export interface AllTimeRank { stat: 'Points' | 'Rebounds' | 'Assists'; total: number; rank: number; next: { name: string; total: number } | null }
-export function allTimeRanks(h: NbaHistory, years: CareerYear[]): AllTimeRank[] {
+export interface AllTimeRank { stat: typeof RANK_STATS[number][0]; total: number; rank: number | null; next: { name: string; total: number } | null }
+export interface CareerRecordTarget { stat: AllTimeRank['stat']; name: string; total: number }
+
+export function careerRecordTotal(stat: AllTimeRank['stat'], years: Pick<CareerYear, 'stats'>[], live?: SeasonStatTotals) {
+  const value = (s: SeasonStatTotals) => stat === 'Points' ? s.points : stat === 'Rebounds' ? s.oreb + s.dreb
+    : stat === 'Assists' ? s.ast : stat === 'Steals' ? s.stl ?? 0 : s.blk ?? 0;
+  return years.reduce((sum, year) => sum + value(year.stats), live ? value(live) : 0);
+}
+
+export function allTimeRanks(h: NbaHistory, years: Pick<CareerYear, 'stats'>[]): AllTimeRank[] {
   const totals = historyTotals(h);
-  const mine: Total = years.reduce((t, y) => ({ pts: t.pts + y.stats.points, trb: t.trb + y.stats.oreb + y.stats.dreb, ast: t.ast + y.stats.ast }), { pts: 0, trb: 0, ast: 0 });
+  const mine = emptyTotals();
+  for (const { stats } of years) {
+    mine.pts += stats.points;
+    mine.trb += stats.oreb + stats.dreb;
+    mine.ast += stats.ast;
+    mine.stl += stats.stl ?? 0;
+    mine.blk += stats.blk ?? 0;
+  }
   const names = new Map(h.players.map(p => [p.idx, p.displayName]));
-  return ([['Points', 'pts'], ['Rebounds', 'trb'], ['Assists', 'ast']] as const).map(([stat, k]) => {
+  return RANK_STATS.map(([stat, k]) => {
+    if (mine[k] === 0) return { stat, total: 0, rank: null, next: null };
     let rank = 1, next: { name: string; total: number } | null = null;
     for (const [idx, t] of totals) {
       if (t[k] <= mine[k]) continue;
@@ -166,6 +188,21 @@ export function allTimeRanks(h: NbaHistory, years: CareerYear[]): AllTimeRank[] 
       if (!next || t[k] < next.total) next = { name: names.get(idx) ?? 'a legend', total: t[k] };
     }
     return { stat, total: mine[k], rank, next };
+  });
+}
+
+export function careerRecordChases(h: NbaHistory, years: CareerYear[], live?: SeasonStatTotals) {
+  const latest = live && live.gamesPlayed >= 5 ? live : years.findLast(y => y.stats.gamesPlayed > 0)?.stats;
+  const last = years.at(-1);
+  const before = allTimeRanks(h, years.slice(0, -1));
+  const archived = allTimeRanks(h, years);
+  const totals = live?.gamesPlayed ? allTimeRanks(h, [...years, { stats: live }]) : archived;
+  const amount = latest ? [latest.points, latest.oreb + latest.dreb, latest.ast, latest.stl, latest.blk] : [];
+  return totals.map((row, i) => {
+    const remaining = row.next ? row.next.total - row.total + 1 : 0;
+    const rate = latest?.gamesPlayed ? (amount[i] ?? 0) / latest.gamesPlayed : 0;
+    const passed = last?.stats.gamesPlayed && before[i].next && archived[i].total > before[i].next!.total ? before[i].next?.name : undefined;
+    return { ...row, remaining, games: rate && remaining ? Math.ceil(remaining / rate) : undefined, passed };
   });
 }
 
@@ -195,4 +232,22 @@ export function draftRival(league: League, extras: GMLeagueExtras, playerId: str
   const rival = classmates[0];
   if (!rival) return null;
   return { rival: lineOf(rival.p, rival.team), you: lineOf(me.p, me.team), draftYear: me.p.draftYear };
+}
+
+/** Legends you passed on the all-time lists this season (Update 51): up to three per stat, closest to you first. */
+export function legendsPassed(h: NbaHistory, before: Pick<CareerYear, 'stats'>[], after: Pick<CareerYear, 'stats'>[]): { stat: AllTimeRank['stat']; names: string[] }[] {
+  const totals = historyTotals(h);
+  const sum = (years: Pick<CareerYear, 'stats'>[]) => {
+    const t = emptyTotals();
+    for (const { stats } of years) { t.pts += stats.points; t.trb += stats.oreb + stats.dreb; t.ast += stats.ast; t.stl += stats.stl ?? 0; t.blk += stats.blk ?? 0; }
+    return t;
+  };
+  const a = sum(before), b = sum(after);
+  const names = new Map(h.players.map(p => [p.idx, p.displayName]));
+  return RANK_STATS.flatMap(([stat, k]) => {
+    if (b[k] <= a[k]) return [];
+    const passed = [...totals].filter(([, t]) => t[k] > a[k] && t[k] <= b[k] && t[k] > 0).sort((x, y) => y[1][k] - x[1][k]).slice(0, 3)
+      .map(([idx]) => names.get(idx) ?? 'a legend');
+    return passed.length ? [{ stat, names: passed }] : [];
+  });
 }

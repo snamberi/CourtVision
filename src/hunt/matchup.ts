@@ -2,9 +2,9 @@ import type { NbaHistory } from '../history/nbaHistoryData';
 import { simulateGame } from '../simulation/engine/game';
 import type { GameResult } from '../simulation/boxscore';
 import type { PlayerSeason } from '../simulation/types';
-import { DEFAULT_GAME_SETTINGS, ERA_PRESETS } from '../simulation/types';
+import { CARD_GAME_SETTINGS, DEFAULT_GAME_SETTINGS, ERA_PRESETS } from '../simulation/types';
 import { cardPool, cardPlayer } from './cards';
-import { huntTeams, type HuntTeam } from './teams';
+import { huntTeams, teamLabel, type HuntTeam } from './teams';
 import { eraCoach, eraRules, underEra, type HuntEra } from './eras';
 import { withRotation } from './run';
 
@@ -18,7 +18,7 @@ export interface DreamGame { result: GameResult; home: { teamId: string; name: s
 const side = (h: NbaHistory, t: HuntTeam, era: HuntEra, id: string) => {
   const pool = cardPool(h);
   const cards = t.roster.map(c => pool.byId.get(c)!).filter(Boolean);
-  return { teamId: id, name: `${t.end - 1}-${String(t.end).slice(2)} ${t.name}`, seasons: withRotation(cards.map(c => underEra(cardPlayer(h, c, id), era))), coach: eraCoach(era), chemistry: 75 };
+  return { teamId: id, name: teamLabel(t), seasons: withRotation(cards.map(c => underEra(cardPlayer(h, c, id), era))), coach: eraCoach(era), chemistry: 75 };
 };
 
 export function dreamGame(h: NbaHistory, homeId: string, awayId: string, era: HuntEra, seed: number): DreamGame | null {
@@ -28,7 +28,7 @@ export function dreamGame(h: NbaHistory, homeId: string, awayId: string, era: Hu
   // Team ids must differ even for the same franchise in two seasons.
   const home = side(h, a, era, a.abbr), away = side(h, b, era, b.abbr === a.abbr ? `${b.abbr}2` : b.abbr);
   const decade = `${Math.floor(Math.min(2020, Math.max(1960, era.from)) / 10) * 10}s` as keyof typeof ERA_PRESETS;
-  const result = simulateGame({ home, away, rules: eraRules(era), settings: { ...DEFAULT_GAME_SETTINGS, era: ERA_PRESETS[decade] ?? DEFAULT_GAME_SETTINGS.era, seed, injuriesEnabled: false, teamChemistryEnabled: false } });
+  const result = simulateGame({ home, away, rules: eraRules(era), settings: { ...CARD_GAME_SETTINGS, era: ERA_PRESETS[decade] ?? DEFAULT_GAME_SETTINGS.era, seed, injuriesEnabled: false, teamChemistryEnabled: false } });
   return { result, home, away, era };
 }
 

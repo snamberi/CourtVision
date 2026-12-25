@@ -8,7 +8,13 @@ export interface RebounderCandidate {
   attributes: Attributes;
   flags: AggregatedFlags;
   isOffense: boolean;
+  historicalRate?: number;
+  glass?: number;
 }
+
+/** Role-v5: rebounds go by rate, the share of the misses a player grabs while he is on the floor. Generated players get theirs from the rating. */
+export const offensiveGlass = (rating: number, rate?: number) => rate ?? Math.max(1, (rating - 30) / 4.8);
+export const defensiveGlass = (rating: number, rate?: number) => rate ?? Math.max(5.5, (rating - 28) / 2.05);
 
 /** Calibrated so league-wide offensive rebound rate lands near the NBA's ~25% (it sat at ~47% without it). */
 export const DEFENSIVE_POSITION_EDGE = 2.7;
@@ -26,6 +32,7 @@ export function resolveRebound(
   rng: RNG,
   offenseFrequencyMult = 1,
   defenseFrequencyMult = 1,
+  byRate = false,
 ): string {
   const weights = candidates.map((c) => {
     const reb = c.isOffense ? c.attributes.offense.offensiveRebounding : c.attributes.defense.defensiveRebounding;
@@ -38,6 +45,16 @@ export function resolveRebound(
     // Superlinear so strong rebounders (usually bigs) clearly out-rebound guards, but not so steep that one big takes
     // every board: calibrated so the league leader lands near 13-14 per game and nobody averages 15+ (NBA 2023-24: 13.7).
     let w = (1 + Math.pow(Math.max(0, reb), 1.7) / 30 + vertical + threeBonus) * height;
+    if (byRate && reb <= 99) {
+      const rate = c.isOffense ? 1.09 * offensiveGlass(reb, c.historicalRate) : defensiveGlass(reb, c.historicalRate) + threeBonus * .25;
+      // Size still matters a little beyond the rating for players without a recorded rate.
+      const size = c.historicalRate != null ? 1 : Math.pow(rawHeight / HEIGHT_PIVOT, 2.5);
+      return Math.max(.01, rate * size * c.flags.reboundMultiplier * (c.isOffense ? offenseFrequencyMult : defenseFrequencyMult) * (1 + 5 * reboundPower(c)));
+    }
+    if (c.historicalRate != null) {
+      const usualRate = c.isOffense ? 5 : 20;
+      w = .18 * w + .82 * 40 * Math.pow(c.historicalRate / usualRate, 1.2);
+    } else if (c.glass != null) w *= 1 + .24 * c.glass;
     w *= c.flags.reboundMultiplier * (1 + 5 * reboundPower(c));
     // Defenders start between their man and the rim (box-out position): real offenses win only ~1 in 4 misses.
     if (!c.isOffense) w *= DEFENSIVE_POSITION_EDGE;

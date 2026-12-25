@@ -1,3 +1,4 @@
+import { displayRating } from '../simulation/engine/overall';
 import { formatSeasonYear } from '../simulation/calendar';
 import { TeamLink } from './TeamLink';
 import { useMemo, useState } from 'react';
@@ -18,7 +19,7 @@ function PlayerTable({ title, rows, onSelectPlayer, showDelta }: {
       <h4>{title}</h4>
       {rows.length === 0 ? <p className="empty-state">Nothing to show yet.</p> : (
         <table className="db-table">
-          <thead><tr><th>Player</th><th>Team</th><th>Overall</th>{showDelta && <th>Δ</th>}</tr></thead>
+          <thead><tr><th>Player</th><th>Team</th><th>Attribute avg.</th>{showDelta && <th>Δ</th>}</tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.playerId} onClick={() => onSelectPlayer(r.playerId)}>
@@ -43,7 +44,7 @@ function TeamTable({ title, rows, showDelta }: { title: string; rows: TeamRankEn
       <h4>{title}</h4>
       {rows.length === 0 ? <p className="empty-state">Nothing to show yet.</p> : (
         <table className="db-table">
-          <thead><tr><th>Team</th><th>Avg Overall</th>{showDelta && <th>Δ</th>}</tr></thead>
+          <thead><tr><th>Team</th><th>Attribute avg.</th>{showDelta && <th>Δ</th>}</tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.teamId}>
@@ -67,7 +68,7 @@ function RookieTable({ rows, onSelectPlayer }: { rows: RookieEntry[]; onSelectPl
       <h4>Best Rookies</h4>
       {rows.length === 0 ? <p className="empty-state">No rookies (age 21 or younger) on any roster.</p> : (
         <table className="db-table">
-          <thead><tr><th>Player</th><th>Team</th><th>Overall</th><th>PPG</th><th>APG</th><th>RPG</th></tr></thead>
+          <thead><tr><th>Player</th><th>Team</th><th>Attribute avg.</th><th>PPG</th><th>APG</th><th>RPG</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.playerId} onClick={() => onSelectPlayer(r.playerId)}>
@@ -131,7 +132,7 @@ export function AnalyticsPage({ league, onSelectPlayer }: Props) {
                   <td><TeamLink name={r.finalTeamName} /></td>
                   <td>{formatSeasonYear(r.finalSeason)}</td>
                   <td>{r.finalAge}</td>
-                  <td>{r.finalOverall}</td>
+                  <td>{displayRating(r.finalOverall)}</td>
                 </tr>
               ))}
             </tbody>

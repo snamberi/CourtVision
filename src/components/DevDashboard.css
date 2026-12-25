@@ -224,3 +224,9 @@ body:has(.cvd-shell) {
   .cvd-presence-compact td:first-child { white-space: normal; overflow-wrap: anywhere; }
   .cvd-presence-controls form { flex-basis: 100%; }
 }
+
+/* Release workspace: Update 51 database checks. */
+.cvd-db-checks ul { margin:8px 0 0; padding-left:18px; }
+.cvd-db-checks li[data-state="applied"] b { color:var(--c-fg-55c878, #55c878); }
+.cvd-db-checks li[data-state="missing"] b { color:var(--c-fg-ff6f6f, #ff6f6f); }
+.cvd-db-checks li[data-state="unknown"] b { color:var(--c-fg-ffd166, #ffd166); }

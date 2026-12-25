@@ -68,6 +68,8 @@ export interface TeamBoxScore {
 }
 
 export interface PossessionPlayback {
+  /** For each offensive lineup slot, its assigned defensive slot. Optional on older and compact logs. */
+  matchups?: number[];
   shooterId?: PlayerId;
   passerId?: PlayerId;
   rebounderId?: PlayerId;
@@ -110,6 +112,10 @@ export interface TopPlay {
 }
 
 export interface GameResult {
+  /** Background Career result with a full box score and no possession replay. */
+  simulationDetail?: 'background';
+  /** Completed assisted baskets counted by teammate pair when play-by-play is omitted. */
+  assistPairs?: Record<string, number>;
   recordTargets50?: import('./replayStories50').RecordTarget50[];
   endingFatigue50?: Record<string, number>;
   shotClockSeconds?: number;
@@ -129,6 +135,12 @@ export interface GameResult {
   topPlays?: TopPlay[];
   seed: number;
   injuries: { playerId: PlayerId; severity: string; quarter: number; recoveryGamesEstimate: number }[];
+}
+
+/** Keep the scoring data consumed by standings, awards, player development, and milestone evaluation. */
+export function compactGameResult(result: GameResult): GameResult {
+  const { homeTeamId, awayTeamId, homeScore, awayScore, homeBox, awayBox, seed, regulationPeriods, simulationDetail } = result;
+  return { homeTeamId, awayTeamId, homeScore, awayScore, homeBox, awayBox, seed, regulationPeriods, simulationDetail, possessionLog: [], injuries: [] };
 }
 
 export function derivedStats(line: PlayerStatLine) {

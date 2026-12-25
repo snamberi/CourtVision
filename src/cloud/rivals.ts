@@ -1,4 +1,5 @@
 import { supa, getAccount } from './account';
+import { perfectWeeklyBoard } from '../perfect/rules';
 import { weekKey } from '../retention/week';
 
 /*
@@ -26,7 +27,7 @@ export function rivalAlerts(me: string, weekly: Row[], daily: Row[], week: strin
     const mine = rows.find(r => r.user_id === me)?.score ?? null;
     for (const r of rows) if (r.user_id !== me && r.score > (mine ?? 0)) out.push({ id: `${board}:${period}:${r.user_id}:${r.score}`, board, friend: r.username, theirs: r.score, mine });
   };
-  for (const b of ['hunt', 'perfect', 'career', 'rebuild'] as const) scan(weekly.filter(r => r.board === b), b, week);
+  for (const b of ['hunt', 'perfect', 'career', 'rebuild'] as const) scan(weekly.filter(r => r.board === (b === 'perfect' ? perfectWeeklyBoard(b, week) : b)), b, week);
   scan(daily, 'daily', day);
   // Where you have a score, the closest races first (the ones you can win back); then the rest.
   return out.sort((a, b) => (a.mine == null ? 1 : 0) - (b.mine == null ? 1 : 0) || (a.theirs - (a.mine ?? 0)) / Math.max(1, a.theirs) - (b.theirs - (b.mine ?? 0)) / Math.max(1, b.theirs));
@@ -59,8 +60,11 @@ export type H2HBoard = typeof H2H_BOARDS[number];
 export const H2H_LABEL: Record<H2HBoard, string> = { hunt: 'Weekly Hunt', perfect: '82-0 Weekly', career: 'Career of the Week', rebuild: 'Rebuild of the Week', category: 'Category Draft' };
 export interface HeadToHead { board: H2HBoard; mine: number | null; theirs: number | null }
 /** The week's head-to-head: each board's best score for you and your rival, and who leads. Pure, for testing. */
-export function headToHead(me: string, rival: string, rows: Row[]): { boards: HeadToHead[]; wins: number; losses: number } {
-  const boards = H2H_BOARDS.map(b => ({ board: b, mine: rows.find(r => r.board === b && r.user_id === me)?.score ?? null, theirs: rows.find(r => r.board === b && r.user_id === rival)?.score ?? null }));
+export function headToHead(me: string, rival: string, rows: Row[], week = weekKey()): { boards: HeadToHead[]; wins: number; losses: number } {
+  const boards = H2H_BOARDS.map(b => {
+    const id = b === 'perfect' || b === 'category' ? perfectWeeklyBoard(b, week) : b;
+    return { board: b, mine: rows.find(r => r.board === id && r.user_id === me)?.score ?? null, theirs: rows.find(r => r.board === id && r.user_id === rival)?.score ?? null };
+  });
   return { boards, wins: boards.filter(x => (x.mine ?? -1) > (x.theirs ?? -1) && x.mine != null).length, losses: boards.filter(x => (x.theirs ?? -1) > (x.mine ?? -1) && x.theirs != null).length };
 }
 /** This week's rows for you and your rival. */
@@ -68,8 +72,9 @@ export async function loadHeadToHead(rival: WeeklyRival, now = new Date()) {
   const me = getAccount().userId;
   if (!me) return null;
   const client = await supa();
-  const { data } = await client.from('lb_weekly').select('user_id, username, score, board').eq('week', weekKey(now)).in('user_id', [me, rival.userId]);
-  return headToHead(me, rival.userId, (data ?? []) as Row[]);
+  const week = weekKey(now);
+  const { data } = await client.from('lb_weekly').select('user_id, username, score, board').eq('week', week).in('user_id', [me, rival.userId]);
+  return headToHead(me, rival.userId, (data ?? []) as Row[], week);
 }
 /** The GMs you follow, for picking a rival. */
 export async function loadFollowing(): Promise<WeeklyRival[]> {

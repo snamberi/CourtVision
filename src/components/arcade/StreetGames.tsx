@@ -1,3 +1,4 @@
+import { displayRating } from '../../simulation/engine/overall';
 import { readLegendsRun, writeLegendsRun, readStreetBest, writeStreetBest, readTour, writeTour, type LegendsRun, type TourRun } from '../../arcade/streetRecords';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { NbaHistory } from '../../history/nbaHistoryData';
@@ -63,12 +64,12 @@ export function LegendsGame({ h }: { h: NbaHistory }) {
   const [revealed, setRevealed] = useState(false);
   const mine = run ? field.find(p => p.id === run.legend) ?? null : null;
   const days = Math.max(1, Math.ceil((weekEndsAt() - Date.now()) / 86_400_000));
-  const pick = (b: Baller) => { const r = { week, legend: b.id, round: 0, alive: true, results: [] }; writeLegendsRun(r); setRun(r); };
+  const pick = (b: Baller) => { const r = { week, legend: b.id, round: 0, alive: true, results: [], harderOpponents: true }; writeLegendsRun(r); setRun(r); };
   const play = () => {
     if (!run || !mine || !run.alive || run.round >= ROUND_NAMES.length) return;
     const opp = opponentFor(field, week, mine, run.round);
     if (!opp) return;
-    const g = playRound(week, run.round, mine, opp);
+    const g = playRound(week, run.round, mine, opp, run.harderOpponents === true);
     setGame({ g, opp }); setRevealed(false);
     const won = g.winner === 0;
     const next: LegendsRun = { ...run, round: run.round + (won ? 1 : 0), alive: won, results: [...run.results, { opp: opp.name, score: g.score, won }] };
@@ -84,7 +85,7 @@ export function LegendsGame({ h }: { h: NbaHistory }) {
     <p className="hint-text">The AI bracket's champion this week: <b>{champ.name}</b>.</p>
     {!mine ? <>
       <input className="year-input" value={q} onChange={e => setQ(e.target.value)} placeholder="Find a legend" aria-label="Find a legend" />
-      <ul className="street-pick">{list.map(b => <li key={b.id}><button onClick={() => pick(b)}>{avatar(b, 40)}<b>{b.name}</b><small>#{field.indexOf(b) + 1} seed · {b.ovr}</small></button></li>)}</ul>
+      <ul className="street-pick">{list.map(b => <li key={b.id}><button onClick={() => pick(b)}>{avatar(b, 40)}<b>{b.name}</b><small>#{field.indexOf(b) + 1} seed · {displayRating(b.ovr)}</small></button></li>)}</ul>
     </> : <>
       <div className="street-path">{ROUND_NAMES.map((n, i) => <span key={n} className={i < run!.round ? 'won' : i === run!.round && run!.alive ? 'next' : !run!.alive && i === run!.round ? 'lost' : ''}>{n}</span>)}</div>
       {game && <LiveScore game={game.g} left={<>{avatar(mine)}<small>{mine.name}</small></>} right={<>{avatar(game.opp)}<small>{game.opp.name}</small></>} onDone={() => setRevealed(true)} />}
@@ -114,7 +115,7 @@ export function StreetGame({ h }: { h: NbaHistory }) {
   const crewFor = (n: number) => { const rng = new RNG(seed + 31 * n); const pool = field.slice(Math.max(0, 48 - n * 10), 64 - n * 8 > 8 ? 64 - n * 8 : 12); return [...pool].sort(() => rng.next() - 0.5).slice(0, 3); };
   const play = () => {
     const crew = crewFor(streak);
-    const g = playStreet([me(), ...team], crew, 21, seed ^ (streak + 1) * 7919);
+    const g = playStreet([me(), ...team], crew, 21, seed ^ (streak + 1) * 7919, 1);
     setGame({ g, crew }); setRevealed(false);
     if (g.winner === 0) { const s = streak + 1; setStreak(s); if (s > best) { setBest(s); writeStreetBest(s); } }
     else { setLost(true); noteHolidayFinish(streak >= 3); noteWeekRun('hilo', { score: streak, line: `3v3 Street: ${streak} win${streak === 1 ? '' : 's'} in a row` }); }
@@ -126,7 +127,7 @@ export function StreetGame({ h }: { h: NbaHistory }) {
     <p className="hint-text">Best run: <b>{best}</b> win{best === 1 ? '' : 's'} in a row.</p>
     {team.length < 2 ? <>
       <h3 className="hunt-subhead">Pick two legends ({team.length}/2)</h3>
-      <ul className="street-pick">{choices.map(b => <li key={b.id}><button aria-pressed={team.includes(b)} disabled={team.includes(b)} onClick={() => setTeam(t => [...t, b])}>{face(b, 40)}<b>{b.name}</b><small>{b.ovr}</small></button></li>)}</ul>
+      <ul className="street-pick">{choices.map(b => <li key={b.id}><button aria-pressed={team.includes(b)} disabled={team.includes(b)} onClick={() => setTeam(t => [...t, b])}>{face(b, 40)}<b>{b.name}</b><small>{displayRating(b.ovr)}</small></button></li>)}</ul>
     </> : <>
       <div className="street-team">{[me(), ...team].map(b => <span key={b.id}>{face(b)}<small>{b.name}</small></span>)}</div>
       {game && <LiveScore game={game.g} left={<span className="street-trio">{[me(), ...team].map(b => <span key={b.id}>{face(b, 34)}</span>)}</span>} right={<span className="street-trio">{game.crew.map(b => <span key={b.id}>{face(b, 34)}</span>)}</span>} onDone={() => setRevealed(true)} />}
@@ -147,10 +148,10 @@ export function GmTournament({ h }: { h: NbaHistory }) {
   const [live, setLive] = useState<TourGame | null>(null);
   const [revealed, setRevealed] = useState(true);
   const mine: TourTeam | null = run ? { gm: localName(), you: true, players: run.picks.map(id => pool.find(b => b.id === id)).filter((b): b is Baller => !!b) } : null;
-  const result = useMemo(() => mine && mine.players.length === TOUR_PICKS ? runTournament(mine, ai, week) : null, [run, ai, week]); // eslint-disable-line react-hooks/exhaustive-deps
+  const result = useMemo(() => mine && mine.players.length === TOUR_PICKS ? runTournament(mine, ai, week, run?.harderOpponents === true) : null, [run, ai, week]); // eslint-disable-line react-hooks/exhaustive-deps
   const open = roundsOpen();
   const face = (b: Baller, size = 34) => <PlayerAvatar playerId={b.name} teamId={b.team} size={size} title={b.name} />;
-  const lockIn = () => { const r = { week, picks: picked.map(b => b.id), revealed: 0 }; writeTour(r); setRun(r); };
+  const lockIn = () => { const r = { week, picks: picked.map(b => b.id), revealed: 0, harderOpponents: true }; writeTour(r); setRun(r); };
   const myGame = (round: number) => result?.games.find(g => g.round === round && (g.a.you || g.b.you)) ?? null;
   const out = result ? result.games.find(g => (g.a.you || g.b.you) && !g.winner.you) : undefined;
   const next = run && result && run.revealed < TOUR_ROUNDS.length && !(out && out.round < run.revealed) ? run.revealed : null;
@@ -175,7 +176,7 @@ export function GmTournament({ h }: { h: NbaHistory }) {
       <h3 className="hunt-subhead">Your draft ({picked.length}/{TOUR_PICKS}) · budget {teamCost(picked)}/{TOUR_BUDGET}</h3>
       <i className="tour-budget" aria-hidden="true"><i style={{ width: `${Math.min(100, teamCost(picked) / TOUR_BUDGET * 100)}%` }} /></i>
       <CourtLineup spots={THREE_SPOTS} players={assignToSpots(picked.map(onCourt), THREE_SPOTS)} active={picked.length < TOUR_PICKS ? assignToSpots(picked.map(onCourt), THREE_SPOTS).findIndex(p => !p) : undefined} label="Your three" />
-      <ul className="street-pick">{pool.map(b => { const on = picked.some(p => p.id === b.id); return <li key={b.id}><button aria-pressed={on} disabled={!on && !canAfford(pool, picked, b)} onClick={() => setPicked(cur => on ? cur.filter(p => p.id !== b.id) : [...cur, b])}>{face(b, 40)}<b>{b.name}</b><small>{b.ovr} OVR · costs {tourCost(b)}</small></button></li>; })}</ul>
+      <ul className="street-pick">{pool.map(b => { const on = picked.some(p => p.id === b.id); return <li key={b.id}><button aria-pressed={on} disabled={!on && !canAfford(pool, picked, b)} onClick={() => setPicked(cur => on ? cur.filter(p => p.id !== b.id) : [...cur, b])}>{face(b, 40)}<b>{b.name}</b><small>{displayRating(b.ovr)} OVR · costs {tourCost(b)}</small></button></li>; })}</ul>
       <button className="primary" disabled={picked.length !== TOUR_PICKS} onClick={lockIn}>Lock in my three</button>
       <p className="hint-text">Once you lock in, your team is set for the week. Stars cost more: you can't take three of the best.</p>
     </> : result && <>
@@ -198,5 +199,5 @@ export function GmTournament({ h }: { h: NbaHistory }) {
 /** A legend on the 3v3 court: guard, wing or big by height. */
 function onCourt(b: Baller): LineupPlayer {
   const c = teamColors(b.team);
-  return { id: b.id, name: b.name, pos: b.height <= 77 ? 'PG' : b.height <= 81 ? 'SF' : 'C', colors: [c.primary, c.secondary], sub: `${b.ovr} OVR` };
+  return { id: b.id, name: b.name, pos: b.height <= 77 ? 'PG' : b.height <= 81 ? 'SF' : 'C', colors: [c.primary, c.secondary], sub: `${displayRating(b.ovr)} OVR` };
 }

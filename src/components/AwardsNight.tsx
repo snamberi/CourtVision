@@ -4,8 +4,9 @@ import { ordinal } from '../lib/humanize';
 import { fx } from './statFormat';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
-import type { AwardBallotKey, AwardWinner, SeasonAwards, StatSnapshot, TeamAwardWinner, VotedAwardKey } from '../simulation/awards';
-import { voteRows, type VoteRow } from '../simulation/almanac';
+import type { AwardBallotKey, AwardVote, AwardWinner, SeasonAwards, StatSnapshot, TeamAwardWinner, VotedAwardKey } from '../simulation/awards';
+import { savedVoteRows, voteRows, type VoteRow } from '../simulation/almanac';
+import { VoterSplit } from './VoterSplit';
 import { UnanimousTag } from './UnanimousTag';
 import { formatSeasonYear } from '../simulation/calendar';
 import { awardDefinition } from '../simulation/awardStudio';
@@ -22,7 +23,7 @@ interface Nominee { id: string; teamId: string | null; teamName: string }
 type Step =
   | { kind: 'intro' }
   | { kind: 'award'; id: string; trophy: string; label: string; team: boolean; voteKey?: VotedAwardKey | AwardBallotKey;
-      winners: Nominee[]; nominees: Nominee[]; coach?: string | null; blurb?: string }
+      winners: Nominee[]; nominees: Nominee[]; coach?: string | null; blurb?: string; vote?: AwardVote }
   | { kind: 'medals'; id: string; label: string; items: { trophy: string; label: string; winner: AwardWinner; value?: string }[] }
   | { kind: 'teams'; id: string; label: string; trophies: TrophyKey[]; teams: AwardWinner[][]; voteKey: VotedAwardKey }
   | { kind: 'outro' };
@@ -82,7 +83,7 @@ function buildSteps(awards: SeasonAwards, fmvp: AwardsNightProps['fmvp'], league
   team('eoy', 'eoy', awards.eoy);
   if (awards.allNBA?.some(t => t.length)) out.push({ kind: 'teams', id: 'allNBA', label: 'All-League Teams', trophies: ['allLeague1', 'allLeague2', 'allLeague3'], teams: awards.allNBA, voteKey: 'allNBA' });
   if (fmvp) out.push({ kind: 'award', id: 'fmvp', trophy: 'fmvp', label: 'Finals MVP', team: false, winners: [{ id: fmvp.playerId, teamId: fmvp.teamId, teamName: fmvp.teamName }],
-    nominees: [{ id: fmvp.playerId, teamId: fmvp.teamId, teamName: fmvp.teamName }], blurb: fmvp.line });
+    nominees: fmvp.vote ? fmvp.vote.lines.slice(0, 3).map(l => ({ id: l.id, teamId: l.teamId, teamName: l.teamName })) : [{ id: fmvp.playerId, teamId: fmvp.teamId, teamName: fmvp.teamName }], blurb: fmvp.line, vote: fmvp.vote });
   player('mvp', 'mvp');
   const shown = new Set(out.flatMap(s => s.kind === 'award' ? [s.trophy] : s.kind === 'medals' ? s.items.map(i => i.trophy) : s.kind === 'teams' ? s.trophies : []));
   for (const [id, winners] of Object.entries(awards.custom ?? {})) if (!shown.has(id) && winners.length) {
@@ -96,7 +97,7 @@ function buildSteps(awards: SeasonAwards, fmvp: AwardsNightProps['fmvp'], league
 export interface AwardsNightProps {
   league: League; extras?: GMLeagueExtras; awards: SeasonAwards; season: string;
   /** Finals MVP, when the season's Finals are over. */
-  fmvp?: { playerId: string; teamId: string | null; teamName: string; line?: string } | null;
+  fmvp?: { playerId: string; teamId: string | null; teamName: string; line?: string; vote?: AwardVote } | null;
   onSelectPlayer: (id: string) => void; onClose: () => void;
 }
 
@@ -128,8 +129,8 @@ export function AwardsNight({ league, extras, awards, season, fmvp, onSelectPlay
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
   const go = (to: number) => { setRevealed(false); setIndex(Math.max(0, Math.min(steps.length - 1, to))); };
-  const rows: VoteRow[] = useMemo(() => step.kind === 'award' && step.voteKey ? voteRows(awards, step.voteKey, season) : [], [step, awards, season]);
-  const saved = step.kind === 'award' && step.voteKey ? awards.votes?.[step.voteKey as VotedAwardKey] : undefined;
+  const rows: VoteRow[] = useMemo(() => step.kind !== 'award' ? [] : step.vote ? savedVoteRows(step.vote) : step.voteKey ? voteRows(awards, step.voteKey, season) : [], [step, awards, season]);
+  const saved = step.kind !== 'award' ? undefined : step.vote ?? (step.voteKey ? awards.votes?.[step.voteKey as VotedAwardKey] : undefined);
   const program = steps.map((s, i) => ({ i, label: s.kind === 'intro' ? 'Curtain up' : s.kind === 'outro' ? 'Curtain call' : s.label }));
 
   const nameOf = (n: Nominee, team: boolean) => team ? n.teamName : n.id;
@@ -146,7 +147,7 @@ export function AwardsNight({ league, extras, awards, season, fmvp, onSelectPlay
       <div className="an-intro-trophies" aria-hidden="true">{(['roy', 'dpoy', 'mvp', 'fmvp', 'coy'] as const).map((k, i) => <PixelTrophy key={k} award={k} size={k === 'mvp' ? 64 : 40} className={`an-float an-float-${i}`} />)}</div>
       <span className="pixel-eyebrow">LIVE FROM THE LEAGUE BALLROOM</span>
       <h2>The {formatSeasonYear(season)} Awards</h2>
-      <p className="hint-text">{awardsCount} trophies and {steps.filter(s => s.kind === 'teams').length} team selections. The major awards were decided by a 100-member media panel{awards.votes ? '' : ' (vote shares for this season are estimated)'}; Executive of the Year by the league's front offices.</p>
+      <p className="hint-text">{awardsCount} trophies and {steps.filter(s => s.kind === 'teams').length} team selections. The major awards were decided by a 100-member media panel of four kinds of voter{awards.votes ? '' : ' (vote shares for this season are estimated)'}; Executive of the Year by the league's front offices.</p>
       <button className="primary" onClick={() => go(1)}>Raise the curtain</button>
     </div>;
   } else if (step.kind === 'award') {
@@ -203,6 +204,7 @@ export function AwardsNight({ league, extras, awards, season, fmvp, onSelectPlay
             <td>{v.first}</td><td>{v.points}</td>
             <td className="an-share"><span className="an-share-bar"><span style={{ width: `${(v.share * 100).toFixed(1)}%`, animationDelay: `${200 + i * 120}ms` }} /></span>{(v.share * 100).toFixed(1)}%</td>
           </tr>)}</tbody></table>}
+        <VoterSplit vote={saved} />
         {rows.some(r => r.estimated) && <p className="hint-text an-center">This season was played before full ballots were saved: vote shares are estimated from the final ranking.</p>}
       </div>}
     </div>;
