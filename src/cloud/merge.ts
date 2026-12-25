@@ -9,7 +9,7 @@ import { readActivity, mergeActivity } from '../retention/activity';
  * Cloud progress: which stored values travel with an account, and how two copies (this device and the cloud) are
  * merged. Every merge keeps the best of both, so signing in on a second device can never erase progress:
  * achievements and albums are unions, records keep their best numbers, per-day and per-week results keep the better
- * one. GM leagues and careers still in progress stay on the device (they are large); retired careers travel.
+ * one. GM leagues and careers still in progress stay on the device (they are large); summaries of retired careers travel (career/finished.ts).
  */
 
 import type { GmLegacy } from '../storage/gmLegacy';

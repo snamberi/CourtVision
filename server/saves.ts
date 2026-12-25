@@ -1,4 +1,5 @@
 import { rest, type SupaEnv, type Fetch } from './supabase';
+import { careerSummary } from '../src/career/finished';
 import { sanitizeBlob } from './derive';
 import type { ProgressBlob } from '../src/cloud/merge';
 import { currentMarks, joinSave, missingParts, packPart, splitSave, unpackPart, type Marks, type Parts, type SaveRow } from '../src/cloud/saveParts';
@@ -27,7 +28,8 @@ export function edgeCache(req: Request): EdgeCache | null {
   };
 }
 
-export interface StoredSave { at: string; blob: ProgressBlob | null; marks: Marks | null }
+/** `full`: finished careers are still stored in full there (before Update 51.1), so it is written once more as summaries. */
+export interface StoredSave { at: string; blob: ProgressBlob | null; marks: Marks | null; full?: boolean }
 /** A database without the part columns: saves stay whole in `data`, and this server looks again after ten minutes. */
 let missingUntil = 0;
 export const forgetColumns = () => { missingUntil = 0; };
@@ -85,7 +87,8 @@ export async function readSave(env: SupaEnv, id: string, peeked: SaveRow, now: D
   const parts: Parts = { data };
   if (row2.careers) parts.careers = await unpackPart<unknown[]>(row2.careers);
   if (row2.cards) parts.cards = await unpackPart<Record<string, string>>(row2.cards);
-  return { at: row2.updated_at!, blob: row2.data ? sanitizeBlob(joinSave(parts)) : null, marks: null };
+  const full = !!(row2.data as ProgressBlob | undefined)?.careers?.some(c => careerSummary(c) !== c);
+  return { at: row2.updated_at!, blob: row2.data ? sanitizeBlob(joinSave(parts)) : null, marks: null, full };
 }
 
 export type Written = { marks: Marks; at: string; changed: boolean } | 'conflict';
@@ -98,7 +101,7 @@ export async function writeSave(env: SupaEnv, id: string, blob: ProgressBlob, te
   const { parts, marks: fresh } = splitSave(blob), at = now.toISOString();
   const marks: Marks = { at: now.getTime(), ...fresh, ...(before?.marks?.p ? { p: before.marks.p } : {}) };
   const old = before?.marks ?? null, ready = partsReady(now);
-  if (before?.blob) {
+  if (before?.blob && !before.full) {
     const was = old ?? splitSave(before.blob).marks;
     // Nothing new: the row, and the time every device compares with, stay as they are. (A row not in parts yet is written once.)
     if (was.s === fresh.s && was.c === fresh.c && was.k === fresh.k && (old || !ready)) return { marks: { ...marks, at: Date.parse(before.at) }, at: before.at, changed: false };

@@ -12293,6 +12293,51 @@ function careerResume(meta) {
 	return r;
 }
 //#endregion
+//#region src/career/finished.ts
+const COUNTED = [
+	"gamesPlayed",
+	"points",
+	"oreb",
+	"dreb",
+	"ast",
+	"stl",
+	"blk"
+];
+/** A finished career as the account keeps it; anything else (a career still being played, a summary) as it is. */
+function careerSummary(career) {
+	const c = career;
+	if (c?.status !== "retired" || c.summary || !Array.isArray(c.years)) return career;
+	const optional = Object.fromEntries([
+		"mode",
+		"weekly",
+		"draftYear",
+		"difficulty",
+		"setup",
+		"cloudOwner"
+	].flatMap((k) => c[k] === void 0 ? [] : [[k, c[k]]]));
+	return {
+		version: 1,
+		id: c.id,
+		createdAt: c.createdAt,
+		updatedAt: c.updatedAt,
+		status: c.status,
+		playerId: c.playerId,
+		identity: c.identity,
+		retired: c.retired,
+		...optional,
+		prime: {},
+		progress: {},
+		training: [],
+		notes: [],
+		years: c.years.map((y) => ({
+			season: y?.season,
+			stats: Object.fromEntries(COUNTED.map((k) => [k, y?.stats?.[k] ?? 0])),
+			awards: (y?.awards ?? []).map((a) => ({ key: a.key }))
+		})),
+		summary: { peak: Math.max(0, ...c.years.map((y) => y?.overall || 0)) }
+	};
+}
+//#endregion
 //#region src/profile/myRatings.ts
 const MY_SKILLS = CATEGORIES.filter((c) => c.id !== "size").map((c) => ({
 	id: c.id,
@@ -12531,6 +12576,7 @@ const mondayOf = (week) => {
 	const d = (new Date(Date.UTC(y, 0, 4)).getUTCDay() || 7) - 1;
 	return new Date(Date.UTC(y, 0, 4 - d + (w - 1) * 7)).toISOString().slice(0, 10);
 };
+/** A player's progress as the server uses and stores it. Older versions of the game still send finished careers in full. */
 function sanitizeBlob(raw) {
 	const b = raw;
 	if (!b || b.version !== 1 || typeof b.storage !== "object" || !Array.isArray(b.careers)) return null;
@@ -12543,7 +12589,7 @@ function sanitizeBlob(raw) {
 		version: 1,
 		updatedAt: Number(b.updatedAt) || Date.now(),
 		storage,
-		careers: b.careers.filter((c) => c && typeof c === "object").slice(0, 500)
+		careers: b.careers.filter((c) => c && typeof c === "object").slice(0, 500).map(careerSummary)
 	};
 }
 function derive(blob, now = /* @__PURE__ */ new Date(), boostedXp = 0, rank) {
@@ -13064,8 +13110,12 @@ const markCareers = (list) => list.map((c) => {
 	const r = c;
 	return `${String(r.id)}:${String(r.updatedAt)}:${String(r.status)}`;
 }).sort().join("\n");
-/** Splits a save into the parts that are stored, with their fingerprints. */
-function splitSave(blob) {
+/** Splits a save into the parts that are stored, with their fingerprints. Finished careers are stored as summaries. */
+function splitSave(save) {
+	const blob = {
+		...save,
+		careers: save.careers.map(careerSummary)
+	};
 	const storage = { ...blob.storage }, cards = {};
 	let size = 0;
 	for (const k of CARD_KEYS) if (storage[k]) {
@@ -13261,10 +13311,12 @@ async function readSave(env, id, peeked, now, f, cache) {
 	} };
 	if (row2.careers) parts.careers = await unpackPart(row2.careers);
 	if (row2.cards) parts.cards = await unpackPart(row2.cards);
+	const full = !!row2.data?.careers?.some((c) => careerSummary(c) !== c);
 	return {
 		at: row2.updated_at,
 		blob: row2.data ? sanitizeBlob(joinSave(parts)) : null,
-		marks: null
+		marks: null,
+		full
 	};
 }
 /**
@@ -13279,7 +13331,7 @@ async function writeSave(env, id, blob, text, before, now, f, cache) {
 		...before?.marks?.p ? { p: before.marks.p } : {}
 	};
 	const old = before?.marks ?? null, ready = partsReady(now);
-	if (before?.blob) {
+	if (before?.blob && !before.full) {
 		const was = old ?? splitSave(before.blob).marks;
 		if (was.s === fresh.s && was.c === fresh.c && was.k === fresh.k && (old || !ready)) return {
 			marks: {

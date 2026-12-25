@@ -12,7 +12,7 @@ import './registerPerks.css';
  * gets; the note says what an account doesn't do. Keep it in step with memberPerks.ts and SYNC_KEYS (cloud/merge.ts).
  */
 export const REGISTER_PERKS: { icon: string; title: string; text: string }[] = [
-  { icon: 'lock', title: 'Automatic cloud saves', text: 'Your records, collection, level and finished careers save to your account by themselves, so clearing your browser or losing your phone doesn\'t lose them.' },
+  { icon: 'lock', title: 'Automatic cloud saves', text: 'Your records, collection, level and career results save to your account by themselves, so clearing your browser or losing your phone doesn\'t lose them.' },
   { icon: 'menuPhone', title: 'Play on any device', text: 'Sign in on your phone or computer and all of that is there, along with the player you are playing in Your Career.' },
   { icon: 'gift', title: 'A welcome pack, once', text: 'Coins, spins, gems and two looks for your profile, as soon as you register.' },
   { icon: 'jersey', title: 'Looks only members have', text: 'The Founding GM title and frame, the Signed Ink name colour and the Members\' Ball icon.' },

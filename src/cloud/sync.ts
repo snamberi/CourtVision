@@ -8,6 +8,7 @@ import { hashText, type Marks } from './saveParts';
 import { listCareers, restoreCareers } from '../career/storage';
 import { noteCareers } from '../profile/profile';
 import type { CareerMeta } from '../career/career';
+import { careerSummary, keepsFull } from '../career/finished';
 import { LEGACY_EVENT } from '../storage/gmLegacy';
 import { PROFILE_EVENT, equipped } from '../profile/profile';
 import { updateProfile } from './account';
@@ -60,7 +61,7 @@ function writeLocal(storage: Record<string, string>) {
   if (changed) for (const e of [LEGACY_EVENT, PROFILE_EVENT, DAILY_EVENT, PROGRESS_EVENT, AVATAR_EVENT, RELICS_EVENT, PETS_EVENT, MY_RATINGS_EVENT, ARCADE_EVENT, LIKENESS_EVENT]) window.dispatchEvent(new Event(e));
 }
 
-/** Retired careers travel with the account (careers still being played stay on their device with their league). */
+/** Summaries of retired careers travel with the account (careers still being played stay on their device with their league). */
 async function localCareers(): Promise<CareerMeta[]> {
   try { return (await listCareers()).filter(c => c.status === 'retired'); } catch { return []; }
 }
@@ -129,7 +130,7 @@ export function syncNow(force = false): Promise<void> {
       const mine = (await localCareers()).filter(c => c.cloudOwner === userId || (!c.cloudOwner && !foreign));
       if (getAccount().userId !== userId) return;
       const careers = mergeCareers(mine, cloudCareers).map(c => (c.cloudOwner === userId ? c : { ...c, cloudOwner: userId }));
-      const fresh = careers.filter(c => !mine.some(m => m.id === c.id && m.updatedAt >= c.updatedAt));
+      const fresh = careers.filter(c => !mine.some(m => m.id === c.id && (m.updatedAt >= c.updatedAt || keepsFull(m, c))));
       const tag = mine.filter(m => m.cloudOwner !== userId).map(m => ({ ...m, cloudOwner: userId }));
       if (fresh.length || tag.length) { await restoreCareers({ metas: [...tag.filter(t => !fresh.some(f => f.id === t.id)), ...fresh], worlds: [] }); noteCareers(await listCareers()); window.dispatchEvent(new Event(PROGRESS_EVENT)); }
       if (getAccount().userId !== userId) return;
@@ -141,7 +142,8 @@ export function syncNow(force = false): Promise<void> {
       if ((force || fingerprint !== lastPushed || Date.now() - lastPushAt > SEEN_EVERY) && !serverOff) {
         const changedStorage = Object.fromEntries(Object.entries(storage).filter(([key, value]) => value !== cloudStorage[key]));
         const savedVersions = new Map(cloudCareers.map(c => [c.id, c.updatedAt]));
-        const changedCareers = careers.filter(c => c.updatedAt !== savedVersions.get(c.id));
+        // A finished career goes up as a summary; the full one stays on this device.
+        const changedCareers = careers.filter(c => c.updatedAt !== savedVersions.get(c.id)).map(careerSummary);
         // The server already merges these changes into the current account progress, including on an empty check-in.
         const payload: ProgressBlob = { version: 1, updatedAt: Date.now(), storage: changedStorage, careers: changedCareers };
         const body = JSON.stringify(payload);

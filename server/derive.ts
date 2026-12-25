@@ -19,6 +19,7 @@ import { SYNC_KEYS, type ProgressBlob, type CodeResult } from '../src/cloud/merg
 import { seasonOf, dailyLegendPoints, weeklyRebuildPoints, weeklyCareerPoints, dailyGoalPoints, rankedHuntEvent, rankedHuntPoints, rankedHuntSeason, tierFor, type RankedEvent } from '../src/cloud/ranked';
 import type { CareerMeta } from '../src/career/career';
 import { careerResume } from '../src/career/career';
+import { careerSummary } from '../src/career/finished';
 import { careerRankReason, countsForCareerRewards } from '../src/career/modes';
 import { loadMyRatings } from '../src/profile/myRatings';
 import { AVATAR_CATEGORIES, DEFAULT_AVATAR, cleanAvatar, type AvatarLook } from '../src/profile/avatar';
@@ -65,12 +66,13 @@ const FINISHES = new Set<string>([...Object.keys(FINISH_POINTS), 'Missed Playoff
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const mondayOf = (week: string) => { const [y, w] = week.split('-W').map(Number); const jan4 = new Date(Date.UTC(y, 0, 4)); const d = (jan4.getUTCDay() || 7) - 1; return new Date(Date.UTC(y, 0, 4 - d + (w - 1) * 7)).toISOString().slice(0, 10); };
 
+/** A player's progress as the server uses and stores it. Older versions of the game still send finished careers in full. */
 export function sanitizeBlob(raw: unknown): ProgressBlob | null {
   const b = raw as ProgressBlob;
   if (!b || b.version !== 1 || typeof b.storage !== 'object' || !Array.isArray(b.careers)) return null;
   const storage: Record<string, string> = {};
   for (const k of SYNC_KEYS) { const v = b.storage[k]; if (typeof v === 'string' && v.length < 2_000_000) storage[k] = v; }
-  return { version: 1, updatedAt: Number(b.updatedAt) || Date.now(), storage, careers: b.careers.filter(c => c && typeof c === 'object').slice(0, 500) };
+  return { version: 1, updatedAt: Number(b.updatedAt) || Date.now(), storage, careers: b.careers.filter(c => c && typeof c === 'object').slice(0, 500).map(careerSummary) };
 }
 
 export function derive(blob: ProgressBlob, now = new Date(), boostedXp = 0, rank?: { accountId: string; confirmedRanked?: RankedEvent[] }): Derived {

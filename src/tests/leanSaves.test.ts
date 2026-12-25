@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { handleSync } from '../../server/sync';
 import { forgetColumns, packIdleSaves, type EdgeCache } from '../../server/saves';
 import { copyStored, forgetCloudCopy, noteUploaded, pullSave } from '../cloud/cloudCopy';
+import { careerSummary } from '../career/finished';
 import { joinSave, splitSave, unpackPart, type Marks } from '../cloud/saveParts';
 import type { ProgressBlob } from '../cloud/merge';
 
@@ -48,7 +49,8 @@ const client = { from: () => ({ select: (c: string) => ({ eq: (_: string, id: st
   return res.ok ? { data: id === ID ? (out as unknown[])[0] ?? null : null, error: null } : { data: null, error: out };
 } }) }) }) } as unknown as SupabaseClient;
 
-const career = (n: number) => ({ id: `c${n}`, updatedAt: 1000 + n, status: 'retired', playerId: `Player ${n}`, notes: 'n'.repeat(500), years: [] });
+/** As the account keeps it (finishedCareers.test.tsx has what is left out). */
+const career = (n: number) => jsonb(careerSummary({ id: `c${n}`, updatedAt: 1000 + n, status: 'retired', playerId: `Player ${n}`, years: Array.from({ length: 5 }, (_, i) => ({ season: String(2026 + i), overall: 80, stats: { gamesPlayed: 80, points: 2000 + n }, awards: [{ key: 'allStar' }] })) })) as { id: string; updatedAt: number; status: string };
 const big = (): ProgressBlob => ({ version: 1, updatedAt: 1, careers: Array.from({ length: 10 }, (_, n) => career(n)), storage: {
   'cv-street-best': '12', 'cv-card-album': JSON.stringify(Object.fromEntries(Array.from({ length: 120 }, (_, n) => [`L|2026|A|p${n}`, { id: `L|2026|A|p${n}`, league: 'L', ovr: 80 }]))), 'cv-card-sets': JSON.stringify({ 'L|2026|A': { key: 'L|2026|A', ids: ['L|2026|A|p1'] } }) } });
 const small = (storage: Record<string, string> = {}): ProgressBlob => ({ version: 1, updatedAt: 1, storage, careers: [] });
@@ -151,12 +153,14 @@ describe('the server', () => {
     await sync(small({ 'cv-street-best': '50' }), '2026-12-24T12:20:00Z');
     expect(row!.data.careers).toEqual([]); expect((await whole()).careers).toHaveLength(10);
   });
-  it('moves saves nobody has synced, with the same content and time', async () => {
+  it('moves saves nobody has synced, without changing their time', async () => {
     const blob = jsonb(big()) as ProgressBlob;
-    row = { data: blob, updated_at: '2026-11-01T00:00:00+00:00', size: 9000, marks: null, careers: null, cards: null };
+    // A finished career from before Update 51.1 is still there in full.
+    row = { data: { ...blob, careers: blob.careers.map(c => ({ ...(c as object), summary: undefined, prime: { finishing: {} }, note: 'n'.repeat(500) })) }, updated_at: '2026-11-01T00:00:00+00:00', size: 9000, marks: null, careers: null, cards: null };
     expect(await packIdleSaves(env, f)).toBe(1);
     expect(row.updated_at).toBe('2026-11-01T00:00:00+00:00');
-    expect(row.careers).toBeTruthy(); expect(await whole()).toMatchObject(blob);
+    expect(row.careers).toBeTruthy(); expect((await whole()).storage).toEqual(blob.storage);
+    expect((await whole()).careers.map(c => ({ ...(c as object), summary: { peak: 80 } }))).toEqual(big().careers);
     expect(await packIdleSaves(env, f)).toBe(0);
   });
   it('forgets a deleted account in its cache', async () => {

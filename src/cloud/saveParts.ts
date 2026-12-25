@@ -1,3 +1,4 @@
+import { careerSummary } from '../career/finished';
 import { mergeCareers, mergeStorage, type ProgressBlob } from './merge';
 import { packJson, unpackJson } from '../storage/packSnapshot';
 
@@ -34,8 +35,9 @@ const markStorage = (s: Record<string, string>) => Object.keys(s).sort().map(k =
 /** A career's id, time and status identify its content, as they do everywhere careers are merged. */
 const markCareers = (list: readonly unknown[]) => list.map(c => { const r = c as Row; return `${String(r.id)}:${String(r.updatedAt)}:${String(r.status)}`; }).sort().join('\n');
 
-/** Splits a save into the parts that are stored, with their fingerprints. */
-export function splitSave(blob: ProgressBlob): { parts: Parts; marks: Omit<Marks, 'at' | 'p'> } {
+/** Splits a save into the parts that are stored, with their fingerprints. Finished careers are stored as summaries. */
+export function splitSave(save: ProgressBlob): { parts: Parts; marks: Omit<Marks, 'at' | 'p'> } {
+  const blob = { ...save, careers: save.careers.map(careerSummary) };
   const storage = { ...blob.storage }, cards: Record<string, string> = {};
   let size = 0;
   for (const k of CARD_KEYS) if (storage[k]) { cards[k] = storage[k]; size += storage[k].length; }
