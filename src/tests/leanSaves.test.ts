@@ -1,8 +1,8 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { handleSync } from '../../server/sync';
 import { forgetColumns, packIdleSaves, type EdgeCache } from '../../server/saves';
-import { forgetCloudCopy, noteUploaded, pullSave } from '../cloud/cloudCopy';
+import { copyStored, forgetCloudCopy, noteUploaded, pullSave } from '../cloud/cloudCopy';
 import { joinSave, splitSave, unpackPart, type Marks } from '../cloud/saveParts';
 import type { ProgressBlob } from '../cloud/merge';
 
@@ -202,6 +202,26 @@ describe('a device', () => {
     const after = (await pullSave(client, ID))!;
     expect(reads).toEqual(['updated_at,marks', 'updated_at,careers']);
     expect(after.careers).toHaveLength(11); expect(after.storage['cv-street-best']).toBe('61');
+  });
+  it('still has its copy after the page is closed and opened again', async () => {
+    await settled(big()); await pullSave(client, ID); await copyStored(); reads = [];
+    vi.resetModules();
+    const again = await import('../cloud/cloudCopy');
+    expect(await again.pullSave(client, ID)).toEqual(await whole());
+    expect(reads).toEqual(['updated_at,marks']);
+  });
+  it('downloads the whole save again when two open tabs left parts that do not belong together', async () => {
+    await settled(big()); await pullSave(client, ID); await copyStored();
+    // Another tab stored newer cards, and closed before it stored anything else.
+    await new Promise<void>((resolve, reject) => {
+      const open = indexedDB.open('courtvision-cloud-copy', 1);
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => { const t = open.result.transaction('parts', 'readwrite'); t.objectStore('parts').put({ mark: 'another', value: { 'cv-card-album': '{}' } }, 'cards'); t.oncomplete = () => resolve(); };
+    });
+    reads = []; vi.resetModules();
+    const again = await import('../cloud/cloudCopy');
+    expect(await again.pullSave(client, ID)).toEqual(await whole());
+    expect(reads).toEqual(['updated_at,marks,data,careers,cards']);
   });
   it('never uses one account\'s copy for another', async () => {
     await sync(big(), '2026-12-24T12:00:00Z');

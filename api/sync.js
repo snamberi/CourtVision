@@ -11790,7 +11790,7 @@ const SYNC_KEYS = [
 	"cv-your-career-records",
 	"cv-your-career-parked"
 ];
-const parse = (raw, fallback) => {
+const parse$1 = (raw, fallback) => {
 	if (!raw) return fallback;
 	try {
 		return JSON.parse(raw) ?? fallback;
@@ -11965,7 +11965,7 @@ function mergeOwners(a, b) {
 	return [...byKey.values()];
 }
 const readRun = (raw) => {
-	const r = parse(raw, null);
+	const r = parse$1(raw, null);
 	return r && r.v === 1 && Array.isArray(r.seasons) ? r : null;
 };
 const sameRun = (a, b) => a.seed === b.seed && a.name === b.name;
@@ -11984,7 +11984,7 @@ function furtherRun(local, cloud) {
 */
 function tidyRuns(playing, lists, dropped) {
 	const lost = readRun(dropped), list = [];
-	for (const run of [...lost && !lost.done && lost.seasons.length ? [lost] : [], ...lists.flatMap((raw) => parse(raw, []))]) {
+	for (const run of [...lost && !lost.done && lost.seasons.length ? [lost] : [], ...lists.flatMap((raw) => parse$1(raw, []))]) {
 		if (!run || !Array.isArray(run.seasons)) continue;
 		const now = readRun(playing);
 		if (now && sameRun(now, run)) {
@@ -12002,35 +12002,35 @@ function tidyRuns(playing, lists, dropped) {
 }
 /** Merges one stored value. `local` wins ties for per-device choices (the frame and floor you just equipped). */
 function mergeValue(key, local, cloud) {
-	if (key === "cv-activity-score") return JSON.stringify(mergeActivityScore(cleanActivityScore(parse(local, {})), cleanActivityScore(parse(cloud, {}))));
+	if (key === "cv-activity-score") return JSON.stringify(mergeActivityScore(cleanActivityScore(parse$1(local, {})), cleanActivityScore(parse$1(cloud, {}))));
 	if (local == null || local === "") return cloud ?? null;
 	if (cloud == null || cloud === "") return local;
 	switch (key) {
-		case "courtvision:gmLegacy": return JSON.stringify(mergeLegacy(parse(local, {
+		case "courtvision:gmLegacy": return JSON.stringify(mergeLegacy(parse$1(local, {
 			version: 1,
 			achievements: {},
 			leagues: {}
-		}), parse(cloud, {
+		}), parse$1(cloud, {
 			version: 1,
 			achievements: {},
 			leagues: {}
 		})));
-		case "cv-hunt-records": return JSON.stringify(mergeHunt(parse(local, {
+		case "cv-hunt-records": return JSON.stringify(mergeHunt(parse$1(local, {
 			runs: 0,
 			wins: 0,
 			bestStop: 0
-		}), parse(cloud, {
+		}), parse$1(cloud, {
 			runs: 0,
 			wins: 0,
 			bestStop: 0
 		})));
 		case "cv-hunt-album":
 		case "cv-rebuild-records-done":
-		case "cv-pickem": return JSON.stringify([.../* @__PURE__ */ new Set([...parse(cloud, []), ...parse(local, [])])]);
-		case "cv-rebuild-records": return JSON.stringify(mergeRebuild(parse(local, {}), parse(cloud, {})));
-		case "cv-weekly-records": return JSON.stringify(mergeWeekly(parse(local, {}), parse(cloud, {})));
-		case "cv-daily-history": return JSON.stringify(mergeDays(parse(local, {}), parse(cloud, {})));
-		case "cv-code-results": return JSON.stringify(mergeCodes(parse(local, {}), parse(cloud, {})));
+		case "cv-pickem": return JSON.stringify([.../* @__PURE__ */ new Set([...parse$1(cloud, []), ...parse$1(local, [])])]);
+		case "cv-rebuild-records": return JSON.stringify(mergeRebuild(parse$1(local, {}), parse$1(cloud, {})));
+		case "cv-weekly-records": return JSON.stringify(mergeWeekly(parse$1(local, {}), parse$1(cloud, {})));
+		case "cv-daily-history": return JSON.stringify(mergeDays(parse$1(local, {}), parse$1(cloud, {})));
+		case "cv-code-results": return JSON.stringify(mergeCodes(parse$1(local, {}), parse$1(cloud, {})));
 		case "cv-feats": return JSON.stringify(mergeFeats(readFeats(() => local), readFeats(() => cloud)));
 		case "cv-profile-equip": return local;
 		case "cv-avatar": return avatarSavedAt(cloud) > avatarSavedAt(local) ? cloud : local;
@@ -12044,7 +12044,7 @@ function mergeValue(key, local, cloud) {
 		case "cv-your-career": return furtherRun(local, cloud);
 		case "cv-your-career-parked": return local;
 		case "cv-your-career-records": {
-			const all = [...parse(local, []), ...parse(cloud, [])];
+			const all = [...parse$1(local, []), ...parse$1(cloud, [])];
 			return JSON.stringify([...new Map(all.map((r) => [`${r.name}-${r.at}`, r])).values()].sort((a, b) => b.legacy - a.legacy).slice(0, 10));
 		}
 		case "cv-activity": return JSON.stringify(mergeActivity(readActivity(() => local), readActivity(() => cloud)));
@@ -12055,8 +12055,8 @@ function mergeValue(key, local, cloud) {
 		case "cv-relics": return JSON.stringify(mergeRelics(loadRelics(() => local), loadRelics(() => cloud)));
 		case "cv-daily-challenge": return JSON.stringify(mergeChallenge(readChallenge(() => local), readChallenge(() => cloud)));
 		case "cv-legend-records": {
-			const out = { ...parse(cloud, {}) };
-			for (const [id, x] of Object.entries(parse(local, {}))) {
+			const out = { ...parse$1(cloud, {}) };
+			for (const [id, x] of Object.entries(parse$1(local, {}))) {
 				const y = out[id];
 				out[id] = y ? {
 					best: max(x.best, y.best),
@@ -12068,20 +12068,20 @@ function mergeValue(key, local, cloud) {
 		}
 		case "cv-card-sets":
 		case "cv-card-album": return JSON.stringify({
-			...parse(cloud, {}),
-			...parse(local, {})
+			...parse$1(cloud, {}),
+			...parse$1(local, {})
 		});
-		case "cv-survival-records": return JSON.stringify(mergeSurvival(parse(local, {}), parse(cloud, {})));
+		case "cv-survival-records": return JSON.stringify(mergeSurvival(parse$1(local, {}), parse$1(cloud, {})));
 		case "cv-story-endings": {
-			const a = parse(local, {}), b = parse(cloud, {});
+			const a = parse$1(local, {}), b = parse$1(cloud, {});
 			return JSON.stringify({
 				finished: Math.max(num(a.finished), num(b.finished)),
 				tiers: maxEach(a.tiers, b.tiers)
 			});
 		}
-		case "cv-owner-records": return JSON.stringify(mergeOwners(parse(local, []), parse(cloud, [])));
+		case "cv-owner-records": return JSON.stringify(mergeOwners(parse$1(local, []), parse$1(cloud, [])));
 		case "cv-battle-records": {
-			const a = parse(local, {}), b = parse(cloud, {}), ra = a.byRival ?? {}, rb = b.byRival ?? {};
+			const a = parse$1(local, {}), b = parse$1(cloud, {}), ra = a.byRival ?? {}, rb = b.byRival ?? {};
 			const byRival = Object.fromEntries([.../* @__PURE__ */ new Set([...Object.keys(ra), ...Object.keys(rb)])].map((k) => [k, maxEach(ra[k], rb[k])]));
 			return JSON.stringify({
 				played: Math.max(num(a.played), num(b.played)),
@@ -12089,25 +12089,25 @@ function mergeValue(key, local, cloud) {
 				byRival
 			});
 		}
-		case "cv-decade-best": return num(parse(cloud, {}).score) > num(parse(local, {}).score) ? cloud : local;
+		case "cv-decade-best": return num(parse$1(cloud, {}).score) > num(parse$1(local, {}).score) ? cloud : local;
 		case "cv-street-best": return String(Math.max(num(local), num(cloud)));
 		case "cv-ranked-best": return RANK_ORDER.indexOf(cloud) > RANK_ORDER.indexOf(local) ? cloud : local;
 		case "cv-founding": return local === "1" || cloud === "1" ? "1" : local;
-		case "cv-world-games": return JSON.stringify(mergeWorldGames(parse(local, {}), parse(cloud, {})));
+		case "cv-world-games": return JSON.stringify(mergeWorldGames(parse$1(local, {}), parse$1(cloud, {})));
 		case "cv-holiday": return JSON.stringify(mergeHoliday(loadHoliday(() => local), loadHoliday(() => cloud)));
 		case "cv-1v1": return JSON.stringify(mergeOne(loadOne(() => local), loadOne(() => cloud)));
-		case "cv-week-log": return JSON.stringify(mergeWeekLog(parse(local, {}), parse(cloud, {})));
+		case "cv-week-log": return JSON.stringify(mergeWeekLog(parse$1(local, {}), parse$1(cloud, {})));
 		case "cv-daily-draft": {
-			const out = { ...parse(cloud, {}) };
-			for (const [day, x] of Object.entries(parse(local, {}))) if (!out[day] || num(x.score) >= num(out[day].score)) out[day] = x;
+			const out = { ...parse$1(cloud, {}) };
+			for (const [day, x] of Object.entries(parse$1(local, {}))) if (!out[day] || num(x.score) >= num(out[day].score)) out[day] = x;
 			return JSON.stringify(out);
 		}
 		case "cv-likeness": return JSON.stringify({
-			...parse(cloud, {}),
-			...parse(local, {})
+			...parse$1(cloud, {}),
+			...parse$1(local, {})
 		});
 		case "cv-pets": {
-			const a = parse(local, {}), b = parse(cloud, {}), list = (x) => Array.isArray(x.second) ? x.second : [];
+			const a = parse$1(local, {}), b = parse$1(cloud, {}), list = (x) => Array.isArray(x.second) ? x.second : [];
 			const second = [.../* @__PURE__ */ new Set([...list(b), ...list(a)])];
 			return JSON.stringify({
 				...b,
@@ -13008,6 +13008,333 @@ async function pvpHonor(env, userId, rating, f = fetch) {
 	const q = `lb_pvp?select=user_id&user_id=neq.${userId}`;
 	return await count$1(env, q, f) + 1 >= MIN_FIELD.pvp && await count$1(env, `${q}&rating=gt.${rating}`, f) < 10;
 }
+//#endregion
+//#region src/storage/packSnapshot.ts
+async function pipe(bytes, transform) {
+	const writer = transform.writable.getWriter();
+	writer.write(bytes).catch(() => {});
+	writer.close().catch(() => {});
+	const reader = transform.readable.getReader();
+	const chunks = [];
+	let size = 0;
+	for (;;) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		chunks.push(value);
+		size += value.byteLength;
+	}
+	const out = new Uint8Array(size);
+	let at = 0;
+	for (const c of chunks) {
+		out.set(c, at);
+		at += c.byteLength;
+	}
+	return out;
+}
+const isGzip = (bytes) => bytes.length > 2 && bytes[0] === 31 && bytes[1] === 139;
+async function packJson(value) {
+	const bytes = new TextEncoder().encode(JSON.stringify(value));
+	return typeof CompressionStream === "undefined" ? bytes : pipe(bytes, new CompressionStream("gzip"));
+}
+async function unpackJson(bytes) {
+	if (isGzip(bytes) && typeof DecompressionStream === "undefined") throw new Error("This browser cannot open compressed backups. Try a current Chrome, Edge, Firefox or Safari.");
+	const raw = isGzip(bytes) ? await pipe(bytes, new DecompressionStream("gzip")) : bytes;
+	return JSON.parse(new TextDecoder().decode(raw));
+}
+//#endregion
+//#region src/cloud/saveParts.ts
+const CARD_KEYS = ["cv-card-album", "cv-card-sets"];
+/** Smaller than this, a part stays in `data`: compressing it on its own would save next to nothing. */
+const PACK_FROM = 4e3;
+/** A 53-bit string hash (cyrb53): enough to tell a changed value from an unchanged one. */
+function hashText(text) {
+	let a = 3735928559, b = 1103547991;
+	for (let i = 0; i < text.length; i++) {
+		const c = text.charCodeAt(i);
+		a = Math.imul(a ^ c, 2654435761);
+		b = Math.imul(b ^ c, 1597334677);
+	}
+	a = Math.imul(a ^ a >>> 16, 2246822507) ^ Math.imul(b ^ b >>> 13, 3266489909);
+	b = Math.imul(b ^ b >>> 16, 2246822507) ^ Math.imul(a ^ a >>> 13, 3266489909);
+	return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
+/** Fingerprints don't depend on order: the database keeps object keys in an order of its own. */
+const markStorage = (s) => Object.keys(s).sort().map((k) => `${k}=${s[k].length}:${s[k]}`).join("\n");
+/** A career's id, time and status identify its content, as they do everywhere careers are merged. */
+const markCareers = (list) => list.map((c) => {
+	const r = c;
+	return `${String(r.id)}:${String(r.updatedAt)}:${String(r.status)}`;
+}).sort().join("\n");
+/** Splits a save into the parts that are stored, with their fingerprints. */
+function splitSave(blob) {
+	const storage = { ...blob.storage }, cards = {};
+	let size = 0;
+	for (const k of CARD_KEYS) if (storage[k]) {
+		cards[k] = storage[k];
+		size += storage[k].length;
+	}
+	const packCards = size >= PACK_FROM;
+	if (packCards) for (const k of CARD_KEYS) delete storage[k];
+	const packCareers = blob.careers.length > 0 && (blob.careers.length > 20 || JSON.stringify(blob.careers).length >= 4e3);
+	const data = {
+		version: 1,
+		updatedAt: blob.updatedAt,
+		storage,
+		careers: packCareers ? [] : blob.careers,
+		...packCareers || packCards ? { parts: true } : {}
+	};
+	return {
+		parts: {
+			data,
+			...packCareers ? { careers: blob.careers } : {},
+			...packCards ? { cards } : {}
+		},
+		marks: {
+			s: hashText(`${markStorage(storage)}\n#${markCareers(data.careers)}`),
+			...packCareers ? { c: hashText(markCareers(blob.careers)) } : {},
+			...packCards ? { k: hashText(markStorage(cards)) } : {}
+		}
+	};
+}
+/** Puts a save back together. `data` stands over the parts where both hold something. */
+function joinSave(parts) {
+	const { data, careers, cards } = parts;
+	if (!careers?.length && !cards && !data.parts) return data;
+	return {
+		version: 1,
+		updatedAt: data.updatedAt,
+		storage: !cards ? data.storage : CARD_KEYS.some((k) => data.storage[k]) ? mergeStorage(data.storage, cards) : {
+			...data.storage,
+			...cards
+		},
+		careers: !careers?.length ? data.careers : data.careers.length ? mergeCareers(data.careers, careers) : careers
+	};
+}
+/** The marks, when they describe the row as it stands. */
+const currentMarks = (row) => {
+	const m = row.marks;
+	return m && typeof m === "object" && typeof m.s === "string" && !!row.updated_at && m.at === Date.parse(row.updated_at) ? m : null;
+};
+const HEX = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, "0"));
+/** The database speaks bytea as "\x1f8b…". */
+async function packPart(value) {
+	const bytes = await packJson(value), out = ["\\x"];
+	for (const b of bytes) out.push(HEX[b]);
+	return out.join("");
+}
+async function unpackPart(text) {
+	if (!/^\\x(?:[0-9a-f]{2})+$/i.test(text)) throw new Error("Part of the cloud save could not be read.");
+	const bytes = new Uint8Array((text.length - 2) / 2);
+	for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(text.slice(2 + i * 2, 4 + i * 2), 16);
+	return unpackJson(bytes);
+}
+/** A database without the part columns yet (supabase/migrations/20261225120000_lean_saves.sql). */
+const missingParts = (error) => {
+	const e = error;
+	return e?.code === "42703" || e?.code === "PGRST204" || /42703|PGRST204|column .*does not exist/i.test(e?.message ?? String(error));
+};
+//#endregion
+//#region server/saves.ts
+const PART_SECONDS = 86400;
+/** Cloudflare's cache for the site this request came to; null elsewhere (Vercel, tests), where every read asks the database. */
+function edgeCache(req) {
+	const store = globalThis.caches?.default;
+	if (!store) return null;
+	const at = (key) => new URL(`/api/_kept/${key}`, req.url).href;
+	return {
+		async get(key) {
+			try {
+				const hit = await store.match(at(key));
+				return hit ? await hit.text() : null;
+			} catch {
+				return null;
+			}
+		},
+		async put(key, text, seconds) {
+			try {
+				await store.put(at(key), new Response(text, { headers: {
+					"Content-Type": "text/plain",
+					"Cache-Control": `max-age=${seconds}`
+				} }));
+			} catch {}
+		},
+		async drop(keys) {
+			await Promise.all(keys.map((k) => store.delete(at(k)).catch(() => false)));
+		}
+	};
+}
+/** A database without the part columns: saves stay whole in `data`, and this server looks again after ten minutes. */
+let missingUntil = 0;
+const forgetColumns = () => {
+	missingUntil = 0;
+};
+const partsReady = (now) => now.getTime() >= missingUntil;
+const PARTS = [
+	["data", "s"],
+	["careers", "c"],
+	["cards", "k"]
+];
+const partKey = (id, column, mark) => `${id}/${column}/${mark}`;
+const wholeKey = (id, at) => `${id}/whole/${Date.parse(at)}`;
+const parse = (text) => {
+	if (!text) return null;
+	try {
+		return JSON.parse(text);
+	} catch {
+		return null;
+	}
+};
+/** When the save was last written, before reading any of it. Null for a player without one. */
+async function peekSave(env, id, now, f) {
+	const get = async (columns) => (await rest(env, "GET", `progress?user_id=eq.${id}&select=${columns}`, void 0, void 0, f))?.[0] ?? null;
+	if (partsReady(now)) try {
+		return await get("updated_at,marks");
+	} catch (e) {
+		if (!missingParts(e)) throw e;
+		missingUntil = now.getTime() + 6e5;
+	}
+	return get("updated_at");
+}
+/** The save behind a peeked row. */
+async function readSave(env, id, peeked, now, f, cache) {
+	const get = async (columns) => (await rest(env, "GET", `progress?user_id=eq.${id}&select=${columns}`, void 0, void 0, f))?.[0];
+	let row = peeked;
+	for (let tries = 0; tries < 3; tries++) {
+		const at = row.updated_at, marks = currentMarks(row);
+		if (!marks) {
+			const kept = parse(await cache?.get(wholeKey(id, at)) ?? null);
+			if (kept) return {
+				at,
+				blob: kept,
+				marks: null
+			};
+			break;
+		}
+		const wanted = PARTS.filter(([, m]) => marks[m]);
+		const texts = new Map(await Promise.all(wanted.map(async ([column, m]) => [column, parse(await cache?.get(partKey(id, column, marks[m])) ?? null)])));
+		const need = wanted.filter(([column]) => !texts.get(column)).map(([column]) => column);
+		if (need.length) {
+			const next = await get([
+				"updated_at",
+				"marks",
+				...need
+			].join(","));
+			if (!next?.updated_at) break;
+			if (next.updated_at !== at) {
+				row = next;
+				continue;
+			}
+			if (next.data) texts.set("data", next.data);
+			if (next.careers) texts.set("careers", await unpackPart(next.careers));
+			if (next.cards) texts.set("cards", await unpackPart(next.cards));
+			if (cache) await Promise.all(need.map((column) => {
+				const v = texts.get(column), m = PARTS.find(([c]) => c === column)[1];
+				return v ? cache.put(partKey(id, column, marks[m]), JSON.stringify(v), PART_SECONDS) : null;
+			}));
+		}
+		const data = texts.get("data");
+		if (!data || marks.c && !texts.get("careers") || marks.k && !texts.get("cards")) break;
+		return {
+			at,
+			marks,
+			blob: sanitizeBlob(joinSave({
+				data,
+				careers: texts.get("careers"),
+				cards: texts.get("cards")
+			}))
+		};
+	}
+	const row2 = await get(partsReady(now) ? "updated_at,data,careers,cards" : "updated_at,data");
+	if (!row2) return {
+		at: row.updated_at,
+		blob: null,
+		marks: null
+	};
+	if (!partsReady(now) && row2.data?.parts) {
+		forgetColumns();
+		return readSave(env, id, await peekSave(env, id, now, f) ?? row2, now, f, cache);
+	}
+	const parts = { data: sanitizeBlob(row2.data) ?? {
+		version: 1,
+		updatedAt: 0,
+		storage: {},
+		careers: []
+	} };
+	if (row2.careers) parts.careers = await unpackPart(row2.careers);
+	if (row2.cards) parts.cards = await unpackPart(row2.cards);
+	return {
+		at: row2.updated_at,
+		blob: row2.data ? sanitizeBlob(joinSave(parts)) : null,
+		marks: null
+	};
+}
+/**
+* Writes what changed (`text` is the whole save as JSON). The update only lands on the row that was read (its updated_at is part of the address), so two
+* devices syncing at the same moment can't drop each other's part; the later one is asked to try again.
+*/
+async function writeSave(env, id, blob, text, before, now, f, cache) {
+	const { parts, marks: fresh } = splitSave(blob), at = now.toISOString();
+	const marks = {
+		at: now.getTime(),
+		...fresh,
+		...before?.marks?.p ? { p: before.marks.p } : {}
+	};
+	const old = before?.marks ?? null, ready = partsReady(now);
+	if (before?.blob) {
+		const was = old ?? splitSave(before.blob).marks;
+		if (was.s === fresh.s && was.c === fresh.c && was.k === fresh.k && (old || !ready)) return {
+			marks: {
+				...marks,
+				at: Date.parse(before.at)
+			},
+			at: before.at,
+			changed: false
+		};
+	}
+	const row = {
+		size: text.length,
+		updated_at: at
+	};
+	if (!ready) row.data = blob;
+	else {
+		row.marks = marks;
+		if (old?.s !== fresh.s) row.data = parts.data;
+		if (!old || old.c !== fresh.c) row.careers = parts.careers ? await packPart(parts.careers) : null;
+		if (!old || old.k !== fresh.k) row.cards = parts.cards ? await packPart(parts.cards) : null;
+	}
+	if (before) {
+		const hit = await rest(env, "PATCH", `progress?user_id=eq.${id}&updated_at=eq.${encodeURIComponent(before.at)}&select=updated_at`, row, "return=representation", f);
+		if (Array.isArray(hit) && !hit.length) return "conflict";
+	} else try {
+		await rest(env, "POST", "progress", [{
+			user_id: id,
+			...row
+		}], "return=minimal", f);
+	} catch (e) {
+		if (/: 409\b|23505/.test(String(e))) return "conflict";
+		throw e;
+	}
+	if (cache) await (ready ? Promise.all(PARTS.map(([column, m]) => fresh[m] && old?.[m] !== fresh[m] ? cache.put(partKey(id, column, fresh[m]), JSON.stringify(parts[column]), PART_SECONDS) : null)) : cache.put(wholeKey(id, at), text, PART_SECONDS));
+	return {
+		marks,
+		at,
+		changed: true
+	};
+}
+/** Notes which public rows are up to date with this save, next to its fingerprints. Losing it only means writing them again. */
+async function notePublished(env, id, written, published, now, f) {
+	if (!partsReady(now)) return;
+	await rest(env, "PATCH", `progress?user_id=eq.${id}&updated_at=eq.${encodeURIComponent(written.at)}`, { marks: {
+		...written.marks,
+		p: published
+	} }, "return=minimal", f).catch(() => null);
+}
+/** The cached parts of a save, dropped with the account (whatever another data centre holds expires within a day). */
+async function dropCached(id, row, cache) {
+	if (!cache || !row?.updated_at) return;
+	const m = row.marks;
+	await cache.drop([wholeKey(id, row.updated_at), ...PARTS.flatMap(([column, k]) => m?.[k] ? [partKey(id, column, m[k])] : [])]);
+}
 const MAX_RAW_BYTES = 6e6;
 const tooLarge = (size) => json$3({
 	error: `Your progress is too large to sync (${(size / 1e6).toFixed(1)} MB; the limit is ${MAX_RAW_BYTES / 1e6} MB).`,
@@ -13049,7 +13376,9 @@ async function bodyText(req) {
 	}
 }
 const careerRows = (list) => list.filter((c) => typeof c.id === "string" && typeof c.updatedAt === "number");
-async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch) {
+/** Board honors are looked up again after this long, or as soon as this player's own results change. */
+const HONORS_SECONDS = 600;
+async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch, cache = edgeCache(req)) {
 	if (!env) return json$3({ error: "Accounts are not set up on this site yet." }, 503);
 	const token = bearer(req);
 	const user = token ? await getUser(env, token, f).catch(() => null) : null;
@@ -13057,7 +13386,9 @@ async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch)
 	const id = user.id, eq = `user_id=eq.${id}`;
 	try {
 		if (req.method === "DELETE") {
+			const row = cache ? await peekSave(env, id, now, f).catch(() => null) : null;
 			await deleteUser(env, id, f);
+			await dropCached(id, row, cache);
 			return json$3({ ok: true });
 		}
 		if (req.method !== "POST") return json$3({ error: "Method not allowed." }, 405);
@@ -13072,12 +13403,13 @@ async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch)
 			blob = null;
 		}
 		if (!blob) return json$3({ error: "Bad progress data." }, 400);
-		const stored = (await rest(env, "GET", `progress?${eq}&select=data,updated_at`, void 0, void 0, f))?.[0];
-		if (stored && now.getTime() - Date.parse(stored.updated_at) < 3e3) return json$3({
+		const peeked = await peekSave(env, id, now, f);
+		if (peeked?.updated_at && now.getTime() - Date.parse(peeked.updated_at) < 3e3) return json$3({
 			error: "Syncing too often.",
 			retry: true
 		}, 429);
-		const prev = stored ? sanitizeBlob(stored.data) : null;
+		const stored = peeked?.updated_at ? await readSave(env, id, peeked, now, f, cache) : null;
+		const prev = stored?.blob ?? null;
 		if (prev) blob = {
 			...blob,
 			storage: mergeStorage(blob.storage, prev.storage),
@@ -13087,8 +13419,8 @@ async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch)
 			...blob,
 			storage: await addServerDeliveries(blob.storage, id, env, f, user.created_at, now)
 		};
-		const size = JSON.stringify(blob).length;
-		if (size > 6e6) return tooLarge(size);
+		const whole = JSON.stringify(blob);
+		if (whole.length > 6e6) return tooLarge(whole.length);
 		const base = derive(blob, now, 0, { accountId: id });
 		const events = await eventReceipts(env, id, base.weekly, loadRelics((k) => blob.storage[k] ?? null).deliveries ?? {}, now, f);
 		if (events.length) blob = {
@@ -13099,13 +13431,13 @@ async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch)
 			...r,
 			user_id: id
 		}));
-		await upsert(env, "progress", [{
-			user_id: id,
-			data: blob,
-			size,
-			updated_at: now.toISOString()
-		}], "user_id", f);
-		const current = (await rest(env, "GET", `profiles?id=eq.${id}&select=stats,role`, void 0, void 0, f).catch(() => rest(env, "GET", `profiles?id=eq.${id}&select=stats`, void 0, void 0, f)))?.[0];
+		const written = await writeSave(env, id, blob, events.length ? JSON.stringify(blob) : whole, stored, now, f, cache);
+		if (written === "conflict") return json$3({
+			error: "Another sync just landed.",
+			retry: true
+		}, 429);
+		const readProfile = (columns) => rest(env, "GET", `profiles?id=eq.${id}&select=${columns}`, void 0, void 0, f);
+		const current = (await readProfile("username,title,frame,icon,color,stats,role").catch(() => readProfile("stats,role")).catch(() => readProfile("stats")))?.[0];
 		const previousParts = current?.stats?.xpParts;
 		const previousBonus = Math.max(0, Number(previousParts?.developerBoost) || 0);
 		const previousBase = previousParts && Object.values(previousParts).every(Number.isSafeInteger) ? Object.entries(previousParts).reduce((sum, [key, value]) => sum + (key === "developerBoost" ? 0 : value), 0) : null;
@@ -13116,11 +13448,15 @@ async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch)
 		}, void 0, f).catch(() => null);
 		const bonus = typeof bonusResult === "number" && Number.isSafeInteger(bonusResult) ? bonusResult : previousBonus;
 		const owner = current?.role === "owner";
+		const known = written.marks.p ?? {}, published = {};
+		const markOf = (rows) => hashText(`${now.toISOString().slice(0, 10)}${JSON.stringify(rows)}`).slice(0, 6);
 		const hunt = base.ranked.filter((row) => row.event.startsWith("rh:"));
 		let rankedHuntFailed = false;
 		let confirmedRanked = [];
 		if (!owner) try {
-			if (hunt.length) await rest(env, "POST", "ranked_events?on_conflict=user_id,event", own(hunt), "resolution=ignore-duplicates,return=minimal", f);
+			const mark = markOf(hunt);
+			if (hunt.length && known.h !== mark) await rest(env, "POST", "ranked_events?on_conflict=user_id,event", own(hunt), "resolution=ignore-duplicates,return=minimal", f);
+			if (hunt.length) published.h = mark;
 			const rows = await rest(env, "GET", `ranked_events?${eq}&select=event,season,points&or=(event.like.rh:*,event.like.cc:*)`, void 0, void 0, f);
 			if (!Array.isArray(rows)) throw new Error("Ranked receipts were unavailable.");
 			confirmedRanked = rows;
@@ -13134,14 +13470,23 @@ async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch)
 		}) : base;
 		const previous = Array.isArray(current?.stats?.honors) ? current.stats.honors.filter((h) => typeof h === "string") : [];
 		let honors = previous;
-		try {
+		const results = hashText(JSON.stringify([
+			d.weekly.map((w) => [
+				w.board,
+				w.week,
+				w.score
+			]),
+			d.daily.map((x) => [x.day, x.score]),
+			d.ranked.length
+		]));
+		if (!(await cache?.get(`${id}/honors`) === results)) try {
 			if (!owner && !rankedHuntFailed) honors = await computeHonors(env, id, d, now, previous, f);
 			if (!owner) honors = [.../* @__PURE__ */ new Set([...honors, ...await awardHonors(env, id, f)])].sort();
 			const ghost = (await rest(env, "GET", `hunt_ghosts?${eq}&select=rating`, void 0, void 0, f))?.[0];
 			if (ghost && !owner && !honors.includes("pvp-10") && await pvpHonor(env, id, ghost.rating, f)) honors = [...honors, "pvp-10"].sort();
+			await cache?.put(`${id}/honors`, results, HONORS_SECONDS);
 		} catch {}
 		const avatar = publicAvatar(blob, d.profile.level, honors, owner);
-		if (avatar) await rest(env, "PATCH", `profiles?id=eq.${id}`, { avatar }, "return=minimal", f).catch(() => null);
 		const stamp = now.toISOString();
 		const stats = {
 			...d.profile.stats,
@@ -13152,30 +13497,48 @@ async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch)
 			honors,
 			lastSeen: stamp
 		};
-		const weeklyRow = (w) => ({
-			...w,
+		const profileRow = {
+			level: d.profile.level,
+			xp: d.profile.xp,
+			stats,
 			updated_at: stamp
-		});
-		const writes = [
-			["profile", rest(env, "PATCH", `profiles?id=eq.${id}`, {
-				level: d.profile.level,
-				xp: d.profile.xp,
-				stats,
+		};
+		const patchProfile = (row) => rest(env, "PATCH", `profiles?id=eq.${id}`, row, "return=minimal", f);
+		const writes = [["profile", avatar ? patchProfile({
+			...profileRow,
+			avatar
+		}).catch(() => patchProfile(profileRow)) : patchProfile(profileRow)]];
+		const publish = (name, key, rows, write) => {
+			if (!rows.length && key !== "a") return;
+			const mark = markOf(rows);
+			if (known[key] === mark) {
+				published[key] = mark;
+				return;
+			}
+			writes.push([name, write().then(() => {
+				published[key] = mark;
+			})]);
+		};
+		if (!rankedHuntFailed) publish("achievements", "a", d.achievements.map((achievement_id) => ({ achievement_id })), () => writeAchievements(env, id, d.achievements, f));
+		publish("created_players", "c", d.players, () => upsert(env, "created_players", own(d.players), "user_id,career_id", f));
+		for (const board of new Set(d.weekly.map((w) => w.board))) {
+			const rows = d.weekly.filter((w) => w.board === board);
+			publish(`weekly:${board}`, `w-${board}`, rows, () => upsert(env, "weekly_scores", own(rows.map((w) => ({
+				...w,
 				updated_at: stamp
-			}, "return=minimal", f)],
-			["achievements", rankedHuntFailed ? Promise.resolve(null) : rest(env, "DELETE", `user_achievements?${eq}`, void 0, "return=minimal", f).then(() => upsert(env, "user_achievements", own(d.achievements.map((a) => ({ achievement_id: a }))), "user_id,achievement_id", f))],
-			["created_players", upsert(env, "created_players", own(d.players), "user_id,career_id", f)],
-			...[...new Set(d.weekly.map((w) => w.board))].map((board) => [`weekly:${board}`, upsert(env, "weekly_scores", own(d.weekly.filter((w) => w.board === board).map(weeklyRow)), "board,week,user_id", f)]),
-			["daily_legend", upsert(env, "daily_legend", own(d.daily), "day,user_id", f)],
-			["rebuild_records", upsert(env, "rebuild_records", own(d.rebuild), "scenario,user_id", f)],
-			["code_results", upsert(env, "code_results", own(d.codes.map((c) => ({
-				...c,
-				updated_at: stamp
-			}))), "code,user_id", f)],
-			["ranked_events", upsert(env, "ranked_events", own(d.ranked.filter((row) => !row.event.startsWith("rh:") && !row.event.startsWith("cc:"))), "user_id,event", f)]
-		];
+			}))), "board,week,user_id", f));
+		}
+		publish("daily_legend", "d", d.daily, () => upsert(env, "daily_legend", own(d.daily), "day,user_id", f));
+		publish("rebuild_records", "r", d.rebuild, () => upsert(env, "rebuild_records", own(d.rebuild), "scenario,user_id", f));
+		publish("code_results", "l", d.codes, () => upsert(env, "code_results", own(d.codes.map((c) => ({
+			...c,
+			updated_at: stamp
+		}))), "code,user_id", f));
+		const rankedRows = d.ranked.filter((row) => !row.event.startsWith("rh:") && !row.event.startsWith("cc:"));
+		publish("ranked_events", "e", rankedRows, () => upsert(env, "ranked_events", own(rankedRows), "user_id,event", f));
 		const settled = await Promise.allSettled(writes.map(([, w]) => w));
 		const skipped = writes.map(([name], i) => settled[i].status === "rejected" ? name : null).filter((n) => !!n);
+		if (JSON.stringify(known) !== JSON.stringify(published)) await notePublished(env, id, written, published, now, f);
 		if (skipped.length) console.error("sync: skipped", skipped.join(", "), settled.filter((r) => r.status === "rejected").map((r) => String(r.reason)).join(" | "));
 		if (rankedHuntFailed) skipped.push("ranked_hunt");
 		return json$3({
@@ -13187,12 +13550,42 @@ async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch)
 			honors,
 			avatar,
 			owner,
+			achievements: d.achievements.length,
+			save: {
+				at: written.marks.at,
+				s: written.marks.s,
+				c: written.marks.c,
+				k: written.marks.k
+			},
+			...current && "username" in current && !skipped.includes("profile") ? { profile: {
+				id,
+				username: current.username ?? null,
+				title: current.title,
+				frame: current.frame,
+				icon: current.icon,
+				color: current.color,
+				level: d.profile.level,
+				xp: d.profile.xp,
+				stats
+			} } : {},
 			...skipped.length ? { skipped } : {}
 		});
 	} catch (e) {
 		console.error("sync: failed", e instanceof Error ? e.message : String(e));
 		return json$3({ error: "Cloud sync is having trouble. Your progress is safe on this device; it will sync later." }, 502);
 	}
+}
+/** Adds the achievements that are new and takes away ones no longer earned, leaving the rest of the rows alone. */
+async function writeAchievements(env, id, ids, f) {
+	const mine = `user_achievements?user_id=eq.${id}`, others = `&achievement_id=not.in.(${ids.join(",")})`;
+	const rows = [...new Set(ids)].map((achievement_id) => ({
+		achievement_id,
+		user_id: id
+	}));
+	const long = others.length > 6e3;
+	if (long || !rows.length) await rest(env, "DELETE", mine, void 0, "return=minimal", f);
+	if (rows.length) await rest(env, "POST", "user_achievements?on_conflict=user_id,achievement_id", rows, "resolution=ignore-duplicates,return=minimal", f);
+	if (!long && rows.length) await rest(env, "DELETE", `${mine}${others}`, void 0, "return=minimal", f);
 }
 //#endregion
 //#region server/api-sync.ts
