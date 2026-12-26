@@ -30,3 +30,9 @@
 .gm-awards-links { display: flex; flex-wrap: wrap; gap: .3rem 1.1rem; }
 .gm-awards-links a, .gm-award-all a { color: var(--menu-accent); font-weight: 700; }
 .gm-award-all { display: inline-flex; align-items: center; font-size: .85rem; }
+.gm-compare { margin: 10px 0; }
+.gm-compare summary { cursor: pointer; font-weight: 700; }
+.gm-compare summary small { font-weight: 400; color: var(--c-fg-9aa7b8, #9aa7b8); }
+.gm-compare table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 13px; }
+.gm-compare th, .gm-compare td { padding: 4px 8px; text-align: left; border-bottom: 1px solid var(--c-border-2a3546, #2a3546); }
+.gm-compare td.lead { color: var(--c-fg-ffd166, #ffd166); font-weight: 700; }

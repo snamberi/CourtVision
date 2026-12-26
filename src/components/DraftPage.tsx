@@ -1,6 +1,7 @@
 import { PixelIcon } from './PixelIcon';
 import { plural } from '../lib/humanize';
 import { TeamLink, TeamText } from './TeamLink';
+import { DraftGradesPanel } from './DraftGradesPanel';
 import { rookieScale } from '../simulation/draftSeason';
 import { useEffect, useMemo, useState } from 'react';
 import type { League } from '../simulation/league';
@@ -168,6 +169,7 @@ export function DraftPage({ league, extras, controlledTeamId, onChange, onSelect
     </section>}
     {message && <p className="hint-text" role="status"><TeamText text={message} /></p>}
 
+    {!extras.draftDayOpen && extras.draftPickIndex > 0 && (extras.draftPicksMade?.length ?? 0) > 0 && <DraftGradesPanel picks={extras.draftPicksMade!} teamName={teamName} controlledTeamId={controlledTeamId} />}
     {extras.draftDayOpen && extras.draftPickIndex < 5 && shortlist.length > 0 && <section className="prospect-spotlight" aria-label="Top prospect comparison">
       <div className="section-label">TOP FIVE SPOTLIGHT · PICK {extras.draftPickIndex + 1}</div><h4>Three best players still on the board</h4>
       <p className="hint-text">Ranked by your scouts' potential read and current ability. Highlighted ratings lead this group.</p>
