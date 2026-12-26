@@ -9,7 +9,7 @@ import { mergeCareers, mergeStorage, type ProgressBlob } from '../cloud/merge';
  * stand-in for the server. A "page load" is a fresh copy of the game's modules over the same device.
  */
 const URL_ = 'https://accounts.test';
-interface Server { offline: boolean; saves: Record<string, ProgressBlob & { at: string }>; refresh: Map<string, string>; ended: string[]; uploads: { user: string; keys: string[] }[]; onUpload: (() => Promise<void> | void) | null; refuse: number }
+interface Server { offline: boolean; saves: Record<string, ProgressBlob & { at: string }>; refresh: Map<string, string>; ended: string[]; uploads: { user: string; keys: string[] }[]; onUpload: (() => Promise<void> | void) | null; refuse: number; owner?: string }
 let server: Server;
 let serial = 0;
 const issue = (user: string, expired = false) => {
@@ -44,7 +44,7 @@ async function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Res
     const save = server.saves[user!];
     return json(save ? [{ updated_at: save.at, data: { version: 1, updatedAt: 1, storage: save.storage, careers: save.careers } }] : []);
   }
-  if (url.includes('/rest/v1/profiles')) return json([{ id: user, username: `gm_${user}`, title: '', frame: '', icon: 'ball', color: 'cream', level: 3, xp: 0, stats: {} }]);
+  if (url.includes('/rest/v1/profiles')) return json([{ id: user, username: `gm_${user}`, title: '', frame: '', icon: 'ball', color: 'cream', level: 3, xp: 0, stats: {}, role: server.owner === user ? 'owner' : null }]);
   if (url.endsWith('/api/sync')) {
     if (server.refuse > 0) { server.refuse--; return json({ error: 'Slow down.' }, 429); }
     const raw = init!.body as string | Uint8Array<ArrayBuffer>;
@@ -166,6 +166,24 @@ describe('three accounts on one device', () => {
     await switchTo('ann');
     expect((await page.saves.listSaves()).map(s => s.name)).toEqual(['Ann\'s league']);
     expect(page.slots.readRegistry().slots[1]).toMatchObject({ user: 'bob', leagues: 1, careers: 0, unsynced: false });
+  }, 20_000);
+
+  it('the way to the Dev Panel follows the owner\'s account, also offline', async () => {
+    const shown = async () => {
+      const [{ DevShortcut }, { renderToStaticMarkup }, { createElement }] = await Promise.all([import('../components/cloud/DevShortcut'), import('react-dom/server'), import('react')]);
+      return renderToStaticMarkup(createElement(DevShortcut)).includes('href="/dev"');
+    };
+    server.owner = 'ann';
+    await visit(); expect(await shown()).toBe(false);
+    await signIn('ann'); expect(await shown()).toBe(true);
+    await signIn('bob'); expect(me()).toBe('bob'); expect(await shown()).toBe(false);
+    expect(await switchTo('ann')).toBeNull(); expect(await shown()).toBe(true);
+    server.offline = true;
+    expect(await switchTo('bob')).toBeNull(); expect(await shown()).toBe(false);
+    expect(await switchTo('ann')).toBeNull(); expect(await shown()).toBe(true);
+    server.offline = false;
+    await visit(); await page.account.signOut(); expect(await shown()).toBe(false);
+    await visit(); expect(await shown()).toBe(false);
   }, 20_000);
 
   it('settings of the device stay the same for everyone', async () => {
