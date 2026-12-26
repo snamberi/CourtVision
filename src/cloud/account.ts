@@ -11,7 +11,7 @@ import { clearRewardSchedule } from '../profile/rewardMultipliers';
 import { TIERS } from './ranked';
 import { IS_DESKTOP_BUILD } from '../appMode';
 import { nameChangeError } from '../profile/nameRule';
-import { authKey, hasSignIn, noteAccount, pageSlot, readRegistry } from './accountSlots';
+import { authKey, hasSignIn, noteAccount, pageIsCurrent, pageSlot, readRegistry } from './accountSlots';
 
 /*
  * Accounts (web only): sign in with Discord, Google, or email through Supabase Auth. Signing in is optional;
@@ -64,7 +64,12 @@ export function supa(): Promise<SupabaseClient> {
   if (!cloudEnabled) return Promise.reject(new Error('Accounts are not available here.'));
   clientPromise ??= import('@supabase/supabase-js').then(({ createClient }) => {
     const client = createClient(URL_!, KEY_!, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: AUTH_STORAGE_KEY } });
-    client.auth.onAuthStateChange((_event, s) => { void applySession(client, s); });
+    client.auth.onAuthStateChange((event, s) => {
+      const had = !!session;
+      void applySession(client, s);
+      // Ended from somewhere else while the game is open (another device, or the server): say so instead of quietly playing on.
+      if (event === 'SIGNED_OUT' && had && pageIsCurrent() && !readRegistry().slots[pageSlot]?.out) setAccount({ expired: true });
+    });
     return client;
   });
   return clientPromise;
@@ -83,7 +88,7 @@ async function applySession(client: SupabaseClient, s: Session | null) {
   const provider = (s.user.app_metadata?.provider as string | undefined) ?? null;
   setAccount({ status: 'signedIn', waiting: false, expired: false, userId: s.user.id, email: s.user.email ?? null, provider, since: s.user.created_at ?? null,
     ...(before !== s.user.id ? { profile: null } : {}) });
-  if (before !== s.user.id) noteAccount(s.user.id, { provider, at: Date.now() });
+  if (before !== s.user.id) noteAccount(s.user.id, { provider, at: Date.now(), out: false });
   noteFoundingAccount();
   if (before !== s.user.id || !state.profile) await refreshProfile(client);
   if (before !== s.user.id && session?.user.id === s.user.id) window.dispatchEvent(new Event(SIGNED_IN_EVENT));
@@ -247,7 +252,7 @@ export async function signOut(opts: { sync?: boolean } = {}): Promise<boolean> {
   let synced = true;
   if (opts.sync !== false) { const { syncToLeave } = await import('./sync'); synced = await syncToLeave(); }
   const user = state.userId;
-  if (user) noteAccount(user, { unsynced: !synced });
+  if (user) noteAccount(user, { unsynced: !synced, out: true });
   await client.auth.signOut({ scope: 'local' }).catch(() => {});
   // Without a connection the library can keep a sign-in that has run out: it goes all the same.
   if (hasSignIn(pageSlot)) { try { localStorage.removeItem(AUTH_STORAGE_KEY); } catch { /* storage blocked */ } }

@@ -29,6 +29,8 @@ export interface SavedAccount {
   leagues?: number; careers?: number;
   /** The account was deleted: only the copy here is left. */
   gone?: boolean;
+  /** Signed out here by the player, so a missing sign-in is no surprise. */
+  out?: boolean;
 }
 export interface Registry {
   v: 1; active: Slot;

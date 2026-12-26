@@ -282,6 +282,58 @@ describe('a change of account that is cut off', () => {
     await switchTo('bob'); expect(album()).toEqual(['bob-1']); expect(localStorage.getItem('cv-only-bob')).toBe('1');
   }, 20_000);
 
+  it('loses nothing whichever write it dies at', async () => {
+    await visit(); await signIn('ann'); play('ann-1'); localStorage.setItem('cv-only-ann', 'a'); await signIn('bob'); play('bob-1'); localStorage.setItem('cv-only-bob', 'b');
+    const own = () => ({ album: album(), ann: localStorage.getItem('cv-only-ann'), bob: localStorage.getItem('cv-only-bob') });
+    const ann = { album: ['ann-1'], ann: 'a', bob: null }, bob = { album: ['bob-1'], ann: null, bob: 'b' };
+    let finished = 0, died = 0;
+    for (let n = 0; finished < 1; n++) {
+      expect(n).toBeLessThan(200);
+      closePage();
+      // The phone dies: from the n-th write on, nothing reaches the storage any more.
+      let left = Infinity;
+      const dead = () => { if (left <= 0) throw new Error('dead'); left--; };
+      proto.setItem = function (k: string, v: string) { dead(); native.setItem.call(this, k, v); };
+      proto.removeItem = function (k: string) { dead(); native.removeItem.call(this, k); };
+      vi.resetModules();
+      let slots = await import('../cloud/accountSlots'); slots.setReload(vi.fn());
+      expect(slots.pageSlot).toBe(1); expect(own()).toEqual(bob);
+      left = n;
+      const moved = await slots.moveTo(0).then(() => true, () => false);
+      if (moved) finished++; else died++;
+      // The next visits: finish what was cut off, then look at both accounts.
+      for (let visits = 0; visits < 3; visits++) {
+        closePage(); vi.resetModules(); slots = await import('../cloud/accountSlots'); slots.setReload(vi.fn());
+        if (!slots.moveUnfinished()) break;
+        await slots.finishMove();
+      }
+      expect(slots.moveUnfinished()).toBe(false);
+      expect(own(), `died at write ${n}`).toEqual(slots.pageSlot === 0 ? ann : bob);
+      if (slots.pageSlot === 1) continue;
+      await slots.moveTo(1); closePage();
+      expect(own(), `back after write ${n}`).toEqual(bob);
+    }
+    expect(died).toBeGreaterThan(5);
+  }, 20_000);
+
+  it('two accounts that only fit in storage one at a time still switch', async () => {
+    await visit(); await signIn('ann'); await signIn('bob');
+    const big = 'x'.repeat(30_000);
+    closePage();
+    const room = 45_000;
+    proto.setItem = function (k: string, v: string) {
+      let used = 0; for (let i = 0; i < localStorage.length; i++) { const x = localStorage.key(i)!; if (x !== k) used += x.length + localStorage.getItem(x)!.length; }
+      if (used + k.length + v.length > room) throw new DOMException('full', 'QuotaExceededError');
+      native.setItem.call(this, k, v);
+    };
+    const limited = proto.setItem;
+    const fresh = async () => { proto.setItem = limited; proto.removeItem = native.removeItem; vi.resetModules(); const x = await import('../cloud/accountSlots'); x.setReload(vi.fn()); return x; };
+    let slots = await fresh(); localStorage.setItem('cv-z-bob', big); await slots.moveTo(0);
+    slots = await fresh(); expect(localStorage.getItem('cv-z-bob')).toBeNull(); localStorage.setItem('cv-a-ann', big); await slots.moveTo(1);
+    slots = await fresh(); expect(localStorage.getItem('cv-z-bob')).toBe(big); expect(localStorage.getItem('cv-a-ann')).toBeNull(); await slots.moveTo(0);
+    slots = await fresh(); expect(localStorage.getItem('cv-a-ann')).toBe(big); expect(localStorage.getItem('cv-z-bob')).toBeNull();
+  }, 20_000);
+
   it('goes back when the other account doesn\'t fit', async () => {
     await visit(); await signIn('ann'); play('ann-1'); await signIn('bob'); play('bob-1');
     closePage();
@@ -356,6 +408,17 @@ describe('signing out and coming back', () => {
     expect(album()).toEqual(['ann-1']);
     server.offline = false; await opening; // the library's own next try
     expect(me()).toBe('ann'); expect(page.account.getAccount().waiting).toBe(false);
+  }, 20_000);
+
+  it('a sign-in that ends while the game is open says so, but signing out yourself doesn\'t', async () => {
+    await visit(); await signIn('ann'); play('ann-1'); await page.sync.syncNow();
+    const client = await page.account.supa(), stored = JSON.parse(localStorage.getItem('courtvision-auth')!) as { refresh_token: string };
+    server.refresh.delete(stored.refresh_token);
+    localStorage.setItem('courtvision-auth', JSON.stringify({ ...stored, expires_at: 1 })); // its hour is over
+    await client.auth.getSession();
+    await vi.waitFor(() => expect(page.account.getAccount()).toMatchObject({ status: 'signedOut', expired: true })); expect(album()).toEqual(['ann-1']);
+    await signIn('ann'); expect(page.account.getAccount().expired).toBe(false);
+    await page.account.signOut(); expect(page.account.getAccount()).toMatchObject({ status: 'signedOut' }); expect(page.account.getAccount().expired).toBeFalsy();
   }, 20_000);
 
   it('a sign-in finished in another tab counts in this one', async () => {
