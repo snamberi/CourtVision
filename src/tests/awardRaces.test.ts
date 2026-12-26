@@ -2,16 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { clockTo, projectedTeams, racePeriod, raceMove, readAwardRaces, requirements, scoreOf, scoreParts, shortClock, teamOfPlace, toPass, type Race } from '../cloud/awardRaces';
 import { handleAwards } from '../../server/awards';
 import type { EdgeCache } from '../../server/saves';
+import { sample } from './fixtures/awardSample';
 
-/** Shaped like the server's answer: `n` GMs, the first with the most of everything. */
-export function sample(n: number, extra: Record<string, unknown> = {}) {
-  const gms = Array.from({ length: n }, (_, i) => ({ id: `u${i}`, u: `Demo_${i + 1}`, i: 'ball', c: 'gold', t: 'Scout', ...(i === 2 ? { l: 2 } : {}) }));
-  const best = [1000 * n, 500 * n, 0, 0];
-  const rows = gms.map((_, i) => { const xp = 1000 * (n - i), tr = 500 * (n - i); return [i, Math.round(4500 * xp / best[0] + 4500 * tr / best[1]), xp, tr, 0, 0, i === 0 ? 2 : i === 1 ? 1 : i === n - 1 ? null : i + 1]; });
-  const race = (from: string, to: string) => ({ from, to, since: from < '2026-12-18' ? '2026-12-18' : from, players: n, best, rows, days: ['2026-12-25', '2026-12-26'], lines: rows.slice(0, 5).map(r => [100, r[1]]) });
-  return { at: '2026-12-26T08:00:00Z', snap: '2026-12-26', gms, races: { week: race('2026-12-21', '2026-12-28'), month: race('2026-12-01', '2027-01-01'), year: race('2025-12-30', '2026-12-30') },
-    legacy: { from: '2026-12-01', to: '2027-01-01', players: 2, gms: 1, rows: [[0, 395, 'Jay Cole'], [0, 380, 'Al Reed']] }, ...extra };
-}
 const read = (n: number) => readAwardRaces(sample(n))!;
 
 describe('award races', () => {
@@ -85,9 +77,9 @@ describe('award races', () => {
   it('says what a race still needs from you', () => {
     const { week } = read(3).races;
     const met = (me: Parameters<typeof requirements>[1]) => requirements(week, me).map(r => r.met);
-    expect(met({ signedIn: false, username: null, row: null, owner: false })).toEqual([false, false, null, false]);
-    expect(met({ signedIn: true, username: 'Demo_9', row: null, owner: false })).toEqual([true, true, null, false]);
-    expect(met({ signedIn: true, username: 'Demo_1', row: week.rows[0], owner: false })).toEqual([true, true, true, true]);
+    expect(met({ signedIn: false, username: null, row: null })).toEqual([false, false, null, false]);
+    expect(met({ signedIn: true, username: 'Demo_9', row: null })).toEqual([true, true, null, false]);
+    expect(met({ signedIn: true, username: 'Demo_1', row: week.rows[0] })).toEqual([true, true, true, true]);
   });
   it('keeps a race with nobody in it readable', () => {
     const empty = readAwardRaces(sample(0))!.races.week as Race;

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { cloudEnabled, useAccount } from '../../cloud/account';
 import { loadBoard, type BoardResult } from '../../cloud/boards';
+import { nextGmAwardTimes } from '../../cloud/gmAwards';
+import { shortClock } from '../../cloud/awardRaces';
 import { modeById, type ModeEntry } from '../../menu/modeCatalog';
 import { challengeFor, CHALLENGE_INFO, readChallenge, today } from '../../retention/dailyChallenge';
 import { modeOfWeek, FEATURED_NAME, bonusXp, readBonusLog, WEEKLY_BONUS_CAP } from '../../retention/modeOfWeek';
@@ -83,6 +85,9 @@ export function WeeklyHub({ design = 'fieldhouse', onOpen, onRebuild, onRewards,
       <article className="arena-panel arena-rewards"><h2>Weekly rewards</h2>
         <p>Season Pass · Tier {pass.tier} / {SEASON_TIERS}</p><p>Boosts appear in eligible modes. Ranked Hunt uses the same rules for every player.</p><button className="arena-secondary" onClick={onRewards}>View rewards</button></article>
       <WeeklyLeaders week={week} onBoards={onBoards} />
+      {cloudEnabled && <article className="arena-panel arena-award-race"><h2>GM award races</h2>
+        <p>{nextGmAwardTimes(now).map(n => <span key={n.at}><strong>{n.kinds[0] === 'week' ? 'GM of the Week' : n.kinds[0] === 'month' ? 'GM of the Month' : 'GM of the Year'}</strong> decided in {shortClock(n.at, now.getTime())}</span>)}</p>
+        <button className="arena-text-link" onClick={() => { location.hash = '#/awards'; }}>See the races</button></article>}
       <article className="arena-panel arena-progress"><h2>Your progress</h2>
         <strong>Weekly bonus XP</strong><progress aria-label="Weekly bonus XP" max={WEEKLY_BONUS_CAP} value={bonus.xp} /><small>{bonus.xp.toLocaleString()} / {WEEKLY_BONUS_CAP.toLocaleString()} XP</small>
         <dl>{stats.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>

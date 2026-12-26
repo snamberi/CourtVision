@@ -1,4 +1,4 @@
-import { GM_AWARD_KINDS, isTeamAward, type GmAward, type GmAwardKind } from './gmAwards';
+import { GM_AWARD_KINDS, type GmAward, type GmAwardKind } from './gmAwards';
 import { weekKey, weekStart } from '../retention/week';
 
 /*
@@ -68,12 +68,13 @@ export interface Streak { gm: GmAward; length: number; from: string; to: string 
 /** The longest run of one award in a row, the most recent when tied. */
 export function longestStreak(awards: readonly GmAward[], kind: 'week' | 'month' | 'year'): Streak | null {
   const list = awards.filter(a => a.kind === kind).sort((a, b) => a.period.localeCompare(b.period));
-  let best: Streak | null = null, run: Streak | null = null;
+  const runs: Streak[] = [];
   for (const a of list) {
-    run = run && run.gm.userId === a.userId && nextPeriod(run.to) === a.period ? { ...run, gm: a, length: run.length + 1, to: a.period } : { gm: a, length: 1, from: a.period, to: a.period };
-    if (!best || run.length >= best.length) best = run;
+    const last = runs.at(-1);
+    if (last && last.gm.userId === a.userId && nextPeriod(last.to) === a.period) { last.gm = a; last.length++; last.to = a.period; }
+    else runs.push({ gm: a, length: 1, from: a.period, to: a.period });
   }
-  return best;
+  return runs.reduce<Streak | null>((best, r) => (!best || r.length >= best.length ? r : best), null);
 }
 
 /** How far ahead of second place a race was won, in award-score points. */
@@ -120,4 +121,3 @@ export function gmHistory(awards: readonly GmAward[], username: string): GmHisto
     bestScore: mine.filter(isRace).reduce<GmAward | null>((best, a) => (!best || a.value > best.value ? a : best), null), streak: streak && streak.length > 1 ? streak : null,
   };
 }
-export { isTeamAward };

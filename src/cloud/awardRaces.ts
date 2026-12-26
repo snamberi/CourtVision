@@ -1,6 +1,6 @@
 import { cloudEnabled } from './account';
 import { requestCache } from './requestCache';
-import { readGains, type GmAwardGains, type GmAwardKind } from './gmAwards';
+import type { GmAwardGains, GmAwardKind } from './gmAwards';
 import { weekKey } from '../retention/week';
 
 /*
@@ -34,7 +34,6 @@ const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v =
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
 const text = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
-const NO_GAINS: GmAwardGains = { xp: 0, trophies: 0, ranked: 0, weeklyWins: 0 };
 
 /** The server's answer, or null when it doesn't look right. */
 export function readAwardRaces(value: unknown): AwardRaces | null {
@@ -127,16 +126,16 @@ export function shortClock(at: number, now: number): string {
 
 /** What a race asks of a GM, and which of those you meet. `null`: can't be told from here. */
 export interface Requirement { id: string; label: string; how: string; met: boolean | null }
-export function requirements(race: Race, me: { signedIn: boolean; username: string | null; row: RaceRow | null; owner: boolean }): Requirement[] {
+export function requirements(race: Race, me: { signedIn: boolean; username: string | null; row: RaceRow | null }): Requirement[] {
   return [
     { id: 'account', label: 'A free account', how: 'Sign in, so your progress reaches the server.', met: me.signedIn },
     { id: 'name', label: 'A GM name', how: 'Pick one on your profile. It is what everyone sees here.', met: me.signedIn ? !!me.username : false },
-    { id: 'mark', label: 'One daily check behind you', how: 'Everything you gain counts from the first check at 00:00 UTC after you join.', met: me.row ? true : null },
+    { id: 'mark', label: 'One daily snapshot behind you', how: 'Everything you gain counts from the first snapshot (00:00 UTC) after you join.', met: me.row ? true : null },
     { id: 'gain', label: `Something gained this ${race.kind}`, how: 'XP, trophies, Ranked points or a weekly board win. Any amount puts you in the race.', met: me.signedIn ? !!me.row : false },
   ];
 }
 
-export class RacesUnavailable extends Error { constructor(readonly setup: boolean) { super(setup ? 'Award Races are not set up on this site yet.' : 'The races are not available right now.'); } }
+export class RacesUnavailable extends Error { readonly setup: boolean; constructor(setup: boolean) { super(setup ? 'Award Races are not set up on this site yet.' : 'The races are not available right now.'); this.setup = setup; } }
 const cache = requestCache<AwardRaces>(60_000, 1);
 /** `refresh`: pass a new value to ask again before the minute is up. */
 export function loadAwardRaces(refresh?: string): Promise<AwardRaces> {
@@ -149,4 +148,3 @@ export function loadAwardRaces(refresh?: string): Promise<AwardRaces> {
     return races;
   }, refresh);
 }
-export { readGains, NO_GAINS };

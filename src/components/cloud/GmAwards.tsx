@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useAccount } from '../../cloud/account';
-import { GM_AWARD_ICON, GM_AWARD_KINDS, GM_AWARD_NAME, gmAwardFeat, gmAwardKey, gmAwardPeriod, gmAwardsOf, isTeamAward, loadGmAwards, markGmAwardsSeen, nextGmAwardTimes, recentGmAwards, readSeenGmAwards, unseenGmAwards, loadAwardRace, raceGap, type AwardRace, type GmAward, type GmAwardKind } from '../../cloud/gmAwards';
+import { GM_AWARD_ICON, GM_AWARD_NAME, gmAwardFeat, gmAwardKey, gmAwardPeriod, gmAwardsOf, isTeamAward, loadGmAwards, markGmAwardsSeen, readSeenGmAwards, unseenGmAwards, type GmAward } from '../../cloud/gmAwards';
+import { loadAwardRaces, type Race } from '../../cloud/awardRaces';
 import { Modal } from '../Modal';
 import { NameTag } from '../ProfileIcon';
 import { PixelIcon } from '../PixelIcon';
 import './gmAwards.css';
 
-function useGmAwards(): GmAward[] | null {
+export function useGmAwards(): GmAward[] | null {
   const [awards, setAwards] = useState<GmAward[] | null>(null);
   useEffect(() => {
     let live = true;
@@ -27,6 +28,7 @@ export function GmAwardBadges({ userId }: { userId: string | null | undefined })
       <span><b>{GM_AWARD_NAME[s.kind]}</b><small>{gmAwardPeriod(s.kind, s.latest.period)}</small></span>
       {s.count > 1 && <em aria-label={`won ${s.count} times`}>×{s.count}</em>}
     </li>)}
+    <li className="gm-award-all"><a href={`#/awards/gm/${encodeURIComponent(shelf[0].latest.username)}`}>Every award</a></li>
   </ul>;
 }
 
@@ -71,67 +73,22 @@ export function GmAwardsAnnouncement() {
       </li>)}
     </ul>
     <p className="gm-award-how">GM awards go by award score: 45% XP gained, 45% trophies gained, 8% Ranked points and 2% weekly board wins, each against the period's best. GM of the Week is given every Monday, GM of the Month on the 1st, and GM of the Year with the All-GM First, Second and Third Teams on 30 December. Legacy Maker goes each month to the retired Career player with the highest Legacy. Winners keep their awards on their profile.</p>
-    <div className="dialog-actions"><button className="primary" data-dialog-focus onClick={close}>Nice</button></div>
+    <div className="dialog-actions"><button className="primary" data-dialog-focus onClick={close}>Nice</button><button onClick={() => { close(); window.location.hash = '#/awards/history'; }}>Award History</button></div>
   </Modal>;
 }
 
-const awardTime = (at: number) => new Date(at).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-function daysUntil(at: number, now: number) {
-  const hours = Math.max(1, Math.ceil((at - now) / 3_600_000));
-  return hours >= 48 ? `in ${Math.round(hours / 24)} days` : hours >= 24 ? 'in 1 day' : `in ${hours} ${hours === 1 ? 'hour' : 'hours'}`;
-}
-/** Award names for one award time: the three All-GM Teams read as one. */
-const kindsLabel = (kinds: GmAwardKind[]) => kinds.filter(kind => kind !== 'all-gm-2' && kind !== 'all-gm-3')
-  .map(kind => kind === 'all-gm-1' ? 'the All-GM Teams' : GM_AWARD_NAME[kind]).join(', ');
-
-/** Where you stand in this week's GM of the Week race, and what the leader has gained that you haven't. */
-function AwardRacePanel() {
-  const [race, setRace] = useState<AwardRace | null | undefined>(undefined);
-  useEffect(() => { let live = true; void loadAwardRace().then(r => { if (live) setRace(r); }); return () => { live = false; }; }, []);
-  if (race === undefined) return <p role="status">Loading this week's race…</p>;
-  if (!race || !race.top.length) return <p className="hint-text">This week's race shows once the awards update is live and GMs have gained XP or trophies.</p>;
-  const leader = race.top[0], me = race.me;
-  const gap = me && me.place > 1 ? raceGap(me, leader) : null;
-  return <div className="gm-award-race">
-    <ol>{race.top.map(r => <li key={r.place}><b>@{r.username}</b> · score {r.score}</li>)}</ol>
-    {me ? <p><strong>You're #{me.place} of {race.players}</strong> with a score of {me.score}.{me.place === 1 ? ' You lead the race.' : gap && ` To catch @${leader.username}, gain about ${gap.xp.toLocaleString()} more XP${gap.trophies ? ` and ${gap.trophies.toLocaleString()} trophies` : ''}${gap.ranked ? ` and ${gap.ranked} Ranked points` : ''} before Monday.`}</p>
-      : <p className="hint-text">Gain XP or trophies this week to join the race.</p>}
-  </div>;
-}
-
-/** When the next GM awards are given, and who won the recent ones. */
+/** On your own profile: where you stand this week, and the way to the award pages. */
 export function GmAwardsBoard() {
+  const { userId, profile } = useAccount();
   const awards = useGmAwards();
-  const [now] = useState(() => Date.now());
-  const [all, setAll] = useState(false);
-  const [kind, setKind] = useState<GmAward['kind'] | ''>('');
-  const recent = recentGmAwards(awards ?? [], all ? Infinity : 4).filter(g => !all || !kind || g.kind === kind);
-  const open = (a: GmAward) => { window.location.hash = `#/u/${encodeURIComponent(a.username)}`; };
-  return <details className="gm-awards-board">
-    <summary><PixelIcon name="trophy" size={16} /> GM awards · next and recent winners</summary>
-    <h3>Your GM of the Week race</h3>
-    <AwardRacePanel />
-    <h3>Next awards</h3>
-    <ul className="gm-awards-next">{nextGmAwardTimes(new Date(now)).map(next => <li key={next.at}>
-      <strong>{kindsLabel(next.kinds)}</strong> <span>{awardTime(next.at)} · {daysUntil(next.at, now)}</span>
-    </li>)}</ul>
-    <h3>{all ? 'Past winners' : 'Recent winners'}</h3>
-    {!!awards?.length && <div className="gm-awards-history-controls">
-      <button type="button" aria-pressed={all} onClick={() => setAll(v => !v)}>{all ? 'Show recent only' : 'Show every past winner'}</button>
-      {all && <label>Award <select value={kind} onChange={e => setKind(e.target.value as GmAward['kind'] | '')}>
-        <option value="">All awards</option>
-        {GM_AWARD_KINDS.map(k => <option key={k} value={k}>{GM_AWARD_NAME[k]}</option>)}
-      </select></label>}
-    </div>}
-    {awards == null ? <p role="status">Loading winners…</p> : !recent.length ? <p>No GM awards have been given yet.</p>
-      : <ul className="gm-award-winners">{recent.map(g => <li key={gmAwardKey(g)} className={`gm-award-${g.kind}${isTeamAward(g.kind) ? ' gm-award-team' : ''}`}>
-        <small>{GM_AWARD_NAME[g.kind].toUpperCase()} · {gmAwardPeriod(g.kind, g.period)}</small>
-        <ol>{g.winners.map(a => <li key={a.place}>
-          <button type="button" className="gm-award-winner" onClick={() => open(a)} aria-label={`View @${a.username}'s profile`}>
-            <NameTag name={`@${a.username}`} icon={a.icon} color={a.color} title={a.title} accountId={a.userId} />
-          </button>
-          <span>{gmAwardFeat(a)}</span>
-        </li>)}</ol>
-      </li>)}</ul>}
-  </details>;
+  const [race, setRace] = useState<Race | null>(null);
+  useEffect(() => { let live = true; loadAwardRaces().then(r => { if (live) setRace(r.races.week); }, () => {}); return () => { live = false; }; }, []);
+  const mine = race?.rows.find(r => r.gm.id === userId), leader = race?.rows[0];
+  const won = !!profile?.username && gmAwardsOf(awards ?? [], userId).length > 0;
+  return <section className="gm-awards-board" aria-label="GM awards">
+    <h3><PixelIcon name="trophy" size={16} /> GM awards</h3>
+    {race && <p>{mine ? <><strong>You're #{mine.place} of {race.players}</strong> in this week's race, with a score of {mine.score.toFixed(1)}.{leader && mine.place > 1 ? ` @${leader.gm.username} leads by ${(leader.score - mine.score).toFixed(1)}.` : ' You lead it.'}</>
+      : leader ? <>@{leader.gm.username} leads this week's race with a score of {leader.score.toFixed(1)}.</> : 'This week\'s race is wide open.'}</p>}
+    <p className="gm-awards-links"><a href="#/awards">Award Races</a><a href="#/awards/history">Award History</a>{won && <a href={`#/awards/gm/${encodeURIComponent(profile!.username!)}`}>Your awards</a>}</p>
+  </section>;
 }
