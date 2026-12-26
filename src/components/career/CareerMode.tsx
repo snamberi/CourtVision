@@ -1085,7 +1085,7 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
     </div>}
     {current === 'universe' && <>
       <UniverseLeague league={world.league} lastUniverseSeason={world.lastUniverseSeason} earlierSeasons={world.earlierUniverseSeasons} playerId={meta.playerId} draft={meta.draft} timeline={meta.years} />
-      {world.league.universe && <UniverseArchive league={world.league} />}
+      {world.league.universe && <UniverseArchive league={world.league} active={meta} />}
     </>}
   </section>;
 }

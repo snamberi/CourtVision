@@ -617,3 +617,12 @@ button { border-radius: 0; }
 .coach-crunch { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; padding:8px 10px; margin:6px 0; border:1px dashed var(--cv-orange, var(--c-border-f47b20, #f47b20)); }
 .coach-crunch label { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 6px; flex:1 1 260px; }
 .coach-crunch small { color:var(--cv-text-muted, var(--c-fg-94a0b2, #94a0b2)); }
+.draft-grades { margin: 12px 0; padding: 12px 14px; border: 2px solid var(--c-border-2a3546, #2a3546); background: var(--c-bg-111a26, #111a26); display: grid; gap: 6px; }
+.draft-grades-lead p { margin: 2px 0; }
+.draft-grade-letter { display: inline-block; min-width: 2.2em; text-align: center; font-weight: 800; padding: 1px 4px; border: 2px solid var(--c-border-9aa7b8, #9aa7b8); color: var(--c-fg-f4f0e6, #f4f0e6); }
+.draft-grade-letter.grade-a { border-color: var(--c-border-55c878, #55c878); color: var(--c-fg-b9f5cc, #b9f5cc); }
+.draft-grade-letter.grade-b { border-color: var(--c-border-4da3ff, #4da3ff); color: var(--c-fg-c4e0ff, #c4e0ff); }
+.draft-grade-letter.grade-c { border-color: var(--c-border-ffd166, #ffd166); color: var(--c-fg-ffe8b0, #ffe8b0); }
+.draft-grade-letter.grade-d, .draft-grade-letter.grade-f { border-color: var(--c-border-ff6b6b, #ff6b6b); color: var(--c-fg-ffc4c4, #ffc4c4); }
+.draft-grades-list { margin: 6px 0 0; padding-left: 1.6em; display: grid; gap: 3px; }
+.draft-grades-list li.mine { font-weight: 700; }
