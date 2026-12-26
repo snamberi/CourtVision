@@ -88,10 +88,10 @@ export function FriendsTab({ onUser, onFind, onInvite }: { onUser: (username: st
     } catch (e) { setNote({ text: problem(e), ok: false }); }
     setBusy(null);
   };
-  const giftButton = (p: { id: string; username: string }, label = 'Send gift') => {
+  const giftButton = (p: { id: string; username: string }, back = false) => {
     const sent = sentTo.has(p.id);
     return <button type="button" className={sent ? '' : 'primary'} onClick={() => void gift(p)} disabled={sent || !!busy || !gifts || gifts.left <= 0} title={sent ? 'Already sent today' : 'Free: 150 coins and a Lucky Spin for them'}>
-      <PixelIcon name={sent ? 'check' : 'gift'} size={14} /> {sent ? 'Sent today' : busy === p.id ? 'Sending…' : label}</button>;
+      <PixelIcon name={sent ? 'check' : 'gift'} size={14} /> {sent ? <span>Sent <span className="wide-word">today</span></span> : busy === p.id ? 'Sending…' : back ? 'Send one back' : <span><span className="wide-word">Send</span> gift</span>}</button>;
   };
   const waiting = gifts?.waiting ?? [];
 
@@ -101,7 +101,7 @@ export function FriendsTab({ onUser, onFind, onInvite }: { onUser: (username: st
       <ul className="gift-list">{waiting.map(g => <li key={g.id}>
         <span><strong>{g.giveaway ? 'CourtVision giveaway' : <NameTag name={`@${g.from}`} accountId={g.fromId} accountUsername={g.from} icon={null} />}</strong>
           <small>{g.message ? `${g.message} · ` : ''}{giftContents(g)}</small></span>
-        {g.fromId && (follows.following.has(g.fromId) ? !sentTo.has(g.fromId) && giftButton({ id: g.fromId, username: g.from }, 'Send one back') : !g.giveaway && <FollowButton id={g.fromId} username={g.from} />)}
+        {g.fromId && (follows.following.has(g.fromId) ? !sentTo.has(g.fromId) && giftButton({ id: g.fromId, username: g.from }, true) : !g.giveaway && <FollowButton id={g.fromId} username={g.from} />)}
       </li>)}</ul>
       <button type="button" className="primary" onClick={() => void collect()} disabled={!!busy}>{busy === 'claim' ? 'Collecting…' : 'Collect all'}</button>
     </section>}

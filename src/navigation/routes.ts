@@ -32,7 +32,7 @@ export function analyticsPath(hash: string): string {
   if (hash.startsWith('#/privacy')) return '/privacy';
   if (hash === '#/choose-team') return '/choose-team';
   if (hash === '#/community') return '/community';
-  if (hash === '#/friends') return '/friends';
+  if (hash === '#/friends' || hash.startsWith('#/friends/')) return '/friends'; // never an invite's code
   if (hash === '#/friend-list') return '/friend-list';
   if (hash === '#/closet') return '/closet';
   if (hash.startsWith('#/u/')) return '/profile'; // never the username
