@@ -1,3 +1,4 @@
+import { dbName } from '../cloud/accountSlots';
 import Dexie, { type Table } from 'dexie';
 import type { UniverseSnapshot } from './universeIO';
 import { buildSnapshot } from './universeIO';
@@ -13,7 +14,7 @@ class AutosaveDatabase extends Dexie {
   saves!: Table<AutosaveRow, string>;
 
   constructor() {
-    super('ubs-autosave');
+    super(dbName('ubs-autosave'));
     this.version(1).stores({ saves: 'id' });
   }
 }

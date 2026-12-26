@@ -12,7 +12,7 @@ beforeEach(() => {
 });
 it('keeps the selected phone page after opening an app and returning', () => {
   const fn = vi.fn();
-  const phone = <MenuPhone streak={{ current: 0, best: 0 }} onClans={fn} onFriendList={fn} onCloset={fn} onBoards={fn} onFriends={fn} onProfile={fn} onRelics={fn} onShop={fn} onRoad={fn} onSettings={fn} onWhatsNew={fn} onAchievements={fn} />;
+  const phone = <MenuPhone streak={{ current: 0, best: 0 }} onClans={fn} onCloset={fn} onBoards={fn} onFriends={fn} onProfile={fn} onRelics={fn} onShop={fn} onRoad={fn} onSettings={fn} onWhatsNew={fn} onAchievements={fn} />;
   const first = render(phone);
   fireEvent.click(screen.getByRole('button', { name: 'Apps page 4' }));
   expect(localStorage.getItem('cv-phone-page')).toBe('3');

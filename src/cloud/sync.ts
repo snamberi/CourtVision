@@ -20,6 +20,7 @@ import { PETS_EVENT } from '../profile/pets';
 import { MY_RATINGS_EVENT } from '../profile/myRatings';
 import { ARCADE_EVENT } from '../arcade/storage';
 import { LIKENESS_EVENT } from '../visuals/likeness';
+import { pageIsCurrent } from './accountSlots';
 
 /*
  * Cloud sync: pull the account's progress (only the parts this device doesn't have yet, cloudCopy.ts), merge it with
@@ -46,6 +47,8 @@ const unsent = () => lastLocal !== null && lastLocal !== localMark();
 let serverOff = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let forceNextPush = false;
+/** Whether the last sync ended with the account holding all of this device's progress. */
+let settled = false;
 
 function readLocal(): Record<string, string> {
   const out: Record<string, string> = {};
@@ -109,12 +112,15 @@ export function syncNow(force = false): Promise<void> {
   if (running) return force ? running.then(() => syncNow(true)) : running;
   running = (async () => {
     const token = accessToken(), userId = getAccount().userId;
-    if (!token || !userId) return;
+    if (!token || !userId || !pageIsCurrent()) return;
+    // Signed out, someone else signed in, or another tab changed accounts: what this device holds isn't this account's.
+    const left = () => getAccount().userId !== userId || !pageIsCurrent();
+    settled = false;
     setAccount({ sync: { ...getAccount().sync, state: 'syncing' } });
     try {
       const client = await supa();
       const cloud = await pullSave(client, userId);
-      if (getAccount().userId !== userId) return;
+      if (left()) return;
       const cloudStorage = cloud?.storage ?? {};
       const cloudCareers = (cloud?.careers ?? []) as CareerMeta[];
       const owner = readOwner(), foreign = !!owner && owner !== userId;
@@ -128,12 +134,12 @@ export function syncNow(force = false): Promise<void> {
       const held = readLocal();
       // Careers: yours, plus careers made on this device before any account claimed it.
       const mine = (await localCareers()).filter(c => c.cloudOwner === userId || (!c.cloudOwner && !foreign));
-      if (getAccount().userId !== userId) return;
+      if (left()) return;
       const careers = mergeCareers(mine, cloudCareers).map(c => (c.cloudOwner === userId ? c : { ...c, cloudOwner: userId }));
       const fresh = careers.filter(c => !mine.some(m => m.id === c.id && (m.updatedAt >= c.updatedAt || keepsFull(m, c))));
       const tag = mine.filter(m => m.cloudOwner !== userId).map(m => ({ ...m, cloudOwner: userId }));
       if (fresh.length || tag.length) { await restoreCareers({ metas: [...tag.filter(t => !fresh.some(f => f.id === t.id)), ...fresh], worlds: [] }); noteCareers(await listCareers()); window.dispatchEvent(new Event(PROGRESS_EVENT)); }
-      if (getAccount().userId !== userId) return;
+      if (left()) return;
       const fingerprint = JSON.stringify({ userId, storage, careers: careers.map(c => [c.id, c.updatedAt]) });
       const previousPublication = getAccount().sync.publishedAt;
       let publishedAt = previousPublication, earned: number | undefined;
@@ -149,15 +155,15 @@ export function syncNow(force = false): Promise<void> {
         const body = JSON.stringify(payload);
         // Gzip on the way up (game data shrinks about ten times); browsers without it send plain JSON.
         const packed = await gzip(body);
-        if (getAccount().userId !== userId) return;
+        if (left()) return;
         const res = await fetch('/api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken() ?? token}`, ...(packed ? { 'X-Sync-Encoding': 'gzip' } : {}) }, body: packed ?? body });
         const out = await res.json().catch(() => null) as { error?: string; vault?: string; rewardXp?: number; skipped?: string[]; save?: Omit<Marks, 'p'>; profile?: CloudProfile; owner?: boolean; achievements?: number } | null;
-        if (getAccount().userId !== userId) return;
+        if (left()) return;
         // Another sync (this device or another) just landed: try again shortly with the merged result.
         if (res.status === 429) { setAccount({ sync: { ...getAccount().sync, state: 'ok' } }); syncSoon(5_000, force); return; }
         if (res.status === 503) serverOff = true;
         if (!res.ok) throw new Error(out?.error ?? `Sync failed (${res.status}).`);
-        if (getAccount().userId !== userId) return;
+        if (left()) return;
         if (typeof out?.rewardXp === 'number') noteRewardXp(out.rewardXp);
         noteUploaded(userId, cloud, payload, out?.save, out?.vault);
         if (out?.vault) {
@@ -177,23 +183,46 @@ export function syncNow(force = false): Promise<void> {
         if (out?.profile && out.profile.id === userId) applyProfile(out.profile, !!out.owner);
         else await refreshProfile(client);
       }
-      if (getAccount().userId !== userId) return;
+      if (left()) return;
       // The title and frame shown on the boards follow what is equipped here.
       const e = equipped(), prof = getAccount().profile;
       const packed = packColors(e.color, e.titleColor);
       if (prof && (prof.title !== e.title || prof.frame !== e.frame || (prof.icon ?? 'ball') !== e.icon || (prof.color ?? 'cream') !== packed)) await updateProfile({ title: e.title, frame: e.frame, icon: e.icon, color: packed });
-      if (getAccount().userId !== userId) return;
+      if (left()) return;
       writeOwner(userId);
-      if (agreed) { writeAgreed(userId, storage, seen.cleared); lastLocal = localMark(held); }
+      if (agreed) { writeAgreed(userId, storage, seen.cleared); lastLocal = localMark(held); settled = true; }
       setAccount({ sync: { state: 'ok', at: Date.now(), publishedAt, message: null, size: lastSize ?? undefined } });
       // The public Ninefold profile card (never blocks or fails the sync).
       if (publishedAt !== previousPublication) void publishNinefold(client, userId, getAccount().profile, earned);
     } catch (e) {
-      if (getAccount().userId !== userId) return;
+      if (left()) return;
       setAccount({ sync: { ...getAccount().sync, state: 'error', message: e instanceof Error ? e.message : String(e), size: lastSize ?? undefined } });
     }
   })().finally(() => { running = null; });
   return running;
+}
+
+/**
+ * The last sync before this account is signed out or put away. True when the account now holds everything this device
+ * has; false when it couldn't be reached (or took longer than `limit`), so something here is still to be sent.
+ */
+export async function syncToLeave(limit = 12_000): Promise<boolean> {
+  if (getAccount().status !== 'signedIn') return false;
+  const until = Date.now() + limit, wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
+  const waiting = !!timer || !!running;
+  if (timer) { clearTimeout(timer); timer = null; }
+  // Nothing has changed since the last sync: no need to ask the server again.
+  if (!waiting && settled && !unsent()) return true;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+  for (let tries = 0; tries < 3 && Date.now() < until; tries++) {
+    // One already on its way may have started before the latest change: another follows it.
+    await Promise.race([syncNow(), wait(until - Date.now())]);
+    if (settled && !unsent()) return true;
+    if (getAccount().status !== 'signedIn' || getAccount().sync.state === 'error') return false;
+    // The server takes one sync every few seconds from an account.
+    await wait(Math.min(5_000, Math.max(0, until - Date.now())));
+  }
+  return settled && !unsent();
 }
 
 /** Syncs a little after progress changes (many changes in a row make one sync). */

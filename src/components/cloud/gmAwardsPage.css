@@ -1,0 +1,215 @@
+/* Award Races and Award History (GmAwardsPage.tsx). The four parts of a score and the five lines of the race chart keep one
+   colour each everywhere (checked for colour-blind readers on the dark panel). */
+.aw-page { --aw-xp: var(--c-any-3987e5, #3987e5); --aw-trophies: var(--c-any-c98500, #c98500); --aw-ranked: var(--c-any-9085e9, #9085e9); --aw-weekly: var(--c-any-199e70, #199e70); }
+.aw-part-xp { background: var(--aw-xp); }
+.aw-part-trophies { background: var(--aw-trophies); }
+.aw-part-ranked { background: var(--aw-ranked); }
+.aw-part-weeklyWins { background: var(--aw-weekly); }
+
+.aw-page .aw-tabs { margin-bottom: 0; }
+.aw-page .locker-bay > h2:first-child { margin-top: 0; }
+.aw-page .aw-count { margin-left: 6px; color: var(--menu-muted); font-size: .7em; font-weight: 600; letter-spacing: 0; }
+.aw-stamp { text-align: center; }
+
+/* The race's name on the left, its clock on the right. */
+.aw-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; margin-bottom: 14px; }
+.aw-head-icon { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border: 1px solid var(--gm-award-line, var(--menu-line)); border-radius: 10px; background: var(--menu-raised); color: var(--gm-award-color, var(--menu-accent)); }
+.aw-head > div:nth-child(2) { flex: 1 1 200px; min-width: 0; }
+:root .aw-page .aw-head h2 { margin: 0; font-size: clamp(20px, 3vw, 27px); line-height: 1.15; }
+.aw-head small { color: var(--menu-muted); }
+.aw-clock { display: grid; justify-items: end; gap: 5px; }
+.aw-clock-face { display: flex; gap: 6px; }
+.aw-clock-face span { display: grid; justify-items: center; min-width: 50px; padding: 7px 6px 5px; border: 1px solid var(--menu-line); border-radius: 8px; background: var(--menu-raised); }
+.aw-clock-face b { color: var(--menu-text); font-size: 21px; font-weight: 750; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.aw-clock-face small { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
+.aw-clock p { margin: 0; color: var(--menu-muted); font-size: 12px; }
+.aw-clock p strong { color: var(--menu-text); }
+.aw-holder { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; margin: 0 0 14px; padding: 8px 12px; border-radius: 8px; background: var(--menu-raised); font-size: 13px; }
+.aw-holder svg { color: var(--gm-award-color, var(--menu-accent)); }
+.aw-holder a { color: var(--menu-text); font-weight: 700; }
+.aw-holder small { color: var(--menu-muted); }
+
+.aw-podium { margin-top: 20px; }
+.aw-podium .wb-step { grid-template-columns: minmax(0, 1fr); }
+.aw-podium .wb-pscore { max-width: 100%; }
+.aw-podium .wb-who { width: 100%; }
+.aw-podium .aw-gm { justify-content: center; max-width: 100%; }
+.aw-podium .aw-open { color: var(--menu-muted); font-size: 13px; }
+
+/* A GM's name as a quiet button. */
+:root .aw-page .aw-gm { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; min-height: 0; margin: 0; padding: 2px 4px; border: 0; border-radius: 6px; background: none; box-shadow: none; color: inherit; font: inherit; text-align: left; }
+:root .aw-page button.aw-gm:hover { background: var(--menu-raised); }
+.aw-gm .name-tag { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aw-gm > .avf { flex: none; }
+
+.aw-you { display: grid; gap: 9px; margin-top: 16px; padding: 14px; border: 1px solid var(--menu-accent); border-radius: 10px; background: color-mix(in srgb, var(--menu-accent) 7%, var(--menu-surface)); }
+.aw-you p { margin: 0; }
+.aw-you-head { display: flex; align-items: center; gap: 10px; }
+.aw-you-head > b { color: var(--menu-accent); font-size: 26px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.aw-you-head > span:nth-child(2) { display: grid; line-height: 1.25; min-width: 0; }
+.aw-you-head small { color: var(--menu-muted); }
+.aw-you-head em { margin-left: auto; font-size: 22px; font-style: normal; font-weight: 750; font-variant-numeric: tabular-nums; }
+.aw-you .arena-gold { width: fit-content; }
+.aw-pass { display: grid; gap: 7px; font-size: 14px; }
+.aw-pass ul { display: flex; flex-wrap: wrap; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.aw-pass li { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--menu-line); border-radius: 999px; background: var(--menu-surface); font-variant-numeric: tabular-nums; }
+.aw-pass li i, .aw-legend i, .aw-breakdown i, .aw-tip i { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 3px; }
+
+.aw-legend { display: flex; flex-wrap: wrap; gap: 5px 14px; margin: 0 0 10px; padding: 0; list-style: none; color: var(--menu-text); font-size: 12px; }
+.aw-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.aw-legend small { white-space: nowrap; color: var(--menu-muted); }
+.aw-bar { display: flex; gap: 2px; min-width: 0; height: 9px; overflow: hidden; border-radius: 4px; background: var(--menu-raised); }
+.aw-bar i { display: block; min-width: 2px; }
+.aw-bar i:last-child { border-radius: 0 4px 4px 0; }
+
+.aw-standings > ol, .aw-careers, .aw-lines, .aw-decorated { display: grid; gap: 4px; margin: 0 0 10px; padding: 0; list-style: none; }
+.aw-standings > ol > li, .aw-careers > li, .aw-decorated > li { border: 1px solid var(--menu-line); border-radius: 9px; background: var(--menu-surface); }
+.aw-page .aw-mine { border-color: var(--menu-accent); background: color-mix(in srgb, var(--menu-accent) 8%, var(--menu-surface)); }
+:root .aw-page .aw-standings summary { display: grid; grid-template-columns: 26px 34px minmax(0, 1.1fr) minmax(70px, 1fr) 62px; align-items: center; gap: 8px; width: auto; min-height: 48px; padding: 5px 12px; color: var(--menu-text); font-size: 14px; font-weight: 400; list-style: none; cursor: pointer; }
+.aw-standings summary::-webkit-details-marker { display: none; }
+.aw-standings summary:hover { background: var(--menu-raised); }
+.aw-place { color: var(--menu-muted); font-weight: 750; text-align: right; font-variant-numeric: tabular-nums; }
+.aw-standings .wb-move { margin: 0; }
+/* Every piece has its own column, so a missing arrow leaves a gap instead of moving the name. */
+.aw-standings summary > * { grid-row: 1; }
+.aw-standings summary .aw-place { grid-column: 1; }
+.aw-standings summary .wb-move { grid-column: 2; }
+.aw-standings summary .aw-who { grid-column: 3; }
+.aw-standings summary .aw-bar { grid-column: 4; }
+.aw-standings summary .aw-score { grid-column: 5; }
+.aw-who { min-width: 0; }
+.aw-score { display: grid; justify-items: end; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.aw-score small { color: var(--menu-muted); font-size: 11px; }
+.aw-more { display: grid; gap: 10px; padding: 4px 14px 14px; }
+.aw-more p { margin: 0; }
+.aw-breakdown { width: 100%; max-width: 460px; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.aw-breakdown :is(th, td) { padding: 5px 0; border-bottom: 1px solid var(--menu-line); text-align: right; font-weight: 400; }
+.aw-breakdown thead th { color: var(--menu-muted); font-size: 11px; }
+.aw-breakdown :is(th:first-child) { text-align: left; }
+.aw-breakdown tbody th i { margin-right: 7px; }
+.aw-breakdown small { color: var(--menu-muted); }
+
+.aw-chart h3 { margin: 0 0 8px; }
+.aw-line-1 { --line: var(--c-border-3987e5, #3987e5); } .aw-line-2 { --line: var(--c-border-d95926, #d95926); } .aw-line-3 { --line: var(--c-border-199e70, #199e70); } .aw-line-4 { --line: var(--c-border-c98500, #c98500); } .aw-line-5 { --line: var(--c-border-d55181, #d55181); }
+.aw-legend i[class^="aw-line-"], .aw-tip i { background: var(--line); }
+.aw-legend i[class^="aw-line-"] { height: 4px; width: 14px; }
+.aw-plot { position: relative; }
+.aw-plot svg { display: block; touch-action: pan-y; }
+.aw-plot svg:focus-visible { outline: 2px solid var(--menu-accent); outline-offset: 3px; }
+.aw-plot text { fill: var(--menu-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.aw-plot polyline { fill: none; stroke: var(--line); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.aw-plot circle { fill: var(--line); stroke: var(--menu-surface); stroke-width: 2; }
+.aw-grid { stroke: var(--menu-line); stroke-width: 1; }
+.aw-cross { stroke: var(--menu-muted); stroke-width: 1; }
+.aw-tip { position: absolute; top: 4px; z-index: 2; display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--menu-line); border-radius: 8px; background: var(--menu-raised); color: var(--menu-text); font-size: 12px; pointer-events: none; white-space: nowrap; }
+.aw-tip > span { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.aw-tip > span:first-child { color: var(--menu-muted); }
+.aw-table { margin-top: 8px; }
+
+.aw-needs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
+.aw-needs li { display: flex; gap: 9px; padding: 11px 12px; border: 1px solid var(--menu-line); border-radius: 9px; }
+.aw-needs svg { flex: none; margin-top: 3px; color: var(--menu-muted); }
+.aw-needs li > span { display: grid; gap: 2px; min-width: 0; line-height: 1.35; }
+.aw-needs small { color: var(--menu-muted); }
+.aw-needs li.met svg, .aw-needs em { color: var(--c-fg-55c878, #55c878); }
+.aw-needs em { margin-left: auto; font-size: 12px; font-style: normal; font-weight: 700; }
+.aw-rules p { max-width: 76ch; margin: 0; color: var(--menu-muted); font-size: 14px; }
+
+.aw-teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 12px; margin-block: 12px; }
+.aw-team { --team: var(--c-any-ffd166, #ffd166); min-width: 0; overflow: hidden; border: 1px solid var(--menu-line); border-top: 3px solid var(--team); border-radius: 10px; background: var(--menu-surface); }
+.aw-team-2 { --team: var(--c-any-c9d6e3, #c9d6e3); } .aw-team-3 { --team: var(--c-any-e0975a, #e0975a); }
+.aw-team header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 11px 14px; background: var(--menu-raised); }
+:root .aw-page .aw-team h3 { margin: 0; font-size: 16px; }
+.aw-team header small { color: var(--menu-muted); font-variant-numeric: tabular-nums; }
+.aw-team ol { margin: 0; padding: 4px 0; list-style: none; }
+.aw-team li { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 4px 14px; font-variant-numeric: tabular-nums; }
+.aw-team li + li { border-top: 1px solid var(--menu-line); }
+.aw-team li .aw-place { width: 1.5em; }
+.aw-team li .aw-gm { flex: 0 1 auto; }
+.aw-team li > b { margin-left: auto; }
+.aw-team li .wb-move { display: inline-flex; align-items: center; margin-left: 0; white-space: nowrap; }
+.aw-vacant { color: var(--menu-muted); }
+.aw-vacant > span:last-child { flex: 1; padding: 6px 10px; border: 1px dashed var(--menu-line); border-radius: 7px; font-size: 13px; }
+.aw-callout { display: flex; align-items: flex-start; gap: 9px; margin: 0; padding: 11px 14px; border: 1px solid var(--c-border-ffd166, #ffd166); border-radius: 9px; background: var(--menu-raised); }
+.aw-callout svg { flex: none; margin-top: 4px; color: var(--c-fg-ffd166, #ffd166); }
+.aw-bubble h3 { margin: 6px 0; }
+.aw-bubble ol { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.aw-bubble li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; font-variant-numeric: tabular-nums; }
+.aw-bubble small { color: var(--menu-muted); }
+
+.aw-careers li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 54px; padding: 6px 14px; }
+.aw-career { display: grid; justify-items: start; min-width: 0; line-height: 1.25; }
+
+/* Award History */
+.aw-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.aw-filters label { display: inline-flex; align-items: center; gap: 7px; color: var(--menu-muted); font-size: 13px; }
+.aw-filters p { margin: 0 0 0 auto; color: var(--menu-muted); font-size: 13px; }
+:root .aw-page .aw-year > h2 { font-size: clamp(26px, 4vw, 36px); letter-spacing: -.04em; }
+.aw-plaque { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 16px 20px; border: 2px solid var(--gm-award-color); border-radius: 12px; background: color-mix(in srgb, var(--gm-award-color) 8%, var(--menu-surface)); }
+.aw-plaque > div { flex: 1 1 210px; min-width: 0; }
+.aw-plaque > div > small { display: block; color: var(--gm-award-color); font-weight: 800; letter-spacing: .08em; }
+.aw-plaque .aw-gm { font-size: 19px; font-weight: 700; }
+.aw-plaque p { margin: 3px 0 0; padding-left: 4px; font-size: 13px; }
+.aw-plaque > b { color: var(--gm-award-color); font-size: 38px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.aw-plaque .wb-character { flex: none; margin: 0; }
+.aw-months { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 215px), 1fr)); gap: 10px; }
+.aw-month { padding: 12px 14px; border: 1px solid var(--menu-line); border-radius: 10px; background: var(--menu-surface); }
+:root .aw-page .aw-month h4 { margin: 0 0 8px; font-size: 15px; }
+.aw-month ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.aw-month li { display: grid; justify-items: start; gap: 1px; min-width: 0; }
+.aw-month li > small { display: inline-flex; align-items: center; gap: 5px; color: var(--gm-award-color); font-weight: 700; }
+.aw-month li > span { padding-left: 4px; color: var(--menu-muted); font-size: 13px; }
+.aw-month li > span b { color: var(--menu-text); }
+.aw-line { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; padding: 8px 12px; border: 1px solid var(--menu-line); border-radius: 9px; background: var(--menu-surface); }
+.aw-line > svg { color: var(--gm-award-color); }
+.aw-line-what { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 10px; min-width: 0; }
+.aw-line-what small { color: var(--gm-award-color); font-weight: 700; }
+.aw-line-score { font-size: 17px; font-variant-numeric: tabular-nums; }
+.aw-line > :first-child { grid-area: 1 / 1; }
+.aw-line .aw-line-what { grid-area: 1 / 2; }
+.aw-line .aw-line-score { grid-area: 1 / 3; }
+.aw-line-how { display: flex; flex-wrap: wrap; gap: 0 12px; grid-area: 2 / 2 / 3 / 4; color: var(--menu-muted); }
+.aw-line-how em { color: var(--menu-text); font-style: normal; }
+.aw-records { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 10px; margin: 0; }
+.aw-records > div { min-width: 0; padding: 12px 14px; border: 1px solid var(--menu-line); border-left: 3px solid var(--gm-award-color); border-radius: 9px; background: var(--menu-surface); }
+.aw-records dt { color: var(--menu-muted); font-size: 13px; }
+.aw-records dd { display: grid; justify-items: start; gap: 2px; min-width: 0; margin: 2px 0 0; }
+.aw-records dd > b { font-size: 21px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.aw-records small { color: var(--menu-muted); }
+.aw-decorated li { display: grid; grid-template-columns: 26px minmax(130px, .9fr) minmax(0, 1.4fr) auto; align-items: center; gap: 4px 10px; min-height: 52px; padding: 6px 14px; }
+.aw-medals { display: flex; flex-wrap: wrap; gap: 5px; }
+.aw-medals > span { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px solid var(--gm-award-line, var(--menu-line)); border-radius: 999px; font-size: 12px; white-space: nowrap; }
+.aw-medals svg { color: var(--gm-award-color); }
+.aw-total { display: grid; justify-items: end; font-size: 20px; line-height: 1.05; }
+.aw-total small { color: var(--menu-muted); font-size: 11px; font-weight: 400; }
+.aw-next { display: grid; gap: 6px; margin: 0 0 14px; padding: 0; list-style: none; }
+.aw-next li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; padding: 9px 12px; border-radius: 8px; background: var(--menu-raised); }
+.aw-next span { color: var(--menu-muted); }
+.aw-person { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; }
+.aw-person > div { display: grid; flex: 1 1 240px; gap: 12px; min-width: 0; }
+.aw-person .wb-character { margin: 0; }
+:root .aw-page .aw-person h2 { text-transform: none; }
+.aw-person dl { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
+.aw-person dt { color: var(--menu-muted); font-size: 12px; }
+.aw-person dd { margin: 0; font-size: 20px; font-weight: 750; font-variant-numeric: tabular-nums; }
+
+.arena-award-race p { display: grid; gap: 5px; }
+.arena-award-race p strong { color: var(--menu-text); }
+
+@media (max-width: 620px) {
+  .aw-clock { justify-items: stretch; width: 100%; }
+  .aw-clock-face span { flex: 1; min-width: 0; }
+  :root .aw-page .aw-standings summary { grid-template-columns: 20px 30px minmax(0, 1fr) 56px; gap: 3px 7px; padding: 7px 10px; }
+  .aw-standings summary .aw-bar { grid-area: 2 / 2 / 3 / 5; height: 7px; }
+  .aw-standings summary .aw-score { grid-column: 4; }
+  .aw-decorated li { grid-template-columns: 22px minmax(0, 1fr) auto; }
+  .aw-decorated .aw-place { grid-area: 1 / 1; }
+  .aw-decorated .aw-gm { grid-area: 1 / 2; }
+  .aw-decorated .aw-total { grid-area: 1 / 3; }
+  .aw-decorated .aw-medals { grid-area: 2 / 2 / 3 / 4; }
+  .aw-filters p { width: 100%; margin: 0; }
+  .aw-plaque { padding: 14px; }
+  /* A third of a phone is about 90px: the name gets all of it, and the gap goes under the score. */
+  .aw-podium .aw-gm { font-size: 12px; }
+  .aw-podium .wb-pscore small { display: block; }
+}

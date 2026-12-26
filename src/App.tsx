@@ -43,11 +43,13 @@ import { SeasonSimulationStatus } from './components/SeasonSimulationStatus';
 import { SaveRecoveryPanel } from './components/SaveRecoveryPanel';
 import { parseRoute, routeHash, type Tab } from './navigation/routes';
 import { CLAN_JOIN_KEY } from './cloud/clubs';
+import { INVITE_LINK, holdInvite } from './cloud/friendInvite';
 import type { ArcadeTab } from './components/arcade/Arcade';
 import type { Challenge, CreateChoice } from './components/FranchiseCreate';
 import type { GamesId } from './worldGames/mode';
 import { applyCreateSettings, type CreateSettings } from './menu/createSettings';
 import { runWorldGamesIfDue, resolvePending } from './worldGames/league';
+import { awardHash, awardViewOf, type AwardView } from './navigation/awardRoute';
 import { useGameHistory } from './navigation/useGameHistory';
 import { manageCoachRosters, normalizeRosterRules, ROSTER_LIMITS } from './simulation/coachRosters';
 import { currentDraftOrder } from './simulation/gm';
@@ -156,6 +158,8 @@ import { decodeLeagueCode, encodeLeagueCode, type LeagueOrigin } from './retenti
 import { recordCodeResult } from './retention/codeResults';
 import { syncIfStale } from './cloud/sync';
 import { getAccount } from './cloud/account';
+import { pageIsCurrent } from './cloud/accountSlots';
+import { LEAVING_EVENT } from './cloud/accountSwitch';
 import { canAdvance, type OnlineLeague } from './cloud/onlineLeague';
 import { OnlineBar, progressMark, type OnlineSession } from './components/cloud/OnlineBar';
 import { track, trackOnce } from './analytics/track';
@@ -239,9 +243,9 @@ const CareerImportPanel = lazy(() => import('./components/career/CareerImportPan
 const ClosetPage = lazy(() => import('./components/locker/ClosetPage').then(m => ({ default: m.ClosetPage })));
 const UpdatesHub = lazy(() => import('./components/UpdatesHub').then(m => ({ default: m.UpdatesHub })));
 const HolidayEventPage = lazy(() => import('./components/holiday/HolidayEventPage').then(m => ({ default: m.HolidayEventPage })));
-const FriendListPage = lazy(() => import('./components/cloud/FriendListPage').then(m => ({ default: m.FriendListPage })));
 const ProfileHub = lazy(() => import('./components/locker/ProfileHub').then(m => ({ default: m.ProfileHub })));
 const AllTimeDraft = lazy(() => import('./components/draft/AllTimeDraft').then(m => ({ default: m.AllTimeDraft })));
+const GmAwardsPage = lazy(() => import('./components/cloud/GmAwardsPage').then(m => ({ default: m.GmAwardsPage })));
 const Community = lazy(() => import('./components/cloud/Community').then(m => ({ default: m.Community })));
 const OnlineLeaguesPage = lazy(() => import('./components/cloud/OnlineLeaguesPage').then(m => ({ default: m.OnlineLeaguesPage })));
 const ClubsPage = lazy(() => import('./components/cloud/ClubsPage').then(m => ({ default: m.ClubsPage })));
@@ -360,11 +364,15 @@ const LEAGUE_SETTINGS_SECTIONS = [
 ] as const;
 type FranchiseSettingsSection = (typeof FRANCHISE_SETTINGS_SECTIONS)[number]['id'];
 const rosterTabs = new Set(['roster', 'yourTeam', 'database', 'editor', 'playerDevelopment', 'compare', 'lineupLab', 'development', 'coaching', 'watchList', 'medical', 'injuries', 'draft', 'trade', 'tradeOffers', 'tradeBlock', 'threeTeam', 'deadline', 'freeAgency', 'extensions', 'resignWaive', 'summerCamp', 'summerLeague']);
-type Screen = 'continue' | 'menu' | 'chooseTeam' | 'app' | 'hunt' | 'perfect' | 'survival' | 'story' | 'relics' | 'shop' | 'levelRoad' | 'trophyRoad' | 'seasonPass' | 'career' | 'locker' | 'profile' | 'community' | 'draft' | 'settings' | 'arcade' | 'create' | 'worldGamesMode' | 'friends' | 'clubs' | 'online' | 'friendList' | 'closet' | 'holiday' | 'updates' | 'yourCareer' | 'ranked' | 'milestoneHunt';
+type Screen = 'continue' | 'menu' | 'chooseTeam' | 'app' | 'hunt' | 'perfect' | 'survival' | 'story' | 'relics' | 'shop' | 'levelRoad' | 'trophyRoad' | 'seasonPass' | 'career' | 'locker' | 'profile' | 'community' | 'draft' | 'settings' | 'arcade' | 'create' | 'worldGamesMode' | 'friends' | 'clubs' | 'online' | 'closet' | 'holiday' | 'updates' | 'yourCareer' | 'ranked' | 'milestoneHunt' | 'gmAwards';
 const ARCADE_HASH: Record<ArcadeTab, string> = { grid: '#/grid', guess: '#/guess', categorize: '#/categorize', guessTeam: '#/guess-the-team', hilo: '#/higher-lower', bracket: '#/bracket', quiz: '#/quiz', legends: '#/legends', street: '#/street', oneOnOne: '#/1v1', tour: '#/tournament', dailyDraft: '#/daily-draft' };
 const arcadeTabOf = (hash: string) => (Object.entries(ARCADE_HASH).find(([, h]) => h === hash)?.[0] as ArcadeTab | undefined);
 
 const debouncedSave = createDebouncedSave();
+// Before another account is opened on this device, the league in memory is written to this one's saves.
+window.addEventListener(LEAVING_EVENT, e => {
+  (e as CustomEvent<Promise<unknown>[]>).detail.push(debouncedSave.flush().then(() => { if (debouncedSave.isDirty()) throw new Error('your league could not be saved. Export it or free some space first.'); }));
+});
 
 function App() {
   const [screen, setScreen] = useState<Screen>('menu');
@@ -475,10 +483,14 @@ function App() {
   const [watchStart, setWatchStart] = useState<number | undefined>(undefined);
   const [coachSession, setCoachSession] = useState<{ base: League; baseExtras: GMLeagueExtras; gameId: string; teamId: string; commands: LiveCoachingCommand[]; committed: League; openCoach?: boolean } | null>(null);
   const [communityUser, setCommunityUser] = useState<string | null>(null);
+  const [awardView, setAwardView] = useState<AwardView>({ page: 'races', race: 'week' });
   const [holidayEvent, setHolidayEvent] = useState<HolidayId | null>(null);
   const [arcadeTab, setArcadeTab] = useState<ArcadeTab>('guess');
   const [createChallenge, setCreateChallenge] = useState<Challenge>('free');
   const [communityTab, setCommunityTab] = useState<'boards' | 'friends'>('boards');
+  /** A profile opened from the Friends page goes back there. */
+  const [fromFriends, setFromFriends] = useState(false);
+  useEffect(() => { if (screen !== 'community' && screen !== 'friends') setFromFriends(false); }, [screen]);
   /** The online league on screen, if any (see components/cloud/OnlineBar.tsx). */
   const [online, setOnline] = useState<OnlineSession | null>(null);
   const [worldGamesRun, setWorldGamesRun] = useState<{ games: GamesId; country: string } | null>(null);
@@ -487,7 +499,7 @@ function App() {
   useEventPlaytime(['app','yourCareer','story','career','hunt','perfect','survival','arcade','draft','worldGamesMode'].includes(screen), ['app','yourCareer','story'].includes(screen));
   useEffect(() => { if (screen === 'app') noteCurryHigh(league); }, [league, screen]);
 
-  const currentRoute = screen === 'milestoneHunt' ? '#/milestone-hunt' : screen === 'ranked' ? (rankedRun ? '#/ranked/hunt' : '#/ranked') : screen === 'continue' ? '#/continue' : screen === 'menu' ? menuHash(menuSection) : screen === 'chooseTeam' ? '#/choose-team' : screen === 'hunt' ? (huntDailyEntry ? '#/hunt/daily' : '#/hunt') : screen === 'perfect' ? '#/82-0' : screen === 'survival' ? '#/survival' : screen === 'story' ? '#/story' : screen === 'yourCareer' ? '#/your-career' : screen === 'relics' ? '#/relics' : screen === 'shop' ? '#/shop' : screen === 'levelRoad' ? '#/level-road' : screen === 'trophyRoad' ? '#/trophy-road' : screen === 'seasonPass' ? '#/season-pass' : screen === 'career' ? '#/career' : screen === 'locker' ? '#/locker' : screen === 'profile' ? '#/profile' : screen === 'settings' ? '#/settings' : screen === 'create' ? '#/new-league' : screen === 'worldGamesMode' ? '#/world-games' : screen === 'friends' ? '#/friends' : screen === 'friendList' ? '#/friend-list' : screen === 'closet' ? '#/closet' : screen === 'holiday' ? (holidayEvent ? '#/event/' + holidayEvent : '#/event') : screen === 'updates' ? (updateRelease ? `#/updates/${updateRelease}` : '#/updates') : screen === 'clubs' ? '#/clubs' : screen === 'online' ? '#/online' : screen === 'draft' ? '#/draft' : screen === 'arcade' ? ARCADE_HASH[arcadeTab] : screen === 'community' ? (communityUser ? `#/u/${encodeURIComponent(communityUser)}` : '#/community')
+  const currentRoute = screen === 'milestoneHunt' ? '#/milestone-hunt' : screen === 'gmAwards' ? awardHash(awardView) : screen === 'ranked' ? (rankedRun ? '#/ranked/hunt' : '#/ranked') : screen === 'continue' ? '#/continue' : screen === 'menu' ? menuHash(menuSection) : screen === 'chooseTeam' ? '#/choose-team' : screen === 'hunt' ? (huntDailyEntry ? '#/hunt/daily' : '#/hunt') : screen === 'perfect' ? '#/82-0' : screen === 'survival' ? '#/survival' : screen === 'story' ? '#/story' : screen === 'yourCareer' ? '#/your-career' : screen === 'relics' ? '#/relics' : screen === 'shop' ? '#/shop' : screen === 'levelRoad' ? '#/level-road' : screen === 'trophyRoad' ? '#/trophy-road' : screen === 'seasonPass' ? '#/season-pass' : screen === 'career' ? '#/career' : screen === 'locker' ? '#/locker' : screen === 'profile' ? '#/profile' : screen === 'settings' ? '#/settings' : screen === 'create' ? '#/new-league' : screen === 'worldGamesMode' ? '#/world-games' : screen === 'friends' ? '#/friends'  : screen === 'closet' ? '#/closet' : screen === 'holiday' ? (holidayEvent ? '#/event/' + holidayEvent : '#/event') : screen === 'updates' ? (updateRelease ? `#/updates/${updateRelease}` : '#/updates') : screen === 'clubs' ? '#/clubs' : screen === 'online' ? '#/online' : screen === 'draft' ? '#/draft' : screen === 'arcade' ? ARCADE_HASH[arcadeTab] : screen === 'community' ? (communityUser ? `#/u/${encodeURIComponent(communityUser)}` : '#/community')
     : activeSaveId ? routeHash({ saveId: activeSaveId, tab, player: selectedPlayerId,
       team: viewedTeamId, game: viewedGameId ?? undefined, source: boxscoreSource, sub: leagueSettingsSub }) : null;
   const { restoring, showPrivacy, closePrivacy } = useGameHistory(currentRoute, async (hash, isCurrent) => {
@@ -510,6 +522,8 @@ function App() {
         return;
       }
       if (hash === '#/milestone-hunt') { setScreen('milestoneHunt'); return; }
+      const awards = awardViewOf(hash);
+      if (awards) { setAwardView(awards); setScreen('gmAwards'); return; }
       if (hash === '#/ranked' || hash === '#/ranked/hunt') {
         setRankedRun(hash === '#/ranked/hunt'); setScreen('ranked'); return;
       }
@@ -519,6 +533,10 @@ function App() {
       // A clan invite link: keep the code for the Clans page, then open it.
       const clanJoin = hash.match(/^#\/clans\/join\/([0-9a-f]{12})$/);
       if (clanJoin) { try { sessionStorage.setItem(CLAN_JOIN_KEY, clanJoin[1]); } catch { /* storage blocked */ } location.replace('#/clubs'); return; }
+      // A friend's invite link: keep it for the Friends page, which asks before anything happens.
+      const invited = hash.match(INVITE_LINK);
+      if (invited) holdInvite(invited[1]);
+      if (invited || hash === '#/friend-list') { setScreen('friends'); refreshSaves(); return; }
       const onlineJoin = hash.match(/^#\/online\/join\/([a-z0-9]{6})$/i);
       if (onlineJoin) {
         try { sessionStorage.setItem('courtvision:onlineInvite', onlineJoin[1].toUpperCase()); } catch { /* storage blocked */ }
@@ -530,7 +548,7 @@ function App() {
       if (hash.startsWith('#/menu')) setMenuSection(menuSectionOf(hash) ?? 'play');
       const arcade = arcadeTabOf(hash);
       if (arcade) setArcadeTab(arcade);
-      setScreen(arcade ? 'arcade' : hash === '#/choose-team' && pendingLeague ? 'chooseTeam' : (hash === '#/hunt' || hash === '#/hunt/daily') ? 'hunt' : hash === '#/82-0' ? 'perfect' : hash === '#/survival' ? 'survival' : hash === '#/story' ? 'story' : hash === '#/your-career' ? 'yourCareer' : hash === '#/relics' ? 'relics' : hash === '#/shop' ? 'shop' : hash === '#/level-road' ? 'levelRoad' : hash === '#/trophy-road' ? 'trophyRoad' : hash === '#/season-pass' ? 'seasonPass' : hash === '#/career' ? 'career' : hash === '#/locker' ? 'locker' : hash === '#/profile' ? 'profile' : hash === '#/settings' ? 'settings' : hash === '#/continue' ? 'continue' : hash === '#/new-league' ? 'create' : hash === '#/world-games' && worldGamesRun ? 'worldGamesMode' : hash === '#/friends' ? 'friends' : hash === '#/friend-list' ? 'friendList' : hash === '#/closet' ? 'closet' : hash === '#/clubs' ? 'clubs' : hash === '#/online' ? 'online' : hash === '#/community' || profileMatch ? 'community' : hash === '#/draft' ? 'draft' : 'menu');
+      setScreen(arcade ? 'arcade' : hash === '#/choose-team' && pendingLeague ? 'chooseTeam' : (hash === '#/hunt' || hash === '#/hunt/daily') ? 'hunt' : hash === '#/82-0' ? 'perfect' : hash === '#/survival' ? 'survival' : hash === '#/story' ? 'story' : hash === '#/your-career' ? 'yourCareer' : hash === '#/relics' ? 'relics' : hash === '#/shop' ? 'shop' : hash === '#/level-road' ? 'levelRoad' : hash === '#/trophy-road' ? 'trophyRoad' : hash === '#/season-pass' ? 'seasonPass' : hash === '#/career' ? 'career' : hash === '#/locker' ? 'locker' : hash === '#/profile' ? 'profile' : hash === '#/settings' ? 'settings' : hash === '#/continue' ? 'continue' : hash === '#/new-league' ? 'create' : hash === '#/world-games' && worldGamesRun ? 'worldGamesMode' : hash === '#/friends' ? 'friends'  : hash === '#/closet' ? 'closet' : hash === '#/clubs' ? 'clubs' : hash === '#/online' ? 'online' : hash === '#/community' || profileMatch ? 'community' : hash === '#/draft' ? 'draft' : 'menu');
       refreshSaves();
       return;
     }
@@ -568,7 +586,7 @@ function App() {
     const flush = () => debouncedSave.flush();
     const onVisibility = () => { if (document.visibilityState === 'hidden') flush(); };
     const beforeUnload = (event: BeforeUnloadEvent) => {
-      if (!debouncedSave.isDirty()) return;
+      if (!debouncedSave.isDirty() || !pageIsCurrent()) return;
       event.preventDefault();
       event.returnValue = '';
       void flush();
@@ -1848,8 +1866,12 @@ function App() {
         onUser={u => { setCommunityUser(u); setCommunityTab('boards'); setScreen('community'); }} />
     </Suspense></MenuScreen></>;
   }
+  if (screen === 'gmAwards') {
+    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening the GM awards…</main>}><GmAwardsPage view={awardView} onView={setAwardView} onExit={() => setScreen('menu')} /></Suspense></MenuScreen></>;
+  }
   if (screen === 'community') {
-    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening Community…</main>}><Community key={communityTab} initialTab={communityTab} onExit={() => { setCommunityUser(null); setScreen('menu'); }} user={communityUser} onUser={u => setCommunityUser(u || null)} /></Suspense></MenuScreen></>;
+    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening Community…</main>}><Community key={communityTab} initialTab={communityTab} onExit={() => { setCommunityUser(null); setScreen('menu'); }} user={communityUser} onUser={u => { if (!u) setFromFriends(false); setCommunityUser(u || null); }}
+      back={fromFriends ? { label: 'Friends', go: () => { setCommunityUser(null); setScreen('friends'); } } : undefined} /></Suspense></MenuScreen></>;
   }
   if (screen === 'online') {
     return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening Online Leagues…</main>}><OnlineLeaguesPage onExit={() => setScreen('menu')} onOpen={openOnlineLeague} /></Suspense></MenuScreen></>;
@@ -1868,11 +1890,8 @@ function App() {
   if (screen === 'closet') {
     return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening your Closet…</main>}><ClosetPage onExit={() => setScreen('menu')} onProfile={() => { setProfileTab('profile'); setScreen('profile'); }} /></Suspense></MenuScreen></>;
   }
-  if (screen === 'friendList') {
-    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening your friend list…</main>}><FriendListPage onExit={() => setScreen('menu')} onFind={() => setScreen('friends')} onUser={u => { setCommunityTab('friends'); setCommunityUser(u); setScreen('community'); }} /></Suspense></MenuScreen></>;
-  }
   if (screen === 'friends') {
-    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening Friends…</main>}><FriendsPage onClubs={() => setScreen('clubs')} onOnline={() => setScreen('online')} onExit={() => setScreen('menu')} onUser={u => { setCommunityTab('friends'); setCommunityUser(u); setScreen('community'); }} onCommunity={() => { setCommunityUser(null); setCommunityTab('boards'); setScreen('community'); }} /></Suspense></MenuScreen></>;
+    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening Friends…</main>}><FriendsPage onClubs={() => setScreen('clubs')} onOnline={() => setScreen('online')} onExit={() => setScreen('menu')} onUser={u => { setFromFriends(true); setCommunityTab('friends'); setCommunityUser(u); setScreen('community'); }} onCommunity={() => { setCommunityUser(null); setCommunityTab('boards'); setScreen('community'); }} /></Suspense></MenuScreen></>;
   }
   // The GM Locker lives in the Player Profile now: an old #/locker link opens its Trophy room.
   if (screen === 'profile' || screen === 'locker') {
@@ -1948,7 +1967,7 @@ function App() {
           onProfile={() => { setProfileTab('profile'); setScreen('profile'); }}
           onCommunity={t => { setCommunityUser(null); setCommunityTab(t ?? 'boards'); setScreen('community'); }}
           onFriends={() => setScreen('friends')}
-          onFriendList={() => setScreen('friendList')}
+          onFriendList={() => setScreen('friends')}
           onCloset={() => setScreen('closet')}
           onCode={startFromCode}
           busy={menuBusy}

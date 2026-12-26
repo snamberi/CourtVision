@@ -5,9 +5,10 @@ import { SCENARIOS } from '../../simulation/rebuildScenarios';
 import { PageJumps } from '../PageJumps';
 import { hasOwnerAccess } from '../../profile/ownerAccess';
 import { useEffect, useState } from 'react';
-import { cloudEnabled, useAccount, signOut, deleteAccount, updateProfile } from '../../cloud/account';
+import { AccountBar } from './Accounts';
+import { cloudEnabled, useAccount, deleteAccount, updateProfile } from '../../cloud/account';
 import { syncNow } from '../../cloud/sync';
-import { loadProfile, loadProfileCareers, setFollow, report, achievementRarity, type BoardSpec } from '../../cloud/boards';
+import { loadProfile, loadProfileCareers, report, achievementRarity, type BoardSpec } from '../../cloud/boards';
 import { currentSeason, seasonLabel, tierFor, TIERS } from '../../cloud/ranked';
 import { PERFECT_LEGACY_MILESTONE_WINS, perfectHardWeek, perfectLegacyWeeks, perfectWeeklyBoard } from '../../perfect/rules';
 import { weekKey } from '../../retention/week';
@@ -17,7 +18,9 @@ import { ACHIEVEMENT_BY_ID } from '../../simulation/frontOffice';
 import { TITLES, levelFor, totalXp, rankTitles, equip, equipped } from '../../profile/profile';
 import { usernameProblem } from '../../lib/names';
 import { ERAS, GM_STYLES, FAVORITE_MODES, nameOf } from '../../profile/publicProfile';
-import { FindGm } from './FriendsPage';
+import { FindGm } from './friends/FindGms';
+import { ProfileFollow } from './friends/ManageGm';
+import { relationTo, useFollows } from '../../cloud/friends';
 import { BoardTable } from './BoardTable';
 import { PvpArena } from './PvpArena';
 import { openSignIn } from '../../cloud/signIn';
@@ -45,6 +48,7 @@ import { AREA_LABEL, formatPlayTime, readPlayTime, topArea, type PlayArea } from
 import { FeaturedTrophy, PlayTimeBar, ProfileBanner, RecentActivity, type Featured } from './ProfileExtras';
 import { GmAwardBadges } from './GmAwards';
 import { RankedBadge } from './RankedBadge';
+import { GmCompare } from './GmCompare';
 
 type Tab = 'boards' | 'ranked' | 'pvp' | 'friends' | 'me';
 type BoardId = 'gms' | 'playtime' | 'players' | 'whunt' | 'w820' | 'wcat' | 'wrebuild' | 'wcareer' | 'wguess' | 'whilo' | 'wbracket' | 'daily' | 'trophies' | 'hunt' | 'perfect' | 'friends';
@@ -62,12 +66,12 @@ const BOARD_GROUPS = ['All time', 'This week', 'Today'] as const;
 const day = (offset: number) => new Date(Date.now() - offset * 86_400_000).toISOString().slice(0, 10);
 
 /** Community: the online leaderboards, ranked seasons, League Hunt PvP, friends, your account and public profiles. */
-export function Community({ onExit, user, onUser, initialTab = 'boards' }: { onExit: () => void; user: string | null; onUser: (username: string | null) => void; initialTab?: Tab }) {
+export function Community({ onExit, user, onUser, back, initialTab = 'boards' }: { onExit: () => void; user: string | null; onUser: (username: string | null) => void; /** Where a profile goes back to, when it was opened from another page. */ back?: { label: string; go: () => void }; initialTab?: Tab }) {
   const acct = useAccount();
   const [tab, setTab] = useState<Tab>(initialTab);
   const tabs: [Tab, string][] = [['boards', 'Leaderboards'], ['ranked', 'Ranked'], ['pvp', 'Hunt PvP'], ['friends', 'Friends'], ['me', 'Account']];
   return <div className="hunt extras-room locker community">
-    <MenuHeading title={user ? `@${user}` : 'Community'} onBack={user ? () => onUser(null) : onExit} backLabel={user ? 'Community' : 'Main Menu'} />
+    <MenuHeading title={user ? `@${user}` : 'Community'} onBack={user ? back?.go ?? (() => onUser(null)) : onExit} backLabel={user ? back?.label ?? 'Community' : 'Main Menu'} />
     {cloudEnabled && !user && <SectionLinks label="Community sections" options={tabs.map(([id, label]) => ({ id, label }))} current={tab} onSelect={setTab} />}
     <PageJumps />
     {!cloudEnabled ? <><p className="empty-state">Accounts and online leaderboards are not switched on for this site yet.</p></>
@@ -194,6 +198,7 @@ function Friends({ onUser }: { onUser: (u: string) => void }) {
     <h2><PixelIcon name="team" size={18} /> Friends</h2>
     <h3 className="hunt-subhead">You and the GMs you follow</h3>
     {acct.status === 'signedIn' ? <BoardTable spec={{ kind: 'friends' }} scoreLabel="Court Score" onUser={onUser} empty="Follow GMs from their profile to see them here." /> : <p className="hint-text">Sign in to follow GMs.</p>}
+    {acct.status === 'signedIn' && <button className="primary" onClick={() => { location.hash = '#/friends'; }}>Open your Friends page</button>}
     <p className="hint-text">Challenge a friend: every league shows a league code on its dashboard. Send it; when you both finish the first season, the result shows on the code's board, side by side.</p>
   </section></>;
 }
@@ -215,7 +220,7 @@ function Me({ onUser }: { onUser: (u: string) => void }) {
     const e = await updateProfile({ username: name.trim() });
     setMsg(e ? { text: e, ok: false } : { text: 'Name changed.', ok: true });
   };
-  return <section className="locker-bay">
+  return <><AccountBar /><section className="locker-bay">
     <h2><PixelIcon name="star" size={18} /> <NameTag name={`@${p?.username ?? ''}`} accountId={p?.id} icon={null} /></h2>
     <p className="hint-text">Signed in{acct.email ? ` as ${acct.email}` : ''}{acct.provider ? ` with ${acct.provider[0].toUpperCase()}${acct.provider.slice(1)}` : ''}. Level {p?.level ?? 1} · {(p?.xp ?? 0).toLocaleString()} Court Score online.</p>
     <div className="contest-actions">
@@ -231,12 +236,11 @@ function Me({ onUser }: { onUser: (u: string) => void }) {
     <form className="signin-email" onSubmit={e => { e.preventDefault(); void rename(); }}><div><input className="year-input" value={name} maxLength={18} onChange={e => setName(e.target.value)} placeholder={p?.username ?? ''} /><button type="submit" disabled={name.trim().length < 3}>Change</button></div></form>
     {msg && <p className={`backup-msg ${msg.ok ? 'ok' : 'err'}`} role="status">{msg.text}</p>}
     <div className="contest-actions account-danger">
-      <button onClick={() => void signOut()}>Sign out</button>
       {!sure ? <button className="link-button" onClick={() => setSure(true)}>Delete account…</button>
         : <><button className="danger" onClick={() => void deleteAccount().then(e => setMsg(e ? { text: e, ok: false } : { text: 'Account deleted.', ok: true }))}>Delete my account and online data</button><button onClick={() => setSure(false)}>Cancel</button></>}
     </div>
     {sure && <p className="hint-text">Deletes your account, profile, cloud progress and every leaderboard entry. Progress on this device stays.</p>}
-  </section>;
+  </section></>;
 }
 
 // ---------------------------------------------------------------- public profile
@@ -246,7 +250,7 @@ function ProfileView({ username, onUser }: { username: string; onUser: (u: strin
   const acct = useAccount();
   const [data, setData] = useState<{ key: string; p: Loaded } | null>(null);
   const [rarity, setRarity] = useState<Record<string, number>>({});
-  const [following, setFollowing] = useState<boolean | null>(null);
+  const myFollows = useFollows();
   const [msg, setMsg] = useState<string | null>(null);
   const [visitors, setVisitors] = useState<{ today: number; week: number } | null>(null);
   useEffect(() => {
@@ -264,9 +268,10 @@ function ProfileView({ username, onUser }: { username: string; onUser: (u: strin
   const isMe = acct.userId === d.profile.id;
   // Your own profile shows your character as it is on this device (the online copy updates when you sync).
   const avatar = (isMe ? myAvatarCode(equipped().avatarFrame) : null) ?? d.profile.avatar;
-  const follows = following ?? d.following;
   const season = tierFor((s.ranked ?? {})[currentSeason()] ?? 0).tier;
-  const followerCount = d.followers + (following == null || following === d.following ? 0 : following ? 1 : -1);
+  // The count was read with the profile: a follow or unfollow since then moves it by one.
+  const iFollow = myFollows.loaded ? ['friends', 'following'].includes(relationTo(myFollows, d.profile.id)) : d.following;
+  const followerCount = d.followers + Number(iFollow) - Number(d.following);
   const rarest = [...d.achievements].filter(id => rarity[id] != null).sort((a, b) => rarity[a] - rarity[b]).slice(0, 3);
   const huntBest = Number(s.huntBest ?? 0);
   // Your own time played counts this device too (the online copy catches up when you sync).
@@ -311,6 +316,7 @@ function ProfileView({ username, onUser }: { username: string; onUser: (u: strin
         {(s.showcase ?? []).length > 0 && <><small className="showcase-sub">PICKED FOR THE SHOWCASE</small><ul className="achievement-chips showcase-picks">{(s.showcase ?? []).slice(0, 3).map(t => <li key={t}><b>{t}</b></li>)}</ul></>}
         {(s.relicShelf?.ids ?? []).length > 0 && <><small className="showcase-sub">RELIC MUSEUM{s.relicShelf!.secrets ? ` · ${s.relicShelf!.secrets} SECRET${s.relicShelf!.secrets === 1 ? '' : 'S'}` : ''}</small><ul className="relic-museum">{s.relicShelf!.ids.filter(id => RELIC_BY_ID.has(id)).map(id => { const r = RELIC_BY_ID.get(id)!; return <li key={id} className={`r-${r.rarity}`} title={`${r.name} (${RELIC_RARITY[r.rarity].name})`}><RelicArt id={id} size={44} /><small>{r.name}</small></li>; })}</ul></>}
         {rarest.length > 0 && <><small className="showcase-sub">RAREST ACHIEVEMENTS</small><ul className="achievement-chips showcase-rare">{rarest.map(id => <li key={id}><b>{ACHIEVEMENT_BY_ID.get(id)?.name ?? id.replace(/^mode-/, '')}</b><small>{rarity[id]}% of GMs</small></li>)}</ul></>}
+        {!isMe && <GmCompare them={d.profile} />}
         {!isMe && d.pvp?.squad != null && <FriendlyMatch theirs={d.pvp.squad} username={d.profile.username} />}
         {!isMe && s.myPlayer != null && <PlayerOneOnOne theirs={s.myPlayer} username={d.profile.username} level={d.profile.level} />}
       </div>
@@ -327,7 +333,7 @@ function ProfileView({ username, onUser }: { username: string; onUser: (u: strin
         <div title={playTop ? `Most in ${AREA_LABEL[playTop]}` : undefined}><small>TIME PLAYED</small><b>{playSeconds > 0 ? formatPlayTime(playSeconds) : '—'}</b></div>
       </div>
       {!isMe && acct.status === 'signedIn' && <div className="contest-actions">
-        <button className={follows ? '' : 'primary'} onClick={() => void setFollow(d.profile.id, !follows).then(() => setFollowing(!follows), e => setMsg(String(e.message ?? e)))}>{follows ? 'Following ✓' : 'Follow'}</button>
+        <ProfileFollow key={d.profile.id} id={d.profile.id} username={d.profile.username} />
         <button className="link-button" onClick={() => void report(d.profile.id, 'Name or profile').then(() => setMsg('Reported. Thanks: we will take a look.'), e => setMsg(String(e.message ?? e)))}>Report name</button>
       </div>}
       {msg && <p className="hint-text" role="status">{msg}</p>}

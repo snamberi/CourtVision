@@ -2,3 +2,11 @@
 .universe-league select { display: block; max-width: 100%; }
 .universe-table { max-width: 100%; overflow-x: auto; }
 .universe-table .box-score { min-width: 32rem; }
+.universe-generations { max-width: 100%; overflow-x: auto; margin: 8px 0 12px; }
+.universe-generations table { min-width: 44rem; width: 100%; border-collapse: collapse; font-size: 13px; }
+.universe-generations caption { text-align: left; font-weight: 700; padding-bottom: 6px; }
+.universe-generations th, .universe-generations td { padding: 5px 8px; text-align: left; border-bottom: 1px solid var(--c-border-2a3546, #2a3546); white-space: nowrap; }
+.universe-generations thead th { color: var(--c-fg-9aa7b8, #9aa7b8); font-weight: 600; }
+.universe-generations td.best { color: var(--c-fg-ffd166, #ffd166); font-weight: 700; }
+.universe-generations tr.current { background: var(--c-bg-f47b201f, rgba(244, 123, 32, .12)); }
+.universe-generations tr.current th small { color: var(--c-fg-f47b20, #f47b20); }

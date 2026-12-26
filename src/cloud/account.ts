@@ -1,4 +1,4 @@
-import { readAuthCallback, exchangeAuthCallback } from './authCallback';
+import { readAuthCallback } from './authCallback';
 import { noteFoundingAccount } from '../profile/founding';
 import { useSyncExternalStore } from 'react';
 import type { SupabaseClient, Session } from '@supabase/supabase-js';
@@ -11,6 +11,7 @@ import { clearRewardSchedule } from '../profile/rewardMultipliers';
 import { TIERS } from './ranked';
 import { IS_DESKTOP_BUILD } from '../appMode';
 import { nameChangeError } from '../profile/nameRule';
+import { authKey, hasSignIn, noteAccount, pageIsCurrent, pageSlot, readRegistry } from './accountSlots';
 
 /*
  * Accounts (web only): sign in with Discord, Google, or email through Supabase Auth. Signing in is optional;
@@ -27,8 +28,8 @@ export const cloudEnabled = !IS_DESKTOP_BUILD && !!URL_ && !!KEY_;
 export const cloudBuild = { url: URL_ || null, hasKey: !!KEY_, desktop: IS_DESKTOP_BUILD };
 /** The public (anon) key is already in the page bundle; the status check sends it, as Supabase requires. */
 export const cloudPublicKey = KEY_ || null;
-/** Where the session is kept (outside the "cv-" and "courtvision:" keys, so backups never carry it). */
-export const AUTH_STORAGE_KEY = 'courtvision-auth';
+/** Where this account's session is kept (outside the "cv-" and "courtvision:" keys, so backups never carry it). */
+export const AUTH_STORAGE_KEY = authKey();
 
 export interface CloudProfile { id: string; username: string | null; title: string; frame: string; icon?: string; color?: string; level: number; xp: number; stats: Record<string, unknown> }
 export interface AccountState {
@@ -36,6 +37,10 @@ export interface AccountState {
   userId: string | null; email: string | null; provider: string | null;
   /** When the account was made (Supabase's clock): the anniversaries count from it. */
   since?: string | null;
+  /** Signed in here before, but the server can't be reached to confirm it: it happens by itself once it can. */
+  waiting?: boolean;
+  /** The sign-in stored here has ended (this visit found out): it has to be done again. */
+  expired?: boolean;
   profile: CloudProfile | null;
   sync: { state: 'idle' | 'syncing' | 'ok' | 'error'; at: number | null; publishedAt?: number; message: string | null; /** The last upload: unpacked bytes, bytes sent (compressed), and the careers' share. */ size?: { raw: number; wire: number; careers: number } };
 }
@@ -59,21 +64,31 @@ export function supa(): Promise<SupabaseClient> {
   if (!cloudEnabled) return Promise.reject(new Error('Accounts are not available here.'));
   clientPromise ??= import('@supabase/supabase-js').then(({ createClient }) => {
     const client = createClient(URL_!, KEY_!, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: AUTH_STORAGE_KEY } });
-    client.auth.onAuthStateChange((_event, s) => { void applySession(client, s); });
+    client.auth.onAuthStateChange((event, s) => {
+      const had = !!session;
+      void applySession(client, s);
+      // Ended from somewhere else while the game is open (another device, or the server): say so instead of quietly playing on.
+      if (event === 'SIGNED_OUT' && had && pageIsCurrent() && !readRegistry().slots[pageSlot]?.out) setAccount({ expired: true });
+    });
     return client;
   });
   return clientPromise;
 }
 
 async function applySession(client: SupabaseClient, s: Session | null) {
+  // A session for anyone but the account this page belongs to is not taken in: that account has a place of its own.
+  const owner = readRegistry().slots[pageSlot]?.user;
+  if (s && owner && owner !== s.user.id) return;
   const before = session?.user.id;
   session = s;
   if (!s || before !== s.user.id) { setOwnerLuck(null); setOwnerSpinBonus(0); setDevBoosts([]); clearRewardSchedule(); }
   void import('./push').then(m => m.clearForeignPush(s?.user.id ?? null)).catch(() => {});
   // Passes belong to the account: signed out, this browser forgets them (they come back on sign-in).
-  if (!s) { setAccount({ status: 'signedOut', userId: null, email: null, provider: null, since: null, profile: null }); if (before) noteOwnerAccess(false); return; }
-  setAccount({ status: 'signedIn', userId: s.user.id, email: s.user.email ?? null, provider: (s.user.app_metadata?.provider as string | undefined) ?? null, since: s.user.created_at ?? null,
+  if (!s) { setAccount({ status: 'signedOut', userId: null, email: null, provider: null, since: null, waiting: false, profile: null }); if (before) noteOwnerAccess(false); return; }
+  const provider = (s.user.app_metadata?.provider as string | undefined) ?? null;
+  setAccount({ status: 'signedIn', waiting: false, expired: false, userId: s.user.id, email: s.user.email ?? null, provider, since: s.user.created_at ?? null,
     ...(before !== s.user.id ? { profile: null } : {}) });
+  if (before !== s.user.id) noteAccount(s.user.id, { provider, at: Date.now(), out: false });
   noteFoundingAccount();
   if (before !== s.user.id || !state.profile) await refreshProfile(client);
   if (before !== s.user.id && session?.user.id === s.user.id) window.dispatchEvent(new Event(SIGNED_IN_EVENT));
@@ -117,6 +132,7 @@ export function applyProfile(profile: CloudProfile | null, owner?: boolean): voi
     noteFeat('rankedTier', TIERS.findIndex(t => t.id === best), 'max');
   }
   setAccount({ profile });
+  if (profile && profile.id === state.userId) noteAccount(profile.id, { name: profile.username, icon: profile.icon ?? null, color: profile.color ?? null, title: profile.title || null, level: profile.level });
 }
 
 /** Why the last sign-in didn't finish (shown in the sign-in dialog), or null. */
@@ -149,29 +165,54 @@ export function startAccounts(): Promise<void> {
 
 async function initializeAccounts(): Promise<void> {
   if (!cloudEnabled) return;
-  let stored = false;
-  try { stored = !!localStorage.getItem(AUTH_STORAGE_KEY); } catch { /* storage blocked */ }
+  const stored = hasSignIn(pageSlot);
+  // A sign-in finished in another tab for this same account counts here too.
+  window.addEventListener('storage', e => { if (e.key === AUTH_STORAGE_KEY && e.newValue && state.status === 'signedOut') void restoreSession().catch(() => {}); });
   const { code, flowId, failed, cleanUrl } = readAuthCallback(location.href);
   if (!stored && !code && !failed) { setAccount({ status: 'signedOut' }); return; }
   setAccount({ status: 'loading' });
   // Drop ?code=… from the address straight away, so a reload never tries to use it twice.
   if (code || failed) history.replaceState(history.state, '', cleanUrl);
   try {
-    const client = await supa();
     if (failed) setAuthError(explainAuthError(failed));
     else if (code) {
-      const problem = await exchangeAuthCallback(client, code, flowId);
-      if (problem) setAuthError(explainAuthError(problem));
+      const { finishSignIn } = await import('./accountSwitch');
+      const done = await finishSignIn(code, flowId);
+      if (done.moving) return; // the page is about to reload as the other account
+      if (done.problem) setAuthError(done.problem);
     }
-    const { data } = await client.auth.getSession();
-    await applySession(client, data.session);
-    if (data.session) setAuthError(null);
+    await restoreSession();
+    if (getAccount().status === 'signedIn' && !failed && !code) setAuthError(null);
   } catch (e) {
     setAccount({ status: 'signedOut' });
     if (code || failed) setAuthError(explainAuthError(e instanceof Error ? e.message : String(e)));
   }
   // A sign-in that didn't finish opens the dialog again, with what went wrong.
-  if (getAuthError()) { const { openSignIn } = await import('./signIn'); openSignIn(); }
+  if (getAuthError()) { const { openSignIn } = await import('./signIn'); openSignIn({ add: getAccount().status === 'signedIn' }); }
+}
+
+/** Takes in the sign-in stored for this account, renewing it when it has run out. */
+export async function restoreSession(): Promise<void> {
+  if (!hasSignIn(pageSlot)) { setAccount({ status: 'signedOut' }); return; }
+  const client = await supa();
+  const asked = client.auth.getSession();
+  // Without a good connection the library keeps trying for half a minute: the game doesn't wait for it to be played.
+  const slow = setTimeout(() => { if (state.status === 'loading') setAccount({ status: 'signedOut', waiting: true }); }, navigator.onLine === false ? 0 : 4_000);
+  const { data } = await asked.finally(() => clearTimeout(slow));
+  const owner = readRegistry().slots[pageSlot]?.user;
+  if (data.session && owner && owner !== data.session.user.id) {
+    // A tab still running an older version signed someone else in here: they get their own place, like anyone else.
+    const { placeSignIn } = await import('./accountSwitch');
+    localStorage.removeItem(AUTH_STORAGE_KEY);
+    const placed = await placeSignIn(JSON.stringify(data.session), data.session.user.id, (data.session.user.app_metadata?.provider as string | undefined) ?? null);
+    if (placed.moving) return;
+    if (placed.problem) setAuthError(placed.problem);
+  } else if (data.session) await applySession(client, data.session);
+  // Offline, the stored sign-in stays and is used once there is a connection; one that has ended is gone.
+  if (getAccount().status === 'signedIn') return;
+  const waiting = hasSignIn(pageSlot);
+  setAccount({ status: 'signedOut', waiting });
+  if (!waiting) setAccount({ expired: true });
 }
 
 export type Provider = 'discord' | 'google';
@@ -202,11 +243,21 @@ export async function signInWithEmail(email: string): Promise<void> {
   if (error) throw error;
 }
 
-/** Signs out, after one last sync so nothing done on this device is left behind. */
-export async function signOut(opts: { sync?: boolean } = {}): Promise<void> {
+/**
+ * Signs this account out on this device only: other devices, and the other accounts saved here, stay signed in. One last
+ * sync goes first; false means it didn't get through, and the progress it would have sent stays on this device.
+ */
+export async function signOut(opts: { sync?: boolean } = {}): Promise<boolean> {
   const client = await supa();
-  if (opts.sync !== false) try { const { syncNow } = await import('./sync'); await syncNow(); } catch { /* sign out anyway */ }
-  await client.auth.signOut();
+  let synced = true;
+  if (opts.sync !== false) { const { syncToLeave } = await import('./sync'); synced = await syncToLeave(); }
+  const user = state.userId;
+  if (user) noteAccount(user, { unsynced: !synced, out: true });
+  await client.auth.signOut({ scope: 'local' }).catch(() => {});
+  // Without a connection the library can keep a sign-in that has run out: it goes all the same.
+  if (hasSignIn(pageSlot)) { try { localStorage.removeItem(AUTH_STORAGE_KEY); } catch { /* storage blocked */ } }
+  if (state.userId) await applySession(client, null);
+  return synced;
 }
 
 /** Username, title, frame, icon and name colour: the only profile fields a player writes directly (the database allows no others). */
@@ -235,6 +286,7 @@ export async function deleteAccount(): Promise<string | null> {
   const res = await fetch('/api/sync', { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
   if (!res.ok) return ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? 'Could not delete the account.';
   await import('./cloudCopy').then(m => m.forgetCloudCopy()).catch(() => {});
+  if (state.userId) noteAccount(state.userId, { gone: true });
   await signOut({ sync: false }).catch(() => {});
   return null;
 }

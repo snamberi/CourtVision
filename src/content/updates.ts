@@ -18,6 +18,7 @@ export const UPDATE_THEMES: Record<string, UpdateTheme> = {
   world: { id: 'world', name: 'World', accent: '#55c8c8', bg: '#0d2a2d', icon: 'globe' },
   arcade: { id: 'arcade', name: 'Arcade', accent: '#ff6fa8', bg: '#33122a', icon: 'cards' },
   balance: { id: 'balance', name: 'Balance', accent: '#94a0b2', bg: '#1a2230', icon: 'chart' },
+  awards: { id: 'awards', name: 'Awards', accent: '#ffd166', bg: '#2e2410', icon: 'trophy' },
   court: { id: 'court', name: 'Court', accent: '#f47b20', bg: '#2b1a0c', icon: 'court' },
 };
 /** Title words that pick a theme (first match wins). */

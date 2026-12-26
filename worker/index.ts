@@ -5,6 +5,7 @@ import { supaEnv, json } from '../server/supabase';
 import { packIdleSaves } from '../server/saves';
 import { handleHealth } from '../server/health';
 import { handleSocial } from '../server/social';
+import { handleAwards } from '../server/awards';
 import { BUILD_ENV, BUILD_INFO } from './buildEnv.generated';
 
 /*
@@ -38,6 +39,7 @@ export default {
     if (pathname === '/api/sync' && (method === 'POST' || method === 'DELETE')) return handleSync(request, supaEnv(vars));
     if (pathname === '/api/pvp' && method === 'POST') return handlePvp(request, supaEnv(vars));
     if (pathname === '/api/social' && method === 'POST') return handleSocial(request, supaEnv(vars));
+    if (pathname === '/api/awards' && method === 'GET') return handleAwards(request, supaEnv(vars));
     if (pathname === '/api/health' && method === 'GET') return handleHealth(vars);
     // Which build this Worker is: compare it with the cv-build line in the page to tell whether an address serves it.
     if (pathname === '/api/version' && method === 'GET') return new Response(JSON.stringify({ worker: 'courtvision', ...BUILD_INFO, host: new URL(request.url).host }), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });

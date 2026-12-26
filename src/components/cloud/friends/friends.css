@@ -1,0 +1,75 @@
+/* Friends page, follow buttons and GM cards. Colours come from the look (light or dark) through --look-*. */
+
+/* ---- Follow buttons ---- */
+.follow-full { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.follow-full > button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; min-width: 104px; white-space: nowrap; }
+.follow-full > .follow-sure { border-color: var(--look-accent); }
+.follow-error { flex-basis: 100%; color: var(--look-text); font-weight: 600; }
+:root .follow-mini { display: inline-grid; place-items: center; width: 26px; height: 26px; min-width: 26px; min-height: 26px; margin: 0 0 0 6px; padding: 0; font: 700 15px/1 var(--look-body); vertical-align: middle; color: var(--look-text); background: var(--look-raised); border: 1px solid var(--look-line); border-radius: 50%; position: relative; }
+/* A finger needs more than 26 pixels: the press area reaches past the circle. */
+.follow-mini::after { content: ''; position: absolute; inset: -8px; }
+:root .follow-mini:hover:not(:disabled) { border-color: var(--look-accent); }
+.follow-mark { display: inline-flex; margin-left: 8px; vertical-align: middle; color: var(--look-accent); }
+
+/* ---- Your GMs ---- */
+/* The grid's own gap is the space between cards. */
+.friends-page :is(.friends-stack, .friends-grid) > .locker-bay { margin: 0; }
+.friend-list-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
+.friend-views { display: flex; flex-wrap: wrap; gap: 8px; }
+.friend-views > button { min-height: 40px; }
+.friend-views > button[aria-pressed=true] { background: var(--look-accent); color: var(--look-on-accent); border-color: var(--look-accent); }
+.friend-views .friend-gift-all { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.friend-find { display: grid; gap: 4px; max-width: 320px; font-size: 13px; color: var(--look-muted); }
+.friend-empty { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px; background: var(--look-raised); border: 1px dashed var(--look-line); }
+.friend-empty p { flex-basis: 100%; margin: 0 0 4px; max-width: 62ch; }
+.friend-list, .gm-cards, .gift-list, .friend-boards, .friend-lately, .blocked-gms ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.friend-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 10px; background: var(--look-raised); border: 1px solid var(--look-line); }
+.friend-row.is-open { border-color: var(--look-accent); }
+.friend-row > button:not(.friend-main) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; min-width: 120px; white-space: nowrap; }
+:root .friend-main { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; min-width: 0; min-height: 48px; padding: 2px 4px; font: 400 15px/1.5 var(--look-body); letter-spacing: normal; text-transform: none; text-align: left; white-space: normal; color: var(--look-text); background: none; border: 0; box-shadow: none; }
+.friend-name { display: grid; justify-items: start; gap: 2px; min-width: 0; text-align: left; }
+.friend-name > .name-tag { max-width: 100%; overflow-wrap: anywhere; }
+.friend-name small { color: var(--look-muted); font-size: 12px; font-weight: 400; }
+:root .gm-card .friend-name { text-decoration: none; }
+:root .gm-card .friend-name:is(:hover, :focus-visible) .name-tag { text-decoration: underline; text-underline-offset: 3px; }
+.friend-avatar { position: relative; display: inline-flex; }
+.friend-avatar.is-online::after { content: ''; position: absolute; right: -2px; bottom: -2px; width: 10px; height: 10px; border-radius: 50%; background: var(--c-bg-55c878, #55c878); box-shadow: 0 0 0 2px var(--look-raised); }
+
+/* ---- One GM, opened ---- */
+.friend-panel { grid-column: 1 / -1; display: grid; gap: 12px; padding: 12px 4px 6px; border-top: 1px solid var(--look-line); }
+.friend-panel h3 { margin: 0 0 6px; font: 600 13px/1.4 var(--look-body); color: var(--look-muted); }
+.friend-panel p { margin: 0; }
+.friend-panel .contest-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.friend-panel .contest-actions button { min-height: 40px; }
+.friend-boards { gap: 4px; margin-top: 6px; }
+.friend-boards li { display: grid; grid-template-columns: minmax(0, 1fr) 76px 76px; gap: 8px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.friend-boards b { text-align: right; font-weight: 400; color: var(--look-muted); }
+.friend-boards li.won b:nth-child(2), .friend-boards li.lost b:nth-child(3) { font-weight: 700; color: var(--look-text); }
+.friend-lately { gap: 4px; font-size: 13px; }
+.manage-gm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 13px; }
+.manage-gm > span:first-child { flex-basis: 100%; max-width: 68ch; }
+.manage-gm button { min-height: 36px; }
+
+/* ---- GMs in a grid: search, suggestions, new followers ---- */
+.gm-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); }
+.gm-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 10px; background: var(--look-raised); border: 1px solid var(--look-line); }
+.new-followers, .invite-waiting { border-color: var(--look-accent) !important; }
+.gift-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; background: var(--look-raised); border: 1px solid var(--look-line); }
+.gift-list li > span:first-child { display: grid; gap: 2px; min-width: 0; }
+.gift-list small { color: var(--look-muted); }
+.gift-list button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; }
+.friends-invite input { width: 100%; box-sizing: border-box; }
+.invite-from { display: flex; align-items: center; gap: 14px; }
+.invite-from :is(h2, p) { margin: 0; }
+.blocked-gms summary { min-height: 32px; cursor: pointer; }
+.blocked-gms li { display: flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 420px; }
+
+/* A phone keeps the gift or follow button beside the name: short words, less padding. */
+@media (max-width: 520px) {
+  .wide-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .friend-row, .gm-card { gap: 8px; padding: 8px; }
+  .friend-name .name-tag > span, .friend-name .name-tag-lines > span { white-space: normal; overflow: visible; }
+  :root .friend-row > button:not(.friend-main), :root .friends-page .follow-full > button { min-width: 84px; padding-inline: 12px; }
+  .friend-views > button { flex: 1 1 auto; }
+  .friend-views .friend-gift-all { flex-basis: 100%; justify-content: center; margin-left: 0; }
+}

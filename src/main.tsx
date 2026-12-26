@@ -41,10 +41,18 @@ import { applyTheme, readTheme } from './theme/themes'
 import { startAccounts } from './cloud/account'
 import { startSync } from './cloud/sync'
 import { startDailyVisits } from './cloud/dailyVisits'
+import { emptyTrash, finishMove, moveUnfinished, watchAccount } from './cloud/accountSlots'
+import { saveEverything } from './cloud/accountSwitch'
 
 const root = createRoot(document.getElementById('root')!)
 const devPath = location.pathname === '/dev' || location.pathname === '/dev/'
-if (devPath) {
+// Another tab changed accounts: this page still has the old one in memory, so it opens again as the new one.
+watchAccount(saveEverything)
+if (moveUnfinished()) {
+  // The phone died or the page was closed in the middle of a change of account: finish it before anything can be played.
+  root.render(<main role="status" className="navigation-loading">Switching accounts…</main>)
+  void finishMove()
+} else if (devPath) {
   const robots = document.querySelector('meta[name="robots"]') ?? document.head.appendChild(document.createElement('meta'))
   robots.setAttribute('name','robots')
   robots.setAttribute('content','noindex,nofollow,noarchive')
@@ -60,6 +68,7 @@ applyTheme(readTheme() ?? 'original')
 startPwa()
 startSync()
 void startAccounts().then(startDailyVisits)
+void emptyTrash()
 
 applyMenuStyle()
 root.render(

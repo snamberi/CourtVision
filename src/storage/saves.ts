@@ -1,3 +1,4 @@
+import { dbName } from '../cloud/accountSlots';
 import Dexie, { type Table } from 'dexie';
 import type { UniverseSnapshot } from './universeIO';
 import { buildSnapshot } from './universeIO';
@@ -76,7 +77,7 @@ class SavesDatabase extends Dexie {
   saveMeta!: Table<SaveSummary, string>;
 
   constructor() {
-    super('courtvision-saves');
+    super(dbName('courtvision-saves'));
     this.version(1).stores({ saves: 'id, updatedAt' });
     this.version(2).stores({ saves: 'id, updatedAt', restorePoints: 'id, saveId, [saveId+createdAt]' });
     this.version(3).stores({ saves: 'id, updatedAt', restorePoints: 'id, saveId, [saveId+createdAt]', saveMeta: 'id' });
@@ -239,7 +240,7 @@ export async function migrateLegacyAutosaveIfNeeded(): Promise<void> {
     const existingSaves = await savesDb.saves.count();
     if (existingSaves > 0) return;
 
-    const legacy = new Dexie('ubs-autosave');
+    const legacy = new Dexie(dbName('ubs-autosave'));
     legacy.version(1).stores({ saves: 'id' });
     const legacyTable = legacy.table('saves') as Table<{ id: string; snapshot: UniverseSnapshot }, string>;
     const row = await legacyTable.get('current').catch(() => undefined);

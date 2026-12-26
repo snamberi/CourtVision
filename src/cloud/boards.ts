@@ -2,6 +2,7 @@ import type { PerfectWeeklyBoard } from '../perfect/rules';
 import { supa, getAccount } from './account';
 import { AREA_LABEL, formatPlayTime, type PlayArea } from '../retention/playTime';
 import { requestCache } from './requestCache';
+import { follow, followingIds, onFollowsChanged } from './friends';
 
 /*
  * The online boards, read straight from the database's public views (see supabase/schema.sql). Each query returns
@@ -53,15 +54,6 @@ function query(spec: BoardSpec): Q {
 const idColumn = (view: string) => (view === 'lb_users' || view === 'lb_gms' || view === 'lb_progress' ? 'id' : 'user_id');
 
 const boards = requestCache<BoardResult>(90_000);
-const followed = requestCache<string[]>(90_000);
-function followedIds(me: string) {
-  return followed.get(me, async () => {
-    const client = await supa();
-    const { data, error } = await client.from('follows').select('target_id').eq('user_id', me);
-    if (error) throw new Error(error.message);
-    return (data ?? []).map((row: { target_id: string }) => row.target_id);
-  });
-}
 
 export function loadBoard(spec: BoardSpec, limit = 100, offset = 0, refresh?: string): Promise<BoardResult> {
   const q = query(spec);
@@ -75,7 +67,7 @@ async function fetchBoard(q: Q, me: string | null, friends: boolean, limit: numb
   const idCol = idColumn(q.view);
   const title = q.view === 'lb_players' ? [] : ['title'];
   const columns = [idCol, q.score, 'username,icon,color,avatar', ...title, q.fields].filter(Boolean).join(',');
-  const friendIds = friends && me ? [me, ...await followedIds(me)] : undefined;
+  const friendIds = friends && me ? [me, ...await followingIds()] : undefined;
   let sel = client.from(q.view).select(columns, { count: 'exact' });
   for (const [col, v] of q.filters) sel = sel.eq(col, v);
   if (friendIds) sel = sel.in(idCol, friendIds);
@@ -148,7 +140,7 @@ async function fetchProfile(username: string, me: string | null) {
     client.from('rebuild_records').select('scenario,best,stars,title_in').eq('user_id', id),
     client.from('hunt_ghosts').select('rating, wins, losses, squad').eq('user_id', id).maybeSingle(),
     client.from('follows').select('target_id', { count: 'exact', head: true }).eq('target_id', id),
-    me ? followedIds(me).then(ids => ids.includes(id), () => false) : false,
+    me ? followingIds().then(ids => ids.includes(id), () => false) : false,
     // Their clan (name, tag and flag), shown on the profile.
     import('./clubs').then(m => m.clanOf(id)).catch(() => null),
     client.rpc('cv_player_dev_title', { player_id: id }).then(result => typeof result.data === 'string' ? result.data : null),
@@ -162,16 +154,9 @@ async function fetchProfile(username: string, me: string | null) {
   };
 }
 
-export async function setFollow(targetId: string, on: boolean): Promise<void> {
-  const client = await supa();
-  const me = getAccount().userId;
-  if (!me) throw new Error('Sign in first.');
-  const r = on ? await client.from('follows').insert({ user_id: me, target_id: targetId }) : await client.from('follows').delete().eq('user_id', me).eq('target_id', targetId);
-  if (r.error && r.error.code !== '23505') throw new Error(r.error.message);
-  followed.clear();
-  boards.clear();
-  socialProfiles.clear();
-}
+/** Follow or unfollow a GM (cloud/friends.ts keeps the list; cached boards and profiles start over). */
+export const setFollow = (targetId: string, on: boolean): Promise<void> => follow(targetId, on);
+onFollowsChanged(() => { boards.clear(); socialProfiles.clear(); activity.clear(); });
 
 export async function report(targetId: string, reason: string): Promise<void> {
   const client = await supa();
@@ -201,12 +186,17 @@ export function achievementRarity(): Promise<Record<string, number>> {
 export interface ActivityItem { at: string; username: string; icon?: string; color?: string; text: string }
 const BOARD_NAME: Record<string, string> = { hunt: 'the Weekly Hunt', perfect: 'the 82-0 Challenge', category: 'the original Weekly Category Challenge', perfect_hard: 'the tougher Daily 82-0', category_hard: 'the tougher Weekly Category Challenge', career: 'Career of the Week', rebuild: 'Rebuild of the Week', guess: 'Guess the Player', hilo: 'Higher or Lower', bracket: 'the Bracket Challenge' };
 /** What the GMs you follow have been up to: their latest weekly-board results and Daily Legend runs, newest first. */
-export async function friendActivity(limit = 20): Promise<ActivityItem[]> {
+export async function friendActivity(limit = 20, refresh?: string): Promise<ActivityItem[]> {
   const me = getAccount().userId;
-  if (!me) return [];
-  const client = await supa();
-  const ids = await followedIds(me);
+  // The menu phone, the inbox and the Friends page ask for the same list: one read a minute serves all three.
+  return me ? (await activity.get(me, () => fetchActivity(ACTIVITY_ROWS), refresh)).slice(0, limit) : [];
+}
+const ACTIVITY_ROWS = 30;
+const activity = requestCache<ActivityItem[]>(55_000, 4);
+async function fetchActivity(limit: number): Promise<ActivityItem[]> {
+  const ids = await followingIds();
   if (!ids.length) return [];
+  const client = await supa();
   const [weekly, daily] = await Promise.all([
     client.from('lb_weekly').select('updated_at,username,icon,color,score,board,detail').in('user_id', ids).order('updated_at', { ascending: false }).limit(limit),
     client.from('lb_daily').select('day,username,icon,color,won,wins,losses,stop').in('user_id', ids).order('day', { ascending: false }).limit(limit),

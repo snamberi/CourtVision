@@ -37,6 +37,8 @@ export function OthersHub({ saves, wallet, onOpen, onProfile, onBoards, onRelics
     ] },
     { title: 'Community', links: [
       { title: 'Leaderboards', icon: 'podium', go: onBoards },
+      { title: 'Award Races', icon: 'crown', detail: 'GM of the Week, Month and Year', go: () => { location.hash = '#/awards'; } },
+      { title: 'Award History', icon: 'medal', go: () => { location.hash = '#/awards/history'; } },
       { title: 'Friends and gifts', icon: 'menuFriends', go: onFriendList },
       ...modesIn('compete').filter(entry => entry.action.kind === 'screen' && entry.id !== 'ranked').map(entry =>
         ({ title: entry.title, icon: entry.icon, go: () => onOpen(entry) })),

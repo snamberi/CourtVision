@@ -21,6 +21,7 @@ import { ProfilePanel } from '../ProfilePanel';
 import { TrophyCase } from '../TrophyCase';
 import { RelicShelf } from '../relics/RelicShelf';
 import { cloudEnabled } from '../../cloud/account';
+import { AccountBar } from '../cloud/Accounts';
 import { noteCareers } from '../../profile/profile';
 import { modeStats, MODE_ACHIEVEMENTS, isEarned } from '../../profile/modeAchievements';
 import { FEATS_EVENT } from '../../profile/feats';
@@ -75,6 +76,7 @@ export function ProfileHub({ onExit, onCloset, initialTab = 'profile' }: { onExi
   return <div className="hunt extras-room locker">
     <MenuHeading title="Player Profile" onBack={onExit}
       actions={onCloset && <button type="button" className="arena-secondary" onClick={onCloset}>Closet</button>} />
+    <AccountBar />
     <SectionLinks label="Profile sections" options={TABS} current={tab} onSelect={setTab} />
     <PageJumps />
 

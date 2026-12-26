@@ -1,42 +1,40 @@
 /*
- * Friend gifts and profile visitors (server/social.ts). A gift is free for the sender: 150 coins and a Lucky Spin
+ * Friend gifts, invite links and profile visitors (server/social.ts). A gift is free for the sender: 150 coins and a Lucky Spin
  * for the friend, ten friends a day. Collected gifts go straight into the Relic Vault.
  */
-import { accessToken, getAccount, supa } from './account';
+import { accessToken, getAccount } from './account';
 import { claimRewardRpc } from './deliveries';
 import { noteFeat } from '../profile/feats';
+import type { FriendCard } from './friends';
 
-export interface Friend { userId: string; username: string; level: number; icon?: string; color?: string; title?: string; avatar?: string; lastSeen?: string }
-export interface WaitingGift { message?: string; spins?: number; gems?: number; items?: string[]; cosmetics?: string[]; giveaway?: boolean; id: string; from: string; coins: number; lucky: number; at: string }
+export interface WaitingGift { message?: string; spins?: number; gems?: number; items?: string[]; cosmetics?: string[]; giveaway?: boolean; id: string; from: string; /** The sender's account (none on a giveaway). */ fromId?: string; coins: number; lucky: number; at: string }
 export interface GiftStatus { day: string; sentTo: string[]; left: number; perDay: number; waiting: WaitingGift[] }
 
-async function call<T>(body: Record<string, unknown>): Promise<T> {
+async function call<T>(body: Record<string, unknown>, signedOut = false): Promise<T> {
   const token = accessToken();
-  if (!token) throw new Error('Sign in first.');
-  const res = await fetch('/api/social', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+  if (!token && !signedOut) throw new Error('Sign in first.');
+  const res = await fetch('/api/social', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
   const out = await res.json().catch(() => null) as (T & { error?: string }) | null;
   if (!res.ok || !out) throw new Error(out?.error ?? `Something went wrong (${res.status}).`);
   return out;
 }
 
-/** The GMs you follow, with their character, level and when they were last online. */
-export async function loadFriends(): Promise<Friend[]> {
-  const me = getAccount().userId;
-  if (!me) return [];
-  const client = await supa();
-  const { data: f } = await client.from('follows').select('target_id').eq('user_id', me);
-  const ids = ((f ?? []) as { target_id: string }[]).map(x => x.target_id).slice(0, 200);
-  if (!ids.length) return [];
-  const { data } = await client.from('lb_users').select('id, username, level, icon, color, title, avatar, stats').in('id', ids);
-  return ((data ?? []) as { id: string; username: string; level: number; icon?: string; color?: string; title?: string; avatar?: string; stats?: { lastSeen?: string } }[])
-    .map(x => ({ userId: x.id, username: x.username, level: x.level, icon: x.icon, color: x.color, title: x.title, avatar: x.avatar, lastSeen: x.stats?.lastSeen }))
-    .sort((a, b) => (Date.parse(b.lastSeen ?? '') || 0) - (Date.parse(a.lastSeen ?? '') || 0) || a.username.localeCompare(b.username));
+let askingGifts: Promise<GiftStatus> | null = null;
+/** Today's gifts. The menu phone and the inbox ask at the same moment: they share one request. */
+export function loadGifts(): Promise<GiftStatus> {
+  askingGifts ??= call<GiftStatus>({ action: 'gifts' }).finally(() => { askingGifts = null; });
+  return askingGifts;
 }
-
-export const loadGifts = () => call<GiftStatus>({ action: 'gifts' });
 export async function sendGift(to: string): Promise<{ ok: true; left: number }> {
   const out = await call<{ ok: true; left: number }>({ action: 'send', to });
   noteFeat('giftsSent', 1);
+  return out;
+}
+
+/** Sends today's gift to several GMs at once (the ones already gifted today are skipped). */
+export async function sendGifts(to: string[]): Promise<{ ok: true; sent: string[]; left: number }> {
+  const out = await call<{ ok: true; sent: string[]; left: number }>({ action: 'send-many', to });
+  if (out.sent.length) noteFeat('giftsSent', out.sent.length);
   return out;
 }
 
@@ -60,6 +58,13 @@ export function noteProfileView(target: string): void {
 }
 export const loadVisitors = () => call<{ today: number; week: number }>({ action: 'visitors' });
 
+/*
+ * Invite links: a link you make says "the GM who made this wants to be friends" and is signed by the server, so nobody
+ * can make one in your name and nothing is stored. Opening it asks first; accepting makes both of you follow each other.
+ */
+export const createInvite = () => call<{ code: string; days: number }>({ action: 'invite' });
+export const readInvite = (code: string) => call<{ from: FriendCard }>({ action: 'invite-info', code }, true).then(r => r.from);
+export const acceptInvite = (code: string) => call<{ ok: true; id: string; username: string }>({ action: 'invite-accept', code });
 type OwnerReward = { message: string; coins: number; spins: number; lucky: number; gems: number; items: string[]; cosmetics: string[] };
 export const sendOwnerGift = (gift: OwnerReward & { to: string }) => call<{ ok: true }>({ action: 'owner-send', ...gift });
 export const publishGiveaway = (gift: OwnerReward & { title: string }) =>

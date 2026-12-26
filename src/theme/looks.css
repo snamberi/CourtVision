@@ -307,8 +307,9 @@ a.menu-phone-app { text-decoration: none; }
 :root .menu-masthead .menu-settings { width: 38px; min-width: 38px; padding: 0; justify-content: center; }
 /* ---- Friends page (#/friends) ---- */
 .friends-page .friends-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 1180px; margin: 0 auto; width: 100%; }
-.friends-page .friends-grid > .friends-list, .friends-page .friends-grid > .friends-signin { grid-column: 1 / -1; }
-.friends-page .locker-bay { margin: 0; }
+.friends-page .friends-grid > .friends-list, .friends-page .friends-grid > .friends-signin, .friends-page .friends-grid > .friends-suggest { grid-column: 1 / -1; }
+.friends-page .friends-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 900px; margin: 0 auto; width: 100%; }
+.friends-page .locker-bay { margin: 0; grid-template-columns: minmax(0, 1fr); }
 .friends-signin p { margin: 0 0 12px; color: var(--look-muted); }
 .friends-ways ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .friends-ways li { display: grid; gap: 3px; padding: 10px 12px; background-color: var(--look-raised); border: 1px solid var(--look-line); }
