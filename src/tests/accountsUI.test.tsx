@@ -18,6 +18,8 @@ vi.mock('../cloud/accountSwitch', async () => {
 });
 import { CloudRoot, AGE_OK_KEY } from '../components/cloud/CloudRoot';
 import { AccountBar } from '../components/cloud/Accounts';
+import { OthersHub } from '../components/menu/OthersHub';
+import { loadRelics } from '../relics/relics';
 import { REGISTRY_KEY, updateRegistry } from '../cloud/accountSlots';
 import { closeSignIn, openAccounts, openSignIn } from '../cloud/signIn';
 import { showNote } from '../cloud/accountSwitch';
@@ -89,6 +91,12 @@ describe('the account list', () => {
   });
 });
 
+it('More has the account list under Account', async () => {
+  saved({ 0: ann }); const go = () => {};
+  render(<><OthersHub saves={[]} wallet={loadRelics()} onOpen={go} onProfile={go} onBoards={go} onRelics={go} onShop={go} onCloset={go} onLocker={go} onFriendList={go} onRoad={go} onAchievements={go} onSettings={go} onPhone={go} /><CloudRoot /></>);
+  fireEvent.click(screen.getByRole('button', { name: /Accounts/ }));
+  expect(await screen.findByRole('dialog', { name: 'Accounts on this device' })).toBeTruthy();
+});
 it('a sign-in that has ended opens the sign-in window with whose it was', async () => {
   account = { ...base, status: 'signedOut', userId: null, profile: null, expired: true }; saved({ 0: ann });
   render(<CloudRoot />);

@@ -6,6 +6,8 @@ import type { SaveSummary } from '../../storage/saves';
 import { IS_DESKTOP_BUILD } from '../../appMode';
 import { startInstall, downloadsWindows, useInstallState } from '../../pwa/pwa';
 import { collectionProgress, type RelicState } from '../../relics/relics';
+import { cloudEnabled } from '../../cloud/account';
+import { openAccounts } from '../../cloud/signIn';
 import { Modal } from '../Modal';
 import { PixelIcon } from '../PixelIcon';
 
@@ -32,6 +34,7 @@ export function OthersHub({ saves, wallet, onOpen, onProfile, onBoards, onRelics
   const groups: { title: string; links: { title: string; icon: string; detail?: string; go: () => void }[] }[] = [
     { title: 'Account', links: [
       { title: 'Profile', icon: 'user', go: onProfile },
+      ...(cloudEnabled ? [{ title: 'Accounts', icon: 'trade', detail: 'Switch, add or sign out', go: () => openAccounts() }] : []),
       { title: 'Settings', icon: 'gear', go: onSettings },
       { title: 'Closet', icon: 'jersey', go: onCloset },
     ] },

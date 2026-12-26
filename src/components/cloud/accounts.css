@@ -4,8 +4,8 @@
 :root .account-bar b, :root .account-who b { overflow-wrap: anywhere; font: 700 15px/1.3 var(--menu-font); }
 :root .account-bar small, :root .account-who small, :root .accounts-dialog .account-count { color: var(--menu-muted); font: 500 13px/1.35 var(--menu-font); }
 :root .account-bar span { display: flex; flex-wrap: wrap; gap: 8px; }
-:root :is(.account-bar, .account-acts) button { white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; margin: 0; padding: 7px 12px; border: 1px solid var(--menu-line); border-radius: var(--menu-control-radius); background: var(--menu-raised); color: var(--menu-text); box-shadow: none; text-shadow: none; text-transform: none; font: 650 13px/1.3 var(--menu-font); }
-:root :is(.account-bar, .account-acts) button.primary { border-color: var(--menu-accent); background: var(--menu-accent); color: var(--menu-on-accent); }
+:root :is(.account-bar.account-bar, .account-acts.account-acts) button { white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; margin: 0; padding: 7px 12px; border: 1px solid var(--menu-line); border-radius: var(--menu-control-radius); background: var(--menu-raised); color: var(--menu-text); box-shadow: none; text-shadow: none; text-transform: none; font: 650 13px/1.3 var(--menu-font); }
+:root :is(.account-bar.account-bar, .account-acts.account-acts) button.primary { border-color: var(--menu-accent); background: var(--menu-accent); color: var(--menu-on-accent); }
 
 :root .account-list { display: grid; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
 :root .account-list li { padding: 10px 12px; border: 1px solid var(--menu-line); border-radius: var(--menu-card-radius); background: var(--menu-surface); }
@@ -15,7 +15,7 @@
 .account-pic { display: grid; flex: none; place-items: center; width: 48px; }
 .account-who { display: grid; flex: 1 1 180px; gap: 2px; min-width: 0; }
 .account-acts { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-left: auto; }
-:root .account-acts .account-x { width: 40px; padding: 0; background: transparent; color: var(--menu-muted); }
+:root .account-acts.account-acts button.account-x { width: 40px; padding: 0; background: transparent; color: var(--menu-muted); }
 .account-remove { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--menu-line); }
 .account-remove p { margin: 0 0 8px; }
 :root .accounts-dialog .account-count { margin-right: auto; }
