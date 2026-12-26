@@ -58,7 +58,7 @@
 .arena-brand img { width: 31px; height: 31px; object-fit: contain; image-rendering: pixelated; }
 .arena-header-tools, .arena-header-icons, .arena-wallet { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .arena-header-tools { gap: 11px; }
-:root .cv-arena .arena-header button:not(.account-chip) {
+:root .cv-arena .arena-header :is(button:not(.account-chip), a.arena-dev) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -74,9 +74,11 @@
   box-shadow: none;
   font: 600 12px/1.2 var(--menu-font);
 }
-:root .cv-arena .arena-header button:not(.account-chip):hover { color: var(--menu-text); background: var(--menu-raised); }
+:root .cv-arena .arena-header :is(button:not(.account-chip), a.arena-dev):hover { color: var(--menu-text); background: var(--menu-raised); }
 :root .cv-arena .arena-header .account-chip { min-height: 36px; margin: 0; padding: 6px 11px; border: 1px solid var(--menu-line); border-radius: 8px; background: var(--menu-surface); color: var(--menu-text); font: 650 12px var(--menu-font); box-shadow: none; white-space: nowrap; }
 :root .cv-arena .arena-header .account-chip:hover { background: var(--menu-raised); }
+:root .cv-arena .arena-header a.arena-dev { padding-inline: 8px; color: var(--menu-accent); text-decoration: none; }
+:root .cv-arena .arena-header a.arena-dev[aria-disabled] { opacity: .45; }
 .arena-wallet img { width: 18px; height: 18px; object-fit: contain; image-rendering: pixelated; }
 .arena-wallet b { font-variant-numeric: tabular-nums; }
 .arena-header-icons { gap: 2px; }
@@ -283,8 +285,9 @@
   .arena-brand { gap: 5px; font-size: 16px; }
   .arena-brand img { width: 25px; height: 25px; }
   .arena-header-tools { gap: 3px; }
-  :root .cv-arena .arena-header button:not(.account-chip) { min-width: 34px; min-height: 40px; padding: 3px; }
-  .arena-player, .arena-wallet, :root .cv-arena .arena-header button.arena-install { display: none; }
+  :root .cv-arena .arena-header :is(button:not(.account-chip), a.arena-dev) { min-width: 34px; min-height: 40px; padding: 3px; }
+  .arena-player, .arena-wallet, .arena-dev > span, :root .cv-arena .arena-header button.arena-install { display: none; }
+  :root .cv-arena .arena-header a.arena-dev { padding-inline: 3px; }
   .arena-nav-inner { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; padding-inline: 8px; }
   :root .arena-nav-inner button { flex-direction: column; gap: 3px; min-height: 54px; padding: 4px 0; font-size: 11px; }
   .arena-content { padding-block-start: 24px; }
@@ -300,6 +303,10 @@
   .arena-footer > small { margin-left: 0; }
 }
 
+@media (max-width: 430px) {
+  /* The owner offline: "Sign in" and the Dev Panel both stand here, so the name makes room and the logo stays. */
+  .arena-header:has(.arena-dev):has(.account-chip) .arena-brand span { display: none; }
+}
 @media (forced-colors: active) {
   .arena-nav-inner button[aria-current], .arena-filters button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -3px; }
 }
