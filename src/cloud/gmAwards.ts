@@ -34,12 +34,18 @@ export interface GmAward {
   title?: string;
   icon?: string;
   color?: string;
+  /** Their character's look code. */
+  avatar?: string;
   /** Award score x 100 (1-10000), or the Legacy score for Legacy Maker. */
   value: number;
   /** Legacy Maker: the Career player's name. */
   detail?: string;
   /** Other awards: what the winner gained in the period. */
   gains?: GmAwardGains;
+  /** Second place and their value, for single awards given since Update 51.2 (or up to a week before it). */
+  runnerUp?: { username?: string; value: number };
+  /** How many GMs were in the race. */
+  field?: number;
   awardedAt: string;
 }
 
@@ -64,9 +70,10 @@ export function readGmAward(row: unknown): GmAward | null {
   if (!Number.isInteger(place) || place < 1 || place > (isTeamAward(kind) ? 5 : 1)) return null;
   if (typeof r.user_id !== 'string' || !r.user_id || typeof r.username !== 'string' || !r.username || !Number.isFinite(value) || value <= 0) return null;
   if (kind !== 'legacy' && value > 10_000) return null;
-  const legacy = kind === 'legacy';
-  return { kind, period: r.period, place, userId: r.user_id, username: r.username, title: text(r.title), icon: text(r.icon), color: text(r.color),
-    value: Math.round(value), detail: legacy ? text(r.detail)?.slice(0, 60) : undefined, gains: legacy ? undefined : readGains(r.detail),
+  const legacy = kind === 'legacy', second = Number(r.runner_up_value ?? NaN), field = Number(r.field ?? NaN);
+  return { kind, period: r.period, place, userId: r.user_id, username: r.username, title: text(r.title), icon: text(r.icon), color: text(r.color), avatar: text(r.avatar),
+    value: Math.round(value), runnerUp: Number.isFinite(second) && second > 0 && !isTeamAward(kind) ? { username: text(r.runner_up), value: Math.round(second) } : undefined,
+    field: Number.isInteger(field) && field > 0 ? field : undefined, detail: legacy ? text(r.detail)?.slice(0, 60) : undefined, gains: legacy ? undefined : readGains(r.detail),
     awardedAt: typeof r.awarded_at === 'string' ? r.awarded_at : '' };
 }
 
@@ -135,17 +142,20 @@ export function markGmAwardsSeen(groups: readonly GmAwardGroup[]) {
 }
 
 const cache = requestCache<GmAward[]>(60_000, 1);
-/** Every award given so far (a few hundred rows a year at most). */
+/** Every award given so far, about 90 rows a year. Cloudflare's copy is asked for first (server/awards.ts), so opening the
+ *  game costs the database nothing; without it (another host, or while testing) the database is asked directly. */
 export function loadGmAwards(): Promise<GmAward[]> {
   if (!cloudEnabled) return Promise.resolve([]);
   return cache.get('all', async () => {
-    const client = await supa();
-    const { data, error } = await client.from('lb_gm_awards')
-      .select('kind,period,place,user_id,username,title,icon,color,value,detail,awarded_at')
-      .order('awarded_at', { ascending: false }).limit(2000);
-    if (error) throw error;
-    return ((data ?? []) as unknown[]).map(readGmAward).filter((a): a is GmAward => a !== null);
+    const rows = await fetch('/api/awards?view=history').then(async r => (r.ok ? await r.json() as unknown : null)).catch(() => null) ?? await askDatabase();
+    return (Array.isArray(rows) ? rows as unknown[] : []).map(readGmAward).filter((a): a is GmAward => a !== null);
   });
+}
+async function askDatabase(): Promise<unknown> {
+  const client = await supa();
+  const { data, error } = await client.from('lb_gm_awards').select('*').order('awarded_at', { ascending: false }).limit(2000);
+  if (error) throw error;
+  return data ?? [];
 }
 
 export interface NextGmAward { kinds: GmAwardKind[]; at: number }
@@ -171,21 +181,4 @@ export function recentGmAwards(awards: readonly GmAward[], perKind = 4): GmAward
     const periods = [...new Set(mine.map(a => a.period))].sort().reverse().slice(0, perKind);
     return periods.map(period => ({ kind, period, winners: mine.filter(a => a.period === period).sort((a, b) => a.place - b.place) }));
   });
-}
-
-/** GM of the Week race so far (supabase/migrations/20261223150000_gm_award_race.sql). */
-export interface AwardRaceRow { place: number; username?: string; score: number; detail: string }
-export interface AwardRace { from: string; to: string; players: number; top: AwardRaceRow[]; me: AwardRaceRow | null }
-export async function loadAwardRace(): Promise<AwardRace | null> {
-  if (!cloudEnabled) return null;
-  try {
-    const client = await supa();
-    const { data, error } = await client.rpc('cv_gm_award_race');
-    return error || !data ? null : data as AwardRace;
-  } catch { return null; }
-}
-/** What the leader gained that you haven't yet, from the two detail strings ("xp=;tr=;rp=;ww="). */
-export function raceGap(me: AwardRaceRow, leader: AwardRaceRow): { xp: number; trophies: number; ranked: number } {
-  const a = readGains(me.detail), b = readGains(leader.detail);
-  return { xp: Math.max(0, (b?.xp ?? 0) - (a?.xp ?? 0)), trophies: Math.max(0, (b?.trophies ?? 0) - (a?.trophies ?? 0)), ranked: Math.max(0, (b?.ranked ?? 0) - (a?.ranked ?? 0)) };
 }
