@@ -65,7 +65,7 @@ export function Move({ change }: { change: number | 'new' | null }) {
   return <span className={`wb-move ${change > 0 ? 'up' : 'down'}`} title={`${change > 0 ? 'Up' : 'Down'} ${Math.abs(change)} since the last daily snapshot`}><PixelIcon name={change > 0 ? 'up' : 'down'} size={12} />{Math.abs(change)}</span>;
 }
 
-export function GmName({ gm, size = 26, link = openProfile }: { gm: Pick<RaceGm, 'id' | 'username' | 'icon' | 'color' | 'title' | 'avatar'>; size?: number; link?: ((username: string) => void) | null }) {
+export function GmName({ gm, size = 26, link = openProfile }: { gm: Pick<RaceGm, 'id' | 'username' | 'color' | 'title' | 'avatar'> & { icon?: string | null }; size?: number; link?: ((username: string) => void) | null }) {
   const body = <><CodeAvatar code={gm.avatar} size={size} /><NameTag name={`@${gm.username}`} icon={gm.avatar ? null : gm.icon} color={gm.color} title={gm.title} accountId={gm.id} /></>;
   return link ? <button type="button" className="aw-gm" onClick={() => link(gm.username)} aria-label={`@${gm.username}`}>{body}</button> : <span className="aw-gm">{body}</span>;
 }
@@ -90,7 +90,7 @@ function Podium({ race }: { race: Race }) {
   return <ol className="wb-podium aw-podium" aria-label="Top three">{steps.map((r, i) => <li key={place[i]} className={`wb-step p${place[i]}`}>
     {r ? <>
       {r.gm.avatar && <span className="wb-character"><CodeAvatar code={r.gm.avatar} full size={place[i] === 1 ? 74 : 58} title={`${r.gm.username}'s character`} /></span>}
-      <span className="wb-who"><GmName gm={{ ...r.gm, avatar: undefined, title: undefined }} /></span>
+      <span className="wb-who"><GmName gm={{ ...r.gm, avatar: undefined, title: undefined, icon: r.gm.avatar ? null : r.gm.icon }} /></span>
       <b className="wb-pscore">{points(r.score)} <small>{place[i] === 1 ? 'leads' : `${points(race.rows[0].score - r.score)} behind`}</small></b>
       <Move change={raceMove(race, r)} />
     </> : <span className="aw-open">Open</span>}

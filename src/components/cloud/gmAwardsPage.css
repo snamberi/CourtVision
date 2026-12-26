@@ -30,6 +30,8 @@
 .aw-holder small { color: var(--menu-muted); }
 
 .aw-podium { margin-top: 20px; }
+.aw-podium .wb-step { grid-template-columns: minmax(0, 1fr); }
+.aw-podium .wb-pscore { max-width: 100%; }
 .aw-podium .wb-who { width: 100%; }
 .aw-podium .aw-gm { justify-content: center; max-width: 100%; }
 .aw-podium .aw-open { color: var(--menu-muted); font-size: 13px; }
@@ -207,5 +209,7 @@
   .aw-decorated .aw-medals { grid-area: 2 / 2 / 3 / 4; }
   .aw-filters p { width: 100%; margin: 0; }
   .aw-plaque { padding: 14px; }
+  /* A third of a phone is about 90px: the name gets all of it, and the gap goes under the score. */
   .aw-podium .aw-gm { font-size: 12px; }
+  .aw-podium .wb-pscore small { display: block; }
 }
