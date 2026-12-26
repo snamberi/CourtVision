@@ -1,3 +1,4 @@
+import { FollowButton } from './friends/FollowButton';
 import { MenuHeading } from '../menu/MenuScreen';
 import '../extrasRooms.css';
 import { ClanRewards } from './ClanRewards';
@@ -168,7 +169,7 @@ function MyClub({ club, onUser, onChange }: { club: Club; onUser: (u: string) =>
     <h3 className="hunt-subhead">Members</h3>
     {members == null ? <p className="hint-text">Loading the members…</p> : <ol className="club-members">{members.map(m => <li key={m.userId} className={m.userId === me ? 'you' : ''}>
       <button className="link-button" onClick={() => onUser(m.username)}><NameTag name={`@${m.username}`} accountId={m.userId} icon={m.icon} color={m.color} title={m.title} /></button>
-      <small>LV {m.level}{m.owner ? ' · leader' : ''}</small><b>{m.points}</b>
+      <small>LV {m.level}{m.owner ? ' · leader' : ''} <FollowButton id={m.userId} username={m.username} compact /></small><b>{m.points}</b>
       {owner && !m.owner && <button className="link-button" onClick={() => void kick(m)} aria-label={`Remove @${m.username}`}>Remove</button>}
     </li>)}</ol>}
     {owner && <LeaderTools club={club} onEdit={() => setEditing(true)} />}

@@ -144,7 +144,7 @@ export function MainMenu({ section, onSection, onStart, saves, onOpenContinue, o
     </footer>
     {phone && <Modal label="Menu phone" onClose={() => setPhone(false)} className="arena-dialog arena-phone-dialog">
       <div className="arena-dialog-head"><h2>Menu phone</h2><button onClick={() => setPhone(false)}>Close</button></div>
-      <MenuPhone onClans={() => openMode(modeById('clubs')!)} onFriendList={onFriendList} onCloset={onCloset} onBoards={boards} onFriends={onFriends} onProfile={onProfile}
+      <MenuPhone onClans={() => openMode(modeById('clubs')!)} onCloset={onCloset} onBoards={boards} onFriends={onFriends} onProfile={onProfile}
         onRelics={onRelics} onShop={onShop} onRoad={onRoad} onSettings={onSettings} onWhatsNew={() => { location.hash = '#/updates'; }} onAchievements={achievements} streak={visit.v.streak} />
     </Modal>}
     {seasonPay.cosmetics.length > 0 && <Suspense fallback={null}><SeasonTierUp cosmetics={seasonPay.cosmetics} spins={seasonPay.spins} onClose={() => setSeasonPay({ spins: 0, cosmetics: [] })} onOpenPass={() => onRoad('season')} /></Suspense>}

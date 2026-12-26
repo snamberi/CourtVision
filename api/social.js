@@ -8054,15 +8054,22 @@ const notSetUp = (e) => /PGRST205|42P01|relation .* does not exist|Could not fin
 async function handleSocial(req, env, now = /* @__PURE__ */ new Date(), f = fetch) {
 	if (!env) return json({ error: "Accounts are not set up on this site yet." }, 503);
 	if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
-	const token = bearer(req);
-	const user = token ? await getUser(env, token, f).catch(() => null) : null;
-	if (!user) return json({ error: "Please sign in again." }, 401);
 	let body;
 	try {
-		body = JSON.parse(await req.text());
+		body = JSON.parse(await req.text()) ?? {};
 	} catch {
 		return json({ error: "Bad request." }, 400);
 	}
+	if (body.action === "invite-info") try {
+		const from = await readInvite(env, body.code, now);
+		const card = from && await publicCard(env, from, f);
+		return card ? json({ from: card }) : json({ error: INVITE_OVER }, 410);
+	} catch {
+		return json({ error: "Something went wrong. Try again in a moment." }, 500);
+	}
+	const token = bearer(req);
+	const user = token ? await getUser(env, token, f).catch(() => null) : null;
+	if (!user) return json({ error: "Please sign in again." }, 401);
 	const me = user.id, day = dayOf(now);
 	try {
 		if (body.action === "gifts") {
@@ -8076,6 +8083,7 @@ async function handleSocial(req, env, now = /* @__PURE__ */ new Date(), f = fetc
 				waiting: waiting.map((g) => ({
 					id: g.id,
 					from: g.sender ? names.get(g.sender) ?? "A friend" : "CourtVision",
+					fromId: g.sender ?? void 0,
 					giveaway: g.sender === null,
 					coins: g.coins,
 					lucky: g.lucky,
@@ -8180,6 +8188,59 @@ async function handleSocial(req, env, now = /* @__PURE__ */ new Date(), f = fetc
 				left: 10 - sent.length - 1
 			});
 		}
+		if (body.action === "send-many") {
+			const asked = Array.isArray(body.to) ? [...new Set(body.to)].filter((id) => typeof id === "string" && UUID.test(id) && id !== me).slice(0, 50) : [];
+			if (!asked.length) return json({ error: "Pick a friend to send a gift to." }, 400);
+			const [follows, sent] = await Promise.all([rest(env, "GET", `follows?user_id=eq.${me}&target_id=in.(${asked.join(",")})&select=target_id`, void 0, void 0, f), rest(env, "GET", `gifts?sender=eq.${me}&day=eq.${day}&select=recipient`, void 0, void 0, f)]);
+			const mine = new Set(follows.map((x) => x.target_id)), done = new Set(sent.map((x) => x.recipient)), left = Math.max(0, 10 - sent.length);
+			const to = asked.filter((id) => mine.has(id) && !done.has(id)).slice(0, left);
+			if (!to.length) return left ? json({
+				ok: true,
+				sent: [],
+				left
+			}) : json({ error: `That's 10 gifts today. More tomorrow!` }, 429);
+			await rest(env, "POST", "gifts?on_conflict=sender,recipient,day", to.map((id) => ({
+				sender: me,
+				recipient: id,
+				day,
+				coins: 150,
+				lucky: 1,
+				created_at: now.toISOString()
+			})), "resolution=ignore-duplicates,return=minimal", f);
+			return json({
+				ok: true,
+				sent: to,
+				left: left - to.length
+			});
+		}
+		if (body.action === "invite") return json({
+			code: await makeInvite(env, me, now),
+			days: 7
+		});
+		if (body.action === "invite-accept") {
+			const from = await readInvite(env, body.code, now);
+			const card = from && await publicCard(env, from, f);
+			if (!from || !card) return json({ error: INVITE_OVER }, 410);
+			if (from === me) return json({ error: "That's your own invite link. Send it to a friend." }, 400);
+			try {
+				await rest(env, "POST", "follows?on_conflict=user_id,target_id", [{
+					user_id: me,
+					target_id: from
+				}, {
+					user_id: from,
+					target_id: me
+				}], "resolution=ignore-duplicates,return=minimal", f);
+			} catch (e) {
+				const said = /"message":\s*"([^"]{1,160})"/.exec(String(e))?.[1];
+				if (/P0001/.test(String(e)) && said) return json({ error: said }, 403);
+				throw e;
+			}
+			return json({
+				ok: true,
+				id: from,
+				username: card.username
+			});
+		}
 		if (body.action === "claim") return json({ error: "Refresh CourtVision to collect gifts with recoverable receipts." }, 409);
 		if (body.action === "view") {
 			const target = String(body.target ?? "");
@@ -8206,6 +8267,41 @@ async function handleSocial(req, env, now = /* @__PURE__ */ new Date(), f = fetc
 		}, 503);
 		return json({ error: "Something went wrong. Try again in a moment." }, 500);
 	}
+}
+const INVITE_OVER = "This invite link has ended. Ask your friend for a new one.";
+const HEAD = 20;
+const MARK = 16;
+async function inviteMark(env, head) {
+	const text = new TextEncoder();
+	const key = await crypto.subtle.importKey("raw", text.encode(env.serviceKey), {
+		name: "HMAC",
+		hash: "SHA-256"
+	}, false, ["sign"]);
+	const label = text.encode("courtvision-friend-invite-1:"), data = new Uint8Array(label.length + head.length);
+	data.set(label);
+	data.set(head, label.length);
+	return new Uint8Array(await crypto.subtle.sign("HMAC", key, data)).slice(0, MARK);
+}
+async function makeInvite(env, from, now) {
+	const code = /* @__PURE__ */ new Uint8Array(36), hex = from.replace(/-/g, "");
+	for (let i = 0; i < 16; i++) code[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+	new DataView(code.buffer).setUint32(16, Math.floor(now.getTime() / 1e3) + 604800);
+	code.set(await inviteMark(env, code.slice(0, HEAD)), HEAD);
+	return btoa(String.fromCharCode(...code)).replace(/\+/g, "-").replace(/\//g, "_");
+}
+/** The account that made a code, or null when it isn't one of ours or its week is over. */
+async function readInvite(env, code, now) {
+	if (typeof code !== "string" || !/^[A-Za-z0-9_-]{48}$/.test(code)) return null;
+	const bytes = Uint8Array.from(atob(code.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+	const mark = await inviteMark(env, bytes.slice(0, HEAD));
+	let off = 0;
+	for (let i = 0; i < MARK; i++) off |= mark[i] ^ bytes[HEAD + i];
+	if (off || new DataView(bytes.buffer).getUint32(16) * 1e3 < now.getTime()) return null;
+	const hex = [...bytes.slice(0, 16)].map((b) => b.toString(16).padStart(2, "0")).join("");
+	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+async function publicCard(env, id, f) {
+	return (await rest(env, "GET", `lb_users?id=eq.${id}&select=id,username,level,icon,color,title,avatar`, void 0, void 0, f))[0] ?? null;
 }
 async function usernames(env, ids, f) {
 	const uniq = [...new Set(ids)].filter((id) => UUID.test(id));

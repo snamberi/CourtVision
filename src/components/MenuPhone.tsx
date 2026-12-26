@@ -10,23 +10,25 @@ import { MyAvatar } from './UserAvatar';
 import { StreakDialog } from './StreakDialog';
 import { totalXp, levelFor, equipped, PROFILE_EVENT, type PhoneId } from '../profile/profile';
 import { cloudEnabled, useAccount } from '../cloud/account';
+import { ACTIVITY_SEEN_KEY, loadFollows, newFollowerCount } from '../cloud/friends';
 import { loadRelics, refreshCosmeticShop, wishedToday, RELICS_EVENT, RELICS_FOCUS_KEY, SHOP_SEEN_KEY, type RelicState } from '../relics/relics';
 import { SHOP_COSMETIC_WEIGHTS } from '../relics/shopCosmetics';
 
 /*
  * The menu phone: a small pixel phone in the bottom-left corner of the main menu with its apps (Leaderboards,
- * Friends, your Profile, your daily Streak, Court Vision on TikTok and Instagram, the Relic Vault and its Shop,
+ * Friends (with your gifts and followers), your Profile, your daily Streak, Court Vision on TikTok and Instagram, the Relic Vault and its Shop,
  * Settings, What's New, Achievements, the Season Pass, the Level Road and the Trophy Road). Apps sit six to a page (two columns, three rows); swipe,
  * drag or tap the dots for the next page. Hold an app to rearrange them (drag one onto another, or tap two to swap).
  * On smaller screens it sits in the page.
  */
 const ORDER_KEY = 'cv-phone-order';
-const ACTIVITY_SEEN_KEY = 'cv-activity-seen';
 const HINT_KEY = 'cv-phone-hint';
 const today = () => new Date().toISOString().slice(0, 10);
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const write = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage blocked */ } };
-const savedOrder = (): string[] => { try { const v = JSON.parse(read(ORDER_KEY) ?? '[]'); return Array.isArray(v) ? v.filter(x => typeof x === 'string') : []; } catch { return []; } };
+/** Friend list and Activity were apps of their own: a place saved for one of them is the Friends app's now. */
+const currentKeys = (saved: unknown): string[] => (Array.isArray(saved) ? [...new Set(saved.filter((x): x is string => typeof x === 'string').map(k => (k === 'friendlist' || k === 'activity' ? 'friends' : k)))] : []);
+const savedOrder = (): string[] => { try { return currentKeys(JSON.parse(read(ORDER_KEY) ?? '[]')); } catch { return []; } };
 const PER_PAGE = 6;
 
 
@@ -55,8 +57,8 @@ const InstagramGlyph = () => <svg viewBox="0 0 16 16" width="20" height="20" sha
 
 const clock = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 
-export function MenuPhone({ onClans, onFriendList, onCloset, onBoards, onFriends, onProfile, onRelics, onShop, onRoad, onSettings, onWhatsNew, onAchievements, streak }: {
-  onClans?: () => void; onFriendList?: () => void; onCloset?: () => void; onBoards?: () => void; onFriends?: () => void; onProfile?: () => void; onRelics?: () => void; onShop?: () => void;
+export function MenuPhone({ onClans, onCloset, onBoards, onFriends, onProfile, onRelics, onShop, onRoad, onSettings, onWhatsNew, onAchievements, streak }: {
+  onClans?: () => void; onCloset?: () => void; onBoards?: () => void; onFriends?: () => void; onProfile?: () => void; onRelics?: () => void; onShop?: () => void;
   onRoad?: (road: 'level' | 'trophy' | 'season') => void;
   onSettings?: () => void; onWhatsNew?: () => void; onAchievements?: () => void;
   streak: { current: number; best: number };
@@ -88,33 +90,27 @@ export function MenuPhone({ onClans, onFriendList, onCloset, onBoards, onFriends
   const [newsNew] = useState(() => { return hasUnseenRelease(); });
   const openShop = onShop ?? (() => { try { sessionStorage.setItem(RELICS_FOCUS_KEY, 'shop'); } catch { /* storage blocked */ } onRelics?.(); });
   const luckySpins = relics.lucky;
-  // Friend activity: new results from the GMs you follow since you last looked (signed-in accounts only).
+  // The Friends app: gifts waiting and new followers as its number, and a dot when the GMs you follow have new results.
   const account = useAccount();
-  const [activity, setActivity] = useState(0);
+  const [friends, setFriends] = useState({ gifts: 0, followers: 0, activity: false });
   useEffect(() => {
     if (!cloudEnabled || account.status !== 'signedIn' || !onFriends) return;
     let live = true;
-    void import('../cloud/boards').then(m => m.friendActivity(20)).then(items => { if (live) { const seen = read(ACTIVITY_SEEN_KEY) ?? ''; setActivity(items.filter(i => i.at > seen).length); } }, () => {});
+    const note = (x: Partial<typeof friends>) => { if (live) setFriends(f => ({ ...f, ...x })); };
+    void import('../cloud/boards').then(m => m.friendActivity(20)).then(items => { const seen = read(ACTIVITY_SEEN_KEY) ?? ''; note({ activity: items.some(i => i.at > seen) }); }, () => {});
+    void import('../cloud/social').then(m => m.loadGifts()).then(g => note({ gifts: g.waiting.length }), () => {});
+    void loadFollows().then(s => note({ followers: newFollowerCount(s) }), () => {});
     return () => { live = false; };
   }, [account.status, onFriends]);
-  // Gifts from friends waiting to be collected: a badge on the Friend list app.
-  const [giftsWaiting, setGiftsWaiting] = useState(0);
-  useEffect(() => {
-    if (!cloudEnabled || account.status !== 'signedIn' || !onFriendList) return;
-    let live = true;
-    import('../cloud/social').then(m => m.loadGifts()).then(g => { if (live) setGiftsWaiting(g.waiting.length); }, () => {});
-    return () => { live = false; };
-  }, [account.status, onFriendList]);
-  const openActivity = () => { write(ACTIVITY_SEEN_KEY, new Date().toISOString()); setActivity(0); onFriends?.(); };
+  const friendsBadge = friends.gifts + friends.followers;
+  const friendsLabel = ['Friends', friends.gifts && `${friends.gifts} gift${friends.gifts === 1 ? '' : 's'} waiting`, friends.followers && `${friends.followers} new follower${friends.followers === 1 ? '' : 's'}`, friends.activity && 'new results'].filter(Boolean).join(', ');
   const dot = <i className="app-dot" aria-hidden="true" />;
 
   type App = { key: string; node: ReactNode };
   const all: App[] = ([
     onBoards && { key: 'boards', node: <button className="menu-phone-app" onClick={onBoards}><span className="app-tile boards"><PixelIcon name="trophy" size={20} /></span><small>Boards</small></button> },
-    onFriends && cloudEnabled && account.status === 'signedIn' && { key: 'activity', node: <button className="menu-phone-app" onClick={openActivity} aria-label={`Friend activity${activity ? `, ${activity} new` : ''}`}><span className="app-tile activity"><PixelIcon name="list" size={20} />{activity > 0 && <em className="app-badge">{activity > 9 ? '9+' : activity}</em>}</span><small>Activity</small></button> },
-    onFriendList && { key: 'friendlist', node: <button className="menu-phone-app" onClick={onFriendList} aria-label={`Friend list${giftsWaiting ? `, ${giftsWaiting} gift${giftsWaiting === 1 ? '' : 's'} waiting` : ''}`}><span className="app-tile friendlist"><PixelIcon name="heart" size={20} />{giftsWaiting > 0 && <em className="app-badge">{giftsWaiting > 9 ? '9+' : giftsWaiting}</em>}</span><small>Friend list</small></button> },
     onCloset && { key: 'closet', node: <button className="menu-phone-app" onClick={onCloset}><span className="app-tile closet"><MyAvatar size={26} mode="full" animate={false} title="" /></span><small>Closet</small></button> },
-    onFriends && { key: 'friends', node: <button className="menu-phone-app" onClick={onFriends}><span className="app-tile friends"><PixelIcon name="team" size={20} /></span><small>Friends</small></button> },
+    onFriends && { key: 'friends', node: <button className="menu-phone-app" onClick={onFriends} aria-label={friendsLabel}><span className="app-tile friends"><PixelIcon name="heart" size={20} />{friendsBadge > 0 ? <em className="app-badge">{friendsBadge > 9 ? '9+' : friendsBadge}</em> : friends.activity && dot}</span><small>Friends</small></button> },
     onProfile && { key: 'profile', node: <button className="menu-phone-app" onClick={onProfile} aria-label={`Profile, level ${level}`}><span className="app-tile profile"><MyAvatar size={26} mode="portrait" animate={false} title="" /><em>{level}</em></span><small>Profile</small></button> },
     { key: 'streak', node: <button className="menu-phone-app" onClick={() => setStreakOpen(true)} aria-haspopup="dialog" aria-label={`Daily streak: ${days} day${days === 1 ? '' : 's'}, best ${streak.best}`} title={`Daily streak: ${days} day${days === 1 ? '' : 's'} in a row (best ${streak.best})`}>
       <span className="app-tile streak"><PixelIcon name="flame" size={18} /><em>{days}</em></span><small>{days === 1 ? '1 day' : `${days} days`}</small>
@@ -132,14 +128,14 @@ export function MenuPhone({ onClans, onFriendList, onCloset, onBoards, onFriends
     onRoad && { key: 'levelroad', node: <button className="menu-phone-app" onClick={() => onRoad('level')} aria-label={`Level Road, level ${level}`}><span className="app-tile levelroad"><PixelIcon name="chart" size={20} /><em>{level}</em></span><small>Level Road</small></button> },
     onRoad && { key: 'trophyroad', node: <button className="menu-phone-app" onClick={() => onRoad('trophy')}><span className="app-tile trophyroad"><PixelIcon name="trophy" size={20} /></span><small>Trophy Road</small></button> },
     { key: 'courtchat', node: <button ref={chatButton} className="menu-phone-app" onClick={() => { setEditing(false); setChatOpen(true); }}><span className="app-tile friends"><PixelIcon name="team" size={20} /></span><small>CourtChat</small></button> },
-    { key: 'notifications', node: <NotificationApp onFriends={onFriends} onFriendList={onFriendList} /> },
+    { key: 'notifications', node: <NotificationApp onFriends={onFriends} onFriendList={onFriends} /> },
     onClans && { key: 'clans', node: <button className="menu-phone-app" onClick={onClans}><span className="app-tile friends"><PixelIcon name="team" size={20} /></span><small>Clans</small></button> },
   ] as (App | false | undefined)[]).filter((x): x is App => !!x);
 
   // Your order (saved), then any app it doesn't know yet.
   const [order, setOrder] = useState<string[]>(savedOrder);
-  const [pins, setPins] = useState<string[]>(() => {try {const x: unknown = JSON.parse(read('cv-phone-pins') ?? '[]'); return Array.isArray(x) ? [...new Set(x.filter((k): k is string => typeof k === 'string'))].slice(0,4) : [];} catch {return [];}});
-  const pinLabels: Record<string,string> = { friendlist:'Friend list', levelroad:'Level Road', trophyroad:'Trophy Road', pass:'Season Pass', relics:'Relic Vault', news: "What's new", courtchat:'CourtChat', tiktok:'TikTok', youtube:'YouTube' };
+  const [pins, setPins] = useState<string[]>(() => {try {return currentKeys(JSON.parse(read('cv-phone-pins') ?? '[]')).slice(0,4);} catch {return [];}});
+  const pinLabels: Record<string,string> = { friends:'Friends', levelroad:'Level Road', trophyroad:'Trophy Road', pass:'Season Pass', relics:'Relic Vault', news: "What's new", courtchat:'CourtChat', tiktok:'TikTok', youtube:'YouTube' };
   const keys = all.map(a => a.key);
   const original = [...order.filter(k => keys.includes(k)), ...keys.filter(k => !order.includes(k))];
   const sorted = [...pins.filter(k => keys.includes(k)), ...original.filter(k => !pins.includes(k))];

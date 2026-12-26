@@ -1,6 +1,7 @@
 import { supa, getAccount } from './account';
 import { perfectWeeklyBoard } from '../perfect/rules';
 import { weekKey } from '../retention/week';
+import { followingIds, loadCards } from './friends';
 
 /*
  * Friend rivalry alerts: the GMs you follow who are ahead of you on this week's boards (and today's Daily Legend).
@@ -37,10 +38,9 @@ export function rivalAlerts(me: string, weekly: Row[], daily: Row[], week: strin
 export async function loadRivalAlerts(now = new Date()): Promise<RivalAlert[]> {
   const me = getAccount().userId;
   if (!me) return [];
-  const client = await supa();
-  const { data: f } = await client.from('follows').select('target_id').eq('user_id', me);
-  const friends = ((f ?? []) as { target_id: string }[]).map(x => x.target_id);
+  const friends = await followingIds();
   if (!friends.length) return [];
+  const client = await supa();
   const ids = [me, ...friends.slice(0, 200)], week = weekKey(now), day = now.toISOString().slice(0, 10);
   const [w, d] = await Promise.all([
     client.from('lb_weekly').select('user_id, username, score, board').eq('week', week).in('user_id', ids),
@@ -78,12 +78,6 @@ export async function loadHeadToHead(rival: WeeklyRival, now = new Date()) {
 }
 /** The GMs you follow, for picking a rival. */
 export async function loadFollowing(): Promise<WeeklyRival[]> {
-  const me = getAccount().userId;
-  if (!me) return [];
-  const client = await supa();
-  const { data: f } = await client.from('follows').select('target_id').eq('user_id', me);
-  const ids = ((f ?? []) as { target_id: string }[]).map(x => x.target_id).slice(0, 200);
-  if (!ids.length) return [];
-  const { data } = await client.from('lb_users').select('id, username').in('id', ids);
-  return ((data ?? []) as { id: string; username: string }[]).map(x => ({ userId: x.id, username: x.username })).sort((a, b) => a.username.localeCompare(b.username));
+  if (!getAccount().userId) return [];
+  return (await loadCards((await followingIds()).slice(0, 200))).map(x => ({ userId: x.id, username: x.username })).sort((a, b) => a.username.localeCompare(b.username));
 }
