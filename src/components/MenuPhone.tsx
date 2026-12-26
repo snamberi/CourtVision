@@ -9,8 +9,7 @@ import { PixelIcon } from './PixelIcon';
 import { MyAvatar } from './UserAvatar';
 import { StreakDialog } from './StreakDialog';
 import { totalXp, levelFor, equipped, PROFILE_EVENT, type PhoneId } from '../profile/profile';
-import { cloudEnabled, useAccount } from '../cloud/account';
-import { ACTIVITY_SEEN_KEY, loadFollows, newFollowerCount } from '../cloud/friends';
+import { FriendsApp } from './cloud/friends/FriendsApp';
 import { loadRelics, refreshCosmeticShop, wishedToday, RELICS_EVENT, RELICS_FOCUS_KEY, SHOP_SEEN_KEY, type RelicState } from '../relics/relics';
 import { SHOP_COSMETIC_WEIGHTS } from '../relics/shopCosmetics';
 
@@ -90,27 +89,13 @@ export function MenuPhone({ onClans, onCloset, onBoards, onFriends, onProfile, o
   const [newsNew] = useState(() => { return hasUnseenRelease(); });
   const openShop = onShop ?? (() => { try { sessionStorage.setItem(RELICS_FOCUS_KEY, 'shop'); } catch { /* storage blocked */ } onRelics?.(); });
   const luckySpins = relics.lucky;
-  // The Friends app: gifts waiting and new followers as its number, and a dot when the GMs you follow have new results.
-  const account = useAccount();
-  const [friends, setFriends] = useState({ gifts: 0, followers: 0, activity: false });
-  useEffect(() => {
-    if (!cloudEnabled || account.status !== 'signedIn' || !onFriends) return;
-    let live = true;
-    const note = (x: Partial<typeof friends>) => { if (live) setFriends(f => ({ ...f, ...x })); };
-    void import('../cloud/boards').then(m => m.friendActivity(20)).then(items => { const seen = read(ACTIVITY_SEEN_KEY) ?? ''; note({ activity: items.some(i => i.at > seen) }); }, () => {});
-    void import('../cloud/social').then(m => m.loadGifts()).then(g => note({ gifts: g.waiting.length }), () => {});
-    void loadFollows().then(s => note({ followers: newFollowerCount(s) }), () => {});
-    return () => { live = false; };
-  }, [account.status, onFriends]);
-  const friendsBadge = friends.gifts + friends.followers;
-  const friendsLabel = ['Friends', friends.gifts && `${friends.gifts} gift${friends.gifts === 1 ? '' : 's'} waiting`, friends.followers && `${friends.followers} new follower${friends.followers === 1 ? '' : 's'}`, friends.activity && 'new results'].filter(Boolean).join(', ');
   const dot = <i className="app-dot" aria-hidden="true" />;
 
   type App = { key: string; node: ReactNode };
   const all: App[] = ([
     onBoards && { key: 'boards', node: <button className="menu-phone-app" onClick={onBoards}><span className="app-tile boards"><PixelIcon name="trophy" size={20} /></span><small>Boards</small></button> },
     onCloset && { key: 'closet', node: <button className="menu-phone-app" onClick={onCloset}><span className="app-tile closet"><MyAvatar size={26} mode="full" animate={false} title="" /></span><small>Closet</small></button> },
-    onFriends && { key: 'friends', node: <button className="menu-phone-app" onClick={onFriends} aria-label={friendsLabel}><span className="app-tile friends"><PixelIcon name="heart" size={20} />{friendsBadge > 0 ? <em className="app-badge">{friendsBadge > 9 ? '9+' : friendsBadge}</em> : friends.activity && dot}</span><small>Friends</small></button> },
+    onFriends && { key: 'friends', node: <FriendsApp onOpen={onFriends} /> },
     onProfile && { key: 'profile', node: <button className="menu-phone-app" onClick={onProfile} aria-label={`Profile, level ${level}`}><span className="app-tile profile"><MyAvatar size={26} mode="portrait" animate={false} title="" /><em>{level}</em></span><small>Profile</small></button> },
     { key: 'streak', node: <button className="menu-phone-app" onClick={() => setStreakOpen(true)} aria-haspopup="dialog" aria-label={`Daily streak: ${days} day${days === 1 ? '' : 's'}, best ${streak.best}`} title={`Daily streak: ${days} day${days === 1 ? '' : 's'} in a row (best ${streak.best})`}>
       <span className="app-tile streak"><PixelIcon name="flame" size={18} /><em>{days}</em></span><small>{days === 1 ? '1 day' : `${days} days`}</small>

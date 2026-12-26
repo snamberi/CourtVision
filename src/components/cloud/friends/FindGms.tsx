@@ -3,7 +3,7 @@ import { useAccount } from '../../../cloud/account';
 import { searchUsers } from '../../../cloud/boards';
 import { followState, loadSuggestions, rankSuggestions, refreshFollows, useFollows, type FollowState, type FriendCard } from '../../../cloud/friends';
 import { acceptInvite, createInvite, readInvite } from '../../../cloud/social';
-import { heldInvite, holdInvite, inviteUrl } from '../../../cloud/friendInvite';
+import { heldInvite, holdInvite, INVITE_EVENT, inviteUrl } from '../../../cloud/friendInvite';
 import { openSignIn } from '../../../cloud/signIn';
 import { CodeAvatar } from '../../AvatarFrame';
 import { NameTag } from '../../ProfileIcon';
@@ -97,6 +97,10 @@ export function InviteWaiting({ onDone }: { onDone?: () => void }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null);
   const drop = () => { holdInvite(null); setCode(null); };
+  useEffect(() => {
+    const opened = () => { setNote(null); setFrom(null); setCode(heldInvite()); };
+    window.addEventListener(INVITE_EVENT, opened); return () => window.removeEventListener(INVITE_EVENT, opened);
+  }, []);
   useEffect(() => {
     if (!code) return;
     let live = true;

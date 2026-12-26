@@ -524,8 +524,8 @@ function App() {
       if (clanJoin) { try { sessionStorage.setItem(CLAN_JOIN_KEY, clanJoin[1]); } catch { /* storage blocked */ } location.replace('#/clubs'); return; }
       // A friend's invite link: keep it for the Friends page, which asks before anything happens.
       const invited = hash.match(INVITE_LINK);
-      if (invited) { holdInvite(invited[1]); location.replace('#/friends'); return; }
-      if (hash === '#/friend-list') { location.replace('#/friends'); return; }
+      if (invited) holdInvite(invited[1]);
+      if (invited || hash === '#/friend-list') { setScreen('friends'); refreshSaves(); return; }
       const onlineJoin = hash.match(/^#\/online\/join\/([a-z0-9]{6})$/i);
       if (onlineJoin) {
         try { sessionStorage.setItem('courtvision:onlineInvite', onlineJoin[1].toUpperCase()); } catch { /* storage blocked */ }

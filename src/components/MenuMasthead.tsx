@@ -1,9 +1,10 @@
-import { useAccount } from '../cloud/account';
+import { cloudEnabled, useAccount } from '../cloud/account';
 import { localName, levelFor } from '../profile/profile';
 import { gemBalance, type RelicState } from '../relics/relics';
 import { AccountButton } from './cloud/AccountButton';
 import { useOwnDeveloperTitle } from './cloud/DeveloperRewards';
 import { NotificationApp } from './cloud/NotificationCentre';
+import { FriendsApp } from './cloud/friends/FriendsApp';
 import { MyAvatar } from './UserAvatar';
 import { PixelIcon } from './PixelIcon';
 import { menuArt } from '../menu/art';
@@ -38,6 +39,7 @@ export function MenuMasthead({ design, xp, wallet, onProfile, onBoards, onShop, 
       <AccountButton onCommunity={onBoards} onProfile={onProfile} boards={false} signedInChip={false} />
       <span className="arena-header-icons">
         {install !== 'installed' && <button className="arena-install" type="button" aria-label={installLabel} title={installLabel} onClick={() => void startInstall('menu')}><PixelIcon name="down" size={18} /></button>}
+        {cloudEnabled && <FriendsApp onOpen={onFriends} />}
         <NotificationApp onFriends={onFriends} onFriendList={onFriendList} />
         <button type="button" aria-label="Settings" title="Settings" onClick={onSettings}><PixelIcon name="gear" size={19} /></button>
       </span>

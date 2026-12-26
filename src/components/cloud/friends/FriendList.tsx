@@ -156,7 +156,7 @@ function NewFollowers({ onUser }: { onUser: (username: string) => void }) {
     void loadCards(ids.split(',')).then(c => { if (live) setCards(c); }, () => {});
     return () => { live = false; };
   }, [ids]);
-  useEffect(() => { if (follows.me && follows.loaded && newFollowerCount(follows)) { const { me } = follows; const t = setTimeout(() => markFollowersSeen(me!), 2000); return () => clearTimeout(t); } }, [follows]);
+  useEffect(() => { if (follows.me && follows.loaded && newFollowerCount(follows)) markFollowersSeen(follows.me); }, [follows]);
   if (!cards.length || !fresh.length) return null;
   return <section className="locker-bay new-followers" aria-label="New followers">
     <h2><PixelIcon name="heart" size={18} /> {fresh.length} new follower{fresh.length === 1 ? '' : 's'}</h2>
