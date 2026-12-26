@@ -4,6 +4,7 @@ import { GM_AWARD_ICON, GM_AWARD_KINDS, GM_AWARD_NAME, gmAwardFeat, gmAwardPerio
 import { awardRecords, gmHistory, margin, mostDecorated, yearBooks, type YearBook } from '../../cloud/awardHistory';
 import { CodeAvatar } from '../AvatarFrame';
 import { NameTag } from '../ProfileIcon';
+import { FollowButton } from './friends/FollowButton';
 import { PixelIcon } from '../PixelIcon';
 import { awardTime, Countdown, GmName } from './AwardRaces';
 
@@ -115,7 +116,7 @@ export function GmAwardHistory({ awards, name, onGm, onAll }: { awards: GmAward[
   if (!awards) return <section className="locker-bay"><p role="status">Loading the award history…</p></section>;
   const h = gmHistory(awards, name);
   const profile = () => { window.location.hash = `#/u/${encodeURIComponent(h?.gm.username ?? name)}`; };
-  const links = <div className="contest-actions"><button type="button" className="arena-secondary" onClick={profile}>View profile</button><button type="button" className="arena-secondary" onClick={onAll}>All winners</button></div>;
+  const links = <div className="contest-actions"><FollowButton id={h?.gm.userId} username={h?.gm.username ?? name} /><button type="button" className="arena-secondary" onClick={profile}>View profile</button><button type="button" className="arena-secondary" onClick={onAll}>All winners</button></div>;
   if (!h) return <section className="locker-bay"><h2>@{name}</h2><p>No GM awards yet. The races decide the next ones.</p>{links}</section>;
   const facts: [string, string][] = [
     ['Awards', h.awards.length.toLocaleString()], ['Most decorated', `#${h.rank}`],
