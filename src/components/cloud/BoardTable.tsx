@@ -7,6 +7,7 @@ import { PixelIcon } from '../PixelIcon';
 import { CodeAvatar } from '../AvatarFrame';
 import { myAvatarCode } from '../../profile/avatarCode';
 import { equipped } from '../../profile/profile';
+import { FollowButton } from './friends/FollowButton';
 
 /** Boards that last long enough for rank changes to mean something (not a single day, week or league code). */
 const trackedBoard = (spec: BoardSpec): string | null =>
@@ -63,6 +64,7 @@ export function BoardTable({ spec, scoreLabel, onUser, empty = 'No one on this b
   const look = (r: BoardRow) => (r.you ? mineCode ?? r.avatar : r.avatar);
   const tag = (r: BoardRow) => <><CodeAvatar code={look(r)} size={26} /><NameTag name={r.username} accountId={r.userId} icon={r.icon} color={r.color} title={r.title} /></>;
   const name = (r: BoardRow) => onUser && r.username ? <button className="link-button name-link" onClick={() => onUser(r.username)}>{tag(r)}</button> : <span className="name-link">{tag(r)}</span>;
+  const followIt = (r: BoardRow) => !r.you && r.username && spec.kind !== 'friends' ? <FollowButton id={r.userId} username={r.username} compact /> : null;
   const podium = showPodium ? d.rows.filter(r => r.rank <= 3).slice(0, 3) : [];
   const rest = d.rows.filter(r => !podium.includes(r));
   const mine = d.rows.find(r => r.you);
@@ -72,7 +74,7 @@ export function BoardTable({ spec, scoreLabel, onUser, empty = 'No one on this b
     <details className="qol-panel"><summary>Leaderboard rules and next rank</summary><p>Sign in and sync eligible results to appear. Each board uses its selected mode and period. Daily and weekly shared-seed challenges ignore personal relic bonuses. Sandbox results do not count toward official GM progress.</p><p>Higher {scoreLabel} ranks first. Equal scores are ordered by the stable record identifier, not who refreshed first.</p>{you?.rank === 1 ? <p>You are at the top.</p> : nextRank && you ? <p>Rank #{nextRank.rank}: {nextRank.score.toLocaleString()} {scoreLabel}. You are {Math.max(0, nextRank.score - you.score).toLocaleString()} behind that score; exceed it to pass regardless of the tie order.</p> : <p>Your next rank is outside the loaded results, or you do not have an eligible result yet.</p>}</details>
     {podium.length > 0 && <ol className="wb-podium" aria-label="Top three">{[podium[1], podium[0], podium[2]].map(r => r && <li key={r.userId} className={`wb-step p${r.rank} ${r.you ? 'wb-you' : ''}`}>
       {look(r) && <span className="wb-character"><CodeAvatar code={look(r)} full size={r.rank === 1 ? 70 : 56} title={`${r.username}'s character`} /></span>}
-      <span className="wb-who">{name(r)}{r.you ? <small> (you)</small> : null}</span>
+      <span className="wb-who">{name(r)}{r.you ? <small> (you)</small> : followIt(r)}</span>
       <b className="wb-pscore">{r.score.toLocaleString()} <small>{scoreLabel}</small></b>
       <Move since={since} change={rankChange(base, r.userId, r.rank)} />
       <span className="wb-block" aria-label={`Rank ${r.rank}`}><i>{r.rank}</i><small>{MEDAL[r.rank - 1]}</small></span>
@@ -81,7 +83,7 @@ export function BoardTable({ spec, scoreLabel, onUser, empty = 'No one on this b
       <thead><tr><th>#</th><th className="col-name">GM</th><th>{scoreLabel}</th><th className="col-name">Result</th></tr></thead>
       <tbody>{rest.map(r => <tr key={`${r.userId}-${r.rank}`} className={r.you ? 'wb-you' : ''}>
         <td>{r.rank} <Move since={since} change={rankChange(base, r.userId, r.rank)} /></td>
-        <td className="col-name">{name(r)}{r.you ? ' (you)' : ''}</td>
+        <td className="col-name">{name(r)}{r.you ? ' (you)' : followIt(r)}</td>
         <td>{r.score.toLocaleString()}</td><td className="col-name">{r.detail}</td>
       </tr>)}</tbody>
     </table></div>}

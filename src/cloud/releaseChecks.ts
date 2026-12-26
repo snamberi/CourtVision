@@ -21,6 +21,7 @@ export const UPDATE_51_MIGRATIONS = [
   { id: 'leanSaves', file: '20261225120000_lean_saves.sql', label: 'Compressed cloud saves' },
   { id: 'registerPerks', file: '20261224200000_register_perks.sql', label: 'Community events and the nightly tidy-up' },
   { id: 'awardRaces', file: '20261226180000_award_races.sql', label: 'Award Races and Award History' },
+  { id: 'friends', file: '20261226130000_friends.sql', label: 'Blocking, removing followers and follow limits' },
 ] as const;
 
 /** PostgREST and Postgres codes for a table, view, column or function that isn't there. */
@@ -49,11 +50,13 @@ export async function runDbChecks(): Promise<DbCheck[]> {
   const race = await c.rpc('cv_gm_award_race').then(r => r.error, () => ({ message: 'offline' }));
   const best = await c.rpc('cv_ranked_best_finish', { p_user: '00000000-0000-0000-0000-000000000000' }).then(r => r.error, () => ({ message: 'offline' }));
   const perks = await c.from('community_events').select('id', { head: true, count: 'exact' }).limit(1).then(r => r.error, () => ({ message: 'offline' }));
+  const friends = await c.from('gm_blocks').select('target_id', { head: true }).limit(1).then(r => r.error, () => ({ message: 'offline' }));
   const saves = await c.from('progress').select('marks', { head: true }).limit(1).then(r => r.error, () => ({ message: 'offline' }));
   const races = await c.from('lb_gm_awards').select('runner_up', { head: true }).limit(1).then(r => r.error, () => ({ message: 'offline' }));
   return base.map(m => {
     if (m.id === 'awardRaces') return { ...m, state: classifyProbe(races) };
     if (m.id === 'leanSaves') return { ...m, state: classifyProbe(saves) };
+    if (m.id === 'friends') return { ...m, state: classifyProbe(friends) };
     if (m.id === 'registerPerks') return { ...m, state: classifyProbe(perks) };
     if (m.id === 'awards') return { ...m, state: classifyProbe(awards) };
     if (m.id === 'names') {
