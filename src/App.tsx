@@ -158,6 +158,8 @@ import { decodeLeagueCode, encodeLeagueCode, type LeagueOrigin } from './retenti
 import { recordCodeResult } from './retention/codeResults';
 import { syncIfStale } from './cloud/sync';
 import { getAccount } from './cloud/account';
+import { pageIsCurrent } from './cloud/accountSlots';
+import { LEAVING_EVENT } from './cloud/accountSwitch';
 import { canAdvance, type OnlineLeague } from './cloud/onlineLeague';
 import { OnlineBar, progressMark, type OnlineSession } from './components/cloud/OnlineBar';
 import { track, trackOnce } from './analytics/track';
@@ -367,6 +369,10 @@ const ARCADE_HASH: Record<ArcadeTab, string> = { grid: '#/grid', guess: '#/guess
 const arcadeTabOf = (hash: string) => (Object.entries(ARCADE_HASH).find(([, h]) => h === hash)?.[0] as ArcadeTab | undefined);
 
 const debouncedSave = createDebouncedSave();
+// Before another account is opened on this device, the league in memory is written to this one's saves.
+window.addEventListener(LEAVING_EVENT, e => {
+  (e as CustomEvent<Promise<unknown>[]>).detail.push(debouncedSave.flush().then(() => { if (debouncedSave.isDirty()) throw new Error('your league could not be saved. Export it or free some space first.'); }));
+});
 
 function App() {
   const [screen, setScreen] = useState<Screen>('menu');
@@ -580,7 +586,7 @@ function App() {
     const flush = () => debouncedSave.flush();
     const onVisibility = () => { if (document.visibilityState === 'hidden') flush(); };
     const beforeUnload = (event: BeforeUnloadEvent) => {
-      if (!debouncedSave.isDirty()) return;
+      if (!debouncedSave.isDirty() || !pageIsCurrent()) return;
       event.preventDefault();
       event.returnValue = '';
       void flush();

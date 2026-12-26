@@ -1,3 +1,4 @@
+import { dbName } from './accountSlots';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { mergeCareers, mergeStorage, type ProgressBlob } from './merge';
 import { currentMarks, joinSave, missingParts, splitSave, unpackPart, type Marks, type Parts, type SaveRow } from './saveParts';
@@ -16,13 +17,14 @@ let withoutUntil = 0;
 const hasParts = () => Date.now() >= withoutUntil;
 const noParts = () => { withoutUntil = Date.now() + 10 * 60_000; };
 
-const DB = 'courtvision-cloud-copy', STORE = 'parts';
+const DB = dbName('courtvision-cloud-copy'), STORE = 'parts';
 let dbPromise: Promise<IDBDatabase | null> | null = null;
 const openDb = () => dbPromise ??= new Promise(resolve => {
   try {
     const req = indexedDB.open(DB, 1);
     req.onupgradeneeded = () => { req.result.createObjectStore(STORE); };
-    req.onsuccess = () => resolve(req.result);
+    // Another tab is deleting this account's things from the device: let go of them.
+    req.onsuccess = () => { req.result.onversionchange = () => { req.result.close(); dbPromise = Promise.resolve(null); }; resolve(req.result); };
     req.onerror = req.onblocked = () => resolve(null);
   } catch { resolve(null); }
 });

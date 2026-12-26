@@ -110,6 +110,11 @@
               "Only if you sign in (web version): a copy of your cloud progress, so a sync downloads only what changed"
             ],
             [
+              "IndexedDB",
+              "courtvision-accounts, and the databases above with @1 or @2 after their name",
+              "Only if you save more than one account on a device (web version, up to three): the progress, leagues and careers of the accounts you are not playing with right now, each kept apart. Removing an account from the list deletes its part"
+            ],
+            [
               "localStorage",
               "cv-* and courtvision:* keys",
               "Progress and preferences for the game modes, such as League Hunt runs, challenge records, weekly results, achievements, the graphics setting and which update notes you have seen"
@@ -121,8 +126,13 @@
             ],
             [
               "localStorage",
-              "courtvision-auth",
-              "Only if you sign in (web version): your sign-in session, so you stay signed in. Signing out removes it. It is never included in backup files"
+              "courtvision-auth, courtvision-auth-1, courtvision-auth-2",
+              "Only if you sign in (web version): the sign-in session of each account you keep on this device, up to three, so you stay signed in and can switch. Signing out of an account, or removing it from the list, deletes its session. It is never included in backup files"
+            ],
+            [
+              "localStorage",
+              "courtvision-accounts",
+              "Only if you sign in (web version): the list of accounts kept on this device, with each one's account identifier, GM name, look, level, sign-in provider and when it was last used here. It stays on this device and is never included in backup files"
             ]
           ]
         },

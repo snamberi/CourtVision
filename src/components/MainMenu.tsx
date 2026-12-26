@@ -21,7 +21,7 @@ import { MainMenuRewardBoosts } from './cloud/DeveloperRewards';
 import { REWARD_XP_EVENT } from '../profile/rewardMultipliers';
 import { SaveSafetyNudge } from './cloud/SaveSafetyNudge';
 import { WelcomeSignIn, needsSignInWelcome } from './cloud/WelcomeSignIn';
-import { useSignInOpen } from '../cloud/signIn';
+import { useAccountWindow } from '../cloud/signIn';
 import { PlayerVoiceMenu } from './menu/PlayerVoiceMenu';
 import { MemberRewards } from './cloud/MemberRewards';
 import { CommunityEvents } from './cloud/CommunityEventCard';
@@ -87,8 +87,8 @@ export function MainMenu({ section, onSection, onStart, saves, onOpenContinue, o
   const [phone, setPhone] = useState(false);
   const [askSignIn, setAskSignIn] = useState(true);
   const account = useAccount();
-  const signInOpen = useSignInOpen();
-  const showSignIn = askSignIn && needsSignInWelcome(account.status);
+  const signInOpen = !!useAccountWindow();
+  const showSignIn = askSignIn && needsSignInWelcome(account.status, account.waiting);
   useEffect(() => {
     const refresh = () => setWallet(loadRelics());
     const refreshXp = () => setXp(totalXp());

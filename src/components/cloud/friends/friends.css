@@ -26,7 +26,7 @@
 .friend-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 10px; background: var(--look-raised); border: 1px solid var(--look-line); }
 .friend-row.is-open { border-color: var(--look-accent); }
 .friend-row > button:not(.friend-main) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; min-width: 120px; white-space: nowrap; }
-:root .friend-main { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; min-width: 0; min-height: 48px; padding: 2px 4px; font: 400 15px/1.5 var(--look-body); letter-spacing: normal; text-transform: none; text-align: left; color: var(--look-text); background: none; border: 0; box-shadow: none; }
+:root .friend-main { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; min-width: 0; min-height: 48px; padding: 2px 4px; font: 400 15px/1.5 var(--look-body); letter-spacing: normal; text-transform: none; text-align: left; white-space: normal; color: var(--look-text); background: none; border: 0; box-shadow: none; }
 .friend-name { display: grid; justify-items: start; gap: 2px; min-width: 0; text-align: left; }
 .friend-name > .name-tag { max-width: 100%; overflow-wrap: anywhere; }
 .friend-name small { color: var(--look-muted); font-size: 12px; font-weight: 400; }

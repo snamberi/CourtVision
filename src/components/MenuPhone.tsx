@@ -3,6 +3,8 @@ import { PhoneEvent } from './qol/PhoneEvent';
 import { SaveStatus } from './qol/SaveStatus';
 import { NotificationApp } from './cloud/NotificationCentre';
 import { CourtChat } from './CourtChat';
+import { cloudEnabled } from '../cloud/account';
+import { openAccounts } from '../cloud/signIn';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { hasUnseenRelease } from '../content/whatsNewLatest';
 import { PixelIcon } from './PixelIcon';
@@ -97,6 +99,7 @@ export function MenuPhone({ onClans, onCloset, onBoards, onFriends, onProfile, o
     onCloset && { key: 'closet', node: <button className="menu-phone-app" onClick={onCloset}><span className="app-tile closet"><MyAvatar size={26} mode="full" animate={false} title="" /></span><small>Closet</small></button> },
     onFriends && { key: 'friends', node: <FriendsApp onOpen={onFriends} /> },
     onProfile && { key: 'profile', node: <button className="menu-phone-app" onClick={onProfile} aria-label={`Profile, level ${level}`}><span className="app-tile profile"><MyAvatar size={26} mode="portrait" animate={false} title="" /><em>{level}</em></span><small>Profile</small></button> },
+    cloudEnabled && { key: 'accounts', node: <button className="menu-phone-app" aria-haspopup="dialog" onClick={() => openAccounts()}><span className="app-tile friends"><PixelIcon name="trade" size={20} /></span><small>Accounts</small></button> },
     { key: 'streak', node: <button className="menu-phone-app" onClick={() => setStreakOpen(true)} aria-haspopup="dialog" aria-label={`Daily streak: ${days} day${days === 1 ? '' : 's'}, best ${streak.best}`} title={`Daily streak: ${days} day${days === 1 ? '' : 's'} in a row (best ${streak.best})`}>
       <span className="app-tile streak"><PixelIcon name="flame" size={18} /><em>{days}</em></span><small>{days === 1 ? '1 day' : `${days} days`}</small>
     </button> },

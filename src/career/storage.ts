@@ -1,3 +1,4 @@
+import { dbName } from '../cloud/accountSlots';
 import Dexie, { type Table } from 'dexie';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
@@ -23,7 +24,7 @@ class CareerDatabase extends Dexie {
   metas!: Table<CareerMeta, string>;
   worlds!: Table<CareerWorld, string>;
   constructor() {
-    super('courtvision-careers');
+    super(dbName('courtvision-careers'));
     this.version(1).stores({ metas: 'id, updatedAt', worlds: 'id' });
   }
 }

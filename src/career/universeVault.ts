@@ -1,3 +1,4 @@
+import { dbName } from '../cloud/accountSlots';
 import Dexie, { type Table } from 'dexie';
 import type { UniverseChapter, UniverseSeason } from './universe';
 
@@ -9,7 +10,7 @@ import type { UniverseChapter, UniverseSeason } from './universe';
 interface VaultRow { careerId: string; lastSeason?: UniverseSeason; earlierSeasons?: UniverseSeason[] }
 class UniverseVault extends Dexie {
   seasons!: Table<VaultRow, string>;
-  constructor() { super('courtvision-universe-vault'); this.version(1).stores({ seasons: 'careerId' }); }
+  constructor() { super(dbName('courtvision-universe-vault')); this.version(1).stores({ seasons: 'careerId' }); }
 }
 const db = new UniverseVault();
 

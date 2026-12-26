@@ -1,3 +1,4 @@
+import { dbName } from '../cloud/accountSlots';
 import Dexie, { type Table } from 'dexie';
 import type { Player, PlayerSeason, TeamSeason, Badge, GameSettings } from '../simulation/types';
 import type { GameResult } from '../simulation/boxscore';
@@ -43,7 +44,7 @@ export class UbsDatabase extends Dexie {
   settingsPresets!: Table<{ id: string; name: string; settings: GameSettings }, string>;
 
   constructor() {
-    super('courtvision');
+    super(dbName('courtvision'));
     this.version(1).stores({
       players: 'identity.id',
       playerSeasons: 'id, playerId, season, teamId',

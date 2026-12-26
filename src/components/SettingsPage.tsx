@@ -10,6 +10,7 @@ import { SettingsNavigation } from './SettingsNavigation';
 import { InstallAppButton } from './InstallAppButton';
 import { ThemeChip } from './ThemePicker';
 import { OnlineStatus } from './cloud/OnlineStatus';
+import { AccountBar } from './cloud/Accounts';
 import { CookieSettingsLink } from '../consent/ConsentBanner';
 import { PrivacyLink } from './PrivacyLink';
 import { IS_DESKTOP_BUILD } from '../appMode';
@@ -111,6 +112,7 @@ export function SettingsPage({ onExit, backup, recovery }: { onExit: () => void;
         <h1>Settings</h1>
         <button type="button" className="arena-secondary" onClick={onExit}><PixelIcon name="exit" size={16} /> Main Menu</button>
       </header>
+      <AccountBar />
       <SettingsNavigation label="Settings categories" sections={SECTIONS} active={active} onSelect={setActive} />
 
       <div className="settings-panel settings-panel-grid" hidden={active !== 'appearance'}>

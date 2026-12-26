@@ -1,3 +1,4 @@
+import { dbName } from '../cloud/accountSlots';
 import Dexie, { type Table } from 'dexie';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
@@ -14,7 +15,7 @@ export interface StoryWorld { id: string; league: League; extras: GMLeagueExtras
 class StoryDatabase extends Dexie {
   worlds!: Table<StoryWorld, string>;
   constructor() {
-    super('courtvision-story');
+    super(dbName('courtvision-story'));
     this.version(1).stores({ worlds: 'id' });
   }
 }

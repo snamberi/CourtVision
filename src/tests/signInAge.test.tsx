@@ -15,7 +15,7 @@ vi.mock('../cloud/account', async () => {
 });
 vi.mock('../cloud/signIn', async () => {
   const real = await vi.importActual<typeof import('../cloud/signIn')>('../cloud/signIn');
-  return { ...real, useSignInOpen: () => true };
+  return { ...real, useAccountWindow: () => 'signin' };
 });
 import { CloudRoot, AGE_OK_KEY } from '../components/cloud/CloudRoot';
 

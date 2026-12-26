@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
-import { closeSignIn, useSignInOpen } from '../../cloud/signIn';
+import { closeSignIn, openSignIn, useAccountWindow } from '../../cloud/signIn';
+import { MAX_ACCOUNTS, pageSlot, readRegistry } from '../../cloud/accountSlots';
+import { nameOf, roomForMore, showNote, takeNote } from '../../cloud/accountSwitch';
+import { AccountBusy, AccountNote, AccountsDialog, howTheySignIn } from './Accounts';
 import { Modal } from '../Modal';
 import { cloudEnabled, explainAuthError, inAppBrowser, setAuthError, signInWith, signInWithEmail, updateProfile, useAccount, useAuthError, type Provider } from '../../cloud/account';
 import { usernameProblem } from '../../lib/names';
@@ -17,7 +20,9 @@ const generatedName = /^player[1-9][0-9]{6}$/;
 const namePromptKey = (userId: string) => `courtvision:gm-name-prompt:${userId}`;
 const namePromptDone = (userId: string) => { try { return localStorage.getItem(namePromptKey(userId)) === '1'; } catch { return false; } };
 
-function SignInDialog() {
+/** `add`: one more account is signing in, next to the one in use. */
+function SignInDialog({ add = false }: { add?: boolean }) {
+  const acct = useAccount(), known = readRegistry().slots[pageSlot], back = !add && known && !known.gone ? known : null;
   const [busy, setBusy] = useState<Provider | 'email' | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [ageOk, setAgeOk] = useState(readAgeOk);
@@ -53,12 +58,17 @@ function SignInDialog() {
     }
   };
   const problem = msg ?? lastError;
-  return <Modal label="Sign in" onClose={closeSignIn} className="account-modal">
-    <h2>Sign in</h2>
-    <p className="hint-text">New here? Signing in makes your free account. It gives you:</p>
-    <RegisterPerks compact />
+  const title = add ? 'Add an account' : back ? 'Sign in again' : 'Sign in';
+  return <Modal label={title} onClose={closeSignIn} className="account-modal">
+    <h2>{title}</h2>
+    <AccountNote inWindow />
+    {add ? <><p className="hint-text">Sign in with your other account. {nameOf({ name: acct.profile?.username ?? known?.name ?? null })} stays saved on this device with its own progress, and you can switch back any time.</p>
+      <p className="hint-text">If Discord shows the account you already use, press "Not you?" there first. Google lets you pick.</p></>
+      : back ? <p className="hint-text">{back.name ? <><b>{nameOf(back)}</b> was signed in here{howTheySignIn(back) ? ` with ${howTheySignIn(back)}` : ''}. Its</> : 'The'} progress on this device is still here, and joins your account when you sign in. {roomForMore() ? 'A different account gets a place of its own, without this one\'s leagues and careers.' : `This device keeps ${MAX_ACCOUNTS} accounts already: remove one from the list to use a different one.`}</p>
+        : <><p className="hint-text">New here? Signing in makes your free account. It gives you:</p>
+          <RegisterPerks compact /></>}
     {inApp && <p className="backup-msg err" role="alert">Google sign-in needs a regular browser. Use Discord here, or open CourtVision in your regular browser to sign in with Google or email.</p>}
-    <label className="signin-age"><input type="checkbox" checked={ageOk} onChange={e => { setAgeOk(e.target.checked); writeAgeOk(e.target.checked); }} /> I am 13 or older, and I agree to the <a href="/terms.html" target="_blank" rel="noopener">Terms of Use</a> and <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</label>
+    <label className="signin-age"><input type="checkbox" checked={ageOk} onChange={e => { setAgeOk(e.target.checked); writeAgeOk(e.target.checked); }} /> <span>I am 13 or older, and I agree to the <a href="/terms.html" target="_blank" rel="noopener">Terms of Use</a> and <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>
     <div className="signin-options">
       <button className="signin-discord" disabled={!!busy || !ageOk} onClick={() => void go('discord')}><DiscordMark /> {busy === 'discord' ? 'Opening Discord…' : 'Continue with Discord'}</button>
       <button className="signin-google" disabled={!!busy || !ageOk} onClick={() => void go('google')}><GoogleMark /> {busy === 'google' ? 'Opening Google…' : 'Continue with Google'}</button>
@@ -75,7 +85,8 @@ function SignInDialog() {
     </form>
     {sent && <p className="hint-text" role="status">Check <strong>{sent}</strong> for a one-time sign-in link. Open it in the same browser you started in.</p>}
     {problem && <p className="backup-msg err" role="alert">{problem}</p>}
-    <p className="hint-text signin-fine">Franchise leagues and unfinished Career Mode players stay on this device. Use Backup everything to move them. You can keep playing without an account.</p>
+    <p className="hint-text signin-fine">{add ? `The leagues and careers already on this device stay with ${nameOf({ name: acct.profile?.username ?? known?.name ?? null })}. The new account starts with its own.`
+      : 'Franchise leagues and unfinished Career Mode players stay on this device. Use Backup everything to move them. You can keep playing without an account.'}</p>
     <div className="dialog-actions"><button onClick={() => { setAuthError(null); closeSignIn(); }}>Not now</button></div>
   </Modal>;
 }
@@ -124,12 +135,31 @@ function NotReadyDialog() {
   </Modal>;
 }
 
+/** What the change of account that led to this page has to say, and the sign-in it may still need. */
+function useArrival(status: string, waiting?: boolean, expired?: boolean) {
+  const [note] = useState(takeNote);
+  useEffect(() => { if (note) showNote(note); }, [note]);
+  const again = status === 'signedOut' && !waiting && (expired || note?.open === 'signin');
+  useEffect(() => {
+    if (!again) return;
+    if (expired && !note) showNote({ text: `Your sign-in for ${nameOf(readRegistry().slots[pageSlot])} on this device has ended. Your progress is still here. Sign in again to sync it.`, ok: false });
+    openSignIn();
+  }, [again, expired, note]);
+}
+
 export function CloudRoot() {
-  const isOpen = useSignInOpen();
+  const acct = useAccount();
+  useArrival(acct.status, acct.waiting, acct.expired);
+  const covered = !!useAccountWindow();
+  return <><AccountWindows />{!covered && <AccountNote />}<AccountBusy /></>;
+}
+
+function AccountWindows() {
+  const which = useAccountWindow(), isOpen = which === 'signin' || which === 'add';
   const acct = useAccount();
   const [acknowledged, setAcknowledged] = useState<string | null>(null);
-  useEffect(() => { if (acct.status === 'signedIn' && isOpen) closeSignIn(); }, [acct.status, isOpen]);
-  if (!cloudEnabled) return isOpen ? <NotReadyDialog /> : null;
+  useEffect(() => { if (acct.status === 'signedIn' && which === 'signin') closeSignIn(); }, [acct.status, which]);
+  if (!cloudEnabled) return which ? <NotReadyDialog /> : null;
   const profile = acct.profile;
   if (acct.status === 'signedIn' && profile && profile.id === acct.userId) {
     const { id, username } = profile;
@@ -140,6 +170,8 @@ export function CloudRoot() {
       }} />;
     }
   }
+  if (which === 'accounts') return <AccountsDialog />;
+  if (which === 'add') return <SignInDialog add />;
   return isOpen && acct.status !== 'signedIn' ? <SignInDialog /> : null;
 }
 

@@ -5,7 +5,8 @@ import { SCENARIOS } from '../../simulation/rebuildScenarios';
 import { PageJumps } from '../PageJumps';
 import { hasOwnerAccess } from '../../profile/ownerAccess';
 import { useEffect, useState } from 'react';
-import { cloudEnabled, useAccount, signOut, deleteAccount, updateProfile } from '../../cloud/account';
+import { AccountBar } from './Accounts';
+import { cloudEnabled, useAccount, deleteAccount, updateProfile } from '../../cloud/account';
 import { syncNow } from '../../cloud/sync';
 import { loadProfile, loadProfileCareers, report, achievementRarity, type BoardSpec } from '../../cloud/boards';
 import { currentSeason, seasonLabel, tierFor, TIERS } from '../../cloud/ranked';
@@ -219,7 +220,7 @@ function Me({ onUser }: { onUser: (u: string) => void }) {
     const e = await updateProfile({ username: name.trim() });
     setMsg(e ? { text: e, ok: false } : { text: 'Name changed.', ok: true });
   };
-  return <section className="locker-bay">
+  return <><AccountBar /><section className="locker-bay">
     <h2><PixelIcon name="star" size={18} /> <NameTag name={`@${p?.username ?? ''}`} accountId={p?.id} icon={null} /></h2>
     <p className="hint-text">Signed in{acct.email ? ` as ${acct.email}` : ''}{acct.provider ? ` with ${acct.provider[0].toUpperCase()}${acct.provider.slice(1)}` : ''}. Level {p?.level ?? 1} · {(p?.xp ?? 0).toLocaleString()} Court Score online.</p>
     <div className="contest-actions">
@@ -235,12 +236,11 @@ function Me({ onUser }: { onUser: (u: string) => void }) {
     <form className="signin-email" onSubmit={e => { e.preventDefault(); void rename(); }}><div><input className="year-input" value={name} maxLength={18} onChange={e => setName(e.target.value)} placeholder={p?.username ?? ''} /><button type="submit" disabled={name.trim().length < 3}>Change</button></div></form>
     {msg && <p className={`backup-msg ${msg.ok ? 'ok' : 'err'}`} role="status">{msg.text}</p>}
     <div className="contest-actions account-danger">
-      <button onClick={() => void signOut()}>Sign out</button>
       {!sure ? <button className="link-button" onClick={() => setSure(true)}>Delete account…</button>
         : <><button className="danger" onClick={() => void deleteAccount().then(e => setMsg(e ? { text: e, ok: false } : { text: 'Account deleted.', ok: true }))}>Delete my account and online data</button><button onClick={() => setSure(false)}>Cancel</button></>}
     </div>
     {sure && <p className="hint-text">Deletes your account, profile, cloud progress and every leaderboard entry. Progress on this device stays.</p>}
-  </section>;
+  </section></>;
 }
 
 // ---------------------------------------------------------------- public profile
