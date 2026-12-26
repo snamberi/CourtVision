@@ -18,24 +18,30 @@ function raceNote(a: GmAward): string {
   return parts.join(' · ');
 }
 
-/** One award on one line; opens to what it took. */
+/** What the winner gained, without the score that already stands beside it. */
+const took = (a: GmAward) => gmAwardFeat(a).replace(/^Score [\d.]+( · )?/, '');
+
+/** One award on one line. */
 function AwardLine({ award: a, onGm, named = true }: { award: GmAward; onGm: (name: string) => void; named?: boolean }) {
   const note = raceNote(a);
   return <li className={`aw-line gm-award-${a.kind}`}><PixelIcon name={GM_AWARD_ICON[a.kind]} size={18} />
     <span className="aw-line-what"><strong>{gmAwardPeriod(a.kind, a.period)}</strong>{!named && <small>{GM_AWARD_NAME[a.kind]}{isTeamAward(a.kind) ? ` · #${a.place} on the team` : ''}</small>}
       {named && <GmName gm={gmOf(a)} size={22} link={onGm} />}</span>
     <b className="aw-line-score">{score(a)}</b>
-    <small className="aw-line-how">{gmAwardFeat(a).replace(/^Score [\d.]+( · )?/, '')}{note && <em>{note}</em>}</small>
+    <small className="aw-line-how">{took(a)}{note && <em>{note}</em>}</small>
   </li>;
 }
 
+const WEEKS_SHOWN = 8;
 function Year({ book, onGm }: { book: YearBook; onGm: (name: string) => void }) {
   const gm = book.gm;
+  const [all, setAll] = useState(false);
+  const weeks = all ? book.weeks : book.weeks.slice(0, WEEKS_SHOWN);
   return <section className="locker-bay aw-year" aria-label={`Awards of ${book.year}`}>
     <h2>{book.year}</h2>
     {gm && <article className="aw-plaque gm-award-year">
       {gm.avatar && <span className="wb-character"><CodeAvatar code={gm.avatar} full size={92} title={`${gm.username}'s character`} /></span>}
-      <div><small>GM OF THE YEAR</small><GmName gm={{ ...gmOf(gm), avatar: undefined }} link={onGm} /><p>{gmAwardFeat(gm)}</p>{raceNote(gm) && <p className="hint-text">{raceNote(gm)}</p>}</div>
+      <div><small>GM OF THE YEAR</small><GmName gm={{ ...gmOf(gm), avatar: undefined }} link={onGm} /><p>{took(gm)}</p>{raceNote(gm) && <p className="hint-text">{raceNote(gm)}</p>}</div>
       <b>{score(gm)}</b>
     </article>}
     {book.teams.length > 0 && <><h3>All-GM Teams</h3><div className="aw-teams">{book.teams.map((t, i) => <section key={t.kind} className={`aw-team aw-team-${i + 1}`} aria-label={GM_AWARD_NAME[t.kind]}>
@@ -44,7 +50,8 @@ function Year({ book, onGm }: { book: YearBook; onGm: (name: string) => void }) 
     {book.months.length > 0 && <><h3>Months</h3><div className="aw-months">{book.months.map(m => <article key={m.period} className="aw-month"><h4>{gmAwardPeriod('month', m.period).replace(` ${book.year}`, '')}</h4>
       <ul>{[m.gm, m.legacy].map((a, i) => a && <li key={a.kind} className={`gm-award-${a.kind}`}><small><PixelIcon name={GM_AWARD_ICON[a.kind]} size={12} /> {i ? 'Legacy Maker' : 'GM of the Month'}</small><GmName gm={gmOf(a)} size={24} link={onGm} />
         <span><b>{score(a)}</b>{a.detail && ` with ${a.detail}`}</span></li>)}</ul></article>)}</div></>}
-    {book.weeks.length > 0 && <><h3>Weeks</h3><ol className="aw-lines">{book.weeks.map(a => <AwardLine key={a.period} award={a} onGm={onGm} />)}</ol></>}
+    {book.weeks.length > 0 && <><h3>Weeks</h3><ol className="aw-lines">{weeks.map(a => <AwardLine key={a.period} award={a} onGm={onGm} />)}</ol>
+      {book.weeks.length > WEEKS_SHOWN && <button type="button" className="arena-secondary" onClick={() => setAll(v => !v)}>{all ? `Show the last ${WEEKS_SHOWN}` : `Show all ${book.weeks.length} weeks`}</button>}</>}
   </section>;
 }
 

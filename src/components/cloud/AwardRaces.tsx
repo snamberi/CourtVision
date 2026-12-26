@@ -291,8 +291,8 @@ function LegacyView({ race, awards, onOver }: { race: LegacyRace; awards: GmAwar
     </section>
     <section className="locker-bay aw-rules"><h2>What it takes to qualify</h2>
       <ul className="aw-needs">
-        <li><PixelIcon name="star" size={14} /><span><strong>Retire a Career Mode player this month</strong><small>His Legacy score is what counts. The best one of the month wins.</small></span></li>
-        <li><PixelIcon name="star" size={14} /><span><strong>Sync while signed in</strong><small>The month is the one in which his career first reaches your account. New careers show here within the hour.</small></span></li>
+        <li><PixelIcon name="star" size={14} /><span><strong>Retire a Career Mode player this month</strong><small>The player's Legacy score is what counts, and the best of the month wins.</small></span></li>
+        <li><PixelIcon name="star" size={14} /><span><strong>Sync while signed in</strong><small>A career counts for the month it first reaches your account in. New ones show here within the hour.</small></span></li>
         <li><PixelIcon name="star" size={14} /><span><strong>A standard career</strong><small>Create Anything, Rookie and Your Player careers don't count, as on the Created players board.</small></span></li>
       </ul></section>
   </>;
