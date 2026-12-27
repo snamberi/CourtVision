@@ -63,6 +63,8 @@ import { noteFeaturedXp } from '../../retention/modeOfWeek';
 import { perfectRunXp, totalXp } from '../../profile/profile';
 import './perfect.css';
 import { DraftBattle, BattleSetup } from './DraftBattle';
+import { NextStep, type NextRun } from './NextStep';
+import type { SquadStar } from '../../career/squadStar';
 import { loadBattle, saveBattle, newBattle, recordBattle, loadBattleRecords, battleWinner, type Battle } from '../../perfect/battle';
 
 const MODE_INFO: Record<PerfectMode, { name: string; blurb: string; icon: string }> = {
@@ -75,7 +77,7 @@ const MODE_INFO: Record<PerfectMode, { name: string; blurb: string; icon: string
 };
 
 /** The 82-0 Challenge: build a team, play all 82, then the playoffs. The goal: 82-0 and 16-0. */
-export function PerfectChallenge({ onExit }: { onExit: () => void }) {
+export function PerfectChallenge({ onExit, onCareer }: { onExit: () => void; /** Takes a player from a finished run into Career Mode. */ onCareer?: (star: SquadStar) => void }) {
   const { ask, confirmation } = useConfirmation();
   const [h, setH] = useState<NbaHistory | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -143,6 +145,12 @@ export function PerfectChallenge({ onExit }: { onExit: () => void }) {
     const relic = relicRunOpts();
     setRun(newPerfectRun(h, mode, seed, daily, { ...opts, balancedRerolls: true, luck: relic.luck, ownerOvr: relic.ownerOvr, extraPick: relic.extraPick, pet: relic.pet, catOpts: isCategoryMode(mode) ? opts?.catOpts ?? readCatOpts() : undefined }));
   };
+  /** The day's or the week's shared run, straight from a finished one. */
+  const playShared = (kind: NextRun) => {
+    const today = todayUtc(), daily = dailyPerfect(today), week = weekKey();
+    if (kind === 'daily') start(daily.mode, daily.seed, today);
+    else start('category', weekSeed(week), undefined, { weekly: week, catOpts: readCatOpts() });
+  };
   const startWhatIf = (w: WhatIf, opts?: StartOpts) => {
     if (!h) return;
     const r = newWhatIfRun(h, Math.floor(Math.random() * 1_000_000_000), w, { level: opts?.level, view: opts?.view });
@@ -174,7 +182,7 @@ export function PerfectChallenge({ onExit }: { onExit: () => void }) {
       : !run ? <Hub h={h} records={records} onStart={start} onWhatIf={startWhatIf} onBattle={() => setBattleSetup(true)} />
       : run.stage === 'draft' ? (run.mode === 'quick' ? <QuickDraft h={h} run={run} setRun={setRun} /> : isCategoryMode(run.mode) ? <CategoryDraft h={h} run={run} setRun={setRun} /> : <FranchiseDraft h={h} run={run} setRun={setRun} />)
       : run.stage === 'coach' ? <CoachPick h={h} run={run} setRun={setRun} />
-      : run.stage === 'done' ? <Finished h={h} run={run} records={records} onAgain={() => setRun(null)} />
+      : run.stage === 'done' ? <Finished h={h} run={run} records={records} onAgain={() => setRun(null)} onCareer={onCareer} onShared={playShared} />
       : <Season h={h} run={run} setRun={setRun} />}
   </div>;
 }
@@ -839,7 +847,7 @@ function PerfectClaim({ run, records, score }: { run: PerfectRun; records: Perfe
   return <ClaimRankCard id={id} board={{ kind: 'players' }} score={0} scored={`Your 82-0 run scored ${score.toLocaleString()}`} where="" pitchOnly />;
 }
 
-function Finished({ h, run, records, onAgain }: { h: NbaHistory; run: PerfectRun; records: PerfectRecords; onAgain: () => void }) {
+function Finished({ h, run, records, onAgain, onCareer, onShared }: { h: NbaHistory; run: PerfectRun; records: PerfectRecords; onAgain: () => void; onCareer?: (star: SquadStar) => void; onShared: (kind: NextRun) => void }) {
   const s = summary(run);
   const { look, team } = useAvatar();
   const teams = useMemo(() => new Map(huntTeams(h).map(t => [t.id, t])), [h]);
@@ -865,6 +873,7 @@ function Finished({ h, run, records, onAgain }: { h: NbaHistory; run: PerfectRun
     {free ? <p className="hint-text p820-unranked">{run.mode === 'fun' ? 'A Fun run' : 'A What If run'}: just for fun, so it doesn't count for records, leaderboards or rewards.</p>
       : <><RelicReward rewardKey={perfectRewardKey(run)} />
         <PerfectClaim run={run} records={records} score={s.score} /></>}
+    <NextStep h={h} run={run} records={records} onCareer={onCareer} onShared={onShared} />
     <ReportCard h={h} run={run} />
     <table className="p820-score"><tbody>
       <tr><td>Wins ({s.w} × {SCORE.win} + margins)</td><td>{run.games.filter(g => g.won).reduce((n, g) => n + SCORE.win + Math.min(SCORE.marginCap, g.us - g.them), 0).toLocaleString()}</td></tr>

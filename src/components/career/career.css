@@ -349,3 +349,10 @@ div.mp-callout { cursor: default; }
 .career-hof-bar > i { display: block; height: 100%; background: var(--c-bg-f47b20, #f47b20); }
 .career-hof-bar > i[data-status='yes'], .career-hof-bar > i[data-status='first-ballot'] { background: var(--c-bg-ffd166, #ffd166); }
 .career-hof-mark { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--c-bg-ffffffb3, rgba(255, 255, 255, .7)); }
+.career-season-goals .career-dreams { margin-top: 12px; }
+.career-dream-group { border: 0; padding: 0; margin: 6px 0; }
+.career-dream-group legend { font-size: 12px; color: var(--c-fg-9aa7b8, #9aa7b8); margin-bottom: 4px; padding: 0; }
+.career-generation-chase { display: grid; gap: 4px; }
+.career-generation-chase ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.career-generation-chase li { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.career-generation-chase li.passed { color: var(--c-fg-6fdc8c, #6fdc8c); }

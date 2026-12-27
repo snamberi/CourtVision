@@ -1719,16 +1719,16 @@ const EVENT_BOARDS = {
 	hilo: "Higher or Lower",
 	bracket: "Bracket Challenge"
 };
-const DAY = 864e5;
+const DAY$1 = 864e5;
 /** Monday 00:00 UTC to the next Monday. */
 function eventWindow(week) {
 	const from = weekStart(week);
 	if (!from) return null;
-	const to = new Date(from.getTime() + 7 * DAY);
+	const to = new Date(from.getTime() + 7 * DAY$1);
 	return {
 		from,
 		to,
-		claimBy: new Date(to.getTime() + 14 * DAY)
+		claimBy: new Date(to.getTime() + 14 * DAY$1)
 	};
 }
 const amount = (v, max) => {
@@ -1954,6 +1954,7 @@ function careerRankReason(career) {
 	if (isUniverseCareer(career)) return "Universe careers stay off the Legacy leaderboard.";
 	if (isSandboxCareer(career)) return "Create Anything stays off the Legacy leaderboard and earns no Career XP or rewards.";
 	if (career.mode === "yourplayer") return "Your Player careers earn XP and rewards and stay off the Legacy leaderboard.";
+	if (career.mode === "squad") return "Careers with a player from your 82–0 team earn XP and rewards and stay off the Legacy leaderboard.";
 	if (career.setup) return "Custom career starts stay off the Legacy leaderboard.";
 	if (career.difficulty === "rookie") return "Rookie careers earn XP and rewards and stay off the Legacy leaderboard.";
 	return null;
@@ -11722,6 +11723,17 @@ function mergeOne(a, b) {
 		today
 	});
 }
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const tidy = (days) => [...new Set(days.filter((d) => typeof d === "string" && DAY.test(d) && Number.isFinite(Date.parse(d))))].sort().slice(-8);
+function readVisits(read = localRead) {
+	try {
+		const v = JSON.parse(read("cv-visits") ?? "null");
+		return { days: tidy(Array.isArray(v?.days) ? v.days : []) };
+	} catch {
+		return { days: [] };
+	}
+}
+const mergeVisits = (a, b) => ({ days: tidy([...a.days, ...b.days]) });
 function readChallenge(read = localRead) {
 	try {
 		return { days: (JSON.parse(read("cv-daily-challenge") ?? "null")?.days ?? []).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().slice(-400) };
@@ -11788,7 +11800,8 @@ const SYNC_KEYS = [
 	"cv-daily-draft",
 	"cv-your-career",
 	"cv-your-career-records",
-	"cv-your-career-parked"
+	"cv-your-career-parked",
+	"cv-visits"
 ];
 const parse$1 = (raw, fallback) => {
 	if (!raw) return fallback;
@@ -12035,6 +12048,7 @@ function mergeValue(key, local, cloud) {
 		case "cv-profile-equip": return local;
 		case "cv-avatar": return avatarSavedAt(cloud) > avatarSavedAt(local) ? cloud : local;
 		case "cv-streak": return JSON.stringify(mergeStreak(readStreak(() => local), readStreak(() => cloud)));
+		case "cv-visits": return JSON.stringify(mergeVisits(readVisits(() => local), readVisits(() => cloud)));
 		case "cv-trophy-case": return local;
 		case "cv-quests": return JSON.stringify(mergeQuests(readQuests(() => local), readQuests(() => cloud)));
 		case "cv-missions": return JSON.stringify(mergeMissions(readMissions(() => local), readMissions(() => cloud)));

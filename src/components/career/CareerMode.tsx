@@ -38,10 +38,15 @@ import { superstarTraits, seasonGoals, gradeGoals, leagueRanks, draftRival, care
 import { finishedCareer } from '../../career/finished';
 import { listCareers, loadWorld, saveCareer, setCareerAutoRetire, dropWorld, deleteCareer, type CareerWorld } from '../../career/storage';
 import { runCareerStep } from '../../career/runner';
+import { dreamsOpen } from '../../career/dreams';
 import { careerRankReason, countsForCareerRewards, isUniverseCareer } from '../../career/modes';
 import { UniverseLeague } from './UniverseLeague';
 import { CAREER_ROLE_GOALS, careerDecisionCheckpoint, careerRole, discussCareerRole, type CareerRoleGoal } from '../../career/careerOffice';
 import { UniverseArchive } from './UniverseArchive';
+import { GenerationChase } from './GenerationChase';
+import { CareerDreams } from './CareerDreams';
+import { squadStarLine, starPrime, type SquadStar } from '../../career/squadStar';
+import { cardPool } from '../../hunt/cards';
 import { UniverseJobs } from './UniverseJobs';
 import { recordUniverseRetirement } from '../../career/universeHandoff';
 import { PixelIcon } from '../PixelIcon';
@@ -81,7 +86,7 @@ type View =
   | { k: 'hub' | 'career' }
   | { k: 'wheel' | 'myplayer' | 'universe'; seed: number }
   | { k: 'sandbox'; seed: number; draft?: SandboxDraft }
-  | { k: 'identity'; seed: number; prime: Prime; mode: Mode; locks?: Record<string, number>; sandboxDraft?: SandboxDraft };
+  | { k: 'identity'; seed: number; prime: Prime; mode: Mode; locks?: Record<string, number>; sandboxDraft?: SandboxDraft; star?: SquadStar };
 interface Active { meta: CareerMeta; world: CareerWorld | null }
 const newSeed = () => Math.floor(Math.random() * 1_000_000_000);
 const careerDetail = (meta: CareerMeta) => meta.weekly ? 'full'
@@ -96,7 +101,7 @@ function careerLeagueForSim(history: NbaHistory | null, { league, extras, phase 
 }
 
 /** Career Mode: play one player's career through a real NBA era. */
-export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCareerId, weeklyFirst = false }: { weeklyFirst?: boolean; requestedCareerId?: string | null; onExit: () => void; onOpenUniverse: (id: string) => Promise<void>; initialDraft?: CareerWorld | null }) {
+export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCareerId, squadStar, weeklyFirst = false }: { weeklyFirst?: boolean; /** A player from a finished 82-0 run: opens on naming him. */ squadStar?: SquadStar | null; requestedCareerId?: string | null; onExit: () => void; onOpenUniverse: (id: string) => Promise<void>; initialDraft?: CareerWorld | null }) {
   const [h, setH] = useState<NbaHistory | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [linkedSeed] = useState(() => newSeed());
@@ -193,11 +198,23 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
   // A head start: today's league starts playing its pre-draft season as soon as the hub is open (most careers start
   // there), so it is well on its way by the time the player is built. Another era or the weekly career replaces it.
   useEffect(() => {
-    if (!h || requestedCareerId || view.k !== 'hub' || pre.current) return;
+    if (!h || requestedCareerId || squadStar || view.k !== 'hub' || pre.current) return;
     void launchPre(newSeed(), null);
-  }, [h, view.k, launchPre, requestedCareerId]);
+  }, [h, view.k, launchPre, requestedCareerId, squadStar]);
 
-  const startNew = async (mode: Mode, draftYear: number | null = null, weekly: WeeklyCareer | null = null) => {
+  // Straight from a finished 82-0 run: his season is the prime, so the first screen is his name. Once per visit.
+  const starOpened = useRef(false);
+  useEffect(() => {
+    if (!h || !squadStar || starOpened.current) return;
+    starOpened.current = true;
+    const prime = starPrime(h, squadStar.cardId);
+    if (!prime) { setError('That player is not in this version of the game.'); return; }
+    const seed = newSeed();
+    setView({ k: 'identity', seed, prime, mode: 'squad', star: squadStar });
+    void launchPre(seed, null);
+  }, [h, squadStar, launchPre]);
+
+  const startNew = async (mode: Exclude<Mode, 'squad'>, draftYear: number | null = null, weekly: WeeklyCareer | null = null) => {
     if (!h) return;
     autopilotEnabled.current = false;
     autoRetireEnabled.current = true;
@@ -240,7 +257,7 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
       const playerId = uniqueName(w.league, w.extras, c.name);
       // Career of the Week is always Pro (everyone plays the same game).
       const level = weekly ? 'pro' : challengePrefs('career').level;
-      let meta: CareerMeta = { ...newCareerMeta(id, v.seed, v.mode, { name: c.name, pos: c.pos, jersey: c.jersey, nationality: c.nationality }, (c.inheritedPrime ?? v.prime), c.readiness, playerId, w.league.season ?? '', startProgress()), ...(chosenDraft ? { draftYear: chosenDraft } : {}), ...(weekly ? { weekly } : {}), ...(level !== 'pro' ? { difficulty: level } : {}), ...(v.locks ? { locks: v.locks } : {}), ...(c.setup ? { setup: c.setup } : {}) };
+      let meta: CareerMeta = { ...newCareerMeta(id, v.seed, v.mode, { name: c.name, pos: c.pos, jersey: c.jersey, nationality: c.nationality }, (c.inheritedPrime ?? v.prime), c.readiness, playerId, w.league.season ?? '', startProgress()), ...(chosenDraft ? { draftYear: chosenDraft } : {}), ...(weekly ? { weekly } : {}), ...(level !== 'pro' ? { difficulty: level } : {}), ...(v.locks ? { locks: v.locks } : {}), ...(c.setup ? { setup: c.setup } : {}), ...(v.star ? { squadStar: v.star } : {}) };
       if (c.workout && c.workout !== 'skip' && !weekly && !isSandboxCareer(meta)) {
         const workout = preDraftWorkout((c.inheritedPrime ?? v.prime), v.seed, c.workout);
         meta.workout = c.workout;
@@ -487,9 +504,9 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
         : view.k === 'myplayer' || view.k === 'universe' ? <MyPlayerBuilder seed={view.seed} onBack={() => setView({ k: 'hub' })} onDone={prime => setView({ k: 'identity', seed: view.seed, prime, mode: view.k })} />
         : view.k === 'sandbox' ? <SandboxBuilder draft={view.draft} onBack={() => setView({ k: 'hub' })}
           onDone={(prime, locks, sandboxDraft) => setView({ k: 'identity', seed: view.seed, prime, mode: 'sandbox', sandboxDraft, ...(Object.keys(locks).length ? { locks } : {}) })} />
-        : view.k === 'identity' ? (busy ? null : <IdentityView family={initialDraft ? universeParents(initialDraft.league) : undefined} prime={view.prime} seed={view.seed} allowCustomStart={!weekly && !initialDraft} allowWorkout={!weekly && view.mode !== 'sandbox'} ready={preReady} pct={prePct} rankedNotice={careerRankReason({ mode: view.mode, difficulty: weekly ? 'pro' : challengePrefs('career').level }) ?? 'Eligible for the Legacy leaderboard.'} sandbox={view.mode === 'sandbox'} h={h} locks={view.locks}
+        : view.k === 'identity' ? (busy ? null : <IdentityView family={initialDraft ? universeParents(initialDraft.league) : undefined} prime={view.prime} seed={view.seed} allowCustomStart={!weekly && !initialDraft} allowWorkout={!weekly && view.mode !== 'sandbox'} ready={preReady} pct={prePct} rankedNotice={careerRankReason({ mode: view.mode, difficulty: weekly ? 'pro' : challengePrefs('career').level }) ?? 'Eligible for the Legacy leaderboard.'} sandbox={view.mode === 'sandbox'} h={h} locks={view.locks} defaultName={view.star && cardPool(h).byId.get(view.star.cardId)?.name}
           onBack={() => {
-            if (view.mode === 'yourplayer') setView({ k: 'hub' });
+            if (view.mode === 'yourplayer' || view.mode === 'squad') setView({ k: 'hub' });
             else if (view.mode === 'sandbox') setView({ k: 'sandbox', seed: view.seed, draft: view.sandboxDraft });
             else setView({ k: view.mode, seed: view.seed });
           }} onDone={c => enterDraft(view, c)} />)
@@ -578,6 +595,7 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
               void persist({ ...active.meta, roleConversation: result.message }, { ...active.world, league: result.league });
             }}
             onDestinations={tradePreferences => void persist({ ...active.meta, tradePreferences }, active.world)}
+            onDreams={dreams => { if (!busy && dreamsOpen(active.meta)) void persist({ ...active.meta, dreams }, active.world); }}
             onAutopilot={on => { autopilotEnabled.current = on; setActive({ ...active, meta: { ...active.meta, autopilot: on, autopilotPause: undefined } }); }}
             onTraining={(training, undo) => {
               const world = active.world;
@@ -685,7 +703,7 @@ function careerSummary(career: CareerMeta) {
   return seasons;
 }
 
-function Hub({ h, weeklyFirst, careers, onNew, onOpen, onDelete }: { h: NbaHistory; weeklyFirst: boolean; careers: CareerMeta[]; onNew: (m: Mode, draftYear: number | null, weekly?: WeeklyCareer | null) => void; onOpen: (m: CareerMeta) => void; onDelete: (id: string) => void }) {
+function Hub({ h, weeklyFirst, careers, onNew, onOpen, onDelete }: { h: NbaHistory; weeklyFirst: boolean; careers: CareerMeta[]; onNew: (m: Exclude<Mode, 'squad'>, draftYear: number | null, weekly?: WeeklyCareer | null) => void; onOpen: (m: CareerMeta) => void; onDelete: (id: string) => void }) {
   const [confirm, setConfirm] = useState<string | null>(null);
   const [allRetired, setAllRetired] = useState(false);
   const [era, setEra] = useState<number | null>(null);
@@ -870,7 +888,7 @@ function Ratings({ meta }: { meta: CareerMeta }) {
     <span><PixelIcon name={CATEGORY_ICON[c.id]} size={13} />{c.name}</span><div className="hunt-cap-bar"><i className={v > 99 ? 'elite' : ''} style={{ width: `${Math.min(100, v)}%` }} /></div><b className={v > 99 ? 'cv-elite' : ''}>{v}</b><small>/ {top}</small></li>; })}</ul>;
 }
 
-function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek, onOpenSeason, onDiscuss, onTreat, onMentor, onDestinations, onAutopilot, onTraining, onSign, onTrade, onRetire, onNew, onOpenUniverse, onChoice }: {
+function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek, onOpenSeason, onDiscuss, onTreat, onMentor, onDestinations, onDreams, onAutopilot, onTraining, onSign, onTrade, onRetire, onNew, onOpenUniverse, onChoice }: {
   h: NbaHistory; a: Active; busy: boolean; tradeAsked: string | null; simulationControls: ReactNode;
   onPlay: () => void; onAutopilot: (on: boolean) => void; onTraining: (t: CategoryId[], undo?: boolean) => void; onSign: (teamId: string, terms?: CareerContractTerms, confirm?: boolean) => void; onTrade: (w: TradeWish, destination?: string | string[]) => void; onRetire: () => void; onNew: () => void;
   onOpenSeason: () => void;
@@ -879,6 +897,7 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
   onTreat: (treatment: Treatment) => void;
   onMentor: (playerId: string) => void;
   onDestinations: (ids: string[]) => void;
+  onDreams: (ids: string[]) => void;
   onOpenUniverse: (id: string) => Promise<void>;
   onChoice: (choice: CareerChoice) => void;
 }) {
@@ -948,8 +967,10 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
           {overall != null && <p className="career-caliber">{playerCaliber(overall)}</p>}
           {meta.years.length > 0 && <HallOfFameMeter legacy={legacyScore(careerResume(meta))} />}
           {meta.years.length > 0 && <LegendsPassed h={h} meta={meta} />}
+          {world.league.universe && <GenerationChase lineage={world.league.universe} meta={meta} />}
           {meta.godMode && <p className="career-caliber">{godModeLabel(meta.godMode)} active</p>}
           {meta.draft && <p className="career-draft-info">{meta.draft.pick ? `Drafted #${meta.draft.pick} by ${meta.draft.teamName}` : `Undrafted in ${fy(meta.draft.season)}`}</p>}
+          {meta.squadStar && <p className="career-draft-info">{squadStarLine(h, meta.squadStar)}</p>}
         </div>
         <div className="career-court-art" aria-hidden="true">
           <PlayerAvatar playerId={meta.playerId} teamId={teamId} jerseyNumber={p?.jerseyNumber ?? meta.identity.jersey}
@@ -1052,6 +1073,7 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
       </section>
       <aside className="cv-panel career-season-goals">
         <GoalList title={offseason ? 'Next season’s goals' : 'Season goals'} goals={seasonGoals(last)} />
+        <CareerDreams meta={meta} busy={busy} onDreams={onDreams} />
         {rookieYear && role && <p className="hint-text"><strong>{role.team.name} rotation goal</strong><br />Aim for {role.team.seasons.filter(player => player.age >= 28).length >= 6 ? '12 minutes per game as a reserve' : '20 minutes per game in the rotation'}. Current average {role.minutes.toFixed(1)} MPG.</p>}
       </aside>
       {offseason && found?.teamId && !tradeAsked && <section className="cv-panel career-plan-wide"><h3 className="hunt-subhead">Request a trade</h3>
@@ -1168,6 +1190,7 @@ function Legacy({ h, meta, onNew }: { h: NbaHistory; meta: CareerMeta; onNew: ()
         </dl>
       </div>
     </div>
+    <CareerDreams meta={meta} />
     {meta.years.length > 0 && <CareerRecords history={h} years={meta.years} retired />}
     {countsForCareerRewards(meta) && <><RelicReward rewardKey={careerRewardKey(meta)} /><RelicCase /></>}
     {careerRankReason(meta)

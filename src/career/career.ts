@@ -30,6 +30,7 @@ import type { CareerRecordTarget } from './insights';
  */
 
 import { captureCareerPlayerBuild, type CareerPlayerBuild } from './playerBuild';
+import type { SquadStar } from './squadStar';
 
 export { isSandboxCareer, type CareerMode } from './modes';
 /** Your Player careers (your own player from the Closet, simmed): XP and rewards count, the leaderboards don't. */
@@ -61,6 +62,8 @@ export interface CareerMeta {
   playerId: string; startSeason: string;
   setup?: CareerSetup;
   simulationDetail?: 'fast' | 'full';
+  /** The 82-0 run and card he came from (squadStar.ts). */
+  squadStar?: SquadStar;
   /** A past draft he entered (the league is NBA history from that year); absent for today's league. */
   draftYear?: number;
   /** Career of the Week (e.g. "2026-W39"): the wheel and the league came from that week's shared seed. */
@@ -86,6 +89,8 @@ export interface CareerMeta {
   international?: { year: number; country: string; games: number; points: number; medal?: 'gold' | 'silver' | 'bronze' }[];
   roleHistory?: { season: string; date?: string; text: string }[];
   tradePreferences?: string[];
+  /** Career dreams (dreams.ts): up to three career-long goals, picked before the rookie season. */
+  dreams?: string[];
   agentOffer?: { teamId: string; terms: CareerContractTerms; salary: number; years: number };
   /** Defaults to on for existing saves. Off lets Autopilot play past retirement age. */
   autoRetire?: boolean;
