@@ -1008,7 +1008,7 @@ Do not post passwords, sign-in links or account tokens. Backup files contain you
 
 ## How do accounts work?
 
-The web game supports optional Google or Discord sign-in through Supabase Auth. CourtVision uses the provider’s sign-in flow instead of asking you to create a separate game password. A session is kept in your browser so you can stay signed in.
+The web game supports optional accounts through Supabase Auth. Create one with Google or a link sent to your email, then choose a GM name and a password. After that you can log in on any device with your GM name or email and that password. Make up a new password for CourtVision: don’t use the one from your email. A session is kept in your browser so you can stay signed in.
 
 Choose your GM name and check the account’s sync status when moving between devices. On a shared computer, take care which account is signed in: switching accounts can replace the local set of synced profile progress with the other account’s progress.
 
@@ -1075,6 +1075,7 @@ The biggest recent additions to Court Vision, newest first.
 - **Your list, your choice.** Remove a follower or block a GM from Friends or their profile. A blocked GM can't follow you or send you gifts, and you don't see their CourtChat messages.
 - **Up to three accounts on one device.** Press **Switch account** on your Profile or in Settings, or **Accounts** under **More**, to add another account and change between them without signing in again. Each one keeps its own progress, leagues, careers and look on that device. The leagues already there stay with the account you're in when you add the next one.
 - **A Sign out button you can find.** It's at the top of your Profile and Settings. It signs you out on this device only, after a last sync. If the sync can't get through, the game tells you and keeps your progress on the device until you sign in again.
+- **Log in with a password.** Choose a password for your account and log in on any phone or computer with your GM name or your email. Create or change it at the top of your Profile or in Settings. If you forget it, come in with Google or an email link and choose a new one. Use a password made for CourtVision only, not the one from your email.
 - **Email sign-in on any device.** Ask for a sign-in link on one device and open it on another: it works in any browser, once. If a link has expired or was already used, you can send yourself a new one right there.
 - **Compare with a GM.** Open another GM's profile and compare your level, Court Score, trophies, Ranked month, GM awards and titles side by side. You need to be signed in.
 - **Draft night grades.** When a Franchise draft ends, the Draft page grades every team's class from A+ to F, and names the best haul, the steal of the draft and the biggest reach.
@@ -1291,7 +1292,7 @@ In-game items such as coins, Lucky Spins, relics, cosmetics, levels, trophies an
 
 ## 3. Accounts
 
-- Accounts are optional and use sign-in with Discord or Google. Keep that sign-in secure: anything done while you are signed in is treated as done by you.
+- Accounts are optional. You sign in with Google, Discord, a link sent to your email, or a password you choose. Keep them secure: anything done while you are signed in is treated as done by you.
 - One person per account. Do not share an account, or sign in to someone else's.
 - You can delete your account at any time from Community → Your account. What deletion removes is explained in the [Privacy Policy](https://courtvisiongame.com/privacy.html).
 - We may suspend or remove an account that breaks these terms, for example one with an offensive name or faked leaderboard results.

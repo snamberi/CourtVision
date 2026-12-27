@@ -40,6 +40,12 @@ Supabase → **Authentication** → **URL Configuration**:
 3. **OAuth2 → Redirects** → add `https://YOUR-PROJECT-REF.supabase.co/auth/v1/callback`
    (the exact address is shown on Supabase's Discord provider page).
 4. Supabase → **Authentication** → **Sign In / Providers** → **Discord** → enable, paste the ID and secret → Save.
+5. Open your site with `/?discord=1` at the end of the address and sign in with Discord once. The game shows the Discord
+   button to everyone only after one Discord sign-in has worked (within five minutes), so players never get a button that fails.
+
+If Discord sends players back with an error, look at Supabase → **Logs** → **Auth**. `oauth2: "invalid_client"` means the
+**Client Secret** saved in Supabase isn't the one Discord has: do steps 2 and 4 again. (Resetting it in Discord always ends
+the old one.) If Discord itself says **Invalid OAuth2 redirect_uri**, step 3 is missing.
 
 ## 5. Google sign-in
 
@@ -57,7 +63,13 @@ Supabase → **Authentication** → **URL Configuration**:
 Enable the **Email** provider and keep **Confirm email** on. Links work on any browser or device with Supabase's own
 emails. Our own templates, and how to switch to them, are in [EMAIL_SIGN_IN.md](EMAIL_SIGN_IN.md).
 
-## 7. Redeploy
+## 7. Passwords
+
+Players choose a password after they signed up with Google, Discord or an email link, and can then log in with their GM name
+or email. Logging in by name needs `supabase/migrations/20261227190000_password_login.sql` (it is not in `schema.sql` yet).
+What it does and which Supabase settings fit: [PASSWORDS.md](PASSWORDS.md).
+
+## 8. Redeploy
 
 Vercel → Deployments → the latest one → ⋯ → **Redeploy** (the keys are baked in at build time).
 Then open the site: **Sign in** and **Leaderboards** appear at the top of the main menu.

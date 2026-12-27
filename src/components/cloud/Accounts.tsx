@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { cloudEnabled, setAuthError, signOut, useAccount } from '../../cloud/account';
 import { MAX_ACCOUNTS, onRegistry, pageSlot, readRegistry, registryVersion, type SavedAccount } from '../../cloud/accountSlots';
 import { nameOf, readyToAdd, removeAccount, roomForMore, savedAccounts, showNote, switchAccount, useAccountBusy, useAccountNote, describeHere, UNSYNCED } from '../../cloud/accountSwitch';
-import { closeSignIn, openAccounts, openSignIn } from '../../cloud/signIn';
+import { closeSignIn, openAccounts, openPassword, openSignIn } from '../../cloud/signIn';
 import { toastDurationMs } from '../ToastStack';
 import { CodeAvatar, MyFramedAvatar } from '../AvatarFrame';
 import { Modal } from '../Modal';
@@ -13,8 +13,8 @@ import './accounts.css';
 /* The accounts saved on this device: who is signed in, changing to another one, signing out, adding and removing. */
 
 export const useSavedAccounts = () => { useSyncExternalStore(onRegistry, registryVersion, registryVersion); useAccount(); return savedAccounts(); };
-const PROVIDERS: Record<string, string> = { discord: 'Discord', google: 'Google', email: 'email' };
-export const howTheySignIn = (a?: SavedAccount | null) => (a?.provider && PROVIDERS[a.provider]) || null;
+const PROVIDERS: Record<string, string> = { discord: 'Discord', google: 'Google', email: 'email', password: 'a password' };
+export const howTheySignIn = (a?: Pick<SavedAccount, 'provider'> | null) => (a?.provider && PROVIDERS[a.provider]) || null;
 const some = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Signs out of the account in use and says what happened to its progress. */
@@ -45,11 +45,11 @@ export function AccountBar() {
     <p>{acct.waiting ? <><b>{nameOf(mine)}</b><small>Signs in again when you're back online</small></>
       : mine && !mine.gone ? <><b>Signed out</b><small>{nameOf(mine)}'s progress is still on this device</small></>
         : <><b>Playing as a guest</b><small>Your progress is on this device only</small></>}</p>
-    <span>{!!saved.length && list}{!acct.waiting && <button type="button" className="primary" onClick={() => openSignIn()}>Sign in</button>}</span>
+    <span>{!!saved.length && list}{!acct.waiting && <button type="button" className="primary" onClick={() => openSignIn({ login: true })}>Sign in</button>}</span>
   </div>;
   return <div className="account-bar" role="group" aria-label="Your account">
     <p><b>{nameOf({ name: acct.profile?.username ?? mine?.name ?? null })}</b><small>{leaving ? 'Syncing before you sign out…' : `Signed in${howTheySignIn(mine) ? ` with ${howTheySignIn(mine)}` : ''}`}</small></p>
-    <span>{list}<button type="button" disabled={leaving} onClick={() => void run()}><PixelIcon name="exit" size={15} /> {leaving ? 'Signing out…' : 'Sign out'}</button></span>
+    <span>{list}<button type="button" disabled={leaving} onClick={() => openPassword()}><PixelIcon name="lock" size={15} /> {acct.hasPassword ? 'Change password' : 'Create password'}</button><button type="button" disabled={leaving} onClick={() => void run()}><PixelIcon name="exit" size={15} /> {leaving ? 'Signing out…' : 'Sign out'}</button></span>
   </div>;
 }
 
@@ -111,7 +111,7 @@ export function AccountsDialog() {
           <span className="account-acts">
             {!row.current && <button type="button" className="primary" onClick={() => { setMsg(null); void switchAccount(row.slot).then(p => { if (p) setMsg(p); }); }} aria-label={`Switch to ${name}`}>Switch</button>}
             {row.current && acct.status === 'signedIn' && <button type="button" disabled={leaving} onClick={() => void run()} aria-label={`Sign out of ${name}`}>{leaving ? 'Signing out…' : 'Sign out'}</button>}
-            {row.current && acct.status === 'signedOut' && !acct.waiting && !a.gone && <button type="button" className="primary" onClick={() => openSignIn()}>Sign in</button>}
+            {row.current && acct.status === 'signedOut' && !acct.waiting && !a.gone && <button type="button" className="primary" onClick={() => openSignIn({ login: true })}>Sign in</button>}
             <button type="button" className="account-x" aria-expanded={removing === row.slot} aria-label={`Remove ${name} from this device`} title="Remove from this device" onClick={() => setRemoving(removing === row.slot ? null : row.slot)}><PixelIcon name="cross" size={14} /></button>
           </span>
         </div>

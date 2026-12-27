@@ -5,7 +5,7 @@ import { SCENARIOS } from '../../simulation/rebuildScenarios';
 import { PageJumps } from '../PageJumps';
 import { hasOwnerAccess } from '../../profile/ownerAccess';
 import { useEffect, useState } from 'react';
-import { AccountBar } from './Accounts';
+import { AccountBar, howTheySignIn } from './Accounts';
 import { cloudEnabled, useAccount, deleteAccount, updateProfile } from '../../cloud/account';
 import { syncNow } from '../../cloud/sync';
 import { loadProfile, loadProfileCareers, report, achievementRarity, type BoardSpec } from '../../cloud/boards';
@@ -210,7 +210,7 @@ function Me({ onUser }: { onUser: (u: string) => void }) {
   const [name, setName] = useState('');
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [sure, setSure] = useState(false);
-  if (acct.status !== 'signedIn') return <section className="locker-bay"><h2>Sign in</h2><p className="hint-text">A free account keeps your level, trophies, records and career results on every device and puts you on the online leaderboards. Sign in with Discord, Google, or email.</p><button className="primary" onClick={openSignIn}>Sign in</button></section>;
+  if (acct.status !== 'signedIn') return <section className="locker-bay"><h2>Sign in</h2><p className="hint-text">A free account keeps your level, trophies, records and career results on every device and puts you on the online leaderboards. Log in with your password, or come in with Google or email.</p><button className="primary" onClick={openSignIn}>Sign in</button></section>;
   const p = acct.profile;
   const level = levelFor(totalXp()).level;
   const titles = [...TITLES.filter(t => t.level <= level || hasOwnerAccess()).map(t => t.id), ...rankTitles()];
@@ -222,7 +222,7 @@ function Me({ onUser }: { onUser: (u: string) => void }) {
   };
   return <><AccountBar /><section className="locker-bay">
     <h2><PixelIcon name="star" size={18} /> <NameTag name={`@${p?.username ?? ''}`} accountId={p?.id} icon={null} /></h2>
-    <p className="hint-text">Signed in{acct.email ? ` as ${acct.email}` : ''}{acct.provider ? ` with ${acct.provider[0].toUpperCase()}${acct.provider.slice(1)}` : ''}. Level {p?.level ?? 1} · {(p?.xp ?? 0).toLocaleString()} Court Score online.</p>
+    <p className="hint-text">Signed in{acct.email ? ` as ${acct.email}` : ''}{howTheySignIn(acct) ? ` with ${howTheySignIn(acct)}` : ''}. Level {p?.level ?? 1} · {(p?.xp ?? 0).toLocaleString()} Court Score online.</p>
     <div className="contest-actions">
       {p?.username && <button className="primary" onClick={() => onUser(p.username!)}>Your public profile</button>}
       {p?.username && <button onClick={() => void navigator.clipboard?.writeText(`${location.origin}/#/u/${p.username}`).then(() => setMsg({ text: 'Profile link copied.', ok: true }))}>Copy profile link</button>}
@@ -232,7 +232,7 @@ function Me({ onUser }: { onUser: (u: string) => void }) {
     <h3 className="hunt-subhead">Title on the boards</h3>
     <select className="year-input" value={p?.title ?? ''} onChange={e => { equip({ title: e.target.value }); void updateProfile({ title: e.target.value }); }} aria-label="Title">{titles.map(t => <option key={t} value={t}>{t}</option>)}</select>
     <h3 className="hunt-subhead">Change your GM name</h3>
-    <p className="hint-text">You can change your GM name once every 30 days. Your first pick in place of a generated name is free.</p>
+    <p className="hint-text">You can change your GM name once every 30 days. Your first pick in place of a generated name is free. If you log in with your name, use the new one from then on.</p>
     <form className="signin-email" onSubmit={e => { e.preventDefault(); void rename(); }}><div><input className="year-input" value={name} maxLength={18} onChange={e => setName(e.target.value)} placeholder={p?.username ?? ''} /><button type="submit" disabled={name.trim().length < 3}>Change</button></div></form>
     {msg && <p className={`backup-msg ${msg.ok ? 'ok' : 'err'}`} role="status">{msg.text}</p>}
     <div className="contest-actions account-danger">

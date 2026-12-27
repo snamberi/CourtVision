@@ -17,7 +17,8 @@ vi.mock('../cloud/accountSwitch', async () => {
   const real = await vi.importActual<typeof import('../cloud/accountSwitch')>('../cloud/accountSwitch');
   return { ...real, switchAccount: (s: number) => change(s), removeAccount: (s: number, a?: boolean) => remove(s, a), readyToAdd: async () => null, finishEmailLink: () => finish(), refuseEmailLink: () => refuse(), describeHere: async () => ({ leagues: 2, careers: 1 }) };
 });
-import { CloudRoot, AGE_OK_KEY } from '../components/cloud/CloudRoot';
+import { CloudRoot } from '../components/cloud/CloudRoot';
+import { AGE_OK_KEY } from '../components/cloud/SignIn';
 import { AccountBar } from '../components/cloud/Accounts';
 import { OthersHub } from '../components/menu/OthersHub';
 import { loadRelics } from '../relics/relics';
@@ -106,10 +107,10 @@ it('a sign-in that has ended opens the sign-in window with whose it was', async 
   const again = within(await screen.findByRole('dialog', { name: 'Sign in again' }));
   expect(again.getByText(/Your sign-in for @snam on this device has ended/)).toBeTruthy(); expect(again.getByText(/was signed in here with Google/)).toBeTruthy();
 });
-it('Sign in from anywhere still opens the plain window for a guest', () => {
+it('Sign in from anywhere still opens the window for a new account for a guest', () => {
   account = { ...base, status: 'signedOut', userId: null, profile: null }; saved({});
   render(<CloudRoot />); openSignIn(new Event('click'));
-  return screen.findByRole('dialog', { name: 'Sign in' }).then(d => expect(d.textContent).toContain('New here?'));
+  return screen.findByRole('dialog', { name: 'Create your account' }).then(d => expect(d.textContent).toContain('Your account is free'));
 });
 
 describe('finishing a link from an email', () => {

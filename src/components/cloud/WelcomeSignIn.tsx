@@ -21,15 +21,17 @@ export function WelcomeSignIn({ onDone }: { onDone: () => void }) {
   const [open, setOpen] = useState(true);
   if (!open || !needsSignInWelcome(a.status, a.waiting)) return null;
   const close = () => { remember(); setOpen(false); onDone(); };
+  const go = (login: boolean) => { remember(); setOpen(false); openSignIn({ login }); onDone(); };
   return <Modal label="Welcome to Court Vision" onClose={close} className="welcome-signin">
     <div className="welcome-signin-head"><MyFramedAvatar frame="founding" size={88} title="You with the Founding GM frame" /><div>
       <span className="pixel-eyebrow">WELCOME, GM</span>
       <h2>What a free account gives you</h2>
-      <p className="hint-text">Register with Discord, Google or email, now or later. What you play before that moves to your account.</p>
+      <p className="hint-text">Register with Google or your email, now or later. What you play before that moves to your account.</p>
     </div></div>
     <RegisterPerks />
     <div className="contest-actions">
-      <button className="primary" onClick={() => { remember(); setOpen(false); openSignIn(); onDone(); }}>Register or sign in</button>
+      <button className="primary" onClick={() => go(false)}>Create a free account</button>
+      <button onClick={() => go(true)}>Log in</button>
       <button onClick={close}>Play without an account</button>
     </div>
     <p className="hint-text">You can register any time from the header.</p>

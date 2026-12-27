@@ -2325,7 +2325,7 @@
           "blocks": [
             {
               "type": "p",
-              "text": "The web game supports optional Google or Discord sign-in through Supabase Auth. CourtVision uses the provider’s sign-in flow instead of asking you to create a separate game password. A session is kept in your browser so you can stay signed in."
+              "text": "The web game supports optional accounts through Supabase Auth. Create one with Google or a link sent to your email, then choose a GM name and a password. After that you can log in on any device with your GM name or email and that password. Make up a new password for CourtVision: don’t use the one from your email. A session is kept in your browser so you can stay signed in."
             },
             {
               "type": "p",
@@ -2676,7 +2676,7 @@
             {
               "type": "ul",
               "items": [
-                "Accounts are optional and use sign-in with Discord or Google. Keep that sign-in secure: anything done while you are signed in is treated as done by you.",
+                "Accounts are optional. You sign in with Google, Discord, a link sent to your email, or a password you choose. Keep them secure: anything done while you are signed in is treated as done by you.",
                 "One person per account. Do not share an account, or sign in to someone else's.",
                 "You can delete your account at any time from Community → Your account. What deletion removes is explained in the [Privacy Policy](privacy.html).",
                 "We may suspend or remove an account that breaks these terms, for example one with an offensive name or faked leaderboard results."

@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { cloudBuild, cloudPublicKey, explainAuthError, getAccount, signOut } from './account';
-import { dropEmailLink, exchangeAuthCallback, exchangeEmailLink, insideToken, waitingEmailLink } from './authCallback';
+import { LOGIN_WRONG, cloudBuild, cloudPublicKey, explainAuthError, getAccount, signOut } from './account';
+import { dropEmailLink, exchangeAuthCallback, exchangeEmailLink, insideToken, waitingEmailLink, wayIn } from './authCallback';
+import { forgot } from './password';
 import { MAX_ACCOUNTS, SLOTS, authKey, canKeepAccounts, clearSlot, freeSlot, hasSignIn, moveTo, noteAccount, pageSlot, readRegistry, slotOf, slotOwner, type SavedAccount, type Slot } from './accountSlots';
 
 /*
@@ -149,10 +150,11 @@ async function newcomer(): Promise<{ client: SupabaseClient; session: () => stri
   const client = createClient(cloudBuild.url!, cloudPublicKey!, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: false, detectSessionInUrl: false, storageKey: mine, storage } });
   return { client, session: () => memory.get(mine) ?? null };
 }
+interface StoredSignIn { access_token?: string; user?: { id?: string; app_metadata?: { provider?: string }; email_confirmed_at?: string; last_sign_in_at?: string } }
 async function settle(client: SupabaseClient, session: string | null): Promise<{ moving?: true; problem?: string }> {
-  const user = session ? (JSON.parse(session) as { user?: { id?: string; app_metadata?: { provider?: string } } }).user : undefined;
+  const stored = session ? JSON.parse(session) as StoredSignIn : null, user = stored?.user;
   if (!session || !user?.id) return { problem: explainAuthError('no session') };
-  const placed = await placeSignIn(session, user.id, user.app_metadata?.provider ?? null);
+  const placed = await placeSignIn(session, user.id, wayIn(stored?.access_token ?? '', user.app_metadata?.provider));
   // Not taken in: that sign-in is ended again, so none is left open that nobody can see.
   if (placed.problem) await client.auth.signOut({ scope: 'local' }).catch(() => {});
   return placed;
@@ -161,6 +163,34 @@ export async function finishSignIn(code: string, flowId: string | null): Promise
   const { client, session } = await newcomer();
   const problem = await exchangeAuthCallback(client, code, flowId);
   return problem ? { problem: explainAuthError(problem) } : settle(client, session());
+}
+
+/**
+ * Logs in with a name or an email, and the password. An email goes straight to Supabase; a name is looked up by the game's
+ * own server (/api/login), which hands back the sign-in and nothing else.
+ */
+export async function logIn(who: string, password: string): Promise<{ moving?: true; problem?: string }> {
+  const name = who.trim().replace(/^@/, '');
+  if (!name || !password) return { problem: 'Enter your name or email, and your password.' };
+  try {
+    const { client, session } = await newcomer();
+    if (name.includes('@')) {
+      const { error } = await client.auth.signInWithPassword({ email: name, password });
+      if (error) return { problem: explainAuthError(error.message) };
+    } else {
+      const res = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, password }) });
+      const got = await res.json().catch(() => null) as { access_token?: string; refresh_token?: string; error?: string; wait?: number; all?: boolean } | null;
+      if (res.status === 401) return { problem: LOGIN_WRONG };
+      if (got?.wait) {
+        const minutes = Math.max(1, Math.ceil(got.wait / 60));
+        return { problem: `Too many wrong tries${got.all ? '' : ' for this name'}. Wait ${minutes} minute${minutes === 1 ? '' : 's'}, or come in with Google or your email.` };
+      }
+      if (!res.ok || !got?.access_token || !got.refresh_token) return { problem: got?.error ?? 'The log in server didn\'t answer. Try again in a moment, or use your email instead of your name.' };
+      const { error } = await client.auth.setSession({ access_token: got.access_token, refresh_token: got.refresh_token });
+      if (error) return { problem: explainAuthError(error.message) };
+    }
+    return await settle(client, session());
+  } catch (e) { return { problem: explainAuthError(e instanceof Error ? e.message : String(e)) }; }
 }
 
 /** Whether this very sign-in is stored on this device: the link was finished here before. */
@@ -182,7 +212,19 @@ async function takeEmailLink(): Promise<{ moving?: true; problem?: string; again
     return { problem: explainAuthError(failed.problem), again: failed.again };
   }
   dropEmailLink();
+  await dropOldPassword(client, session());
   return settle(client, session());
+}
+/**
+ * The first link opened for an address proves who owns it. A password already waiting there was typed by somebody who hadn't
+ * proved anything (the game only takes one afterwards), so it is replaced by one nobody knows.
+ */
+async function dropOldPassword(client: SupabaseClient, session: string | null): Promise<void> {
+  const user = session ? (JSON.parse(session) as StoredSignIn).user : undefined;
+  const proved = Date.parse(user?.email_confirmed_at ?? ''), cameIn = Date.parse(user?.last_sign_in_at ?? '');
+  if (!(Math.abs(cameIn - proved) < 2_000)) return; // the same request sets both the first time
+  const nobodyKnows = `aA1!${[...crypto.getRandomValues(new Uint8Array(24))].map(b => b.toString(16).padStart(2, '0')).join('')}`;
+  await client.auth.updateUser({ password: nobodyKnows, data: { has_password: null } }).catch(() => {});
 }
 /** The player doesn't want it here. A sign-in Supabase had already opened is ended again; our own link stays good. */
 export async function refuseEmailLink(): Promise<void> {
@@ -194,7 +236,7 @@ export async function refuseEmailLink(): Promise<void> {
 export async function placeSignIn(session: string, user: string, provider: string | null): Promise<{ moving?: true; problem?: string }> {
   const here = () => { localStorage.setItem(authKey(), session); noteAccount(user, { provider, at: Date.now(), gone: false }); return {}; };
   const owner = slotOwner();
-  if (owner === user && hasSignIn(pageSlot)) showNote({ text: 'That is the account you are already using. To add another one, pick a different account on the sign-in page.', ok: false });
+  if (owner === user && hasSignIn(pageSlot) && !forgot(user)) showNote({ text: 'That is the account you are already using. To add another one, pick a different account on the sign-in page.', ok: false });
   if (!owner || owner === user) return here();
   const known = slotOf(user), to = known ?? (roomForMore() ? freeSlot() : null), signedIn = hasSignIn(pageSlot);
   if (to === null) return { problem: `This device already keeps ${MAX_ACCOUNTS} accounts. Remove one from the list, then sign in again.` };

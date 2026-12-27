@@ -1,4 +1,4 @@
-import { EMAIL_RETURN, captureEmailLink, readAuthCallback, waitingEmailLink } from './authCallback';
+import { EMAIL_RETURN, captureEmailLink, readAuthCallback, waitingEmailLink, wayIn } from './authCallback';
 import { noteFoundingAccount } from '../profile/founding';
 import { useSyncExternalStore } from 'react';
 import type { SupabaseClient, Session } from '@supabase/supabase-js';
@@ -14,7 +14,7 @@ import { nameChangeError } from '../profile/nameRule';
 import { authKey, hasSignIn, noteAccount, pageIsCurrent, pageSlot, readRegistry } from './accountSlots';
 
 /*
- * Accounts (web only): sign in with Discord, Google, or email through Supabase Auth. Signing in is optional;
+ * Accounts (web only): sign in with Google, Discord, a link by email, or a password through Supabase Auth. Signing in is optional;
  * everything works signed out, as before. The Supabase library is loaded only when it is needed (a stored session,
  * a sign-in link coming back, or the player opening sign-in), so it costs nothing for everyone else.
  *
@@ -37,6 +37,8 @@ export interface AccountState {
   userId: string | null; email: string | null; provider: string | null;
   /** When the account was made (Supabase's clock): the anniversaries count from it. */
   since?: string | null;
+  /** The player has chosen a password for this account (password.ts). */
+  hasPassword?: boolean;
   /** Signed in here before, but the server can't be reached to confirm it: it happens by itself once it can. */
   waiting?: boolean;
   /** The sign-in stored here has ended (this visit found out): it has to be done again. */
@@ -84,9 +86,9 @@ async function applySession(client: SupabaseClient, s: Session | null) {
   if (!s || before !== s.user.id) { setOwnerLuck(null); setOwnerSpinBonus(0); setDevBoosts([]); clearRewardSchedule(); }
   void import('./push').then(m => m.clearForeignPush(s?.user.id ?? null)).catch(() => {});
   // Passes belong to the account: signed out, this browser forgets them (they come back on sign-in).
-  if (!s) { setAccount({ status: 'signedOut', userId: null, email: null, provider: null, since: null, waiting: false, profile: null }); if (before) noteOwnerAccess(false); return; }
-  const provider = (s.user.app_metadata?.provider as string | undefined) ?? null;
-  setAccount({ status: 'signedIn', waiting: false, expired: false, userId: s.user.id, email: s.user.email ?? null, provider, since: s.user.created_at ?? null,
+  if (!s) { setAccount({ status: 'signedOut', userId: null, email: null, provider: null, since: null, hasPassword: false, waiting: false, profile: null }); if (before) noteOwnerAccess(false); return; }
+  const provider = wayIn(s.access_token, s.user.app_metadata?.provider as string | undefined);
+  setAccount({ status: 'signedIn', waiting: false, expired: false, userId: s.user.id, email: s.user.email ?? null, provider, since: s.user.created_at ?? null, hasPassword: s.user.user_metadata?.has_password === true,
     ...(before !== s.user.id ? { profile: null } : {}) });
   if (before !== s.user.id) noteAccount(s.user.id, { provider, at: Date.now(), out: false });
   noteFoundingAccount();
@@ -145,12 +147,19 @@ export const useAuthError = () => useSyncExternalStore(cb => { errorSubs.add(cb)
 /** An email link that can't be used any more. The sign-in window puts it on top, over the box that sends a new one. */
 export const LINK_USED = 'This sign-in link has expired or was already used. Some mail apps open links to check them, which uses them up. Send yourself a new one below, or continue with Google: the same address opens the same account.';
 
+/** The one answer to a wrong name, email or password: it doesn't say which it was. */
+export const LOGIN_WRONG = 'That doesn\'t match. Check your name or email and your password. If you haven\'t made a password yet, come in the way you did before and then add one.';
+
 /** A sign-in error in words a player can act on. */
 export function explainAuthError(raw: string): string {
   const m = raw.toLowerCase();
   if (/code verifier|flow state|pkce|both auth code and code verifier/.test(m))
     return 'This sign-in expired, or it was started in another browser. Start it again here. If you opened an email link, ask for a new one: it works in any browser.';
   if (/otp_expired|invalid or has expired|token has expired|session from session_id|refresh token|invalid jwt|token is expired/.test(m)) return LINK_USED;
+  // Google or Discord let the player through, but the two services don't agree with each other: nothing a player can put right.
+  if (/exchange external code|getting user profile from external/.test(m)) return 'That way in isn\'t working right now. The problem is on our side, not yours. Continue with Google, or use your email below.';
+  if (/invalid login credentials/.test(m)) return LOGIN_WRONG;
+  if (/email not confirmed/.test(m)) return 'Open the link in the email we sent you first. Then your password works.';
   // The mails of the whole game share one hourly limit.
   if (/email rate limit/.test(m)) return 'The game has sent all the sign-in emails it can for now. Try again in an hour, or continue with Google, which works right away.';
   if (/not authorized/.test(m) && /email/.test(m)) return 'We can\'t send an email to that address yet. Continue with Google instead.';
@@ -226,7 +235,7 @@ export async function restoreSession(): Promise<void> {
     // A tab still running an older version signed someone else in here: they get their own place, like anyone else.
     const { placeSignIn } = await import('./accountSwitch');
     localStorage.removeItem(AUTH_STORAGE_KEY);
-    const placed = await placeSignIn(JSON.stringify(data.session), data.session.user.id, (data.session.user.app_metadata?.provider as string | undefined) ?? null);
+    const placed = await placeSignIn(JSON.stringify(data.session), data.session.user.id, wayIn(data.session.access_token, data.session.user.app_metadata?.provider as string | undefined));
     if (placed.moving) return;
     if (placed.problem) setAuthError(placed.problem);
   } else if (data.session) await applySession(client, data.session);

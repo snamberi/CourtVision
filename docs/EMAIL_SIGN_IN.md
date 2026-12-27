@@ -7,7 +7,7 @@ A link works in any browser or device, once. Opening it signs nobody in: the pag
 | Reading what a sign-in brings back, and taking it out of the address | `src/cloud/authCallback.ts`, `captureLink.ts` (first import of `main.tsx`) |
 | Asking for the email | `signInWithEmail` in `src/cloud/account.ts` |
 | Finishing the link, in the right place on the device | `finishEmailLink` in `src/cloud/accountSwitch.ts` |
-| The windows | `EmailLinkDialog` and `SignInDialog` in `src/components/cloud/CloudRoot.tsx` |
+| The windows | `EmailLinkDialog` in `src/components/cloud/CloudRoot.tsx`, `SignInDialog` in `SignIn.tsx` |
 | Our email templates | `supabase/templates/` |
 
 ## Two kinds of link

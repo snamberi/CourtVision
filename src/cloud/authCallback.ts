@@ -58,9 +58,12 @@ export function waitingEmailLink(): EmailLink | null {
 export function dropEmailLink(): void { kept = null; try { sessionStorage.removeItem(LINK_KEY); } catch { /* storage blocked */ } }
 
 /** What is written inside an access token: the server checks it, this only reads it. */
-export function insideToken(token: string): { session_id?: string; email?: string } {
-  try { return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))) as { session_id?: string; email?: string }; } catch { return {}; }
+export interface InsideToken { session_id?: string; email?: string; /** How the player signed in, and when (in seconds). */ amr?: { method: string; timestamp: number }[] }
+export function insideToken(token: string): InsideToken {
+  try { return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))) as InsideToken; } catch { return {}; }
 }
+/** The way in to name to the player: their password when they used it, else Google, Discord or their email. */
+export const wayIn = (accessToken: string, provider?: string | null) => (insideToken(accessToken).amr?.some(w => w.method === 'password') ? 'password' : provider ?? null);
 
 /** Codes are single-use. The SDK clears the verifier on failure, so do not retry it. */
 export async function exchangeAuthCallback(client: Pick<SupabaseClient, 'auth'>, code: string, flowId: string | null): Promise<string | null> {
