@@ -19,6 +19,7 @@ import type { WeeklyRecords } from '../retention/weekly';
 import { readFeats, mergeFeats } from '../profile/feats';
 import { avatarSavedAt } from '../profile/avatar';
 import { readStreak, mergeStreak } from '../retention/streak';
+import { readVisits, mergeVisits } from '../retention/welcomeBack';
 import { readPass, mergePass } from '../retention/pass';
 import { loadPerfectRecords, mergePerfectRecords } from '../perfect/storage';
 import { readBonusLog, mergeBonusLog } from '../retention/modeOfWeek';
@@ -48,6 +49,8 @@ export const SYNC_KEYS = [
   'cv-your-career', 'cv-your-career-records',
   // Unfinished Your Career runs set aside when two devices were each playing their own.
   'cv-your-career-parked',
+  // The last few days you played, on any device (the welcome back after a week away).
+  'cv-visits',
 ] as const;
 export type SyncKey = typeof SYNC_KEYS[number];
 
@@ -197,6 +200,7 @@ export function mergeValue(key: SyncKey, local: string | null | undefined, cloud
     // Your character: the one changed most recently (a random first character never beats a chosen one).
     case 'cv-avatar': return avatarSavedAt(cloud) > avatarSavedAt(local) ? cloud : local;
     case 'cv-streak': return JSON.stringify(mergeStreak(readStreak(() => local), readStreak(() => cloud)));
+    case 'cv-visits': return JSON.stringify(mergeVisits(readVisits(() => local), readVisits(() => cloud)));
     case 'cv-trophy-case': return local; // what you arranged on this device
     case 'cv-quests': return JSON.stringify(mergeQuests(readQuests(() => local), readQuests(() => cloud)));
     case 'cv-missions': return JSON.stringify(mergeMissions(readMissions(() => local), readMissions(() => cloud)));

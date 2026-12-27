@@ -8,12 +8,14 @@ import { UPDATE_50_1 } from './update501.ts';
 import { UPDATE_51 } from './update51.ts';
 import { UPDATE_51_1 } from './update511.ts';
 import { UPDATE_51_2 } from './update512.ts';
+import { UPDATE_51_3 } from './update513.ts';
 import { WHATS_NEW_KEY as KEY } from './whatsNewLatest.ts';
 
 /** `theme` picks the release's look in the Updates hub (src/content/updates.ts); without it the title decides. */
 export interface Release { id: string; title: string; items: string[]; theme?: string; number?: number }
 
 export const RELEASES: Release[] = [
+  UPDATE_51_3,
   UPDATE_51_2,
   UPDATE_51_1,
   UPDATE_51,

@@ -61,4 +61,25 @@ export function generationBests(rows: readonly GenerationRow[]): Partial<Record<
   return best;
 }
 
+export interface GenerationTarget { id: 'titles' | 'mvps' | 'allStars' | 'seasons' | 'legacy'; label: string; theirs: number; yours: number; passed: boolean }
+
+/** The generation before the active career: its titles, MVPs, All-Star picks, seasons and final Legacy to beat. */
+export function lastGenerationTargets(lineage: UniverseLineage | undefined, active: ActiveCareer): { name: string; targets: GenerationTarget[] } | null {
+  const rows = generationRows(lineage, active);
+  const index = rows.findIndex(row => row.careerId === active.id);
+  const previous = index > 0 ? rows[index - 1] : null;
+  const mine = rows[index];
+  if (!previous || !mine) return null;
+  const round = (value: number) => Math.round(value * 10) / 10;
+  const target = (id: GenerationTarget['id'], label: string, theirs: number, yours: number): GenerationTarget => ({ id, label, theirs, yours, passed: yours > theirs });
+  const targets = [
+    target('titles', 'Titles', previous.titles, mine.titles),
+    target('mvps', 'MVPs', previous.mvps, mine.mvps),
+    target('allStars', 'All-Star picks', previous.allStars, mine.allStars),
+    target('seasons', 'Seasons played', previous.seasons, mine.seasons),
+    target('legacy', 'Legacy', round(previous.legacy ?? 0), round(mine.legacy ?? 0)),
+  ].filter(item => item.theirs > 0);
+  return targets.length ? { name: previous.name, targets } : null;
+}
+
 export const roleLabel = (role: FranchiseRole) => role === 'combined' ? 'Coach + GM' : role === 'coach' ? 'Coach' : 'GM';

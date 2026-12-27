@@ -18,6 +18,7 @@ import { canStartUniverseDraft, prepareUniverseDraft } from './career/universeHa
 import type { ClassStrength } from './career/classStrength';
 import { ClassStrengthStart } from './components/career/ClassStrengthStart';
 import type { CareerWorld } from './career/storage';
+import type { SquadStar } from './career/squadStar';
 import { appendInbox, loadInbox, unreadCount } from './inbox';
 import { nextFranchiseDecision } from './navigation/franchiseDecision';
 import { InboxPage } from './components/InboxPage';
@@ -380,6 +381,9 @@ function App() {
   const [careerWeeklyEntry, setCareerWeeklyEntry] = useState(false);
   const [huntDailyEntry, setHuntDailyEntry] = useState(false);
   const [careerDecisionId, setCareerDecisionId] = useState<string | null>(null);
+  /** A player from a finished 82-0 run, on his way into Career Mode. */
+  const [careerStar, setCareerStar] = useState<SquadStar | null>(null);
+  useEffect(() => { if (screen !== 'career') setCareerStar(null); }, [screen]);
   const openCareerDecision = useCallback((id: string) => { setCareerDecisionId(id); setCareerWeeklyEntry(false); setScreen('career'); }, []);
   const [profileReturn, setProfileReturn] = useState<{ saveId: string | null; tab: Tab } | null>(null);
   const [universeDraft, setUniverseDraft] = useState<CareerWorld | null>(null);
@@ -1911,7 +1915,7 @@ function App() {
     return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening Minigames…</main>}><Arcade tab={arcadeTab} onTab={setArcadeTab} onExit={() => { setMenuSection('minigames'); setScreen('menu'); }} /></Suspense></MenuScreen></>;
   }
   if (screen === 'career') {
-    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening Career Mode…</main>}><CareerMode weeklyFirst={careerWeeklyEntry} requestedCareerId={careerDecisionId} initialDraft={universeDraft} onExit={() => {
+    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening Career Mode…</main>}><CareerMode weeklyFirst={careerWeeklyEntry} requestedCareerId={careerDecisionId} squadStar={careerStar} initialDraft={universeDraft} onExit={() => {
       setUniverseDraft(null);
       setCareerDecisionId(null);
       setScreen(universeDraft || careerDecisionId ? 'app' : careerWeeklyEntry ? 'ranked' : 'menu');
@@ -1937,7 +1941,7 @@ function App() {
     return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening Story Mode…</main>}><StoryMode onExit={() => setScreen('menu')} /></Suspense></MenuScreen></>;
   }
   if (screen === 'perfect') {
-    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening the 82-0 Challenge…</main>}><PerfectChallenge onExit={() => setScreen('menu')} /></Suspense></MenuScreen></>;
+    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening the 82-0 Challenge…</main>}><PerfectChallenge onExit={() => setScreen('menu')} onCareer={star => { setCareerStar(star); setCareerDecisionId(null); setUniverseDraft(null); setCareerWeeklyEntry(false); setScreen('career'); }} /></Suspense></MenuScreen></>;
   }
   if (screen === 'hunt') {
     return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening League Hunt…</main>}><LeagueHunt openDaily={huntDailyEntry} onExit={() => { setScreen(huntDailyEntry ? 'ranked' : 'menu'); setHuntDailyEntry(false); }} /></Suspense></MenuScreen></>;

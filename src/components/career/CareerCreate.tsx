@@ -391,8 +391,8 @@ function CustomStart({ h, setup, change }: { h: NbaHistory; setup: CareerSetup |
   </div>;
 }
 
-export function IdentityView({ family = [], prime: builtPrime, seed, onDone, onBack, ready, pct, rankedNotice, sandbox, h, locks, allowWorkout = false, allowCustomStart = false }: { family?: UniverseParent[]; allowWorkout?: boolean; allowCustomStart?: boolean; rankedNotice?: string; prime: Prime; seed: number; onDone: (c: IdentityChoice) => void; onBack: () => void; ready: boolean; pct: number | null; /** Create Anything: "Exactly as built" is offered (and picked). */ sandbox?: boolean; /** For his prototype (the real players he plays like). */ h?: NbaHistory; /** Create Anything's locked ratings. */ locks?: Record<string, number> }) {
-  const [name, setName] = useState(() => `${FIRST[seed % FIRST.length]} ${LAST[Math.floor(seed / 7) % LAST.length]}`);
+export function IdentityView({ family = [], defaultName, prime: builtPrime, seed, onDone, onBack, ready, pct, rankedNotice, sandbox, h, locks, allowWorkout = false, allowCustomStart = false }: { family?: UniverseParent[]; /** The name to start from (a player from your 82-0 team). */ defaultName?: string; allowWorkout?: boolean; allowCustomStart?: boolean; rankedNotice?: string; prime: Prime; seed: number; onDone: (c: IdentityChoice) => void; onBack: () => void; ready: boolean; pct: number | null; /** Create Anything: "Exactly as built" is offered (and picked). */ sandbox?: boolean; /** For his prototype (the real players he plays like). */ h?: NbaHistory; /** Create Anything's locked ratings. */ locks?: Record<string, number> }) {
+  const [name, setName] = useState(() => defaultName?.slice(0, 28) ?? `${FIRST[seed % FIRST.length]} ${LAST[Math.floor(seed / 7) % LAST.length]}`);
   const [parentId, setParentId] = useState('');
   const parent = family.find(f => f.playerId === parentId);
   const prime = useMemo(() => parent ? inheritPrime(builtPrime, parent.season) : builtPrime, [builtPrime, parent]);

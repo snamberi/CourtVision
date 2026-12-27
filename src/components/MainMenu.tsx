@@ -13,6 +13,7 @@ import { claimChallenge, today } from '../retention/dailyChallenge';
 import { notePass } from '../retention/pass';
 import { claimStreakBonus } from '../retention/season';
 import { noteVisit } from '../retention/streak';
+import { noteVisitDay } from '../retention/welcomeBack';
 import type { HolidayId } from '../retention/holiday';
 import type { TradeDifficulty } from '../simulation/gm';
 import type { SaveSummary } from '../storage/saves';
@@ -38,6 +39,7 @@ import { PrivacyLink } from './PrivacyLink';
 import { ThemeWelcome, needsThemeChoice } from './ThemePicker';
 import { UpdateBanner } from './UpdateBanner';
 import { WhatsNew } from './WhatsNew';
+import { useWelcomeBack, WelcomeBack } from './WelcomeBack';
 import { PlayHub } from './menu/PlayHub';
 import { MinigamesHub } from './menu/MinigamesHub';
 import { WeeklyHub } from './menu/WeeklyHub';
@@ -78,7 +80,7 @@ interface Props {
 export function MainMenu({ section, onSection, onStart, saves, onOpenContinue, onResume, busy, onLocker, onCode, onCommunity, onProfile, onFriends, onFriendList, onCloset, onSettings, onRelics, onShop, onRoad, onProfileTab, onOpenMode, onOpenHoliday }: Props) {
   const [design, setDesign] = useState(readMenuDesign);
   const [pickLook, setPickLook] = useState(needsThemeChoice);
-  const [visit] = useState<Visit>(() => ({ v: noteVisit(), p: notePass(totalXp()) }));
+  const [visit] = useState<Visit>(() => { noteVisitDay(); return { v: noteVisit(), p: notePass(totalXp()) }; });
   const [seasonPay, setSeasonPay] = useState(() => {
     claimStreakBonus(visit.v.streak.current, totalXp());
     return paySeasonRewards(totalXp());
@@ -91,6 +93,7 @@ export function MainMenu({ section, onSection, onStart, saves, onOpenContinue, o
   // A sign-in link from an email comes first: a new device's welcome windows wait until it is dealt with.
   const signInOpen = !!useAccountWindow() || !!waitingEmailLink();
   const showSignIn = askSignIn && needsSignInWelcome(account.status, account.waiting);
+  const back = useWelcomeBack();
   useEffect(() => {
     const refresh = () => setWallet(loadRelics());
     const refreshXp = () => setXp(totalXp());
@@ -151,7 +154,8 @@ export function MainMenu({ section, onSection, onStart, saves, onOpenContinue, o
     </Modal>}
     {seasonPay.cosmetics.length > 0 && <Suspense fallback={null}><SeasonTierUp cosmetics={seasonPay.cosmetics} spins={seasonPay.spins} onClose={() => setSeasonPay({ spins: 0, cosmetics: [] })} onOpenPass={() => onRoad('season')} /></Suspense>}
     <LevelUpNote onProfile={onProfile} /><StreakNote visit={visit} onProfile={onProfile} /><TrophyUnlock onProfile={onProfile} /><ConsentBanner />
-    {signInOpen ? null : pickLook ? <ThemeWelcome onDone={() => setPickLook(false)} /> : showSignIn ? <WelcomeSignIn onDone={() => setAskSignIn(false)} /> : <WhatsNew />}
+    {signInOpen ? null : pickLook ? <ThemeWelcome onDone={() => setPickLook(false)} /> : showSignIn ? <WelcomeSignIn onDone={() => setAskSignIn(false)} />
+      : back.due === 'wait' ? null : back.due ? <WelcomeBack absence={back.due} saves={saves} onDone={back.done} onResume={onResume} onOpenMode={openMode} /> : <WhatsNew />}
   </div></>;
 }
 type Visit = { v: ReturnType<typeof noteVisit>; p: ReturnType<typeof notePass> };
