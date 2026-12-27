@@ -50,7 +50,7 @@ export function AccountBar() {
     <p>{acct.waiting ? <><b>{nameOf(mine)}</b><small>Logs in again when you're back online</small></>
       : mine && !mine.gone ? <><b>Logged out</b><small>{nameOf(mine)}'s progress is still on this device</small></>
         : <><b>Playing as a guest</b><small>Your progress is on this device only</small></>}</p>
-    <span>{!!saved.length && account}{!acct.waiting && <button type="button" className="primary" onClick={() => openSignIn({ login: true })}>Log in</button>}{!acct.waiting && !saved.length && <button type="button" onClick={() => openSignIn({ create: true })}>Create account</button>}</span>
+    <span>{!!saved.length && account}{!acct.waiting && <button type="button" className="primary" onClick={() => openSignIn({ login: true })}>Log in</button>}{!acct.waiting && !saved.length && <button type="button" onClick={() => openSignIn()}>Create account</button>}</span>
   </div>;
   return <div className="account-bar" role="group" aria-label="Your account">
     <p><b>{nameOf({ name: acct.profile?.username ?? mine?.name ?? null })}</b><small>{leaving ? 'Syncing before you log out…' : `Logged in${how ? ` with ${how}` : ''}${others ? ` · ${others} more saved here` : ''}`}</small></p>
