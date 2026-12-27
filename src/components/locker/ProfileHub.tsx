@@ -17,13 +17,17 @@ import { PixelIcon } from '../PixelIcon';
 import { PlayerAvatar } from '../PlayerAvatar';
 import { HallOfFame } from '../career/CareerMode';
 import { LegacyPanel } from '../FrontOfficePanels';
-import { ProfilePanel } from '../ProfilePanel';
+import { ProfilePanel, ProgressPanel } from '../ProfilePanel';
+import { ProfileRecord, countRow, huntRow, type RecordGroup } from '../ProfileParts';
 import { TrophyCase } from '../TrophyCase';
 import { RelicShelf } from '../relics/RelicShelf';
-import { cloudEnabled } from '../../cloud/account';
+import { cloudEnabled, useAccount } from '../../cloud/account';
+import { currentSeason, tierFor } from '../../cloud/ranked';
+import { loadPerfectRecords } from '../../perfect/storage';
+import { totalTrophies } from '../../profile/trophyRoad';
 import { AccountBar } from '../cloud/Accounts';
 import { noteCareers } from '../../profile/profile';
-import { modeStats, MODE_ACHIEVEMENTS, isEarned } from '../../profile/modeAchievements';
+import { modeStats } from '../../profile/modeAchievements';
 import { FEATS_EVENT } from '../../profile/feats';
 import { DAILY_EVENT } from '../../profile/dailyGoals';
 import { ModeAchievements } from './ModeAchievements';
@@ -31,14 +35,14 @@ import '../hunt/hunt.css';
 import '../career/career.css';
 import './locker.css';
 
-export type ProfileTab = 'profile' | 'trophies' | 'achievements';
+export type ProfileTab = 'profile' | 'progress' | 'trophies' | 'achievements';
 const TABS: { id: ProfileTab; label: string }[] = [
-  { id: 'profile', label: 'Profile' }, { id: 'achievements', label: 'Achievements' }, { id: 'trophies', label: 'Trophy room' },
+  { id: 'profile', label: 'Profile' }, { id: 'progress', label: 'Progress' }, { id: 'achievements', label: 'Achievements' }, { id: 'trophies', label: 'Trophy room' },
 ];
 
 /**
- * Your player profile: your card and cosmetics, the level road, and everything you have won in this browser (what the
- * GM Locker used to be), across Career Mode, League Hunt, the Rebuild Challenge and your GM leagues.
+ * Your player profile in four tabs: Profile (your card, About, your record and showcase), Progress (level, XP, award
+ * race, time played, account), Achievements (every one in the game) and Trophy room (what the GM Locker used to be).
  */
 export function ProfileHub({ onExit, onCloset, initialTab = 'profile' }: { onExit: () => void; onCloset?: () => void; initialTab?: ProfileTab }) {
   const [tab, setTab] = useState<ProfileTab>(initialTab);
@@ -49,6 +53,8 @@ export function ProfileHub({ onExit, onCloset, initialTab = 'profile' }: { onExi
   const [rebuild] = useState(() => loadRebuildRecords());
   const [rarity, setRarity] = useState<Record<string, number>>({});
   const [modes, setModes] = useState(() => modeStats());
+  const [perfect] = useState(() => loadPerfectRecords());
+  const acct = useAccount();
   useEffect(() => {
     let live = true;
     listCareers().then(c => { noteCareers(c); if (live) { setCareers(c); setModes(modeStats()); } });
@@ -70,28 +76,36 @@ export function ProfileHub({ onExit, onCloset, initialTab = 'profile' }: { onExi
   const earned = ACHIEVEMENTS.filter(a => legacy.achievements[a.id]);
   const rebuildStars = Object.values(rebuild).reduce((n, r) => n + r.stars, 0);
   const rebuildTitles = Object.values(rebuild).filter(r => r.titleIn != null).length;
-  const modeEarned = MODE_ACHIEVEMENTS.filter(a => isEarned(a, modes)).length;
   const trophies = shelf.length + hunt.wins + gm.titles + earned.length + rebuildTitles;
+  const points = (acct.profile?.stats?.ranked as Record<string, number> | undefined)?.[currentSeason()] ?? 0, tier = tierFor(points).tier;
+  // The same four lists as on the public profile, from this device.
+  const record: RecordGroup[] = [
+    { title: 'GM Mode', icon: 'team', rows: [countRow('Titles', gm.titles), { label: 'Record', value: gm.seasons ? `${gm.wins}-${gm.losses}` : '—', none: !gm.seasons }, countRow('Seasons', gm.seasons), countRow('Rebuild stars', rebuildStars)] },
+    { title: 'Career Mode', icon: 'jersey', rows: [
+      best ? { label: 'Greatest player', value: `${best.playerId} · ${best.retired!.legacy}` } : { label: 'Greatest player', value: careers ? '—' : '…', none: true },
+      // The careers are read a moment after the page opens: no zeros in the meantime.
+      ...(careers ? [countRow('Hall of Famers', inducted), countRow('Careers', all.length)] : ['Hall of Famers', 'Careers'].map(label => ({ label, value: '…', none: true })))] },
+    { title: 'Challenges', icon: 'star', rows: [countRow('82-0 titles', perfect.titles), countRow('Perfect 98-0 runs', perfect.perfect98), huntRow(hunt.wins, hunt.runs ? hunt.bestStop : 0)] },
+    { title: 'Online', icon: 'crown', rows: [
+      ...(acct.status === 'signedIn' ? [{ label: 'Ranked this month', value: tier.name, color: points ? tier.color : undefined, none: !points }] : []),
+      countRow('Trophies', Math.floor(totalTrophies()))] },
+  ];
 
   return <div className="hunt extras-room locker">
-    <MenuHeading title="Player Profile" onBack={onExit}
-      actions={onCloset && <button type="button" className="arena-secondary" onClick={onCloset}>Closet</button>} />
+    <MenuHeading title="Player Profile" onBack={onExit} />
     <AccountBar />
     <SectionLinks label="Profile sections" options={TABS} current={tab} onSelect={setTab} />
     <PageJumps />
 
-    {tab === 'profile' && <ProfilePanel onCloset={onCloset} extras={<><div className="profile-extras"><LegacyPanel legacy={legacy} compact /></div><TrophyCase /><RelicShelf /></>} />}
-    {tab === 'achievements' && <ModeAchievements stats={modes} rarity={rarity} />}
+    {tab === 'profile' && <ProfilePanel onCloset={onCloset} record={<ProfileRecord title="Your record" groups={record} />} showcase={<><TrophyCase /><RelicShelf /></>} />}
+    {tab === 'progress' && <ProgressPanel />}
+    {tab === 'achievements' && <>
+      <GmAchievements legacy={legacy} rarity={rarity} />
+      <ModeAchievements stats={modes} rarity={rarity} />
+    </>}
 
     {tab === 'trophies' && <>
-    <div className="hunt-over-stats locker-totals">
-      <div><small>ON THE SHELF</small><b>{trophies}</b></div>
-      <div><small>HALL OF FAMERS</small><b>{inducted}</b></div>
-      <div><small>HUNTS WON</small><b>{hunt.wins}</b></div>
-      <div><small>GM TITLES</small><b>{gm.titles}</b></div>
-      <div><small>REBUILD STARS</small><b>{rebuildStars}/{SCENARIOS.length * 3}</b></div>
-      <div><small>ACHIEVEMENTS</small><b>{earned.length + modeEarned}/{ACHIEVEMENTS.length + MODE_ACHIEVEMENTS.length}</b></div>
-    </div>
+    <p className="hint-text locker-shelf-count"><b>{trophies.toLocaleString()}</b> {trophies === 1 ? 'thing' : 'things'} won across every mode.</p>
 
     <section className="locker-bay">
       <h2><PixelIcon name="star" size={18} /> Career Mode</h2>
@@ -132,15 +146,22 @@ export function ProfileHub({ onExit, onCloset, initialTab = 'profile' }: { onExi
       <div className="locker-row">
         <Stat label="Leagues" v={gm.leagues} /><Stat label="Seasons" v={gm.seasons} /><Stat label="Record" v={gm.seasons ? `${gm.wins}-${gm.losses}` : '—'} /><Stat label="Titles" v={gm.titles} gold={gm.titles > 0} />
       </div>
-      <ul className="locker-achievements">{ACHIEVEMENTS.filter(a => !a.secret || legacy.achievements[a.id]).map(a => { const got = legacy.achievements[a.id]; return <li key={a.id} className={got ? 'got' : ''}>
-        <PixelTrophy award={a.icon} size={30} dim={!got} />
-        <div><b>{a.name}</b><small>{a.description}</small>{got && <small className="locker-when">{formatSeasonYear(got.season)} · {got.leagueName}</small>}{rarity[a.id] != null && <small className="locker-rarity">{rarity[a.id]}% of GMs have this</small>}</div>
-      </li>; })}</ul>
-      <p className="hint-text">Front-office achievements count in official leagues (Sandbox and God Mode leagues don't).</p>
-      <LegacyPanel legacy={legacy} />
+      <LegacyPanel legacy={legacy} table />
     </section>
     </>}
   </div>;
+}
+
+/** GM Mode's achievements. A secret one stays off the list until you have it. */
+function GmAchievements({ legacy, rarity }: { legacy: GmLegacy; rarity: Record<string, number> }) {
+  return <section className="locker-bay">
+    <h2><PixelIcon name="team" size={18} /> GM Mode achievements <small className="locker-count">{ACHIEVEMENTS.filter(a => legacy.achievements[a.id]).length}/{ACHIEVEMENTS.length}</small></h2>
+    <p className="hint-text">These count in official leagues (Sandbox and God Mode leagues don't).</p>
+    <ul className="locker-achievements">{ACHIEVEMENTS.filter(a => !a.secret || legacy.achievements[a.id]).map(a => { const got = legacy.achievements[a.id]; return <li key={a.id} className={got ? 'got' : ''}>
+      <PixelTrophy award={a.icon} size={30} dim={!got} />
+      <div><b>{a.name}</b><small>{a.description}</small>{got && <small className="locker-when">{formatSeasonYear(got.season)} · {got.leagueName}</small>}{rarity[a.id] != null && <small className="locker-rarity">{rarity[a.id]}% of GMs have this</small>}</div>
+    </li>; })}</ul>
+  </section>;
 }
 
 function Stat({ label, v, gold }: { label: string; v: number | string; gold?: boolean }) {

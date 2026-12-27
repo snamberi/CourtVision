@@ -1,54 +1,29 @@
 import { MenuHeading } from '../menu/MenuScreen';
 import { SectionLinks } from '../menu/SectionLinks';
 import '../extrasRooms.css';
-import { SCENARIOS } from '../../simulation/rebuildScenarios';
 import { PageJumps } from '../PageJumps';
 import { hasOwnerAccess } from '../../profile/ownerAccess';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { AccountBar } from './Accounts';
 import { cloudEnabled, useAccount, deleteAccount, updateProfile } from '../../cloud/account';
 import { syncNow } from '../../cloud/sync';
-import { loadProfile, loadProfileCareers, report, achievementRarity, type BoardSpec } from '../../cloud/boards';
+import type { BoardSpec } from '../../cloud/boards';
 import { currentSeason, seasonLabel, tierFor, TIERS } from '../../cloud/ranked';
 import { PERFECT_LEGACY_MILESTONE_WINS, perfectHardWeek, perfectLegacyWeeks, perfectWeeklyBoard } from '../../perfect/rules';
 import { weekKey } from '../../retention/week';
 import { weeklyRebuild, weeklyCareer } from '../../retention/weekly';
 import { LeaderHistory } from './LeaderHistory';
-import { ACHIEVEMENT_BY_ID } from '../../simulation/frontOffice';
-import { TITLES, levelFor, totalXp, rankTitles, equip, equipped } from '../../profile/profile';
+import { TITLES, levelFor, totalXp, rankTitles, equip } from '../../profile/profile';
 import { usernameProblem } from '../../lib/names';
-import { ERAS, GM_STYLES, FAVORITE_MODES, nameOf } from '../../profile/publicProfile';
 import { FindGm } from './friends/FindGms';
-import { ProfileFollow } from './friends/ManageGm';
-import { relationTo, useFollows } from '../../cloud/friends';
 import { BoardTable } from './BoardTable';
 import { PvpArena } from './PvpArena';
 import { openSignIn } from '../../cloud/signIn';
 import { PixelIcon } from '../PixelIcon';
-import { PlayerAvatar } from '../PlayerAvatar';
-import { ProfileIcon, NameTag } from '../ProfileIcon';
-import { DeveloperTitle } from './DeveloperRewards';
-import { HONORS } from '../../profile/cosmetics';
-import { CodeAvatar } from '../AvatarFrame';
-import { FlagArt } from './ClanFlag';
-import { decodeFlag } from '../../cloud/clanFlag';
-import { FriendlyMatch, PlayerOneOnOne } from './FriendlyMatch';
-
-/** The leaderboard honors on a public profile (server-granted, in its stats). */
-const honorTitles = (s: Record<string, unknown>) => (Array.isArray(s.honors) ? s.honors : []).map(h => HONORS.find(x => x.id === h)?.title).filter((t): t is string => !!t);
+import { NameTag } from '../ProfileIcon';
 import '../hunt/hunt.css';
-import { RelicArt } from '../relics/RelicArt';
-import { RELIC_BY_ID, RELIC_RARITY } from '../../relics/relics';
-import '../relics/relics.css';
 import '../locker/locker.css';
-import { lastSeenLabel } from '../../cloud/lastSeen';
-import { loadVisitors, noteProfileView } from '../../cloud/social';
-import { myAvatarCode } from '../../profile/avatarCode';
-import { AREA_LABEL, formatPlayTime, readPlayTime, topArea, type PlayArea } from '../../retention/playTime';
-import { FeaturedTrophy, PlayTimeBar, ProfileBanner, RecentActivity, type Featured } from './ProfileExtras';
-import { GmAwardBadges } from './GmAwards';
-import { RankedBadge } from './RankedBadge';
-import { GmCompare } from './GmCompare';
+import { PublicProfile } from './PublicProfile';
 
 type Tab = 'boards' | 'ranked' | 'pvp' | 'friends' | 'me';
 type BoardId = 'gms' | 'playtime' | 'players' | 'whunt' | 'w820' | 'wcat' | 'wrebuild' | 'wcareer' | 'wguess' | 'whilo' | 'wbracket' | 'daily' | 'trophies' | 'hunt' | 'perfect' | 'friends';
@@ -71,11 +46,11 @@ export function Community({ onExit, user, onUser, back, initialTab = 'boards' }:
   const [tab, setTab] = useState<Tab>(initialTab);
   const tabs: [Tab, string][] = [['boards', 'Leaderboards'], ['ranked', 'Ranked'], ['pvp', 'Hunt PvP'], ['friends', 'Friends'], ['me', 'Account']];
   return <div className="hunt extras-room locker community">
-    <MenuHeading title={user ? `@${user}` : 'Community'} onBack={user ? back?.go ?? (() => onUser(null)) : onExit} backLabel={user ? back?.label ?? 'Community' : 'Main Menu'} />
+    <MenuHeading title={user ? 'GM profile' : 'Community'} onBack={user ? back?.go ?? (() => onUser(null)) : onExit} backLabel={user ? back?.label ?? 'Community' : 'Main Menu'} />
     {cloudEnabled && !user && <SectionLinks label="Community sections" options={tabs.map(([id, label]) => ({ id, label }))} current={tab} onSelect={setTab} />}
     <PageJumps />
     {!cloudEnabled ? <><p className="empty-state">Accounts and online leaderboards are not switched on for this site yet.</p></>
-      : user ? <ProfileView username={user} onUser={onUser} />
+      : user ? <PublicProfile username={user} onUser={onUser} />
         : <>
           {acct.status !== 'signedIn' && tab !== 'me' && <SignInStrip />}
           {tab === 'boards' && <Boards onUser={onUser} />}
@@ -241,134 +216,4 @@ function Me({ onUser }: { onUser: (u: string) => void }) {
     </div>
     {sure && <p className="hint-text">Deletes your account, profile, cloud progress and every leaderboard entry. Progress on this device stays.</p>}
   </section></>;
-}
-
-// ---------------------------------------------------------------- public profile
-
-type Loaded = Awaited<ReturnType<typeof loadProfile>>;
-function ProfileView({ username, onUser }: { username: string; onUser: (u: string) => void }) {
-  const acct = useAccount();
-  const [data, setData] = useState<{ key: string; p: Loaded } | null>(null);
-  const [rarity, setRarity] = useState<Record<string, number>>({});
-  const myFollows = useFollows();
-  const [msg, setMsg] = useState<string | null>(null);
-  const [visitors, setVisitors] = useState<{ today: number; week: number } | null>(null);
-  useEffect(() => {
-    let live = true;
-    loadProfile(username).then(p => { if (live) setData({ key: username, p }); if (p && p.profile.id !== acct.userId) noteProfileView(p.profile.id); }, () => { if (live) setData({ key: username, p: null }); });
-    achievementRarity().then(r => { if (live) setRarity(r); }, () => {});
-    return () => { live = false; };
-  }, [username, acct.userId]);
-  const d = data?.key === username ? data.p : undefined;
-  const mine = !!d && acct.userId === d.profile.id;
-  useEffect(() => { if (!mine) return; let live = true; loadVisitors().then(v => { if (live) setVisitors(v); }, () => {}); return () => { live = false; }; }, [mine]);
-  if (d === undefined) return <p className="hint-text" role="status">Loading the profile…</p>;
-  if (!d) return <p className="empty-state">No GM called @{username}.</p>;
-  const s = d.profile.stats as Record<string, unknown> & { bestPlayer?: { name: string; legacy: number } | null; ranked?: Record<string, number>; relicShelf?: { ids: string[]; secrets: number }; showcase?: string[] };
-  const isMe = acct.userId === d.profile.id;
-  // Your own profile shows your character as it is on this device (the online copy updates when you sync).
-  const avatar = (isMe ? myAvatarCode(equipped().avatarFrame) : null) ?? d.profile.avatar;
-  const season = tierFor((s.ranked ?? {})[currentSeason()] ?? 0).tier;
-  // The count was read with the profile: a follow or unfollow since then moves it by one.
-  const iFollow = myFollows.loaded ? ['friends', 'following'].includes(relationTo(myFollows, d.profile.id)) : d.following;
-  const followerCount = d.followers + Number(iFollow) - Number(d.following);
-  const rarest = [...d.achievements].filter(id => rarity[id] != null).sort((a, b) => rarity[a] - rarity[b]).slice(0, 3);
-  const huntBest = Number(s.huntBest ?? 0);
-  // Your own time played counts this device too (the online copy catches up when you sync).
-  const playSeconds = Math.max(Number(s.playSeconds ?? 0) || 0, isMe ? readPlayTime().total : 0);
-  const playTop = (isMe ? topArea(readPlayTime()) : null) ?? (typeof s.playTop === 'string' && s.playTop in AREA_LABEL ? s.playTop as PlayArea : null);
-  return <>
-    <section className="locker-bay profile-showcase">
-      <div className="showcase-stage">
-        {avatar ? <><CodeAvatar code={avatar} size={132} title={`${d.profile.username}'s portrait`} /><CodeAvatar code={avatar} full size={150} title={`${d.profile.username}'s character`} /></>
-          : <p className="hint-text">No character online yet.</p>}
-      </div>
-      <div className="showcase-facts">
-        <span className="pixel-eyebrow">SHOWCASE</span>
-        <ProfileBanner banner={typeof s.banner === 'string' ? s.banner : undefined} flag={d.clan?.flag ? <FlagArt flag={decodeFlag(d.clan.flag)} width={150} /> : undefined}>
-          <h2><NameTag name={`@${d.profile.username}`} icon={d.profile.icon} color={d.profile.color} title={d.profile.title} /></h2>
-          <DeveloperTitle title={d.developerTitle} />
-          <GmAwardBadges userId={d.profile.id} /><RankedBadge userId={d.profile.id} />
-          {typeof s.bio === 'string' && s.bio && <p className="profile-bio">{s.bio}</p>}
-        </ProfileBanner>
-        <FeaturedTrophy featured={s.featured as Featured | null} />
-        {d.clan && <p className="profile-clan">{d.clan.flag ? <FlagArt flag={decodeFlag(d.clan.flag)} width={42} title={`${d.clan.name} flag`} /> : <PixelIcon name="team" size={16} />}<span><small>CLAN</small><b>{d.clan.name}</b> [{d.clan.tag}]</span></p>}
-        {isMe && visitors && <p className="last-seen"><i aria-hidden="true" /> {visitors.today} visitor{visitors.today === 1 ? '' : 's'} today · {visitors.week} this week</p>}
-        {(() => { const seen = isMe ? 'Online now' : lastSeenLabel(s.lastSeen); return seen && <p className={`last-seen ${seen === 'Online now' ? 'online' : ''}`}><i aria-hidden="true" /> {seen === 'Online now' ? 'Online now' : `Last seen ${seen}`}</p>; })()}
-        <ul className="showcase-list">
-          {typeof s.favoriteTeam === 'string' && s.favoriteTeam && <li><small>FAVOURITE TEAM</small><b>{s.favoriteTeam}</b></li>}
-          {Array.isArray(s.favoritePlayers) && s.favoritePlayers.length > 1 ? <li className="showcase-wide"><small>FAVOURITE PLAYERS</small><b>{(s.favoritePlayers as unknown[]).filter((n): n is string => typeof n === 'string').slice(0, 5).join(' · ')}</b></li>
-            : typeof s.favoritePlayer === 'string' && s.favoritePlayer && <li><small>FAVOURITE PLAYER</small><b>{s.favoritePlayer}</b></li>}
-          {typeof s.era === 'string' && nameOf(ERAS, s.era) && <li><small>FAVOURITE ERA</small><b>{nameOf(ERAS, s.era)}</b></li>}
-          {typeof s.gmStyle === 'string' && nameOf(GM_STYLES, s.gmStyle) && <li><small>GM STYLE</small><b>{nameOf(GM_STYLES, s.gmStyle)}</b></li>}
-          {typeof s.favoriteMode === 'string' && nameOf(FAVORITE_MODES, s.favoriteMode) && <li><small>FAVOURITE MODE</small><b>{nameOf(FAVORITE_MODES, s.favoriteMode)}</b></li>}
-          <li><small>TROPHIES</small><b>{Number(s.trophies ?? 0).toLocaleString()}</b></li>
-          <li><small>82-0 CHAMPIONSHIPS</small><b>{Number(s.perfectTitles ?? 0).toLocaleString()}</b></li>
-          <li><small>PERFECT 98-0 RUNS</small><b>{Number(s.perfect98 ?? 0).toLocaleString()}</b></li>
-          <li><small>FRANCHISE TITLES</small><b>{Number(s.titles ?? 0).toLocaleString()}</b></li>
-          <li><small>BEST LEAGUE HUNT</small><b>{Number(s.huntWins ?? 0) > 0 ? `Won ${Number(s.huntWins)} hunt${Number(s.huntWins) === 1 ? '' : 's'}` : huntBest > 0 ? `Reached series ${huntBest + 1}` : '—'}</b></li>
-          <li><small>RANKED THIS MONTH</small><b style={{ color: season.color }}>{season.name}</b></li>
-          <li><small>HUNT PVP</small><b>{d.pvp ? `${d.pvp.rating} (${d.pvp.wins}-${d.pvp.losses})` : '—'}</b></li>
-          <li><small>GREATEST PLAYER</small><b>{s.bestPlayer ? `${s.bestPlayer.name} · ${s.bestPlayer.legacy}` : '—'}</b></li>
-        </ul>
-        <RecentActivity userId={d.profile.id} activity={Array.isArray(s.activity) ? s.activity as { at: number; kind: string; line: string }[] : undefined} />
-        {(isMe ? readPlayTime().total : playSeconds) >= 60 && <><small className="showcase-sub">TIME PLAYED · {formatPlayTime(playSeconds)}</small><PlayTimeBar areas={isMe ? readPlayTime().areas : (s.playAreas ?? {}) as Partial<Record<PlayArea, number>>} /></>}
-        {(s.showcase ?? []).length > 0 && <><small className="showcase-sub">PICKED FOR THE SHOWCASE</small><ul className="achievement-chips showcase-picks">{(s.showcase ?? []).slice(0, 3).map(t => <li key={t}><b>{t}</b></li>)}</ul></>}
-        {(s.relicShelf?.ids ?? []).length > 0 && <><small className="showcase-sub">RELIC MUSEUM{s.relicShelf!.secrets ? ` · ${s.relicShelf!.secrets} SECRET${s.relicShelf!.secrets === 1 ? '' : 'S'}` : ''}</small><ul className="relic-museum">{s.relicShelf!.ids.filter(id => RELIC_BY_ID.has(id)).map(id => { const r = RELIC_BY_ID.get(id)!; return <li key={id} className={`r-${r.rarity}`} title={`${r.name} (${RELIC_RARITY[r.rarity].name})`}><RelicArt id={id} size={44} /><small>{r.name}</small></li>; })}</ul></>}
-        {rarest.length > 0 && <><small className="showcase-sub">RAREST ACHIEVEMENTS</small><ul className="achievement-chips showcase-rare">{rarest.map(id => <li key={id}><b>{ACHIEVEMENT_BY_ID.get(id)?.name ?? id.replace(/^mode-/, '')}</b><small>{rarity[id]}% of GMs</small></li>)}</ul></>}
-        {!isMe && <GmCompare them={d.profile} />}
-        {!isMe && d.pvp?.squad != null && <FriendlyMatch theirs={d.pvp.squad} username={d.profile.username} />}
-        {!isMe && s.myPlayer != null && <PlayerOneOnOne theirs={s.myPlayer} username={d.profile.username} level={d.profile.level} />}
-      </div>
-    </section>
-    <section className="locker-bay profile-card">
-      <div className="profile-head">
-        <ProfileIcon id={d.profile.icon} size={56} title={`${d.profile.username}'s icon`} />
-        <div className="profile-level"><small>LEVEL</small><b>{d.profile.level}</b></div>
-        <div className="profile-progress"><strong><NameTag name={`@${d.profile.username}`} accountId={d.profile.id} icon={null} color={d.profile.color} title={d.profile.title} /></strong>{honorTitles(s).length > 0 && <span className="profile-honors">{honorTitles(s).map(t => <em key={t}>{t}</em>)}</span>}<small>{d.profile.xp.toLocaleString()} Court Score · {followerCount} follower{followerCount === 1 ? '' : 's'} · ranked {season.name} this month</small></div>
-      </div>
-      <div className="hunt-over-stats locker-totals">
-        <div><small>GM TITLES</small><b>{Number(s.titles ?? 0)}</b></div><div><small>SEASONS</small><b>{Number(s.seasons ?? 0)}</b></div><div><small>HALL OF FAMERS</small><b>{Number(s.hallOfFame ?? 0)}</b></div>
-        <div><small>HUNTS WON</small><b>{Number(s.huntWins ?? 0)}</b></div><div><small>REBUILD STARS</small><b>{Number(s.rebuildStars ?? 0)}</b></div><div><small>PVP</small><b>{d.pvp ? d.pvp.rating : '—'}</b></div>
-        <div title={playTop ? `Most in ${AREA_LABEL[playTop]}` : undefined}><small>TIME PLAYED</small><b>{playSeconds > 0 ? formatPlayTime(playSeconds) : '—'}</b></div>
-      </div>
-      {!isMe && acct.status === 'signedIn' && <div className="contest-actions">
-        <ProfileFollow key={d.profile.id} id={d.profile.id} username={d.profile.username} />
-        <button className="link-button" onClick={() => void report(d.profile.id, 'Name or profile').then(() => setMsg('Reported. Thanks: we will take a look.'), e => setMsg(String(e.message ?? e)))}>Report name</button>
-      </div>}
-      {msg && <p className="hint-text" role="status">{msg}</p>}
-    </section>
-    <ProfileCareers key={d.profile.id} id={d.profile.id} />
-    <section className="locker-bay">
-      <h2><PixelIcon name="trophy" size={18} /> Achievements ({d.achievements.length})</h2>
-      {d.achievements.length ? <ul className="achievement-chips">{d.achievements.map(id => { const a = ACHIEVEMENT_BY_ID.get(id); return <li key={id} title={a?.description}><b>{a?.name ?? id}</b>{rarity[id] != null && <small>{rarity[id]}% of GMs</small>}</li>; })}</ul> : <p className="empty-state">None yet.</p>}
-    </section>
-    {d.rebuild.length > 0 && <section className="locker-bay"><h2><PixelIcon name="chart" size={18} /> Rebuilds</h2>
-      <ul className="profile-rebuilds">{d.rebuild.map(r => { const sc = SCENARIOS.find(x => x.id === r.scenario); return <li key={r.scenario}><b>{sc?.title ?? r.scenario}</b><span className="rb-stars">{'★'.repeat(r.stars)}{'☆'.repeat(3 - r.stars)}</span><small>best {r.best.toLocaleString()}{r.title_in ? ` · title in year ${r.title_in}` : ''}</small></li>; })}</ul></section>}
-    <p className="hint-text"><button className="link-button" onClick={() => void navigator.clipboard?.writeText(`${location.origin}/#/u/${d.profile.username}`).then(() => setMsg('Profile link copied.'))}>Copy profile link</button>{s.bestPlayer ? ` · Greatest player: ${s.bestPlayer.name} (Legacy ${s.bestPlayer.legacy})` : ''} {isMe ? '' : <button className="link-button" onClick={() => onUser('')}>All boards</button>}</p>
-  </>;
-}
-
-function ProfileCareers({ id }: { id: string }) {
-  const [open, setOpen] = useState(false);
-  return <details className="locker-bay" onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>Best created players</summary>
-    {open && <ProfileCareerRows id={id} />}
-  </details>;
-}
-
-function ProfileCareerRows({ id }: { id: string }) {
-  const [players, setPlayers] = useState<Record<string, unknown>[]>();
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let live = true;
-    void loadProfileCareers(id).then(rows => { if (live) setPlayers(rows); }, () => { if (live) setFailed(true); });
-    return () => { live = false; };
-  }, [id]);
-  if (failed) return <p role="alert">Could not load careers. Reopen this section to retry.</p>;
-  if (!players) return <p className="hint-text" role="status">Loading career stats…</p>;
-  if (!players.length) return <p className="empty-state">No retired careers yet.</p>;
-  return <div className="feature-table-scroll"><table className="db-table"><thead><tr><th className="col-name">Player</th><th>Legacy</th><th>Seasons</th><th>PPG</th><th>RPG</th><th>APG</th><th>Titles</th><th>MVPs</th><th className="col-name">Hall of Fame</th></tr></thead>
-    <tbody>{players.map(pl => <tr key={String(pl.career_id)}><td className="col-name"><span className="cv-inline-avatar"><PlayerAvatar playerId={String(pl.name)} primaryColor="#f47b20" secondaryColor="#f4f0e6" size={24} /></span>{String(pl.name)}</td><td>{String(pl.legacy)}</td><td>{String(pl.seasons)}</td><td>{String(pl.ppg)}</td><td>{String(pl.rpg)}</td><td>{String(pl.apg)}</td><td>{String(pl.titles)}</td><td>{String(pl.mvps)}</td><td className="col-name">{pl.hall_of_fame === 'first-ballot' ? 'First ballot' : pl.hall_of_fame === 'yes' ? 'Yes' : '—'}</td></tr>)}</tbody>
-  </table></div>;
 }

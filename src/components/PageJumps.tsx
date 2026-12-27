@@ -16,7 +16,7 @@ export function PageJumps() {
     const sync = () => {
       const next = [...page.querySelectorAll<HTMLElement>('h2, h3')].filter(h => !h.closest('[hidden], [aria-hidden="true"], details:not([open])'));
       next.forEach(h => { if (!h.id) h.id = `${prefix}-section-${nextId++}`; });
-      const entries = next.map(el => ({ el, label: el.textContent ?? '', id: el.id }));
+      const entries = next.map(el => ({ el, label: el.dataset.jump ?? el.textContent ?? '', id: el.id }));
       setHeadings(old => old.length === entries.length && old.every((h, i) => h.el === entries[i].el && h.label === entries[i].label) ? old : entries);
     };
     sync();

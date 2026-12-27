@@ -200,23 +200,13 @@ export function useLegacy(): GmLegacy {
 }
 
 /** Career totals across every league played in this browser (leagues where Sandbox was used never count). */
-export function LegacyPanel({ legacy, compact }: { legacy: GmLegacy; compact?: boolean }) {
+export function LegacyPanel({ legacy, table }: { legacy: GmLegacy; /** Only the leagues, where the totals already show. */ table?: boolean }) {
   const t = legacyTotals(legacy);
   const leagues = Object.values(legacy.leagues).sort((a, b) => b.updatedAt - a.updatedAt);
-  if (compact) {
-    if (!t.leagues && !t.achievements) return null;
-    return <div className="fo-legacy-strip" aria-label="Your GM legacy">
-      <span className="pixel-eyebrow">YOUR GM LEGACY</span>
-      <span><b>{t.wins}–{t.losses}</b> in {t.seasons} season{t.seasons === 1 ? '' : 's'}</span>
-      <span><b>{t.titles}</b> title{t.titles === 1 ? '' : 's'}</span>
-      <span><b>{t.achievements}</b> / {ACHIEVEMENTS.length} achievements</span>
-      <span><b>{t.leagues}</b> league{t.leagues === 1 ? '' : 's'}</span>
-    </div>;
-  }
   return <section className="dashboard-panel">
     <h5>All leagues <span className="hint-text">this browser · Sandbox leagues never count</span></h5>
     {leagues.length ? <>
-      <p className="fo-career-line"><b>{t.wins}–{t.losses}</b> <span className="hint-text">{t.seasons} season{t.seasons === 1 ? '' : 's'} · {t.titles} title{t.titles === 1 ? '' : 's'} · {t.leagues} league{t.leagues === 1 ? '' : 's'} · {t.achievements} / {ACHIEVEMENTS.length} achievements</span></p>
+      {!table && <p className="fo-career-line"><b>{t.wins}–{t.losses}</b> <span className="hint-text">{t.seasons} season{t.seasons === 1 ? '' : 's'} · {t.titles} title{t.titles === 1 ? '' : 's'} · {t.leagues} league{t.leagues === 1 ? '' : 's'} · {t.achievements} / {ACHIEVEMENTS.length} achievements</span></p>}
       <div className="finances-table-wrap"><table className="db-table stat-line-table">
         <thead><tr><th>League</th><th>Teams</th><th>Seasons</th><th>W</th><th>L</th><th>Titles</th><th>Last season</th></tr></thead>
         <tbody>{leagues.map(l => <tr key={l.saveId}><td>{l.name}</td><td>{l.teams.join(', ')}</td><td>{l.seasons}</td><td>{l.wins}</td><td>{l.losses}</td><td>{l.titles}</td><td>{formatSeasonYear(l.lastSeason)}</td></tr>)}</tbody>

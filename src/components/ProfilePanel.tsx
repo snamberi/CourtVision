@@ -6,7 +6,7 @@ import { PlayTimeBar } from './cloud/ProfileExtras';
 import { ActiveRewardMultipliers, DeveloperTitle, useOwnDeveloperTitle } from './cloud/DeveloperRewards';
 import { GmAwardBadges, GmAwardsBoard } from './cloud/GmAwards';
 import { REWARD_XP_EVENT } from '../profile/rewardMultipliers';
-import { readPlayTime, formatPlayTime, topArea, AREA_LABEL, type PlayArea } from '../retention/playTime';
+import { readPlayTime, formatPlayTime } from '../retention/playTime';
 import { eventPieceHidden } from '../retention/holiday';
 import { PLAY_TIME_EVENT } from '../retention/usePlayClock';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -28,6 +28,7 @@ import { cloudEnabled, useAccount } from '../cloud/account';
 import { ThemeSection } from './ThemePicker';
 import { PetSprite } from './locker/PetSprite';
 import './locker/playerPets.css';
+import './profileLayout.css';
 import { activePet, loadPets, lookOf } from '../profile/pets';
 import { seasonHow, SEASON_REWARDS } from '../retention/season';
 import { TITLE_COLORS, TROPHY_TITLES, trophyNeed, titleColorOpen } from '../profile/trophyRoad';
@@ -168,19 +169,8 @@ function SyncChip() {
   </div>;
 }
 
-/** Time played, all told and by mode (src/retention/playTime.ts). */
-function PlayTimeLine() {
-  const [t, setT] = useState(() => readPlayTime());
-  useEffect(() => { const bump = () => setT(readPlayTime()); window.addEventListener(PLAY_TIME_EVENT, bump); return () => window.removeEventListener(PLAY_TIME_EVENT, bump); }, []);
-  if (t.total < 60) return null;
-  const top = topArea(t);
-  const areas = (Object.entries(t.areas) as [PlayArea, number][]).filter(([, v]) => v >= 60).sort((a, b) => b[1] - a[1]);
-  return <div className="play-time"><PixelIcon name="calendar" size={16} /><b>{formatPlayTime(t.total)} played</b>{top && <span>· most in {AREA_LABEL[top]}</span>}
-    <PlayTimeBar areas={Object.fromEntries(areas)} /></div>;
-}
-
-/** Your card (the Profile tab of the Player Profile): the card others see, your level and XP, and everything to equip. */
-export function ProfilePanel({ extras, onCloset }: { /** Shown right under your card (the GM legacy and favourites). */ extras?: ReactNode; /** Opens the Closet (your character and every cosmetic). */ onCloset?: () => void } = {}) {
+/** Your profile (the Profile tab): your card, About, your record, then what you show off. */
+export function ProfilePanel({ record, showcase, onCloset }: { /** Your record, under About. */ record?: ReactNode; /** Your trophy case and relics, side by side. */ showcase?: ReactNode; /** Opens the Closet (your character and every cosmetic). */ onCloset?: () => void } = {}) {
   const p = useProfile();
   const account = useAccount();
   const developerTitle = useOwnDeveloperTitle(account.userId);
@@ -188,32 +178,55 @@ export function ProfilePanel({ extras, onCloset }: { /** Shown right under your 
   const ctx = unlockContext(p.level);
   const signedIn = account.status === 'signedIn' && !!account.profile?.username;
   const name = signedIn ? account.profile!.username! : localName();
-  const specials = earnedExtraTitles(ctx).length + rankTitles().length;
   const pet = activePet(p.level);
-  return <section className="locker-bay profile-panel">
-    <h2><PixelIcon name="star" size={18} /> Your card</h2>
-    <div className={`profile-card-big frame-${eq.frame}`}>
+  return <div className="profile-home">
+    <section className={`profile-card-big frame-${eq.frame}`} aria-label="Your card">
       <span className="profile-card-avatar"><MyFramedAvatar size={96} title={`${name}'s character`} />{pet && <span className="profile-card-pet"><PetSprite id={pet} look={lookOf(loadPets(), pet)} size={36} title={`${lookOf(loadPets(), pet).name}, ${name}'s pet`} /></span>}</span>
-      <ProfileIcon id={eq.icon} size={40} title={`${name}'s icon`} />
       <div className="profile-card-id">
-        <NameTag name={signedIn ? `@${name}` : name} icon={null} color={eq.color} title={eq.title} titleColor={eq.titleColor} className="profile-card-name" />
+        <NameTag name={signedIn ? `@${name}` : name} icon={eq.icon} color={eq.color} title={eq.title} titleColor={eq.titleColor} className="profile-card-name" />
         <DeveloperTitle title={developerTitle} />
-        {signedIn && <><GmAwardBadges userId={account.userId} /><RankedBadge userId={account.userId} /></>}
         <div className="hunt-cap-bar"><i style={{ width: `${p.need ? p.into / p.need * 100 : 100}%` }} /></div>
-        <small>Level {p.level} · {p.xp.toLocaleString()} XP{p.need ? ` · ${(p.need - p.into).toLocaleString()} to level ${p.level + 1}` : ' · max level'}{specials ? ` · ${specials} special title${specials === 1 ? '' : 's'}` : ''}</small>
-        <PlayTimeLine />
+        <small>Level {p.level} · {p.xp.toLocaleString()} XP{p.need ? ` · ${(p.need - p.into).toLocaleString()} to level ${p.level + 1}` : ' · max level'}</small>
+        {signedIn && <><GmAwardBadges userId={account.userId} /><RankedBadge userId={account.userId} /></>}
       </div>
-      {signedIn && <SyncChip />}
-    </div>
-    <ProfileAbout ctx={ctx} level={p.level} signedIn={signedIn} username={signedIn ? name : null} />
-    {cloudEnabled && <MemberPanel />}
-    {cloudEnabled && <GmAwardsBoard />}
+      <div className="profile-card-actions">
+        {onCloset && <button className="primary" onClick={onCloset} title="Your character, picture frame, icon, colours, titles, card frame, court, phone and app look">Open your Closet</button>}
+        {signedIn && <button onClick={() => { location.hash = `#/u/${encodeURIComponent(name)}`; }}>Your public profile</button>}
+        {signedIn && <SyncChip />}
+      </div>
+    </section>
     <ActiveRewardMultipliers />
-    {extras}
-    {onCloset && <p className="profile-closet-link"><button className="primary" onClick={onCloset}><PixelIcon name="star" size={14} /> Open your Closet</button> <small>Your character, picture frame, icon, colours, titles, card frame, court, phone and app look all live in the Closet.</small></p>}
-    <table className="db-table profile-xp"><tbody>{p.parts.map(x => <tr key={x.id}><td className="col-name">{x.label}</td><td className="col-name">{x.detail}</td><td>{x.xp.toLocaleString()} XP</td></tr>)}</tbody></table>
-    <p className="hint-text">XP comes from everything you finish: GM seasons, wins, titles and achievements (official leagues), careers, hunts, rebuilds, weekly challenges and daily goals. Icons, colours and titles are earned only by playing: levels, ranked seasons, achievements and leaderboard finishes (leaderboard titles arrive when you sync).</p>
-  </section>;
+    <ProfileAbout ctx={ctx} level={p.level} signedIn={signedIn} username={signedIn ? name : null} />
+    {record}
+    {showcase && <div className="profile-pair">{showcase}</div>}
+  </div>;
+}
+
+/** The Progress tab: your level and where the XP came from, this week's award race, your time played and your account. */
+export function ProgressPanel() {
+  const p = useProfile();
+  const ctx = unlockContext(p.level);
+  const specials = earnedExtraTitles(ctx).length + rankTitles().length;
+  const [time, setTime] = useState(() => readPlayTime());
+  useEffect(() => { const bump = () => setTime(readPlayTime()); window.addEventListener(PLAY_TIME_EVENT, bump); return () => window.removeEventListener(PLAY_TIME_EVENT, bump); }, []);
+  const parts = [...p.parts].sort((a, b) => b.xp - a.xp), earned = parts.filter(x => x.xp > 0), none = parts.filter(x => !x.xp);
+  const table = (rows: typeof parts) => <table className="db-table profile-xp"><tbody>{rows.map(x => <tr key={x.id}><td className="col-name">{x.label}</td><td className="col-name">{x.detail}</td><td>{x.xp.toLocaleString()} XP</td></tr>)}</tbody></table>;
+  return <div className="profile-home">
+    <section className="locker-bay">
+      <h2><PixelIcon name="up" size={18} /> Level and XP</h2>
+      <p className="profile-level-line"><b>Level {p.level}</b><small>{p.xp.toLocaleString()} XP{p.need ? ` · ${(p.need - p.into).toLocaleString()} to level ${p.level + 1}` : ' · max level'}{specials ? ` · ${specials} special title${specials === 1 ? '' : 's'}` : ''}</small></p>
+      <div className="hunt-cap-bar"><i style={{ width: `${p.need ? p.into / p.need * 100 : 100}%` }} /></div>
+      {earned.length > 0 && <><h3 className="hunt-subhead">Where your XP comes from</h3>{table(earned)}</>}
+      {none.length > 0 && <details className="profile-xp-none" open={!earned.length}><summary>{earned.length ? `${none.length} more way${none.length === 1 ? '' : 's'} to earn XP` : 'Ways to earn XP'}</summary>{table(none)}</details>}
+      <p className="hint-text">XP comes from everything you finish: GM seasons, wins, titles and achievements (official leagues), careers, hunts, rebuilds, weekly challenges and daily goals. Icons, colours and titles are earned only by playing: levels, ranked seasons, achievements and leaderboard finishes (leaderboard titles arrive when you sync).</p>
+    </section>
+    {cloudEnabled && <GmAwardsBoard />}
+    {time.total >= 60 && <section className="locker-bay">
+      <h2><PixelIcon name="hourglass" size={18} /> Time played <small className="locker-count">{formatPlayTime(time.total)}</small></h2>
+      <PlayTimeBar areas={time.areas} />
+    </section>}
+    {cloudEnabled && <MemberPanel />}
+  </div>;
 }
 
 export type ClosetTab = 'character' | 'ratings' | 'pets' | 'name' | 'frames' | 'look';
