@@ -1,4 +1,4 @@
-import { readAuthCallback } from './authCallback';
+import { EMAIL_RETURN, captureEmailLink, readAuthCallback, waitingEmailLink } from './authCallback';
 import { noteFoundingAccount } from '../profile/founding';
 import { useSyncExternalStore } from 'react';
 import type { SupabaseClient, Session } from '@supabase/supabase-js';
@@ -142,14 +142,21 @@ export const getAuthError = () => authError;
 export function setAuthError(e: string | null) { authError = e; errorSubs.forEach(f => f()); }
 export const useAuthError = () => useSyncExternalStore(cb => { errorSubs.add(cb); return () => errorSubs.delete(cb); }, getAuthError, getAuthError);
 
+/** An email link that can't be used any more. The sign-in window puts it on top, over the box that sends a new one. */
+export const LINK_USED = 'This sign-in link has expired or was already used. Some mail apps open links to check them, which uses them up. Send yourself a new one below, or continue with Google: the same address opens the same account.';
+
 /** A sign-in error in words a player can act on. */
 export function explainAuthError(raw: string): string {
   const m = raw.toLowerCase();
   if (/code verifier|flow state|pkce|both auth code and code verifier/.test(m))
-    return 'This sign-in attempt expired or its browser verification data is missing. Start sign-in again and finish in the same browser on the same site address.';
-  if (/otp_expired|invalid or has expired|token has expired/.test(m))
-    return 'This sign-in link has expired or has already been used. Request a fresh link from CourtVision.';
-  if (/rate.limit|too many requests|after \d+ seconds/.test(m))
+    return 'This sign-in expired, or it was started in another browser. Start it again here. If you opened an email link, ask for a new one: it works in any browser.';
+  if (/otp_expired|invalid or has expired|token has expired|session from session_id|refresh token|invalid jwt|token is expired/.test(m)) return LINK_USED;
+  // The mails of the whole game share one hourly limit.
+  if (/email rate limit/.test(m)) return 'The game has sent all the sign-in emails it can for now. Try again in an hour, or continue with Google, which works right away.';
+  if (/not authorized/.test(m) && /email/.test(m)) return 'We can\'t send an email to that address yet. Continue with Google instead.';
+  const wait = /after (\d+) seconds?/.exec(m)?.[1];
+  if (wait) return `You can ask for another link in ${wait} second${wait === '1' ? '' : 's'}. Until then, check your inbox and spam folder.`;
+  if (/rate.limit|too many requests/.test(m))
     return 'Too many sign-in attempts. Wait a moment and try again.';
   if (/access_denied|cancel/.test(m)) return 'Sign-in was cancelled. Try again whenever you like.';
   if (/disallowed_useragent|webview/.test(m)) return 'Google does not allow signing in from inside this app. Open the site in Chrome, Safari or Edge and sign in there.';
@@ -168,8 +175,9 @@ async function initializeAccounts(): Promise<void> {
   const stored = hasSignIn(pageSlot);
   // A sign-in finished in another tab for this same account counts here too.
   window.addEventListener('storage', e => { if (e.key === AUTH_STORAGE_KEY && e.newValue && state.status === 'signedOut') void restoreSession().catch(() => {}); });
+  captureEmailLink();
   const { code, flowId, failed, cleanUrl } = readAuthCallback(location.href);
-  if (!stored && !code && !failed) { setAccount({ status: 'signedOut' }); return; }
+  if (!stored && !code && !failed) { setAccount({ status: 'signedOut' }); await finishFromEmail(); return; }
   setAccount({ status: 'loading' });
   // Drop ?code=… from the address straight away, so a reload never tries to use it twice.
   if (code || failed) history.replaceState(history.state, '', cleanUrl);
@@ -187,8 +195,22 @@ async function initializeAccounts(): Promise<void> {
     setAccount({ status: 'signedOut' });
     if (code || failed) setAuthError(explainAuthError(e instanceof Error ? e.message : String(e)));
   }
+  // An old link opened once more by somebody who is signed in here needs no new one.
+  if (failed && getAuthError() === LINK_USED && getAccount().status === 'signedIn') {
+    setAuthError(null);
+    const { showNote } = await import('./accountSwitch');
+    showNote({ text: 'That sign-in link was already used or has expired. You\'re still signed in.', ok: true });
+  }
+  await finishFromEmail();
   // A sign-in that didn't finish opens the dialog again, with what went wrong.
   if (getAuthError()) { const { openSignIn } = await import('./signIn'); openSignIn({ add: getAccount().status === 'signedIn' }); }
+}
+
+/** An email link waits for the player's word: scanners open pages too, and the account may not be the one in use here. */
+async function finishFromEmail(): Promise<void> {
+  if (!waitingEmailLink()) return;
+  const { openEmailLink } = await import('./signIn');
+  openEmailLink();
 }
 
 /** Takes in the sign-in stored for this account, renewing it when it has run out. */
@@ -233,12 +255,18 @@ export async function signInWith(provider: Provider): Promise<void> {
   if (error) throw error;
 }
 
+/**
+ * Sends a sign-in link that any browser or device can finish. A client of its own asks for it, without the secret (PKCE)
+ * that would tie the link to this browser; Google and Discord keep using that one.
+ */
 export async function signInWithEmail(email: string): Promise<void> {
   setAuthError(null);
-  const client = await supa();
+  if (!cloudEnabled) throw new Error('Accounts are not available here.');
+  const { createClient } = await import('@supabase/supabase-js');
+  const client = createClient(URL_!, KEY_!, { auth: { flowType: 'implicit', persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'courtvision-auth-mail' } });
   const { error } = await client.auth.signInWithOtp({
     email: email.trim(),
-    options: { emailRedirectTo: redirectTo(), shouldCreateUser: true },
+    options: { emailRedirectTo: redirectTo() + EMAIL_RETURN, shouldCreateUser: true },
   });
   if (error) throw error;
 }

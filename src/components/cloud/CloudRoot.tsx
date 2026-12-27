@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
+import { insideToken, waitingEmailLink } from '../../cloud/authCallback';
 import { closeSignIn, openSignIn, useAccountWindow } from '../../cloud/signIn';
 import { MAX_ACCOUNTS, pageSlot, readRegistry } from '../../cloud/accountSlots';
-import { nameOf, roomForMore, showNote, takeNote } from '../../cloud/accountSwitch';
+import { finishEmailLink, nameOf, refuseEmailLink, roomForMore, showNote, takeNote } from '../../cloud/accountSwitch';
 import { AccountBusy, AccountNote, AccountsDialog, howTheySignIn } from './Accounts';
 import { Modal } from '../Modal';
-import { cloudEnabled, explainAuthError, inAppBrowser, setAuthError, signInWith, signInWithEmail, updateProfile, useAccount, useAuthError, type Provider } from '../../cloud/account';
+import { LINK_USED, cloudEnabled, explainAuthError, inAppBrowser, restoreSession, setAuthError, signInWith, signInWithEmail, updateProfile, useAccount, useAuthError, type Provider } from '../../cloud/account';
 import { usernameProblem } from '../../lib/names';
 import { track } from '../../analytics/track';
 import { RegisterPerks } from './RegisterPerks';
@@ -57,37 +58,75 @@ function SignInDialog({ add = false }: { add?: boolean }) {
       setBusy(null);
     }
   };
-  const problem = msg ?? lastError;
-  const title = add ? 'Add an account' : back ? 'Sign in again' : 'Sign in';
+  // A link that didn't work: that comes first, with the box for a new one right under it.
+  const used = lastError === LINK_USED;
+  const problem = msg ?? (used ? null : lastError);
+  const title = used ? 'Get a new sign-in link' : add ? 'Add an account' : back ? 'Sign in again' : 'Sign in';
+  const others = <div className="signin-options">
+    <button className="signin-discord" disabled={!!busy || !ageOk} onClick={() => void go('discord')}><DiscordMark /> {busy === 'discord' ? 'Opening Discord…' : 'Continue with Discord'}</button>
+    <button className="signin-google" disabled={!!busy || !ageOk} onClick={() => void go('google')}><GoogleMark /> {busy === 'google' ? 'Opening Google…' : 'Continue with Google'}</button>
+  </div>;
   return <Modal label={title} onClose={closeSignIn} className="account-modal">
     <h2>{title}</h2>
     <AccountNote inWindow />
+    {used && <p className="backup-msg err" role="alert">{LINK_USED}</p>}
     {add ? <><p className="hint-text">Sign in with your other account. {nameOf({ name: acct.profile?.username ?? known?.name ?? null })} stays saved on this device with its own progress, and you can switch back any time.</p>
       <p className="hint-text">If Discord shows the account you already use, press "Not you?" there first. Google lets you pick.</p></>
       : back ? <p className="hint-text">{back.name ? <><b>{nameOf(back)}</b> was signed in here{howTheySignIn(back) ? ` with ${howTheySignIn(back)}` : ''}. Its</> : 'The'} progress on this device is still here, and joins your account when you sign in. {roomForMore() ? 'A different account gets a place of its own, without this one\'s leagues and careers.' : `This device keeps ${MAX_ACCOUNTS} accounts already: remove one from the list to use a different one.`}</p>
-        : <><p className="hint-text">New here? Signing in makes your free account. It gives you:</p>
+        : !used && <><p className="hint-text">New here? Signing in makes your free account. It gives you:</p>
           <RegisterPerks compact /></>}
     {inApp && <p className="backup-msg err" role="alert">Google sign-in needs a regular browser. Use Discord here, or open CourtVision in your regular browser to sign in with Google or email.</p>}
     <label className="signin-age"><input type="checkbox" checked={ageOk} onChange={e => { setAgeOk(e.target.checked); writeAgeOk(e.target.checked); }} /> <span>I am 13 or older, and I agree to the <a href="/terms.html" target="_blank" rel="noopener">Terms of Use</a> and <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>
-    <div className="signin-options">
-      <button className="signin-discord" disabled={!!busy || !ageOk} onClick={() => void go('discord')}><DiscordMark /> {busy === 'discord' ? 'Opening Discord…' : 'Continue with Discord'}</button>
-      <button className="signin-google" disabled={!!busy || !ageOk} onClick={() => void go('google')}><GoogleMark /> {busy === 'google' ? 'Opening Google…' : 'Continue with Google'}</button>
-    </div>
+    {!used && others}
     <form className="signin-email" onSubmit={e => { e.preventDefault(); void sendLink(); }}>
       <label htmlFor="signin-email-address">Sign in with email</label>
       <div>
         <input id="signin-email-address" className="year-input" type="email" autoComplete="email" placeholder="you@gmail.com" required
           value={email} disabled={!!busy} onChange={e => { setEmail(e.target.value); setSent(null); setMsg(null); }} />
         <button className="primary" type="submit" disabled={!ageOk || !!busy || !email.trim()}>
-          {busy === 'email' ? 'Sending…' : sent ? 'Send another link' : 'Send sign-in link'}
+          {busy === 'email' ? 'Sending…' : sent ? 'Send another link' : used ? 'Send a new link' : 'Send sign-in link'}
         </button>
       </div>
     </form>
-    {sent && <p className="hint-text" role="status">Check <strong>{sent}</strong> for a one-time sign-in link. Open it in the same browser you started in.</p>}
+    {sent && <p className="hint-text" role="status">Check <strong>{sent}</strong> for a sign-in link. It works once, in any browser: open it on the device you want to play on.</p>}
+    {used && others}
     {problem && <p className="backup-msg err" role="alert">{problem}</p>}
     <p className="hint-text signin-fine">{add ? `The leagues and careers already on this device stay with ${nameOf({ name: acct.profile?.username ?? known?.name ?? null })}. The new account starts with its own.`
       : 'Franchise leagues and unfinished Career Mode players stay on this device. Use Backup everything to move them. You can keep playing without an account.'}</p>
     <div className="dialog-actions"><button onClick={() => { setAuthError(null); closeSignIn(); }}>Not now</button></div>
+  </Modal>;
+}
+
+/** Finishes a sign-in link from an email. The player presses the button, so a mail scanner that opens the page signs nobody in. */
+function EmailLinkDialog() {
+  const acct = useAccount();
+  const [link] = useState(waitingEmailLink);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const email = link?.kind === 'session' ? insideToken(link.access).email : null;
+  const here = acct.status === 'signedIn' || acct.waiting ? readRegistry().slots[pageSlot] : null;
+  const finish = async () => {
+    if (busy) return;
+    setBusy(true); setMsg(null);
+    try {
+      const done = await finishEmailLink();
+      if (done.moving) return;
+      if (done.again) setMsg(done.problem ?? null);
+      else if (done.problem) { setAuthError(done.problem); openSignIn({ add: acct.status === 'signedIn' }); }
+      else { await restoreSession(); closeSignIn(); }
+    } catch (e) { setMsg(explainAuthError(e instanceof Error ? e.message : String(e))); }
+    setBusy(false);
+  };
+  const refuse = () => { if (busy) return; void refuseEmailLink(); closeSignIn(); };
+  return <Modal label="Finish signing in" onClose={refuse} dismissOnBackdrop={false} className="account-modal">
+    <h2>Finish signing in</h2>
+    <p className="hint-text">{email ? <>Your link works. Sign in as <b>{email}</b> in this browser?</> : 'Press Sign in to use your link in this browser.'}</p>
+    {here && <p className="hint-text">You're playing as {nameOf(here)}. A different account gets a place of its own here, and {nameOf(here)} stays saved with its own progress.</p>}
+    {msg && <p className="backup-msg err" role="alert">{msg}</p>}
+    <div className="dialog-actions">
+      <button type="button" disabled={busy} onClick={refuse}>Not now</button>
+      <button type="button" className="primary" data-dialog-focus disabled={busy} onClick={() => void finish()}>{busy ? 'Signing in…' : msg ? 'Try again' : 'Sign in'}</button>
+    </div>
   </Modal>;
 }
 
@@ -139,7 +178,7 @@ function NotReadyDialog() {
 function useArrival(status: string, waiting?: boolean, expired?: boolean) {
   const [note] = useState(takeNote);
   useEffect(() => { if (note) showNote(note); }, [note]);
-  const again = status === 'signedOut' && !waiting && (expired || note?.open === 'signin');
+  const again = status === 'signedOut' && !waiting && !waitingEmailLink() && (expired || note?.open === 'signin');
   useEffect(() => {
     if (!again) return;
     if (expired && !note) showNote({ text: `Your sign-in for ${nameOf(readRegistry().slots[pageSlot])} on this device has ended. Your progress is still here. Sign in again to sync it.`, ok: false });
@@ -160,6 +199,7 @@ function AccountWindows() {
   const [acknowledged, setAcknowledged] = useState<string | null>(null);
   useEffect(() => { if (acct.status === 'signedIn' && which === 'signin') closeSignIn(); }, [acct.status, which]);
   if (!cloudEnabled) return which ? <NotReadyDialog /> : null;
+  if (which === 'link') return <EmailLinkDialog />;
   const profile = acct.profile;
   if (acct.status === 'signedIn' && profile && profile.id === acct.userId) {
     const { id, username } = profile;

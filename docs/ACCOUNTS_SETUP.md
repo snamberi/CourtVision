@@ -54,14 +54,8 @@ Supabase → **Authentication** → **URL Configuration**:
 
 ## 6. Email links
 
-Enable the **Email** provider and keep **Confirm email** on. Add a verified sender and custom SMTP under
-**Authentication → SMTP Settings** to deliver to players. Supabase's built-in mailer only sends to project team
-addresses. [Supabase SMTP setup](https://supabase.com/docs/guides/auth/auth-smtp)
-
-Use the default confirmation link (`{{ .ConfirmationURL }}`) in both **Confirm sign up** and **Magic link or
-OTP** templates. The link returns to the same CourtVision address where sign-in started, and the browser
-exchanges the one-time code using PKCE. The player opens the link in the same browser. Test delivery with an
-inbox outside the Supabase project team before releasing email sign-in.
+Enable the **Email** provider and keep **Confirm email** on. Links work on any browser or device with Supabase's own
+emails. Our own templates, and how to switch to them, are in [EMAIL_SIGN_IN.md](EMAIL_SIGN_IN.md).
 
 ## 7. Redeploy
 

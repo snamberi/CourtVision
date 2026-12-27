@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { AccountState } from '../cloud/account';
 
 const signInWith = vi.fn<(provider: string) => Promise<void>>();
@@ -18,6 +18,7 @@ vi.mock('../cloud/signIn', async () => {
   return { ...real, useAccountWindow: () => 'signin' };
 });
 import { CloudRoot, AGE_OK_KEY } from '../components/cloud/CloudRoot';
+import { LINK_USED, setAuthError } from '../cloud/account';
 
 beforeEach(() => {
   localStorage.clear();
@@ -52,7 +53,21 @@ it('sends a one-time email link after the age check, without invoking Google sig
   fireEvent.click(send);
   expect(signInWithEmail).toHaveBeenCalledWith('gm@gmail.com');
   expect(signInWith).not.toHaveBeenCalled();
-  expect((await screen.findByRole('status')).textContent).toContain('gm@gmail.com');
+  const told = (await screen.findByRole('status')).textContent;
+  expect(told).toContain('gm@gmail.com'); expect(told).toContain('in any browser'); expect(told).not.toMatch(/same browser/);
+});
+
+it('a link that was used up leads to a window whose first thing is a new link', async () => {
+  setAuthError(LINK_USED);
+  render(<CloudRoot />);
+  expect(screen.getByRole('dialog', { name: 'Get a new sign-in link' })).toBeTruthy(); expect(screen.getByRole('alert').textContent).toBe(LINK_USED);
+  const send = screen.getByRole('button', { name: 'Send a new link' }), google = screen.getByRole('button', { name: /Continue with Google/ });
+  expect(send.compareDocumentPosition(google) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.queryByText(/New here/)).toBeNull();
+  fireEvent.click(screen.getByRole('checkbox', { name: /13 or older/ }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Sign in with email' }), { target: { value: 'gm@gmail.com' } }); fireEvent.click(send);
+  await waitFor(() => expect(signInWithEmail).toHaveBeenCalledWith('gm@gmail.com'));
+  act(() => setAuthError(null));
 });
 
 function signInAs(username: string | null, id = 'first-gm') {

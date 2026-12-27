@@ -1,3 +1,4 @@
+import './cloud/captureLink' // first: takes a sign-in link out of the address
 import { startGameAudio } from './audio/gameAudio'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'

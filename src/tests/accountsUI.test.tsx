@@ -9,19 +9,22 @@ const base: AccountState = { status: 'signedIn', userId: 'ann', email: 'a@x.test
 let account = base;
 vi.mock('../cloud/account', async () => {
   const real = await vi.importActual<typeof import('../cloud/account')>('../cloud/account');
-  return { ...real, cloudEnabled: true, useAccount: () => account, getAccount: () => account, signOut: () => out(), signInWith: (p: string) => google(p) };
+  return { ...real, cloudEnabled: true, useAccount: () => account, getAccount: () => account, signOut: () => out(), signInWith: (p: string) => google(p), restoreSession: () => restore() };
 });
+const finish = vi.fn<() => Promise<{ moving?: true; problem?: string; again?: boolean }>>(), refuse = vi.fn<() => Promise<void>>(), restore = vi.fn<() => Promise<void>>();
 const change = vi.fn<(slot: number) => Promise<string | null>>(), remove = vi.fn<(slot: number, anyway?: boolean) => Promise<string | null>>();
 vi.mock('../cloud/accountSwitch', async () => {
   const real = await vi.importActual<typeof import('../cloud/accountSwitch')>('../cloud/accountSwitch');
-  return { ...real, switchAccount: (s: number) => change(s), removeAccount: (s: number, a?: boolean) => remove(s, a), readyToAdd: async () => null, describeHere: async () => ({ leagues: 2, careers: 1 }) };
+  return { ...real, switchAccount: (s: number) => change(s), removeAccount: (s: number, a?: boolean) => remove(s, a), readyToAdd: async () => null, finishEmailLink: () => finish(), refuseEmailLink: () => refuse(), describeHere: async () => ({ leagues: 2, careers: 1 }) };
 });
 import { CloudRoot, AGE_OK_KEY } from '../components/cloud/CloudRoot';
 import { AccountBar } from '../components/cloud/Accounts';
 import { OthersHub } from '../components/menu/OthersHub';
 import { loadRelics } from '../relics/relics';
 import { REGISTRY_KEY, updateRegistry } from '../cloud/accountSlots';
-import { closeSignIn, openAccounts, openSignIn } from '../cloud/signIn';
+import { closeSignIn, openAccounts, openEmailLink, openSignIn } from '../cloud/signIn';
+import { captureEmailLink, dropEmailLink } from '../cloud/authCallback';
+import { LINK_USED, setAuthError } from '../cloud/account';
 import { showNote } from '../cloud/accountSwitch';
 
 const saved = (slots: Record<number, SavedAccount>) => { localStorage.setItem(REGISTRY_KEY, JSON.stringify({ v: 1, active: 0, epoch: 0, slots })); updateRegistry(r => r); };
@@ -107,4 +110,40 @@ it('Sign in from anywhere still opens the plain window for a guest', () => {
   account = { ...base, status: 'signedOut', userId: null, profile: null }; saved({});
   render(<CloudRoot />); openSignIn(new Event('click'));
   return screen.findByRole('dialog', { name: 'Sign in' }).then(d => expect(d.textContent).toContain('New here?'));
+});
+
+describe('finishing a link from an email', () => {
+  const inside = btoa(JSON.stringify({ email: 'gm@x.test' })).replace(/=/g, '');
+  const arrive = (address: string) => { history.replaceState(null, '', address); captureEmailLink(); openEmailLink(); };
+  beforeEach(() => { finish.mockReset().mockResolvedValue({}); refuse.mockReset().mockResolvedValue(undefined); restore.mockReset().mockResolvedValue(undefined); setAuthError(null); account = { ...base, status: 'signedOut', userId: null, profile: null }; saved({}); });
+  afterEach(() => { dropEmailLink(); setAuthError(null); });
+  it('names the account, waits for the press, and ignores a second one', async () => {
+    arrive(`/?signin=email#access_token=h.${inside}.s&refresh_token=r`);
+    let answer = (_: object) => {}; finish.mockImplementation(() => new Promise(r => { answer = r; }));
+    render(<CloudRoot />);
+    const w = screen.getByRole('dialog', { name: 'Finish signing in' }); expect(w.textContent).toContain('Sign in as gm@x.test in this browser?'); expect(finish).not.toHaveBeenCalled();
+    fireEvent.click(within(w).getByRole('button', { name: 'Sign in' }));
+    const busy = within(w).getByRole('button', { name: 'Signing in…' }) as HTMLButtonElement; expect(busy.disabled).toBe(true); fireEvent.click(busy); expect(finish).toHaveBeenCalledTimes(1);
+    answer({}); await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull()); expect(restore).toHaveBeenCalledTimes(1);
+  });
+  it('says who stays saved when somebody is signed in here', () => {
+    account = base; saved({ 0: ann }); arrive(`/?token_hash=${'a1'.repeat(28)}`);
+    render(<CloudRoot />);
+    expect(screen.getByRole('dialog', { name: 'Finish signing in' }).textContent).toMatch(/Press Sign in to use your link.*You're playing as @snam\..*@snam stays saved/);
+  });
+  it('without a connection it stays and can be tried again', async () => {
+    arrive(`/?token_hash=${'a1'.repeat(28)}`); finish.mockResolvedValueOnce({ problem: 'The connection dropped.', again: true });
+    render(<CloudRoot />); fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('The connection dropped.');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' })); await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull()); expect(finish).toHaveBeenCalledTimes(2);
+  });
+  it('a used link goes on to the window for a new one', async () => {
+    arrive(`/?token_hash=${'a1'.repeat(28)}`); finish.mockResolvedValueOnce({ problem: LINK_USED, again: false });
+    render(<CloudRoot />); fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByRole('dialog', { name: 'Get a new sign-in link' })).toBeTruthy(); expect(restore).not.toHaveBeenCalled();
+  });
+  it('Not now signs nobody in', () => {
+    arrive(`/?token_hash=${'a1'.repeat(28)}`); render(<CloudRoot />); fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(refuse).toHaveBeenCalledTimes(1); expect(finish).not.toHaveBeenCalled(); expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });

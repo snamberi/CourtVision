@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { cloudBuild, cloudPublicKey, explainAuthError, getAccount, signOut } from './account';
-import { exchangeAuthCallback } from './authCallback';
+import { dropEmailLink, exchangeAuthCallback, exchangeEmailLink, insideToken, waitingEmailLink } from './authCallback';
 import { MAX_ACCOUNTS, SLOTS, authKey, canKeepAccounts, clearSlot, freeSlot, hasSignIn, moveTo, noteAccount, pageSlot, readRegistry, slotOf, slotOwner, type SavedAccount, type Slot } from './accountSlots';
 
 /*
@@ -112,8 +113,12 @@ export async function removeAccount(slot: Slot, anyway = false): Promise<string 
 async function endSession(slot: Slot): Promise<void> {
   try {
     const token = (JSON.parse(localStorage.getItem(authKey(slot)) ?? 'null') as { access_token?: string } | null)?.access_token;
-    if (token && cloudBuild.url) await fetch(`${cloudBuild.url}/auth/v1/logout?scope=local`, { method: 'POST', headers: { apikey: cloudPublicKey ?? '', Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(4_000) });
+    if (token) await endToken(token);
   } catch { /* its sign-in is removed from this device either way */ }
+}
+async function endToken(token: string): Promise<void> {
+  if (!cloudBuild.url) return;
+  await fetch(`${cloudBuild.url}/auth/v1/logout?scope=local`, { method: 'POST', headers: { apikey: cloudPublicKey ?? '', Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(4_000) }).catch(() => {});
 }
 
 /** Before leaving for the sign-in page to add an account: what this one did goes up first. */
@@ -130,7 +135,7 @@ export async function readyToAdd(): Promise<string | null> {
  * A sign-in that just came back. It is exchanged by a client of its own, so whoever is signed in here isn't touched,
  * and then goes to the place that account has on this device (a new one for a new account).
  */
-export async function finishSignIn(code: string, flowId: string | null): Promise<{ moving?: true; problem?: string }> {
+async function newcomer(): Promise<{ client: SupabaseClient; session: () => string | null }> {
   const { createClient } = await import('@supabase/supabase-js');
   const mine = 'courtvision-auth-new';
   const memory = new Map<string, string>();
@@ -142,15 +147,48 @@ export async function finishSignIn(code: string, flowId: string | null): Promise
     removeItem: (key: string) => { memory.delete(key); if (key.endsWith('code-verifier') && !key.includes('-flows-')) for (const k of places(key)) localStorage.removeItem(k); },
   };
   const client = createClient(cloudBuild.url!, cloudPublicKey!, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: false, detectSessionInUrl: false, storageKey: mine, storage } });
-  const problem = await exchangeAuthCallback(client, code, flowId);
-  if (problem) return { problem: explainAuthError(problem) };
-  const session = memory.get(mine);
+  return { client, session: () => memory.get(mine) ?? null };
+}
+async function settle(client: SupabaseClient, session: string | null): Promise<{ moving?: true; problem?: string }> {
   const user = session ? (JSON.parse(session) as { user?: { id?: string; app_metadata?: { provider?: string } } }).user : undefined;
   if (!session || !user?.id) return { problem: explainAuthError('no session') };
   const placed = await placeSignIn(session, user.id, user.app_metadata?.provider ?? null);
   // Not taken in: that sign-in is ended again, so none is left open that nobody can see.
   if (placed.problem) await client.auth.signOut({ scope: 'local' }).catch(() => {});
   return placed;
+}
+export async function finishSignIn(code: string, flowId: string | null): Promise<{ moving?: true; problem?: string }> {
+  const { client, session } = await newcomer();
+  const problem = await exchangeAuthCallback(client, code, flowId);
+  return problem ? { problem: explainAuthError(problem) } : settle(client, session());
+}
+
+/** Whether this very sign-in is stored on this device: the link was finished here before. */
+const alreadyHere = (id?: string) => !!id && SLOTS.some(s => { try { return insideToken((JSON.parse(localStorage.getItem(authKey(s)) ?? 'null') as { access_token?: string } | null)?.access_token ?? '').session_id === id; } catch { return false; } });
+
+let finishing: Promise<{ moving?: true; problem?: string; again?: boolean; done?: true }> | null = null;
+/** Finishes the email link this tab is holding. A second press while it runs gets the same answer. */
+export function finishEmailLink(): NonNullable<typeof finishing> {
+  return finishing ??= takeEmailLink().finally(() => { finishing = null; });
+}
+async function takeEmailLink(): Promise<{ moving?: true; problem?: string; again?: boolean; done?: true }> {
+  const link = waitingEmailLink();
+  if (!link) return { done: true };
+  if (link.kind === 'session' && alreadyHere(insideToken(link.access).session_id)) { dropEmailLink(); return { done: true }; }
+  const { client, session } = await newcomer();
+  const failed = await exchangeEmailLink(client, link);
+  if (failed) {
+    if (!failed.again) dropEmailLink();
+    return { problem: explainAuthError(failed.problem), again: failed.again };
+  }
+  dropEmailLink();
+  return settle(client, session());
+}
+/** The player doesn't want it here. A sign-in Supabase had already opened is ended again; our own link stays good. */
+export async function refuseEmailLink(): Promise<void> {
+  const link = waitingEmailLink();
+  dropEmailLink();
+  if (link?.kind === 'session' && !alreadyHere(insideToken(link.access).session_id)) await endToken(link.access);
 }
 
 export async function placeSignIn(session: string, user: string, provider: string | null): Promise<{ moving?: true; problem?: string }> {

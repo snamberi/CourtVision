@@ -1,0 +1,10 @@
+{{ if eq .RedirectTo "https://courtvisiongame.com/?signin=email" }}
+<h2>Welcome to Court Vision</h2>
+<p>Open this link on the phone or computer you want to play on to finish your account. It works in any browser, once.</p>
+<p><a href="https://courtvisiongame.com/?token_hash={{ .TokenHash }}">Finish signing in</a></p>
+<p>If you didn't ask for this email, you can ignore it.</p>
+{{ else }}
+<h2>Confirm your email address</h2>
+<p>Follow the link below to confirm this email address and finish signing up.</p>
+<p><a href="{{ .ConfirmationURL }}">Confirm email address</a></p>
+{{ end }}

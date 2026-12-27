@@ -18,9 +18,14 @@ self.addEventListener('install', event => {
     .then(() => self.skipWaiting()));
 });
 
+// An address that signs somebody in is never kept, and any an older worker kept goes.
+const signsIn = url => /[?#&](code|token_hash|access_token|refresh_token)=/.test(url);
+const forgetSignIns = () => caches.open(RUNTIME).then(c => c.keys().then(kept => Promise.all(kept.filter(r => signsIn(r.url)).map(r => c.delete(r))))).catch(() => {});
+
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys()
     .then(keys => Promise.all(keys.filter(k => k.startsWith('cv-') && k !== CACHE && k !== RUNTIME).map(k => caches.delete(k))))
+    .then(forgetSignIns)
     .then(() => self.clients.claim()));
 });
 
@@ -45,7 +50,7 @@ self.addEventListener('fetch', event => {
     event.respondWith((async () => {
       try {
         const res = await fetch(new Request(req, { cache: 'no-cache' })).catch(() => fetch(req));
-        if (res.ok) caches.open(RUNTIME).then(c => c.put(req, res.clone()));
+        if (res.ok && !signsIn(req.url)) caches.open(RUNTIME).then(c => c.put(req, res.clone()));
         return res;
       } catch {
         const hit = await caches.match(req) || await caches.match('/', { ignoreSearch: true });

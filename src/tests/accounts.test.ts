@@ -9,13 +9,17 @@ import { mergeCareers, mergeStorage, type ProgressBlob } from '../cloud/merge';
  * stand-in for the server. A "page load" is a fresh copy of the game's modules over the same device.
  */
 const URL_ = 'https://accounts.test';
+/** How everyone signs in here: with Google, Supabase's own email link, or our own one. accountsByEmail*.test.ts run all of this again with the other two. */
+type Way = 'google' | 'supabase link' | 'our link';
+const way: Way = (globalThis as { signInBy?: Way }).signInBy ?? 'google';
 interface Server { offline: boolean; saves: Record<string, ProgressBlob & { at: string }>; refresh: Map<string, string>; ended: string[]; uploads: { user: string; keys: string[] }[]; onUpload: (() => Promise<void> | void) | null; refuse: number; owner?: string }
 let server: Server;
 let serial = 0;
-const issue = (user: string, expired = false) => {
+const jwt = (inside: object, tail: string) => `e30.${btoa(JSON.stringify(inside)).replace(/=/g, '')}.${tail}`;
+const issue = (user: string, expired = false, session = `s${serial + 1}`) => {
   const refresh = `refresh-${user}-${++serial}`;
   server.refresh.set(refresh, user);
-  return { access_token: `access-${user}-${serial}`, refresh_token: refresh, token_type: 'bearer', expires_in: expired ? -10 : 3600, expires_at: Math.floor(Date.now() / 1000) + (expired ? -10 : 3600),
+  return { access_token: jwt({ session_id: session, email: `${user}@x.test` }, `access-${user}-${serial}`), refresh_token: refresh, token_type: 'bearer', expires_in: expired ? -10 : 3600, expires_at: Math.floor(Date.now() / 1000) + (expired ? -10 : 3600),
     user: { id: user, email: `${user}@x.test`, aud: 'authenticated', role: 'authenticated', created_at: '2027-01-01T00:00:00Z', app_metadata: { provider: 'google' }, user_metadata: {} } };
 };
 const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status, headers: { 'Content-Type': 'application/json' } });
@@ -36,6 +40,17 @@ async function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Res
     if (!who) return json({ error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token: Refresh Token Not Found' }, 400);
     server.refresh.delete(body.refresh_token);
     return json(issue(who));
+  }
+  if (url.includes('/auth/v1/otp')) {
+    // Any browser can finish the link, so no secret of this one goes along.
+    expect(JSON.parse(String(init!.body))).toMatchObject({ create_user: true, code_challenge: null });
+    expect(new URL(url).searchParams.get('redirect_to')).toBe(`${location.origin}/?signin=email`);
+    return json({});
+  }
+  if (url.endsWith('/auth/v1/user')) return json(issue(user!).user);
+  if (url.includes('/auth/v1/verify')) {
+    const who = /^token-hash-of-([a-z]+)-/.exec((JSON.parse(String(init!.body)) as { token_hash: string }).token_hash)?.[1];
+    return who ? json(issue(who)) : json({ error_code: 'otp_expired', msg: 'Email link is invalid or has expired' }, 403);
   }
   if (url.includes('/auth/v1/logout')) { server.ended.push(`${user}:${new URL(url).searchParams.get('scope')}`); return new Response(null, { status: 204 }); }
   if (url.includes('/rest/v1/progress')) {
@@ -84,15 +99,32 @@ async function load(address = '/') {
   return { slots, account, sync, swap, saves, careers, windows, reload, open };
 }
 /** Opens the game (with a sign-in that just came back, when given), following any change of account it leads to. */
-async function visit(code?: string) {
-  page = await load(code ? `/?code=code-${code}` : '/');
-  await page.open();
+async function visit(user?: string) {
+  if (user && way !== 'google') {
+    const x = issue(user);
+    page = await load(way === 'our link' ? `/?token_hash=token-hash-of-${user}-0123456789` : `/?signin=email#access_token=${x.access_token}&expires_in=3600&refresh_token=${x.refresh_token}&sb=&token_type=bearer&type=magiclink`);
+    await page.open();
+    expect(location.href).not.toMatch(/token|signin/);
+    // What the button in the window does (accountsUI.test.tsx presses the real one).
+    const done = await page.swap.finishEmailLink();
+    if (done.problem) page.account.setAuthError(done.problem);
+    else if (!done.moving) { await page.account.restoreSession(); await page.sync.syncNow(); }
+  } else {
+    page = await load(user ? `/?code=code-${user}` : '/');
+    await page.open();
+  }
   if (page.reload.mock.calls.length) { page = await load(); await page.open(); }
   return page;
 }
 async function signIn(user: string) {
-  // The sign-in page is left with a secret kept for the way back.
-  await page.account.signInWithEmail(`${user}@x.test`);
+  if (way === 'google') {
+    // The page is left for Google with a secret kept for the way back.
+    vi.spyOn(console, 'error').mockImplementation(() => {}); // the test browser can't follow the way there
+    // The library may still be clearing away a sign-in that just ended, its secrets included. No player is that quick.
+    await new Promise(r => setTimeout(r, 0));
+    await page.account.signInWith('google');
+    expect(Object.keys(localStorage).some(k => k.endsWith('code-verifier') || k.includes('-flows-'))).toBe(true);
+  } else await page.account.signInWithEmail(`${user}@x.test`);
   return visit(user);
 }
 async function switchTo(user: string) {

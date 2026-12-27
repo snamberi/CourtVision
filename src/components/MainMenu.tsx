@@ -21,6 +21,7 @@ import { MainMenuRewardBoosts } from './cloud/DeveloperRewards';
 import { REWARD_XP_EVENT } from '../profile/rewardMultipliers';
 import { SaveSafetyNudge } from './cloud/SaveSafetyNudge';
 import { WelcomeSignIn, needsSignInWelcome } from './cloud/WelcomeSignIn';
+import { waitingEmailLink } from '../cloud/authCallback';
 import { useAccountWindow } from '../cloud/signIn';
 import { PlayerVoiceMenu } from './menu/PlayerVoiceMenu';
 import { MemberRewards } from './cloud/MemberRewards';
@@ -87,7 +88,8 @@ export function MainMenu({ section, onSection, onStart, saves, onOpenContinue, o
   const [phone, setPhone] = useState(false);
   const [askSignIn, setAskSignIn] = useState(true);
   const account = useAccount();
-  const signInOpen = !!useAccountWindow();
+  // A sign-in link from an email comes first: a new device's welcome windows wait until it is dealt with.
+  const signInOpen = !!useAccountWindow() || !!waitingEmailLink();
   const showSignIn = askSignIn && needsSignInWelcome(account.status, account.waiting);
   useEffect(() => {
     const refresh = () => setWallet(loadRelics());
@@ -149,7 +151,7 @@ export function MainMenu({ section, onSection, onStart, saves, onOpenContinue, o
     </Modal>}
     {seasonPay.cosmetics.length > 0 && <Suspense fallback={null}><SeasonTierUp cosmetics={seasonPay.cosmetics} spins={seasonPay.spins} onClose={() => setSeasonPay({ spins: 0, cosmetics: [] })} onOpenPass={() => onRoad('season')} /></Suspense>}
     <LevelUpNote onProfile={onProfile} /><StreakNote visit={visit} onProfile={onProfile} /><TrophyUnlock onProfile={onProfile} /><ConsentBanner />
-    {pickLook ? <ThemeWelcome onDone={() => setPickLook(false)} /> : showSignIn ? <WelcomeSignIn onDone={() => setAskSignIn(false)} /> : !signInOpen && <WhatsNew />}
+    {signInOpen ? null : pickLook ? <ThemeWelcome onDone={() => setPickLook(false)} /> : showSignIn ? <WelcomeSignIn onDone={() => setAskSignIn(false)} /> : <WhatsNew />}
   </div></>;
 }
 type Visit = { v: ReturnType<typeof noteVisit>; p: ReturnType<typeof notePass> };

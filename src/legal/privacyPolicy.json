@@ -127,7 +127,7 @@
             [
               "localStorage",
               "courtvision-auth, courtvision-auth-1, courtvision-auth-2",
-              "Only if you sign in (web version): the sign-in session of each account you keep on this device, up to three, so you stay signed in and can switch. Signing out of an account, or removing it from the list, deletes its session. It is never included in backup files"
+              "Only if you sign in (web version): the sign-in session of each account you keep on this device, up to three, so you stay signed in and can switch. Signing out of an account, or removing it from the list, deletes its session. It is never included in backup files. While you finish signing in from an email link, that link is kept in this tab only (sessionStorage, courtvision-email-link) until you press Sign in or Not now, or close the tab"
             ],
             [
               "localStorage",
