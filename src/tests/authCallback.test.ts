@@ -68,10 +68,10 @@ describe('email links', () => {
   });
   it('says what went wrong in words that help', () => {
     for (const m of ['Email link is invalid or has expired', 'Token has expired or is invalid', 'Session from session_id claim in JWT does not exist', 'Invalid Refresh Token: Already Used', 'invalid JWT: unable to parse or verify signature, token has invalid claims: token is expired']) expect(explainAuthError(m), m).toBe(LINK_USED);
-    expect(explainAuthError('email rate limit exceeded')).toMatch(/all the sign-in emails.*Google/);
+    expect(explainAuthError('email rate limit exceeded')).toMatch(/all the emails.*Google/);
     expect(explainAuthError('For security purposes, you can only request this after 37 seconds.')).toMatch(/another link in 37 seconds/);
     expect(explainAuthError('Email address "a@b.c" cannot be used as it is not authorized')).toMatch(/can't send an email to that address/);
-    expect(explainAuthError('Request rate limit reached')).toMatch(/Too many sign-in attempts/);
+    expect(explainAuthError('Request rate limit reached')).toMatch(/Too many tries/);
     expect(explainAuthError('invalid request: both auth code and code verifier should be non-empty')).toMatch(/started in another browser/);
     expect(explainAuthError('Failed to fetch')).toMatch(/connection dropped/);
   });

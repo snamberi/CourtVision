@@ -40,7 +40,7 @@ export function PlayerVoiceMenu() {
             <button aria-pressed={support === 'mine'} className={support === 'mine' ? 'primary' : undefined} onClick={() => setSupport('mine')}>My requests</button>
           </div>
           {support === 'new' ? <FeedbackForm key={userId} userId={userId} /> : <MySupportRequests key={userId} />}
-        </> : <SignInNote text="Sign in to send a private message to the CourtVision developer." />
+        </> : <SignInNote text="Log in to send a private message to the CourtVision developer." />
         : panel === 'polls' ? <Polls key={userId ?? 'guest'} userId={userId} />
         : <CommunityPanel key={userId ?? 'guest'} userId={userId} feed={community.feed} error={community.error} onRetry={community.retry} initialView={featured ? 'Spotlights' : 'Roadmap'} onClose={() => setPanel(null)} />}
     </Modal>}
@@ -48,7 +48,7 @@ export function PlayerVoiceMenu() {
 }
 
 function SignInNote({ text }: { text: string }) {
-  return <div className="player-voice-signin"><p>{text}</p><button className="primary" onClick={openSignIn}>Sign in</button></div>;
+  return <div className="player-voice-signin"><p>{text}</p><button className="primary" onClick={openSignIn}>Log in</button></div>;
 }
 
 function FeedbackForm({ userId }: { userId: string }) {
@@ -149,10 +149,10 @@ function Polls({ userId }: { userId: string | null }) {
     {problem && <p role="alert">{problem}</p>}
     {!polls && (problem ? <button onClick={() => { setProblem(''); setRevision(previous => previous + 1); }}>Retry</button> : <p role="status">Loading polls…</p>)}
     {polls && !polls.rows.length && <p>There are no open polls right now.</p>}
-    {!userId && !!polls?.rows.length && <SignInNote text="Sign in to vote. Each player gets one vote per poll." />}
+    {!userId && !!polls?.rows.length && <SignInNote text="Log in to vote. Each player gets one vote per poll." />}
     {polls?.rows.map(poll => pollClosed(poll) ? poll.publish_results && <div key={poll.id} className="player-voice-poll">
       <h3>{poll.question}</h3><p>Voting closed.</p>
-      {userId ? <ul>{poll.options.map((option, index) => <li key={index}>{option} · {totals[poll.id]?.[index + 1] ?? 0} votes</li>)}</ul> : <SignInNote text="Sign in to see the final results." />}
+      {userId ? <ul>{poll.options.map((option, index) => <li key={index}>{option} · {totals[poll.id]?.[index + 1] ?? 0} votes</li>)}</ul> : <SignInNote text="Log in to see the final results." />}
     </div> : <PollBallot key={poll.id} poll={poll} picked={choices[poll.id]} recorded={votes[poll.id]} disabled={!userId || !!busy}
       busy={busy === poll.id} onChoose={option => setChoices(previous => ({ ...previous, [poll.id]: option }))}
       onVote={userId ? () => void vote(poll.id, choices[poll.id]) : undefined} />)}

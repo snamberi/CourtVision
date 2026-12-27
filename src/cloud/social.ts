@@ -12,7 +12,7 @@ export interface GiftStatus { day: string; sentTo: string[]; left: number; perDa
 
 async function call<T>(body: Record<string, unknown>, signedOut = false): Promise<T> {
   const token = accessToken();
-  if (!token && !signedOut) throw new Error('Sign in first.');
+  if (!token && !signedOut) throw new Error('Log in first.');
   const res = await fetch('/api/social', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
   const out = await res.json().catch(() => null) as (T & { error?: string }) | null;
   if (!res.ok || !out) throw new Error(out?.error ?? `Something went wrong (${res.status}).`);

@@ -14,11 +14,8 @@
 .welcome-pack-small > div { margin-bottom: 7px; }
 .on-this-device { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0; font-size: 13.5px; line-height: 1.4; }
 .on-this-device .pixel-icon { flex: none; margin-top: 2px; color: var(--menu-accent); }
-.register-names { list-style: none; margin: 10px 0 6px; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
-.register-names li { display: flex; gap: 7px; align-items: flex-start; font-size: 13px; line-height: 1.3; min-width: 0; }
-.register-names .pixel-icon { flex: none; margin-top: 1px; color: var(--menu-accent); }
 .register-perks-compact summary { cursor: pointer; font-size: 13px; padding: 4px 0; color: var(--menu-accent); }
-.welcome-signin .contest-actions { position: sticky; bottom: 0; margin: 0; padding: 10px 0; background: var(--menu-surface); }
+.welcome-signin .dialog-actions { position: sticky; bottom: 0; margin: 0; padding: 10px 0; background: var(--menu-surface); }
 
 /* ---- a reward as tiles */
 .reward-tiles { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }

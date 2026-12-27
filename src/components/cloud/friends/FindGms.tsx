@@ -128,7 +128,7 @@ export function InviteWaiting({ onDone }: { onDone?: () => void }) {
     </>}
     <div className="contest-actions">
       {from && !mine && (status === 'signedIn' ? <button type="button" className="primary" disabled={busy} onClick={() => void accept()}>{busy ? 'Accepting…' : 'Accept'}</button>
-        : <button type="button" className="primary" onClick={openSignIn}>Sign in to accept</button>)}
+        : <button type="button" className="primary" onClick={openSignIn}>Log in to accept</button>)}
       <button type="button" onClick={() => { setNote(null); drop(); }}>{mine || !from ? 'Close' : 'Not now'}</button>
     </div>
   </section>;

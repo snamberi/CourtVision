@@ -33,15 +33,13 @@ describe('the register popup', () => {
     expect(done).toHaveBeenCalled();
     expect(localStorage.getItem('cv-signin-asked')).toBe('1');
   });
-  it('lists them again next to the sign-in buttons, which still wait for the age box', () => {
+  it('lists them again next to the log in buttons, which still wait for the age box', () => {
     openSignIn();
     render(<CloudRoot />);
     expect(screen.getAllByRole('list', { name: 'What you get with a free account' })[0].children).toHaveLength(7);
     const google = screen.getByText(/Continue with Google/).closest('button')!;
-    expect(google.disabled).toBe(true);
-    fireEvent.click(screen.getByRole('checkbox'));
-    expect(google.disabled).toBe(false);
-    fireEvent.click(screen.getByText('Not now'));
+    fireEvent.click(google); expect(screen.getByRole('alert').textContent).toMatch(/Tick this box first/);
+    fireEvent.click(screen.getByText('Close'));
     expect(screen.queryByText(/Continue with Google/)).toBeNull();
   });
 });
@@ -108,7 +106,7 @@ describe('once registered', () => {
     none.unmount();
     h.events = [{ event: { id: 1, title: 'Hunt Week', board: 'hunt', week: '2026-W52', goal: 25, coins: 500, spins: 2, lucky: 0, gems: 5 }, players: 9 }];
     const guest = render(<CommunityEvents onPlay={vi.fn()} />);
-    await waitFor(() => expect(screen.getByText('Register to join')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Create an account to join')).toBeTruthy());
     expect(guest.container.textContent).toContain('Post a score in Weekly Hunt this week. When 25 players have, everyone who did gets the reward.');
     expect(guest.container.textContent).toContain('9 of 25 players');
     expect([...guest.container.querySelectorAll('.reward-tile')].map(x => x.textContent!.trim())).toEqual(['500 coins', '2 Relic Spins', '5 gems']);

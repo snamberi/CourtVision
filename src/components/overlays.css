@@ -72,17 +72,6 @@
 :root .cv-modal .consent-banner a { color: var(--menu-accent); }
 :root .cv-modal.weekly-board > .cv-modal-panel { width: min(720px, 100%); }
 .cv-modal .wb-head { justify-content: space-between; }
-:root .cv-modal.account-modal .signin-options { gap: 8px; }
-:root .cv-modal.account-modal :is(.signin-options button, .signin-email button, .signin-email input) {
-  min-height: 42px;
-  border-radius: var(--menu-control-radius);
-  box-shadow: none;
-  font: 650 13px/1.3 var(--menu-font);
-  text-transform: none;
-}
-:root .cv-modal.account-modal .signin-email input { min-width: 0; color: var(--menu-text); background: var(--menu-raised); border: 1px solid var(--menu-line); }
-:root .cv-modal.account-modal .signin-email button { border-color: var(--menu-accent); background: var(--menu-accent); color: var(--menu-on-accent); }
-:root .cv-modal.account-modal .signin-options button { background: var(--menu-raised); color: var(--menu-text); border: 1px solid var(--menu-line); }
 
 :root .toast-stack {
   inset: auto 16px calc(16px + env(safe-area-inset-bottom, 0px)) auto;

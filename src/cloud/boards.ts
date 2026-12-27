@@ -161,7 +161,7 @@ onFollowsChanged(() => { boards.clear(); socialProfiles.clear(); activity.clear(
 export async function report(targetId: string, reason: string): Promise<void> {
   const client = await supa();
   const me = getAccount().userId;
-  if (!me) throw new Error('Sign in first.');
+  if (!me) throw new Error('Log in first.');
   const { error } = await client.from('reports').insert({ reporter: me, target: targetId, reason: reason.slice(0, 200) });
   if (error) throw new Error(error.message);
 }

@@ -25,7 +25,7 @@ export function WeeklyBoardDialog({ onClose, initial = 'rebuild', onCommunity }:
         <button role="tab" aria-selected={board === 'career'} className={board === 'career' ? 'active' : ''} onClick={() => setBoard('career')}>Career of the Week</button>
       </div>
       <div className="board-options"><button aria-pressed={lastWeek} onClick={() => setLastWeek(v => !v)}>{lastWeek ? 'Last week' : 'This week'}</button>{onCommunity && <button className="link-button" onClick={onCommunity}>All leaderboards</button>}</div>
-      {cloudEnabled ? <BoardTable spec={{ kind: 'weekly', board, week }} scoreLabel={board === 'rebuild' ? 'Score' : 'Legacy'} empty={`No scores yet ${lastWeek ? 'for last week' : 'this week'}. Finish the ${board === 'rebuild' ? 'Rebuild' : 'Career'} of the Week while signed in to be first.`} />
+      {cloudEnabled ? <BoardTable spec={{ kind: 'weekly', board, week }} scoreLabel={board === 'rebuild' ? 'Score' : 'Legacy'} empty={`No scores yet ${lastWeek ? 'for last week' : 'this week'}. Finish the ${board === 'rebuild' ? 'Rebuild' : 'Career'} of the Week while logged in to be first.`} />
         : <p className="empty-state">Online leaderboards are not available in this version.</p>}
   </Modal>;
 }
@@ -40,7 +40,7 @@ export function PostScore({ board, week, guestPitch = true }: { board: Board; we
   return <div className="post-score">
     {acct.status === 'signedIn'
       ? <span className="backup-msg ok">✓ On the {week} board as @{acct.profile?.username ?? '…'} (it syncs automatically).</span>
-      : guestPitch && <><button className="primary" onClick={openSignIn}>Sign in to put this on the weekly board</button><span className="hint-text">Your result is saved here and goes up as soon as you sign in.</span></>}
+      : guestPitch && <><button className="primary" onClick={openSignIn}>Log in to put this on the weekly board</button><span className="hint-text">Your result is saved here and goes up as soon as you log in.</span></>}
     <button className="link-button" onClick={() => setOpen(true)}>See the board</button>
     {open && <WeeklyBoardDialog initial={board} onClose={() => setOpen(false)} />}
   </div>;

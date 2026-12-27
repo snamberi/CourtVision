@@ -15,25 +15,25 @@ export function needsSignInWelcome(status: string, waiting?: boolean): boolean {
   return !IS_DESKTOP_BUILD && cloudEnabled && status === 'signedOut' && !waiting && !asked();
 }
 
-/** The first visit: sign in to keep your progress everywhere, or carry on without an account. */
+/** The first visit: create an account or log in to keep your progress everywhere, or carry on without one. */
 export function WelcomeSignIn({ onDone }: { onDone: () => void }) {
   const a = useAccount();
   const [open, setOpen] = useState(true);
   if (!open || !needsSignInWelcome(a.status, a.waiting)) return null;
   const close = () => { remember(); setOpen(false); onDone(); };
-  const go = (login: boolean) => { remember(); setOpen(false); openSignIn({ login }); onDone(); };
+  const go = (login: boolean) => { remember(); setOpen(false); openSignIn(login ? { login } : { create: true }); onDone(); };
   return <Modal label="Welcome to Court Vision" onClose={close} className="welcome-signin">
-    <div className="welcome-signin-head"><MyFramedAvatar frame="founding" size={88} title="You with the Founding GM frame" /><div>
+    <div className="dialog-heading welcome-signin-head"><MyFramedAvatar frame="founding" size={88} title="You with the Founding GM frame" /><div>
       <span className="pixel-eyebrow">WELCOME, GM</span>
       <h2>What a free account gives you</h2>
-      <p className="hint-text">Register with Google or your email, now or later. What you play before that moves to your account.</p>
+      <p className="hint-text">What you play before you make one moves into it.</p>
     </div></div>
     <RegisterPerks />
-    <div className="contest-actions">
-      <button className="primary" onClick={() => go(false)}>Create a free account</button>
-      <button onClick={() => go(true)}>Log in</button>
+    <div className="dialog-actions">
       <button onClick={close}>Play without an account</button>
+      <button onClick={() => go(true)}>Log in</button>
+      <button className="primary" onClick={() => go(false)}>Create account</button>
     </div>
-    <p className="hint-text">You can register any time from the header.</p>
+    <p className="hint-text">You can also do this later: Log in is at the top of the main menu.</p>
   </Modal>;
 }

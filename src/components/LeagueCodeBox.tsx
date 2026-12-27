@@ -27,6 +27,6 @@ export function LeagueCodeBox({ origin, teamId, teamName }: { origin: LeagueOrig
       const key = encodeLeagueCode(origin), mine = readCodeResult(key);
       return mine && <ClaimRankCard id={`code:${key}`} board={{ kind: 'code', code: key }} score={codeScore(mine)} scored={`Your first season here went ${mine.wins}-${mine.losses} (${mine.finish})`} where="on this league's friends board" />;
     })()}
-    {board && <div className="league-code-board"><BoardTable spec={{ kind: 'code', code: encodeLeagueCode(origin) }} scoreLabel="Score" limit={50} empty="No first seasons posted for this league yet. Results go up when a signed-in GM finishes the first season." /></div>}
+    {board && <div className="league-code-board"><BoardTable spec={{ kind: 'code', code: encodeLeagueCode(origin) }} scoreLabel="Score" limit={50} empty="No first seasons posted for this league yet. Results go up when a logged-in GM finishes the first season." /></div>}
   </section>;
 }

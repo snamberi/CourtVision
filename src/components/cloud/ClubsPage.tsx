@@ -61,7 +61,7 @@ export function ClubsPage({ onExit, onUser }: { onExit: () => void; onUser: (use
       {!signedIn && <section className="locker-bay">
         <h2><PixelIcon name="team" size={18} /> Start a clan with your friends</h2>
         <p>A clan is up to {CLUB_MAX} GMs with a name, a tag and a flag you design yourself. Every weekly board you play adds clan points, your clan's flag shows on your profile, and clan leaders can challenge another clan to a one-week clash.</p>
-        <button className="primary" onClick={openSignIn}>Sign in</button>
+        <button className="primary" onClick={openSignIn}>Log in</button>
       </section>}
       {signedIn && <ClanRewards />}
       {signedIn && club && <MyClub club={club} onUser={onUser} onChange={refresh} />}
@@ -94,7 +94,7 @@ function JoinLink({ code, inClan, onDone }: { code: string; inClan: boolean; onD
     {!clan ? <p>{msg ?? 'This invite link has expired. Ask the clan leader for a new one.'}</p> : <>
       <div className="clan-invite-head"><FlagArt flag={decodeFlag(clan.flag)} width={90} title={`${clan.name} flag`} /><div><h2>{clan.name} <small>[{clan.tag}]</small></h2><small>{clan.members}/{CLUB_MAX} GMs</small></div></div>
       {clan.description && <p className="clan-description">{clan.description}</p>}
-      {acct.status !== 'signedIn' ? <button className="primary" onClick={openSignIn}>Sign in to join</button>
+      {acct.status !== 'signedIn' ? <button className="primary" onClick={openSignIn}>Log in to join</button>
         : inClan ? <p className="hint-text">Leave your clan first to join {clan.name}.</p>
         : <button className="primary" disabled={clan.members >= CLUB_MAX} onClick={() => void join()}>{clan.members >= CLUB_MAX ? 'This clan is full' : `Join ${clan.name}`}</button>}
     </>}

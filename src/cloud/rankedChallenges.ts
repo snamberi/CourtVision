@@ -53,7 +53,7 @@ export async function callClutch(action: 'status' | 'start' | 'answer', answer?:
 
 export async function rankedPass(season: string, claim = false): Promise<RankedPassState> {
   const userId = getAccount().userId;
-  if (!userId) throw new Error('Sign in to check your Ranked Pass.');
+  if (!userId) throw new Error('Log in to check your Ranked Pass.');
   const client = await supa();
   const { data, error } = await client.rpc('cv_ranked_pass', { p_season: season, p_claim: claim });
   if (error) throw rpcError(error);

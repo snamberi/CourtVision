@@ -111,8 +111,8 @@ function YourRace({ race, noun }: { race: Race; noun: string }) {
   if (hasOwnerAccess()) return <aside className="aw-you"><p><strong>You run the game, so your account sits the GM awards out.</strong> This is the page your players see.</p></aside>;
   const mine = race.rows.find(r => r.gm.id === userId) ?? null;
   if (!mine) {
-    return <aside className="aw-you"><p><strong>{status === 'signedIn' ? `You aren't in ${noun} yet.` : `Sign in to join ${noun}.`}</strong> Any XP, trophies or Ranked points put you in the race.</p>
-      {status !== 'signedIn' && <button type="button" className="arena-gold" onClick={openSignIn}>Sign in</button>}
+    return <aside className="aw-you"><p><strong>{status === 'signedIn' ? `You aren't in ${noun} yet.` : `Log in to join ${noun}.`}</strong> Any XP, trophies or Ranked points put you in the race.</p>
+      {status !== 'signedIn' && <button type="button" className="arena-gold" onClick={openSignIn}>Log in</button>}
       {race.players > race.rows.length && status === 'signedIn' && <p className="hint-text">The table shows the first {race.rows.length} GMs of {race.players.toLocaleString()}.</p>}
     </aside>;
   }
@@ -292,7 +292,7 @@ function LegacyView({ race, awards, onOver }: { race: LegacyRace; awards: GmAwar
     <section className="locker-bay aw-rules"><h2>What it takes to qualify</h2>
       <ul className="aw-needs">
         <li><PixelIcon name="star" size={14} /><span><strong>Retire a Career Mode player this month</strong><small>The player's Legacy score is what counts, and the best of the month wins.</small></span></li>
-        <li><PixelIcon name="star" size={14} /><span><strong>Sync while signed in</strong><small>A career counts for the month it first reaches your account in. New ones show here within the hour.</small></span></li>
+        <li><PixelIcon name="star" size={14} /><span><strong>Sync while logged in</strong><small>A career counts for the month it first reaches your account in. New ones show here within the hour.</small></span></li>
         <li><PixelIcon name="star" size={14} /><span><strong>A standard career</strong><small>Create Anything, Rookie and Your Player careers don't count, as on the Created players board.</small></span></li>
       </ul></section>
   </>;

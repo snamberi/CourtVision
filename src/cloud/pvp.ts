@@ -8,7 +8,7 @@ export interface PvpMatch { match: { id: string; seed: number; era: string }; yo
 
 async function call<T>(body: object): Promise<T> {
   const token = accessToken();
-  if (!token) throw new Error('Sign in to play PvP.');
+  if (!token) throw new Error('Log in to play PvP.');
   let res: Response;
   try { res = await fetch('/api/pvp', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(body) }); }
   catch { throw new Error('You are offline.'); }

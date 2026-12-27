@@ -34,7 +34,7 @@ export function OthersHub({ saves, wallet, onOpen, onProfile, onBoards, onRelics
   const groups: { title: string; links: { title: string; icon: string; detail?: string; go: () => void }[] }[] = [
     { title: 'Account', links: [
       { title: 'Profile', icon: 'user', go: onProfile },
-      ...(cloudEnabled ? [{ title: 'Accounts', icon: 'trade', detail: 'Switch, add or sign out', go: () => openAccounts() }] : []),
+      ...(cloudEnabled ? [{ title: 'Your account', icon: 'team', detail: 'Password, email, switch or log out', go: () => openAccounts() }] : []),
       { title: 'Settings', icon: 'gear', go: onSettings },
       { title: 'Closet', icon: 'jersey', go: onCloset },
     ] },

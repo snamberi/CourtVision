@@ -5,9 +5,9 @@ import { SCENARIOS } from '../../simulation/rebuildScenarios';
 import { PageJumps } from '../PageJumps';
 import { hasOwnerAccess } from '../../profile/ownerAccess';
 import { useEffect, useState } from 'react';
-import { AccountBar, howTheySignIn } from './Accounts';
-import { cloudEnabled, useAccount, deleteAccount, updateProfile } from '../../cloud/account';
-import { syncNow } from '../../cloud/sync';
+import { AccountBar } from './Accounts';
+import { AccountDetails } from './AccountDetails';
+import { cloudEnabled, useAccount, updateProfile } from '../../cloud/account';
 import { loadProfile, loadProfileCareers, report, achievementRarity, type BoardSpec } from '../../cloud/boards';
 import { currentSeason, seasonLabel, tierFor, TIERS } from '../../cloud/ranked';
 import { PERFECT_LEGACY_MILESTONE_WINS, perfectHardWeek, perfectLegacyWeeks, perfectWeeklyBoard } from '../../perfect/rules';
@@ -16,7 +16,6 @@ import { weeklyRebuild, weeklyCareer } from '../../retention/weekly';
 import { LeaderHistory } from './LeaderHistory';
 import { ACHIEVEMENT_BY_ID } from '../../simulation/frontOffice';
 import { TITLES, levelFor, totalXp, rankTitles, equip, equipped } from '../../profile/profile';
-import { usernameProblem } from '../../lib/names';
 import { ERAS, GM_STYLES, FAVORITE_MODES, nameOf } from '../../profile/publicProfile';
 import { FindGm } from './friends/FindGms';
 import { ProfileFollow } from './friends/ManageGm';
@@ -88,7 +87,7 @@ export function Community({ onExit, user, onUser, back, initialTab = 'boards' }:
 }
 
 function SignInStrip() {
-  return <div className="signin-strip"><span>Sign in for ranked play and to appear on leaderboards.</span><button className="arena-gold" onClick={openSignIn}>Sign in</button></div>;
+  return <div className="signin-strip"><span>Log in or create an account for ranked play and a place on the leaderboards.</span><button className="arena-gold" onClick={() => openSignIn({ login: true })}>Log in</button></div>;
 }
 
 // ---------------------------------------------------------------- leaderboards
@@ -197,7 +196,7 @@ function Friends({ onUser }: { onUser: (u: string) => void }) {
   return <><FindGm onUser={onUser} /><section className="locker-bay">
     <h2><PixelIcon name="team" size={18} /> Friends</h2>
     <h3 className="hunt-subhead">You and the GMs you follow</h3>
-    {acct.status === 'signedIn' ? <BoardTable spec={{ kind: 'friends' }} scoreLabel="Court Score" onUser={onUser} empty="Follow GMs from their profile to see them here." /> : <p className="hint-text">Sign in to follow GMs.</p>}
+    {acct.status === 'signedIn' ? <BoardTable spec={{ kind: 'friends' }} scoreLabel="Court Score" onUser={onUser} empty="Follow GMs from their profile to see them here." /> : <p className="hint-text">Log in to follow GMs.</p>}
     {acct.status === 'signedIn' && <button className="primary" onClick={() => { location.hash = '#/friends'; }}>Open your Friends page</button>}
     <p className="hint-text">Challenge a friend: every league shows a league code on its dashboard. Send it; when you both finish the first season, the result shows on the code's board, side by side.</p>
   </section></>;
@@ -207,40 +206,25 @@ function Friends({ onUser }: { onUser: (u: string) => void }) {
 
 function Me({ onUser }: { onUser: (u: string) => void }) {
   const acct = useAccount();
-  const [name, setName] = useState('');
-  const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
-  const [sure, setSure] = useState(false);
-  if (acct.status !== 'signedIn') return <section className="locker-bay"><h2>Sign in</h2><p className="hint-text">A free account keeps your level, trophies, records and career results on every device and puts you on the online leaderboards. Log in with your password, or come in with Google or email.</p><button className="primary" onClick={openSignIn}>Sign in</button></section>;
+  const [copied, setCopied] = useState(false);
+  if (acct.status !== 'signedIn') return <section className="locker-bay"><h2>Your account</h2><p className="hint-text">A free account keeps your level, trophies, records and career results on every device and puts you on the online leaderboards.</p>
+    <div className="contest-actions"><button className="primary" onClick={() => openSignIn({ login: true })}>Log in</button><button onClick={() => openSignIn()}>Create account</button></div></section>;
   const p = acct.profile;
   const level = levelFor(totalXp()).level;
   const titles = [...TITLES.filter(t => t.level <= level || hasOwnerAccess()).map(t => t.id), ...rankTitles()];
-  const rename = async () => {
-    const problem = usernameProblem(name);
-    if (problem) { setMsg({ text: problem, ok: false }); return; }
-    const e = await updateProfile({ username: name.trim() });
-    setMsg(e ? { text: e, ok: false } : { text: 'Name changed.', ok: true });
-  };
-  return <><AccountBar /><section className="locker-bay">
-    <h2><PixelIcon name="star" size={18} /> <NameTag name={`@${p?.username ?? ''}`} accountId={p?.id} icon={null} /></h2>
-    <p className="hint-text">Signed in{acct.email ? ` as ${acct.email}` : ''}{howTheySignIn(acct) ? ` with ${howTheySignIn(acct)}` : ''}. Level {p?.level ?? 1} · {(p?.xp ?? 0).toLocaleString()} Court Score online.</p>
-    <div className="contest-actions">
-      {p?.username && <button className="primary" onClick={() => onUser(p.username!)}>Your public profile</button>}
-      {p?.username && <button onClick={() => void navigator.clipboard?.writeText(`${location.origin}/#/u/${p.username}`).then(() => setMsg({ text: 'Profile link copied.', ok: true }))}>Copy profile link</button>}
-      <button onClick={() => void syncNow()} disabled={acct.sync.state === 'syncing'}>{acct.sync.state === 'syncing' ? 'Syncing…' : 'Sync now'}</button>
-    </div>
-    <p className={`hint-text sync-line ${acct.sync.state}`}>{acct.sync.state === 'error' ? `Sync problem: ${acct.sync.message}` : acct.sync.at ? `Synced ${new Date(acct.sync.at).toLocaleTimeString()}.` : 'Not synced yet this visit.'} GM leagues and careers in progress stay on each device; use Backup everything to move them.</p>
-    <h3 className="hunt-subhead">Title on the boards</h3>
-    <select className="year-input" value={p?.title ?? ''} onChange={e => { equip({ title: e.target.value }); void updateProfile({ title: e.target.value }); }} aria-label="Title">{titles.map(t => <option key={t} value={t}>{t}</option>)}</select>
-    <h3 className="hunt-subhead">Change your GM name</h3>
-    <p className="hint-text">You can change your GM name once every 30 days. Your first pick in place of a generated name is free. If you log in with your name, use the new one from then on.</p>
-    <form className="signin-email" onSubmit={e => { e.preventDefault(); void rename(); }}><div><input className="year-input" value={name} maxLength={18} onChange={e => setName(e.target.value)} placeholder={p?.username ?? ''} /><button type="submit" disabled={name.trim().length < 3}>Change</button></div></form>
-    {msg && <p className={`backup-msg ${msg.ok ? 'ok' : 'err'}`} role="status">{msg.text}</p>}
-    <div className="contest-actions account-danger">
-      {!sure ? <button className="link-button" onClick={() => setSure(true)}>Delete account…</button>
-        : <><button className="danger" onClick={() => void deleteAccount().then(e => setMsg(e ? { text: e, ok: false } : { text: 'Account deleted.', ok: true }))}>Delete my account and online data</button><button onClick={() => setSure(false)}>Cancel</button></>}
-    </div>
-    {sure && <p className="hint-text">Deletes your account, profile, cloud progress and every leaderboard entry. Progress on this device stays.</p>}
-  </section></>;
+  return <><AccountBar />
+    <section className="locker-bay"><h2>Your account</h2><AccountDetails />
+      <p className="hint-text">GM leagues and careers in progress stay on each device; use Backup everything to move them.</p></section>
+    <section className="locker-bay">
+      <h2><PixelIcon name="star" size={18} /> <NameTag name={`@${p?.username ?? ''}`} accountId={p?.id} icon={null} /></h2>
+      <p className="hint-text">How others see you. Level {p?.level ?? 1} · {(p?.xp ?? 0).toLocaleString()} Court Score online.</p>
+      <label className="menu-picker">Title on the boards
+        <select value={p?.title ?? ''} onChange={e => { equip({ title: e.target.value }); void updateProfile({ title: e.target.value }); }}>{titles.map(t => <option key={t} value={t}>{t}</option>)}</select></label>
+      {p?.username && <div className="contest-actions">
+        <button className="primary" onClick={() => onUser(p.username!)}>Your public profile</button>
+        <button onClick={() => void navigator.clipboard?.writeText(`${location.origin}/#/u/${p.username}`).then(() => setCopied(true))}>{copied ? 'Profile link copied' : 'Copy profile link'}</button>
+      </div>}
+    </section></>;
 }
 
 // ---------------------------------------------------------------- public profile

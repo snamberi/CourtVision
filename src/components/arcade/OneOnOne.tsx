@@ -25,7 +25,7 @@ async function userBaller(username: string): Promise<{ b: Baller; level: number 
   const d = await loadPublicProfile(name);
   if (!d) throw new Error(`No GM called @${name}.`);
   const raw = d.stats?.myPlayer;
-  if (!raw) throw new Error(`@${d.username} hasn't synced a player yet. Their player shows up after they next play signed in.`);
+  if (!raw) throw new Error(`@${d.username} hasn't synced a player yet. Their player shows up after they next play logged in.`);
   return { b: ratingsBaller(cleanRatings(raw, d.level), `@${d.username}`, `@${d.username}`), level: d.level };
 }
 

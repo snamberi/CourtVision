@@ -143,7 +143,7 @@ export function RankedMode({ inHunt, onBack, onHunt, onLeaveHunt, onDaily, onReb
           </ol>
           <p>12 points per series cleared · 120 points for winning the Hunt</p>
           {!cloudEnabled ? <p>Online play is unavailable in this build.</p>
-            : !id ? <button className="arena-gold" type="button" onClick={openSignIn}>Sign in to compete</button>
+            : !id ? <button className="arena-gold" type="button" onClick={openSignIn}>Log in to compete</button>
             : receipt ? <div className="ranked-receipt"><PixelIcon name="check" size={16} /><strong>{receipt.points} rank points confirmed</strong></div>
             : openAttempt}
           <details><summary>Hunt rules</summary><p>Everyone drafts from the same seed and faces the same opponents. Personal boosts and relic bonuses are disabled. The standings keep the first confirmed result for your account each week.</p></details>
@@ -166,7 +166,7 @@ export function RankedMode({ inHunt, onBack, onHunt, onLeaveHunt, onDaily, onReb
               <button className="arena-secondary" type="button" onClick={() => setTab('standings')}>View season standings</button>
               <button className="arena-secondary" type="button" disabled={syncing} onClick={() => void refresh()}>Refresh</button>
             </div>
-          </> : <p>{!cloudEnabled ? 'Season progress requires online play.' : !id ? 'Sign in to see your place, division, and points by event.' : latestLedger ? 'Season points are unavailable.' : 'Loading season points…'}</p>}
+          </> : <p>{!cloudEnabled ? 'Season progress requires online play.' : !id ? 'Log in to see your place, division, and points by event.' : latestLedger ? 'Season points are unavailable.' : 'Loading season points…'}</p>}
         </section>
       </div>
       <section className="arena-panel" aria-labelledby="ranked-events-heading">

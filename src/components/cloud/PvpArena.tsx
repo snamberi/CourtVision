@@ -75,7 +75,7 @@ export function PvpArena({ onUser }: { onUser: (u: string) => void }) {
     setBusy(null);
   };
 
-  if (acct.status !== 'signedIn') return <section className="locker-bay"><h2><PixelIcon name="trophy" size={18} /> League Hunt PvP</h2><p className="hint-text">Your finished League Hunt squad becomes your ghost team. Challenge other GMs' ghosts in a best-of-seven, climb the Elo ladder, and defend your rating while you are away.</p><button className="primary" onClick={openSignIn}>Sign in to play</button><h3 className="hunt-subhead">Ladder</h3><BoardTable spec={{ kind: 'pvp' }} scoreLabel="Rating" onUser={onUser} /></section>;
+  if (acct.status !== 'signedIn') return <section className="locker-bay"><h2><PixelIcon name="trophy" size={18} /> League Hunt PvP</h2><p className="hint-text">Your finished League Hunt squad becomes your ghost team. Challenge other GMs' ghosts in a best-of-seven, climb the Elo ladder, and defend your rating while you are away.</p><button className="primary" onClick={openSignIn}>Log in to play</button><h3 className="hunt-subhead">Ladder</h3><BoardTable spec={{ kind: 'pvp' }} scoreLabel="Rating" onUser={onUser} /></section>;
   const newer = local && (!mine || JSON.stringify(mine.squad.squad) !== JSON.stringify(local.squad));
   return <section className="locker-bay pvp">
     <h2><PixelIcon name="trophy" size={18} /> League Hunt PvP</h2>

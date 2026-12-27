@@ -70,7 +70,7 @@ function AccountInbox({ userId, onFriends, onFriendList }: { userId: string | nu
     </button>
     {open && createPortal(<Modal label="Notifications" className="notification-centre" onClose={() => setOpen(false)}>
       <header><h2>Notifications</h2><button onClick={() => setOpen(false)} aria-label="Close notifications">Close</button></header>
-      {!cloudEnabled ? <p>Account notifications are unavailable in this build.</p> : !userId ? <><p>Sign in to see new followers, friend activity and gifts.</p><button onClick={openSignIn}>Sign in</button></> : <>
+      {!cloudEnabled ? <p>Account notifications are unavailable in this build.</p> : !userId ? <><p>Log in to see new followers, friend activity and gifts.</p><button onClick={openSignIn}>Log in</button></> : <>
         <PushSettings />
         <div className="notification-actions"><button disabled={busy} onClick={() => void refresh()}>{busy ? 'Refreshing…' : 'Refresh'}</button><button disabled={!unread} onClick={() => mark(snapshot.items.map(i => i.id))}>Mark all read</button></div>
         <p className="hint-text">Updates while the menu is open. Read status is saved on this device. Enable push below to receive alerts while the game is closed.</p>

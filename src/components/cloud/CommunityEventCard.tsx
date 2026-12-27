@@ -38,7 +38,7 @@ export function CommunityEvents({ onPlay }: { onPlay: (board: EventBoard) => voi
   const days = Math.max(1, Math.ceil((weekEndsAt() - Date.now()) / 86_400_000));
   const paid = loadRelics().deliveries ?? {};
   return <>{events.map(({ event: e, players }) => <EventCard key={e.id} event={e} players={players}
-    note={Object.hasOwn(paid, eventReceiptId(e)) ? 'You have this reward' : `${days} day${days === 1 ? '' : 's'} left${a.status === 'signedOut' ? ' · for registered players' : ''}`}>
-    {a.status === 'signedOut' ? <button className="primary" onClick={openSignIn}>Register to join</button> : <button className="primary" onClick={() => onPlay(e.board)}>Play</button>}
+    note={Object.hasOwn(paid, eventReceiptId(e)) ? 'You have this reward' : `${days} day${days === 1 ? '' : 's'} left${a.status === 'signedOut' ? ' · for players with an account' : ''}`}>
+    {a.status === 'signedOut' ? <button className="primary" onClick={openSignIn}>Create an account to join</button> : <button className="primary" onClick={() => onPlay(e.board)}>Play</button>}
   </EventCard>)}</>;
 }

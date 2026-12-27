@@ -70,7 +70,7 @@ export function ClutchCalls({ accountId, enabled, onScored }: { accountId: strin
     <div className="ranked-heading"><h2 id="clutch-calls-heading"><PixelIcon name="clock" size={20} /> Clutch Calls</h2><strong>+5 Ranked points per win</strong></div>
     <p>Make the right call in at least four of five late-game situations. Play as many rounds as you want.</p>
     {!enabled ? <p>Online play is unavailable in this build.</p> : !accountId
-      ? <button className="arena-gold" type="button" onClick={openSignIn}>Sign in to play</button>
+      ? <button className="arena-gold" type="button" onClick={openSignIn}>Log in to play</button>
       : loading ? <p role="status">Checking your round…</p>
       : <>
         {error && <p role="alert">{error} <button className="arena-secondary" type="button" disabled={busy} onClick={() => void play('status')}>Refresh round</button></p>}

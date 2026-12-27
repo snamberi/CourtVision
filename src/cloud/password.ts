@@ -36,7 +36,7 @@ export interface PasswordResult { problem?: string; /** Supabase wants the playe
 /** Saves a password for the account in use. `current` is the old one, for a player who hasn't just proved who they are. */
 export async function savePassword(password: string, current?: string): Promise<PasswordResult> {
   const { userId, email } = getAccount();
-  if (!userId || !email) return { problem: 'Sign in first.' };
+  if (!userId || !email) return { problem: 'Log in first.' };
   try {
     const client = await supa();
     if (current !== undefined) {
@@ -45,7 +45,7 @@ export async function savePassword(password: string, current?: string): Promise<
       const check = createClient(cloudBuild.url!, cloudPublicKey!, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'courtvision-auth-check' } });
       const { error } = await check.auth.signInWithPassword({ email, password: current });
       if (error) return { problem: error.code === 'invalid_credentials' ? 'That isn\'t your current password.' : explainAuthError(error.message) };
-      if (getAccount().userId !== userId) return { problem: 'Sign in first.' };
+      if (getAccount().userId !== userId) return { problem: 'Log in first.' };
       const done = await write();
       if (done.problem || done.prove) await check.auth.signOut({ scope: 'local' }).catch(() => {});
       return done;

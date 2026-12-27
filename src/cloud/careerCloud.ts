@@ -3,7 +3,7 @@ import { readCareerSnapshot, restoreCareers, tagCareerOwner, type CareerWorld } 
 import type { CareerMeta } from '../career/career';
 export interface CloudCareer { career_id: string; revision: number; meta: CareerMeta; updated_at: string }
 const revisionKey = (user: string,id: string) => `courtvision-career-revision:${user}:${id}`;
-function owner(): string { const id=getAccount().userId; if(!id) throw new Error('Sign in first.'); return id; }
+function owner(): string { const id=getAccount().userId; if(!id) throw new Error('Log in first.'); return id; }
 function stillOwner(id:string) {if(getAccount().userId!==id) throw new Error('Account changed. Try again.');}
 export async function listCloudCareers(): Promise<CloudCareer[]> {
  const me=owner(), client=await supa();

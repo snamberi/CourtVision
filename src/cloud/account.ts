@@ -37,6 +37,8 @@ export interface AccountState {
   userId: string | null; email: string | null; provider: string | null;
   /** When the account was made (Supabase's clock): the anniversaries count from it. */
   since?: string | null;
+  /** The services this account is linked to (google, discord, email). */
+  ways?: string[];
   /** The player has chosen a password for this account (password.ts). */
   hasPassword?: boolean;
   /** Signed in here before, but the server can't be reached to confirm it: it happens by itself once it can. */
@@ -86,9 +88,9 @@ async function applySession(client: SupabaseClient, s: Session | null) {
   if (!s || before !== s.user.id) { setOwnerLuck(null); setOwnerSpinBonus(0); setDevBoosts([]); clearRewardSchedule(); }
   void import('./push').then(m => m.clearForeignPush(s?.user.id ?? null)).catch(() => {});
   // Passes belong to the account: signed out, this browser forgets them (they come back on sign-in).
-  if (!s) { setAccount({ status: 'signedOut', userId: null, email: null, provider: null, since: null, hasPassword: false, waiting: false, profile: null }); if (before) noteOwnerAccess(false); return; }
+  if (!s) { setAccount({ status: 'signedOut', userId: null, email: null, provider: null, since: null, ways: [], hasPassword: false, waiting: false, profile: null }); if (before) noteOwnerAccess(false); return; }
   const provider = wayIn(s.access_token, s.user.app_metadata?.provider as string | undefined);
-  setAccount({ status: 'signedIn', waiting: false, expired: false, userId: s.user.id, email: s.user.email ?? null, provider, since: s.user.created_at ?? null, hasPassword: s.user.user_metadata?.has_password === true,
+  setAccount({ status: 'signedIn', waiting: false, expired: false, userId: s.user.id, email: s.user.email ?? null, provider, since: s.user.created_at ?? null, ways: (s.user.app_metadata?.providers as string[] | undefined) ?? [], hasPassword: s.user.user_metadata?.has_password === true,
     ...(before !== s.user.id ? { profile: null } : {}) });
   if (before !== s.user.id) noteAccount(s.user.id, { provider, at: Date.now(), out: false });
   noteFoundingAccount();
@@ -145,32 +147,32 @@ export function setAuthError(e: string | null) { authError = e; errorSubs.forEac
 export const useAuthError = () => useSyncExternalStore(cb => { errorSubs.add(cb); return () => errorSubs.delete(cb); }, getAuthError, getAuthError);
 
 /** An email link that can't be used any more. The sign-in window puts it on top, over the box that sends a new one. */
-export const LINK_USED = 'This sign-in link has expired or was already used. Some mail apps open links to check them, which uses them up. Send yourself a new one below, or continue with Google: the same address opens the same account.';
+export const LINK_USED = 'This link has expired or was already used. Some mail apps open links to check them, which uses them up. Send yourself a new one.';
 
 /** The one answer to a wrong name, email or password: it doesn't say which it was. */
-export const LOGIN_WRONG = 'That doesn\'t match. Check your name or email and your password. If you haven\'t made a password yet, come in the way you did before and then add one.';
+export const LOGIN_WRONG = 'That doesn\'t match. Check your GM name or email, and your password. No password yet? Use Google or a link by email below, then add one.';
 
-/** A sign-in error in words a player can act on. */
+/** A log in error in words a player can act on. */
 export function explainAuthError(raw: string): string {
   const m = raw.toLowerCase();
   if (/code verifier|flow state|pkce|both auth code and code verifier/.test(m))
-    return 'This sign-in expired, or it was started in another browser. Start it again here. If you opened an email link, ask for a new one: it works in any browser.';
+    return 'That log in expired, or it was started in another browser. Start it again here. If you opened an email link, ask for a new one: it works in any browser.';
   if (/otp_expired|invalid or has expired|token has expired|session from session_id|refresh token|invalid jwt|token is expired/.test(m)) return LINK_USED;
   // Google or Discord let the player through, but the two services don't agree with each other: nothing a player can put right.
-  if (/exchange external code|getting user profile from external/.test(m)) return 'That way in isn\'t working right now. The problem is on our side, not yours. Continue with Google, or use your email below.';
+  if (/exchange external code|getting user profile from external/.test(m)) return 'That way in isn\'t working right now. The problem is on our side, not yours. Use Google or your email instead.';
   if (/invalid login credentials/.test(m)) return LOGIN_WRONG;
   if (/email not confirmed/.test(m)) return 'Open the link in the email we sent you first. Then your password works.';
   // The mails of the whole game share one hourly limit.
-  if (/email rate limit/.test(m)) return 'The game has sent all the sign-in emails it can for now. Try again in an hour, or continue with Google, which works right away.';
+  if (/email rate limit/.test(m)) return 'The game has sent all the emails it can for now. Try again in an hour, or continue with Google, which works right away.';
   if (/not authorized/.test(m) && /email/.test(m)) return 'We can\'t send an email to that address yet. Continue with Google instead.';
   const wait = /after (\d+) seconds?/.exec(m)?.[1];
   if (wait) return `You can ask for another link in ${wait} second${wait === '1' ? '' : 's'}. Until then, check your inbox and spam folder.`;
   if (/rate.limit|too many requests/.test(m))
-    return 'Too many sign-in attempts. Wait a moment and try again.';
-  if (/access_denied|cancel/.test(m)) return 'Sign-in was cancelled. Try again whenever you like.';
-  if (/disallowed_useragent|webview/.test(m)) return 'Google does not allow signing in from inside this app. Open the site in Chrome, Safari or Edge and sign in there.';
-  if (/fetch|network|failed to fetch|load failed/.test(m)) return 'The connection dropped while signing in. Check your internet and try again.';
-  return `Sign-in didn't finish: ${raw}. Please try again.`;
+    return 'Too many tries. Wait a moment and try again.';
+  if (/access_denied|cancel/.test(m)) return 'You cancelled that. Try again whenever you like.';
+  if (/disallowed_useragent|webview/.test(m)) return 'Google doesn\'t work inside this app. Open the site in Chrome, Safari or Edge and log in there.';
+  if (/fetch|network|failed to fetch|load failed/.test(m)) return 'The connection dropped. Check your internet and try again.';
+  return `That didn't work: ${raw}. Please try again.`;
 }
 
 /** On start: restore a stored session, or finish a sign-in that just came back. Loads nothing otherwise. */
@@ -200,6 +202,7 @@ async function initializeAccounts(): Promise<void> {
     }
     await restoreSession();
     if (getAccount().status === 'signedIn' && !failed && !code) setAuthError(null);
+    else if (code && !getAuthError()) (await import('./accountSwitch')).sayLoggedIn();
   } catch (e) {
     setAccount({ status: 'signedOut' });
     if (code || failed) setAuthError(explainAuthError(e instanceof Error ? e.message : String(e)));
@@ -208,7 +211,7 @@ async function initializeAccounts(): Promise<void> {
   if (failed && getAuthError() === LINK_USED && getAccount().status === 'signedIn') {
     setAuthError(null);
     const { showNote } = await import('./accountSwitch');
-    showNote({ text: 'That sign-in link was already used or has expired. You\'re still signed in.', ok: true });
+    showNote({ text: 'That link was already used or has expired. You\'re still logged in.', ok: true });
   }
   await finishFromEmail();
   // A sign-in that didn't finish opens the dialog again, with what went wrong.
@@ -300,9 +303,9 @@ export async function signOut(opts: { sync?: boolean } = {}): Promise<boolean> {
 /** Username, title, frame, icon and name colour: the only profile fields a player writes directly (the database allows no others). */
 export async function updateProfile(patch: Partial<Pick<CloudProfile, 'username' | 'title' | 'frame' | 'icon' | 'color'>>): Promise<string | null> {
   const userId = session?.user.id;
-  if (!userId) return 'Sign in first.';
+  if (!userId) return 'Log in first.';
   const client = await supa();
-  if (session?.user.id !== userId) return 'Sign in first.';
+  if (session?.user.id !== userId) return 'Log in first.';
   let { error } = await client.from('profiles').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', userId);
   // A database not yet updated for icons and colours (schema.sql run before them): save the rest.
   if (error && /icon|color/.test(error.message) && ('icon' in patch || 'color' in patch)) {
@@ -310,7 +313,7 @@ export async function updateProfile(patch: Partial<Pick<CloudProfile, 'username'
     ({ error } = await client.from('profiles').update({ ...rest, updated_at: new Date().toISOString() }).eq('id', userId));
   }
   if (error) return nameChangeError(error.message) ?? (error.code === '23505' ? 'That name is taken.' : (error.code === '23514' || error.code === '23502') ? 'Use 1-18 letters, numbers or underscores.' : error.message);
-  if (session?.user.id !== userId) return 'Sign in first.';
+  if (session?.user.id !== userId) return 'Log in first.';
   const saved = await refreshProfile(client);
   if (patch.username !== undefined && saved?.username !== patch.username) return 'We could not confirm your saved name. Try again.';
   return null;
@@ -319,7 +322,7 @@ export async function updateProfile(patch: Partial<Pick<CloudProfile, 'username'
 /** Deletes the account and everything stored with it (progress on this device stays). */
 export async function deleteAccount(): Promise<string | null> {
   const token = accessToken();
-  if (!token) return 'Sign in first.';
+  if (!token) return 'Log in first.';
   const res = await fetch('/api/sync', { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
   if (!res.ok) return ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? 'Could not delete the account.';
   await import('./cloudCopy').then(m => m.forgetCloudCopy()).catch(() => {});

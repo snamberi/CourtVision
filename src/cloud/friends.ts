@@ -125,7 +125,7 @@ export function useFollows(blocks = false): FollowState {
   return s;
 }
 
-const signedIn = () => { const { me } = followState(); if (!me) throw new Error('Sign in first.'); return me; };
+const signedIn = () => { const { me } = followState(); if (!me) throw new Error('Log in first.'); return me; };
 function edit(change: { following?: [string, boolean]; followers?: [string, boolean]; blocked?: [string, boolean] }) {
   const put = (from: ReadonlyMap<string, string>, e?: [string, boolean]) => {
     if (!e) return from;

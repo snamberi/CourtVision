@@ -48,8 +48,8 @@ export function FriendsPage({ onExit, onUser, onCommunity, onClubs, onOnline }: 
       {!signedIn ? <div className="friends-grid">
         <section className="locker-bay friends-signin">
           <h2><PixelIcon name="team" size={18} /> Play with your friends</h2>
-          <p>Sign in to follow GMs and be followed back. Friends send each other free gifts every day, race on the weekly boards and play 1v1s.</p>
-          <button className="primary" disabled={acct.status === 'loading'} onClick={openSignIn}>{acct.status === 'loading' ? 'Signing in…' : 'Sign in'}</button>
+          <p>Log in to follow GMs and be followed back. Friends send each other free gifts every day, race on the weekly boards and play 1v1s.</p>
+          <button className="primary" disabled={acct.status === 'loading'} onClick={openSignIn}>{acct.status === 'loading' ? 'Logging in…' : 'Log in'}</button>
         </section>
         <FindGm onUser={openUser} />
         {play}

@@ -34,6 +34,15 @@ const noteSubs = new Set<() => void>();
 export function showNote(next: AccountNote | null): void { note = next; noteSubs.forEach(f => f()); }
 export const useAccountNote = () => useSyncExternalStore(f => { noteSubs.add(f); return () => { noteSubs.delete(f); }; }, () => note, () => null);
 
+/** The database gives a new player a name of this shape until they pick their own. */
+export const GENERATED_NAME = /^player[1-9][0-9]{6}$/;
+/** Says who is playing now, unless there is something more important to say or a name still has to be picked. */
+export function sayLoggedIn(): void {
+  const { status, profile } = getAccount();
+  if (status !== 'signedIn' || note || !profile?.username || GENERATED_NAME.test(profile.username)) return;
+  showNote({ text: `You're logged in as @${profile.username}.`, ok: true });
+}
+
 export const nameOf = (a: Pick<SavedAccount, 'name'> | undefined | null) => (a?.name ? `@${a.name}` : 'this account');
 
 /** What the list and its warnings say about the account that is being put away. */
@@ -67,7 +76,7 @@ export async function switchAccount(to: Slot): Promise<string | null> {
     await putAwayNotes(synced);
     const kept = mine && !synced ? ` ${nameOf(from)}'s latest progress couldn't sync, so it's kept on this device and goes up when you switch back.` : '';
     leaveNote(hasSignIn(to) ? { text: `You're playing as ${nameOf(target)}.${kept}`, ok: true }
-      : { text: `Sign in again to use ${nameOf(target)}. Its progress on this device is still here.${kept}`, ok: false, open: 'signin' });
+      : { text: `Log in again to use ${nameOf(target)}. Its progress on this device is still here.${kept}`, ok: false, open: 'signin' });
     await moveTo(to, undefined, lastSave);
     return null;
   } catch (e) {
@@ -125,7 +134,7 @@ async function endToken(token: string): Promise<void> {
 /** Before leaving for the sign-in page to add an account: what this one did goes up first. */
 export async function readyToAdd(): Promise<string | null> {
   if (!roomForMore()) return `This device keeps up to ${MAX_ACCOUNTS} accounts. Remove one to add another.`;
-  if (!(await canKeepAccounts())) return 'This browser (or a private window) can\'t keep a second account. Sign out first to use another one.';
+  if (!(await canKeepAccounts())) return 'This browser (or a private window) can\'t keep a second account. Log out first to use another one.';
   try { await saveEverything(); } catch (e) { return `Couldn't start: ${e instanceof Error ? e.message : String(e)}`; }
   const { syncToLeave } = await import('./sync');
   await putAwayNotes(await syncToLeave(6_000));
@@ -183,7 +192,7 @@ export async function logIn(who: string, password: string): Promise<{ moving?: t
       if (res.status === 401) return { problem: LOGIN_WRONG };
       if (got?.wait) {
         const minutes = Math.max(1, Math.ceil(got.wait / 60));
-        return { problem: `Too many wrong tries${got.all ? '' : ' for this name'}. Wait ${minutes} minute${minutes === 1 ? '' : 's'}, or come in with Google or your email.` };
+        return { problem: `Too many wrong tries${got.all ? '' : ' for this name'}. Wait ${minutes} minute${minutes === 1 ? '' : 's'}, or use Google or a link by email.` };
       }
       if (!res.ok || !got?.access_token || !got.refresh_token) return { problem: got?.error ?? 'The log in server didn\'t answer. Try again in a moment, or use your email instead of your name.' };
       const { error } = await client.auth.setSession({ access_token: got.access_token, refresh_token: got.refresh_token });
@@ -236,19 +245,19 @@ export async function refuseEmailLink(): Promise<void> {
 export async function placeSignIn(session: string, user: string, provider: string | null): Promise<{ moving?: true; problem?: string }> {
   const here = () => { localStorage.setItem(authKey(), session); noteAccount(user, { provider, at: Date.now(), gone: false }); return {}; };
   const owner = slotOwner();
-  if (owner === user && hasSignIn(pageSlot) && !forgot(user)) showNote({ text: 'That is the account you are already using. To add another one, pick a different account on the sign-in page.', ok: false });
+  if (owner === user && hasSignIn(pageSlot) && !forgot(user)) showNote({ text: 'That is the account you are already using. To add another one, pick a different one on Google\'s or Discord\'s page.', ok: false });
   if (!owner || owner === user) return here();
   const known = slotOf(user), to = known ?? (roomForMore() ? freeSlot() : null), signedIn = hasSignIn(pageSlot);
-  if (to === null) return { problem: `This device already keeps ${MAX_ACCOUNTS} accounts. Remove one from the list, then sign in again.` };
+  if (to === null) return { problem: `This device already keeps ${MAX_ACCOUNTS} accounts. Remove one from your account list, then log in again.` };
   if (!(await canKeepAccounts())) {
     // One place only: as before this update, the new account takes over a device that was signed out.
-    return signedIn ? { problem: 'This browser can\'t keep a second account. Sign out first, then sign in with the other one.' } : here();
+    return signedIn ? { problem: 'This browser can\'t keep a second account. Log out first, then log in with the other one.' } : here();
   }
   localStorage.setItem(authKey(to), session);
   if (!readRegistry().slots[pageSlot]) noteAccount(owner);
   setBusy(known !== null ? 'Opening your other account' : 'Adding your account');
   try {
-    leaveNote({ text: known !== null ? 'You\'re signed in again.' : 'Account added. Switch between your accounts from your Profile.', ok: true });
+    leaveNote({ text: known !== null ? 'You\'re logged in again.' : 'Account added. Switch between your accounts with the Account button on your Profile.', ok: true });
     await moveTo(to, r => ({ ...r, slots: { ...r.slots, [to]: { ...r.slots[to], user, provider, at: Date.now(), gone: false } } }));
     return { moving: true };
   } catch (e) {

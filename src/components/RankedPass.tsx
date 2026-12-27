@@ -150,7 +150,7 @@ export function RankedPass({ accountId, enabled, season, previous, syncAt }: {
       <p>Pass XP is private and doesn’t affect the standings. You can still claim last month’s rewards.</p>
     </details>
     {!enabled ? <p>Online play is unavailable in this build.</p> : !accountId
-      ? <button className="arena-gold" type="button" onClick={openSignIn}>Sign in to see your pass</button>
+      ? <button className="arena-gold" type="button" onClick={openSignIn}>Log in to see your pass</button>
       : <>
         <label className="ranked-pass-season">Pass season <select value={selected} disabled={busy} onChange={event => {
           setSelected(event.target.value);

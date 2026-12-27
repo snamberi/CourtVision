@@ -48,9 +48,9 @@ export function CommunityPanel({ userId, feed, error, onRetry, onClose, initialV
         <small>{item.category} · @{item.username}</small><h4>{item.title}</h4><p className="community-copy">{item.story}</p>
         {item.link && <a href={item.link} onClick={onClose}>Open in CourtVision</a>}
       </article>)}
-      {userId ? <NominationForm key={userId} /> : <button className="primary" onClick={openSignIn}>Sign in to nominate a player</button>}
+      {userId ? <NominationForm key={userId} /> : <button className="primary" onClick={openSignIn}>Log in to nominate a player</button>}
     </>}
-    {view === 'Moderation' && (userId ? <MyModeration key={userId} /> : <button className="primary" onClick={openSignIn}>Sign in to view your moderation history</button>)}
+    {view === 'Moderation' && (userId ? <MyModeration key={userId} /> : <button className="primary" onClick={openSignIn}>Log in to view your moderation history</button>)}
   </div>;
 }
 

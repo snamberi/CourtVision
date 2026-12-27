@@ -156,7 +156,7 @@ describe('the Friends page', () => {
     me.userId = null; holdInvite('B'.repeat(48));
     cloud.readInvite.mockResolvedValue({ id: 'dan', username: 'dan', level: 13 });
     open();
-    fireEvent.click(await screen.findByRole('button', { name: 'Sign in to accept' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Log in to accept' }));
     expect(cloud.signIn).toHaveBeenCalled();
     expect(heldInvite()).toBe('B'.repeat(48));
     expect(screen.getByRole('heading', { name: 'Find a GM' })).toBeTruthy();

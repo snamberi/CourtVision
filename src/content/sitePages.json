@@ -2325,11 +2325,11 @@
           "blocks": [
             {
               "type": "p",
-              "text": "The web game supports optional accounts through Supabase Auth. Create one with Google or a link sent to your email, then choose a GM name and a password. After that you can log in on any device with your GM name or email and that password. Make up a new password for CourtVision: don’t use the one from your email. A session is kept in your browser so you can stay signed in."
+              "text": "The web game supports optional accounts through Supabase Auth. Create one with Google or a link sent to your email, then choose a GM name and a password. After that you can log in on any device with your GM name or email and that password. Make up a new password for CourtVision: don’t use the one from your email. A session is kept in your browser so you can stay logged in. Your email, GM name, password and last sync are all under **Account**, on your Profile and in Settings."
             },
             {
               "type": "p",
-              "text": "Choose your GM name and check the account’s sync status when moving between devices. On a shared computer, take care which account is signed in: switching accounts can replace the local set of synced profile progress with the other account’s progress."
+              "text": "Choose your GM name and check the account’s sync status when moving between devices. On a shared computer, take care which account is logged in: switching accounts can replace the local set of synced profile progress with the other account’s progress."
             }
           ]
         },
@@ -2339,7 +2339,7 @@
           "blocks": [
             {
               "type": "p",
-              "text": "Anyone can play locally without an account. To create an account you must be 13 or older, and you confirm this before signing in. Accounts unlock public features such as GM names, profiles, leaderboards, clubs and clans. See the [Terms of Use](terms.html) and the [Privacy Policy](privacy.html)."
+              "text": "Anyone can play locally without an account. To create an account you must be 13 or older, and you confirm this before you make one. Accounts unlock public features such as GM names, profiles, leaderboards, clubs and clans. See the [Terms of Use](terms.html) and the [Privacy Policy](privacy.html)."
             }
           ]
         },
@@ -2676,9 +2676,9 @@
             {
               "type": "ul",
               "items": [
-                "Accounts are optional. You sign in with Google, Discord, a link sent to your email, or a password you choose. Keep them secure: anything done while you are signed in is treated as done by you.",
-                "One person per account. Do not share an account, or sign in to someone else's.",
-                "You can delete your account at any time from Community → Your account. What deletion removes is explained in the [Privacy Policy](privacy.html).",
+                "Accounts are optional. You log in with Google, Discord, a link sent to your email, or a password you choose. Keep them secure: anything done while you are logged in is treated as done by you.",
+                "One person per account. Do not share an account, or log in to someone else's.",
+                "You can delete your account at any time: press **Account** on your Profile or in Settings, then **Delete account**. What deletion removes is explained in the [Privacy Policy](privacy.html).",
                 "We may suspend or remove an account that breaks these terms, for example one with an offensive name or faked leaderboard results."
               ]
             }

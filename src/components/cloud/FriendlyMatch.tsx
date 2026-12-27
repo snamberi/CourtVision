@@ -16,7 +16,7 @@ export function FriendlyMatch({ theirs, username }: { theirs: unknown; username:
   const [busy, setBusy] = useState(false);
   const [out, setOut] = useState<{ games: SeriesGame[]; won: boolean; era: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  if (acct.status !== 'signedIn') return <div className="friendly"><button onClick={openSignIn}>Sign in to challenge @{username}</button></div>;
+  if (acct.status !== 'signedIn') return <div className="friendly"><button onClick={openSignIn}>Log in to challenge @{username}</button></div>;
   const play = async () => {
     setBusy(true); setError(null); setOut(null);
     try {

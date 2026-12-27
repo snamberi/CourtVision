@@ -128,7 +128,7 @@ export function shortClock(at: number, now: number): string {
 export interface Requirement { id: string; label: string; how: string; met: boolean | null }
 export function requirements(race: Race, me: { signedIn: boolean; username: string | null; row: RaceRow | null }): Requirement[] {
   return [
-    { id: 'account', label: 'A free account', how: 'Sign in, so your progress reaches the server.', met: me.signedIn },
+    { id: 'account', label: 'A free account', how: 'Log in, so your progress reaches the server.', met: me.signedIn },
     { id: 'name', label: 'A GM name', how: 'Pick one on your profile. It is what everyone sees here.', met: me.signedIn ? !!me.username : false },
     { id: 'mark', label: 'One daily snapshot behind you', how: 'Everything you gain counts from the first snapshot (00:00 UTC) after you join.', met: me.row ? true : null },
     { id: 'gain', label: `Something gained this ${race.kind}`, how: 'XP, trophies, Ranked points or a weekly board win. Any amount puts you in the race.', met: me.signedIn ? !!me.row : false },

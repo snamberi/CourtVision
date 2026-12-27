@@ -37,12 +37,19 @@ describe('logging in', () => {
   });
   it('a guest sees what an account gives first, and Log in one press away', () => {
     account = guest; openSignIn(new Event('click')); render(<CloudRoot />);
-    expect(screen.getByRole('dialog', { name: 'Create your account' }).textContent).toContain('Your account is free'); expect(screen.queryByLabelText('Password')).toBeNull();
-    fireEvent.click(within(screen.getByRole('group', { name: 'Log in or create an account' })).getByRole('button', { name: 'Log in' })); expect(screen.getByRole('dialog', { name: 'Log in' })).toBeTruthy(); expect(screen.getByLabelText('Password')).toBeTruthy();
+    const w = screen.getByRole('dialog', { name: 'Join Court Vision' }); expect(w.textContent).toContain('It\'s free'); expect(w.textContent).toContain('Your welcome pack'); expect(w.textContent).toContain('Next you pick your GM name and a password'); expect(screen.queryByLabelText('Password')).toBeNull();
+    fireEvent.click(within(screen.getByRole('group', { name: 'Log in or create an account' })).getByRole('button', { name: 'Log in' })); expect(screen.getByRole('dialog', { name: 'Welcome back' })).toBeTruthy(); expect(screen.getByLabelText('Password')).toBeTruthy();
+  });
+  it('does not say again what the page before it has just said', () => {
+    account = guest; openSignIn({ create: true }); render(<CloudRoot />); const w = screen.getByRole('dialog', { name: 'Join Court Vision' }); expect(w.textContent).not.toContain('Your welcome pack'); expect(within(w).getByRole('button', { name: /Continue with Google/ })).toBeTruthy();
+  });
+  it('an email typed to log in goes along to the email step, and comes back', async () => {
+    account = guest; localStorage.setItem(AGE_OK_KEY, '1'); openSignIn({ login: true }); render(<CloudRoot />); type('GM name or email', 'you@x.test'); fireEvent.click(screen.getByRole('button', { name: /Continue with email/ }));
+    expect(screen.getByRole('dialog', { name: 'Continue with email' })).toBeTruthy(); expect((screen.getByLabelText('Your email') as HTMLInputElement).value).toBe('you@x.test'); type('Your email', 'me@x.test'); fireEvent.click(screen.getByRole('button', { name: 'Back' })); expect((screen.getByLabelText('GM name or email') as HTMLInputElement).value).toBe('me@x.test');
   });
   it('forgotten: Google or email, and the game remembers why', async () => {
     account = guest; localStorage.setItem(AGE_OK_KEY, '1'); openSignIn({ login: true }); render(<CloudRoot />);
-    fireEvent.click(screen.getByRole('button', { name: 'Forgot your password?' })); expect(screen.getByRole('dialog', { name: 'Forgot your password?' }).textContent).toMatch(/Then you choose a new password/); expect(forgot()).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Forgot your password?' })); expect(screen.getByRole('dialog', { name: 'Forgot your password?' }).textContent).toMatch(/then you choose a new password/); expect(forgot()).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: /Continue with Google/ })); await waitFor(() => expect(google).toHaveBeenCalledWith('google')); expect(forgot()).toBe(true);
   });
   it('shows Discord only when it works', async () => {
@@ -66,7 +73,7 @@ describe('a password for the account in use', () => {
   });
   it('sends a player whose sign-in is too old through Google first', async () => {
     save.mockResolvedValue({ prove: true }); openPassword(); render(<CloudRoot />); type('Password', 'Splash Brothers'); fireEvent.click(screen.getByRole('button', { name: 'Save password' }));
-    expect((await screen.findByRole('dialog', { name: 'First, show it\'s you' })).textContent).toMatch(/come in once more with Google or a link/);
+    expect((await screen.findByRole('dialog', { name: 'First, show it\'s you' })).textContent).toMatch(/It has been a while since you logged in this way/);
   });
 });
 

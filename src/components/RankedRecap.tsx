@@ -34,7 +34,7 @@ export function RankedRecap({ accountId, enabled, season }: { accountId: string 
   return <section className="arena-panel ranked-recap" aria-labelledby="ranked-recap-heading">
     <h2 id="ranked-recap-heading"><PixelIcon name="podium" size={20} /> Season Recap</h2>
     {!enabled ? <p>Online standings are unavailable in this build.</p>
-      : !accountId ? <button className="arena-gold" type="button" onClick={openSignIn}>Sign in to see your recap</button>
+      : !accountId ? <button className="arena-gold" type="button" onClick={openSignIn}>Log in to see your recap</button>
       : error ? <p role="alert">Could not load your season recaps. <button type="button" className="arena-secondary"
           onClick={() => { setError(false); setRevision(value => value + 1); }}>Try again</button></p>
       : !recaps ? <p role="status">Loading season recaps…</p>

@@ -105,7 +105,7 @@ describe('Award Races', () => {
   it('asks a guest to sign in, tells a newcomer how to join, and leaves the owner out', async () => {
     mocks.account = { status: 'signedOut', userId: null, profile: null };
     await open();
-    expect(text()).toContain("Sign in to join the week's race.");
+    expect(text()).toContain("Log in to join the week's race.");
     mocks.account = { status: 'signedIn', userId: 'u77', profile: { username: 'New_GM' } };
     cleanup(); await open();
     expect(text()).toContain("You aren't in the week's race yet.");
