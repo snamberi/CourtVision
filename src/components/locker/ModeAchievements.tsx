@@ -9,7 +9,7 @@ export function ModeAchievements({ stats, rarity }: { stats: ModeStats; rarity: 
   return <section className="locker-bay">
     <h2><PixelIcon name="star" size={18} /> Mode achievements <small className="locker-count">{earned}/{MODE_ACHIEVEMENTS.length}</small></h2>
     {modes.map(mode => <div key={mode} className="locker-mode">
-      <h3 className="hunt-subhead">{MODE_LABELS[mode]}</h3>
+      <h3 className="hunt-subhead">{MODE_LABELS[mode]} <small>{MODE_ACHIEVEMENTS.filter(a => a.mode === mode && isEarned(a, stats)).length}/{MODE_ACHIEVEMENTS.filter(a => a.mode === mode).length}</small></h3>
       <ul className="locker-achievements">{MODE_ACHIEVEMENTS.filter(a => a.mode === mode).map(a => {
         const [n, goal] = a.progress(stats), got = n >= goal, pct = rarity[`mode-${a.id}`];
         return <li key={a.id} className={got ? 'got' : ''}>

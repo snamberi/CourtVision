@@ -28,7 +28,7 @@ export function ManageGm({ id, username, onDone }: { id: string; username: strin
   </div>;
 }
 
-/** The follow part of a public profile: the button, how you know each other, and block. */
+/** The follow part of a public profile: the button and how you know each other. Blocking is under ManageGm. */
 export function ProfileFollow({ id, username }: { id: string; username: string }) {
   const { status } = useAccount();
   const follows = useFollows(true);
@@ -45,6 +45,5 @@ export function ProfileFollow({ id, username }: { id: string; username: string }
   return <>
     {!follows.blocked?.has(id) && <FollowButton id={id} username={username} />}
     {known && <span className="hint-text">{known}</span>}
-    <ManageGm id={id} username={username} />
   </>;
 }

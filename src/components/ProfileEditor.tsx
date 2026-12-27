@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { displayRating } from '../simulation/engine/overall';
 import { readFavorites, setFavorites, favoritePlayers, withPlayers, REAL_FRANCHISES, FAVORITES_EVENT, FAV_BOOST, FAV_PLAYERS_MAX, type FavPlayer } from '../profile/favorites';
-import { readPublicProfile, setPublicProfile, bioProblem, BIO_MAX, PUBLIC_PROFILE_EVENT, ERAS, GM_STYLES, FAVORITE_MODES, nameOf } from '../profile/publicProfile';
+import { readPublicProfile, setPublicProfile, bioProblem, BIO_MAX, PUBLIC_PROFILE_EVENT, ERAS, GM_STYLES, FAVORITE_MODES } from '../profile/publicProfile';
 import { localName, setLocalName, rankTitles, TITLES } from '../profile/profile';
 import { earnedExtraTitles, type UnlockContext } from '../profile/cosmetics';
 import { readLegacy } from '../storage/gmLegacy';
@@ -13,6 +13,7 @@ import { fetchNameChange } from '../cloud/nameChange';
 import { updateProfile } from '../cloud/account';
 import { syncNow } from '../cloud/sync';
 import { PixelIcon } from './PixelIcon';
+import { AboutDetails, aboutTags } from './ProfileParts';
 import { TeamLogo } from './TeamLogo';
 import { PlayerAvatar } from './PlayerAvatar';
 import './profileEditor.css';
@@ -58,23 +59,18 @@ export function ProfileAbout({ ctx, level, signedIn, username }: { ctx: UnlockCo
   if (editing) return <ProfileEditMode ctx={ctx} level={level} signedIn={signedIn} username={username} onDone={() => setEditing(false)} />;
   const players = favoritePlayers(fav);
   const team = REAL_FRANCHISES.find(t => t.id === fav.team);
-  const tags = [nameOf(ERAS, pp.era) && `${nameOf(ERAS, pp.era)} fan`, nameOf(GM_STYLES, pp.style), nameOf(FAVORITE_MODES, pp.mode) && `Plays ${nameOf(FAVORITE_MODES, pp.mode)} most`].filter(Boolean) as string[];
+  const tags = aboutTags(pp.era, pp.style, pp.mode);
   const featured = featuredName(pp.featured);
   const empty = !pp.bio && !players.length && !team && !tags.length && !featured;
   return <section className="locker-bay profile-about" aria-label="About you">
     <div className="profile-about-head">
-      <h3 className="hunt-subhead">About</h3>
-      <button className="primary" onClick={() => setEditing(true)}><PixelIcon name="star" size={14} /> Edit profile</button>
+      <h2><PixelIcon name="user" size={18} /> About</h2>
+      <button className="primary" onClick={() => setEditing(true)}>Edit profile</button>
     </div>
-    {empty ? <p className="hint-text">Add a bio, your favourite team and players, and a few picks about how you play. They show on your public profile{signedIn ? '' : ' once you sign in'}.</p> : <>
+    {empty ? <p className="hint-text">Add a bio, your favourite team and players, and a few picks about how you play. They show on your public profile{signedIn ? '' : ' once you log in'}.</p> : <>
       {pp.bio ? <p className="profile-about-bio">{pp.bio}</p> : <p className="hint-text">No bio yet.</p>}
-      {tags.length > 0 && <ul className="profile-about-tags">{tags.map(t => <li key={t}>{t}</li>)}</ul>}
-      <div className="profile-about-grid">
-        {team && <div className="profile-about-fact"><small>FAVOURITE TEAM</small><span><TeamLogo team={{ teamId: team.id, name: team.city }} size={22} /><b>{team.city}</b></span></div>}
-        {featured && <div className="profile-about-fact"><small>FEATURED TROPHY</small><span><PixelIcon name="trophy" size={16} /><b>{featured}</b></span></div>}
-      </div>
-      {players.length > 0 && <div className="profile-about-players"><small>FAVOURITE PLAYERS</small>
-        <ol>{players.map((p, i) => <li key={p.id} className={i === 0 ? 'top' : undefined}><PlayerAvatar playerId={p.name} teamId={p.team} mode="portrait" size={34} title={p.name} /><b>{p.name}</b>{i === 0 && <em>Top pick</em>}</li>)}</ol></div>}
+      <AboutDetails tags={tags} city={team?.city} players={players}
+        extra={featured && <div className="profile-about-fact"><small>FEATURED TROPHY</small><span><PixelIcon name="trophy" size={16} /><b>{featured}</b></span></div>} />
     </>}
   </section>;
 }
@@ -122,11 +118,11 @@ function ProfileEditMode({ ctx, level, signedIn, username, onDone }: { ctx: Unlo
   };
 
   return <section className="locker-bay profile-about profile-edit" aria-label="Edit your profile">
-    <div className="profile-about-head"><h3 className="hunt-subhead">Edit profile</h3></div>
+    <div className="profile-about-head"><h2><PixelIcon name="user" size={18} /> Edit profile</h2></div>
     <form onSubmit={e => { e.preventDefault(); void save(); }}>
       <label className="profile-edit-name"><span>{signedIn ? 'GM name' : 'Profile name'} <small>{name.trim().length}/18</small></span>
         <input className="year-input" value={name} maxLength={18} placeholder={signedIn ? username ?? '' : 'You'} disabled={nameLocked} onChange={e => setName(e.target.value)} />
-        <small className={nameLocked ? 'profile-edit-wait' : undefined}>{signedIn ? nameChangeLine(status) : 'Only on this device. Sign in to claim a GM name on the boards.'}</small>
+        <small className={nameLocked ? 'profile-edit-wait' : undefined}>{signedIn ? nameChangeLine(status) : 'Only on this device. Log in to claim a GM name on the boards.'}</small>
         {nameIssue && <small className="profile-edit-problem" role="alert">{nameIssue}</small>}
       </label>
 
@@ -173,7 +169,7 @@ function ProfileEditMode({ ctx, level, signedIn, username, onDone }: { ctx: Unlo
         <button type="submit" className="primary" disabled={busy || !!bioIssue || !!nameIssue}>{busy ? 'Saving…' : 'Save profile'}</button>
         <button type="button" onClick={onDone} disabled={busy}>Cancel</button>
       </div>
-      <small className="hint-text profile-edit-note">{signedIn ? 'Shows on your public profile once it syncs.' : 'Sign in to show these on your public profile.'}</small>
+      <small className="hint-text profile-edit-note">{signedIn ? 'Shows on your public profile once it syncs.' : 'Log in to show these on your public profile.'}</small>
     </form>
   </section>;
 }

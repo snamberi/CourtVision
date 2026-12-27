@@ -7,7 +7,7 @@ import { REAL_FRANCHISES } from '../../profile/favorites';
 import { PixelIcon } from '../PixelIcon';
 
 /* The public profile's extras: the banner behind the name, the featured trophy, recent activity with this week's
- * board places, and time played by mode as one bar. Your choices are made on your card (PublicProfileEditor). */
+ * board places, and time played by mode as one bar. Your choices are made on your own profile (ProfileEditor). */
 
 /** One colour per part of the game, used by every time-played bar. */
 export const AREA_COLOR: Record<PlayArea, string> = { gm: '#f47b20', career: '#55c878', hunt: '#ffd166', perfect: '#4da3ff', draft: '#c18cff', rebuild: '#e85d5d', arcade: '#55c8c8', menu: '#94a0b2', other: '#ff7aa2' };
@@ -56,11 +56,11 @@ export function RecentActivity({ userId, activity }: { userId: string; activity:
   useEffect(() => { let live = true; loadWeeklyRanks(userId, weekKey()).then(r => { if (live) setRanks(r); }, () => { if (live) setRanks([]); }); return () => { live = false; }; }, [userId]);
   const items = (activity ?? []).slice(0, 5);
   if (!items.length && !ranks?.length) return null;
-  return <div className="recent-activity">
-    <small className="showcase-sub">RECENT ACTIVITY</small>
+  return <section className="locker-bay recent-activity">
+    <h2><PixelIcon name="calendar" size={18} /> Recent activity</h2>
     <ul>
       {(ranks ?? []).slice(0, 3).map(r => <li key={`w-${r.board}`} className="weekly"><PixelIcon name="chart" size={14} /><span><b>#{r.rank}</b> of {r.of} on the {r.label}</span><small>this week</small></li>)}
       {items.map((a, i) => <li key={`${a.at}-${i}`}><PixelIcon name={KIND_ICON[a.kind] ?? 'star'} size={14} /><span>{a.line}</span><small>{ago(a.at, now)}</small></li>)}
     </ul>
-  </div>;
+  </section>;
 }

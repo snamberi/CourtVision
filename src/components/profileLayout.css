@@ -1,0 +1,58 @@
+/* The order and spacing of the profile pages: your own (ProfilePanel, ProfileHub) and the public one (PublicProfile). */
+:root .extras-room :is(.profile-home, .profile-pair) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+:root .extras-room :is(.profile-home, .profile-pair) > * { margin: 0; min-width: 0; }
+:root .extras-room .profile-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; margin-block: 16px; }
+:root .extras-room .profile-home > .profile-pair { margin: 0; }
+:root .extras-room .profile-pair > :only-child { grid-column: 1 / -1; }
+:root .extras-room .profile-pair:empty { display: none; }
+:root .extras-room .profile-home .locker-bay > h2 { margin-top: 0; }
+
+/* The record: a few labelled lists instead of a wall of boxes. */
+.profile-record-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 14px 24px; }
+.profile-record-groups h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; padding-bottom: 6px; font: 700 13px/1.3 var(--look-body); color: var(--look-accent); border-bottom: 1px solid var(--look-line); }
+.profile-record-groups dl { margin: 0; display: grid; }
+.profile-record-groups dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 5px 0; }
+.profile-record-groups dt { color: var(--look-muted); font-size: 13px; }
+.profile-record-groups dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; color: var(--look-text); }
+.profile-record-groups .none dd { color: var(--look-muted); font-weight: 400; }
+
+/* Your own card: buttons and sync on one line under it. */
+.profile-card-actions { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.profile-card-actions .sync-chip { margin-left: auto; }
+:root .profile-card-big .profile-card-id { flex: 1 1 180px; }
+
+/* Who the GM is, at the top of the public profile. */
+:root .extras-room .public-top { align-items: start; }
+.public-top .profile-banner { margin-top: 0; }
+.public-top h2 { margin: 0 0 6px; }
+.public-keys { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0 0 8px; }
+.public-keys > div { display: grid; }
+.public-keys dt { order: 1; color: var(--look-muted); font-size: 12px; }
+.public-keys dd { margin: 0; font: 700 24px/1.15 var(--ff-display, 'Oswald', sans-serif); font-variant-numeric: tabular-nums; color: var(--look-accent); }
+.public-top .last-seen { flex-wrap: wrap; }
+.public-top .profile-honors { margin: 6px 0; }
+.public-top .contest-actions { margin-top: 12px; }
+.public-more { margin-top: 10px; }
+.public-more summary { cursor: pointer; min-height: 32px; color: var(--look-muted); font-size: 13px; }
+.public-more .contest-actions { margin-top: 4px; }
+.profile-play { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px 24px; }
+.profile-play > .friendly { margin: 0; align-content: start; }
+.profile-block { display: grid; gap: 8px; }
+.profile-block + .profile-block { margin-top: 14px; }
+.profile-block h3 { margin: 0; font: 700 13px/1.3 var(--look-body); color: var(--look-muted); }
+.profile-block .featured-trophy { margin: 0; }
+.achievement-more { margin-top: 10px; }
+.achievement-chips li.rarest { border-color: var(--look-accent); }
+
+/* Where your XP comes from. */
+.profile-level-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin: 0 0 6px; }
+.profile-level-line b { font: 700 24px/1.15 var(--ff-display, 'Oswald', sans-serif); color: var(--look-accent); }
+.profile-xp-none { margin-top: 10px; }
+.profile-xp-none summary { cursor: pointer; min-height: 32px; color: var(--look-muted); }
+.locker-mode h3 small { margin-left: 6px; }
+
+@media (max-width: 700px) {
+  :root .extras-room .profile-pair { grid-template-columns: 1fr; }
+  .profile-card-actions .sync-chip { margin-left: 0; }
+  .public-top .showcase-stage { min-height: 150px; }
+}
