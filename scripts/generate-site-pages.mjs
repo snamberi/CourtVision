@@ -7,6 +7,7 @@ import { UPDATE_51 } from '../src/content/update51.ts';
 import { UPDATE_51_1 } from '../src/content/update511.ts';
 import { UPDATE_51_2 } from '../src/content/update512.ts';
 import { UPDATE_51_3 } from '../src/content/update513.ts';
+import { UPDATE_51_4 } from '../src/content/update514.ts';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -86,6 +87,7 @@ const pages = content.pages;
 const changelog = pages.find(p => p.path === 'changelog.html');
 if (changelog) {
   changelog.sections.unshift(
+    { h2: UPDATE_51_4.title, blocks: [{ type: 'ul', items: UPDATE_51_4.items }] },
     { h2: UPDATE_51_3.title, blocks: [{ type: 'ul', items: UPDATE_51_3.items }] },
     { h2: UPDATE_51_2.title, blocks: [{ type: 'ul', items: UPDATE_51_2.items }] },
     { h2: UPDATE_51_1.title, blocks: [{ type: 'ul', items: UPDATE_51_1.items }] },

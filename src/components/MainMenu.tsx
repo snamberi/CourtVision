@@ -143,7 +143,7 @@ export function MainMenu({ section, onSection, onStart, onFirstGame, saves, onOp
       <main className={`arena-content arena-view-${section}`}>
         <MainMenuRewardBoosts />
         {(section === 'play' || section === 'weekly') && <CommunityEvents onPlay={board => { const quick = board === 'guess' || board === 'hilo' || board === 'bracket' ? modeById(board) : undefined; if (quick) openMode(quick); else onSection('weekly'); }} />}
-        {section === 'play' && <PlayHub design={design} onOpen={openMode} onContinue={onOpenContinue} onResume={onResume} saves={saves} busy={busy}
+        {section === 'play' && <PlayHub design={design} onOpen={openMode} onContinue={onOpenContinue} onResume={onResume} saves={saves} busy={busy} onWeek={() => onSection('weekly')}
           playerTools={<><HolidayMenu onOpen={onOpenHoliday} /><PlayerVoiceMenu /></>} />}
         {section === 'minigames' && <MinigamesHub onOpen={openMode} busy={busy} />}
         {section === 'weekly' && <WeeklyHub design={design} onOpen={openMode} onRebuild={() => onStart('rebuild', 'normal', '', '', undefined, 'weekly')}

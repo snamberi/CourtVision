@@ -5706,6 +5706,107 @@ function loadWeeklyRecords(read = localRead) {
 		return {};
 	}
 }
+const POINT_RULES = {
+	franchise: {
+		name: "Franchise",
+		how: "1 a win, 30 a finished season, double with a title",
+		cap: 300
+	},
+	career: {
+		name: "Career",
+		how: "10 a season, double with a title; 30 a finished career, double in the Hall of Fame",
+		cap: 300
+	},
+	rebuild: {
+		name: "Rebuild Challenge",
+		how: "40, double with a title",
+		cap: 300
+	},
+	draft: {
+		name: "All-Time Draft",
+		how: "20 a draft",
+		cap: 100
+	},
+	perfect: {
+		name: "82-0 Challenge",
+		how: "15 a run, double with a title",
+		cap: 300
+	},
+	hunt: {
+		name: "League Hunt",
+		how: "15 a run, double for beating the boss",
+		cap: 300
+	},
+	ranked: {
+		name: "Ranked Hunt",
+		how: "40, double for winning it",
+		cap: 80
+	},
+	survival: {
+		name: "Survival",
+		how: "15 a run, double with ten wins",
+		cap: 300
+	},
+	story: {
+		name: "Story Mode",
+		how: "30 a story",
+		cap: 300
+	},
+	worldGames: {
+		name: "World Games",
+		how: "20, double for gold",
+		cap: 300
+	},
+	milestone: {
+		name: "Milestone Hunt",
+		how: "10 a hunt",
+		cap: 100
+	},
+	quick: {
+		name: "Minigames",
+		how: "5 a game, double for a win",
+		cap: 150
+	},
+	goals: {
+		name: "Daily goals",
+		how: "10 a goal, in Franchise and in Career",
+		cap: 420
+	},
+	daily: {
+		name: "Daily Challenge",
+		how: "20 a day",
+		cap: 140
+	}
+};
+const POINT_MODES = Object.keys(POINT_RULES);
+/** A week's points, best mode first. Anything over a cap, or that isn't a mode, doesn't count. */
+function weekTotal(entry) {
+	const by = POINT_MODES.flatMap((mode) => {
+		const n = Number(entry?.pts?.[mode] ?? 0);
+		return Number.isFinite(n) && n >= 1 ? [{
+			mode,
+			points: Math.min(POINT_RULES[mode].cap, Math.floor(n))
+		}] : [];
+	}).sort((a, b) => b.points - a.points);
+	return {
+		total: by.reduce((sum, x) => sum + x.points, 0),
+		modes: by.length,
+		top: by[0]?.mode ?? null,
+		by
+	};
+}
+/** A week as a plain key ("w202653"), so the board can be read and sorted straight from the public stats. */
+const pointsKey = (week) => `w${week.replace("-W", "")}`;
+function readWeekLog(read = localRead) {
+	try {
+		const r = JSON.parse(read("cv-week-log") ?? "{}");
+		return r && typeof r === "object" ? r : {};
+	} catch {
+		return {};
+	}
+}
+/** The ISO week before this one. */
+const lastWeekKey = (now = /* @__PURE__ */ new Date()) => weekKey(/* @__PURE__ */ new Date(now.getTime() - 6048e5));
 //#endregion
 //#region src/profile/dailyGoals.ts
 const HISTORY_KEY = "cv-daily-history";
@@ -5723,6 +5824,89 @@ function dailyGoalXp(read = localRead) {
 			done: 0,
 			days: 0
 		};
+	}
+}
+//#endregion
+//#region src/career/dailyGoals.ts
+const per = (y, n) => n / Math.max(1, y.stats.gamesPlayed);
+const seasons = (n) => ({
+	id: `seasons${n}`,
+	text: `Play ${n} seasons`,
+	target: n,
+	meets: () => true
+});
+const CAREER_GOALS = [
+	seasons(2),
+	seasons(3),
+	seasons(5),
+	{
+		id: "points20",
+		text: "Average 20+ points in a season",
+		target: 1,
+		meets: (y) => per(y, y.stats.points) >= 20
+	},
+	{
+		id: "allRound",
+		text: "Average 8+ rebounds or 6+ assists",
+		target: 1,
+		meets: (y) => per(y, y.stats.oreb + y.stats.dreb) >= 8 || per(y, y.stats.ast) >= 6
+	},
+	{
+		id: "defense",
+		text: "Average 2+ steals and blocks together",
+		target: 1,
+		meets: (y) => per(y, y.stats.stl + y.stats.blk) >= 2
+	},
+	{
+		id: "forty",
+		text: "Score 40+ in a game",
+		target: 1,
+		meets: (y) => (y.highs?.gameHighPoints ?? 0) >= 40
+	},
+	{
+		id: "doubles",
+		text: "Record 15 double-doubles in a season",
+		target: 1,
+		meets: (y) => (y.highs?.doubleDoubles ?? 0) >= 15
+	},
+	{
+		id: "healthy",
+		text: "Play 75+ games in a season",
+		target: 1,
+		meets: (y) => y.stats.gamesPlayed >= 75
+	},
+	{
+		id: "wins50",
+		text: "Win 50+ games with your team",
+		target: 1,
+		meets: (y) => (y.record?.w ?? 0) >= 50
+	},
+	{
+		id: "playoffs",
+		text: "Play in the playoffs",
+		target: 1,
+		meets: (y) => (y.playoffs?.gamesPlayed ?? 0) > 0
+	},
+	{
+		id: "better",
+		text: "Raise your player’s overall by 2+",
+		target: 1,
+		meets: (y, before) => !!before && y.overall - before.overall >= 2
+	},
+	{
+		id: "award",
+		text: "Win an award or make an All-Star team",
+		target: 1,
+		meets: (y) => y.awards.length > 0
+	}
+];
+new Map(CAREER_GOALS.map((g) => [g.id, g]));
+/** Career goals done over every day (what the trophies are counted from). */
+function careerGoalsDone(read = localRead) {
+	try {
+		return Object.values(JSON.parse(read("cv-career-daily") ?? "{}")).reduce((n, done) => n + (Number.isInteger(done) ? Math.min(3, Math.max(0, done)) : 0), 0);
+	} catch {
+		return 0;
 	}
 }
 //#endregion
@@ -7101,7 +7285,7 @@ function trophyParts(read = localRead) {
 		{
 			id: "daily",
 			label: "Daily goals",
-			trophies: dailyGoalXp(read).done * T.dailyGoal
+			trophies: (dailyGoalXp(read).done + careerGoalsDone(read)) * T.dailyGoal
 		},
 		{
 			id: "legend",
@@ -11801,7 +11985,8 @@ const SYNC_KEYS = [
 	"cv-your-career",
 	"cv-your-career-records",
 	"cv-your-career-parked",
-	"cv-visits"
+	"cv-visits",
+	"cv-career-daily"
 ];
 const parse$1 = (raw, fallback) => {
 	if (!raw) return fallback;
@@ -11960,12 +12145,14 @@ function mergeWeekLog(a, b) {
 		const best = { ...y.best ?? {} };
 		for (const [m, v] of Object.entries(x.best ?? {})) if (!best[m] || num(v.score) > num(best[m].score)) best[m] = v;
 		const ids = [.../* @__PURE__ */ new Set([...y.ids ?? [], ...x.ids ?? []])].slice(-200);
+		const pts = maxEach(x.pts, y.pts);
 		return [w, {
 			seconds: Math.max(num(x.seconds), num(y.seconds)),
 			runs: maxEach(x.runs, y.runs),
 			best,
 			records: Math.max(num(x.records), num(y.records)),
-			...ids.length ? { ids } : {}
+			...ids.length ? { ids } : {},
+			...Object.keys(pts).length ? { pts } : {}
 		}];
 	}));
 }
@@ -12042,6 +12229,7 @@ function mergeValue(key, local, cloud) {
 		case "cv-pickem": return JSON.stringify([.../* @__PURE__ */ new Set([...parse$1(cloud, []), ...parse$1(local, [])])]);
 		case "cv-rebuild-records": return JSON.stringify(mergeRebuild(parse$1(local, {}), parse$1(cloud, {})));
 		case "cv-weekly-records": return JSON.stringify(mergeWeekly(parse$1(local, {}), parse$1(cloud, {})));
+		case "cv-career-daily": return JSON.stringify(maxEach(parse$1(local, {}), parse$1(cloud, {})));
 		case "cv-daily-history": return JSON.stringify(mergeDays(parse$1(local, {}), parse$1(cloud, {})));
 		case "cv-code-results": return JSON.stringify(mergeCodes(parse$1(local, {}), parse$1(cloud, {})));
 		case "cv-feats": return JSON.stringify(mergeFeats(readFeats(() => local), readFeats(() => cloud)));
@@ -12862,6 +13050,7 @@ function derive(blob, now = /* @__PURE__ */ new Date(), boostedXp = 0, rank) {
 		...playTime(read, now),
 		xpParts: Object.fromEntries(parts.map((p) => [p.id, p.xp])),
 		summary: `${plural(gm.titles, "title")} · ${plural(hof, "Hall of Famer")} · ${plural(hunt.wins, "hunt")} won`,
+		weekPts: weekPoints(read, now),
 		relicShelf: relicShelf(read),
 		showcase: showcase(read, levelFor(xp).level, hunt.wins),
 		myPlayer: (({ skills, height }) => ({
@@ -12890,6 +13079,18 @@ function derive(blob, now = /* @__PURE__ */ new Date(), boostedXp = 0, rank) {
 		codes,
 		ranked
 	};
+}
+/** This week's and last week's points for the weekly standings, each mode held to its cap. */
+function weekPoints(read, now) {
+	const log = readWeekLog(read);
+	return Object.fromEntries([weekKey(now), lastWeekKey(now)].flatMap((week) => {
+		const t = weekTotal(log[week]);
+		return t.top ? [[pointsKey(week), {
+			p: t.total,
+			n: t.modes,
+			t: t.top
+		}]] : [];
+	}));
 }
 /**
 * What the player picked for the public profile (src/profile/publicProfile.ts), each piece checked: the featured trophy
@@ -13036,6 +13237,11 @@ async function computeHonors(env, userId, d, now, previous, f = fetch) {
 	for (const w of d.weekly.filter((x) => x.week < thisWeek).slice(-6)) {
 		const q = `lb_weekly?select=user_id&board=eq.${enc(w.board)}&week=eq.${enc(w.week)}&${others}`;
 		if (await count$1(env, q, f) + 1 >= MIN_FIELD.weekly && await count$1(env, `${q}&score=gt.${w.score}`, f) === 0) honors.add("weekly-1");
+	}
+	const lastWeek = pointsKey(lastWeekKey(now)), points = d.profile.stats.weekPts?.[lastWeek]?.p ?? 0;
+	if (points > 0) {
+		const at = `stats->weekPts->${lastWeek}->p`, field = (more) => `lb_gms?select=id&${at}=gt.${more}&id=neq.${userId}`;
+		if (await count$1(env, field(0), f) + 1 >= MIN_FIELD.weekly && await count$1(env, field(points), f) === 0) honors.add("weekly-1");
 	}
 	for (const day of d.daily.filter((x) => x.day < today).slice(-7)) {
 		const q = `lb_daily?select=user_id&day=eq.${enc(day.day)}&${others}`;
@@ -13542,7 +13748,8 @@ async function handleSync(req, env, now = /* @__PURE__ */ new Date(), f = fetch,
 				w.score
 			]),
 			d.daily.map((x) => [x.day, x.score]),
-			d.ranked.length
+			d.ranked.length,
+			d.profile.stats.weekPts
 		]));
 		if (!(await cache?.get(`${id}/honors`) === results)) try {
 			if (!owner && !rankedHuntFailed) honors = await computeHonors(env, id, d, now, previous, f);

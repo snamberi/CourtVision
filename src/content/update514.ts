@@ -1,0 +1,17 @@
+import type { Release } from './whatsNew.ts';
+
+// Player-facing Update 51.4 notes for the What's New popup and the Updates hub.
+export const UPDATE_51_4: Release = {
+  id: '2027-07-14',
+  number: 51.4,
+  title: 'Update 51.4 — Every Mode Counts',
+  theme: 'awards',
+  items: [
+    '**Weekly standings.** One board for the whole game. Every finished run scores, winning it scores double, and Franchise and Career score season by season. Each mode counts up to a limit, so playing a few modes beats grinding one. First place on Monday wins the **Weekly Champion** title. See it under **Weekly**.',
+    '**Daily goals in Career.** Three new goals a day, met by any season you play in any of your careers. Each one pays trophies and weekly points, and never makes a player better.',
+    '**Today’s goals on the Play page.** Your Franchise and Career goals, side by side, with how far along you are. Franchise goals keep their XP and now add weekly points too.',
+    '**Your first game, right away.** On a new device, tap a team and you’re watching its opening game with today’s real rosters. The coach’s tour starts after it, and picking a look or making an account can wait.',
+    '**Franchise and Career come first** on the Play page, with Ranked just below.',
+    '**Fixes.** The weekly mission “Finish an All-Time Draft” now counts your drafts. Opening the game in the moment an update goes live no longer leaves a blank page.',
+  ],
+};

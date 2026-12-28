@@ -1,6 +1,7 @@
 import { WHATS_NEW_KEY, LATEST_RELEASE } from '../content/whatsNewLatest';
 import type { NbaHistory } from '../history/nbaHistoryData';
 import { readPlayTime } from '../retention/playTime';
+import { readWeekLog } from '../retention/weekLog';
 import type { League } from '../simulation/league';
 import { readTheme } from '../theme/themes';
 
@@ -16,8 +17,9 @@ export const FIRST_LEAGUE_NAME = 'My League';
 /** The teams on the first page; the other 22 are one tap away. */
 export const FIRST_TEAMS = ['LAL', 'GSW', 'BOS', 'NYK', 'OKC', 'SAS', 'CHI', 'MIA'];
 
-/** Time spent in a mode, menus aside. */
-export const hasPlayed = (): boolean => Object.entries(readPlayTime().areas).some(([area, seconds]) => area !== 'menu' && (seconds ?? 0) > 0);
+/** Time spent in a mode (menus aside), or a finished run. */
+export const hasPlayed = (): boolean => Object.entries(readPlayTime().areas).some(([area, seconds]) => area !== 'menu' && (seconds ?? 0) > 0)
+  || Object.values(readWeekLog()).some(week => Object.keys(week.runs ?? {}).length > 0);
 
 /** Nobody has played, picked a look or been asked about an account on this device. False when storage is blocked: nothing
  *  could be remembered, so the menu opens as usual. */

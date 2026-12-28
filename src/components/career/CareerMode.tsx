@@ -1079,6 +1079,7 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
         </div></details>}
       </section>
       <aside className="cv-panel career-season-goals">
+        <CareerGoalsCard counts={countsForCareerRewards(meta)} />
         <GoalList title={offseason ? 'Next season’s goals' : 'Season goals'} goals={seasonGoals(last)} />
         <CareerDreams meta={meta} busy={busy} onDreams={onDreams} />
         {rookieYear && role && <p className="hint-text"><strong>{role.team.name} rotation goal</strong><br />Aim for {role.team.seasons.filter(player => player.age >= 28).length >= 6 ? '12 minutes per game as a reserve' : '20 minutes per game in the rotation'}. Current average {role.minutes.toFixed(1)} MPG.</p>}
