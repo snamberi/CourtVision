@@ -1,0 +1,7 @@
+.statue { display: block; flex: none; }
+.statue-shine path { animation: statue-shine 3.6s steps(4) infinite; opacity: 0; }
+.statue-shine path:nth-child(2) { animation-delay: 1.2s; }
+.statue-shine path:nth-child(3) { animation-delay: 2.4s; }
+@keyframes statue-shine { 0%, 30%, 100% { opacity: 0; } 12% { opacity: 1; } }
+.reduce-motion .statue-shine path { animation: none; opacity: .8; }
+@media (prefers-reduced-motion: reduce) { .statue-shine path { animation: none; opacity: .8; } }

@@ -1,6 +1,7 @@
 import { getOwnerLuck } from '../profile/ownerLuck';
 import { rewardMultiplier } from '../profile/rewardMultipliers';
 import { mergeFeats50, noteRelicFeat50, type RelicFeat50 } from './mastery50';
+import { cleanStatues, mergeStatues } from './statueCode';
 import { applyDeliveries, cleanDeliveries, type Delivery } from './deliveries';
 import { annualEventBalance } from '../retention/holiday';
 import { GEM_COSMETICS } from './gemShop';
@@ -209,6 +210,8 @@ export interface RelicState {
   wishlist?: string[];
   /** Coins ever spent and earned, by device: a sync takes off what another device spent, so nothing bought is refunded. */
   coinFlow?: Record<string, { out: number; in: number }>;
+  /** Statues of finished careers: career id -> metal and pose (statueCode.ts). */
+  statues?: Record<string, string>;
 }
 
 export const RELICS_KEY = 'cv-relics';
@@ -254,7 +257,7 @@ export function loadRelics(read: Read = localRead): RelicState {
   try {
     const r = JSON.parse(read(RELICS_KEY) ?? 'null') as RelicState | null;
     if (r && r.v === 1) {
-      const base: RelicState = { ...empty(), ...r, ...(r.coinFlow ? { coinFlow: cleanFlow(r.coinFlow) } : {}), deliveries: cleanDeliveries(r.deliveries), adRewards: cleanAdRewards(r.adRewards), gems: gemBalance(r), gemLedger: gemEntries(r), mastery: Array.isArray(r.mastery) ? r.mastery.filter(id => RELIC_BY_ID.get(id)?.rarity === 'mythic') : [], eventKeys: keyCounters(r.eventKeys), eventKeysUsed: keyCounters(r.eventKeysUsed), owned: r.owned ?? {}, secrets: (r.secrets ?? []).filter(s => SECRET_BY_ID.has(s)), granted: r.granted ?? [], history: r.history ?? [],
+      const base: RelicState = { ...empty(), ...r, ...(r.coinFlow ? { coinFlow: cleanFlow(r.coinFlow) } : {}), ...(r.statues ? { statues: cleanStatues(r.statues) } : {}), deliveries: cleanDeliveries(r.deliveries), adRewards: cleanAdRewards(r.adRewards), gems: gemBalance(r), gemLedger: gemEntries(r), mastery: Array.isArray(r.mastery) ? r.mastery.filter(id => RELIC_BY_ID.get(id)?.rarity === 'mythic') : [], eventKeys: keyCounters(r.eventKeys), eventKeysUsed: keyCounters(r.eventKeysUsed), owned: r.owned ?? {}, secrets: (r.secrets ?? []).filter(s => SECRET_BY_ID.has(s)), granted: r.granted ?? [], history: r.history ?? [],
         upgraded: (r.upgraded ?? []).filter(id => RELIC_BY_ID.has(id)), pity: { ...empty().pity, ...r.pity }, ledger: r.ledger ?? [], rewards: r.rewards ?? [], slotsBought: Math.max(0, Math.min(EXTRA_SLOTS, r.slotsBought ?? 0)), opens: r.opens ?? 0, equipped: [], fused: Object.fromEntries(Object.entries(r.fused ?? {}).filter(([id, n]) => RELIC_BY_ID.has(id) && Number.isInteger(n) && n > 0)), luckySpins: Math.max(0, Math.floor(Number(r.luckySpins) || 0)) };
       // Saves from before slots: the best relics you own go in.
       return withEarnedSecrets({ ...base, equipped: Array.isArray(r.equipped) ? r.equipped.filter(id => (base.owned[id] ?? 0) > 0 && RELIC_BY_ID.has(id)).slice(0, slotCount(base)) : autoEquip(base) });
@@ -657,7 +660,7 @@ export function mergeRelics(a: RelicState, b: RelicState): RelicState {
   const gemLedger = { ...gemEntries(other), ...gemEntries(base) };
   // Coins come from the copy that did more, less whatever the other device spent that this copy never saw.
   const flows = [cleanFlow(base.coinFlow), cleanFlow(other.coinFlow)] as const, coinFlow = mergeFlow(...flows);
-  const merged: RelicState = { ...base, coins: Math.max(0, base.coins - unseenSpending(...flows)), ...(Object.keys(coinFlow).length ? { coinFlow } : {}), adRewards: cleanAdRewards([...cleanAdRewards(a.adRewards), ...cleanAdRewards(b.adRewards)]), gemLedger, gems: gemBalance({ gemLedger }), chestDay: [a.chestDay ?? '', b.chestDay ?? ''].sort().at(-1), owned, eventKeys: mergeMax(a.eventKeys, b.eventKeys), eventKeysUsed: mergeMax(a.eventKeysUsed, b.eventKeysUsed), secrets: uniq([...base.secrets, ...other.secrets]), granted: uniq([...base.granted, ...other.granted]).slice(-2000),
+  const merged: RelicState = { ...base, coins: Math.max(0, base.coins - unseenSpending(...flows)), ...(Object.keys(coinFlow).length ? { coinFlow } : {}), ...(a.statues || b.statues ? { statues: mergeStatues(base.statues, other.statues) } : {}), adRewards: cleanAdRewards([...cleanAdRewards(a.adRewards), ...cleanAdRewards(b.adRewards)]), gemLedger, gems: gemBalance({ gemLedger }), chestDay: [a.chestDay ?? '', b.chestDay ?? ''].sort().at(-1), owned, eventKeys: mergeMax(a.eventKeys, b.eventKeys), eventKeysUsed: mergeMax(a.eventKeysUsed, b.eventKeysUsed), secrets: uniq([...base.secrets, ...other.secrets]), granted: uniq([...base.granted, ...other.granted]).slice(-2000),
     feats50: mergeFeats50(a.feats50, b.feats50),
     slotsBought: Math.max(base.slotsBought ?? 0, other.slotsBought ?? 0), mastery: uniq([...(base.mastery ?? []), ...(other.mastery ?? [])]), upgraded: uniq([...base.upgraded, ...other.upgraded]), fused: mergeMax(base.fused, other.fused), cosmetics: uniq([...(base.cosmetics ?? []), ...(other.cosmetics ?? [])]), wishlist: uniq([...(base.wishlist ?? []), ...(other.wishlist ?? [])]), opens: Math.max(a.opens, b.opens), secretPityDone: !!(a.secretPityDone || b.secretPityDone), achSeeded: !!(a.achSeeded || b.achSeeded) };
   return { ...noteRelicFeat50(merged, RELICS, Object.keys(merged.feats50 ?? {}), { run: '' }), equipped: merged.equipped.filter(id => (owned[id] ?? 0) > 0).slice(0, slotCount(merged)) };
