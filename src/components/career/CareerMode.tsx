@@ -44,6 +44,7 @@ import { UniverseLeague } from './UniverseLeague';
 import { CAREER_ROLE_GOALS, careerDecisionCheckpoint, careerRole, discussCareerRole, type CareerRoleGoal } from '../../career/careerOffice';
 import { UniverseArchive } from './UniverseArchive';
 import { GenerationChase } from './GenerationChase';
+import { StatuePanel } from '../statues/StatuePanel';
 import { CareerDreams } from './CareerDreams';
 import { squadStarLine, starPrime, type SquadStar } from '../../career/squadStar';
 import { cardPool } from '../../hunt/cards';
@@ -1190,6 +1191,7 @@ function Legacy({ h, meta, onNew }: { h: NbaHistory; meta: CareerMeta; onNew: ()
         </dl>
       </div>
     </div>
+    <StatuePanel meta={meta} />
     <CareerDreams meta={meta} />
     {meta.years.length > 0 && <CareerRecords history={h} years={meta.years} retired />}
     {countsForCareerRewards(meta) && <><RelicReward rewardKey={careerRewardKey(meta)} /><RelicCase /></>}

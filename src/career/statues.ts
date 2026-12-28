@@ -1,5 +1,6 @@
 import { spendCoins, type RelicState } from '../relics/relics';
 import { metalRank, readStatue, statueCode, type StatueMetal, type StatuePose, type StatueRecord } from '../relics/statueCode';
+import { hasBuiltInLikeness } from '../visuals/likeness';
 import { careerResume, type CareerMeta } from './career';
 
 /*
@@ -14,8 +15,8 @@ export const STATUE_POSES: { id: StatuePose; name: string }[] = [
   { id: '0', name: 'Layup' }, { id: '1', name: 'Fist up' }, { id: '2', name: 'Arms up' }, { id: '3', name: 'Drive' },
 ];
 
-/** Only a player you made gets a figure. A career that began as an 82-0 star has a trophy on the stand instead. */
-export const statueShowsPlayer = (m: Pick<CareerMeta, 'mode' | 'squadStar'>) => m.mode !== 'squad' && !m.squadStar;
+/** Only a player you made gets a figure. An 82-0 star's career, or one named after a player whose real look is built in, has a trophy on the stand instead. */
+export const statueShowsPlayer = (m: Pick<CareerMeta, 'mode' | 'squadStar' | 'playerId'>) => m.mode !== 'squad' && !m.squadStar && !hasBuiltInLikeness(m.playerId);
 
 export const statueOf = (s: Pick<RelicState, 'statues'>, careerId: string): StatueRecord | null => readStatue(s.statues?.[careerId]);
 /** What this metal costs for a career: the full price, or the difference from the metal already standing. */

@@ -11,6 +11,7 @@ import { readLegacy, legacyTotals, LEGACY_EVENT, type GmLegacy } from '../../sto
 import { ACHIEVEMENTS } from '../../simulation/frontOffice';
 import { SCENARIOS, loadRebuildRecords } from '../../simulation/rebuildChallenge';
 import { formatSeasonYear } from '../../simulation/calendar';
+import { StatueGarden } from '../statues/StatuePanel';
 import { TrophyShelf } from '../TrophyShelf';
 import { PixelTrophy } from '../PixelTrophy';
 import { PixelIcon } from '../PixelIcon';
@@ -118,6 +119,7 @@ export function ProfileHub({ onExit, onCloset, initialTab = 'profile' }: { onExi
         {best && <div className="locker-best"><PlayerAvatar playerId={best.playerId} primaryColor="#f47b20" secondaryColor="#f4f0e6" size={48} />
           <div><span className="pixel-eyebrow">YOUR GREATEST</span><strong>{best.playerId}</strong>
             <small>Legacy {best.retired!.legacy} · {best.retired!.rank ? `#${best.retired!.rank} all time` : 'outside the Top 100'} · {careerResume(best).pts.toLocaleString()} points</small></div></div>}
+        <StatueGarden careers={careers} />
         <h3 className="hunt-subhead">Hall of Fame</h3>
         <HallOfFame careers={all} />
       </>}
