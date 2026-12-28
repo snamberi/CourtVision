@@ -374,7 +374,7 @@
 }
 
 @media (max-width: 530px) {
-  .career-shell .career-nav { flex-wrap: nowrap; gap: 0; }
+  .career-shell .career-nav { display: flex; flex-wrap: nowrap; gap: 0; }
   :root .career-shell .career-nav button { flex: 1 1 auto; min-width: 0; padding-inline: 4px; font-size: 12.5px; }
   .career-workspace .cv-saved li { grid-template-columns: auto minmax(0, 1fr); }
   .career-workspace .cv-saved li .career-save-actions { grid-column: 2; justify-content: flex-start; }
@@ -398,7 +398,7 @@
 .career-dashboard > :is(.page-banner, .page-folds) { margin: 0; }
 .career-starts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
 :root .career-workspace .career-start-tile {
-  display: grid; align-content: start; justify-items: start; gap: 3px; min-height: 132px; padding: 14px; border: 1px solid var(--menu-line); border-radius: var(--menu-card-radius);
+  display: grid; align-content: start; justify-items: start; gap: 3px; min-height: 132px; padding: 14px; border: 1px solid var(--menu-line); border-radius: 12px !important;
   background: var(--menu-surface); color: var(--menu-text); box-shadow: none; font: 400 13px/1.4 var(--menu-font); letter-spacing: 0; text-align: left; text-transform: none; white-space: normal;
 }
 :root .career-workspace .career-start-tile:hover { border-color: var(--menu-accent); background: var(--menu-raised); }
@@ -407,7 +407,7 @@
 .career-start-tile small { color: var(--menu-muted); font-size: 12.5px; }
 .career-start-tile .career-mode-rank { font-size: 11.5px; }
 :root .career-workspace .career-last-season {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px; border: 1px solid var(--menu-line); border-radius: var(--menu-card-radius);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px; border: 1px solid var(--menu-line); border-radius: 12px !important;
   background: var(--menu-surface); color: var(--menu-text); box-shadow: none; font: 400 14px/1.4 var(--menu-font); letter-spacing: 0; text-align: left; text-transform: none; white-space: normal;
 }
 :root .career-workspace .career-last-season:hover { background: var(--menu-raised); }

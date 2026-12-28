@@ -18,6 +18,7 @@ const icons = {
   jersey: ['................','...kkk....kkk...','..kcck....kcck..','.krcccckkcccrk..','.krccccccccccrk.','.krccccccccccrk.','.kkkcccccccckkk.','...kccbccbcck...','...kccbbcbcck...','...kccbcbbcck...','...kccbccbcck...','...kcccccccck...','...krrrrrrrrk...','...kkkkkkkkkk...','................','................'],
   wheel: ['................','.....kkkkkk.....','...kkrrkcckkk...','..krrrrkccccok..','..krrrrkccoook..','.kbbrrrkcoooook.','.kbbbbrkoootttk.','.kbbbkkkkktttck.','.kkkkkkkkkkkkkk.','.kwwwkkkkkbbbbk.','.kwwwwrkccobbbk.','.kwwrrrkccccbbk.','..krrrrkccccck..','..krrrrkcccckk..','...kkrrkcckkk...','.....kkkkkk.....'],
   globe: ['................','.....kkkkkk.....','...kkttbbttkk...','..kbtttbbbttbk..','..kbbttbbbbttk..','.kbbbttbbbbbbbk.','.kbbbbttbbttbbk.','.kbbbbbttttttbk.','.kbbbbbbtttttbk.','.ktbbbbbttttbbk.','.kttbbbbbttbbbk.','..kttbbbbtbbbk..','..kttbbbbbbbbk..','...kkbbbbbbkk...','.....kkkkkk.....','................'],
+  mail: ['................','................','.kkkkkkkkkkkkkk.','kcccccccccccccck','kkccccccccccccdk','kckkccccccccddck','kccckkccccddccck','kcccccokkocccclk','kccccooroocccclk','kccckcoooockccck','kcckccccccccdcck','kckccccccccccdck','kkcccccccccccckk','.kkkkkkkkkkkkkk.','................','................'],
 };
 export const pageIconNames = Object.keys(icons);
 

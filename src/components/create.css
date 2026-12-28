@@ -5,7 +5,6 @@
 
 .create-step { display: grid; gap: 12px; padding: 18px; background-color: var(--look-panel); border: var(--look-border) solid var(--look-line); border-radius: var(--look-radius); box-shadow: var(--look-shadow); }
 .create-step h2 { display: flex; align-items: center; gap: 10px; margin: 0; font: 13px/1.5 var(--look-pixel); color: var(--look-text); }
-.create-num { display: inline-grid; place-items: center; width: 26px; height: 26px; font: 11px var(--look-pixel); background-color: var(--look-accent); color: var(--look-on-accent); border-radius: var(--look-radius); }
 
 .create-choices { display: grid; gap: 12px; }
 .create-choices-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }

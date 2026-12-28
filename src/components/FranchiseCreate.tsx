@@ -108,9 +108,9 @@ export function FranchiseCreate({ onBack, onStart, busy = null, initial = 'free'
   const design = readMenuDesign();
   return <div className="create-page franchise-desk" data-environment="franchise">
     <header className="create-back"><button className="page-side" onClick={onBack}><PixelIcon name="exit" size={16} /> Main Menu</button></header>
-    <PageBanner scene="office" title="New franchise" note="Pick a league and press start. The rest can wait." />
+    <PageBanner scene="office" title="New franchise" note="Pick a league, press start." />
 
-    <Fold title="Game type" icon="ball" note={CHALLENGES.find(option => option.id === challenge)?.title} className="create-game-options">
+    <Fold title="Game type" icon="ball" note={CHALLENGES.find(option => option.id === challenge)?.title}>
       <div className="create-choices create-choices-6" role="radiogroup" aria-label="Game">
         {CHALLENGES.map(c => <button key={c.id} role="radio" aria-checked={challenge === c.id} className={`create-choice ${challenge === c.id ? 'selected' : ''}`} onClick={() => setChallenge(c.id)}>
           <span className="create-choice-head"><img alt="" className="desk-mode-art" src={menuArt(challengeArt[c.id], design)} /><b>{c.title}</b><small><PixelIcon name="clock" size={11} /> {c.time}</small></span>
@@ -241,7 +241,7 @@ export function FranchiseCreate({ onBack, onStart, busy = null, initial = 'free'
     <div className="create-go">
       <div className="create-go-text"><b>{challenge === 'free' || challenge === 'dynasty' || challenge === 'decade' ? `${challenge === 'dynasty' ? 'Dynasty: ' : challenge === 'decade' ? '10 seasons: ' : ''}${name.trim() || 'My League'}` : challenge === 'rebuild' ? sc.title : challenge === 'worldgames' ? `World Games: ${wgCountry}` : challenge === 'timeMachine' ? `Time Machine${tm ? `: ${tm.label}` : ''}` : 'All-Time Draft'}</b>
         <small>{challenge === 'free' || challenge === 'dynasty' || challenge === 'decade' ? `${source === 'random' ? 'Random league' : source === 'csv' ? 'Your own data' : source === 'world' ? WORLD_LEAGUES[worldId].name : 'Real NBA'}${source !== 'csv' ? ` · ${seasonName(Number(year))}` : ''} · ${DIFFICULTIES.find(d => d.id === difficulty)!.label}${changed ? ` · ${changed} custom setting${changed > 1 ? 's' : ''}` : ''}` : challenge === 'rebuild' ? `${sc.team} · ${sc.seasons} seasons to win a title` : challenge === 'worldgames' ? MODE_GAMES.find(g => g.id === wgGames)?.label : challenge === 'timeMachine' ? (tm ? `to the ${seasonName(tm.year)} NBA, in place of the ${tm.replaceName}` : '') : 'Thirty teams, thirteen rounds'}</small></div>
-      <button className="primary create-start" disabled={!!busy || (challenge === 'timeMachine' && !tm?.replace)} onClick={start}><PixelIcon name="play" size={16} /> {startLabel}</button>
+      <button className="page-main create-start" disabled={!!busy || (challenge === 'timeMachine' && !tm?.replace)} onClick={start}><PixelIcon name="play" size={16} /> {startLabel}</button>
     </div>
 
     {editing && <SettingsDialog value={settings} random={source === 'random' || source === 'world'} world={source === 'world'} onDone={s => { setSettings(s); setEditing(false); }} onCancel={() => setEditing(false)} />}

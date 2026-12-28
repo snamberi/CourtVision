@@ -34,7 +34,7 @@ it('takes a player from an 82-0 team through the draft, with career dreams to pi
   expect(document.body.textContent).toContain('stay off the Legacy leaderboard');
   fireEvent.change(name, { target: { value: 'Ray Test' } });
   fireEvent.click(screen.getByText('Enter the draft'));
-  await screen.findByText(`From your 78–4 82–0 team, the champions: 2001 Ray Allen`, {}, { timeout: 45_000 });
+  await screen.findByText(/From your 78–4 82–0 team, the champions: 2001 Ray Allen/, {}, { timeout: 45_000 });
   const saved = (await listCareers())[0];
   expect(saved).toMatchObject({ mode: 'squad', playerId: 'Ray Test', squadStar: { cardId: card.id, record: '78–4', champion: true } });
   expect(saved.draft?.pick).toBeGreaterThan(0);

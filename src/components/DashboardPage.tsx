@@ -124,11 +124,11 @@ export function DashboardPage({ league, extras, controlledTeamId, seasonPhase, o
         <button type="button" className="page-side" onClick={nextStep.onGo}>{nextStep.action}</button></section>}
       {notices}
       <nav className="page-tiles" aria-label="Franchise shortcuts">
-        {([['Roster', 'roster', 'jersey'], ...(controlledTeamId ? [['Rotation', 'yourTeam', 'lineup']] : []), ['Schedule', 'schedule', 'calendar'], ['Standings', 'standings', 'chart'], ['Inbox', 'inbox', 'news'], ['News', 'news', 'whistle']] as [string, string, string][]).slice(0, 6)
-          .map(([label, tab, art]) => <button type="button" key={tab} className="page-tile" onClick={() => onGoTo(tab)}><RowArt name={art} />{label}</button>)}
+        {([['Roster', 'roster', 'jersey'], ...(controlledTeamId ? [['Rotation', 'yourTeam', 'lineup']] : []), ['Schedule', 'schedule', 'calendar'], ['Standings', 'standings', 'chart'], ['Inbox', 'inbox', 'mail'], ['News', 'news', 'news']] as [string, string, string][]).slice(0, 6)
+          .map(([label, tab, art]) => <button type="button" key={tab} className="page-tile" onClick={() => onGoTo(tab)}><RowArt name={art} /><span>{label}</span></button>)}
       </nav>
       <FoldList label="More about your franchise">
-      {(roadMap || checklist) && <Fold title={checklist ? 'Season plan and quests' : 'Season plan'} icon="target" note="Where the season stands and what comes next" open={tourActive || undefined}>
+      {(roadMap || checklist) && <Fold title={checklist ? 'Season plan and quests' : 'Season plan'} icon="calendar" note="Where the season stands and what comes next" open={tourActive || undefined}>
         <div className={`home-top ${checklist ? 'with-checklist' : ''}`}>{roadMap}{checklist}</div>
       </Fold>}
       {today && <Fold title="Daily goals" icon="dream" note="With the locker room and CourtChat">

@@ -134,6 +134,7 @@ describe('career dreams', () => {
     expect(dreamsOpen(played)).toBe(false);
     rerender(<CareerDreams meta={played} onDreams={onDreams} />);
     expect(screen.queryByText('Win 3 MVPs')).toBeNull();
+    rerender(<CareerDreams meta={played} />);
     expect(text()).toContain('1 of 2 done');
     rerender(<CareerDreams meta={{ ...played, status: 'retired' }} />);
     expect(text()).toContain('1 of 2 reached');

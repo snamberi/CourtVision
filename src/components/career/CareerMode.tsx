@@ -1026,7 +1026,7 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
       </aside>
     </section>}
     {current === 'plan' && <FoldList label="More for this career">
-      <Fold title="Coach and playstyle" icon="whistle" note={role ? `Trust ${role.trust} · ${role.minutes.toFixed(1)} minutes a game` : CAREER_OFFENSE[meta.playstyle?.offense ?? 'balanced']}>
+      <Fold title="Coach and playstyle" icon="whistle" note={role ? `Coach trust ${role.trust}${role.minutes > 0 ? ` · ${role.minutes.toFixed(1)} minutes a game` : ''}` : CAREER_OFFENSE[meta.playstyle?.offense ?? 'balanced']}>
         <CareerPlaystyleChoice meta={meta} busy={busy} onChoice={onChoice} />
         {role && <section><h4>Coach meeting</h4>
           <p>Trust {role.trust}/100 · Workload {role.workload}/100 · {role.minutes.toFixed(1)} MPG</p>
@@ -1053,7 +1053,7 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
           <p className="hint-text">Hard sessions build skills with more workload. Film builds familiarity. Recovery clears fatigue.</p>
         </section>}
       </Fold>
-      <Fold title="Hall of Fame and records" icon="shelf" note={`Legacy ${legacy.toLocaleString()} · ${hallOfFameProgress(legacy).status === 'no' ? '45 gets him in' : 'on a Hall of Fame pace'}`}>
+      <Fold title="Hall of Fame and records" icon="shelf" note={`Legacy ${legacy.toLocaleString()} · ${hallOfFameProgress(legacy).status === 'no' ? '45 gets you in' : 'on a Hall of Fame pace'}`}>
         {meta.years.length > 0 && <HallOfFameMeter legacy={legacy} />}
         {world.league.universe && <GenerationChase lineage={world.league.universe} meta={meta} />}
         <CareerRecordChase history={h} meta={meta} world={world} busy={busy} onChoice={onChoice} />
