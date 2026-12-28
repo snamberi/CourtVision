@@ -8,6 +8,8 @@ import { PlayerAvatar } from './PlayerAvatar';
 import { PixelTrophy } from './PixelTrophy';
 import { TeamLogo } from './TeamLogo';
 import { celebrate } from '../fx/effects';
+import { TitleParade } from './parade/TitleParade';
+import { paradeId } from '../relics/parades';
 
 /* The title celebration: the whole championship roster around the trophy, the Finals MVP in the
  * middle holding his trophy overhead, confetti in team colors and camera flashes. */
@@ -26,8 +28,8 @@ export interface CelebrationInfo {
   playerIds?: string[];
 }
 
-export function ChampionshipCelebration({ league, info, onClose, onSelectPlayer }: {
-  league: League; info: CelebrationInfo; onClose: () => void; onSelectPlayer?: (id: string) => void;
+export function ChampionshipCelebration({ league, info, onClose, onSelectPlayer, yours }: {
+  league: League; info: CelebrationInfo; onClose: () => void; onSelectPlayer?: (id: string) => void; /** Your own team won it: you can hold a parade. */ yours?: boolean;
 }) {
   const team = league.teams.find(t => t.teamId === info.teamId);
   const identity = team ? resolveTeamIdentity(team) : null;
@@ -107,6 +109,7 @@ export function ChampionshipCelebration({ league, info, onClose, onSelectPlayer 
       <div className="cc-caption">
         {info.seriesLine && <p>{info.seriesLine}</p>}
         {fmvp && <p className="cc-fmvp-line"><PixelTrophy award="fmvp" size={16} /> Finals MVP: <button className="link-button" onClick={() => onSelectPlayer?.(fmvp)}>{fmvp}</button>{info.fmvpOtherTeam ? ` of the ${info.fmvpOtherTeam.name}, in defeat` : ''}{info.fmvpLine ? ` · ${info.fmvpLine}` : ''}</p>}
+        {yours && <TitleParade title={{ id: paradeId(league.origin?.seed, team.teamId, info.season), team: team.name, year: formatSeasonYear(info.season), primary: identity.primary, secondary: identity.secondary }} />}
         <button className="primary" onClick={onClose}>Continue</button>
       </div>
     </div>
