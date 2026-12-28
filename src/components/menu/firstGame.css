@@ -1,0 +1,22 @@
+/* The first screen on a new device (FirstGame.tsx). */
+.cv-arena .first-game { position: relative; isolation: isolate; flex: 1; width: 100%; padding: 0 var(--menu-gutter) 40px; overflow: hidden; }
+.first-game-art { position: absolute; inset: 0 0 auto; z-index: -1; width: 100%; height: 300px; object-fit: cover; image-rendering: pixelated; opacity: .4; mask-image: linear-gradient(#000 35%, transparent); }
+.first-game-top, .first-game-body { width: min(100%, 860px); margin-inline: auto; }
+.first-game-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 70px; }
+.first-game-body { padding-top: clamp(24px, 7vh, 84px); text-align: center; }
+:root .cv-arena .first-game h1 { margin: 0; color: var(--menu-text); font: 800 var(--menu-title-size)/1.05 var(--menu-font); letter-spacing: -.04em; text-transform: none; }
+.first-game-body > p { margin: 10px 0 0; color: var(--menu-text); font-size: 16px; }
+.first-game-teams { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 26px; }
+:root .cv-arena button.first-game-team { display: grid; justify-items: center; align-content: start; gap: 4px; min-height: 146px; padding: 16px 8px 12px; border: 1px solid var(--menu-line); border-radius: var(--menu-card-radius); background: var(--menu-surface); color: var(--menu-text); font: 400 14px/1.3 var(--menu-font); text-align: center; text-transform: none; letter-spacing: 0; box-shadow: none; cursor: pointer; }
+:root .cv-arena button.first-game-team:hover:enabled { border-color: var(--menu-accent); background: var(--menu-raised); }
+:root .cv-arena button.first-game-team[aria-pressed="true"] { border-color: var(--menu-accent); box-shadow: 0 0 0 1px var(--menu-accent); opacity: 1; }
+.first-game-team strong { font-size: 15px; font-weight: 700; }
+.first-game-team small { color: var(--menu-muted); font-size: 12px; overflow-wrap: anywhere; }
+.first-game-body > .first-game-status { min-height: 24px; margin-top: 14px; color: var(--menu-accent); font-size: 14px; font-weight: 600; }
+.first-game-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 20px; margin-top: 6px; }
+@media (max-width: 640px) {
+  .first-game-teams { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 20px; }
+  :root .cv-arena button.first-game-team { min-height: 128px; padding: 12px 6px 10px; }
+  .first-game-body { padding-top: 18px; }
+  .first-game-art { height: 220px; }
+}

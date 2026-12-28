@@ -92,6 +92,7 @@ export function LeagueHunt({ onExit, ranked, openDaily }: { onExit: () => void; 
       const xpBefore = totalXp();
       setRecords(recordRun(r, ranked?.accountId));
       if (r.ranked) {
+        noteWeekRun('ranked', { score: r.stage === 'won' ? 10 : r.seriesIndex, line: r.stage === 'won' ? 'won it' : `series ${r.seriesIndex + 1}`, won: r.stage === 'won' }, `ranked-${r.weekly}`);
         trackOnce(`ranked-hunt-finish-${r.weekly}`, 'mode_finish', { mode: 'ranked', result: r.stage });
         window.dispatchEvent(new Event('courtvision:progress'));
         void import('../../cloud/sync').then(module => module.syncSoon(1_000));
@@ -100,7 +101,7 @@ export function LeagueHunt({ onExit, ranked, openDaily }: { onExit: () => void; 
       rewardRun(huntRewardKey(r), huntSpins(r), { secret: huntSecret(r), why: 'League Hunt' });
       noteWeekRecords(noteRunHighs('hunt', r.highs).length);
       { const gw = r.results.reduce((n, x) => n + x.games.filter(g => g.won).length, 0), gp = r.results.reduce((n, x) => n + x.games.length, 0);
-        noteWeekRun('hunt', { score: huntScore({ won: r.stage === 'won', stop: r.seriesIndex, wins: gw, losses: gp - gw }), line: r.stage === 'won' ? `beat the boss, ${gw}-${gp - gw}` : `series ${r.seriesIndex + 1}` }, `hunt-${r.seed}`); }
+        noteWeekRun('hunt', { score: huntScore({ won: r.stage === 'won', stop: r.seriesIndex, wins: gw, losses: gp - gw }), line: r.stage === 'won' ? `beat the boss, ${gw}-${gp - gw}` : `series ${r.seriesIndex + 1}`, won: r.stage === 'won' }, `hunt-${r.seed}`); }
       noteFeaturedXp('legends', `hunt-${r.seed}`, XP.huntRun + (r.stage === 'won' ? XP.huntWin : 0) + (r.daily ? XP.huntDaily : 0));
       // The finished squad becomes your League Hunt PvP team (published when you are signed in).
       const ghost = ghostFromRun(r);

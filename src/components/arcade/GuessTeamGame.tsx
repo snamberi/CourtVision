@@ -93,7 +93,7 @@ function Round({ puzzle, streak, onNext, onSetup }: { puzzle: GuessTeamPuzzle; s
       uncoverSecret(`guess-team-streak:${puzzle.seed}`, guessTeamSecret(endlessOf(after).guessTeam.streak));
       noteHolidayFinish(nowWon, `guess-team-${puzzle.seed}`);
       track('mode_finish', { mode: 'guessTeam', won: nowWon, level: puzzle.level, guesses: next.length });
-      noteWeekRun('guessTeam', { score: nowWon ? (tries - next.length + 1) * 100 : 0, line: nowWon ? `${puzzle.teamName} in ${next.length}` : `Missed the ${seasonText(puzzle.season)} ${puzzle.teamName}` }, `guess-team-${puzzle.seed}`);
+      noteWeekRun('guessTeam', { score: nowWon ? (tries - next.length + 1) * 100 : 0, line: nowWon ? `${puzzle.teamName} in ${next.length}` : `Missed the ${seasonText(puzzle.season)} ${puzzle.teamName}`, won: nowWon }, `guess-team-${puzzle.seed}`);
     }
   };
   const nameOf = (abbr: string) => puzzle.choices.find(c => c.abbr === abbr)?.name ?? abbr;

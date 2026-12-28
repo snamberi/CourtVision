@@ -182,7 +182,7 @@ function Board({ s, onChange, onNew }: { s: YcState; onChange: (s: YcState) => v
   useEffect(() => {
     if (!s.done || s.legacy == null || loadRecords().some(r => r.name === s.name && r.seasons === s.seasons.length && r.legacy === s.legacy)) return;
     recordCareer(s);
-    noteWeekRun('career', { score: s.legacy, line: `${s.name}, Legacy ${s.legacy}${s.hallOfFame ? ', Hall of Fame' : ''}` }, `yc-${s.seed}`);
+    noteWeekRun('career', { score: s.legacy, line: `${s.name}, Legacy ${s.legacy}${s.hallOfFame ? ', Hall of Fame' : ''}`, won: !!s.hallOfFame }, `yc-${s.seed}`);
   }, [s]);
   return <section className="yc-career">
     {s.draftShow && s.draft?.team && <DraftNight s={s} onDone={() => onChange({ ...s, draftShow: false })} />}

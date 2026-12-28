@@ -19,6 +19,7 @@ import { readRememberedTab, writeRememberedTab } from '../../qol/rememberTab';
 import { dailyHunt, isDailyHunt, markDailyPlayed } from '../../milestone/daily';
 import { addBoardResult, makeResultCode, rankResults, readBoards, readResultCode, resultOf } from '../../milestone/resultBoard';
 import { getAccount } from '../../cloud/account';
+import { noteWeekRun } from '../../retention/weekLog';
 import { alertFirstSuccess, askNotificationPermission, firstSuccessArrived, readHuntAlerts, saveHuntAlerts } from '../../milestone/alert';
 
 const n = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 2 });
@@ -236,7 +237,11 @@ export function MilestoneHunt({ onBack }: { onBack: () => void }) {
       if (!mounted.current) return;
       setHunt(ended);
       setRunning(false);
-      if (ended.reason) setHistory(readHunts().history);
+      if (ended.reason) {
+        setHistory(readHunts().history);
+        // A hunt stopped by hand isn't a finished one.
+        if (ended.reason !== 'stopped') noteWeekRun('milestone', { score: successCount(ended), line: `${successCount(ended)}/${ended.config.milestones.length} milestones` }, `milestone-${ended.id}`);
+      }
       if (failure) setError(failure);
     });
   };

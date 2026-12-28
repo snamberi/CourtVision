@@ -2,6 +2,7 @@ import { readLegacy, legacyTotals } from '../storage/gmLegacy';
 import { loadRecords } from '../hunt/storage';
 import { loadRebuildRecords } from '../simulation/rebuildChallenge';
 import { loadWeeklyRecords } from '../retention/weekly';
+import { careerGoalsDone } from '../career/dailyGoals';
 import { dailyGoalXp } from './dailyGoals';
 import { localRead, type Read } from '../lib/kv';
 import { AVATAR_TROPHY_ROAD } from './avatar';
@@ -46,7 +47,7 @@ export function trophyParts(read: Read = localRead): TrophyPart[] {
     { id: 'hunt', label: 'League Hunt', trophies: hunt.runs * T.huntRun + hunt.wins * T.huntWin + Object.keys(hunt.daily ?? {}).length * T.huntDaily },
     { id: 'rebuild', label: 'Rebuild Challenge', trophies: rebuild.reduce((n, r) => n + r.attempts * T.rebuildAttempt + r.stars * T.rebuildStar + (r.titleIn != null ? T.rebuildTitle : 0), 0) },
     { id: 'weekly', label: 'Weekly challenges', trophies: weeks * T.weekly },
-    { id: 'daily', label: 'Daily goals', trophies: dailyGoalXp(read).done * T.dailyGoal },
+    { id: 'daily', label: 'Daily goals', trophies: (dailyGoalXp(read).done + careerGoalsDone(read)) * T.dailyGoal },
     { id: 'legend', label: 'Legend Challenges', trophies: legend.reduce((n, r) => n + r.stars, 0) * T.legendStar },
     { id: 'cards', label: 'Card album', trophies: cards * T.card },
     { id: 'owner', label: "Owner's Box", trophies: owners.reduce((n, r) => n + (r.seasons ?? 0) * T.ownerSeason + Math.max(0, r.legacy ?? 0) * T.ownerLegacy, 0) },

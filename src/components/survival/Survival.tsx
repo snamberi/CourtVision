@@ -63,7 +63,7 @@ export function Survival({ onExit }: { onExit: () => void }) {
       setRecords(recordSurvival(r));
       rewardRun(survivalRewardKey(r), survivalSpins(wins(r)), { secret: survivalSecret(wins(r)), why: 'Survival' });
       const w = wins(r);
-      noteWeekRun('survival', { score: survivalScore(r), line: `${w} win${w === 1 ? '' : 's'}` }, `surv-${r.seed}-${r.level}`);
+      noteWeekRun('survival', { score: survivalScore(r), line: `${w} win${w === 1 ? '' : 's'}`, won: w >= 10 }, `surv-${r.seed}-${r.level}`);
       noteHolidayFinish(w >= 10, `surv-${r.seed}-${r.level}`);
       trackOnce(`surv-${r.seed}-${r.level}`, 'mode_finish', { mode: 'survival', level: r.level, daily: !!r.daily, wins: w });
       setPendingReward({ rewardKey: survivalRewardKey(r), xpBefore, mode: 'Survival', result: 'over' });

@@ -45,6 +45,9 @@ import { CAREER_ROLE_GOALS, careerDecisionCheckpoint, careerRole, discussCareerR
 import { UniverseArchive } from './UniverseArchive';
 import { GenerationChase } from './GenerationChase';
 import { CareerDreams } from './CareerDreams';
+import { noteCareerSeason } from '../../career/dailyGoals';
+import { todayUtc } from '../../profile/dailyGoals';
+import { CareerGoalsCard } from '../DailyGoalsCard';
 import { squadStarLine, starPrime, type SquadStar } from '../../career/squadStar';
 import { cardPool } from '../../hunt/cards';
 import { UniverseJobs } from './UniverseJobs';
@@ -158,7 +161,7 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
       const xpBefore = totalXp();
       if (meta.weekly && meta.retired && !careerRankReason(meta)) recordWeekly('career', meta.weekly, { best: meta.retired.legacy, label: meta.playerId });
       if (meta.retired) rewardRun(careerRewardKey(meta), careerSpins(meta.retired.hallOfFame), { secret: careerSecret(meta.retired.hallOfFame), why: 'Career Mode' });
-      if (meta.retired) noteWeekRun('career', { score: meta.retired.legacy, line: `${meta.playerId}, Legacy ${meta.retired.legacy.toFixed(1)}` }, `career-${meta.id}`);
+      if (meta.retired) noteWeekRun('career', { score: meta.retired.legacy, line: `${meta.playerId}, Legacy ${meta.retired.legacy.toFixed(1)}`, won: meta.retired.hallOfFame !== 'no' }, `career-${meta.id}`);
       if (meta.retired) setPendingReward({ rewardKey: careerRewardKey(meta), xpBefore, mode: 'Career', result: 'retired' });
       noteHolidayFinish(!!meta.retired && meta.retired.hallOfFame !== 'no', `career-${meta.id}`);
       trackOnce(`career-${meta.id}`, 'mode_finish', { mode: 'career', variant: meta.weekly ? 'weekly' : meta.mode, seasons: meta.years.length, legacy: meta.retired?.legacy ?? 0, hall: meta.retired?.hallOfFame ?? 'no', past_draft: !!meta.draftYear });
@@ -328,7 +331,11 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
       }) === false) {
         throw new Error('Could not save the season. Your last Universe checkpoint is available.');
       }
-      if (landed.year) trackOnce(`career-first-${meta.id}`, 'mode_first_result', { mode: 'career' });
+      if (landed.year) {
+        trackOnce(`career-first-${meta.id}`, 'mode_first_result', { mode: 'career' });
+        const goals = noteCareerSeason(landed.meta, landed.year);
+        if (goals.length) trackOnce(`career-daily-${todayUtc()}-${goals.map(g => g.id).join('-')}`, 'daily_goal', { count: goals.length });
+      }
     } catch (e) {
       if (ticket === operation.current && (e as Error).message !== 'cancelled') setError((e as Error).message);
     } finally { if (ticket === operation.current) setBusy(null); }
