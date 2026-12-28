@@ -57,10 +57,8 @@ button.earned-trophy { display: flex; flex-direction: column; align-items: cente
 .small-room b { font: 700 24px var(--ff-display, sans-serif); }
 .small-room p { color: var(--cv-text-muted, var(--c-fg-aab6c8, #aab6c8)); font-size: 13px; line-height: 1.6; margin: 8px 0 0; }
 .continue-empty .small-room { width: min(640px, 100%); margin: 0 auto 24px; text-align: left; }
-.settings-page .setting-card, .relic-vault .relic-offer, .legend-list .legend-card, .rb-banner { border: 1px solid var(--cv-border, var(--c-border-334155, #334155)); border-top-width: 3px; box-shadow: inset 0 0 0 3px var(--c-shadow-ffffff05, #ffffff05), 0 4px 0 var(--c-shadow-00000033, #0003); }
+.settings-page .setting-card, .legend-list .legend-card, .rb-banner { border: 1px solid var(--cv-border, var(--c-border-334155, #334155)); border-top-width: 3px; box-shadow: inset 0 0 0 3px var(--c-shadow-ffffff05, #ffffff05), 0 4px 0 var(--c-shadow-00000033, #0003); }
 .settings-page .setting-card > h2 { padding-bottom: 12px; border-bottom: 1px solid var(--cv-border, var(--c-border-334155, #334155)); }
-.relic-vault .relic-offer { background-image: linear-gradient(135deg, var(--c-bg-ffffff05, #ffffff05), transparent 55%); }
-.relic-vault .relic-offer:hover { border-color: var(--cv-gold, var(--c-border-ffd166, #ffd166)); }
 .legend-list .legend-card > header { min-height: 72px; border-bottom: 1px solid var(--cv-border, var(--c-border-334155, #334155)); padding-bottom: 12px; }
 .ts-portrait { flex: 0 0 84px; width: 84px; display: grid; place-items: center; border: 2px solid var(--cv-border, var(--c-border-334155, #334155)); background: radial-gradient(ellipse at 50% 28%, var(--c-bg-9cabc940, #9cabc940), var(--c-bg-09121b, #09121b) 80%); box-shadow: inset 0 0 0 3px var(--c-shadow-050b16, #050b16), 3px 3px 0 var(--c-shadow-00000044, #0004); overflow: hidden; }
 .ts-portrait svg { width: 80px; height: 76px; display: block; }

@@ -1,0 +1,56 @@
+/* The simple page (SimplePage.tsx): banner with a pixel scene, wallet chips, plain sections and folded rows.
+ * Banner heights keep the 44-pixel scenes on whole pixels: 3x on a wide screen, 2.5x on a phone.
+ * Colours come from the menu tokens (arenaMenu.css), so every look and light mode work. */
+.pg-banner { position: relative; display: flex; align-items: center; min-height: 134px; overflow: hidden; margin-bottom: 10px; padding: 18px 22px; border: 1px solid var(--menu-line); border-radius: 14px; background: var(--menu-surface); }
+.pg-banner-art { position: absolute; inset: 0 0 0 auto; width: auto; max-width: 64%; height: 100%; object-fit: cover; object-position: right center; image-rendering: pixelated; mask-image: linear-gradient(90deg, transparent, var(--c-any-000000, #000) 42%); }
+.pg-banner-copy { position: relative; z-index: 1; min-width: 0; max-width: 46%; }
+:root .cv-arena .pg-banner h1 { margin: 0; color: var(--menu-text); font: 750 clamp(27px, 4.4vw, 44px)/1.05 var(--menu-font); letter-spacing: -.05em; text-transform: none; }
+.pg-banner p { margin: 7px 0 0; color: var(--menu-muted); font-size: 14px; line-height: 1.4; }
+:root .cv-arena .pg-banner .pg-back { position: absolute; z-index: 2; top: 10px; right: 10px; min-height: 36px; background: var(--menu-page); }
+
+.pg-icon { width: 20px; height: 20px; object-fit: contain; image-rendering: pixelated; }
+.pg-wallet { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; padding: 0; list-style: none; }
+.pg-wallet li { display: flex; align-items: center; gap: 7px; min-height: 36px; padding: 4px 12px 4px 9px; border: 1px solid var(--menu-line); border-radius: 999px; background: var(--menu-surface); }
+.pg-wallet b { color: var(--menu-text); font-size: 15px; font-variant-numeric: tabular-nums; }
+.pg-wallet small { color: var(--menu-muted); font-size: 12px; }
+
+.pg-section { margin: 0 0 18px; }
+.pg-section-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 9px; }
+:root .cv-arena .pg-section-head h2 { margin: 0; color: var(--menu-text); font: 700 18px/1.25 var(--menu-font); letter-spacing: -.02em; text-transform: none; }
+.pg-section-head > small { color: var(--menu-muted); font-size: 13px; }
+.pg-card { min-width: 0; padding: 14px; border: 1px solid var(--menu-line); border-radius: var(--menu-card-radius); background: var(--menu-surface); }
+.pg-text { margin: 0 0 10px; color: var(--menu-muted); font-size: 13px; line-height: 1.5; }
+.pg-text b { color: var(--menu-text); }
+
+.pg-folds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
+.pg-fold { min-width: 0; border: 1px solid var(--menu-line); border-radius: 10px; background: var(--menu-surface); }
+.pg-fold[open] { grid-column: 1 / -1; }
+:root .cv-arena .pg-fold > summary { display: flex; align-items: center; gap: 12px; width: auto; min-height: 60px; padding: 9px 12px; border-radius: 10px; color: var(--menu-text); list-style: none; cursor: pointer; }
+.pg-fold > summary::-webkit-details-marker { display: none; }
+.pg-fold > summary:hover { background: var(--menu-raised); }
+.pg-fold-art { display: grid; place-items: center; flex: 0 0 42px; height: 42px; border-radius: 8px; background: var(--menu-raised); }
+.pg-fold-art .pg-icon { width: 30px; height: 30px; }
+.pg-fold-copy { display: grid; gap: 1px; min-width: 0; }
+.pg-fold-copy b { font-size: 14px; font-weight: 700; }
+.pg-fold-copy small { color: var(--menu-muted); font-size: 12px; font-weight: 500; overflow-wrap: anywhere; }
+.pg-ready { flex: none; margin-left: auto; padding: 3px 8px; border-radius: 999px; background: var(--menu-accent); color: var(--menu-on-accent); font-size: 11px; font-style: normal; font-weight: 700; }
+.pg-chevron { flex: none; margin-left: auto; color: var(--menu-muted); font-size: 22px; font-style: normal; line-height: 1; transition: transform 120ms; }
+.pg-ready + .pg-chevron { margin-left: 0; }
+.pg-fold[open] > summary .pg-chevron { transform: rotate(90deg); }
+.pg-fold-body { padding: 4px 14px 14px; }
+.pg-foot { display: flex; justify-content: flex-end; margin-top: 14px; }
+@media (prefers-reduced-motion: reduce) { .pg-chevron { transition: none; } }
+
+@media (max-width: 680px) {
+  .pg-banner { min-height: 112px; padding: 12px 14px; }
+  .pg-banner-copy { max-width: 50%; }
+  :root .cv-arena .pg-banner .pg-back { top: 8px; right: 8px; min-height: 32px; padding: 4px 9px; font-size: 12px; }
+  .pg-banner p { font-size: 12px; }
+  .pg-wallet { gap: 6px; }
+  .pg-wallet li { min-height: 32px; padding: 3px 10px 3px 7px; }
+  .pg-wallet .pg-icon { width: 17px; height: 17px; }
+  .pg-wallet b { font-size: 14px; }
+  .pg-wallet small { font-size: 11px; }
+  .pg-folds { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .pg-fold[open] { grid-column: auto; }
+}

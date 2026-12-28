@@ -7,18 +7,16 @@ import { PixelIcon } from '../PixelIcon';
 
 /** The eight secret cosmetics: found ones shown, the rest a mystery. */
 export function SecretCosmeticsSection({ owned }: { owned: string[] }) {
-  const found = SECRET_COSMETICS.filter(c => owned.includes(c.key)).length;
-  return <section className="relic-section" aria-labelledby="secret-looks">
-    <h2 id="secret-looks">Secret cosmetics <small>{found}/{SECRET_COSMETICS.length} found</small></h2>
-    <p className="relic-help">Every spin has a {(SECRET_COSMETIC_CHANCE * 100).toFixed(1)}% chance to also drop a secret cosmetic you don't have (double on a Lucky Spin). They can't be bought.</p>
-    <div className="relic-grid secret-looks">{SECRET_COSMETICS.map(c => {
+  return <>
+    <p className="pg-text relic-also"><b>Secret cosmetics:</b> every spin has a {(SECRET_COSMETIC_CHANCE * 100).toFixed(1)}% chance to also drop one you don't have (double on a Lucky Spin). They can't be bought.</p>
+    <div className="relic-tiles">{SECRET_COSMETICS.map(c => {
       const has = owned.includes(c.key);
-      return <div key={c.key} className={`relic-card shop-cosmetic ${has ? 'r-legendary' : 'missing'}`}>
+      return <div key={c.key} className={`relic-tile shop-look ${has ? 'r-legendary' : 'missing'}`}>
         <span className="shop-cosmetic-art">{has ? <RoadReward {...reward(c)} /> : <PixelIcon name="lock" size={28} />}</span>
-        <span><b>{has ? c.name : '???'}</b><small>{has ? `${c.label} · wear it from your Closet` : `A secret ${c.label.toLowerCase()}`}</small></span>
+        <b>{has ? c.name : '???'}</b><small>{has ? 'Wear it from your Closet' : `Secret ${c.label.toLowerCase()}`}</small>
       </div>;
     })}</div>
-  </section>;
+  </>;
 }
 
 /** The moment a spin drops a secret cosmetic. */
