@@ -12,11 +12,12 @@ describe('Update 51 release fixes', () => {
     expect(cutoverStatus(Date.parse('2026-12-23T00:00:00Z'))).toMatchObject({ days: 5, passed: false });
     expect(cutoverStatus(Date.parse('2026-12-28T00:00:00Z')).passed).toBe(true);
   });
-  it('lists Update 51.3 first in What\'s New, then 51.2, 51.1 and Update 51', () => {
-    expect(RELEASES[0].title).toContain('Update 51.3');
-    expect(RELEASES[1].title).toContain('Update 51.2');
-    expect(RELEASES[2].title).toContain('Update 51.1');
-    expect(RELEASES[3].title).toContain('Update 51 ');
+  it('lists Update 51.4 first in What\'s New, then 51.3, 51.2, 51.1 and Update 51', () => {
+    expect(RELEASES[0].title).toContain('Update 51.4');
+    expect(RELEASES[1].title).toContain('Update 51.3');
+    expect(RELEASES[2].title).toContain('Update 51.2');
+    expect(RELEASES[3].title).toContain('Update 51.1');
+    expect(RELEASES[4].title).toContain('Update 51 ');
     expect(LATEST_RELEASE).toBe(RELEASES[0].id);
   });
   it('reads a missing database object as not applied and anything else as unknown', () => {
