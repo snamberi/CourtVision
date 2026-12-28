@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { IS_DESKTOP_BUILD } from '../../appMode';
 import { cloudEnabled } from '../../cloud/account';
 import { openSignIn } from '../../cloud/signIn';
@@ -14,14 +15,21 @@ const teams = [...REAL_FRANCHISES].sort((a, b) => {
   return at(a.id) - at(b.id) || a.city.localeCompare(b.city);
 });
 
-/** The first screen on a new device: tap a team and its opening game starts. */
-export function FirstGame({ design = 'fieldhouse', busy, onPick, onSkip }: {
-  design?: MenuDesign; busy: string | null; onPick: (teamId: string) => void; onSkip: () => void;
+const MODES = [
+  { id: 'career', name: 'Career', pitch: 'Be one player. Get drafted, chase titles and retire a legend.', tag: 'Fastest to finish', action: 'Build your player' },
+  { id: 'franchise', name: 'Franchise', pitch: 'Run an NBA team. Make the trades, draft players and win it all.', tag: 'Season after season', action: 'Pick your team' },
+] as const;
+
+/** The first screen on a new device: Career or Franchise. Career opens on building the player; Franchise asks for a team,
+ *  and its opening game starts. */
+export function FirstGame({ design = 'fieldhouse', busy, onCareer, onPick, onSkip }: {
+  design?: MenuDesign; busy: string | null; onCareer: () => void; onPick: (teamId: string) => void; onSkip: () => void;
 }) {
+  const [step, setStep] = useState<'mode' | 'team'>('mode');
   const [all, setAll] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [stars, setStars] = useState<Map<string, string[]> | null>(null);
-  // The NBA data downloads while they choose, so the game starts sooner.
+  // The NBA data downloads while they choose, so either mode starts sooner.
   useEffect(() => {
     let live = true;
     void Promise.all([import('../../history/nbaHistoryData').then(m => m.loadNbaHistory()), import('../../history/historicalLeague')])
@@ -35,14 +43,26 @@ export function FirstGame({ design = 'fieldhouse', busy, onPick, onSkip }: {
   const pick = (id: string) => { if (starting) return; setPicked(id); onPick(id); };
   const shown = all ? teams : teams.slice(0, FIRST_TEAMS.length);
   const city = teams.find(t => t.id === picked)?.city;
+  const title = useRef<HTMLHeadingElement>(null);
+  const go = (next: 'mode' | 'team') => { flushSync(() => setStep(next)); window.scrollTo(0, 0); title.current?.focus(); };
   return <main className="first-game" aria-busy={starting}>
     <img className="first-game-art" src={menuArt('franchise', design)} alt="" />
     <header className="first-game-top">
       <span className="arena-brand"><img src={menuArt('hoop', design)} alt="" />CourtVision</span>
       {cloudEnabled && !IS_DESKTOP_BUILD && <button type="button" className="arena-secondary" onClick={() => openSignIn({ login: true })}>I have an account</button>}
     </header>
-    <div className="first-game-body">
-      <h1>Pick your team</h1>
+    {step === 'mode' ? <div className="first-game-body">
+      <h1 ref={title} tabIndex={-1}>Choose how you play</h1>
+      <p>You can play the other one any time.</p>
+      <div className="first-game-modes" role="group" aria-label="Modes">{MODES.map(m =>
+        <button key={m.id} type="button" className="first-game-mode" onClick={() => m.id === 'career' ? onCareer() : go('team')}>
+          <img src={menuArt(m.id, design)} alt="" />
+          <span className="first-game-mode-copy"><em>{m.tag}</em><strong>{m.name}</strong><small>{m.pitch}</small></span>
+          <span className="arena-primary-action">{m.action} <span aria-hidden="true">→</span></span>
+        </button>)}</div>
+      <div className="first-game-more"><button type="button" className="arena-text-link" onClick={onSkip}>See every mode first</button></div>
+    </div> : <div className="first-game-body">
+      <h1 ref={title} tabIndex={-1}>Pick your team</h1>
       <p>You run it from here. Your first game tips off right away.</p>
       <div className="first-game-teams" role="group" aria-label="Teams">{shown.map(t =>
         <button key={t.id} type="button" className="first-game-team" disabled={starting} aria-pressed={picked === t.id} onClick={() => pick(t.id)}>
@@ -53,8 +73,8 @@ export function FirstGame({ design = 'fieldhouse', busy, onPick, onSkip }: {
       <p className="first-game-status" role="status">{starting ? `${city ? `${city}: ` : ''}${busy ?? 'Getting your game ready…'}` : ''}</p>
       <div className="first-game-more">
         {!all && <button type="button" className="arena-secondary" disabled={starting} onClick={() => setAll(true)}>All 30 teams</button>}
-        <button type="button" className="arena-text-link" disabled={starting} onClick={onSkip}>See every mode first</button>
+        <button type="button" className="arena-text-link" disabled={starting} onClick={() => go('mode')}>Back</button>
       </div>
-    </div>
+    </div>}
   </main>;
 }

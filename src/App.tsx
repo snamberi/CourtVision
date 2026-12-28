@@ -384,7 +384,9 @@ function App() {
   const [careerDecisionId, setCareerDecisionId] = useState<string | null>(null);
   /** A player from a finished 82-0 run, on his way into Career Mode. */
   const [careerStar, setCareerStar] = useState<SquadStar | null>(null);
-  useEffect(() => { if (screen !== 'career') setCareerStar(null); }, [screen]);
+  /** A newcomer's first career opens on building the player. */
+  const [firstCareer, setFirstCareer] = useState(false);
+  useEffect(() => { if (screen !== 'career') { setCareerStar(null); setFirstCareer(false); } }, [screen]);
   const openCareerDecision = useCallback((id: string) => { setCareerDecisionId(id); setCareerWeeklyEntry(false); setScreen('career'); }, []);
   const [profileReturn, setProfileReturn] = useState<{ saveId: string | null; tab: Tab } | null>(null);
   const [universeDraft, setUniverseDraft] = useState<CareerWorld | null>(null);
@@ -1960,7 +1962,7 @@ function App() {
     return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening Minigames…</main>}><Arcade tab={arcadeTab} onTab={setArcadeTab} onExit={() => { setMenuSection('minigames'); setScreen('menu'); }} /></Suspense></MenuScreen></>;
   }
   if (screen === 'career') {
-    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening Career Mode…</main>}><CareerMode weeklyFirst={careerWeeklyEntry} requestedCareerId={careerDecisionId} squadStar={careerStar} initialDraft={universeDraft} onExit={() => {
+    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening Career Mode…</main>}><CareerMode firstCareer={firstCareer} weeklyFirst={careerWeeklyEntry} requestedCareerId={careerDecisionId} squadStar={careerStar} initialDraft={universeDraft} onExit={() => {
       setUniverseDraft(null);
       setCareerDecisionId(null);
       setScreen(universeDraft || careerDecisionId ? 'app' : careerWeeklyEntry ? 'ranked' : 'menu');
@@ -2009,6 +2011,7 @@ function App() {
           section={menuSection} onSection={setMenuSection}
           onStart={startGameMode}
           onFirstGame={startFirstGame}
+          onFirstCareer={() => { leaveFirstGame('played'); setFirstCareer(true); setScreen('career'); }}
           onLocker={() => setScreen('locker')}
           onRelics={() => setScreen('relics')}
           onShop={() => setScreen('shop')}

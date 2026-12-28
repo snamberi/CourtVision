@@ -23,12 +23,26 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('the first game', () => {
+  it('goes from a tap on Career to building the player, then to his name', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: /Career/ }, { timeout: 20_000 }));
+    expect(await screen.findByRole('heading', { name: 'Build him yourself' }, { timeout: 20_000 })).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(localStorage.getItem(FIRST_GAME_KEY)).toBe('played');
+    fireEvent.click(screen.getByRole('button', { name: 'Next: name your player' }));
+    // The season before his draft was already on its way, so the draft opens from here.
+    await waitFor(() => expect((screen.getByRole('button', { name: /draft/i }) as HTMLButtonElement).disabled).toBe(false), { timeout: 60_000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Back' }));
+    expect(await screen.findByRole('heading', { name: 'Build your player' })).toBeTruthy();
+  }, 120_000);
   it('goes from a tap on a team to that team’s opening game, then to the coach’s tour', async () => {
     render(<App />);
-    expect(await screen.findByRole('heading', { name: 'Pick your team' }, { timeout: 20_000 })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Choose how you play' }, { timeout: 20_000 })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     // Release notes are for people who knew the version before.
     expect(localStorage.getItem(WHATS_NEW_KEY)).toBe(LATEST_RELEASE);
+    fireEvent.click(screen.getByRole('button', { name: /Franchise/ }));
     // The best players' names arrive with the NBA data.
     expect(await screen.findByText(/Luka Dončić/, {}, { timeout: 20_000 })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^Los Angeles/ }));

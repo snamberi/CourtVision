@@ -174,15 +174,22 @@ describe('the weekly standings', () => {
 
 describe('the menu', () => {
   const nothing = () => {};
-  const menu = (saves: never[] = [], onFirstGame = vi.fn()) => {
-    render(<MainMenu section="play" onSection={nothing} onStart={nothing} onFirstGame={onFirstGame} busy={null} saves={saves} onOpenContinue={nothing} onResume={nothing} onOpenMode={nothing} onOpenHoliday={nothing} onCode={() => null}
+  const menu = (saves: never[] = [], onFirstGame = vi.fn(), onFirstCareer = vi.fn()) => {
+    render(<MainMenu section="play" onSection={nothing} onStart={nothing} onFirstGame={onFirstGame} onFirstCareer={onFirstCareer} busy={null} saves={saves} onOpenContinue={nothing} onResume={nothing} onOpenMode={nothing} onOpenHoliday={nothing} onCode={() => null}
       onCommunity={nothing} onProfile={nothing} onProfileTab={nothing} onLocker={nothing} onFriends={nothing} onFriendList={nothing} onCloset={nothing} onSettings={nothing} onRelics={nothing} onShop={nothing} onRoad={nothing} />);
     return onFirstGame;
   };
   const save = { id: 'l', name: 'My League', createdAt: 1, updatedAt: 2, teamCount: 30 } as never;
   it('opens on the first game for someone new, with a way in for people who have an account', async () => {
-    const pick = menu();
-    fireEvent.click(await screen.findByRole('button', { name: 'All 30 teams' }));
+    const career = vi.fn(), pick = menu([], undefined, career);
+    // Career comes first: it's the quicker one to finish.
+    expect(within(await screen.findByRole('group', { name: 'Modes' })).getAllByRole('button').map(b => b.querySelector('strong')?.textContent)).toEqual(['Career', 'Franchise']);
+    fireEvent.click(screen.getByRole('button', { name: /Franchise/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: /Career/ }));
+    expect(career).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: /Franchise/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'All 30 teams' }));
     expect(within(screen.getByRole('group', { name: 'Teams' })).getAllByRole('button')).toHaveLength(30);
     expect(screen.getByRole('button', { name: 'I have an account' })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();

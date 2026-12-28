@@ -62,6 +62,8 @@ interface Props {
   onStart: (mode: GameMode, difficulty: TradeDifficulty, year: string, leagueName: string, real?: RealLeagueOptions, scenarioId?: string) => void;
   /** A newcomer picked a team: build its league and tip off. */
   onFirstGame: (teamId: string) => void;
+  /** A newcomer picked Career: straight to building the player. */
+  onFirstCareer: () => void;
   busy: string | null;
   saves: SaveSummary[];
   onOpenContinue: () => void;
@@ -82,7 +84,7 @@ interface Props {
   onRoad: (road: 'level' | 'trophy' | 'season') => void;
 }
 
-export function MainMenu({ section, onSection, onStart, onFirstGame, saves, onOpenContinue, onResume, busy, onLocker, onCode, onCommunity, onProfile, onFriends, onFriendList, onCloset, onSettings, onRelics, onShop, onRoad, onProfileTab, onOpenMode, onOpenHoliday }: Props) {
+export function MainMenu({ section, onSection, onStart, onFirstGame, onFirstCareer, saves, onOpenContinue, onResume, busy, onLocker, onCode, onCommunity, onProfile, onFriends, onFriendList, onCloset, onSettings, onRelics, onShop, onRoad, onProfileTab, onOpenMode, onOpenHoliday }: Props) {
   const [design, setDesign] = useState(readMenuDesign);
   const [newcomer, setNewcomer] = useState(isNewcomer);
   const [visit] = useState<Visit>(() => { noteVisitDay(); return { v: noteVisit(), p: notePass(totalXp()) }; });
@@ -126,7 +128,7 @@ export function MainMenu({ section, onSection, onStart, onFirstGame, saves, onOp
   const openMode = (entry: ModeEntry) => { if (!busy) onOpenMode(entry); };
   if (newcomer && !saves.length && account.status !== 'signedIn' && !account.waiting) return <div className="cv-arena" data-menu-design={design}>
     <Suspense fallback={<main role="status" className="navigation-loading">Loading…</main>}>
-      <FirstGame design={design} busy={busy} onPick={onFirstGame} onSkip={() => { leaveFirstGame('skipped'); setNewcomer(false); }} /></Suspense>
+      <FirstGame design={design} busy={busy} onCareer={onFirstCareer} onPick={onFirstGame} onSkip={() => { leaveFirstGame('skipped'); setNewcomer(false); }} /></Suspense>
     <ConsentBanner />
   </div>;
   return <>

@@ -104,11 +104,11 @@ function careerLeagueForSim(history: NbaHistory | null, { league, extras, phase 
 }
 
 /** Career Mode: play one player's career through a real NBA era. */
-export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCareerId, squadStar, weeklyFirst = false }: { weeklyFirst?: boolean; /** A player from a finished 82-0 run: opens on naming him. */ squadStar?: SquadStar | null; requestedCareerId?: string | null; onExit: () => void; onOpenUniverse: (id: string) => Promise<void>; initialDraft?: CareerWorld | null }) {
+export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCareerId, squadStar, weeklyFirst = false, firstCareer = false }: { weeklyFirst?: boolean; /** Someone new to the game: opens on building the player. */ firstCareer?: boolean; /** A player from a finished 82-0 run: opens on naming him. */ squadStar?: SquadStar | null; requestedCareerId?: string | null; onExit: () => void; onOpenUniverse: (id: string) => Promise<void>; initialDraft?: CareerWorld | null }) {
   const [h, setH] = useState<NbaHistory | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [linkedSeed] = useState(() => newSeed());
-  const [view, setView] = useState<View>(() => initialDraft ? { k: 'universe', seed: linkedSeed } : { k: 'hub' });
+  const [view, setView] = useState<View>(() => initialDraft ? { k: 'universe', seed: linkedSeed } : firstCareer ? { k: 'myplayer', seed: linkedSeed } : { k: 'hub' });
   const [careers, setCareers] = useState<CareerMeta[]>([]);
   const [active, setActive] = useState<Active | null>(null);
   const [busy, setBusy] = useState<{ label: string; pct: number | null } | null>(null);
@@ -204,6 +204,9 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
     if (!h || requestedCareerId || squadStar || view.k !== 'hub' || pre.current) return;
     void launchPre(newSeed(), null);
   }, [h, view.k, launchPre, requestedCareerId, squadStar]);
+
+  // A first career skips the hub, so its head start is here.
+  useEffect(() => { if (h && firstCareer) void launchPre(linkedSeed, null); }, [h, firstCareer, linkedSeed, launchPre]);
 
   // Straight from a finished 82-0 run: his season is the prime, so the first screen is his name. Once per visit.
   const starOpened = useRef(false);
