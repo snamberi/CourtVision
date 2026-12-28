@@ -1,7 +1,7 @@
 .title-parade { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.title-parade small { color: var(--menu-muted, #9aa7bd); }
+.title-parade small { color: var(--menu-muted, var(--c-fg-9aa7bd, #9aa7bd)); }
 .parade-modal { width: min(94vw, 860px); }
-.parade-frame { overflow: hidden; border-radius: 10px; background: #3b4152; }
+.parade-frame { overflow: hidden; border-radius: 10px; background: var(--c-bg-3b4152, #3b4152); }
 .parade-frame .parade-scene { display: block; width: 100%; height: auto; }
 .parade-bus { animation: parade-roll 2.4s steps(6) infinite; }
 .parade-crowd-front { animation: parade-hop .9s steps(3) infinite; }
