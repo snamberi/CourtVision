@@ -36,6 +36,12 @@ self.addEventListener('activate', event => {
 const isHtml = res => (res.headers.get('content-type') || '').includes('text/html');
 const okFor = (url, res) => !!res && res.ok && res.type === 'basic' && (!isHtml(res) || new URL(url, self.location.origin).pathname === '/');
 const put = (name, req, res) => { if (okFor(req.url, res)) caches.open(name).then(c => c.put(req, res)); };
+/*
+ * For a few seconds after an update, part of the host can still lack a new build file. Its "missing" answer carries the
+ * same one-year header as the file itself, so the browser would keep it and the game would stay blank: ask the server
+ * again, past the browser's own cache.
+ */
+const askAgain = (req, res) => (okFor(req.url, res) ? res : fetch(new Request(req, { cache: 'reload' })).catch(() => res));
 
 self.addEventListener('fetch', event => {
   const req = event.request;
@@ -64,7 +70,7 @@ self.addEventListener('fetch', event => {
       if (hit && !isHtml(hit)) return hit;
       // A bad copy from an older worker: drop it and ask the server again.
       if (hit) caches.open(RUNTIME).then(c => c.delete(req));
-      return fetch(req).then(res => { put(RUNTIME, req, res.clone()); return res; });
+      return fetch(req).then(res => askAgain(req, res)).then(res => { put(RUNTIME, req, res.clone()); return res; });
     }));
     return;
   }

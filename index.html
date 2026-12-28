@@ -6,7 +6,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!-- PWA --><link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#0b1018" />
-    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" /><!-- /PWA -->
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <!-- A file the game starts with did not load (it can happen for a few seconds after an update): the service worker
+         fetches a fresh set, then the page opens once more. At most once a minute, like the stale screens in pwa.ts. -->
+    <script>
+      addEventListener('error', function (e) {
+        var s = e.target;
+        if (!s || s.tagName !== 'SCRIPT' || s.type !== 'module') return;
+        try {
+          if (Date.now() - Number(sessionStorage.getItem('cv-stale-reload') || 0) < 60000) return;
+          sessionStorage.setItem('cv-stale-reload', String(Date.now()));
+        } catch (_) { return; }
+        var ready = navigator.serviceWorker && navigator.serviceWorker.register('/sw.js').then(function () { return navigator.serviceWorker.ready; }).catch(function () {});
+        var wait = new Promise(function (done) { setTimeout(done, 8000); });
+        Promise.race([ready || wait, wait]).then(function () { location.reload(); });
+      }, true);
+    </script><!-- /PWA -->
     <!-- AdSense site verification (keep in sync with AD_CONFIG.adsenseClient). Inert: loads nothing and sets no cookies;
          network loading follows the runtime advertising policy. -->
     <meta name="google-adsense-account" content="ca-pub-4282337217431581" />
