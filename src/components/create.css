@@ -101,3 +101,22 @@
 .tm-preview ol { margin: 6px 0 0; padding-left: 20px; columns: 2; font-size: 13px; }
 .tm-preview b { color: var(--c-fg-ffd166, #ffd166); }
 @media (max-width: 560px) { .tm-preview ol { columns: 1; } }
+
+/* Simple New franchise: three league tiles, season and difficulty in one row, the rest in rows that open. */
+.create-back { display: flex; }
+.create-leagues .create-choice { min-height: 0; }
+.create-basics { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); align-items: start; gap: 16px; }
+.create-basics .create-segment { display: flex; }
+.create-basics .create-segment button { min-height: 40px; }
+.create-page .page-fold section { display: grid; gap: 10px; }
+.create-page .page-fold section h3 { margin: 4px 0 0; font-size: 14px; }
+.create-name { max-width: 420px; }
+.create-page .page-fold .create-toggles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 860px) { .create-page .create-leagues { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 620px) {
+  .create-page .create-leagues { gap: 8px; }
+  .create-page .create-leagues .create-choice { padding: 10px 8px; text-align: center; justify-items: center; }
+  .create-page .create-leagues .create-choice-head { flex-direction: column; justify-content: center; }
+  .create-page .create-leagues .create-choice-blurb { display: none; }
+  .create-basics, .create-page .page-fold .create-toggles { grid-template-columns: 1fr; }
+}

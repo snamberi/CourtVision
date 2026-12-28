@@ -11,7 +11,6 @@ import { SCENARIOS, loadRebuildRecords } from '../simulation/rebuildChallenge';
 import { MOMENTS, momentById } from '../history/moments';
 import '../improvements.css';
 import { DataCredits } from './DataCredits';
-import { DifficultyCards } from './DifficultyCards';
 import { PixelIcon } from './PixelIcon';
 import { Modal } from './Modal';
 import { COUNTRIES } from '../worldGames/data';
@@ -21,6 +20,8 @@ import { WORLD_LEAGUES, WORLD_LEAGUE_IDS, type WorldLeagueId } from '../simulati
 import { gameLengthText } from '../simulation/gameLength';
 import { DEFAULT_CREATE, FEELS, ERA_CHOICES, GAME_COUNTS, LOTTERY_CHOICES, changedCount, summary, type CreateSettings } from '../menu/createSettings';
 import './create.css';
+import { PageBanner } from './page/PageBanner';
+import { Fold } from './page/Fold';
 
 /*
  * New Franchise: one page to set up any GM-mode league. Pick a game (a free franchise, a Rebuild Challenge or the
@@ -106,36 +107,33 @@ export function FranchiseCreate({ onBack, onStart, busy = null, initial = 'free'
 
   const design = readMenuDesign();
   return <div className="create-page franchise-desk" data-environment="franchise">
-    <header className="create-top">
-      <button className="hunt-exit" onClick={onBack}><PixelIcon name="exit" size={16} /> Main Menu</button>
-      <h1>New franchise</h1>
-    </header>
+    <header className="create-back"><button className="page-side" onClick={onBack}><PixelIcon name="exit" size={16} /> Main Menu</button></header>
+    <PageBanner scene="office" title="New franchise" note="Pick a league and press start. The rest can wait." />
 
-    <details className="create-step create-game-options">
-      <summary><span className="create-num">1</span> Game type <strong>{CHALLENGES.find(option => option.id === challenge)?.title}</strong></summary>
+    <Fold title="Game type" icon="ball" note={CHALLENGES.find(option => option.id === challenge)?.title} className="create-game-options">
       <div className="create-choices create-choices-6" role="radiogroup" aria-label="Game">
         {CHALLENGES.map(c => <button key={c.id} role="radio" aria-checked={challenge === c.id} className={`create-choice ${challenge === c.id ? 'selected' : ''}`} onClick={() => setChallenge(c.id)}>
           <span className="create-choice-head"><img alt="" className="desk-mode-art" src={menuArt(challengeArt[c.id], design)} /><b>{c.title}</b><small><PixelIcon name="clock" size={11} /> {c.time}</small></span>
           <span className="create-choice-blurb">{c.blurb}</span>
         </button>)}
       </div>
-    </details>
+    </Fold>
 
     {(challenge === 'free' || challenge === 'dynasty' || challenge === 'decade') && <>
       <section className="create-step" aria-labelledby="create-step-league">
-        <h2 id="create-step-league"><span className="create-num">2</span> Pick a league</h2>
-        <div className="create-choices create-choices-3" role="radiogroup" aria-label="League type">
+        <h2 id="create-step-league">League</h2>
+        <div className="create-choices create-choices-3 create-leagues" role="radiogroup" aria-label="League type">
           <button role="radio" aria-checked={source === 'history' || source === 'csv'} className={`create-choice ${source === 'history' || source === 'csv' ? 'selected' : ''}`} onClick={() => pickSource('history')}>
             <span className="create-choice-head"><ModeIcon mode="league-history" size={36} /><b>Real NBA league</b></span>
-            <span className="create-choice-blurb">Real players, real careers, awards and champions from any season since 1946. From the first game on, your league writes its own history.</span>
+            <span className="create-choice-blurb">Real players from any season since 1946.</span>
           </button>
           <button role="radio" aria-checked={source === 'random'} className={`create-choice ${source === 'random' ? 'selected' : ''}`} onClick={() => pickSource('random')}>
             <span className="create-choice-head"><ModeIcon mode="league-random" size={36} /><b>Random league</b></span>
-            <span className="create-choice-blurb">A freshly generated 30-team league: every player, team and storyline new. Nobody knows who the stars are yet.</span>
+            <span className="create-choice-blurb">Thirty teams, every player new.</span>
           </button>
           <button role="radio" aria-checked={source === 'world'} className={`create-choice ${source === 'world' ? 'selected' : ''}`} onClick={() => pickSource('world')}>
             <span className="create-choice-head"><ModeIcon mode="league-world" size={36} /><b>Other leagues</b></span>
-            <span className="create-choice-blurb">The EuroLeague, China's CBA, Georgia's Superleague or a college conference: real clubs, each league's own rules.</span>
+            <span className="create-choice-blurb">EuroLeague, China, Georgia, college.</span>
           </button>
         </div>
         {source === 'world' && <div className="create-sub">
@@ -146,70 +144,67 @@ export function FranchiseCreate({ onBack, onStart, busy = null, initial = 'free'
           </button>; })}</div>
           <p className="hint-text">Real clubs start with generated rosters. To add real players, open CSV import in Franchise settings and paste their names, teams, heights, positions and per-game stats.</p>
         </div>}
-        {(source === 'history' || source === 'csv') && <div className="create-sub">
-          <label className="create-check"><input type="checkbox" checked={source === 'csv'} onChange={e => setSource(e.target.checked ? 'csv' : 'history')} /> Use my own data instead (import a CSV after the league opens)</label>
-          {historical && <DataCredits compact />}
-        </div>}
       </section>
 
       <section className="create-step" aria-labelledby="create-step-basics">
-        <h2 id="create-step-basics"><span className="create-num">3</span> The basics</h2>
-        <div className="create-fields">
-          <label className="create-field"><span>League name</span>
-            <span className="create-inline"><input className="year-input" value={name} maxLength={40} onChange={e => setName(e.target.value)} placeholder="e.g. My Dynasty" />
-              <button type="button" title="A random name" aria-label="Pick a random name" onClick={() => setName(NAMES[Math.floor(Math.random() * NAMES.length)])}><PixelIcon name="shuffle" size={14} /></button></span>
-          </label>
+        <h2 id="create-step-basics" className="sr-only">Season and difficulty</h2>
+        <div className="create-basics">
           {source !== 'csv' && <label className="create-field"><span>Starting season</span>
             {historical
               ? <select className="year-input" value={historyYear} onChange={e => { setHistoryYear(e.target.value); setMoment(null); }}>{HISTORY_START_YEARS.map(y => <option key={y} value={y}>{seasonName(y)}</option>)}</select>
               : <select className="year-input" value={randomYear} onChange={e => setRandomYear(e.target.value)}>{randomYears.map(y => <option key={y} value={y}>{seasonName(y)}</option>)}</select>}
-            <small>{historical ? (Number(historyYear) > 1946 ? `History begins in 1947 and runs through ${seasonName(Number(historyYear) - 1)}.` : 'This is the first season in the NBA archive.') : 'Only sets the calendar: every player is new.'}</small>
           </label>}
           <div className="create-field"><span>Difficulty</span>
-            <DifficultyCards value={difficulty} onChange={setDifficulty} options={DIFFICULTIES.map((d, i) => ({ id: d.id, name: d.label, blurb: d.blurb, level: i + 1 + (i === 2 ? 1 : 0) }))} />
+            <div className="create-segment" role="radiogroup" aria-label="Difficulty">{DIFFICULTIES.map(d =>
+              <button key={d.id} type="button" role="radio" aria-checked={difficulty === d.id} className={difficulty === d.id ? 'selected' : ''} onClick={() => setDifficulty(d.id)}>{d.label}</button>)}</div>
+            <small>{DIFFICULTIES.find(d => d.id === difficulty)!.blurb}</small>
           </div>
         </div>
       </section>
 
-      {historical && <section className="create-step" aria-labelledby="create-step-moments">
-        <h2 id="create-step-moments"><span className="create-num">★</span> Or start at a famous moment</h2>
-        <p className="hint-text">Pick one and you take over that team in that season. Everything else below still applies.</p>
+      {historical && <Fold title="Famous moments" icon="dream" note={moment ? momentById(moment)?.title : 'Take over a team at a turning point'}>
         <div className="moment-grid" role="radiogroup" aria-label="Famous moments">
           {MOMENTS.map(m => <button key={m.id} role="radio" aria-checked={moment === m.id} className={`moment-card ${moment === m.id ? 'selected' : ''}`}
             onClick={() => { if (moment === m.id) { setMoment(null); return; } setMoment(m.id); setHistoryYear(String(m.year)); setName(n => (autoName(n) ? m.title : n)); }}>
             <span className="moment-year">{seasonName(m.year)} · {m.team}</span><b>{m.title}</b><small>{m.blurb}</small>
           </button>)}
         </div>
-      </section>}
+      </Fold>}
 
-      {historical && <section className="create-step" aria-labelledby="create-step-real">
-        <h2 id="create-step-real"><span className="create-num">4</span> Real league options</h2>
+      <Fold title="League options" icon="settings" note={source === 'csv' ? 'Your own data' : [name.trim() || 'My League', changed ? `${changed} setting${changed > 1 ? 's' : ''} changed` : 'standard rules', asScout && 'start as a scout'].filter(Boolean).join(' · ')}>
+        <label className="create-field create-name"><span>League name</span>
+          <span className="create-inline"><input className="year-input" value={name} maxLength={40} onChange={e => setName(e.target.value)} placeholder="e.g. My Dynasty" />
+            <button type="button" className="page-side" title="A random name" aria-label="Pick a random name" onClick={() => setName(NAMES[Math.floor(Math.random() * NAMES.length)])}><PixelIcon name="shuffle" size={14} /></button></span>
+        </label>
+        {historical && <section aria-labelledby="create-step-real"><h3 id="create-step-real">Real players</h3>
         <div className="create-toggles">
           <Toggle on={realDevelopment} set={setRealDevelopment} title="Real player development" blurb={realDevelopment ? 'Real players rise and decline along their real careers.' : "Real players develop through Court Vision's own systems."} />
           <Toggle on={forceRosters} set={setForceRosters} title="Historical rosters" blurb={forceRosters ? 'Every AI team takes the floor with its real roster each season, real trades included, until the data runs out. They make no other trades.' : 'Rosters start real, then change through your league.'} />
           {forceRosters && <Toggle on={userTeamToo} set={setUserTeamToo} title="Your team too" blurb={userTeamToo ? 'Your team also resets to its real roster every season and makes its real trades. Your own signings and draft picks will not stay.' : 'Your team is yours: it keeps whoever you draft, sign and trade for.'} />}
           <Toggle on={allPlayers} set={setAllPlayers} title="Every real player" blurb={allPlayers ? `Players who retired before the ${seasonName(historyYear)} season are in, with their careers and honours.` : 'Only players active at the start (and those to come).'} />
         </div>
-      </section>}
-
-      <section className="create-step" aria-labelledby="create-step-settings">
-        <h2 id="create-step-settings"><span className="create-num">{historical ? 5 : 4}</span> League settings</h2>
+        </section>}
+        <section aria-labelledby="create-step-settings"><h3 id="create-step-settings">Rules</h3>
         <div className="create-settings-row">
           <ul className="create-chips">{summary(settings, source === 'random' || source === 'world').filter(t => source !== 'world' || !/World Games/.test(t)).map(t => <li key={t}>{t}</li>)}</ul>
-          <button onClick={() => setEditing(true)}><PixelIcon name="settings" size={14} /> League settings{changed ? ` (${changed} changed)` : ''}</button>
+          <button className="page-side" onClick={() => setEditing(true)}><PixelIcon name="settings" size={14} /> League settings{changed ? ` (${changed} changed)` : ''}</button>
         </div>
-        <p className="hint-text">Optional: change the game's rules before the first tip-off. Everything can be changed later in the league's Settings.</p>
-      </section>
+        <p className="hint-text">You can change these later too.</p>
+        </section>
+        <section aria-labelledby="create-step-role"><h3 id="create-step-role">Your role</h3>
+          <div className="create-toggles">
+            <Toggle on={asScout} set={setAsScout} title="Start as a scout" blurb={asScout ? 'Season one you run the draft and scouting while the GM above you makes the trades. Earn assistant GM, then the GM job (or take one somewhere else).' : 'Off: you are the general manager from day one.'} />
+          </div>
+        </section>
+        {(source === 'history' || source === 'csv') && <section className="create-sub">
+          <label className="create-check"><input type="checkbox" checked={source === 'csv'} onChange={e => setSource(e.target.checked ? 'csv' : 'history')} /> Use my own data instead (import a CSV after the league opens)</label>
+        </section>}
+      </Fold>
+      {historical && <DataCredits compact />}
     </>}
 
-    {(challenge === 'free' || challenge === 'dynasty' || challenge === 'decade') && <section className="create-step" aria-labelledby="create-step-role">
-      <h2 id="create-step-role"><span className="create-num"><PixelIcon name="up" size={14} /></span> Your role</h2>
-      <div className="create-toggles">
-        <Toggle on={asScout} set={setAsScout} title="GM Career: start as a scout" blurb={asScout ? 'Season one you run the draft and scouting while the GM above you makes the trades. Earn assistant GM, then the GM job (or take one somewhere else).' : 'You start as the general manager, with every decision yours.'} />
-      </div>
-    </section>}
     {challenge === 'rebuild' && <section className="create-step" aria-labelledby="create-step-rebuild">
-      <h2 id="create-step-rebuild"><span className="create-num">2</span> Choose your rebuild</h2>
+      <h2 id="create-step-rebuild">Choose your rebuild</h2>
       <div className="rb-scenarios" role="radiogroup" aria-label="Rebuild scenarios">{SCENARIOS.map(s => { const rec = records[s.id]; return <button key={s.id} role="radio" aria-checked={scenario === s.id} className={`rb-scenario ${scenario === s.id ? 'selected' : ''}`} onClick={() => setScenario(s.id)}>
         <small>{seasonName(s.startYear)} · {s.team} · {s.seasons} seasons · {s.difficulty}</small><b>{s.title}</b><span>{s.blurb}</span>
         <small>{rec ? `${'★'.repeat(rec.stars)}${'☆'.repeat(3 - rec.stars)} · best ${rec.best.toLocaleString()}${rec.titleIn ? ` · title in year ${rec.titleIn}` : ''}` : 'Not played yet'}</small></button>; })}</div>
@@ -217,7 +212,7 @@ export function FranchiseCreate({ onBack, onStart, busy = null, initial = 'free'
     </section>}
 
     {challenge === 'worldgames' && <section className="create-step" aria-labelledby="create-step-wg">
-      <h2 id="create-step-wg"><span className="create-num">2</span> Pick the Games and your country</h2>
+      <h2 id="create-step-wg">Pick the Games and your country</h2>
       <label className="create-field"><span>Your country</span>
         <select className="year-input" value={wgCountry} onChange={e => setWgCountry(e.target.value)}>{COUNTRIES.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}</select>
         <small>Pick from your country's real players {wgGames === 'fantasy' ? 'of all time' : 'of that season'}; empty spots go to home-league players. No contracts, trades or free agency here: pick twelve and play.</small>
@@ -230,12 +225,12 @@ export function FranchiseCreate({ onBack, onStart, busy = null, initial = 'free'
     </section>}
 
     {challenge === 'timeMachine' && <section className="create-step" aria-labelledby="create-step-tm">
-      <h2 id="create-step-tm"><span className="create-num">2</span> Pick a team and a year</h2>
+      <h2 id="create-step-tm">Pick a team and a year</h2>
       <Suspense fallback={<p className="hint-text">Loading NBA history…</p>}><TimeMachinePicker onChange={setTm} /></Suspense>
     </section>}
 
     {challenge === 'draft' && <section className="create-step" aria-labelledby="create-step-draft">
-      <h2 id="create-step-draft"><span className="create-num">2</span> How it works</h2>
+      <h2 id="create-step-draft">How it works</h2>
       <ol className="create-steps-list">
         <li><b>Pick your team and the rules' era</b> in the draft room.</li>
         <li><b>Draft thirteen rounds</b> against AI GMs who build for need, from every player in history at his best.</li>

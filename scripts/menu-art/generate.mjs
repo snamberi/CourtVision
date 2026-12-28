@@ -12,6 +12,8 @@ import { minigame, miniNames } from './minigames.mjs';
 import { equipment, equipmentNames, chrome } from './equipment.mjs';
 import { railInks, sideline } from './sidelines.mjs';
 import { icon, iconNames, scene, sceneNames } from './scenes.mjs';
+import { pageScene, pageSceneNames } from './pageScenes.mjs';
+import { pageIcon, pageIconNames } from './pageIcons.mjs';
 
 const out = fileURLToPath(new URL('../../src/assets/menu/', import.meta.url));
 
@@ -37,4 +39,6 @@ for (const [style,palette] of Object.entries(palettes)) {
   for (const name of sceneNames) write(scene(style,name),jewel,join(dir,name+'.webp'));
   for (const name of iconNames) write(icon(style,name),jewel,join(dir,name+'.webp'));
   write(sideline(style),railInks[style],join(dir,'sideline.webp'));
+  for (const name of pageSceneNames) write(pageScene(name),palette,join(dir,'scene-'+name+'.webp'));
+  for (const name of pageIconNames) write(pageIcon(name),palette,join(dir,'icon-'+name+'.webp'));
 }

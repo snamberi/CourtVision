@@ -33,8 +33,8 @@ export function CareerRecordChase({ history, meta, world, busy, onChoice }: {
 }) {
   const stats = world.phase === 'inSeason' ? findPlayer(world.league, world.extras, meta.playerId)?.player.seasonStats : undefined;
   const chases = useMemo(() => careerRecordChases(history, meta.years, stats), [history, meta.years, stats]);
-  return <section className="cv-panel career-plan-wide">
-    <h3 className="hunt-subhead">All-time record chase</h3>
+  return <section>
+    <h4>All-time record chase</h4>
     {chases.every(row => !row.total) && <p className="hint-text">Play regular-season games to see who is next on the all-time lists.</p>}
     <ul className="career-record-notes">{chases.filter(row => row.total).map(row => <li key={row.stat}>
       <strong>{row.stat} · #{row.rank?.toLocaleString()}</strong>
@@ -79,53 +79,68 @@ export function CareerLegacyChoices({ meta, world }: { meta: CareerMeta; world?:
   </>;
 }
 
-export function CareerSeasonChoices({ meta, world, busy, onChoice }: {
-  meta: CareerMeta; world: CareerWorld; busy: boolean; onChoice: (choice: CareerChoice) => void;
-}) {
+interface ChoiceProps { meta: CareerMeta; world: CareerWorld; busy: boolean; onChoice: (choice: CareerChoice) => void }
+
+/** How he plays and who he guards. */
+export function CareerPlaystyleChoice({ meta, busy, onChoice }: Omit<ChoiceProps, 'world'>) {
+  if (meta.weekly) return null;
+  const style = meta.playstyle ?? { offense: 'balanced', defense: 'position' };
+  const disabled = busy || meta.autopilot;
+  return <section><h4>Playstyle</h4>
+    <div className="career-data-controls">
+      <label>Offensive role <select disabled={disabled} value={style.offense} onChange={e => onChoice({ type: 'playstyle', style: { ...style, offense: e.target.value as CareerPlaystyle['offense'] } })}>
+        {Object.entries(CAREER_OFFENSE).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></label>
+      <label>Defensive assignment <select disabled={disabled} value={style.defense} onChange={e => onChoice({ type: 'playstyle', style: { ...style, defense: e.target.value as CareerPlaystyle['defense'] } })}>
+        {Object.entries(CAREER_DEFENSE).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></label>
+    </div>
+  </section>;
+}
+
+/** A veteran can take a younger teammate under his wing. */
+export function CareerMenteeChoice({ meta, world, busy, onChoice }: ChoiceProps) {
+  const mentees = eligibleCareerMentees(world, meta);
+  if (meta.weekly || !mentees.length) return null;
+  return <section><h4>Mentor a younger teammate</h4>
+    <label>Player to mentor <select disabled={busy || meta.autopilot} value={mentees.some(p => p.playerId === meta.mentee?.playerId) ? meta.mentee?.playerId : ''}
+      onChange={e => e.target.value && onChoice({ type: 'mentor', playerId: e.target.value })}>
+      <option value="" disabled>Choose a teammate</option>{mentees.map(player => <option key={player.playerId} value={player.playerId}>{player.playerId} · Age {player.age}</option>)}
+    </select></label>
+  </section>;
+}
+
+/** Only there in a summer his country calls, so it stays in the open. */
+export function CareerInvitation({ meta, world, busy, onChoice }: ChoiceProps) {
+  const invitation = useMemo(() => !meta.weekly ? careerWorldInvitation(world, meta) : undefined, [world, meta]);
+  if (!invitation) return null;
+  const disabled = busy || meta.autopilot;
+  return <section className="cv-panel career-plan-wide career-decision"><h3 className="hunt-subhead">World Games invitation</h3>
+    <p>{invitation.year} · {invitation.city} · {invitation.country}</p>
+    <div className="career-actions">
+      <button type="button" className="arena-secondary" disabled={disabled} aria-pressed={invitation.decision === true}
+        onClick={() => onChoice({ type: 'international', year: invitation.year, play: true })}>Represent {invitation.country}</button>
+      <button type="button" className="arena-secondary" disabled={disabled} aria-pressed={invitation.decision === false}
+        onClick={() => onChoice({ type: 'international', year: invitation.year, play: false })}>Rest this summer</button>
+    </div>
+  </section>;
+}
+
+/** A separate save with a second rookie. */
+export function CareerDuoStart({ meta, world, busy, onChoice }: ChoiceProps) {
   const [name, setName] = useState('');
   const [teamId, setTeamId] = useState('');
   const [build, setBuild] = useState<keyof typeof DUO_BUILDS>('creator');
-  const style = meta.playstyle ?? { offense: 'balanced', defense: 'position' };
-  const invitation = useMemo(() => !meta.weekly ? careerWorldInvitation(world, meta) : undefined, [world, meta]);
-  const mentees = eligibleCareerMentees(world, meta);
-  const disabled = busy || meta.autopilot;
-  return <>
-    {!meta.weekly && <section className="cv-panel career-plan-wide"><h3 className="hunt-subhead">Playstyle</h3>
-      <div className="career-data-controls">
-        <label>Offensive role <select disabled={disabled} value={style.offense} onChange={e => onChoice({ type: 'playstyle', style: { ...style, offense: e.target.value as CareerPlaystyle['offense'] } })}>
-          {Object.entries(CAREER_OFFENSE).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></label>
-        <label>Defensive assignment <select disabled={disabled} value={style.defense} onChange={e => onChoice({ type: 'playstyle', style: { ...style, defense: e.target.value as CareerPlaystyle['defense'] } })}>
-          {Object.entries(CAREER_DEFENSE).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></label>
-      </div>
-    </section>}
-    {!meta.weekly && !!mentees.length && <section className="cv-panel career-plan-wide"><h3 className="hunt-subhead">Mentor a younger teammate</h3>
-      <label>Player to mentor <select disabled={disabled} value={mentees.some(p => p.playerId === meta.mentee?.playerId) ? meta.mentee?.playerId : ''}
-        onChange={e => e.target.value && onChoice({ type: 'mentor', playerId: e.target.value })}>
-        <option value="" disabled>Choose a teammate</option>{mentees.map(player => <option key={player.playerId} value={player.playerId}>{player.playerId} · Age {player.age}</option>)}
-      </select></label>
-    </section>}
-    {invitation && <section className="cv-panel career-plan-wide"><h3 className="hunt-subhead">World Games invitation</h3>
-      <p>{invitation.year} · {invitation.city} · {invitation.country}</p>
-      <div className="career-actions">
-        <button type="button" className="arena-secondary" disabled={disabled} aria-pressed={invitation.decision === true}
-          onClick={() => onChoice({ type: 'international', year: invitation.year, play: true })}>Represent {invitation.country}</button>
-        <button type="button" className="arena-secondary" disabled={disabled} aria-pressed={invitation.decision === false}
-          onClick={() => onChoice({ type: 'international', year: invitation.year, play: false })}>Rest this summer</button>
-      </div>
-    </section>}
-    {canStartCareerDuo(meta, world) && <details className="cv-panel career-plan-wide career-options">
-      <summary>Start a two-player Career</summary>
-      <p className="hint-text">Create a separate save with a second rookie as a teammate or rival.</p>
-      <div className="career-data-controls">
-        <label>Second rookie name <input value={name} maxLength={40} onChange={e => setName(e.target.value)} /></label>
-        <label>Build <select value={build} onChange={e => setBuild(e.target.value as typeof build)}>
-          {Object.entries(DUO_BUILDS).map(([key, value]) => <option key={key} value={key}>{value.label}</option>)}</select></label>
-        <label>Starting team <select value={teamId} onChange={e => setTeamId(e.target.value)}>
-          <option value="">Choose a team</option>{world.league.teams.map(team => <option key={team.teamId} value={team.teamId}>{team.name}</option>)}</select></label>
-      </div>
-      <button type="button" className="arena-secondary" disabled={disabled || !teamId || !name.trim()}
-        onClick={() => onChoice({ type: 'duo', name, teamId, build })}>Create duo save</button>
-    </details>}
-    <CareerLegacyChoices meta={meta} world={world} />
-  </>;
+  if (!canStartCareerDuo(meta, world)) return null;
+  return <details className="career-options">
+    <summary>Start a two-player Career</summary>
+    <p className="hint-text">Create a separate save with a second rookie as a teammate or rival.</p>
+    <div className="career-data-controls">
+      <label>Second rookie name <input value={name} maxLength={40} onChange={e => setName(e.target.value)} /></label>
+      <label>Build <select value={build} onChange={e => setBuild(e.target.value as typeof build)}>
+        {Object.entries(DUO_BUILDS).map(([key, value]) => <option key={key} value={key}>{value.label}</option>)}</select></label>
+      <label>Starting team <select value={teamId} onChange={e => setTeamId(e.target.value)}>
+        <option value="">Choose a team</option>{world.league.teams.map(team => <option key={team.teamId} value={team.teamId}>{team.name}</option>)}</select></label>
+    </div>
+    <button type="button" className="arena-secondary" disabled={busy || meta.autopilot || !teamId || !name.trim()}
+      onClick={() => onChoice({ type: 'duo', name, teamId, build })}>Create duo save</button>
+  </details>;
 }
