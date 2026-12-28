@@ -1,5 +1,6 @@
+// @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /*
  * For a few seconds after an update the host can answer "missing" for a new build file, and the browser keeps that
@@ -62,39 +63,69 @@ describe('a build file the host did not have yet', () => {
 
 describe('the page when a file it starts with did not load', () => {
   const html = readFileSync('index.html', 'utf8'), code = /<script>\s*(addEventListener\('error'[\s\S]*?)<\/script>/.exec(html)![1];
-  function page(ready: Promise<unknown> | null, storage: Map<string, string> | null = new Map()) {
-    let fire: (e: unknown) => void = () => {};
-    const reload = vi.fn(), register = vi.fn(async () => ({}));
+  const ENTRY = `${SITE}/assets/index-1.js`, DEEP = `${SITE}/assets/friends-1.js`;
+  /** `missing(n)`: which files the server still lacks at the n-th round of asking. */
+  function page(missing: (round: number) => string[] = () => [], storage: Map<string, string> | null = new Map()) {
+    document.body.innerHTML = '<div id="root"></div>';
+    let fire: (e: unknown) => void = () => {}, round = 0;
+    const reload = vi.fn(), asked: string[] = [];
     const sessionStorage = { getItem: (k: string) => { if (!storage) throw new Error('blocked'); return storage.get(k) ?? null; }, setItem: (k: string, v: string) => { storage!.set(k, v); } };
-    new Function('addEventListener', 'sessionStorage', 'navigator', 'location', code)((_n: string, f: typeof fire, capture: boolean) => { expect(capture).toBe(true); fire = f; },
-      sessionStorage, ready ? { serviceWorker: { register, ready } } : {}, { reload });
-    return { fire: (tagName = 'SCRIPT', type = 'module') => fire({ target: { tagName, type } }), reload, register };
+    const fetchFile = async (u: string, o: RequestInit) => { expect(o.cache).toBe('reload'); if (u === ENTRY) round += 1; asked.push(u); return { ok: !missing(round).includes(u) }; };
+    const performance = { getEntriesByType: () => [ENTRY, DEEP, `${SITE}/assets/index-1.css`, 'https://other.test/assets/a.js'].map(name => ({ name })) };
+    new Function('addEventListener', 'sessionStorage', 'location', 'fetch', 'performance', code)((_n: string, f: typeof fire, capture: boolean) => { expect(capture).toBe(true); fire = f; },
+      sessionStorage, { reload, origin: SITE }, fetchFile, performance);
+    return { fire: (tagName = 'SCRIPT', type = 'module') => fire({ target: { tagName, type, src: ENTRY } }), reload, asked, text: () => document.getElementById('root')!.textContent };
   }
-  it('gets a fresh set from the service worker and opens once more, not in a loop', async () => {
-    const p = page(Promise.resolve({}));
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('says so, asks for the files again past the browser cache, and opens again', async () => {
+    const p = page();
     p.fire();
-    await vi.waitFor(() => expect(p.reload).toHaveBeenCalledTimes(1));
-    expect(p.register).toHaveBeenCalledWith('/sw.js');
-    p.fire();
-    await new Promise(r => setTimeout(r, 20));
+    expect(p.text()).toContain('Getting the newest version');
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(p.asked).toEqual([ENTRY, DEEP]);
     expect(p.reload).toHaveBeenCalledTimes(1);
   });
-  it('still opens once more in a browser without service workers', async () => {
-    vi.useFakeTimers();
-    const p = page(null);
+  it('waits until the server has every file before it opens again', async () => {
+    const p = page(round => (round < 3 ? [DEEP] : []));
     p.fire();
-    await vi.advanceTimersByTimeAsync(7900);
+    await vi.advanceTimersByTimeAsync(3200);
     expect(p.reload).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(3000);
     expect(p.reload).toHaveBeenCalledTimes(1);
-    vi.useRealTimers();
   });
-  it('leaves other errors alone, and never loops when storage is blocked', async () => {
-    const p = page(Promise.resolve({})), blocked = page(Promise.resolve({}), null);
-    p.fire('IMG', ''); p.fire('SCRIPT', 'text/javascript'); blocked.fire();
-    await new Promise(r => setTimeout(r, 20));
+  it('opens again anyway when the page itself names files that are gone', async () => {
+    const p = page(() => [ENTRY]);
+    p.fire();
+    await vi.advanceTimersByTimeAsync(16_000);
+    expect(p.reload).toHaveBeenCalledTimes(1);
+  });
+  it('never loops: after five openings in three minutes it leaves a button', async () => {
+    const storage = new Map<string, string>();
+    for (let i = 0; i < 5; i++) { const p = page(() => [], storage); p.fire(); await vi.advanceTimersByTimeAsync(1100); expect(p.reload).toHaveBeenCalledTimes(1); }
+    const p = page(() => [], storage);
+    p.fire();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(p.reload).not.toHaveBeenCalled();
+    document.querySelector('button')!.click();
+    expect(p.reload).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(180_000);
+    const later = page(() => [], storage);
+    later.fire();
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(later.reload).toHaveBeenCalledTimes(1);
+  });
+  it('leaves other errors alone, and only shows the button when storage is blocked', async () => {
+    const p = page();
+    p.fire('IMG', ''); p.fire('SCRIPT', 'text/javascript');
+    expect(p.text()).toBe('');
+    const blocked = page(() => [], null);
+    blocked.fire();
+    await vi.advanceTimersByTimeAsync(20_000);
     expect(p.reload).not.toHaveBeenCalled();
     expect(blocked.reload).not.toHaveBeenCalled();
+    expect(blocked.text()).toContain('Try again');
   });
   it('is not part of the Windows edition', () => {
     expect(html.indexOf("addEventListener('error'")).toBeGreaterThan(html.indexOf('<!-- PWA -->'));

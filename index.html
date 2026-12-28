@@ -7,19 +7,39 @@
     <!-- PWA --><link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#0b1018" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
-    <!-- A file the game starts with did not load (it can happen for a few seconds after an update): the service worker
-         fetches a fresh set, then the page opens once more. At most once a minute, like the stale screens in pwa.ts. -->
+    <!-- A file the game starts with did not load (it can happen for a few seconds after an update): say so instead of a
+         blank page, ask the server for the files again past the browser's own cache, and open the page again once they
+         are all there. After five openings in three minutes it stops and leaves a button. -->
     <script>
       addEventListener('error', function (e) {
         var s = e.target;
         if (!s || s.tagName !== 'SCRIPT' || s.type !== 'module') return;
+        var root = document.getElementById('root'), note = document.createElement('p'), tries = 0, past = [];
+        note.setAttribute('role', 'status');
+        note.style.cssText = 'font:16px system-ui;color:#f4f0e6;text-align:center;margin:0;padding:40vh 24px 0';
+        note.textContent = 'Getting the newest version of Court Vision…';
+        if (root) root.replaceChildren(note);
+        function stop() {
+          note.textContent = 'Court Vision did not load. ';
+          var again = document.createElement('button');
+          again.textContent = 'Try again';
+          again.onclick = function () { location.reload(); };
+          note.appendChild(again);
+        }
         try {
-          if (Date.now() - Number(sessionStorage.getItem('cv-stale-reload') || 0) < 60000) return;
-          sessionStorage.setItem('cv-stale-reload', String(Date.now()));
-        } catch (_) { return; }
-        var ready = navigator.serviceWorker && navigator.serviceWorker.register('/sw.js').then(function () { return navigator.serviceWorker.ready; }).catch(function () {});
-        var wait = new Promise(function (done) { setTimeout(done, 8000); });
-        Promise.race([ready || wait, wait]).then(function () { location.reload(); });
+          past = JSON.parse(sessionStorage.getItem('cv-start-tries') || '[]').filter(function (t) { return Date.now() - t < 180000; });
+          sessionStorage.setItem('cv-start-tries', JSON.stringify(past.concat(Date.now())));
+        } catch (_) { return stop(); }
+        if (past.length >= 5) return stop();
+        (function ask() {
+          tries += 1;
+          setTimeout(function () {
+            var files = performance.getEntriesByType('resource').map(function (r) { return r.name; }).filter(function (n) { return n.indexOf(location.origin + '/assets/') === 0 && /\.js$/.test(n); });
+            if (files.indexOf(s.src) < 0) files.push(s.src);
+            Promise.all(files.map(function (f) { return fetch(f, { cache: 'reload' }).then(function (r) { return r.ok; }, function () { return false; }); }))
+              .then(function (ok) { if (tries < 5 && ok.indexOf(false) >= 0) ask(); else location.reload(); });
+          }, 1000 * tries);
+        })();
       }, true);
     </script><!-- /PWA -->
     <!-- AdSense site verification (keep in sync with AD_CONFIG.adsenseClient). Inert: loads nothing and sets no cookies;
