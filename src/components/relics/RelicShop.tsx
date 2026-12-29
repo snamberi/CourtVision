@@ -11,6 +11,7 @@ import { RelicArt } from './RelicArt';
 import { RewardedSpin } from './RewardedSpin';
 import { AllShopLooks, TodaysLooks } from './ShopCosmetics';
 import { WEEKLY_LOOKS } from '../../relics/weeklyLooks';
+import { FanFund } from './FanFund';
 import { AllWeeklyLooks, WeeklyLooks } from './WeeklyLooks';
 import { Price, ShopItem, type ShopProps } from './shopParts';
 import { lookOffers, pct, shopChangesAt, shownLuck } from './relicText';
@@ -57,6 +58,8 @@ export function RelicShop({ state, commit, busy, discount, onSpin }: ShopProps &
       </div>
       {!offers.length && !lookOffers(state).length && <p className="pg-text">Nothing left to sell you today. Impressive.</p>}
     </Section>
+
+    <FanFund state={state} commit={commit} busy={busy} />
 
     <Folds label="More in the shop">
       <Fold art="icon-hanger" title="All weekly looks" note={`${WEEKLY_LOOKS.filter(l => owned.includes(l.key)).length} of ${WEEKLY_LOOKS.length} owned · from 300 coins`}><AllWeeklyLooks state={state} /></Fold>

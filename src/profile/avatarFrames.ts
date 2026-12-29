@@ -11,7 +11,7 @@ import { PASS_FRAMES, rankedPassHow, type RankedPassFrameId } from './rankedPass
  * The list is append-only: a frame's place in it is part of the look code (avatarCode.ts).
  */
 
-export type AvatarFrameId = 'none' | 'laurel' | 'hoopnet' | 'stitched' | 'rookie' | 'courtside' | 'neon' | 'blaze' | 'dragon' | 'celestial' | 'bronzeCrest' | 'silverWings' | 'goldCrown' | 'undefeated' | 'perfectGold' | 'sovereign' | 'founding' | 'glitch' | 'frozen' | 'inferno' | 'cobweb' | 'giftWrap' | 'clock10' | 'clock50' | 'clock100' | 'clock500' | RankedPassFrameId;
+export type AvatarFrameId = 'none' | 'laurel' | 'hoopnet' | 'stitched' | 'rookie' | 'courtside' | 'neon' | 'blaze' | 'dragon' | 'celestial' | 'bronzeCrest' | 'silverWings' | 'goldCrown' | 'undefeated' | 'perfectGold' | 'sovereign' | 'founding' | 'glitch' | 'frozen' | 'inferno' | 'cobweb' | 'giftWrap' | 'clock10' | 'clock50' | 'clock100' | 'clock500' | 'snowglobe' | 'crowdwave' | 'confetti' | 'foamfingers' | 'fanscarf' | 'floodlights' | RankedPassFrameId;
 export interface AvatarFrameDef {
   id: AvatarFrameId; name: string; blurb: string;
   /** How it opens: a level, trophies, or one of these leaderboard honors. */
@@ -62,6 +62,13 @@ export const AVATAR_FRAMES: AvatarFrameDef[] = [
   { id: 'laurel', name: 'Laurel wreath', blurb: 'Gold leaves tied with a ribbon. Relic Shop.', shop: 'look-avatarFrame-laurel' },
   { id: 'hoopnet', name: 'Rim and net', blurb: 'An orange rim with the net flying. Relic Shop.', shop: 'look-avatarFrame-hoopnet' },
   { id: 'stitched', name: 'Game leather', blurb: 'Pebbled leather and white stitches. Relic Shop.', shop: 'look-avatarFrame-stitched' },
+  // The fan fund's monthly frames (relics/fanFund.ts).
+  { id: 'snowglobe', name: 'Snow globe', blurb: 'Snow falling behind glass on a wooden stand. Fan fund.', shop: 'fund-snowglobe' },
+  { id: 'crowdwave', name: 'Crowd wave', blurb: 'A full ring of fans with their hands up. Fan fund.', shop: 'fund-crowdwave' },
+  { id: 'confetti', name: 'Confetti storm', blurb: 'Paper and streamers from every side. Fan fund.', shop: 'fund-confetti' },
+  { id: 'foamfingers', name: 'Foam fingers', blurb: 'Big foam hands pointing up from the stands. Fan fund.', shop: 'fund-foamfingers' },
+  { id: 'fanscarf', name: 'Fan scarf', blurb: 'A knitted scarf wrapped all the way round. Fan fund.', shop: 'fund-fanscarf' },
+  { id: 'floodlights', name: 'Floodlights', blurb: 'Four light towers aimed at you. Fan fund.', shop: 'fund-floodlights' },
 ];
 export const avatarFrameDef = (id: string | null | undefined) => AVATAR_FRAMES.find(f => f.id === id) ?? AVATAR_FRAMES[0];
 
@@ -77,4 +84,4 @@ export function avatarFrameOpen(f: AvatarFrameDef, ctx: { level: number; trophie
   if (f.trophies != null) return ctx.trophies >= f.trophies;
   return ctx.level >= (f.level ?? 1);
 }
-export const avatarFrameHow = (f: AvatarFrameDef) => f.passTier != null ? rankedPassHow(f.passTier) : f.hours != null ? `Play ${f.hours} hours` : f.shop?.startsWith('look-') ? 'Relic Shop' : f.shop ? (f.shop.startsWith('evt-halloween-') ? 'Spooky Season event shop' : 'Winter Wonderland event shop') : f.season ? seasonHow(f.season) : f.staff ? 'Game Owner only' : f.account ? 'Create a free account' : f.modes ? (f.id === 'perfectGold' ? 'Go 98-0' : 'Go 82-0') : f.honors ? f.blurb.split(': ')[1] ?? 'Ranked' : f.trophies != null ? `${f.trophies.toLocaleString()} trophies` : f.level && f.level > 1 ? `Level ${f.level}` : 'Everyone';
+export const avatarFrameHow = (f: AvatarFrameDef) => f.passTier != null ? rankedPassHow(f.passTier) : f.hours != null ? `Play ${f.hours} hours` : f.shop?.startsWith('look-') ? 'Relic Shop' : f.shop?.startsWith('fund-') ? 'Fan fund' : f.shop ? (f.shop.startsWith('evt-halloween-') ? 'Spooky Season event shop' : 'Winter Wonderland event shop') : f.season ? seasonHow(f.season) : f.staff ? 'Game Owner only' : f.account ? 'Create a free account' : f.modes ? (f.id === 'perfectGold' ? 'Go 98-0' : 'Go 82-0') : f.honors ? f.blurb.split(': ')[1] ?? 'Ranked' : f.trophies != null ? `${f.trophies.toLocaleString()} trophies` : f.level && f.level > 1 ? `Level ${f.level}` : 'Everyone';

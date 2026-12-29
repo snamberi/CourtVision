@@ -205,6 +205,41 @@ export function frameArtwork(id: AvatarFrameId): { under?: ReactNode; over: Reac
       {[0, 90, 180, 270].map(a => <g key={a} transform={`rotate(${a} 50 50)`}><path d="M50 4.500V17M38 6Q43 12 41 19M62 6Q57 12 59 19" fill="none" stroke="#1b100b" strokeWidth="1.600" /></g>)}
       <circle cx="50" cy="50" r="35.500" fill="none" stroke="#fff6e4" strokeWidth="1.100" strokeDasharray="3 2.200" /><circle cx="50" cy="50" r="42.800" fill="none" stroke="#fff6e4" strokeWidth="1.100" strokeDasharray="3 2.200" />
     </> };
+    // The fan fund's monthly frames.
+    case 'snowglobe': return { under:<><circle cx="50" cy="48" r="45" fill="#16325c" stroke={INK} strokeWidth="1.500" /><path d="M22 82h56l7 15H15z" fill="#865624" stroke={INK} strokeWidth="1.500" /><path d="M22 86h56M19 92h62" stroke="#dba85d" strokeWidth="1.200" /></>, over:<>
+      <circle cx="50" cy="48" r="39.500" fill="none" stroke="#2c5a94" strokeWidth="9" /><circle cx="50" cy="48" r="44.500" fill="none" stroke="#d6f4ff" strokeWidth="1.600" /><circle cx="50" cy="48" r="34.500" fill="none" stroke="#8fd0f2" strokeWidth="1.200" />
+      {around(26, 39.500, (x, y, i) => <circle cx={x} cy={y - 2} r={i % 3 ? 1.200 : 2} fill="#ffffff" />)}
+      <path d="M16 70Q30 62 40 81Q50 86 60 81Q70 62 84 70Q74 90 50 91Q26 90 16 70Z" fill="#f4f8ff" stroke="#b9cfe6" strokeWidth="1" />
+      <path d="M14 30Q20 14 36 8" fill="none" stroke="#ffffff" strokeWidth="2.400" opacity=".8" /><path d="M41 86h18v7H41z" fill="#edbd49" stroke={INK} strokeWidth="1" />
+    </> };
+    case 'crowdwave': return { under:<circle cx="50" cy="50" r="46" fill="#1b2438" stroke={INK} strokeWidth="1.500" />, over:<>
+      <circle cx="50" cy="50" r="35.500" fill="none" stroke="#edbd49" strokeWidth="2" />
+      {Array.from({ length: 20 }, (_, i) => { const up = 2.500 + 2.500 * Math.sin(i * Math.PI / 5), skin = ['#c68642', '#8d5524', '#f1c27d', '#5c3a21'][i % 4], shirt = ['#e8323c', '#4da3ff', '#ffd166', '#f4f0e6', '#5fd68a'][i % 5]; return <g key={i} transform={`rotate(${i * 18} 50 50) translate(0 ${-up})`}>
+        <path d="M44.500 6v6M55.500 6v6" stroke={skin} strokeWidth="1.800" /><path d="M44 10.500h12v5H44z" fill={shirt} stroke={INK} strokeWidth=".8" /><path d="M47 4.500h6v6h-6z" fill={skin} stroke={INK} strokeWidth=".8" /><path d="M47 4.500h6v2h-6z" fill={INK} />
+      </g>; })}
+    </> };
+    case 'confetti': return { under:<circle cx="50" cy="50" r="38" fill="#241a3a" stroke={INK} strokeWidth="1.500" />, over:<>
+      <circle cx="50" cy="50" r="36" fill="none" stroke="#5a3aa8" strokeWidth="4" /><circle cx="50" cy="50" r="34" fill="none" stroke="#c9b3ff" strokeWidth="1" />
+      {Array.from({ length: 44 }, (_, i) => { const a = i * 137.500, r = 35 + (i * 7) % 13; return <path key={i} transform={`rotate(${a} 50 50) translate(50 ${50 - r}) rotate(${i * 53})`} d={i % 3 ? 'M-1.800 -1h3.600v2h-3.600z' : 'M-1.400 -1.400h2.800v2.800h-2.800z'} fill={['#ff5a64', '#ffd166', '#4da3ff', '#5fd68a', '#ff9ad5', '#f4f0e6'][i % 6]} />; })}
+      {[[20, '#ffd166'], [100, '#ff5a64'], [190, '#5fd68a'], [285, '#4da3ff']].map(([a, c]) => <path key={a} transform={`rotate(${a} 50 50)`} d="M50 3q4 3 0 6t0 6t0 6" fill="none" stroke={String(c)} strokeWidth="2" />)}
+    </> };
+    case 'foamfingers': return { over:<>
+      <circle cx="50" cy="50" r="37" fill="none" stroke={INK} strokeWidth="8" /><circle cx="50" cy="50" r="37" fill="none" stroke="#1d5fbf" strokeWidth="5.500" /><circle cx="50" cy="50" r="37" fill="none" stroke="#f4f0e6" strokeWidth="1.200" strokeDasharray="4 3" />
+      {[-58, -20, 20, 58].map((a, i) => <g key={a} transform={`rotate(${a} 50 50) translate(0 -1.5)`}><path d="M47 0Q50 -3 53 0V9H57Q61 9 61 13V21H40V15Q40 11 44 11H47Z" fill={i % 2 ? '#ffd166' : '#e8323c'} stroke={INK} strokeWidth="1.500" /><path d="M46 14v5M50 14v5M54 14v5" stroke={i % 2 ? '#a8761f' : '#8c1420'} strokeWidth="1" /></g>)}
+      <path d="M36 84h28v11H36z" fill="#ffd166" stroke={INK} strokeWidth="1.500" /><path d="M40.25 85.75h4.5v1.5h-4.5zM46.25 85.75h4.5v1.5h-4.5zM52.25 85.75h1.5v1.5h-1.5zM58.25 85.75h1.5v1.5h-1.5zM40.25 87.25h1.5v1.5h-1.5zM46.25 87.25h1.5v1.5h-1.5zM49.25 87.25h1.5v1.5h-1.5zM52.25 87.25h3v1.5h-3zM58.25 87.25h1.5v1.5h-1.5zM40.25 88.75h3v1.5h-3zM46.25 88.75h4.5v1.5h-4.5zM52.25 88.75h1.5v1.5h-1.5zM55.25 88.75h1.5v1.5h-1.5zM58.25 88.75h1.5v1.5h-1.5zM40.25 90.25h1.5v1.5h-1.5zM46.25 90.25h1.5v1.5h-1.5zM49.25 90.25h1.5v1.5h-1.5zM52.25 90.25h1.5v1.5h-1.5zM56.75 90.25h3v1.5h-3zM40.25 91.75h1.5v1.5h-1.5zM46.25 91.75h1.5v1.5h-1.5zM49.25 91.75h1.5v1.5h-1.5zM52.25 91.75h1.5v1.5h-1.5zM58.25 91.75h1.5v1.5h-1.5z" fill={INK} />
+    </> };
+    case 'fanscarf': return { under:<><path d="M20 78L12 98H27L32 84ZM36 86L33 99H47L46 88Z" fill="#c8102e" stroke={INK} strokeWidth="1.500" /><path d="M16 90h14M35 94h12" stroke="#f4ecd8" strokeWidth="2.500" /><path d="M13 98v2.500M17 98v2.500M21 98v2.500M25 98v2.500M35 98.500v2M39 98.500v2M43 98.500v2" stroke="#c8102e" strokeWidth="1.500" /></>, over:<>
+      <circle cx="50" cy="50" r="39.500" fill="none" stroke={INK} strokeWidth="13" /><circle cx="50" cy="50" r="39.500" fill="none" stroke="#c8102e" strokeWidth="10.500" />
+      <circle cx="50" cy="50" r="39.500" fill="none" stroke="#f4ecd8" strokeWidth="10.500" strokeDasharray="7.500 13.180" /><circle cx="50" cy="50" r="42" fill="none" stroke="#1b100b" strokeWidth="1" strokeDasharray="1 1.600" opacity=".35" /><circle cx="50" cy="50" r="37" fill="none" stroke="#1b100b" strokeWidth="1" strokeDasharray="1 1.600" opacity=".35" />
+      <path d="M22 74L38 88L46 82L30 68Z" fill="#a80d26" stroke={INK} strokeWidth="1.500" /><path d="M27 72L40 84" stroke="#ff5a64" strokeWidth="1.500" />
+    </> };
+    case 'floodlights': return { under:<><circle cx="50" cy="50" r="38" fill="#0c1b33" stroke={INK} strokeWidth="1.500" />{[[8, 8], [92, 8]].map(([x, y]) => <path key={x} d={`M${x} ${y}L${x < 50 ? 60 : 40} 30L${x < 50 ? 30 : 70} 60Z`} fill="#fff6c8" opacity=".35" />)}</>, over:<>
+      <circle cx="50" cy="50" r="36" fill="none" stroke="#3a4a63" strokeWidth="5" /><circle cx="50" cy="50" r="36" fill="none" stroke="#fff3b5" strokeWidth="1" /><circle cx="50" cy="50" r="33.200" fill="none" stroke={INK} strokeWidth="1" />
+      {[[14, 14, -45], [86, 14, 45], [14, 86, -135], [86, 86, 135]].map(([x, y, a]) => <g key={`${x}${y}`} transform={`translate(${x} ${y}) rotate(${a})`}>
+        <path d="M-1.500 5h3v9h-3z" fill="#7f8ba0" stroke={INK} strokeWidth=".8" /><path d="M-10 -7h20v12h-20z" fill="#5c6a80" stroke={INK} strokeWidth="1.500" />
+        {[-7.500, -2.500, 2.500, 7.500].flatMap(dx => [-3.800, 1.500].map(dy => <circle key={`${dx}${dy}`} cx={dx} cy={dy} r="2" fill="#fff6c8" stroke="#edbd49" strokeWidth=".7" />))}
+      </g>)}
+    </> };
     case 'clock10': return clockFrame('10H', copper);
     case 'clock50': return clockFrame('50H', silver);
     case 'clock100': return clockFrame('100H', gold, true);
