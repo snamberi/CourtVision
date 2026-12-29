@@ -11738,6 +11738,42 @@ const AVATAR_FRAMES = [
 		name: "Game leather",
 		blurb: "Pebbled leather and white stitches. Relic Shop.",
 		shop: "look-avatarFrame-stitched"
+	},
+	{
+		id: "snowglobe",
+		name: "Snow globe",
+		blurb: "Snow falling behind glass on a wooden stand. Fan fund.",
+		shop: "fund-snowglobe"
+	},
+	{
+		id: "crowdwave",
+		name: "Crowd wave",
+		blurb: "A full ring of fans with their hands up. Fan fund.",
+		shop: "fund-crowdwave"
+	},
+	{
+		id: "confetti",
+		name: "Confetti storm",
+		blurb: "Paper and streamers from every side. Fan fund.",
+		shop: "fund-confetti"
+	},
+	{
+		id: "foamfingers",
+		name: "Foam fingers",
+		blurb: "Big foam hands pointing up from the stands. Fan fund.",
+		shop: "fund-foamfingers"
+	},
+	{
+		id: "fanscarf",
+		name: "Fan scarf",
+		blurb: "A knitted scarf wrapped all the way round. Fan fund.",
+		shop: "fund-fanscarf"
+	},
+	{
+		id: "floodlights",
+		name: "Floodlights",
+		blurb: "Four light towers aimed at you. Fan fund.",
+		shop: "fund-floodlights"
 	}
 ];
 const avatarFrameDef = (id) => AVATAR_FRAMES.find((f) => f.id === id) ?? AVATAR_FRAMES[0];
@@ -14618,7 +14654,7 @@ function publicAvatar(blob, level, honors, owner = false) {
 	} catch {}
 	const f = avatarFrameDef(frame);
 	if (f.passTier != null && !owner && !bought.includes(f.id)) return encodeAvatar(look, "none");
-	if (f.shop?.startsWith("look-") && !owner && !bought.includes(f.shop)) return encodeAvatar(look, "none");
+	if (/^(look|fund)-/.test(f.shop ?? "") && !owner && !bought.includes(f.shop)) return encodeAvatar(look, "none");
 	const modes = f.modes ? earnedModeAchievements(read) : [];
 	const hours = playTime(read, /* @__PURE__ */ new Date()).playSeconds / 3600;
 	const ok = owner || (f.staff ? false : f.account ? true : f.hours != null ? hours >= f.hours : f.modes ? f.modes.some((m) => modes.includes(m)) : f.honors ? f.honors.some((h) => honors.includes(h)) : f.level != null ? level >= f.level : true);
