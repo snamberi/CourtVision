@@ -20,6 +20,8 @@
 :root button { max-width: 100%; }
 @media (max-width: 640px) {
   :root :not(.tabs, .subtabs, .watch-tabs, .story-tabs, .phone-tabs, .topbar, .sidebar-item) > button { white-space: normal; overflow-wrap: anywhere; }
+  /* In a table that would let a column shrink until names stand one letter to a line. */
+  :root:root :is(td, th) button { overflow-wrap: break-word; }
   :root .franchise-header-actions { margin-inline-start: 0; }
   :root .trade-columns { grid-template-columns: 1fr; }
 }

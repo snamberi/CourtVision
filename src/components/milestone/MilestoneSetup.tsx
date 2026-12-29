@@ -1,3 +1,4 @@
+import { Fold } from '../page/Fold';
 import { Tip } from '../page/Tip';
 import { calculateOverall, displayRating } from '../../simulation/engine/overall';
 import { formatSeasonYear } from '../../simulation/calendar';
@@ -320,8 +321,8 @@ export function MilestoneSetup({ history, config, change, onStart }: {
         </div></details>
       </div>}
     </section>
-    <section className="arena-panel">
-      <div className="milestone-heading"><h2>Hunt settings</h2>
+    <Fold title="Hunt settings" icon="dial" note="Attempts, time and seed">
+      <div className="milestone-heading">
         <button type="button" className="arena-secondary milestone-unrealistic-button" onClick={() => setUnrealistic(true)}>
           <PixelIcon name="settings" size={16} /> Unrealistic{adjusted ? ' · Active' : ''}
         </button>
@@ -359,9 +360,8 @@ export function MilestoneSetup({ history, config, change, onStart }: {
       </div>
       <p className="hint-text">{config.mode === 'combined' ? 'All milestones must happen in the same simulated timeline.' : 'Milestones can be met in different attempts. Compatible milestones share simulations.'}
         {config.minutes === 'unlimited' && ' Browsers may suspend hunts in background tabs.'}</p>
-    </section>
-    <section className="arena-panel">
-      <h2>Career & league setup</h2>
+    </Fold>
+    <Fold title="Career and league setup" icon="calendar" note="Seasons, league and era">
       <div className="milestone-settings">
         <label>League simulation <select value={config.simulationDetail ?? 'full'} onChange={event => changeConfig({ simulationDetail: event.target.value === 'fast' ? 'fast' : 'full' })}>
           <option value="fast">Fast · detailed player games</option><option value="full">Full · detailed league games</option>
@@ -391,7 +391,7 @@ export function MilestoneSetup({ history, config, change, onStart }: {
       {config.simulationDetail === 'fast' && <Tip>Your player’s team and the playoffs use the full engine. Other regular-season games use box-score simulation.</Tip>}
       <p className="hint-text">{savedPlayer ? 'The hunt copies your build and starts with a fresh stat line.'
         : 'Milestone totals count simulated seasons. All-time rankings include eligible seasons from the player’s real career.'}</p>
-    </section>
+    </Fold>
     <div className="milestone-heading"><h2>Milestones</h2>
       <button type="button" className="arena-secondary" disabled={config.milestones.length >= 10} onClick={() => changeConfig({
         milestones: [...config.milestones, newMilestone(Math.max(...config.milestones.map(m => m.id)) + 1)],

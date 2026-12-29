@@ -1,3 +1,4 @@
+import { Fold, FoldList } from './page/Fold';
 import { Tip } from './page/Tip';
 import { PixelIcon } from './PixelIcon';
 import { plural } from '../lib/humanize';
@@ -202,23 +203,27 @@ export function DraftPage({ league, extras, controlledTeamId, onChange, onSelect
           } });
       }} />
 
+    <FoldList label="More about the draft">
+    <Fold title="Draft results · two rounds" icon="news" note={`${Math.min(extras.draftPickIndex, order.length)} of ${order.length} picks made`} open={extras.draftPickIndex > 0 || undefined}>
     <div className="draft-columns draft-columns-single">
-      <div className="draft-column"><h4>Draft results · two rounds</h4><div className="finances-table-wrap"><table className="db-table draft-results"><thead><tr><th>Pick</th><th>Team</th>{showValues && <th>Value</th>}<th>Selection</th><th>Reaction</th></tr></thead><tbody>
+      <div className="draft-column"><div className="finances-table-wrap"><table className="db-table draft-results"><thead><tr><th>Pick</th><th>Team</th>{showValues && <th>Value</th>}<th>Selection</th><th>Reaction</th></tr></thead><tbody>
         {order.map((owner, slot) => { const selection = made.get(slot); const origin = extras.draftAssetIds?.[slot]?.match(/^\d+-R[12]-(.+)$/)?.[1]; return <tr key={slot} className={extras.draftDayOpen && slot === extras.draftPickIndex ? 'draft-current-pick-row' : ''}><td>{pickLabel(slot)}</td><td><TeamLink name={teamName(selection?.teamId ?? owner)} />{origin && origin !== (selection?.teamId ?? owner) && <small> via {teamName(origin)}</small>}</td>{showValues && <td>{computeDraftPickValue(slot, order, league)}</td>}<td>{selection ? <button className="prospect-name" onClick={() => onSelectPlayer(selection.playerId)}><PlayerNameTag playerId={selection.playerId} teamId={selection.teamId} size={22} /></button> : extras.draftDayOpen && slot >= extras.draftPickIndex && controlledTeamId && owner !== controlledTeamId ? <button onClick={() => { setTarget(slot); setOfferedPicks([]); setOfferedPlayers([]); }}>Propose trade</button> : '—'}</td>
           <td>{selection?.reaction ? <span className={`reaction-chip reaction-${selection.reaction.toLowerCase().replace(/ /g, '-')}`}>{selection.reaction}</span> : ''}</td></tr>; })}
       </tbody></table></div></div>
     </div>
-    <details className="rookie-scale"><summary>Rookie scale · salary by pick</summary>
+    </Fold>
+    <Fold title="Rookie scale" icon="chart" note="Salary by pick" className="rookie-scale">
       <p className="hint-text">Every drafted player signs the slot's contract. First-rounders: {scale[0]?.years ?? 4} years (set in League Rules), last year a team option. Second-rounders: 2 years near the minimum.</p>
       <div className="rookie-scale-grid">{[1, 2].map(round => <div key={round} className="finances-table-wrap"><table className="db-table stat-line-table">
         <thead><tr><th>Round {round}</th><th>Salary</th><th>Years</th></tr></thead>
         <tbody>{scale.filter(r => r.round === round).map(r => <tr key={r.pick}><td>#{r.round === 1 ? r.pick : r.pick - n}</td><td>${(r.salary / 1e6).toFixed(2)}M</td><td>{r.years}</td></tr>)}</tbody>
       </table></div>)}</div>
-    </details>
-    <details className="franchise-disclosure"><summary>Future draft picks</summary><div className="finances-table-wrap"><table className="db-table"><thead><tr><th>Team</th><th>Round 1</th><th>Round 2</th></tr></thead><tbody>{league.teams.map(t => {
+    </Fold>
+    <Fold title="Future draft picks" icon="calendar" note="Who owns what"><div className="finances-table-wrap"><table className="db-table"><thead><tr><th>Team</th><th>Round 1</th><th>Round 2</th></tr></thead><tbody>{league.teams.map(t => {
       const owned = (extras.futurePicks ?? []).filter(p => p.currentOwnerTeamId === t.teamId).sort((a, b) => a.year - b.year);
       const list = (round: number) => owned.filter(p => p.round === round).map(p => `${p.year}${p.originalTeamId !== t.teamId ? ` via ${teamName(p.originalTeamId)}` : ''}${p.protection ? ` (${p.protection.label})` : ''}`).join(', ') || '—';
       return <tr key={t.teamId}><td><TeamLink name={t.name} /></td><td><TeamText text={list(1)} /></td><td><TeamText text={list(2)} /></td></tr>;
-    })}</tbody></table></div></details>
+    })}</tbody></table></div></Fold>
+    </FoldList>
   </div>;
 }

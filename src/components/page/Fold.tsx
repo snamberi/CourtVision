@@ -14,7 +14,7 @@ export function Fold({ title, icon, note, open, className = '', children }: {
   title: string; icon?: string; note?: ReactNode; open?: boolean; className?: string; children: ReactNode;
 }) {
   return <details className={`page-fold ${className}`} open={open}>
-    <summary>{icon && <RowArt name={icon} />}<span><strong>{title}</strong>{note && <small>{note}</small>}</span></summary>
+    <summary>{icon && <RowArt name={icon} />}<span><strong role="heading" aria-level={3}>{title}</strong>{note && <small>{note}</small>}</span></summary>
     <div className="page-fold-body">{children}</div>
   </details>;
 }

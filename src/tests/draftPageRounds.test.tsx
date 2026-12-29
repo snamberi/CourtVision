@@ -44,7 +44,7 @@ describe('DraftPage pick round labels', () => {
     expect(screen.getByText(/Up next · R2 · #1/)).toBeTruthy();
 
     // The results table should show pick 2-1 as a distinct row from 1-30, i.e. round resets at 31 team picks.
-    const table = screen.getByText('Draft results · two rounds').closest('div')!;
+    const table = screen.getByText('Draft results · two rounds').closest('details')!;
     expect(within(table).getByText('R2 · #1')).toBeTruthy();
     expect(within(table).getAllByRole('row')).toHaveLength(61);
     expect(within(table).queryByText(/R3/)).toBeNull();

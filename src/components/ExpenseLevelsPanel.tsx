@@ -1,3 +1,4 @@
+import { Fold } from './page/Fold';
 import { useState } from 'react';
 import type { LeagueTeam, TeamExpenseLevels } from '../simulation/league';
 import { defaultExpenseLevels, expenseAnnualCost, expenseEffects } from '../simulation/league';
@@ -48,12 +49,8 @@ export function ExpenseLevelsPanel({ team, onSave }: Props) {
   const totalCost = LEVEL_META.reduce((sum, m) => sum + expenseAnnualCost(levels[m.key]), 0);
 
   return (
-    <div className="expense-levels-panel">
-      <h5 className="stats-subheading">Expense Levels</h5>
-      <p className="hint-text">
-        Budget dials your owner funds each season. Every level costs real money against revenue and buys a
-        concrete effect — total annual spend is currently ${(totalCost / 1_000_000).toFixed(2)}M.
-      </p>
+    <Fold title="Budget" icon="dial" note={`$${(totalCost / 1_000_000).toFixed(2)}M a season on scouting, coaching and more`} className="expense-levels-panel">
+      <p className="hint-text">Every level costs money each season and gives you the effect under it.</p>
 
       <div className="expense-levels-grid">
         {LEVEL_META.map((m) => {
@@ -93,6 +90,6 @@ export function ExpenseLevelsPanel({ team, onSave }: Props) {
         Save Expense Levels
       </button>
       {saved && <span className="hint-text expense-saved">Saved.</span>}
-    </div>
+    </Fold>
   );
 }

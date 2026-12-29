@@ -1,3 +1,4 @@
+import { Fold } from './page/Fold';
 import { useState } from 'react';
 import type { League, LeagueTeam } from '../simulation/league';
 import { computeStandings } from '../simulation/league';
@@ -37,8 +38,7 @@ export function BusinessPanel({ league, team, onChange }: { league: League; team
       <button className="primary" disabled={price === plan.ticketPrice && !!team.business} onClick={() => onChange(setTicketPrice(team, price, winPct))}>Set price</button>
     </div>
 
-    <div className="business-block">
-      <h4>Arena</h4>
+    <Fold title="Build up the arena" icon="owner" note={`Home-court edge +${homeCourtEdge(team).toFixed(1)}`}><div className="business-block">
       <p className="hint-text">Every upgrade shows up on your court during home games. Home-court edge now: <b>+{homeCourtEdge(team).toFixed(1)}</b> decision-making and help defense for your players at home.</p>
       <table className="db-table"><thead><tr><th className="col-name">Upgrade</th><th>Level</th><th>Effect</th><th>Next level</th><th /></tr></thead><tbody>
         {(Object.keys(UPGRADES) as Upgrade[]).map(u => { const lvl = plan.arena[u], cost = lvl < MAX_LEVEL ? UPGRADES[u].cost[lvl] : null; return <tr key={u}>
@@ -46,11 +46,11 @@ export function BusinessPanel({ league, team, onChange }: { league: League; team
           <td>{cost ? `${money(cost)} (${money(cost / 5)}/yr × 5)` : 'Maxed'}</td>
           <td>{cost && <button onClick={() => { const next = buyUpgrade(team, u, winPct); if (next) onChange(next); }}>Build</button>}</td></tr>; })}
       </tbody></table>
-    </div>
+    </div></Fold>
 
-    <div className="business-block business-jerseys">
+    <Fold title="Jersey sales" icon="jersey" note={jerseys[0] ? `${jerseys[0].playerId} leads your store` : 'Nothing sold yet'}><div className="business-block business-jerseys">
       <div><h4>Your jersey sales</h4><ol>{jerseys.slice(0, 5).map(s => <li key={s.playerId}><span>{s.playerId}</span><b>{s.units.toLocaleString()}</b><small>{money(s.revenue)}</small></li>)}</ol></div>
       <div><h4>League best-sellers</h4><ol>{leagueJerseys.map(s => <li key={s.playerId}><span>{s.playerId} <small>{s.team}</small></span><b>{s.units.toLocaleString()}</b></li>)}</ol></div>
-    </div>
+    </div></Fold>
   </section>;
 }
