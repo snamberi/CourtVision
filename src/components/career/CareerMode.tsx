@@ -6,7 +6,7 @@ import type { BigMoment } from '../../career/bigMoments';
 import { plural } from '../../lib/humanize';
 import { CATEGORY_BY_ID } from '../../career/categories';
 import { noteFeaturedXp } from '../../retention/modeOfWeek';
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { readFavorites } from '../../profile/favorites';
 import type { NbaHistory } from '../../history/nbaHistoryData';
 import { topUpHistoricalClasses } from '../../history/historicalLeague';
@@ -32,13 +32,13 @@ import {
   OFFER_LABEL, careerStopReason, startOnTeam, replacePlayer, type CareerMeta, type CareerMode as Mode, type CareerYear, type CareerContractTerms, type TradeWish,
 } from '../../career/career';
 import { legacyScore, top100, top100Rank } from '../../career/legacy';
-import { HallOfFameMeter } from './HallOfFameMeter';
+import { HallOfFameMeter, hallOfFameProgress } from './HallOfFameMeter';
 import { bestSeason, seasonChange } from '../../career/seasonMarks';
 import { superstarTraits, seasonGoals, gradeGoals, leagueRanks, draftRival, careerRecordTotal, type DraftRival } from '../../career/insights';
 import { finishedCareer } from '../../career/finished';
 import { listCareers, loadWorld, saveCareer, setCareerAutoRetire, dropWorld, deleteCareer, type CareerWorld } from '../../career/storage';
 import { runCareerStep } from '../../career/runner';
-import { dreamsOpen } from '../../career/dreams';
+import { dreamProgress, dreamsOpen } from '../../career/dreams';
 import { careerRankReason, countsForCareerRewards, isUniverseCareer } from '../../career/modes';
 import { UniverseLeague } from './UniverseLeague';
 import { CAREER_ROLE_GOALS, careerDecisionCheckpoint, careerRole, discussCareerRole, type CareerRoleGoal } from '../../career/careerOffice';
@@ -59,7 +59,10 @@ import { OverallChart } from './CareerChart';
 import { CareerCard } from './CareerCard';
 import { CareerCompetition } from './CareerCompetition';
 import { CareerHeadToHead } from './CareerHeadToHead';
-import { CareerFitReport, CareerLegacyChoices, CareerRecordChase, CareerSeasonChoices, type CareerChoice } from './CareerSeasonChoices';
+import { CareerDuoStart, CareerFitReport, CareerInvitation, CareerLegacyChoices, CareerMenteeChoice, CareerPlaystyleChoice, CareerRecordChase, type CareerChoice } from './CareerSeasonChoices';
+import { CAREER_OFFENSE } from '../../career/playstyle';
+import { PageBanner } from '../page/PageBanner';
+import { Fold, FoldList, RowArt } from '../page/Fold';
 import { answerCareerInvitation, careerInternationalResults, chooseCareerMentee, createCareerDuo, currentMentee } from '../../career/seasonChoices';
 import { withCareerPlaystyle } from '../../career/playstyle';
 import { CareerRecords } from './CareerRecords';
@@ -489,8 +492,8 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
   return <div className="cv-arena career-shell">
     <main className="arena-content hunt cv career-workspace">
       {confirmation}
-      <header className="arena-heading">
-        <h1>Career Mode</h1>
+      <header className={view.k === 'hub' || view.k === 'career' ? 'career-back' : 'arena-heading'}>
+        {view.k !== 'hub' && view.k !== 'career' && <h1>Career Mode</h1>}
         <button className="arena-secondary" onClick={returnToCareers}><PixelIcon name="exit" size={16} /> {view.k === 'hub' ? 'Main Menu' : 'Careers'}</button>
       </header>
       {pendingReward && <PostGameRewardPopup data={pendingReward} onClose={() => setPendingReward(null)} />}
@@ -695,11 +698,11 @@ function CareerNavigation<Section extends string>({ label, items, current, onSel
 }
 
 const CAREER_MODES = [
-  { id: 'universe', label: 'One Basketball Universe', icon: 'globe', description: 'Play a career, run the front office after retirement, then return as a new prospect in the same league.' },
-  { id: 'wheel', label: 'Random mode', icon: 'shuffle', description: 'Spin for NBA players and combine their best skills.' },
-  { id: 'myplayer', label: 'MyPlayer', icon: 'team', description: 'Spend points to build a player around their draft potential.' },
-  { id: 'sandbox', label: 'Create Anything', icon: 'hammer', description: 'Set every rating freely in a sandbox career.' },
-  { id: 'yourplayer', label: 'Your Player', icon: 'user', description: 'Take the player you built in the Closet into a career.' },
+  { id: 'myplayer', label: 'MyPlayer', icon: 'jersey', description: 'Spend points on your build.' },
+  { id: 'wheel', label: 'Random mode', icon: 'wheel', description: 'Spin for real players’ skills.' },
+  { id: 'universe', label: 'One Basketball Universe', icon: 'globe', description: 'Play, retire, then run the league.' },
+  { id: 'yourplayer', label: 'Your Player', icon: 'profile', description: 'Bring your Closet player.' },
+  { id: 'sandbox', label: 'Create Anything', icon: 'settings', description: 'Set every rating yourself.' },
 ] as const satisfies readonly { id: Mode; label: string; icon: string; description: string }[];
 
 function careerSummary(career: CareerMeta) {
@@ -743,60 +746,46 @@ function Hub({ h, weeklyFirst, careers, onNew, onOpen, onDelete }: { h: NbaHisto
   const weeklyCard = <WeeklyCareerCard careers={careers} onPlay={w => onNew('wheel', w.draftYear, w)} />;
 
   return <>
+    <PageBanner scene={latest ? 'tunnel' : 'draft'} title={latest ? latest.identity.name : 'Career Mode'} kicker={latest ? 'Career Mode' : undefined}
+      note={latest ? careerSummary(latest) : 'One player, draft night to the Hall of Fame.'}
+      tint={latestTeam ? teamColors(latestTeam).primary : undefined}
+      figure={<PlayerAvatar playerId={latest?.playerId ?? 'Career prospect'} teamId={latestTeam} jerseyNumber={latest?.identity.jersey} size={190}
+        {...(!latest ? { age: 19, primaryColor: '#14675f', secondaryColor: '#ffe2a7',
+          appearance: { hairStyle: 'curlyMedium', hairColor: 1, beardStyle: 'none', hatStyle: 'none' } } as const : {})} />}>
+      <div className="page-banner-actions">
+        <button className="arena-gold page-main" type="button" onClick={() => latest ? onOpen(latest) : onNew('myplayer', era)}>
+          <PixelIcon name="play" size={16} /> {latest ? 'Resume career' : 'Build your player'}
+        </button>
+      </div>
+    </PageBanner>
     <CareerNavigation label="Career sections" items={[
-      { id: 'start', label: 'New career' }, { id: 'saved', label: 'Saved careers' }, { id: 'hof', label: 'Hall of Fame' },
+      { id: 'start', label: 'New career' }, { id: 'saved', label: careers.length ? `Saved (${careers.length})` : 'Saved' }, { id: 'hof', label: 'Hall of Fame' },
     ]} current={tab} onSelect={next => { setConfirm(null); setTab(next); }} />
     {tab === 'start' && <>
-      {weeklyFirst && weeklyCard}
-      <div className="career-hub-lead">
-        <section className="career-spotlight career-court-panel" aria-labelledby="career-spotlight-title"
-          style={latestTeam ? { '--career-team-color': teamColors(latestTeam).primary } as CSSProperties : undefined}>
-          <div className="career-spotlight-copy">
-            {latest && <p className="career-kicker">Last played</p>}
-            <h2 id="career-spotlight-title">{latest ? latest.identity.name : 'Build your player'}</h2>
-            <p>{latest ? careerSummary(latest) : 'Choose your strengths and take your player from the draft to retirement.'}</p>
-            <button className="arena-gold" type="button" onClick={() => latest ? onOpen(latest) : onNew('myplayer', era)}>
-              <PixelIcon name={latest ? 'play' : 'team'} size={16} /> {latest ? 'Resume career' : 'Start with MyPlayer'}
-            </button>
-          </div>
-          <div className="career-court-art" aria-hidden="true">
-            <PlayerAvatar playerId={latest?.playerId ?? 'Career prospect'} teamId={latestTeam}
-              jerseyNumber={latest?.identity.jersey} size={latest ? 178 : 190}
-              {...(!latest ? { age: 19, primaryColor: '#14675f', secondaryColor: '#ffe2a7',
-                appearance: { hairStyle: 'curlyMedium', hairColor: 1, beardStyle: 'none', hatStyle: 'none' } } as const : {})} />
-          </div>
-        </section>
-        <div className="career-hub-tools">
-          {!weeklyFirst && weeklyCard}
-          <section className="career-court-panel career-start-options">
-            <div className="career-options-body">
-              <label>Opponents <select value={era ?? ''} onChange={e => setEra(e.target.value ? Number(e.target.value) : null)}>
-                <option value="">Current NBA · {currentDraft} draft</option>
-                {pastDrafts.map(year => <option key={year} value={year}>{year} draft{FAMOUS[year] ? ` · ${FAMOUS[year]}` : ''}</option>)}
-              </select></label>
-              <p className="hint-text">The draft year sets your starting era. Play with and against real players from that era as new draft classes enter the league.</p>
-              <label>Difficulty <select value={level} onChange={e => { const next = e.target.value as Level; setLevel(next); saveChallengePrefs('career', { level: next }); }}>
-                {LEVELS.map(option => <option key={option} value={option}>{LEVEL_NAME[option]}</option>)}
-              </select></label>
-              <p className="hint-text">{CAREER_LEVEL_BLURB[level]}</p>
-            </div>
-          </section>
+      <Fold title="Era and difficulty" icon="dial" note={`${era ? `${era} draft` : `Current NBA, ${currentDraft} draft`} · ${LEVEL_NAME[level]}`}>
+        <div className="career-options-body career-start-options">
+          <label>Opponents <select value={era ?? ''} onChange={e => setEra(e.target.value ? Number(e.target.value) : null)}>
+            <option value="">Current NBA · {currentDraft} draft</option>
+            {pastDrafts.map(year => <option key={year} value={year}>{year} draft{FAMOUS[year] ? ` · ${FAMOUS[year]}` : ''}</option>)}
+          </select></label>
+          <label>Difficulty <select value={level} onChange={e => { const next = e.target.value as Level; setLevel(next); saveChallengePrefs('career', { level: next }); }}>
+            {LEVELS.map(option => <option key={option} value={option}>{LEVEL_NAME[option]}</option>)}
+          </select></label>
+          <p className="hint-text">{CAREER_LEVEL_BLURB[level]}</p>
         </div>
-      </div>
-      <section className="arena-section career-hub-section">
-        <h2>{latest ? 'Start a new career' : 'More ways to start'}</h2>
-        <div className="career-mode-grid" data-resume={latest ? '' : undefined}>
-          {CAREER_MODES.filter(mode => latest || mode.id !== 'myplayer').map(mode => {
-            const rankReason = careerRankReason({ mode: mode.id, difficulty: level });
-            return <button className="arena-row career-mode-tile" key={mode.id} type="button" onClick={() => onNew(mode.id, era)}>
-              <span className="arena-mode-icon"><PixelIcon name={mode.icon} size={20} /></span>
-              <strong>{mode.label}</strong>
-              <small>{mode.description}</small>
-              {rankReason && <small className="career-mode-rank" title={rankReason}>Unranked</small>}
-              <span className="arena-chevron" aria-hidden="true">›</span>
-            </button>;
-          })}
-        </div>
+      </Fold>
+      <section className="career-starts" aria-label="Start a new career">
+        {weeklyFirst && weeklyCard}
+        {CAREER_MODES.map(mode => {
+          const rankReason = careerRankReason({ mode: mode.id, difficulty: level });
+          return <button className="career-start-tile" key={mode.id} type="button" onClick={() => onNew(mode.id, era)}>
+            <RowArt name={mode.icon} />
+            <strong>{mode.label}</strong>
+            <small>{mode.description}</small>
+            {rankReason && <small className="career-mode-rank" title={rankReason}>Unranked</small>}
+          </button>;
+        })}
+        {!weeklyFirst && weeklyCard}
       </section>
     </>}
     {tab === 'saved' && <>
@@ -818,17 +807,12 @@ function WeeklyCareerCard({ careers, onPlay }: { careers: CareerMeta[]; onPlay: 
   const mine = careers.filter(m => m.weekly === w.week);
   const [now] = useState(() => new Date());
   const days = Math.max(1, Math.ceil((weekEndsAt(now) - now.getTime()) / 86_400_000));
-  return <section className="career-weekly" aria-labelledby="career-weekly-title">
-    <button type="button" className="arena-row career-weekly-link" onClick={() => onPlay(w)}>
-      <span className="arena-mode-icon"><PixelIcon name="calendar" size={19} /></span>
-      <span className="arena-row-copy">
-        <strong id="career-weekly-title">Career of the Week</strong>
-        <small>{w.draftYear ?? 2026} draft · {plural(days, 'day')} left</small>
-        {best ? <small>Best Legacy {best.best} · {best.label}</small> : mine.length > 0 && <small>{mine.length} in progress</small>}
-      </span>
-      <span className="arena-chevron" aria-hidden="true">›</span>
-    </button>
-  </section>;
+  return <button type="button" className="career-start-tile career-weekly" onClick={() => onPlay(w)}>
+    <RowArt name="weekly" />
+    <strong>Career of the Week</strong>
+    <small>{w.draftYear ?? 2026} draft · {plural(days, 'day')} left</small>
+    {best ? <small>Best Legacy {best.best} · {best.label}</small> : mine.length > 0 && <small>{mine.length} in progress</small>}
+  </button>;
 }
 
 // ---------------------------------------------------------------- the Hall of Fame
@@ -955,69 +939,37 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
   const nextDecision = pendingOffer ? 'Review your agent’s counteroffer' : injury && !injury.treatment ? 'Choose an injury return plan'
     : offers.length ? 'Review your free agency offers' : rookieYear ? 'Set your rookie training' : 'Choose your training focus';
   const tabList: { id: CareerTab; label: string }[] = [
-    { id: 'plan', label: 'Career Office' },
-    ...(last ? [{ id: 'season' as const, label: 'Season recap' }] : []),
+    { id: 'plan', label: 'Office' },
+    ...(last ? [{ id: 'season' as const, label: 'Recap' }] : []),
     { id: 'ratings', label: 'Ratings' },
-    { id: 'competition', label: 'Competition' },
-    { id: 'history', label: 'Career stats' },
+    { id: 'competition', label: 'Rivals' },
+    { id: 'history', label: 'Stats' },
     ...(isUniverseCareer(meta) ? [{ id: 'universe' as const, label: 'League' }] : []),
   ];
+  const legacy = meta.years.length ? legacyScore(careerResume(meta)) : 0;
+  const dreams = dreamProgress(meta);
+  const dreamNote = dreamsOpen(meta) ? (dreams.length ? `${dreams.length} picked, change them until your first season` : 'Pick up to 3 before your first season')
+    : `${dreams.filter(dream => dream.hit).length} of ${dreams.length} done`;
   const current = tabList.some(t => t.id === tab) ? tab : tabList[0].id;
-  return <section className="hunt-stage cv-page career-dashboard">
-    <div className="career-dashboard-lead">
-      <section className="career-spotlight career-court-panel" aria-labelledby="career-player-name"
-        style={teamId ? { '--career-team-color': teamColors(teamId).primary } as CSSProperties : undefined}>
-        <div className="career-spotlight-copy">
-          <p className="career-kicker">{team?.name ?? 'Free agent'}</p>
-          <h2 id="career-player-name">{meta.playerId}</h2>
-          <p>#{meta.identity.jersey} · {meta.identity.pos}{p ? ` · Age ${p.age}` : ''}</p>
-          <dl className="career-player-metrics">
-            <div><dt>Overall</dt><dd title={overall == null ? undefined : playerCaliber(overall)}>{overall ?? '—'}</dd></div>
-            <div><dt>Prime OVR</dt><dd>{displayRating(prime)}</dd></div>
-          </dl>
-          {overall != null && <p className="career-caliber">{playerCaliber(overall)}</p>}
-          {meta.years.length > 0 && <HallOfFameMeter legacy={legacyScore(careerResume(meta))} />}
-          {meta.years.length > 0 && <LegendsPassed h={h} meta={meta} />}
-          {world.league.universe && <GenerationChase lineage={world.league.universe} meta={meta} />}
-          {meta.godMode && <p className="career-caliber">{godModeLabel(meta.godMode)} active</p>}
-          {meta.draft && <p className="career-draft-info">{meta.draft.pick ? `Drafted #${meta.draft.pick} by ${meta.draft.teamName}` : `Undrafted in ${fy(meta.draft.season)}`}</p>}
-          {meta.squadStar && <p className="career-draft-info">{squadStarLine(h, meta.squadStar)}</p>}
-        </div>
-        <div className="career-court-art" aria-hidden="true">
-          <PlayerAvatar playerId={meta.playerId} teamId={teamId} jerseyNumber={p?.jerseyNumber ?? meta.identity.jersey}
-            heightInches={p?.attributes.physical.heightInches} age={p?.age} size={174} />
-        </div>
-      </section>
-      <section className="career-sim-panel" aria-labelledby="career-simulation-title">
-        <div className="career-sim-heading">
-          <div><h3 id="career-simulation-title">Simulation</h3><p>{seasonLabel} · {offseason ? 'Offseason' : rookieYear ? 'Rookie season' : 'In season'}</p></div>
-          <span className="arena-mode-icon"><PixelIcon name="calendar" size={18} /></span>
-        </div>
-        {meta.autopilotPause && <p className="career-sim-message" role="status">Autopilot stopped. {meta.autopilotPause}</p>}
-        {record && <p className="career-sim-message" role="status">{recordLeft > 0
-          ? `${recordLeft.toLocaleString()} ${record.stat.toLowerCase()} to pass ${record.name}`
-          : `Passed ${record.name} on the all-time ${record.stat.toLowerCase()} list.`}</p>}
-        <div className="career-actions">
-          <button className="arena-gold career-sim-primary" disabled={busy} onClick={onPlay}><PixelIcon name="play" size={16} /> {offseason ? 'Play next season' : rookieYear ? 'Play rookie season' : 'Play the season'}</button>
-          {offseason && !meta.weekly && !isSandboxCareer(meta) && <button className="arena-secondary" disabled={busy} onClick={onOpenSeason}>Begin next season at camp</button>}
-          <button className="arena-secondary" aria-pressed={!!meta.autopilot} disabled={busy} onClick={() => onAutopilot(!meta.autopilot)}>{meta.autopilot ? 'Stop Autopilot' : 'Start Autopilot'}</button>
-        </div>
-        <details className="career-options career-sim-settings">
-          <summary><PixelIcon name="settings" size={16} /><span>Simulation settings<small>{careerDetail(meta) === 'fast' ? 'Fast' : 'Full'} · Auto-retire {meta.autoRetire === false ? 'off' : 'on'}</small></span></summary>
-          <div className="career-options-body">
-            {simulationControls}
-            {offseason && <div className="career-actions">{sure ? <>
-              <button className="danger" disabled={busy} onClick={onRetire}>Yes, retire now</button>
-              <button className="arena-secondary" onClick={() => setSure(false)}>Cancel</button>
-            </> : <button className="arena-secondary" disabled={busy} onClick={() => setSure(true)}>Retire player…</button>}</div>}
-          </div>
-        </details>
-      </section>
-    </div>
-    <div className="career-checkpoint">
-      {Number.isFinite(savedAt.valueOf()) && <span><PixelIcon name="check" size={14} /> Saved <time dateTime={savedAt.toISOString()}>{savedAt.toLocaleString()}</time></span>}
-      {world.league.calendarDate && <span><PixelIcon name="calendar" size={14} /> League date <time dateTime={world.league.calendarDate}>{world.league.calendarDate}</time></span>}
-    </div>
+  return <section className="career-dashboard">
+    <PageBanner scene={offseason ? 'tunnel' : 'arena'} title={meta.playerId} tint={teamId ? teamColors(teamId).primary : undefined}
+      kicker={`${team?.name ?? 'Free agent'} · ${seasonLabel} ${offseason ? 'offseason' : rookieYear ? 'rookie season' : 'season'}`}
+      note={`#${meta.identity.jersey} · ${meta.identity.pos}${p ? ` · Age ${p.age}` : ''}`}
+      figure={<PlayerAvatar playerId={meta.playerId} teamId={teamId} jerseyNumber={p?.jerseyNumber ?? meta.identity.jersey}
+        heightInches={p?.attributes.physical.heightInches} age={p?.age} size={190} />}>
+      <dl className="page-facts">
+        <div><dt>Overall</dt><dd title={overall == null ? undefined : playerCaliber(overall)}>{overall ?? '—'}</dd></div>
+        <div><dt>Prime</dt><dd>{displayRating(prime)}</dd></div>
+      </dl>
+      <div className="page-banner-actions">
+        <button className="arena-gold page-main" disabled={busy} onClick={onPlay}><PixelIcon name="play" size={16} /> {offseason ? 'Play next season' : rookieYear ? 'Play rookie season' : 'Play the season'}</button>
+        <button className="arena-secondary page-side" aria-pressed={!!meta.autopilot} disabled={busy} onClick={() => onAutopilot(!meta.autopilot)}>{meta.autopilot ? 'Stop Autopilot' : 'Autopilot'}</button>
+      </div>
+    </PageBanner>
+    {meta.autopilotPause && <p className="career-sim-message" role="status">Autopilot stopped. {meta.autopilotPause}</p>}
+    {record && <p className="career-sim-message" role="status">{recordLeft > 0
+      ? `${recordLeft.toLocaleString()} ${record.stat.toLowerCase()} to pass ${record.name}`
+      : `Passed ${record.name} on the all-time ${record.stat.toLowerCase()} list.`}</p>}
     <CareerNavigation label="Your career sections" items={tabList} current={current} onSelect={setTab} />
     {current !== 'plan' && (pendingOffer || injury && !injury.treatment || offers.length > 0) && <button type="button" className="arena-secondary career-open-decision" onClick={() => {
       setTab('plan');
@@ -1033,6 +985,7 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
         }}>Copy season stats</button>
       </div>
       {copyStatus && <p role="status">{copyStatus}</p>}
+      <LegendsPassed h={h} meta={meta} />
       <StatLine s={last.stats} />
       <LeagueRanks ranks={leagueRanks(world.league, world.extras, meta.playerId, last.season)} />
       <GoalList title="Season goals" results={gradeGoals(seasonGoals(meta.years.at(-2)), last)} />
@@ -1041,10 +994,15 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
       <Moments moments={careerMoments(meta).filter(m => m.season === last.season)} />
     </section>}
     {current === 'plan' && <section className="career-plan" ref={planRef} tabIndex={-1} aria-label="Career Office">
-      {injury && <section className="cv-panel career-plan-wide" aria-label="Injury return plan"><h3 className="hunt-subhead">Injury return plan</h3><p>{plural(injury.gamesRemaining, 'game')} remaining</p>
+      {last && <button type="button" className="career-last-season career-plan-wide" onClick={() => setTab('season')}>
+        <span><strong>{fy(last.season)}: {per(last.stats.points, last.stats.gamesPlayed)} PTS · {per(last.stats.oreb + last.stats.dreb, last.stats.gamesPlayed)} REB · {per(last.stats.ast, last.stats.gamesPlayed)} AST</strong>
+          <small>{[last.record && `${last.record.w}–${last.record.l}`, last.finish, last.awards[0]?.label].filter(Boolean).join(' · ') || last.teamName}</small></span>
+        <span aria-hidden="true">›</span>
+      </button>}
+      {injury && <section className="cv-panel career-plan-wide career-decision" aria-label="Injury return plan"><h3 className="hunt-subhead">Injury return plan</h3><p>{plural(injury.gamesRemaining, 'game')} remaining</p>
         {!injury.treatment && <div className="career-actions">{treatmentOptions(injury).map(option => <button type="button" className="arena-secondary" disabled={busy} key={option.id} onClick={() => onTreat(option.id)}>{option.label} · {option.games} games · {option.risk}</button>)}</div>}
       </section>}
-      {offers.length > 0 && <section className="cv-panel career-plan-wide career-free-agency"><h3 className="hunt-subhead">Free agency</h3>
+      {offers.length > 0 && <section className="cv-panel career-plan-wide career-free-agency career-decision"><h3 className="hunt-subhead">Free agency</h3>
         {p && <CareerFitReport world={world} offers={offers} player={p} />}
         {!meta.weekly && !isSandboxCareer(meta) && <label>Agent priority <select value={agentPriority} onChange={e => setAgentPriority(e.target.value as typeof agentPriority)}>
           <option value="">Original offers</option><option value="salary">Counter for higher salary</option><option value="security">Longer deal and player option</option><option value="minutes">Short deal and more minutes</option>
@@ -1056,54 +1014,83 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
         </section>}
         <div className="hunt-roads">{offers.map(o => <button key={o.teamId} className="hunt-road" disabled={busy} onClick={() => onSign(o.teamId, agentPriority ? { priority: agentPriority } : undefined)}><b>{o.teamName}</b><span>{OFFER_LABEL[o.kind]} · {o.years} years · ${(o.salary / 1_000_000).toFixed(1)}M/yr · No option · {agentPriority ? 'Request counteroffer' : 'Accept offer'}</span></button>)}</div>
         <p className="hint-text">Play on to let the market decide.</p></section>}
+      <CareerInvitation meta={meta} world={world} busy={busy} onChoice={onChoice} />
       <section className="cv-panel career-training-panel">
-        <h3 className="hunt-subhead">Training focus</h3>
-        <p className="hint-text">Pick two skills to develop faster and raise beyond their projected prime.</p>
-        <div className="hunt-replace career-training-choices">{CATEGORIES.filter(c => c.id !== 'size').map(c => <button key={c.id} aria-pressed={meta.training.includes(c.id)} className={meta.training.includes(c.id) ? 'active' : ''} disabled={busy} onClick={() => toggle(c.id)}><PixelIcon name={CATEGORY_ICON[c.id]} size={15} />{c.name}</button>)}</div>
+        <h3 className="hunt-subhead">Training <small>Pick two to grow faster</small></h3>
+        <div className="hunt-replace career-training-choices">{CATEGORIES.filter(c => c.id !== 'size').map(c => <button key={c.id} aria-pressed={meta.training.includes(c.id)} className={meta.training.includes(c.id) ? 'active' : ''} disabled={busy} onClick={() => toggle(c.id)}><PixelIcon name={CATEGORY_ICON[c.id]} size={18} />{c.name}</button>)}</div>
         {meta.trainingUndo?.checkpoint === careerDecisionCheckpoint(world, meta) &&
           <button type="button" className="link-button career-undo" disabled={busy} onClick={() => onTraining(meta.trainingUndo!.categories, true)}>Undo training change</button>}
-        {role && <details className="career-options"><summary>Coach meeting & training week</summary><div className="career-options-body">
-          <p>Coach trust {role.trust}/100 · Practice workload {role.workload}/100 · {role.minutes.toFixed(1)} MPG</p>
+      </section>
+      <aside className="cv-panel career-season-goals">
+        <CareerGoalsCard counts={countsForCareerRewards(meta)} />
+        <GoalList title={offseason ? 'Next season’s goals' : 'Season goals'} goals={seasonGoals(last)} />
+      </aside>
+    </section>}
+    {current === 'plan' && <FoldList label="More for this career">
+      <Fold title="Coach and playstyle" icon="whistle" note={role ? `Coach trust ${role.trust}${role.minutes > 0 ? ` · ${role.minutes.toFixed(1)} minutes a game` : ''}` : CAREER_OFFENSE[meta.playstyle?.offense ?? 'balanced']}>
+        <CareerPlaystyleChoice meta={meta} busy={busy} onChoice={onChoice} />
+        {role && <section><h4>Coach meeting</h4>
+          <p>Trust {role.trust}/100 · Workload {role.workload}/100 · {role.minutes.toFixed(1)} MPG</p>
+          {rookieYear && <p className="hint-text">{role.team.name} wants {role.team.seasons.filter(player => player.age >= 28).length >= 6 ? '12 minutes a game from you as a reserve' : '20 minutes a game from you in the rotation'}.</p>}
           <div className="career-actions">{Object.entries(CAREER_ROLE_GOALS).map(([goal, entry]) =>
-            <button key={goal} disabled={busy} onClick={() => onDiscuss(goal as CareerRoleGoal)}>{entry.label}</button>)}</div>
+            <button className="arena-secondary" key={goal} disabled={busy} onClick={() => onDiscuss(goal as CareerRoleGoal)}>{entry.label}</button>)}</div>
           {meta.roleConversation && <p role="status">{meta.roleConversation}</p>}
           {mentors.length > 0 && <label>Veteran mentor <select disabled={busy} value={role.player.training?.plan.mentorId ?? ''} onChange={e => onMentor(e.target.value)}>
             <option value="">No assigned mentor</option>{mentors.map(player => <option key={player.playerId} value={player.playerId}>{player.playerId} · {displayOverall(player)} OVR</option>)}
           </select></label>}
           {!!meta.roleHistory?.length && <details><summary>Role progression history</summary><ol>{[...meta.roleHistory].reverse().map((entry, i) => <li key={i}>{entry.date ?? fy(entry.season)} · {entry.text}</li>)}</ol></details>}
-          {!offseason && world.league.schedule.some(g => !g.played) && <>
-            <h4>Sim a training week</h4>
-            <div className="career-actions">
-              <button disabled={busy} onClick={() => onWeek('skills')}>Hard skill sessions</button>
-              <button disabled={busy} onClick={() => onWeek('film')}>Light film sessions</button>
-              <button disabled={busy} onClick={() => onWeek('recovery')}>Recovery week</button>
-            </div>
-            <p className="hint-text">Hard sessions build skills with more workload. Film builds familiarity. Recovery clears fatigue.</p>
-          </>}
-        </div></details>}
-      </section>
-      <aside className="cv-panel career-season-goals">
-        <CareerGoalsCard counts={countsForCareerRewards(meta)} />
-        <GoalList title={offseason ? 'Next season’s goals' : 'Season goals'} goals={seasonGoals(last)} />
-        <CareerDreams meta={meta} busy={busy} onDreams={onDreams} />
-        {rookieYear && role && <p className="hint-text"><strong>{role.team.name} rotation goal</strong><br />Aim for {role.team.seasons.filter(player => player.age >= 28).length >= 6 ? '12 minutes per game as a reserve' : '20 minutes per game in the rotation'}. Current average {role.minutes.toFixed(1)} MPG.</p>}
-      </aside>
-      {offseason && found?.teamId && !tradeAsked && <section className="cv-panel career-plan-wide"><h3 className="hunt-subhead">Request a trade</h3>
-        <div className="hunt-replace"><button disabled={busy} onClick={() => onTrade('contender')}>To a contender</button><button disabled={busy} onClick={() => onTrade('role')}>For a bigger role</button><button disabled={busy} onClick={() => onTrade('anywhere')}>Anywhere but here</button></div>
+        </section>}
+        <CareerMenteeChoice meta={meta} world={world} busy={busy} onChoice={onChoice} />
+        {offseason && !meta.weekly && !isSandboxCareer(meta) && <section><h4>Go week by week</h4>
+          <p className="hint-text">Open camp instead of playing the whole season at once, then train a week at a time.</p>
+          <button className="arena-secondary" disabled={busy} onClick={onOpenSeason}>Begin next season at camp</button>
+        </section>}
+        {role && !offseason && world.league.schedule.some(g => !g.played) && <section><h4>Sim a training week</h4>
+          <div className="career-actions">
+            <button className="arena-secondary" disabled={busy} onClick={() => onWeek('skills')}>Hard skill sessions</button>
+            <button className="arena-secondary" disabled={busy} onClick={() => onWeek('film')}>Light film sessions</button>
+            <button className="arena-secondary" disabled={busy} onClick={() => onWeek('recovery')}>Recovery week</button>
+          </div>
+          <p className="hint-text">Hard sessions build skills with more workload. Film builds familiarity. Recovery clears fatigue.</p>
+        </section>}
+      </Fold>
+      <Fold title="Hall of Fame and records" icon="shelf" note={`Legacy ${legacy.toLocaleString()} · ${hallOfFameProgress(legacy).status === 'no' ? '45 gets you in' : 'on a Hall of Fame pace'}`}>
+        {meta.years.length > 0 && <HallOfFameMeter legacy={legacy} />}
+        {world.league.universe && <GenerationChase lineage={world.league.universe} meta={meta} />}
+        <CareerRecordChase history={h} meta={meta} world={world} busy={busy} onChoice={onChoice} />
+        <p className="hint-text">{[overall != null && playerCaliber(overall), meta.godMode && `${godModeLabel(meta.godMode)} active`,
+          meta.draft && (meta.draft.pick ? `Drafted #${meta.draft.pick} by ${meta.draft.teamName}` : `Undrafted in ${fy(meta.draft.season)}`),
+          meta.squadStar && squadStarLine(h, meta.squadStar)].filter(Boolean).join(' · ')}</p>
+      </Fold>
+      {(dreamsOpen(meta) || dreams.length > 0) && <Fold title="Career dreams" icon="dream" note={dreamNote}><CareerDreams meta={meta} busy={busy} onDreams={onDreams} /></Fold>}
+      {offseason && found?.teamId && !tradeAsked && <Fold title="Request a trade" icon="swap" note={`Leave ${team?.name}`}>
+        <div className="career-actions"><button className="arena-secondary" disabled={busy} onClick={() => onTrade('contender')}>To a contender</button><button className="arena-secondary" disabled={busy} onClick={() => onTrade('role')}>For a bigger role</button><button className="arena-secondary" disabled={busy} onClick={() => onTrade('anywhere')}>Anywhere but here</button></div>
         {!meta.weekly && !isSandboxCareer(meta) && <div className="career-actions">
           <label>Preferred destinations <select value={destination} onChange={e => setDestination(e.target.value)}>
             <option value="">Select team</option>{world.league.teams.filter(t => t.teamId !== found.teamId && !preferences.includes(t.teamId)).map(t => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}
-          </select></label><button disabled={!destination || busy || preferences.length >= 3} onClick={() => { onDestinations([...preferences, destination]); setDestination(''); }}>Add to ranking</button>
-          {preferences.length > 0 && <><ol>{preferences.map((id, i) => <li key={id}>{world.league.teams.find(t => t.teamId === id)?.name} {i > 0 && <button type="button" disabled={busy} onClick={() => { const order = [...preferences]; [order[i - 1], order[i]] = [order[i], order[i - 1]]; onDestinations(order); }}>Move up</button>} <button type="button" disabled={busy} onClick={() => onDestinations(preferences.filter(value => value !== id))}>Remove</button></li>)}</ol><button disabled={busy} onClick={() => onTrade('anywhere', preferences)}>Ask your agent</button></>}
-        </div>}</section>}
-      {meta.notes.length > 0 && <section className="cv-panel career-plan-wide career-news">
-        <h3 className="hunt-subhead">Career updates</h3><ul>{meta.notes.map((note, index) => <li key={`${index}-${note}`}>{note}</li>)}</ul>
-      </section>}
-    </section>}
-    {current === 'plan' && <div className="career-plan">
-      <CareerSeasonChoices meta={meta} world={world} busy={busy} onChoice={onChoice} />
-      <CareerRecordChase history={h} meta={meta} world={world} busy={busy} onChoice={onChoice} />
-    </div>}
+          </select></label><button className="arena-secondary" disabled={!destination || busy || preferences.length >= 3} onClick={() => { onDestinations([...preferences, destination]); setDestination(''); }}>Add to ranking</button>
+          {preferences.length > 0 && <><ol>{preferences.map((id, i) => <li key={id}>{world.league.teams.find(t => t.teamId === id)?.name} {i > 0 && <button className="arena-secondary" type="button" disabled={busy} onClick={() => { const order = [...preferences]; [order[i - 1], order[i]] = [order[i], order[i - 1]]; onDestinations(order); }}>Move up</button>} <button className="arena-secondary" type="button" disabled={busy} onClick={() => onDestinations(preferences.filter(value => value !== id))}>Remove</button></li>)}</ol><button className="arena-secondary" disabled={busy} onClick={() => onTrade('anywhere', preferences)}>Ask your agent</button></>}
+        </div>}
+      </Fold>}
+      {meta.notes.length > 0 && <Fold title="Career updates" icon="news" note={meta.notes.at(-1)}>
+        <ul className="career-news">{meta.notes.map((note, index) => <li key={`${index}-${note}`}>{note}</li>)}</ul>
+      </Fold>}
+      {(meta.duo || meta.mentee || currentMentee(world, meta) || !!meta.international?.length) && <Fold title="Duo, mentee and country" icon="ball" note={meta.duo?.playerId ?? meta.mentee?.playerId ?? 'International career'}>
+        <CareerLegacyChoices meta={meta} world={world} />
+      </Fold>}
+      <Fold title="Career settings" icon="settings" className="career-sim-settings" note={`${careerDetail(meta) === 'fast' ? 'Fast' : 'Full'} simulation · Auto-retire ${meta.autoRetire === false ? 'off' : 'on'}`}>
+        <div className="career-options-body">
+          {simulationControls}
+          <CareerDuoStart meta={meta} world={world} busy={busy} onChoice={onChoice} />
+          {offseason && <div className="career-actions">{sure ? <>
+            <button className="danger" disabled={busy} onClick={onRetire}>Yes, retire now</button>
+            <button className="arena-secondary" onClick={() => setSure(false)}>Cancel</button>
+          </> : <button className="arena-secondary" disabled={busy} onClick={() => setSure(true)}>Retire player…</button>}</div>}
+          <p className="hint-text">{Number.isFinite(savedAt.valueOf()) && <>Saved <time dateTime={savedAt.toISOString()}>{savedAt.toLocaleString()}</time></>}
+            {world.league.calendarDate && <> · League date <time dateTime={world.league.calendarDate}>{world.league.calendarDate}</time></>}</p>
+        </div>
+      </Fold>
+    </FoldList>}
     {current === 'ratings' && <div className="career-ratings-layout">
       <section className="cv-panel"><h3 className="hunt-subhead">Ratings <small>Current / prime</small></h3><Ratings meta={meta} />{p && <Traits p={p} />}</section>
       <aside className="cv-panel"><h3 className="hunt-subhead">Player card</h3>

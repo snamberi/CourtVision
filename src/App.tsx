@@ -14,6 +14,7 @@ import { HistoryTour, historyTourDone } from './components/HistoryTour';
 import { RewindPage } from './components/RewindPage';
 import { prepareRewind } from './storage/saves';
 import { DynastyDesk } from './components/DynastyDesk';
+import { questXp } from './tutorial/quests';
 import { canStartUniverseDraft, prepareUniverseDraft } from './career/universeHandoff';
 import type { ClassStrength } from './career/classStrength';
 import { ClassStrengthStart } from './components/career/ClassStrengthStart';
@@ -1868,6 +1869,13 @@ function App() {
     setTab(lesson.go.tab as Tab);
     setHint(lesson.go.hint);
   };
+  // Home's one next step: the first quest still open, or what the season asks for now.
+  const homeMap = tab === 'dashboard' && league.teams.length > 1
+    ? seasonRoadMap(league, { controlledTeamId, autoAllStar, lockedTabs: lockedTabSet, freeAgencyDaysRemaining: extras.freeAgencyDaysRemaining }) : null;
+  const openQuest = tutorial?.checklistHidden ? undefined : lessons.find(status => !status.done && !status.lockedUntil)?.lesson;
+  const seasonStep = homeMap?.now.actions[0];
+  const homeNextStep = openQuest ? { title: openQuest.title, note: `Quest · +${questXp(openQuest.id)} XP`, action: 'Go', onGo: () => goToLesson(openQuest) }
+    : homeMap && seasonStep ? { title: homeMap.now.title, note: homeMap.now.points[0], action: seasonStep.label, onGo: () => { setHint(null); setTab(seasonStep.tab as Tab); } } : null;
   const checklistChip = tutorial?.origin === 'new' && controlledTeamId && tutorial.checklistHidden && lessons.length > 0 && lessonsDone < lessons.length
     ? <button type="button" className="checklist-chip" data-tour="checklist-toggle" onClick={() => changeTutorial({ checklistHidden: false })}>First-season checklist {lessonsDone}/{lessons.length}</button>
     : null;
@@ -2743,11 +2751,8 @@ function App() {
           <button onClick={() => setTab('history')}>Open career archive</button>
           <button disabled={!canStartUniverseDraft(league, extras)} onClick={() => setTab('draft')}>Enter the next draft as a prospect</button>
         </section>}
-        {tab === 'dashboard' && controlledTeamId && franchiseRole !== 'coach' && <DynastyDesk league={league} extras={extras} teamId={controlledTeamId} onExtras={setExtras} onGo={navigateFromMenu} />}
         {tab === 'dashboard' && <ScenarioChallengeProgress league={league} />}
         {tab === 'dashboard' && controlledTeamId && league.frontOffice?.demand?.status === 'active' && league.frontOffice.demand.season === league.season && (() => { const d = league.frontOffice!.demand!, pr = demandProgress(league, d, controlledTeamId); return <div className="tm-banner demand-banner" role="note"><PixelIcon name="warning" size={16} /> <b>Owner's demand</b> Win {d.need} of {d.games}: {pr.won}-{pr.played - pr.won} so far, {d.games - pr.played} to play. <small>{d.text}</small></div>; })()}
-        {tab === 'dashboard' && league.historical && !tourClosed && !historyTourDone() && <HistoryTour league={league} onClose={() => setTourClosed(true)}
-          onNavigate={(t, sub) => { if (sub) setLeagueSettingsSub(sub); navigateFromMenu(t); }} />}
         {tab === 'dashboard' && league.timeMachine && <div className="tm-banner" role="note"><PixelIcon name="clock" size={16} /> <b>Time Machine</b> The {league.timeMachine.fromLabel.replace(/^\d{4}[-–]\d{2}(?=\s)/, formatSeasonYear)} in the {formatSeasonYear(league.timeMachine.year)} NBA, in place of the {league.timeMachine.replaced}.</div>}
         {(tab === 'dashboard' || tab === 'database') && league.rebuildChallenge && <Suspense fallback={null}><ChallengeBanner league={league} contracts={extras.contracts} onMenu={() => setConfirmation('exit')} /></Suspense>}
         {tab === 'dashboard' && league.gmCareer && <GmCareerCard league={league} onTakeOffer={() => { const teamId = league.gmCareer?.offer?.teamId; if (teamId) { acceptOffer(teamId); setLeague(l => takeGmOffer(l)); } }} />}
@@ -2757,8 +2762,12 @@ function App() {
             onGoTo={navigateFromMenu}
             tourActive={tourActive}
             onSelectPlayer={selectPlayer}
-            roadMap={league.teams.length > 1 ? <SeasonRoadMap
-              map={seasonRoadMap(league, { controlledTeamId, autoAllStar, lockedTabs: lockedTabSet, freeAgencyDaysRemaining: extras.freeAgencyDaysRemaining })}
+            nextStep={homeNextStep}
+            planner={controlledTeamId && franchiseRole !== 'coach' ? <DynastyDesk league={league} extras={extras} teamId={controlledTeamId} onExtras={setExtras} onGo={navigateFromMenu} /> : null}
+            notices={league.historical && !tourClosed && !tourActive && !historyTourDone() ? <HistoryTour league={league} onClose={() => setTourClosed(true)}
+          onNavigate={(t, sub) => { if (sub) setLeagueSettingsSub(sub); navigateFromMenu(t); }} /> : null}
+            roadMap={homeMap ? <SeasonRoadMap
+              map={homeMap}
               eyebrow={`${formatSeasonYear(league.season)} · ${PHASE_NAMES[seasonPhase]}`}
               onGo={(t) => { setHint(null); setTab(t as Tab); }}
             /> : null}

@@ -8,7 +8,7 @@
 .first-game-body h1:focus { outline: none; }
 .first-game-body > p { margin: 10px 0 0; color: var(--menu-text); font-size: 16px; }
 .first-game-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 26px; }
-:root .cv-arena button.first-game-mode { display: grid; grid-template-rows: auto 1fr auto; gap: 14px; padding: 0 0 18px; border: 1px solid var(--menu-line); border-radius: var(--menu-card-radius); background: var(--menu-surface); color: var(--menu-text); font: 400 15px/1.45 var(--menu-font); text-align: left; text-transform: none; letter-spacing: 0; box-shadow: none; overflow: hidden; cursor: pointer; }
+:root .cv-arena button.first-game-mode { display: grid; grid-template-rows: auto 1fr auto; gap: 14px; padding: 0 0 18px; border: 1px solid var(--menu-line); border-radius: var(--menu-card-radius); background: var(--menu-surface); color: var(--menu-text); font: 400 15px/1.45 var(--menu-font); text-align: left; white-space: normal; text-transform: none; letter-spacing: 0; box-shadow: none; overflow: hidden; cursor: pointer; }
 :root .cv-arena button.first-game-mode:hover { border-color: var(--menu-accent); background: var(--menu-raised); }
 .first-game-mode img { display: block; width: 100%; height: 190px; object-fit: cover; image-rendering: pixelated; }
 .first-game-mode-copy { display: grid; gap: 4px; align-content: start; padding: 0 18px; }

@@ -130,6 +130,27 @@ function mergeFeats50(a, b) {
 	}]));
 }
 //#endregion
+//#region src/relics/statueCode.ts
+const ORDER$1 = "bsg";
+const metalRank = (m) => ORDER$1.indexOf(m);
+function readStatue(code) {
+	return typeof code === "string" && /^[bsg][0-3t]$/.test(code) ? {
+		metal: code[0],
+		pose: code[1]
+	} : null;
+}
+/** Every statue in a stored list that reads right. */
+const cleanStatues = (raw) => Object.fromEntries(Object.entries(raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}).filter(([id, code]) => /^[\w:.-]{1,60}$/.test(id) && readStatue(code)));
+/** Two devices: every statue on either, in the better metal; `a` decides the pose of a tie. */
+function mergeStatues(a = {}, b = {}) {
+	const out = { ...b };
+	for (const [id, code] of Object.entries(a)) {
+		const mine = readStatue(code), theirs = readStatue(out[id]);
+		if (mine && (!theirs || metalRank(mine.metal) >= metalRank(theirs.metal))) out[id] = code;
+	}
+	return out;
+}
+//#endregion
 //#region src/lib/kv.ts
 const localRead = (key) => {
 	try {
@@ -1245,6 +1266,23 @@ const withEarnedSecrets = (s) => ownsEveryRelic(s) && !s.secrets.includes("ultra
 } : s;
 const SECRET_BY_ID = new Map(SECRET_RELICS.map((r) => [r.id, r]));
 const keyCounter = (n) => typeof n === "number" && Number.isSafeInteger(n) && n >= 0 ? n : 0;
+const cleanFlow = (v) => Object.fromEntries(Object.entries(v && typeof v === "object" && !Array.isArray(v) ? v : {}).filter(([id, f]) => /^[a-z0-9]{3,8}$/.test(id) && !!f && typeof f === "object").slice(0, 40).map(([id, f]) => [id, {
+	out: keyCounter(f.out),
+	in: keyCounter(f.in)
+}]));
+/** What `base` has to give up for coins spent in the other copy that it never saw. Coins that copy also earned cover the bill first. */
+function unseenSpending(base, other) {
+	let out = 0, earned = 0;
+	for (const [id, f] of Object.entries(other)) {
+		out += Math.max(0, f.out - (base[id]?.out ?? 0));
+		earned += Math.max(0, f.in - (base[id]?.in ?? 0));
+	}
+	return Math.max(0, out - earned);
+}
+const mergeFlow = (a, b) => Object.fromEntries([.../* @__PURE__ */ new Set([...Object.keys(a), ...Object.keys(b)])].map((id) => [id, {
+	out: Math.max(a[id]?.out ?? 0, b[id]?.out ?? 0),
+	in: Math.max(a[id]?.in ?? 0, b[id]?.in ?? 0)
+}]));
 const keyCounters = (v) => Object.fromEntries(Object.entries(v && typeof v === "object" && !Array.isArray(v) ? v : {}).map(([k, n]) => [k, keyCounter(n)]));
 const empty$2 = () => ({
 	v: 1,
@@ -1274,6 +1312,8 @@ function loadRelics(read = localRead) {
 			const base = {
 				...empty$2(),
 				...r,
+				...r.coinFlow ? { coinFlow: cleanFlow(r.coinFlow) } : {},
+				...r.statues ? { statues: cleanStatues(r.statues) } : {},
 				deliveries: cleanDeliveries(r.deliveries),
 				adRewards: cleanAdRewards(r.adRewards),
 				gems: gemBalance(r),
@@ -1450,8 +1490,12 @@ function mergeRelics(a, b) {
 		...gemEntries(other),
 		...gemEntries(base)
 	};
+	const flows = [cleanFlow(base.coinFlow), cleanFlow(other.coinFlow)], coinFlow = mergeFlow(...flows);
 	const merged = {
 		...base,
+		coins: Math.max(0, base.coins - unseenSpending(...flows)),
+		...Object.keys(coinFlow).length ? { coinFlow } : {},
+		...a.statues || b.statues ? { statues: mergeStatues(base.statues, other.statues) } : {},
 		adRewards: cleanAdRewards([...cleanAdRewards(a.adRewards), ...cleanAdRewards(b.adRewards)]),
 		gemLedger,
 		gems: gemBalance({ gemLedger }),
@@ -1462,6 +1506,7 @@ function mergeRelics(a, b) {
 		secrets: uniq([...base.secrets, ...other.secrets]),
 		granted: uniq([...base.granted, ...other.granted]).slice(-2e3),
 		feats50: mergeFeats50(a.feats50, b.feats50),
+		slotsBought: Math.max(base.slotsBought ?? 0, other.slotsBought ?? 0),
 		mastery: uniq([...base.mastery ?? [], ...other.mastery ?? []]),
 		upgraded: uniq([...base.upgraded, ...other.upgraded]),
 		fused: mergeMax(base.fused, other.fused),
@@ -5916,11 +5961,1255 @@ const hb = (hatColor = 6) => ({
 	hatColor
 });
 const noHat = { hatStyle: "none" };
-({ ...noHat }), { ...hb(6) }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...hb(6) }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...hb(6) }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...hb(4) }, { ...hb(0) }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...hb(6) }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...hb(6) }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat }, { ...noHat };
+/** Keyed by the normalized name (lowercase, no accents, no Jr./year tag). */
+const REAL_LOOKS = {
+	"stephen curry": {
+		skin: 1,
+		hairStyle: "short",
+		hairColor: 0,
+		beardStyle: "stubbleLight",
+		...noHat,
+		expression: "grin"
+	},
+	"lebron james": {
+		skin: 3,
+		hairStyle: "lowFade",
+		hairColor: 0,
+		beardStyle: "fullShort",
+		...hb(6),
+		expression: "determined"
+	},
+	"kevin durant": {
+		skin: 3,
+		hairStyle: "lowFade",
+		hairColor: 0,
+		beardStyle: "shortBoxed",
+		...noHat
+	},
+	"giannis antetokounmpo": {
+		skin: 4,
+		hairStyle: "short",
+		hairColor: 0,
+		beardStyle: "stubbleFull",
+		...noHat,
+		expression: "determined"
+	},
+	"luka doncic": {
+		skin: 0,
+		hairStyle: "medium",
+		hairColor: 2,
+		beardStyle: "stubbleFull",
+		...noHat,
+		eyeColor: 1
+	},
+	"nikola jokic": {
+		skin: 0,
+		hairStyle: "buzzCut",
+		hairColor: 1,
+		beardStyle: "stubbleLight",
+		...noHat,
+		expression: "neutral"
+	},
+	"ja morant": {
+		skin: 3,
+		hairStyle: "twists",
+		hairColor: 0,
+		beardStyle: "thinLine",
+		...noHat,
+		expression: "grin"
+	},
+	"joel embiid": {
+		skin: 4,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "shortRound",
+		...noHat
+	},
+	"jayson tatum": {
+		skin: 2,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat
+	},
+	"anthony edwards": {
+		skin: 3,
+		hairStyle: "dreadsShort",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat,
+		expression: "grin"
+	},
+	"shai gilgeous-alexander": {
+		skin: 3,
+		hairStyle: "curlyShort",
+		hairColor: 0,
+		beardStyle: "thinLine",
+		...noHat
+	},
+	"victor wembanyama": {
+		skin: 4,
+		hairStyle: "curlyShort",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat,
+		expression: "neutral"
+	},
+	"kawhi leonard": {
+		skin: 3,
+		hairStyle: "cornrows",
+		hairColor: 0,
+		beardStyle: "fullShort",
+		...noHat,
+		expression: "neutral"
+	},
+	"james harden": {
+		skin: 2,
+		hairStyle: "afroMedium",
+		hairColor: 0,
+		beardStyle: "lumberjackXL",
+		...noHat
+	},
+	"russell westbrook": {
+		skin: 3,
+		hairStyle: "lowFade",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat,
+		expression: "determined"
+	},
+	"damian lillard": {
+		skin: 3,
+		hairStyle: "dreadsMedium",
+		hairColor: 0,
+		beardStyle: "fullShort",
+		...hb(6)
+	},
+	"kyrie irving": {
+		skin: 2,
+		hairStyle: "curlyShort",
+		hairColor: 0,
+		beardStyle: "fullShort",
+		...noHat
+	},
+	"anthony davis": {
+		skin: 3,
+		hairStyle: "lowFade",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat
+	},
+	"devin booker": {
+		skin: 2,
+		hairStyle: "short",
+		hairColor: 0,
+		beardStyle: "stubbleLight",
+		...noHat
+	},
+	"trae young": {
+		skin: 3,
+		hairStyle: "waves",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat,
+		expression: "grin"
+	},
+	"zion williamson": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "stubbleLight",
+		...noHat
+	},
+	"jimmy butler": {
+		skin: 3,
+		hairStyle: "lowFade",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat,
+		expression: "determined"
+	},
+	"paul george": {
+		skin: 3,
+		hairStyle: "short",
+		hairColor: 0,
+		beardStyle: "stubbleFull",
+		...noHat
+	},
+	"chris paul": {
+		skin: 3,
+		hairStyle: "lowFade",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat
+	},
+	"klay thompson": {
+		skin: 2,
+		hairStyle: "short",
+		hairColor: 0,
+		beardStyle: "stubbleLight",
+		...noHat
+	},
+	"draymond green": {
+		skin: 4,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat,
+		expression: "determined"
+	},
+	"donovan mitchell": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "fullShort",
+		...noHat
+	},
+	"jalen brunson": {
+		skin: 2,
+		hairStyle: "lowFade",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat
+	},
+	"tyrese haliburton": {
+		skin: 2,
+		hairStyle: "curlyShort",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat,
+		expression: "smile"
+	},
+	"cade cunningham": {
+		skin: 3,
+		hairStyle: "short",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat
+	},
+	"paolo banchero": {
+		skin: 2,
+		hairStyle: "curlyShort",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat
+	},
+	"chet holmgren": {
+		skin: 0,
+		hairStyle: "short",
+		hairColor: 2,
+		beardStyle: "none",
+		...noHat,
+		expression: "neutral"
+	},
+	"lauri markkanen": {
+		skin: 0,
+		hairStyle: "short",
+		hairColor: 6,
+		beardStyle: "stubbleLight",
+		...noHat,
+		eyeColor: 2
+	},
+	"domantas sabonis": {
+		skin: 0,
+		hairStyle: "buzzCut",
+		hairColor: 1,
+		beardStyle: "stubbleFull",
+		...noHat
+	},
+	"karl-anthony towns": {
+		skin: 2,
+		hairStyle: "curlyShort",
+		hairColor: 0,
+		beardStyle: "shortRound",
+		...noHat
+	},
+	"de'aaron fox": {
+		skin: 3,
+		hairStyle: "short",
+		hairColor: 0,
+		beardStyle: "thinLine",
+		...noHat
+	},
+	"lamelo ball": {
+		skin: 2,
+		hairStyle: "curlyMedium",
+		hairHex: "#d8b25a",
+		beardStyle: "none",
+		...noHat,
+		expression: "grin"
+	},
+	"bronny james": {
+		skin: 3,
+		hairStyle: "lowFade",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat
+	},
+	"rudy gobert": {
+		skin: 3,
+		hairStyle: "short",
+		hairColor: 0,
+		beardStyle: "stubbleLight",
+		...noHat
+	},
+	"jamal murray": {
+		skin: 2,
+		hairStyle: "curlyShort",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat
+	},
+	"bam adebayo": {
+		skin: 4,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "stubbleLight",
+		...noHat
+	},
+	"jaylen brown": {
+		skin: 4,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "fullShort",
+		...noHat
+	},
+	"tyrese maxey": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat,
+		expression: "smile"
+	},
+	"pascal siakam": {
+		skin: 4,
+		hairStyle: "twists",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat
+	},
+	"kristaps porzingis": {
+		skin: 0,
+		hairStyle: "short",
+		hairColor: 2,
+		beardStyle: "stubbleLight",
+		...noHat
+	},
+	"kevin love": {
+		skin: 0,
+		hairStyle: "short",
+		hairColor: 2,
+		beardStyle: "fullShort",
+		...noHat
+	},
+	"blake griffin": {
+		skin: 2,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "fullShort",
+		...noHat
+	},
+	"derrick rose": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat
+	},
+	"kemba walker": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat
+	},
+	"carmelo anthony": {
+		skin: 2,
+		hairStyle: "cornrows",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...hb(6),
+		sleeve: true
+	},
+	"dwight howard": {
+		skin: 4,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat,
+		expression: "smile"
+	},
+	"yao ming": {
+		skin: 5,
+		hairStyle: "short",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat,
+		expression: "neutral"
+	},
+	"manu ginobili": {
+		skin: 0,
+		hairStyle: "short",
+		hairColor: 2,
+		beardStyle: "none",
+		...noHat
+	},
+	"tony parker": {
+		skin: 2,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "stubbleLight",
+		...noHat
+	},
+	"pau gasol": {
+		skin: 0,
+		hairStyle: "medium",
+		hairColor: 1,
+		beardStyle: "fullShort",
+		...noHat
+	},
+	"steve nash": {
+		skin: 0,
+		hairStyle: "medium",
+		hairColor: 2,
+		beardStyle: "stubbleLight",
+		...noHat
+	},
+	"dirk nowitzki": {
+		skin: 5,
+		hairStyle: "medium",
+		hairColor: 3,
+		beardStyle: "stubbleLight",
+		...noHat,
+		eyeColor: 2
+	},
+	"dwyane wade": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat
+	},
+	"chris bosh": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat
+	},
+	"paul pierce": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat
+	},
+	"ray allen": {
+		skin: 3,
+		hairStyle: "bald",
+		beardStyle: "none",
+		...noHat
+	},
+	"kevin garnett": {
+		skin: 3,
+		hairStyle: "bald",
+		beardStyle: "none",
+		...noHat,
+		expression: "determined"
+	},
+	"jason kidd": {
+		skin: 3,
+		hairStyle: "bald",
+		beardStyle: "none",
+		...noHat
+	},
+	"tracy mcgrady": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat,
+		eyeStyle: "relaxed"
+	},
+	"vince carter": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat
+	},
+	"allen iverson": {
+		skin: 3,
+		hairStyle: "cornrows",
+		hairColor: 0,
+		beardStyle: "thinLine",
+		...noHat,
+		sleeve: true,
+		expression: "determined"
+	},
+	"rasheed wallace": {
+		skin: 4,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...hb(4)
+	},
+	"ben wallace": {
+		skin: 4,
+		hairStyle: "afroLarge",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...hb(0),
+		expression: "determined"
+	},
+	"tim duncan": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat,
+		expression: "neutral"
+	},
+	"kobe bryant": {
+		skin: 2,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "stubbleLight",
+		...noHat,
+		expression: "determined"
+	},
+	"shaquille o'neal": {
+		skin: 4,
+		hairStyle: "bald",
+		beardStyle: "goatee",
+		...noHat,
+		expression: "grin"
+	},
+	"gary payton": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat
+	},
+	"reggie miller": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat
+	},
+	"grant hill": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat
+	},
+	"alonzo mourning": {
+		skin: 4,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat
+	},
+	"dikembe mutombo": {
+		skin: 7,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat,
+		expression: "smile"
+	},
+	"zach lavine": {
+		skin: 2,
+		hairStyle: "lowFade",
+		hairColor: 0,
+		beardStyle: "stubbleLight",
+		...noHat
+	},
+	"demar derozan": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "fullShort",
+		...noHat
+	},
+	"bradley beal": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "fullShort",
+		...noHat
+	},
+	"jrue holiday": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "fullShort",
+		...noHat
+	},
+	"mikal bridges": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "stubbleLight",
+		...noHat
+	},
+	"jaren jackson": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat
+	},
+	"jalen williams": {
+		skin: 3,
+		hairStyle: "curlyShort",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat
+	},
+	"alperen sengun": {
+		skin: 0,
+		hairStyle: "short",
+		hairColor: 0,
+		beardStyle: "stubbleFull",
+		...noHat
+	},
+	"franz wagner": {
+		skin: 5,
+		hairStyle: "short",
+		hairColor: 2,
+		beardStyle: "none",
+		...noHat,
+		eyeColor: 1
+	},
+	"scottie barnes": {
+		skin: 3,
+		hairStyle: "twists",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat,
+		expression: "grin"
+	},
+	"evan mobley": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat,
+		expression: "neutral"
+	},
+	"darius garland": {
+		skin: 3,
+		hairStyle: "waves",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat
+	},
+	"kyle lowry": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "fullShort",
+		...noHat
+	},
+	"gordon hayward": {
+		skin: 0,
+		hairStyle: "short",
+		hairColor: 2,
+		beardStyle: "stubbleLight",
+		...noHat
+	},
+	"deandre jordan": {
+		skin: 4,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat
+	},
+	"andre iguodala": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "fullShort",
+		...noHat
+	},
+	"rajon rondo": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat
+	},
+	"julius randle": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "fullShort",
+		...noHat
+	},
+	"brandon ingram": {
+		skin: 3,
+		hairStyle: "twists",
+		hairColor: 0,
+		beardStyle: "thinLine",
+		...noHat
+	},
+	"marcus smart": {
+		skin: 3,
+		hairStyle: "lowFade",
+		hairColor: 0,
+		beardStyle: "fullShort",
+		...noHat,
+		expression: "determined"
+	},
+	"al horford": {
+		skin: 2,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "fullShort",
+		...noHat
+	},
+	"michael porter": {
+		skin: 1,
+		hairStyle: "curlyShort",
+		hairColor: 1,
+		beardStyle: "stubbleLight",
+		...noHat
+	},
+	"steven adams": {
+		skin: 2,
+		hairStyle: "medium",
+		hairColor: 0,
+		beardStyle: "fullMedium",
+		...noHat
+	},
+	"marc gasol": {
+		skin: 0,
+		hairStyle: "medium",
+		hairColor: 1,
+		beardStyle: "fullMedium",
+		...noHat
+	},
+	"mike conley": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "stubbleLight",
+		...noHat
+	},
+	"kyle korver": {
+		skin: 0,
+		hairStyle: "short",
+		hairColor: 2,
+		beardStyle: "stubbleLight",
+		...noHat
+	},
+	"isaiah thomas": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "fullShort",
+		...noHat
+	},
+	"lamarcus aldridge": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat
+	},
+	"demarcus cousins": {
+		skin: 4,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "fullShort",
+		...noHat,
+		expression: "determined"
+	},
+	"john wall": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "thinLine",
+		...noHat
+	},
+	"joakim noah": {
+		skin: 2,
+		hairStyle: "mediumWide",
+		hairColor: 0,
+		beardStyle: "stubbleFull",
+		...noHat
+	},
+	"nate robinson": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "thinLine",
+		...noHat,
+		expression: "grin"
+	},
+	"amar'e stoudemire": {
+		skin: 4,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat,
+		goggles: true
+	},
+	"baron davis": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "fullMedium",
+		...noHat
+	},
+	"brandon roy": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat
+	},
+	"chris webber": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat
+	},
+	"shawn marion": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat
+	},
+	"lamar odom": {
+		skin: 2,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat
+	},
+	"zach randolph": {
+		skin: 3,
+		hairStyle: "cornrows",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat
+	},
+	"deron williams": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat
+	},
+	"anderson varejao": {
+		skin: 0,
+		hairStyle: "curlyMedium",
+		hairColor: 1,
+		beardStyle: "none",
+		...noHat
+	},
+	"michael jordan": {
+		skin: 3,
+		hairStyle: "bald",
+		beardStyle: "none",
+		...noHat,
+		expression: "determined"
+	},
+	"scottie pippen": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "mustache",
+		...noHat
+	},
+	"dennis rodman": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairHex: "#3fd16a",
+		beardStyle: "none",
+		...noHat
+	},
+	"charles barkley": {
+		skin: 3,
+		hairStyle: "bald",
+		beardStyle: "none",
+		...noHat,
+		expression: "grin"
+	},
+	"karl malone": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat
+	},
+	"john stockton": {
+		skin: 0,
+		hairStyle: "short",
+		hairColor: 2,
+		beardStyle: "none",
+		...noHat
+	},
+	"hakeem olajuwon": {
+		skin: 4,
+		hairStyle: "afroFlatTop",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat
+	},
+	"patrick ewing": {
+		skin: 4,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "mustache",
+		...noHat
+	},
+	"david robinson": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "mustache",
+		...noHat
+	},
+	"clyde drexler": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "mustache",
+		...noHat
+	},
+	"isiah thomas": {
+		skin: 3,
+		hairStyle: "afroSmall",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat,
+		expression: "smile"
+	},
+	"magic johnson": {
+		skin: 3,
+		hairStyle: "afroSmall",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat,
+		expression: "grin"
+	},
+	"larry bird": {
+		skin: 5,
+		hairStyle: "medium",
+		hairColor: 6,
+		beardStyle: "mustache",
+		...noHat,
+		eyeColor: 2
+	},
+	"kevin mchale": {
+		skin: 0,
+		hairStyle: "medium",
+		hairColor: 1,
+		beardStyle: "none",
+		...noHat
+	},
+	"james worthy": {
+		skin: 3,
+		hairStyle: "afroSmall",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat,
+		goggles: true
+	},
+	"horace grant": {
+		skin: 4,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat,
+		goggles: true
+	},
+	"kurt rambis": {
+		skin: 0,
+		hairStyle: "medium",
+		hairColor: 1,
+		beardStyle: "mustache",
+		...noHat,
+		goggles: true
+	},
+	"dominique wilkins": {
+		skin: 3,
+		hairStyle: "afroFlatTop",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat
+	},
+	"moses malone": {
+		skin: 4,
+		hairStyle: "afroSmall",
+		hairColor: 0,
+		beardStyle: "mustache",
+		...noHat
+	},
+	"tim hardaway": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "mustache",
+		...noHat
+	},
+	"anfernee hardaway": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat
+	},
+	"shawn kemp": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat,
+		expression: "determined"
+	},
+	"steve kerr": {
+		skin: 0,
+		hairStyle: "short",
+		hairColor: 3,
+		beardStyle: "none",
+		...noHat
+	},
+	"toni kukoc": {
+		skin: 0,
+		hairStyle: "medium",
+		hairColor: 2,
+		beardStyle: "none",
+		...noHat
+	},
+	"vlade divac": {
+		skin: 0,
+		hairStyle: "medium",
+		hairColor: 1,
+		beardStyle: "none",
+		...noHat
+	},
+	"arvydas sabonis": {
+		skin: 0,
+		hairStyle: "short",
+		hairColor: 3,
+		beardStyle: "none",
+		...noHat
+	},
+	"chris mullin": {
+		skin: 0,
+		hairStyle: "crop",
+		hairColor: 1,
+		beardStyle: "none",
+		...noHat
+	},
+	"muggsy bogues": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "mustache",
+		...noHat,
+		expression: "grin"
+	},
+	"manute bol": {
+		skin: 7,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat
+	},
+	"robert parish": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "mustache",
+		...noHat,
+		expression: "neutral"
+	},
+	"kareem abdul-jabbar": {
+		skin: 3,
+		hairStyle: "bald",
+		beardStyle: "none",
+		...noHat,
+		goggles: true,
+		expression: "neutral"
+	},
+	"julius erving": {
+		skin: 3,
+		hairStyle: "afroLarge",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...noHat
+	},
+	"wilt chamberlain": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "goatee",
+		...hb(6)
+	},
+	"bill russell": {
+		skin: 4,
+		hairStyle: "bald",
+		beardStyle: "goatee",
+		...noHat
+	},
+	"oscar robertson": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat
+	},
+	"jerry west": {
+		skin: 0,
+		hairStyle: "short",
+		hairColor: 2,
+		beardStyle: "none",
+		...noHat
+	},
+	"elgin baylor": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat
+	},
+	"pete maravich": {
+		skin: 0,
+		hairStyle: "mediumWide",
+		hairColor: 2,
+		beardStyle: "none",
+		...noHat
+	},
+	"walt frazier": {
+		skin: 3,
+		hairStyle: "afroSmall",
+		hairColor: 0,
+		beardStyle: "mustache",
+		...noHat
+	},
+	"bill walton": {
+		skin: 0,
+		hairStyle: "curlyMedium",
+		hairColor: 5,
+		beardStyle: "fullShort",
+		...hb(6)
+	},
+	"george gervin": {
+		skin: 3,
+		hairStyle: "afroMedium",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat,
+		eyeStyle: "relaxed"
+	},
+	"bob cousy": {
+		skin: 0,
+		hairStyle: "short",
+		hairColor: 1,
+		beardStyle: "none",
+		...noHat
+	},
+	"george mikan": {
+		skin: 0,
+		hairStyle: "short",
+		hairColor: 1,
+		beardStyle: "none",
+		...noHat,
+		goggles: true
+	},
+	"artis gilmore": {
+		skin: 3,
+		hairStyle: "afroLarge",
+		hairColor: 0,
+		beardStyle: "fullShort",
+		...noHat
+	},
+	"bob mcadoo": {
+		skin: 3,
+		hairStyle: "afroMedium",
+		hairColor: 0,
+		beardStyle: "mustache",
+		...noHat
+	},
+	"dave cowens": {
+		skin: 0,
+		hairStyle: "medium",
+		hairColor: 5,
+		beardStyle: "none",
+		...noHat
+	},
+	"john havlicek": {
+		skin: 0,
+		hairStyle: "short",
+		hairColor: 2,
+		beardStyle: "none",
+		...noHat
+	},
+	"rick barry": {
+		skin: 0,
+		hairStyle: "medium",
+		hairColor: 3,
+		beardStyle: "none",
+		...noHat
+	},
+	"willis reed": {
+		skin: 3,
+		hairStyle: "buzzCut",
+		hairColor: 0,
+		beardStyle: "none",
+		...noHat,
+		expression: "determined"
+	},
+	"earl monroe": {
+		skin: 3,
+		hairStyle: "afroSmall",
+		hairColor: 0,
+		beardStyle: "mustache",
+		...noHat
+	}
+};
+/** Lowercase, no accents, no "Jr."/"III"/year tag: "Luka Dončić" → "luka doncic". */
+function likenessKey(playerId) {
+	return playerId.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ '\d+$/, "").replace(/\s*\(\d{4}\)$/, "").replace(/\s+(Jr\.?|Sr\.?|II|III|IV)$/i, "").replace(/[‘’`]/g, "'").trim().toLowerCase();
+}
 const LIKENESS_EVENT = "courtvision:likeness";
 try {
 	window.addEventListener(LIKENESS_EVENT, () => {});
 } catch {}
+const hasBuiltInLikeness = (playerId) => likenessKey(playerId) in REAL_LOOKS;
+const FIELDS = [
+	"skin",
+	"hairStyle",
+	"hairColor",
+	"beardStyle",
+	"hatStyle",
+	"hatColor",
+	"eyeColor",
+	"eyeStyle",
+	"expression",
+	"skinHex",
+	"hairHex",
+	"hatHex",
+	"goggles",
+	"sleeve"
+];
+/** A short shareable code for a look ("CVL1." + base64 of its fields). */
+function likenessCode(look) {
+	const compact = FIELDS.map((f) => look[f] ?? null);
+	while (compact.length && compact[compact.length - 1] == null) compact.pop();
+	return `CVL1.${btoa(JSON.stringify(compact)).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_")}`;
+}
 //#endregion
 //#region src/visuals/playerSprite.ts
 const HAIR_STYLES = [
@@ -12594,6 +13883,56 @@ function loadMyRatings(level, read = localRead) {
 		return baseRatings();
 	}
 }
+//#endregion
+//#region src/career/statues.ts
+/** Only a player you made gets a figure. An 82-0 star's career, or one named after a player whose real look is built in, has a trophy on the stand instead. */
+const statueShowsPlayer = (m) => m.mode !== "squad" && !m.squadStar && !hasBuiltInLikeness(m.playerId);
+const statueOf = (s, careerId) => readStatue(s.statues?.[careerId]);
+/** The words on the plaque: what he won, or how long he played. */
+function plaqueLine(m) {
+	const r = careerResume(m), hof = m.retired && m.retired.hallOfFame !== "no";
+	const won = [
+		r.titles && `${r.titles} TITLE${r.titles === 1 ? "" : "S"}`,
+		r.mvp && `${r.mvp} MVP`,
+		hof && "HALL OF FAME"
+	].filter(Boolean);
+	return won.length ? won.slice(0, 2).join(" - ") : r.allStar ? `${r.allStar}X ALL-STAR` : `${m.years.length} SEASON${m.years.length === 1 ? "" : "S"}`;
+}
+/** Every statue whose career is here, best metal first, then the greatest careers. */
+function statueGarden(s, careers) {
+	return careers.flatMap((m) => {
+		const st = statueOf(s, m.id);
+		return st && m.retired ? [{
+			...st,
+			careerId: m.id,
+			name: m.playerId,
+			line: plaqueLine(m),
+			legacy: m.retired.legacy
+		}] : [];
+	}).sort((a, b) => metalRank(b.metal) - metalRank(a.metal) || b.legacy - a.legacy);
+}
+/** Your three finest, small enough to keep with the rest of the profile (about 100 bytes each). */
+function publicStatues(s, careers, cleanName, read) {
+	let looks = {};
+	try {
+		looks = JSON.parse(read("cv-likeness") ?? "{}") ?? {};
+	} catch {}
+	const byId = new Map(careers.map((m) => [m.id, m])), out = [];
+	for (const g of statueGarden(s, careers)) {
+		const m = byId.get(g.careerId), n = cleanName(g.name), jersey = m.identity?.jersey, look = looks[likenessKey(g.name)];
+		if (!n || out.length >= 3) continue;
+		const figure = statueShowsPlayer(m), a = figure && look && typeof look === "object" ? likenessCode(look) : "";
+		out.push({
+			n,
+			l: g.line.slice(0, 40),
+			m: g.metal,
+			p: figure ? g.pose === "t" ? "0" : g.pose : "t",
+			...figure && Number.isInteger(jersey) && jersey >= 0 && jersey <= 99 ? { j: jersey } : {},
+			...a && a.length <= 200 ? { a } : {}
+		});
+	}
+	return out;
+}
 const ORDER = [
 	"skin",
 	"hair",
@@ -13052,6 +14391,7 @@ function derive(blob, now = /* @__PURE__ */ new Date(), boostedXp = 0, rank) {
 		summary: `${plural(gm.titles, "title")} · ${plural(hof, "Hall of Famer")} · ${plural(hunt.wins, "hunt")} won`,
 		weekPts: weekPoints(read, now),
 		relicShelf: relicShelf(read),
+		...statues(read, blob.careers, cleanName),
 		showcase: showcase(read, levelFor(xp).level, hunt.wins),
 		myPlayer: (({ skills, height }) => ({
 			skills,
@@ -13144,6 +14484,16 @@ function playTime(read, now) {
 		playSeconds: Math.min(cap, Math.floor(t.total)),
 		playTop: topArea(t)
 	};
+}
+/** Up to three statues from your garden. Left out when you have none. */
+function statues(read, careers, name) {
+	const done = careers.filter((m) => m?.status === "retired" && m.retired && Array.isArray(m.years) && m.years.length > 0 && m.years.length <= 25 && typeof m.playerId === "string");
+	try {
+		const list = publicStatues(loadRelics(read), done, name, read);
+		return list.length ? { statues: list } : {};
+	} catch {
+		return {};
+	}
 }
 /** The relic museum on a public profile: up to six relics you own, rarest first, and how many secrets. */
 function relicShelf(read) {
