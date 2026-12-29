@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { cleanup, render, screen, fireEvent } from '@testing-library/react';
 import { PlayoffsPage } from '../components/PlayoffsPage';
 import { generateFullLeague } from '../simulation/leagueGenerator';
 import { simulateRemainingSeason } from '../simulation/league';
 import { DEFAULT_LEAGUE_RULES } from '../simulation/leagueRules';
 import { generateConferencePlayoffBracket } from '../simulation/playoffs';
+
+// The live game keeps drawing until it is taken off the page.
+afterEach(cleanup);
 
 describe('your playoff series', () => {
   it('shows your series and plays to your next game live', () => {

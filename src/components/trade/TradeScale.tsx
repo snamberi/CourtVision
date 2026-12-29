@@ -11,7 +11,7 @@ import { tradeMood, type Mood } from '../../simulation/tradeMood';
  */
 
 const MOOD_TEXT: Record<Mood, string> = {
-  furious: 'Not even close. That call is over.',
+  furious: 'Not even close. They need a lot more.',
   unhappy: 'They want more. Add a player or a pick.',
   thinking: 'Close to even. They would take this.',
   happy: 'They like it. You may be giving a little extra.',
