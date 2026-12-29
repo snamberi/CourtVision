@@ -18,18 +18,12 @@
 .franchise-desk .create-step h2, .franchise-desk .continue-heading h2, .franchise-desk .continue-empty h2 {
   font:700 clamp(17px,2.2vw,21px)/1.2 var(--ff-body, 'Inter',sans-serif); letter-spacing:-.02em;
 }
-.franchise-desk .create-num { border-radius:6px; font:700 13px var(--ff-body, 'Inter',sans-serif); }
-.franchise-desk .create-game-options { display: block; }
-.franchise-desk .create-game-options summary { cursor: pointer; font: 700 16px/1.5 var(--ff-body, 'Inter',sans-serif); }
-.franchise-desk .create-game-options summary strong { margin-left: 7px; color: var(--look-muted); font-size: 13px; font-weight: 550; }
-.franchise-desk .create-game-options .create-num { display: inline-grid; vertical-align: middle; margin-inline: 4px; }
-.franchise-desk .create-game-options .create-choices { margin-top: 14px; }
 :root .franchise-desk button.create-choice { border-radius:8px; box-shadow:none; }
 .franchise-desk .create-choice.selected { box-shadow:inset 3px 0 var(--desk-gold); }
 .franchise-desk .create-choice:hover:not(:disabled) { transform:none; }
 .franchise-desk .desk-mode-art { width:32px;height:36px;object-fit:contain;image-rendering:pixelated;grid-row:span 2; }
 .franchise-desk .create-choices-6 .create-choice-head { display:grid;grid-template-columns:32px minmax(0,1fr);gap:2px 8px;align-items:center; }
-.franchise-desk .create-choice-head b { font:700 15px/1.25 var(--ff-body, 'Inter',sans-serif); }
+:root .franchise-desk .create-choice-head b { font:700 15px/1.25 var(--menu-font); letter-spacing:0; text-transform:none; }
 .franchise-desk .create-go { border-radius:8px; }
 .franchise-desk .desk-archive-art { width:56px;height:56px;image-rendering:pixelated; }
 .franchise-desk .continue-empty { padding:32px;text-align:center; }
@@ -38,6 +32,19 @@
 .franchise-desk .create-settings-modal .share-box { border-radius:12px;border:1px solid var(--desk-edge);background:var(--look-panel); }
 .franchise-desk .create-settings-modal h2 { font:700 24px/1.15 var(--ff-body, 'Inter',sans-serif); }
 .franchise-desk .create-setting { border-radius:8px;padding-left:12px; }
+/* The New franchise page wears the simple page's surfaces and type. */
+.create-page.franchise-desk .create-step { background:var(--menu-surface); border-color:var(--menu-line); border-radius:12px; }
+:root .franchise-desk .create-step h2, :root .create-page .page-fold h3 { color:var(--menu-text); font:700 16px/1.3 var(--menu-font); letter-spacing:-.01em; text-transform:none; text-shadow:none; }
+:root .franchise-desk .create-choice { border:1px solid var(--menu-line); background:var(--menu-raised); color:var(--menu-text); text-transform:none; }
+:root .franchise-desk .create-choice.selected { border-color:var(--menu-accent); outline:1px solid var(--menu-accent); outline-offset:0; box-shadow:none; }
+.franchise-desk .create-choice-blurb, .franchise-desk .create-field small { color:var(--menu-muted); }
+.franchise-desk .create-field > span:first-child { color:var(--menu-muted); font:600 12.5px/1.3 var(--menu-font); letter-spacing:0; text-transform:none; }
+.franchise-desk .create-segment { border:1px solid var(--menu-line); border-radius:9px; }
+:root .franchise-desk .create-segment button { border-color:var(--menu-line); color:var(--menu-text); font:650 14px/1.2 var(--menu-font); letter-spacing:0; text-transform:none; }
+:root .franchise-desk .create-segment button.selected { background:var(--menu-accent); color:var(--menu-on-accent); }
+.create-page.franchise-desk .create-go { border:1px solid var(--menu-accent); border-radius:12px; background:var(--menu-surface); box-shadow:none; }
+.franchise-desk .create-go-text b { color:var(--menu-text); font:700 15px/1.3 var(--menu-font); }
+.franchise-desk .create-go-text small { color:var(--menu-muted); }
 @media(max-width:560px){
   .create-page.franchise-desk { padding-inline:10px; }
   .franchise-desk .create-top { padding-block:8px 14px; }

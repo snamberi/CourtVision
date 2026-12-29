@@ -3,6 +3,7 @@ import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
 import { displayOverall } from '../simulation/engine/overall';
 import { CapPlanner, CapRoomChart } from './CapPlanner';
+import { Fold } from './page/Fold';
 import { shortMoney } from '../lib/humanize';
 import { playerAfterDraft, stories50, tradeTree50 } from '../simulation/leagueStories50';
 import { gradeTrade, TRADE_GRADE_LABEL, tradeRecord } from '../simulation/tradeGrade';
@@ -19,9 +20,7 @@ export function DynastyDesk({ league, extras, teamId, onExtras, onGo }: {
   const targets = [...extras.freeAgents].sort((a, b) => displayOverall(b) - displayOverall(a)).slice(0, 4);
   const need = extras.draftScoutNeeds?.[teamId];
   const budget = extras.draftMoveBudget?.[teamId] ?? 0;
-  return <details className="franchise-disclosure">
-    <summary>Dynasty Desk · Offseason planner</summary>
-    <p>Review the roster and assign scouting priorities before the draft.</p>
+  return <Fold title="Dynasty Desk" icon="calendar" note={`Offseason planner · ${expiring.length} contract${expiring.length === 1 ? '' : 's'} up soon`}>
     <div className="coach-row">
       <label>Roster priority <select value={need?.need ?? ''} onChange={e => {
         const priority = e.target.value as keyof typeof NEEDS | '';
@@ -46,7 +45,7 @@ export function DynastyDesk({ league, extras, teamId, onExtras, onGo }: {
     <button onClick={() => onGo('freeAgency')}>Open Free Agency</button>
     <CapPlanner contracts={contracts} cap={extras.capSettings} />
     <CapRoomChart contracts={contracts} cap={extras.capSettings} />
-  </details>;
+  </Fold>;
 }
 
 export function TradeOutcomeReview({ league, extras, teamId }: { league: League; extras: GMLeagueExtras; teamId: string }) {
