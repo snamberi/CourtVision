@@ -2,6 +2,7 @@ import type { League } from './league';
 import type { GMLeagueExtras, TradeProposal } from './gm';
 import { futureAssetValue, validateTrade, tradeableFuturePicks, tradeTolerance } from './gm';
 import { arrivals, playerPrice, weigh } from './pricing';
+import { toleranceFor } from './gmTalks';
 import { isStuck } from './sticky';
 import type { PlayerSeason } from './types';
 
@@ -44,7 +45,7 @@ export function seekTradeOffers(league: League, extras: GMLeagueExtras, userTeam
   for (const team of league.teams) {
     if (team.teamId === userTeamId) continue;
     // What our package is worth to them, and what each of their assets is worth to each side.
-    const byId = new Map(team.seasons.map(p => [p.playerId, p])), theirPicks = outPicks.map(p => pickValue(p.id, team.teamId));
+    const theirs = toleranceFor(league, extras, team.teamId), byId = new Map(team.seasons.map(p => [p.playerId, p])), theirPicks = outPicks.map(p => pickValue(p.id, team.teamId));
     const roster: PlayerSeason[] = team.seasons.filter(p => !isStuck(p));
     const assets: Asset[] = [
       ...roster.map(p => ({ kind: 'player' as const, id: p.playerId, you: playerPrice(p, league, extras, userTeamId), them: playerPrice(p, league, extras, team.teamId) })),
@@ -58,7 +59,7 @@ export function seekTradeOffers(league: League, extras: GMLeagueExtras, userTeam
         return { set, youGet: you.receive, giveMine: you.give, theyGive: them.give, theirReceive: them.receive };
       })
       // Both sides must be within the league's trade tolerance; the team prefers to give up as little as it can.
-      .filter(c => c.youGet >= c.giveMine * (1 - tol) && c.theirReceive >= c.theyGive * (1 - tol))
+      .filter(c => c.youGet >= c.giveMine * (1 - tol) && c.theirReceive >= c.theyGive * (1 - theirs))
       .sort((a, b) => a.theyGive - b.theyGive || b.youGet - a.youGet);
     const valid: SoughtOffer[] = [];
     for (const c of candidates.slice(0, 40)) {
@@ -68,7 +69,7 @@ export function seekTradeOffers(league: League, extras: GMLeagueExtras, userTeam
         playersFromB: c.set.filter(a => a.kind === 'player').map(a => a.id), picksFromB: c.set.filter(a => a.kind === 'pick').map(a => a.id),
         note: `${team.name} answered your trade block.`,
       };
-      if (!validateTrade(league, extras, proposal).valid) continue;
+      if (!validateTrade(league, extras, proposal, userTeamId).valid) continue;
       valid.push({ proposal, yourValue: c.youGet, theirValue: c.theyGive });
       if (valid.length >= 4) break;
     }

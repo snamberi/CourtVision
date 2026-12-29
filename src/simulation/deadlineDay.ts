@@ -220,7 +220,7 @@ export function deadlineCall(league: League, extras: GMLeagueExtras, controlledT
       : null;
     if (!seller) continue;
     const proposal = findAITrade(league, extras, partnerId, controlledTeamId, seller);
-    if (proposal && validateTrade(league, extras, proposal).valid) return proposal;
+    if (proposal && validateTrade(league, extras, proposal).valid && validateTrade(league, extras, proposal, controlledTeamId).valid) return proposal;
   }
   return null;
 }

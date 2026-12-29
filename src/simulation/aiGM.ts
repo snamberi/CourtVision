@@ -480,7 +480,7 @@ export function generateTradeOfferForControlledTeam(
   const partners = aiTeamIds(league, controlledTeamId);
   const shuffled = [...partners].sort(() => rng.next() - 0.5);
   const declined = new Set(extras.declinedOffers ?? []);
-  const fresh = (p: TradeProposal | null): p is TradeProposal => !!p && !declined.has(offerKey(league, p)) && validateTrade(league, extras, p).valid;
+  const fresh = (p: TradeProposal | null): p is TradeProposal => !!p && !declined.has(offerKey(league, p)) && validateTrade(league, extras, p).valid && validateTrade(league, extras, p, controlledTeamId).valid;
   // Players you put on the block get calls first: a team that wants him makes you an offer for him.
   const mine = league.teams.find(t => t.teamId === controlledTeamId);
   const onBlock = extras.tradeBlock.filter(id => mine?.seasons.some(p => p.playerId === id && !p.stick));
