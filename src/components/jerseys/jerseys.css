@@ -1,11 +1,11 @@
 /* Jerseys on a rail: one for each team and number, gold when it hangs in the rafters. */
 .jersey-shelf { margin: 0 0 16px; padding: 16px 14px 12px; border: 1px solid var(--menu-line); border-radius: 14px; background: var(--menu-surface); color: var(--menu-text); font: 400 14px/1.4 var(--menu-font); }
 .jersey-shelf ul { position: relative; display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 14px 8px; margin: 0; padding: 0; list-style: none; }
-.jersey-shelf li { position: relative; display: grid; }
+.jersey-shelf li { position: relative; }
 /* The rail and the hook each one hangs from. */
 .jersey-shelf li::before { content: ''; position: absolute; top: 0; left: -8px; right: 0; height: 4px; background: color-mix(in srgb, var(--menu-muted), transparent 45%); }
 .jersey-shelf li::after { content: ''; position: absolute; top: 4px; left: calc(50% - 1px); width: 2px; height: 8px; background: color-mix(in srgb, var(--menu-muted), transparent 30%); }
-:root .jersey-shelf li > :is(button, div) { display: grid; justify-items: center; align-content: start; gap: 1px; width: 100%; min-width: 0; padding: 10px 4px 8px; border: 0; border-radius: 10px; background: none; color: inherit; box-shadow: none; font: inherit; text-align: center; text-transform: none; letter-spacing: 0; white-space: normal; }
+:root .jersey-shelf li > :is(button, div) { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 1px; width: 100%; min-width: 0; padding: 10px 4px 8px; border: 0; border-radius: 10px; background: none; color: inherit; box-shadow: none; font: inherit; text-align: center; text-transform: none; letter-spacing: 0; white-space: normal; }
 :root .jersey-shelf li > button { cursor: pointer; }
 :root .jersey-shelf li > button:hover { background: var(--menu-raised); }
 .pixel-jersey { display: block; max-width: 100%; image-rendering: pixelated; }
@@ -25,7 +25,7 @@
 .jersey-people small { color: var(--menu-muted); }
 /* The team page's rafters. */
 .jersey-rafters { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px 8px; margin: 0 0 12px; padding: 0; list-style: none; }
-.jersey-rafters li { display: grid; justify-items: center; align-content: start; gap: 2px; text-align: center; }
+.jersey-rafters li { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
 .jersey-rafters small { color: var(--menu-muted); font-size: 12px; }
 @media (max-width: 480px) { .jersey-shelf ul { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); } .jersey-shelf .pixel-jersey { width: 84px; height: auto; } }
 @media (prefers-reduced-motion: reduce) { .jersey-shelf li.raised .pixel-jersey { animation: none; } }
