@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { packPart, splitSave } from '../cloud/saveParts';
+import type { ProgressBlob } from '../cloud/merge';
 
 const sql = readFileSync(new URL('../../supabase/migrations/20261229100000_fan_fund.sql', import.meta.url), 'utf8');
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -23,7 +25,7 @@ beforeAll(async () => {
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant usage on schema auth, public to anon, authenticated, service_role; grant execute on function auth.uid() to anon, authenticated, service_role;
     create table public.profiles(id uuid primary key, username text, banned boolean not null default false);
-    create table public.progress(user_id uuid primary key references public.profiles on delete cascade, data jsonb not null);
+    create table public.progress(user_id uuid primary key references public.profiles on delete cascade, data jsonb not null, careers bytea, cards bytea);
     insert into public.profiles select ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid, 'gm' || n, n = 9 from generate_series(1, 20) n;
     insert into public.profiles values ('${id(30)}', null, false);
     insert into public.progress select id, jsonb_build_object('storage', jsonb_build_object('cv-relics', '{"v":1,"coins":9000}')) from public.profiles;
@@ -55,6 +57,16 @@ describe('the fan fund database update', () => {
     await expect(give(7, 200)).rejects.toThrow(/fewer coins/);
     await expect(give(8, 100)).rejects.toThrow(/fewer coins/);
     expect((await give(7, 150)).total).toBe(5050);
+  });
+  it('reads the coins of a big save, whose careers and cards are stored packed', async () => {
+    const save = { version: 1, updatedAt: 1, storage: { 'cv-relics': '{"v":1,"coins":2000}', 'cv-card-album': 'x'.repeat(9_000), 'cv-card-sets': '{}' },
+      careers: Array.from({ length: 30 }, (_, i) => ({ id: `c${i}`, updatedAt: i, status: 'retired' })) } as unknown as ProgressBlob;
+    const { parts } = splitSave(save);
+    expect(parts.careers).toHaveLength(30); expect(parts.cards).toBeTruthy(); expect(parts.data.storage['cv-card-album']).toBeUndefined();
+    await db.query('update public.progress set data = $1::jsonb, careers = $2::text::bytea, cards = $3::text::bytea where user_id = $4', [JSON.stringify(parts.data), await packPart(parts.careers), await packPart(parts.cards), id(10)]);
+    expect(await rows(`select careers is not null and cards is not null packed from public.progress where user_id = '${id(10)}'`)).toEqual([{ packed: true }]);
+    expect((await give(10, 2000)).mine).toBe(2000);
+    await expect(give(10, 2100)).rejects.toThrow(/fewer coins/);
   });
   it('takes nothing from a guest, a player without a name, or a banned one', async () => {
     await expect(as(null, 'select public.cv_fan_give(100, false) v')).rejects.toThrow(/permission denied/);
