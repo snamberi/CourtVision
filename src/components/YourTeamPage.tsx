@@ -9,7 +9,6 @@ import {
   getRotationOrder, moveInRotation, moveToPosition, primaryPosition,
 } from '../simulation/teamStatus';
 import { displayOverall, displayPotential } from '../simulation/engine/overall';
-import { computeTradeValue } from '../simulation/gm';
 import { perGameAverages } from '../simulation/careerStats';
 import type { PlayerSeason } from '../simulation/types';
 import { StarIcon } from './Icons';
@@ -21,9 +20,11 @@ interface Props {
   controlledTeamId: string;
   onSelectPlayer: (playerId: string) => void;
   onChange?: (league: League) => void;
+  /** What the market would pay for a player (pricing.ts). */
+  value?: (p: PlayerSeason) => number;
 }
 
-export function YourTeamPage({ league, controlledTeamId, onSelectPlayer, onChange, currentChampion }: Props) {
+export function YourTeamPage({ value, league, controlledTeamId, onSelectPlayer, onChange, currentChampion }: Props) {
   const team = league.teams.find((t) => t.teamId === controlledTeamId);
   const [allStats, setAllStats] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
@@ -92,7 +93,7 @@ export function YourTeamPage({ league, controlledTeamId, onSelectPlayer, onChang
         <td>{s.age}</td>
         <td>{displayOverall(s)}</td>
         <td>{displayPotential(s)}</td>
-        <td>{computeTradeValue(s).toFixed(0)}</td>
+        <td>{value ? Math.round(value(s)) : '—'}</td>
         <td>{avg.gamesPlayed > 0 ? stat1(avg.ppg) : '—'}</td>
         <td>{avg.gamesPlayed > 0 ? stat1(avg.rpg) : '—'}</td>
         <td>{avg.gamesPlayed > 0 ? stat1(avg.apg) : '—'}</td>

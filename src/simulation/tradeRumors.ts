@@ -3,7 +3,8 @@ import { computeStandings } from './league';
 import type { GMLeagueExtras } from './gm';
 import { isTradeDeadlinePassed, teamPayroll } from './gm';
 import { gmProfile, positionWord } from './gmTalks';
-import { isUntouchableProspect, isProtectedCornerstone, leagueStanding, teamDirection, tradeAssetValue } from './tradeValue';
+import { isUntouchableProspect, isProtectedCornerstone, leagueStanding, teamDirection } from './tradeValue';
+import { marketPrice } from './pricing';
 import { weakestPositions } from './aiGM';
 import { displayOverall } from './engine/overall';
 import { RNG } from './engine/rng';
@@ -49,7 +50,7 @@ export function seasonRumors(league: League, extras: GMLeagueExtras, userTeamId:
     }
     if (salary < 1 && !extras.capSettings.noCap && teamPayroll(extras.contracts, team) > extras.capSettings.luxuryTaxLine) {
       const deal = team.seasons.filter(p => !isProtectedCornerstone(p, league, team.teamId) && (extras.contracts[p.playerId]?.annualSalary ?? 0) > extras.capSettings.salaryCap * 0.1)
-        .sort((a, b) => tradeAssetValue(a, league, extras, team.teamId) / (extras.contracts[a.playerId]!.annualSalary) - tradeAssetValue(b, league, extras, team.teamId) / (extras.contracts[b.playerId]!.annualSalary))[0];
+        .sort((a, b) => marketPrice(a, league, extras) / (extras.contracts[a.playerId]!.annualSalary) - marketPrice(b, league, extras) / (extras.contracts[b.playerId]!.annualSalary))[0];
       if (deal) { salary++; add({ id: `tax:${deal.playerId}`, kind: 'salary', teamId: team.teamId, playerId: deal.playerId, heat: 1, text: `${team.name} are over the luxury tax and would love to move ${deal.playerId}'s contract.` }); }
     }
   }

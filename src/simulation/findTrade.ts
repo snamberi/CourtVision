@@ -4,7 +4,7 @@ import { futureAssetLabel, isTradeDeadlinePassed } from './gm';
 import { talksClosed } from './tradeTalks';
 import { gmProfile, toleranceFor } from './gmTalks';
 import { firstValid, packagesFor, piecesOf } from './tradePackages';
-import { tradeAssetValue } from './tradeValue';
+import { playerPrice } from './pricing';
 import { tradeVeto } from './personality';
 import { isStuck } from './sticky';
 
@@ -30,7 +30,7 @@ export function findTradesFor(league: League, extras: GMLeagueExtras, userTeamId
   if (talksClosed(league, extras, them.teamId)) return { trades: [], line: `${gm.name} isn't taking your calls right now. Try again in a few game days.` };
   const veto = tradeVeto(target, userTeamId, league);
   if (veto) return { trades: [], line: veto };
-  const give = tradeAssetValue(target, league, extras, them.teamId), worth = tradeAssetValue(target, league, extras, userTeamId);
+  const give = playerPrice(target, league, extras, them.teamId), worth = playerPrice(target, league, extras, userTeamId);
   const floor = give * (1 - toleranceFor(league, extras, them.teamId));
   const all = packagesFor(extras, piecesOf(league, extras, me, them.teamId), me, them, extras.contracts[playerId]?.annualSalary ?? 0);
   // Your own cost decides the order; fewer pieces break a tie.

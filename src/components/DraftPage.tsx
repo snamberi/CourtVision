@@ -8,12 +8,14 @@ import { rookieScale } from '../simulation/draftSeason';
 import { useEffect, useMemo, useState } from 'react';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras, TradeProposal } from '../simulation/gm';
-import { currentDraftOrder, draftProspect, computeDraftPickValue, validateTrade, executeTrade, computeTradeValue, tradePackageValue, rookieContract } from '../simulation/gm';
+import { currentDraftOrder, draftProspect, validateTrade, tradePackageValue, rookieContract } from '../simulation/gm';
 import { autoDraftAIPicksUntilUserTurn, teamOnTheClock, draftOnePick, simEntireDraft } from '../simulation/aiGM';
 import { rankedProspects, prospectComparison } from '../simulation/draftScouting';
 import { perceivedPotential } from '../simulation/scouting';
 import { ScoutingBoard } from './ScoutingBoard';
 import { displayOverall } from '../simulation/engine/overall';
+import { completeTrade } from '../simulation/tradeDesk';
+import { marketPrice, slotPrice } from '../simulation/pricing';
 import { PlayerNameTag } from './PlayerAvatar';
 import { DraftLotteryShow } from './DraftLotteryShow';
 import { tradeDownOffers, tradeUpOffers } from '../simulation/draftNight';
@@ -84,12 +86,12 @@ export function DraftPage({ league, extras, controlledTeamId, onChange, onSelect
     return () => clearTimeout(t);
   }, [warRoom, clockOn, clock, confirmingPick]); // eslint-disable-line react-hooks/exhaustive-deps
   const takeCall = (offer: TradeProposal) => {
-    const r = executeTrade(league, extras, offer);
+    const r = completeTrade(league, extras, offer, controlledTeamId, { quiet: true });
     onChange(r.league, r.extras);
     setMessage(`Deal: you traded down with ${teamName(offer.teamAId)}.`);
   };
   const takeMoveUp = (offer: TradeProposal) => {
-    const r = executeTrade(league, extras, offer);
+    const r = completeTrade(league, extras, offer, controlledTeamId, { quiet: true });
     onChange(r.league, r.extras);
     setMoveUpOpen(false);
     setMessage(`Deal: you moved up with ${teamName(offer.teamAId)}.`);
@@ -104,7 +106,7 @@ export function DraftPage({ league, extras, controlledTeamId, onChange, onSelect
     if (!proposal || !targetAvailable) return;
     const check = validateTrade(league, extras, proposal, controlledTeamId);
     if (!check.valid) { setMessage(check.reasons.join(' ')); return; }
-    const result = executeTrade(league, extras, proposal);
+    const result = completeTrade(league, extras, proposal, controlledTeamId, { quiet: true });
     onChange(result.league, result.extras);
     setMessage(`${teamName(proposal.teamBId)} accepted your package for ${pickLabel(target!)}.`);
     setTarget(null); setOfferedPicks([]); setOfferedPlayers([]);
@@ -118,12 +120,12 @@ export function DraftPage({ league, extras, controlledTeamId, onChange, onSelect
     }
     let best: TradeProposal | null = null;
     let bestCost = Infinity;
-    const wanted = computeDraftPickValue(target!, order, league);
+    const wanted = slotPrice(league, target!, '');
     for (const picks of bundles) for (const players of [[], ...myPlayers.map(p => [p.playerId])]) {
       const candidate = { ...proposal, currentPicksFromA: picks, playersFromA: players };
       if (!validateTrade(league, extras, candidate, controlledTeamId).valid) continue;
       const value = tradePackageValue(league, extras, candidate.teamAId, players, [], picks);
-      const cost = Math.abs(value - wanted) + players.length * 2;
+      const cost = Math.abs(value - wanted) + players.length * 0.5;
       if (cost < bestCost) { bestCost = cost; best = candidate; }
     }
     if (!best) { setMessage('No balanced package is available from these picks and players. Try a different pick.'); return; }
@@ -183,10 +185,10 @@ export function DraftPage({ league, extras, controlledTeamId, onChange, onSelect
     </section>}
 
     {target != null && <section className="draft-trade-proposal" aria-label="Draft trade package"><h4>Trade for {pickLabel(target)} · <TeamLink name={teamName(order[target])} /></h4>
-      <p className="hint-text">Combine picks and a player to negotiate a fair return. {showValues && `Target value: ${computeDraftPickValue(target, order, league)}.`}</p>
+      <p className="hint-text">Combine picks and a player to negotiate a fair return. {showValues && `Target value: ${Math.round(slotPrice(league, target, ''))}.`}</p>
       {!targetAvailable ? <p>This pick is no longer available.</p> : <>
-        <div className="draft-package-grid"><fieldset><legend>Your remaining picks</legend>{myPicks.length === 0 && <p>No picks remaining.</p>}{myPicks.map(p => <label key={p.slot} className="badge-chip"><input type="checkbox" checked={offeredPicks.includes(p.slot)} onChange={() => setOfferedPicks(prev => prev.includes(p.slot) ? prev.filter(x => x !== p.slot) : [...prev, p.slot])} />{pickLabel(p.slot)}{showValues && ` · value ${computeDraftPickValue(p.slot, order, league)}`}</label>)}</fieldset>
-          <fieldset><legend>Players to offer</legend><div className="draft-player-options">{myPlayers.map(p => <label key={p.playerId} className="badge-chip"><input type="checkbox" checked={offeredPlayers.includes(p.playerId)} onChange={() => setOfferedPlayers(prev => prev.includes(p.playerId) ? prev.filter(x => x !== p.playerId) : [...prev, p.playerId])} />{p.playerId} · {displayOverall(p)} OVR{showValues && ` · value ${Math.round(computeTradeValue(p))}`}</label>)}</div></fieldset></div>
+        <div className="draft-package-grid"><fieldset><legend>Your remaining picks</legend>{myPicks.length === 0 && <p>No picks remaining.</p>}{myPicks.map(p => <label key={p.slot} className="badge-chip"><input type="checkbox" checked={offeredPicks.includes(p.slot)} onChange={() => setOfferedPicks(prev => prev.includes(p.slot) ? prev.filter(x => x !== p.slot) : [...prev, p.slot])} />{pickLabel(p.slot)}{showValues && ` · value ${Math.round(slotPrice(league, p.slot, ''))}`}</label>)}</fieldset>
+          <fieldset><legend>Players to offer</legend><div className="draft-player-options">{myPlayers.map(p => <label key={p.playerId} className="badge-chip"><input type="checkbox" checked={offeredPlayers.includes(p.playerId)} onChange={() => setOfferedPlayers(prev => prev.includes(p.playerId) ? prev.filter(x => x !== p.playerId) : [...prev, p.playerId])} />{p.playerId} · {displayOverall(p)} OVR{showValues && ` · value ${Math.round(marketPrice(p, league, extras))}`}</label>)}</div></fieldset></div>
         <p className={validation?.valid ? 'value-ok' : 'hint-text'}>{validation?.valid ? 'The other team is willing to accept this package.' : validation?.reasons.join(' ')}</p>
         <div className="code-mode-actions"><button onClick={buildOffer}>Build fair offer</button><button className="primary" disabled={!validation?.valid} onClick={confirmTrade}>Confirm Trade</button></div>
       </>}<button onClick={() => setTarget(null)}>Cancel</button>
@@ -207,7 +209,7 @@ export function DraftPage({ league, extras, controlledTeamId, onChange, onSelect
     <Fold title="Draft results · two rounds" icon="news" note={`${Math.min(extras.draftPickIndex, order.length)} of ${order.length} picks made`} open={extras.draftPickIndex > 0 || undefined}>
     <div className="draft-columns draft-columns-single">
       <div className="draft-column"><div className="finances-table-wrap"><table className="db-table draft-results"><thead><tr><th>Pick</th><th>Team</th>{showValues && <th>Value</th>}<th>Selection</th><th>Reaction</th></tr></thead><tbody>
-        {order.map((owner, slot) => { const selection = made.get(slot); const origin = extras.draftAssetIds?.[slot]?.match(/^\d+-R[12]-(.+)$/)?.[1]; return <tr key={slot} className={extras.draftDayOpen && slot === extras.draftPickIndex ? 'draft-current-pick-row' : ''}><td>{pickLabel(slot)}</td><td><TeamLink name={teamName(selection?.teamId ?? owner)} />{origin && origin !== (selection?.teamId ?? owner) && <small> via {teamName(origin)}</small>}</td>{showValues && <td>{computeDraftPickValue(slot, order, league)}</td>}<td>{selection ? <button className="prospect-name" onClick={() => onSelectPlayer(selection.playerId)}><PlayerNameTag playerId={selection.playerId} teamId={selection.teamId} size={22} /></button> : extras.draftDayOpen && slot >= extras.draftPickIndex && controlledTeamId && owner !== controlledTeamId ? <button onClick={() => { setTarget(slot); setOfferedPicks([]); setOfferedPlayers([]); }}>Propose trade</button> : '—'}</td>
+        {order.map((owner, slot) => { const selection = made.get(slot); const origin = extras.draftAssetIds?.[slot]?.match(/^\d+-R[12]-(.+)$/)?.[1]; return <tr key={slot} className={extras.draftDayOpen && slot === extras.draftPickIndex ? 'draft-current-pick-row' : ''}><td>{pickLabel(slot)}</td><td><TeamLink name={teamName(selection?.teamId ?? owner)} />{origin && origin !== (selection?.teamId ?? owner) && <small> via {teamName(origin)}</small>}</td>{showValues && <td>{Math.round(slotPrice(league, slot, ''))}</td>}<td>{selection ? <button className="prospect-name" onClick={() => onSelectPlayer(selection.playerId)}><PlayerNameTag playerId={selection.playerId} teamId={selection.teamId} size={22} /></button> : extras.draftDayOpen && slot >= extras.draftPickIndex && controlledTeamId && owner !== controlledTeamId ? <button onClick={() => { setTarget(slot); setOfferedPicks([]); setOfferedPlayers([]); }}>Propose trade</button> : '—'}</td>
           <td>{selection?.reaction ? <span className={`reaction-chip reaction-${selection.reaction.toLowerCase().replace(/ /g, '-')}`}>{selection.reaction}</span> : ''}</td></tr>; })}
       </tbody></table></div></div>
     </div>

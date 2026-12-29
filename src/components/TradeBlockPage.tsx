@@ -3,12 +3,13 @@ import { relicRunOpts } from '../relics/apply';
 import { TeamLink } from './TeamLink';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras, FutureDraftPick } from '../simulation/gm';
-import { canManageTeam, toggleTradeBlock, computeTradeValue, tradeableFuturePicks, computeFutureDraftPickValue, togglePickOnBlock, isTradeDeadlinePassed, validateTrade } from '../simulation/gm';
+import { canManageTeam, toggleTradeBlock, tradeableFuturePicks, futureAssetValue, togglePickOnBlock, isTradeDeadlinePassed, validateTrade } from '../simulation/gm';
 import { seekTradeOffers, type SoughtOffer } from '../simulation/seekOffers';
 import { displayOverall } from '../simulation/engine/overall';
 import { useState } from 'react';
 import { PlayerNameTag } from './PlayerAvatar';
 import { completeTrade } from '../simulation/tradeDesk';
+import { marketPrice } from '../simulation/pricing';
 import { Fold } from './page/Fold';
 import { BiddingPanel } from './trade/BiddingPanel';
 import './seekTrade.css';
@@ -30,7 +31,6 @@ function pickLabel(pick: FutureDraftPick): string {
 export function TradeBlockPage({ league, extras, controlledTeamId, onChange, onSelectPlayer, manageAny = false }: Props) {
   const manages = (teamId: string) => canManageTeam(controlledTeamId, teamId), clears = (teamId: string) => manageAny || manages(teamId);
   const blockedPlayers = league.teams.flatMap((t) => t.seasons.filter((s) => extras.tradeBlock.includes(s.playerId)).map((s) => ({ season: s, team: t })));
-  const currentYear = parseInt((league.season ?? '2026').slice(0, 4), 10);
   const picksOnBlock = extras.picksOnBlock ?? [];
   const blockedPicks = (extras.futurePicks ?? [])
     .filter((p) => picksOnBlock.includes(p.id))
@@ -98,7 +98,7 @@ export function TradeBlockPage({ league, extras, controlledTeamId, onChange, onS
               <tr key={season.playerId}>
                 <td onClick={() => onSelectPlayer(season.playerId)} style={{ cursor: 'pointer' }}><PlayerNameTag season={season} playerId={season.playerId} teamId={season.teamId} jerseyNumber={season.jerseyNumber} size={22} /></td>
                 <td><TeamLink name={team.name} /></td>
-                {showValues && <td>{computeTradeValue(season).toFixed(0)}</td>}
+                {showValues && <td>{Math.round(marketPrice(season, league, extras))}</td>}
                 <td>
                   {clears(team.teamId) && (
                     <button onClick={() => onChange(league, toggleTradeBlock(extras, season.playerId))}>Remove</button>
@@ -120,7 +120,7 @@ export function TradeBlockPage({ league, extras, controlledTeamId, onChange, onS
                 <tr key={pick.id}>
                   <td>{pickLabel(pick)}</td>
                   <td><TeamLink name={team?.name ?? pick.currentOwnerTeamId} /></td>
-                  {showValues && <td>{computeFutureDraftPickValue(pick, league, currentYear)}</td>}
+                  {showValues && <td>{Math.round(futureAssetValue(league, extras, pick.id, ''))}</td>}
                   <td>
                     {team && clears(team.teamId) && (
                       <button onClick={() => onChange(league, togglePickOnBlock(extras, pick.id))}>Remove</button>

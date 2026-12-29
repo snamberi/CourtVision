@@ -1,7 +1,8 @@
 import type { League } from './league';
 import type { GMLeagueExtras, TradeProposal } from './gm';
-import { SWAP, executeTrade, futureAssetLabel, validateTrade } from './gm';
-import { changeTrust, gmProfile, theirRatio, toleranceFor } from './gmTalks';
+import { SWAP, executeTrade, futureAssetLabel, tradePackageValue, validateTrade } from './gm';
+import { marketPrice, together } from './pricing';
+import { changeTrust, gmProfile, noteBargain, theirRatio, toleranceFor } from './gmTalks';
 import { rivalOf } from './gmRivals';
 import { reactToTrade } from './tradeReactions';
 import { recordTalkRound, talkState, talksClosed, withTalks, type Counter } from './tradeTalks';
@@ -21,8 +22,8 @@ const settleBidding = (extras: GMLeagueExtras, league: League, userTeamId: strin
   return rest;
 };
 
-/** Makes a two-team trade. `forced` (god mode) skips what the other GM thinks, because nobody asked. */
-export function completeTrade(league: League, extras: GMLeagueExtras, proposal: TradeProposal, userTeamId: string | null, opts: { counter?: boolean; forced?: boolean } = {}): State {
+/** Makes a two-team trade. `forced` (god mode) skips what the other GM thinks, because nobody asked. `quiet`: a draft night deal, before anyone has a player to talk about. */
+export function completeTrade(league: League, extras: GMLeagueExtras, proposal: TradeProposal, userTeamId: string | null, opts: { counter?: boolean; forced?: boolean; quiet?: boolean } = {}): State {
   const mine = userTeamId && (proposal.teamAId === userTeamId || proposal.teamBId === userTeamId);
   const ratio = mine ? theirRatio(league, extras, proposal, userTeamId) : 1;
   const done = executeTrade(league, extras, proposal);
@@ -35,17 +36,24 @@ export function completeTrade(league: League, extras: GMLeagueExtras, proposal: 
     state = changeTrust(state.league, state.extras, partner, deal + (opts.counter ? 2 : 0));
     const { closedUntilRound: _open, ...calm } = talkState(state.league, state.extras, partner);
     if (calm.rounds || calm.last) state = { ...state, extras: withTalks(state.league, state.extras, partner, { rounds: 0 }) };
+    const a = tradePackageValue(league, extras, proposal.teamAId, proposal.playersFromA, proposal.picksFromA, proposal.currentPicksFromA, proposal.teamBId), b = tradePackageValue(league, extras, proposal.teamBId, proposal.playersFromB, proposal.picksFromB, proposal.currentPicksFromB, proposal.teamAId);
+    state = { ...state, extras: noteBargain(state.league, state.extras, isA ? b : a, isA ? a : b) };
   }
+  if (opts.quiet) return state;
   const real = (ids: string[] = []) => ids.filter(id => !id.startsWith(SWAP)).length;
   state = reactToTrade(league, state.league, state.extras, userTeamId, name(league, partner), real(isA ? proposal.picksFromB : proposal.picksFromA), real(isA ? proposal.picksFromA : proposal.picksFromB));
   return { league: state.league, extras: settleBidding(state.extras, state.league, userTeamId) };
 }
 
 export function completeThreeTeam(league: League, extras: GMLeagueExtras, trade: ThreeTeamTrade, userTeamId: string | null, opts: { forced?: boolean } = {}): State {
-  const sides = threeTeamSides(league, extras, trade);
+  const sides = threeTeamSides(league, extras, trade, userTeamId);
   let state: State = executeThreeTeam(league, extras, trade);
   if (!userTeamId || !trade.teams.includes(userTeamId)) return state;
   if (!opts.forced) for (const side of sides) if (side.teamId !== userTeamId) state = changeTrust(state.league, state.extras, side.teamId, side.give > 0 && side.receive < side.give ? 2 : 5);
+  if (!opts.forced) {
+    const worth = (side: 'from' | 'to') => together(trade.moves.filter(m => m[side] === userTeamId).map(m => { const p = m.kind === 'player' && league.teams.find(t => t.teamId === m.from)?.seasons.find(s => s.playerId === m.id); return p ? marketPrice(p, league, extras) : futureAssetValue(league, extras, m.id, ''); }));
+    state = { ...state, extras: noteBargain(state.league, state.extras, worth('to'), worth('from')) };
+  }
   const picks = (side: 'from' | 'to') => trade.moves.filter(m => m.kind === 'pick' && m[side] === userTeamId).length;
   state = reactToTrade(league, state.league, state.extras, userTeamId, trade.teams.filter(id => id !== userTeamId).map(id => name(league, id)).join(' and '), picks('to'), picks('from'));
   return { league: state.league, extras: settleBidding(state.extras, state.league, userTeamId) };

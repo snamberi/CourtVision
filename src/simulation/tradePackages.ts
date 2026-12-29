@@ -1,7 +1,7 @@
 import type { League, LeagueTeam } from './league';
 import type { GMLeagueExtras, TradeProposal } from './gm';
 import { futureAssetValue, moneyProblem, teamPayroll, tradeableFuturePicks, validateTrade } from './gm';
-import { packageValue, tradeAssetValue } from './tradeValue';
+import { playerPrice, weigh } from './pricing';
 import { isStuck } from './sticky';
 
 /*
@@ -13,7 +13,7 @@ export interface Package { players: string[]; picks: string[]; /** The piece it 
 
 export function piecesOf(league: League, extras: GMLeagueExtras, team: LeagueTeam, takerId: string, limit = 13): Piece[] {
   const players = team.seasons.filter(p => !isStuck(p)).map((p): Piece => ({ kind: 'player', id: p.playerId, salary: extras.contracts[p.playerId]?.annualSalary ?? 0,
-    giver: tradeAssetValue(p, league, extras, team.teamId), taker: tradeAssetValue(p, league, extras, takerId) })).sort((a, b) => b.taker - a.taker).slice(0, limit);
+    giver: playerPrice(p, league, extras, team.teamId), taker: playerPrice(p, league, extras, takerId) })).sort((a, b) => b.taker - a.taker).slice(0, limit);
   const picks = tradeableFuturePicks(extras, team.teamId).map((p): Piece => ({ kind: 'pick', id: p.id, salary: 0,
     giver: futureAssetValue(league, extras, p.id, team.teamId), taker: futureAssetValue(league, extras, p.id, takerId) })).sort((a, b) => b.taker - a.taker).slice(0, 6);
   return [...players, ...picks];
@@ -26,16 +26,20 @@ function subsets<T>(items: T[], max: number): T[][] {
   return out;
 }
 
-/** Packages for one player that the money rules allow, unsorted. `payrolls`: the giver's side first. */
+/** Packages for one player that the money rules allow, unsorted. Prices add up the way every deal does (pricing.ts). */
 export function packagesFor(extras: GMLeagueExtras, pieces: Piece[], from: LeagueTeam, to: LeagueTeam, salaryBack: number, most = { players: 3, picks: 3 }): Package[] {
   const cap = extras.capSettings, payFrom = teamPayroll(extras.contracts, from), payTo = teamPayroll(extras.contracts, to);
-  const picks = subsets(pieces.filter(p => p.kind === 'pick'), most.picks).map(set => ({ ids: set.map(p => p.id), giver: set.reduce((n, p) => n + p.giver, 0), taker: set.reduce((n, p) => n + p.taker, 0) }));
+  const picks = subsets(pieces.filter(p => p.kind === 'pick'), most.picks).map(set => ({ ids: set.map(p => p.id), giver: set.map(p => p.giver), taker: set.map(p => p.taker) }));
   const out: Package[] = [];
   for (const set of subsets(pieces.filter(p => p.kind === 'player'), most.players)) {
     const salary = set.reduce((n, p) => n + p.salary, 0);
     if (moneyProblem(cap, '', payFrom, salary, salaryBack) || moneyProblem(cap, '', payTo, salaryBack, salary)) continue;
-    const giver = set.reduce((n, p) => n + p.giver, 0), taker = packageValue(set.map(p => p.taker), 1), ids = set.map(p => p.id), main = [...set].sort((a, b) => b.salary - a.salary)[0]?.id;
-    for (const pk of picks) if (ids.length || pk.ids.length) out.push({ players: ids, picks: pk.ids, head: main ?? pk.ids[0], giver: giver + pk.giver, taker: taker + pk.taker });
+    const ids = set.map(p => p.id), giver = set.map(p => p.giver), taker = set.map(p => p.taker), main = [...set].sort((a, b) => b.salary - a.salary)[0]?.id;
+    for (const pk of picks) if (ids.length || pk.ids.length) {
+      const mine = weigh([...giver, ...pk.giver], [1]), theirs = weigh([1], [...taker, ...pk.taker], ids.length - 1);
+      // A contract nobody wants makes the package worth less to them, and costs you nothing to lose.
+      out.push({ players: ids, picks: pk.ids, head: main ?? pk.ids[0], giver: mine.give - mine.receive + 1, taker: theirs.receive - theirs.give + 1 });
+    }
   }
   return out;
 }

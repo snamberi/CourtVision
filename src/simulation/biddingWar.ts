@@ -3,7 +3,8 @@ import type { GMLeagueExtras, TradeProposal } from './gm';
 import { isTradeDeadlinePassed, validateTrade } from './gm';
 import { toleranceFor } from './gmTalks';
 import { firstValid, packagesFor, piecesOf, type Package } from './tradePackages';
-import { playerTradeScore, teamDirection, tradeAssetValue } from './tradeValue';
+import { teamDirection } from './tradeValue';
+import { playerPrice } from './pricing';
 import { displayOverall } from './engine/overall';
 import { isStuck } from './sticky';
 import type { PlayerSeason } from './types';
@@ -29,8 +30,8 @@ export function biddingWar(league: League, extras: GMLeagueExtras, userTeamId: s
 export function biddingStars(league: League, userTeamId: string | null): PlayerSeason[] {
   const mine = league.teams.find(t => t.teamId === userTeamId);
   if (!mine) return [];
-  const scores = league.teams.flatMap(t => t.seasons.map(p => playerTradeScore(p, league))).sort((a, b) => b - a), line = scores[Math.floor(scores.length * 0.2)] ?? 0;
-  return mine.seasons.filter(p => !isStuck(p) && playerTradeScore(p, league) >= line).sort((a, b) => displayOverall(b) - displayOverall(a));
+  const ratings = league.teams.flatMap(t => t.seasons.map(displayOverall)).sort((a, b) => b - a), line = ratings[Math.floor(ratings.length * 0.2)] ?? 0;
+  return mine.seasons.filter(p => !isStuck(p) && displayOverall(p) >= line).sort((a, b) => displayOverall(b) - displayOverall(a));
 }
 export const bidProposal = (userTeamId: string, playerId: string, bid: Pick<Bid, 'teamId' | 'players' | 'picks'>): TradeProposal => ({ teamAId: userTeamId, teamBId: bid.teamId, playersFromA: [playerId], playersFromB: bid.players, picksFromA: [], picksFromB: bid.picks });
 
@@ -48,7 +49,7 @@ function bidPieces(league: League, extras: GMLeagueExtras, them: LeagueTeam, use
 function offerAt(league: League, extras: GMLeagueExtras, userTeamId: string, teamId: string, player: PlayerSeason, level: number, atLeast = 0): Bid | null {
   const me = league.teams.find(t => t.teamId === userTeamId)!, them = league.teams.find(t => t.teamId === teamId);
   if (!them) return null;
-  const limit = tradeAssetValue(player, league, extras, teamId) / (1 - toleranceFor(league, extras, teamId)) * level;
+  const limit = playerPrice(player, league, extras, teamId) / (1 - toleranceFor(league, extras, teamId)) * level;
   const options = packagesFor(extras, bidPieces(league, extras, them, userTeamId), them, me, extras.contracts[player.playerId]?.annualSalary ?? 0, BID_STYLE[styleOf(extras, teamId)])
     .filter((p: Package) => p.giver <= limit && p.taker > atLeast).sort((a, b) => b.taker - a.taker || a.giver - b.giver);
   const best = firstValid(league, extras, userTeamId, options, p => bidProposal(userTeamId, player.playerId, { teamId, players: p.players, picks: p.picks }), 1, 25)[0];
@@ -62,7 +63,7 @@ export function openBidding(league: League, extras: GMLeagueExtras, userTeamId: 
   if (isTradeDeadlinePassed(league)) return { extras, reason: 'The trade deadline has passed for this season.' };
   if (biddingWar(league, extras, userTeamId)) return { extras, reason: 'One bidding war at a time.' };
   // The keenest first: who values him most against what he costs, contenders ahead of the rest.
-  const keen = league.teams.filter(t => t.teamId !== userTeamId && !league.online?.humans.includes(t.teamId)).map(t => ({ id: t.teamId, want: tradeAssetValue(player, league, extras, t.teamId) * (teamDirection(league, t.teamId) === 'contender' ? 1.1 : 1) })).sort((a, b) => b.want - a.want);
+  const keen = league.teams.filter(t => t.teamId !== userTeamId && !league.online?.humans.includes(t.teamId)).map(t => ({ id: t.teamId, want: playerPrice(player, league, extras, t.teamId) * (teamDirection(league, t.teamId) === 'contender' ? 1.1 : 1) })).sort((a, b) => b.want - a.want);
   const bids: Bid[] = [];
   // An older star on a big contract is hard to match, so when nobody can open low they open near their limit.
   for (const level of [LEVEL[0], LEVEL[3]]) for (const { id } of keen.slice(0, 14)) {

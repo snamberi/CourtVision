@@ -12,6 +12,7 @@ import { shortMoney } from '../../lib/humanize';
 import { PlayerNameTag } from '../PlayerAvatar';
 import { TeamLink } from '../TeamLink';
 import { DealLines } from './DealLines';
+import { PriceWhy } from './PriceWhy';
 
 const POSITIONS = ['All', 'PG', 'SG', 'SF', 'PF', 'C'] as const;
 /** Pick a player you want; his team says what it would take. */
@@ -44,6 +45,7 @@ export function FindTrade({ league, extras, me, target, onTarget, onChange, onBu
       <header>{chosen ? <><PlayerNameTag season={chosen.p} playerId={target} teamId={chosen.p.teamId} jerseyNumber={chosen.p.jerseyNumber} size={34} /><small>{primaryPosition(chosen.p)} · {displayOverall(chosen.p)} OVR · <TeamLink name={chosen.team} /></small></> : <b>{target}</b>}
         <button type="button" className="page-side" onClick={() => onTarget(null)}>Pick someone else</button></header>
       <p className="trade-say">{result.line}</p>
+      {chosen && <PriceWhy player={chosen.p} league={league} extras={extras} />}
       {result.closest != null && <><span className="talk-trust" role="img" aria-label={`Your best package covers ${Math.round(result.closest * 100)}% of the price`}><i style={{ width: `${result.closest * 100}%` }} /></span><small className="hint-text">Your best package covers {Math.round(result.closest * 100)}% of the price.</small></>}
       <ol className="find-deals">{result.trades.map(t => <li key={JSON.stringify(t.proposal)}>
         <strong>{t.label}{t.cheapest && <em className="find-tag open">Costs you the least</em>}</strong><DealLines league={league} extras={extras} proposal={t.proposal} me={me} onSelectPlayer={onSelectPlayer} />

@@ -58,6 +58,7 @@ import { awardHash, awardViewOf, type AwardView } from './navigation/awardRoute'
 import { useGameHistory } from './navigation/useGameHistory';
 import { manageCoachRosters, normalizeRosterRules, ROSTER_LIMITS } from './simulation/coachRosters';
 import { currentDraftOrder } from './simulation/gm';
+import { marketPrice } from './simulation/pricing';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './App.css';
 import './pixel.css';
@@ -2314,7 +2315,7 @@ function App() {
         )}
 
         {tab === 'yourTeam' && !gmLocked && controlledTeamId && (
-          <><YourTeamPage currentChampion={playoffBracket?.championTeamId} league={league} controlledTeamId={controlledTeamId} onSelectPlayer={selectPlayer} onChange={setLeague} />
+          <><YourTeamPage value={p => marketPrice(p, league, extras)} currentChampion={playoffBracket?.championTeamId} league={league} controlledTeamId={controlledTeamId} onSelectPlayer={selectPlayer} onChange={setLeague} />
           <TwoWayCard league={league} teamId={controlledTeamId} onChange={setLeague} onSelectPlayer={selectPlayer} /></>
         )}
 
@@ -2322,7 +2323,7 @@ function App() {
           league.teams.length === 0
             ? <p className="empty-state">No teams yet.</p>
             : <TeamRosterPage key={activeSaveId} recallKey={activeSaveId ? `${activeSaveId}:roster` : undefined} initialTeamId={controlledTeamId} schedule={league.schedule}
-              showTradeValues={extras.tradeSettings.showValues === true}
+              tradeValue={extras.tradeSettings.showValues === true ? p => marketPrice(p, league, extras) : undefined}
                 franchiseHistory={league.franchiseHistory} currentChampion={playoffBracket?.championTeamId} currentSeason={league.season}
                 canEditIdentity={teamId => sandboxMode || teamId === controlledTeamId}
                 gameMinutes={league.settings.era.numberOfQuarters * league.settings.era.quarterLengthMinutes}

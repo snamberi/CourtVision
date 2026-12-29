@@ -3,11 +3,12 @@ import { TeamText } from './TeamLink';
 import { useState } from 'react';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras, TradeProposal, FutureDraftPick } from '../simulation/gm';
-import { validateTrade, evaluateTradeSides, computeFutureDraftPickValue, isTradeDeadlinePassed } from '../simulation/gm';
+import { validateTrade, evaluateTradeSides, futureAssetValue, isTradeDeadlinePassed } from '../simulation/gm';
 import type { PlayerSeason } from '../simulation/types';
 import { tradeVerdict, TradePlayerCompareTable } from './gmShared';
 import { offerKey } from '../simulation/aiGM';
 import { completeTrade } from '../simulation/tradeDesk';
+import { marketPrice } from '../simulation/pricing';
 
 interface Props {
   league: League;
@@ -20,14 +21,14 @@ function pickLabel(pick: FutureDraftPick): string {
   return `${pick.year} Round ${pick.round}${pick.protection ? ` (${pick.protection.label})` : ''}`;
 }
 
-function PickList({ title, picks, league, currentYear, showValues }: { showValues: boolean; title: string; picks: FutureDraftPick[]; league: League; currentYear: number }) {
+function PickList({ title, picks, value, showValues }: { showValues: boolean; title: string; picks: FutureDraftPick[]; value: (pick: FutureDraftPick) => number }) {
   if (picks.length === 0) return null;
   return (
     <div>
       <h5 className="stats-subheading">{title}</h5>
       <ul className="badge-grid" style={{ listStyle: 'none', padding: 0 }}>
         {picks.map((p) => (
-          <li key={p.id} className="badge-chip">{pickLabel(p)} {showValues && <> (value {computeFutureDraftPickValue(p, league, currentYear)})</>}</li>
+          <li key={p.id} className="badge-chip">{pickLabel(p)} {showValues && <> (value {Math.round(value(p))})</>}</li>
         ))}
       </ul>
     </div>
@@ -37,7 +38,7 @@ function PickList({ title, picks, league, currentYear, showValues }: { showValue
 export function TradeOffersPage({ league, extras, controlledTeamId, onChange }: Props) {
   const [message, setMessage] = useState<string | null>(null);
   const offers = extras.pendingTradeOffers.filter(o => !!controlledTeamId && (o.teamAId === controlledTeamId || o.teamBId === controlledTeamId));
-  const currentYear = parseInt((league.season ?? '2026').slice(0, 4), 10);
+  const pickValue = (pick: FutureDraftPick) => futureAssetValue(league, extras, pick.id, '');
 
   const decline = (offer: TradeProposal) => {
     if (!offers.includes(offer)) return;
@@ -72,7 +73,7 @@ export function TradeOffersPage({ league, extras, controlledTeamId, onChange }: 
     (pickIds ?? []).map((id) => extras.futurePicks?.find((p) => p.id === id)).filter((p): p is FutureDraftPick => !!p);
 
   const deadlinePassed = isTradeDeadlinePassed(league);
-  const showValues = extras.tradeSettings.showValues === true;
+  const showValues = extras.tradeSettings.showValues === true, price = showValues ? (p: PlayerSeason) => marketPrice(p, league, extras) : undefined;
 
   return (
     <div>
@@ -100,12 +101,12 @@ export function TradeOffersPage({ league, extras, controlledTeamId, onChange }: 
             <div className={`trade-verdict ${verdict.className}`}>{verdict.label}</div>
             <div className="trade-compare-columns">
               <div>
-                <TradePlayerCompareTable showValues={showValues} title="You give up" players={giveSeasons} />
-                <PickList showValues={showValues} title="Picks you give up" picks={givePicks} league={league} currentYear={currentYear} />
+                <TradePlayerCompareTable value={price} title="You give up" players={giveSeasons} />
+                <PickList showValues={showValues} title="Picks you give up" picks={givePicks} value={pickValue} />
               </div>
               <div>
-                <TradePlayerCompareTable showValues={showValues} title="You receive" players={receiveSeasons} />
-                <PickList showValues={showValues} title="Picks you receive" picks={receivePicks} league={league} currentYear={currentYear} />
+                <TradePlayerCompareTable value={price} title="You receive" players={receiveSeasons} />
+                <PickList showValues={showValues} title="Picks you receive" picks={receivePicks} value={pickValue} />
               </div>
             </div>
             <div className="trade-actions">

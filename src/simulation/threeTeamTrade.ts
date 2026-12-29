@@ -1,7 +1,10 @@
 import type { League } from './league';
 import type { GMLeagueExtras } from './gm';
-import { isTradeDeadlinePassed, computeFutureDraftPickValue, tradeCapProblem, tradeableFuturePicks } from './gm';
-import { packageValue, pickAssetValue, tradeAssetValue } from './tradeValue';
+import { futureAssetValue, isTradeDeadlinePassed, tradeCapProblem, tradeTolerance, tradeableFuturePicks, type TradeSideView } from './gm';
+import { teamDirection } from './tradeValue';
+import { arrivals, playerPrice, weigh } from './pricing';
+import { whyNot } from './priceTalk';
+import { toleranceFor, wariness } from './gmTalks';
 import { tradeVeto, withGrudge } from './personality';
 import { closeStint } from './stints';
 import { appendHistoryEvent } from './playerHistory';
@@ -17,25 +20,24 @@ import type { PlayerSeason } from './types';
 
 export interface AssetMove { kind: 'player' | 'pick'; id: string; from: string; to: string }
 export interface ThreeTeamTrade { teams: [string, string, string]; moves: AssetMove[] }
-export interface SideView { teamId: string; give: number; receive: number; ok: boolean }
+export interface SideView extends TradeSideView { ok: boolean }
 
-const TOLERANCE = { easy: 0.3, normal: 0.12, hard: 0.04 } as const;
-const year = (league: League) => parseInt((league.season ?? '2026').slice(0, 4), 10);
-
+const playerOf = (league: League, m: AssetMove) => m.kind === 'player' ? league.teams.find(t => t.teamId === m.from)?.seasons.find(s => s.playerId === m.id) : undefined;
+const playersOf = (league: League, moves: AssetMove[]) => moves.map(m => playerOf(league, m)).filter((p): p is PlayerSeason => !!p);
 function assetValue(league: League, extras: GMLeagueExtras, m: AssetMove, viewer: string): number {
-  if (m.kind === 'pick') { const pk = extras.futurePicks?.find(p => p.id === m.id); return pk ? pickAssetValue(computeFutureDraftPickValue(pk, league, year(league)), league, viewer) : 0; }
-  const p = league.teams.find(t => t.teamId === m.from)?.seasons.find(s => s.playerId === m.id);
-  return p ? tradeAssetValue(p, league, extras, viewer) : 0;
+  if (m.kind === 'pick') return futureAssetValue(league, extras, m.id, viewer);
+  const p = playerOf(league, m);
+  return p ? playerPrice(p, league, extras, viewer) : 0;
 }
 
 /** Each team's own view of the deal. */
-export function threeTeamSides(league: League, extras: GMLeagueExtras, trade: ThreeTeamTrade): SideView[] {
-  const tol = TOLERANCE[extras.tradeSettings.difficulty] ?? 0.12;
+export function threeTeamSides(league: League, extras: GMLeagueExtras, trade: ThreeTeamTrade, userTeamId?: string | null): SideView[] {
   return trade.teams.map(teamId => {
     const out = trade.moves.filter(m => m.from === teamId), inc = trade.moves.filter(m => m.to === teamId);
-    const give = out.reduce((n, m) => n + assetValue(league, extras, m, teamId), 0);
-    const receive = packageValue(inc.map(m => assetValue(league, extras, m, teamId)), out.filter(m => m.kind === 'player').length);
-    return { teamId, give, receive, ok: give <= 0 || receive >= give * (1 - tol) };
+    const sent = playersOf(league, out), got = playersOf(league, inc), picks = (list: AssetMove[]) => list.filter(m => m.kind === 'pick').map(m => assetValue(league, extras, m, teamId));
+    const side = weigh([...sent.map(p => playerPrice(p, league, extras, teamId)), ...picks(out)], [...arrivals(league, extras, teamId, got, sent), ...picks(inc)], got.length - sent.length);
+    const tolerance = userTeamId ? toleranceFor(league, extras, teamId) : tradeTolerance(extras);
+    return { teamId, direction: teamDirection(league, teamId), ...side, ok: side.give <= 0 || side.receive >= side.give * (1 - tolerance) };
   });
 }
 
@@ -76,7 +78,10 @@ export function validateThreeTeam(league: League, extras: GMLeagueExtras, trade:
       if (no) reasons.push(no);
     }
   }
-  for (const s of threeTeamSides(league, extras, trade)) if (!s.ok && s.teamId !== userTeamId) reasons.push(`${name(s.teamId)} would lose too much value.`);
+  for (const s of threeTeamSides(league, extras, trade, userTeamId)) if (!s.ok && s.teamId !== userTeamId) {
+    const inc = trade.moves.filter(m => m.to === s.teamId);
+    reasons.push(`${name(s.teamId)} would lose too much value. ${whyNot(league, extras, s, playersOf(league, trade.moves.filter(m => m.from === s.teamId)), playersOf(league, inc), inc.filter(m => m.kind === 'pick').length, userTeamId ? wariness(league, extras) : 0)}.`);
+  }
   return [...new Set(reasons)];
 }
 
@@ -90,7 +95,7 @@ export function threeTeamCounter(league: League, extras: GMLeagueExtras, trade: 
   let current = trade;
   const added: AssetMove[] = [];
   for (let step = 0; step < 4; step++) {
-    const unhappy = threeTeamSides(league, extras, current).filter(s => !s.ok && s.teamId !== userTeamId).sort((a, b) => (b.give - b.receive) - (a.give - a.receive))[0];
+    const unhappy = threeTeamSides(league, extras, current, userTeamId).filter(s => !s.ok && s.teamId !== userTeamId).sort((a, b) => (b.give - b.receive) - (a.give - a.receive))[0];
     if (!unhappy) break;
     const used = new Set(current.moves.map(m => `${m.kind}:${m.id}`));
     const options: AssetMove[] = [
@@ -98,7 +103,7 @@ export function threeTeamCounter(league: League, extras: GMLeagueExtras, trade: 
       ...me.seasons.filter((p: PlayerSeason) => !used.has(`player:${p.playerId}`) && !p.stick).map(p => ({ kind: 'player' as const, id: p.playerId, from: userTeamId, to: unhappy.teamId })),
     ].sort((a, b) => assetValue(league, extras, a, unhappy.teamId) - assetValue(league, extras, b, unhappy.teamId));
     if (!options.length) return null;
-    const satisfies = options.find(o => threeTeamSides(league, extras, { ...current, moves: [...current.moves, o] }).find(s => s.teamId === unhappy.teamId)!.ok);
+    const satisfies = options.find(o => threeTeamSides(league, extras, { ...current, moves: [...current.moves, o] }, userTeamId).find(s => s.teamId === unhappy.teamId)!.ok);
     const pick = satisfies ?? options[options.length - 1];
     current = { ...current, moves: [...current.moves, pick] };
     added.push(pick);

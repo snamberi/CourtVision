@@ -6,7 +6,8 @@ import { applyHistoricalDeadline } from '../history/realRollover';
 import type { PlayerSeason } from './types';
 import type { League, LeagueTeam } from './league';
 import { signingDecision, strengthRanking } from './freeAgentDecision';
-import { pickAssetValue, tradeAssetValue, isProtectedCornerstone } from './tradeValue';
+import { isProtectedCornerstone } from './tradeValue';
+import { playerPrice } from './pricing';
 import { computeStandings } from './league';
 import type { PositionSuitability } from './types';
 import { primaryPosition } from './teamStatus';
@@ -17,7 +18,7 @@ import { RNG } from './engine/rng';
 import {
   type GMLeagueExtras, type TradeProposal, type DraftProspect,
   computeTradeValue, tradePackageValue, validateTrade, validateTradeAssets, executeTrade, evaluateTradeSides, signFreeAgent, draftProspect, currentDraftOrder,
-  isTradeDeadlinePassed, signingRoom, teamPayroll, finalizeDraftDay, tradeableFuturePicks, computeFutureDraftPickValue, waiveToFreeAgency, tradeCapProblem } from './gm';
+  isTradeDeadlinePassed, signingRoom, teamPayroll, finalizeDraftDay, tradeableFuturePicks, futureAssetValue, waiveToFreeAgency, tradeCapProblem } from './gm';
 import { computeTeamFinances } from './finances';
 import { ownerLean, ownerSpendFactor } from './ownerDials';
 
@@ -282,7 +283,7 @@ export function classifyBuyerSeller(league: League, extras: GMLeagueExtras, team
  * team stacked at one spot doesn't just keep hoarding value there. When the
  * player-for-player value gap is too lopsided to clear the trade-value
  * check, a future draft pick from the lighter side is added as a sweetener
- * (rough valuation - see computeFutureDraftPickValue) rather than the offer
+ * (rough valuation - see pricing.ts) rather than the offer
  * simply failing outright.
  */
 export function findAITrade(league: League, extras: GMLeagueExtras, teamAId: string, teamBId: string, sellerId?: string, targetPlayerId?: string): TradeProposal | null {
@@ -315,28 +316,27 @@ export function findAITrade(league: League, extras: GMLeagueExtras, teamAId: str
   const named = targetPlayerId ? seller.seasons.find((s) => s.playerId === targetPlayerId) : undefined;
   const vets = named ? [named] : [...seller.seasons]
     .filter((s) => s.age >= 28 && calculateOverall(s) >= rotationLine + 3 && !isProtectedCornerstone(s, league, seller.teamId))
-    .sort((a, b) => tradeAssetValue(b, league, extras, buyer.teamId) * needBoost(b, buyerNeed) - tradeAssetValue(a, league, extras, buyer.teamId) * needBoost(a, buyerNeed))
+    .sort((a, b) => playerPrice(b, league, extras, buyer.teamId) * needBoost(b, buyerNeed) - playerPrice(a, league, extras, buyer.teamId) * needBoost(a, buyerNeed))
     .slice(0, 3);
-  const currentYear = parseInt((league.season ?? '2026').slice(0, 4), 10);
   const top8 = (team: LeagueTeam, out: string[], inc: PlayerSeason[]) => [...team.seasons.filter(p => !out.includes(p.playerId)), ...inc]
     .map(calculateOverall).sort((a, b) => b - a).slice(0, 8).reduce((n, v) => n + v, 0);
 
   let first: TradeProposal | null = null;
   for (const sellerVet of vets) {
     if (named && calculateOverall(sellerVet) < rotationLine) return null;
-    const vetToSeller = tradeAssetValue(sellerVet, league, extras, seller.teamId);
+    const vetToSeller = playerPrice(sellerVet, league, extras, seller.teamId);
     const gapPosition = primaryPosition(sellerVet);
     const buyerYoung = [...buyer.seasons]
       .filter((s) => s.age <= 25 && !buyerCore.has(s.playerId))
       .sort((a, b) => {
-        const distA = Math.abs(tradeAssetValue(a, league, extras, seller.teamId) - vetToSeller) * (primaryPosition(a) === gapPosition ? 0.8 : 1);
-        const distB = Math.abs(tradeAssetValue(b, league, extras, seller.teamId) - vetToSeller) * (primaryPosition(b) === gapPosition ? 0.8 : 1);
+        const distA = Math.abs(playerPrice(a, league, extras, seller.teamId) - vetToSeller) * (primaryPosition(a) === gapPosition ? 0.8 : 1);
+        const distB = Math.abs(playerPrice(b, league, extras, seller.teamId) - vetToSeller) * (primaryPosition(b) === gapPosition ? 0.8 : 1);
         return distA - distB;
       })[0];
     const fromBuyer = buyerYoung ? [buyerYoung.playerId] : [];
     // Taking on a real salary means sending one back: the cheapest bench contract (or two) that makes the money work.
     const match = matchingSalary(extras, buyer, seller, [sellerVet.playerId], fromBuyer, buyer.seasons.filter(p => !buyerCore.has(p.playerId) && !fromBuyer.includes(p.playerId) && !p.stick)
-      .map(p => ({ id: p.playerId, value: tradeAssetValue(p, league, extras, buyer.teamId) })));
+      .map(p => ({ id: p.playerId, value: playerPrice(p, league, extras, buyer.teamId) })));
     fromBuyer.push(...match ?? []);
     const proposal: TradeProposal = seller.teamId === teamAId
       ? { teamAId: seller.teamId, teamBId: buyer.teamId, playersFromA: [sellerVet.playerId], playersFromB: fromBuyer }
@@ -349,7 +349,7 @@ export function findAITrade(league: League, extras: GMLeagueExtras, teamAId: str
       if (shortfall <= side.give * 0.05 && (side.give > 0 || side.receive > 0)) continue;
       const payer = side.teamId === proposal.teamAId ? proposal.teamBId : proposal.teamAId;
       // A seller may add a second-rounder to move a contract, never a first: those are what it is selling for.
-      const options = tradeableFuturePicks(extras, payer).filter(p => payer !== seller.teamId || p.round === 2).map(pick => ({ pick, value: pickAssetValue(computeFutureDraftPickValue(pick, league, currentYear), league, side.teamId) }));
+      const options = tradeableFuturePicks(extras, payer).filter(p => payer !== seller.teamId || p.round === 2).map(pick => ({ pick, value: futureAssetValue(league, extras, pick.id, side.teamId) }));
       if (!options.length) break;
       // Closest match that covers most of the gap; otherwise the best pick they have (validation decides if it's enough).
       const covering = options.filter(o => o.value >= shortfall * 0.6).sort((x, y) => Math.abs(x.value - shortfall) - Math.abs(y.value - shortfall));

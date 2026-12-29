@@ -13,7 +13,6 @@ import { recentForm } from '../simulation/form';
 import { FormCell } from './FormCell';
 import type { LeagueTeam, InjuryRecord, StandingsRow, ScheduledGame } from '../simulation/league';
 import { calculateOverall, displayOverall, displayPotential, displayRating } from '../simulation/engine/overall';
-import { computeTradeValue } from '../simulation/gm';
 import type { Contract, SalaryCapSettings } from '../simulation/gm';
 import type { PlayerSeason } from '../simulation/types';
 import { SCORING_OPTION_LABEL, optionOf, type ScoringOption } from '../simulation/scoringOptions';
@@ -31,7 +30,8 @@ interface Props {
   franchiseHistory?: FranchiseHistoryRecord[]; currentChampion?: string | null; currentSeason?: string;
   canEditIdentity?: (teamId: string) => boolean;
   onIdentityChange?: (teamId: string, identity: TeamIdentity) => void;
-  showTradeValues?: boolean;
+  /** Shows a trade value column when given. */
+  tradeValue?: (p: PlayerSeason) => number;
   teams: LeagueTeam[];
   onRunDevelopmentPass?: () => void;
   recallKey?: string;
@@ -59,7 +59,7 @@ interface Props {
 }
 
 export function TeamRosterPage({
-  showTradeValues = false, initialTeamId, teams, onRunDevelopmentPass, onSelectPlayer, recallKey, injuries,
+  tradeValue, initialTeamId, teams, onRunDevelopmentPass, onSelectPlayer, recallKey, injuries,
   contracts, capSettings, standings, onRelease, onTradeAway, schedule,
   onOpenCoachMarket, onHireCoach, coachCandidates,
   retiredPlayers, onRetireJersey, onUnretireJersey, onScoringOption, onPlaytime, gameMinutes = 48, franchiseHistory, currentChampion, currentSeason, canEditIdentity, onIdentityChange,
@@ -127,7 +127,7 @@ export function TeamRosterPage({
               {showDetails && <>
                 {canPlan && <><th title="Scoring option: who gets the most shots">Option</th><th title="Minutes a game (blank = the coach decides)">Playtime</th></>}
                 <th>Age</th><th title="Potential">POT</th><th title="Overall change from the last development pass">Delta</th>
-                <th>Contract</th><th title="Years with this team">YWT</th>{showTradeValues && <th>Trade Value</th>}
+                <th>Contract</th><th title="Years with this team">YWT</th>{tradeValue && <th>Trade Value</th>}
                 <th>PPG</th>{schedule && <th title="Points in the last five games">Form</th>}<th>RPG</th><th>APG</th><th>MPG</th><th>EFF</th><th>Mood</th>
                 {canManage && (onRelease || onTradeAway) && <th>Actions</th>}
               </>}
@@ -178,7 +178,7 @@ export function TeamRosterPage({
                       {contract && capSettings && (() => { const tier = contractTier(contract.annualSalary, capSettings); return tier && <span className={`contract-tier ${tier}`}>{TIER_LABEL[tier]}</span>; })()}
                     </td>
                     <td>{yearsWithTeam}</td>
-                    {showTradeValues && <td>{computeTradeValue(s).toFixed(0)}</td>}
+                    {tradeValue && <td>{Math.round(tradeValue(s))}</td>}
                     <td>{avg.gamesPlayed > 0 ? stat1(avg.ppg) : '—'}</td>
                     {schedule && <td><FormCell form={form?.get(s.playerId)} /></td>}
                     <td>{avg.gamesPlayed > 0 ? stat1(avg.rpg) : '—'}</td>

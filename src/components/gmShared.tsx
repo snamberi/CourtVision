@@ -1,7 +1,6 @@
 import { recentPlayerStats } from '../simulation/playerLabels';
 import { TeamText } from './TeamLink';
 import type { PlayerSeason } from '../simulation/types';
-import { computeTradeValue } from '../simulation/gm';
 import { displayOverall, displayPotential } from '../simulation/engine/overall';
 import { primaryPosition } from '../simulation/teamStatus';
 import { perGameAverages } from '../simulation/careerStats';
@@ -25,13 +24,13 @@ export function tradeVerdict(valueGiven: number, valueReceived: number): { label
   return { label: 'Lopsided - Avoid', className: 'verdict-terrible' };
 }
 
-export function TradePlayerCompareTable({ title, players, showValues = false }: { title: string; players: PlayerSeason[]; showValues?: boolean }) {
+export function TradePlayerCompareTable({ title, players, value }: { title: string; players: PlayerSeason[]; /** Shows a trade value column when given. */ value?: (p: PlayerSeason) => number }) {
   return (
     <div className="trade-compare-block">
       <h5><TeamText text={title} /></h5>
       {players.length === 0 ? <p className="hint-text">Nobody selected.</p> : (
         <table className="db-table">
-          <thead><tr><th>Player</th><th>Pos</th><th>Age</th><th>OVR</th><th>POT</th><th>PPG</th><th>RPG</th><th>APG</th>{showValues && <th>Value</th>}</tr></thead>
+          <thead><tr><th>Player</th><th>Pos</th><th>Age</th><th>OVR</th><th>POT</th><th>PPG</th><th>RPG</th><th>APG</th>{value && <th>Value</th>}</tr></thead>
           <tbody>
             {players.map((s) => {
               const avg = perGameAverages(recentPlayerStats(s)?.stats);
@@ -45,7 +44,7 @@ export function TradePlayerCompareTable({ title, players, showValues = false }: 
                   <td>{avg.gamesPlayed > 0 ? stat1(avg.ppg) : '—'}</td>
                   <td>{avg.gamesPlayed > 0 ? stat1(avg.rpg) : '—'}</td>
                   <td>{avg.gamesPlayed > 0 ? stat1(avg.apg) : '—'}</td>
-                  {showValues && <td>{computeTradeValue(s).toFixed(0)}</td>}
+                  {value && <td>{Math.round(value(s))}</td>}
                 </tr>
               );
             })}

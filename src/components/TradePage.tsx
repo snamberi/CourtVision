@@ -6,16 +6,19 @@ import { useState } from 'react';
 import type { League, LeagueTeam } from '../simulation/league';
 import type { GMLeagueExtras, FutureDraftPick, TradeProposal } from '../simulation/gm';
 import {
-  validateTrade, validateTradeAssets, computeTradeValue, evaluateTradeSides, tradeTolerance, canManageTeam, isTradeDeadlinePassed,
-  tradeableFuturePicks, computeFutureDraftPickValue, canProtectPick, futureAssetLabel, setPickProtection, swappablePicks, SWAP, PICK_PROTECTION_OPTIONS,
+  validateTrade, validateTradeAssets, evaluateTradeSides, tradeTolerance, canManageTeam, isTradeDeadlinePassed,
+  tradeableFuturePicks, futureAssetValue, canProtectPick, futureAssetLabel, setPickProtection, swappablePicks, SWAP, PICK_PROTECTION_OPTIONS,
 } from '../simulation/gm';
 import { computeTeamOverallAverage, primaryPosition } from '../simulation/teamStatus';
 import { displayOverall, displayRating } from '../simulation/engine/overall';
+import type { PlayerSeason } from '../simulation/types';
 import { tradeVerdict, TradePlayerCompareTable, ImprovementMeter } from './gmShared';
 import { PlayerNameTag } from './PlayerAvatar';
 import { TradeScale } from './trade/TradeScale';
 import { counterOffer, aiAccepts, talksClosed, talkState, patienceOf, type Counter } from '../simulation/tradeTalks';
 import { askForMore, completeTrade, declineTalks, rejectedProposal } from '../simulation/tradeDesk';
+import { marketPrice } from '../simulation/pricing';
+import { PriceWhy } from './trade/PriceWhy';
 import { toleranceFor } from '../simulation/gmTalks';
 import { GmCard } from './trade/GmCard';
 import { CapPlanner } from './CapPlanner';
@@ -43,9 +46,8 @@ function pickLabel(pick: FutureDraftPick): string {
 
 export function TradePage({ league, extras, controlledTeamId, onChange, onToast, onOnlineOffer, recallKey, onSelectPlayer, sandboxMode = false, start, partner }: Props) {
   const deadlinePassed = isTradeDeadlinePassed(league);
-  const showValues = extras.tradeSettings.showValues === true;
+  const showValues = extras.tradeSettings.showValues === true, price = showValues ? (p: PlayerSeason) => marketPrice(p, league, extras) : undefined;
   const tradingBlocked = deadlinePassed;
-  const currentYear = parseInt((league.season ?? '2026').slice(0, 4), 10);
   const recall = useScreenRecall<{ teamAId: string; teamBId: string; fromA: string[]; fromB: string[]; picksFromA: string[]; picksFromB: string[] }>(recallKey);
   const [selectedAId, setTeamAId] = useState(start?.teamAId ?? recall.previous?.teamAId ?? controlledTeamId ?? league.teams[0].teamId);
   const teamAId = sandboxMode ? selectedAId : controlledTeamId ?? ''; 
@@ -111,6 +113,10 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
   const mySide = respondingTeam ? (teamAId === controlledTeamId ? sides.a : sides.b) : null;
   const overpaying = !!mySide && mySide.give > 0 && mySide.receive < mySide.give * 0.75;
   const reasons = packageReview?.reasons ?? [];
+  // While you build: what holds them back, and why the player you're after costs what he costs.
+  const priceNo = respondingTeam && !friendTrade && (fromA.length + picksFromA.length) && (fromB.length + picksFromB.length)
+    ? check(packageDraft).reasons.find(r => r.startsWith(`${respondingTeam.name} would lose too much value`))?.split('too much value. ')[1] : undefined;
+  const asked = respondingTeam && !friendTrade ? [...(respondingTeam === teamB ? incomingForA : incomingForB)].sort((a, b) => marketPrice(b, league, extras) - marketPrice(a, league, extras))[0] : undefined;
   const reasonGroup = (reason: string) => /salary|hard cap|cap space/i.test(reason) ? 'Salary matching'
     : /lose too much value|refus|veto/i.test(reason) ? 'Willingness to deal'
     : /pick|owns|asset|include something/i.test(reason) ? 'Players and draft picks' : 'League rules';
@@ -234,7 +240,7 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
         {picks.slice().sort((a, b) => a.year - b.year || a.round - b.round).map((pick) => (
           <label key={pick.id} className="badge-chip">
             <input type="checkbox" checked={selected.includes(pick.id)} onChange={() => toggle(selected, setSelected, pick.id)} />
-            {pickLabel(pick)} {showValues && <> (value {computeFutureDraftPickValue(pick, league, currentYear)})</>}
+            {pickLabel(pick)} {showValues && <> (value {Math.round(futureAssetValue(league, extras, pick.id, ''))})</>}
             {canProtectPick(pick) && (
               <button
                 type="button"
@@ -268,7 +274,7 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
           <span className="trade-roster-pos">{primaryPosition(s)}</span>
           <b className="trade-roster-ovr">{displayOverall(s)}</b>
           <span className="trade-roster-money">{shortMoney(extras.contracts[s.playerId]?.annualSalary ?? 0)}</span>
-          {showValues && <span className="trade-roster-money">{computeTradeValue(s).toFixed(0)}</span>}
+          {showValues && <span className="trade-roster-money">{Math.round(marketPrice(s, league, extras))}</span>}
         </div>
       ))}
     </div>
@@ -303,6 +309,8 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
       </div>
       <TradeScale aName={teamA.name} bName={teamB.name} aiSide={teamAId === controlledTeamId ? 'b' : teamBId === controlledTeamId ? 'a' : 'b'} view={teamAId === controlledTeamId || teamBId !== controlledTeamId ? sides.b : sides.a}
         tolerance={respondingTeam && !friendTrade ? toleranceFor(league, extras, respondingTeam.teamId) : tradeTolerance(extras)} empty={!fromA.length && !fromB.length && !picksFromA.length && !picksFromB.length} />
+      {priceNo && <p className="trade-say">{priceNo}</p>}
+      {asked && <PriceWhy player={asked} league={league} extras={extras} />}
       {overpaying && <p className="trade-say">You'd give up clearly more than you get back. If that's the plan, go ahead.</p>}
       <div className="trade-actions">
         <button type="button" disabled={!fromA.length && !fromB.length && !picksFromA.length && !picksFromB.length} onClick={() => { resetSelection(); setCounter(null); setMessage(''); }}>Clear package</button>
@@ -362,8 +370,8 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
       </div>
 
       <div className="trade-compare-columns">
-        <TradePlayerCompareTable showValues={showValues} title={`${teamA.name} gives up`} players={incomingForB} />
-        <TradePlayerCompareTable showValues={showValues} title={`${teamA.name} receives`} players={incomingForA} />
+        <TradePlayerCompareTable value={price} title={`${teamA.name} gives up`} players={incomingForB} />
+        <TradePlayerCompareTable value={price} title={`${teamA.name} receives`} players={incomingForA} />
       </div>
 
       <div className="trade-comparison improvement-meters">

@@ -89,3 +89,8 @@
   :root .trade-center .trade-roster :is(.trade-roster-head, .trade-roster-row) { grid-template-columns: 20px minmax(0, 1fr) 24px 26px 58px; gap: 7px; padding-inline: 8px; }
   :root .trade-center .trade-roster-money { font-size: 12px; }
 }
+.price-why { display: grid; gap: 6px; padding: 10px 13px; border-radius: 10px; background: var(--menu-raised); }
+.price-why b { display: flex; justify-content: space-between; gap: 12px; font-size: .92rem; }
+.price-why ul { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; }
+.price-why li { padding-left: 10px; border-left: 3px solid var(--theme-danger, #e06c5a); color: var(--menu-muted, var(--menu-text)); font-size: .86rem; line-height: 1.35; }
+.price-why li.up { border-left-color: var(--theme-success, #58b87a); }

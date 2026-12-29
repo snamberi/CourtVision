@@ -2,7 +2,7 @@ import type { League } from './league';
 import { rivalRefuses } from './gmRivals';
 import type { GMLeagueExtras, TradeProposal } from './gm';
 import { SWAP, futureAssetLabel, futureAssetValue, swappablePicks, tradeableFuturePicks, validateTrade } from './gm';
-import { tradeAssetValue } from './tradeValue';
+import { playerPrice } from './pricing';
 import type { GMPersonality } from './aiGM';
 import { trustOf } from './gmTalks';
 
@@ -81,7 +81,7 @@ export function counterOffer(league: League, extras: GMLeagueExtras, proposal: T
     .map(id => ({ id, value: futureAssetValue(league, extras, id, aiId, aiId) }))
     .sort((a, b) => a.value - b.value);
   const playerOptions = user.seasons.filter(p => !userGives.includes(p.playerId) && !p.stick)
-    .map(p => ({ id: p.playerId, value: tradeAssetValue(p, league, extras, aiId) })).sort((a, b) => a.value - b.value);
+    .map(p => ({ id: p.playerId, value: playerPrice(p, league, extras, aiId) })).sort((a, b) => a.value - b.value);
   const adds: Counter[] = [];
   for (const pk of pickOptions) { const p = setUser(userGives, [...userPicks, pk.id]); if (valid(p)) { adds.push({ kind: 'add', proposal: p, text: `We'd do it if you add ${pickText(extras, pk.id)}.` }); break; } }
   for (const pl of playerOptions) { const p = setUser([...userGives, pl.id], userPicks); if (valid(p)) { adds.push({ kind: 'add', proposal: p, text: `We'd do it if you add ${pl.id}.` }); break; } }
@@ -115,7 +115,7 @@ export function counterOffer(league: League, extras: GMLeagueExtras, proposal: T
   if (aiGives.length > 1) {
     for (const keep of [...aiGives].sort((a, b) => {
       const pa = league.teams.find(t => t.teamId === aiId)!.seasons.find(s => s.playerId === a), pb = league.teams.find(t => t.teamId === aiId)!.seasons.find(s => s.playerId === b);
-      return (pb ? tradeAssetValue(pb, league, extras, aiId) : 0) - (pa ? tradeAssetValue(pa, league, extras, aiId) : 0);
+      return (pb ? playerPrice(pb, league, extras, aiId) : 0) - (pa ? playerPrice(pa, league, extras, aiId) : 0);
     })) {
       const p = setAi(aiGives.filter(id => id !== keep));
       if (valid(p)) { removes.push({ kind: 'remove', proposal: p, text: `We'd do it without ${keep}; he stays with us.` }); break; }
