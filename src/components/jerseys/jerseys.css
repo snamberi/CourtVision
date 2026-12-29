@@ -24,8 +24,9 @@
 :root .jersey-people button { display: grid; justify-items: start; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--menu-line); border-radius: 9px; background: var(--menu-surface); color: var(--menu-text); text-align: left; text-transform: none; letter-spacing: 0; }
 .jersey-people small { color: var(--menu-muted); }
 /* The team page's rafters. */
-.jersey-rafters { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px 8px; margin: 0 0 12px; padding: 0; list-style: none; }
+.jersey-rafters { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px 8px; margin: 0 0 12px; padding: 0; list-style: none; }
 .jersey-rafters li { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+:root .jersey-rafters .link-button { white-space: normal; overflow-wrap: anywhere; }
 .jersey-rafters small { color: var(--menu-muted); font-size: 12px; }
 @media (max-width: 480px) { .jersey-shelf ul { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); } .jersey-shelf .pixel-jersey { width: 84px; height: auto; } }
 @media (prefers-reduced-motion: reduce) { .jersey-shelf li.raised .pixel-jersey { animation: none; } }
