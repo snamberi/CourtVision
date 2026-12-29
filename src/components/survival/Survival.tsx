@@ -76,7 +76,7 @@ export function Survival({ onExit }: { onExit: () => void }) {
     setRun(newSurvivalRun(h, daily ? dailySeed(daily) : newSeed(), daily ? 'pro' : level, daily, relicRunOpts()));
   };
 
-  const header = <MenuHeading title="Survival" onBack={onExit}
+  const header = <MenuHeading art="tunnel" line={run ? undefined : 'Win, or the run is over.'} slim={!!run} title="Survival" onBack={onExit}
     status={run && run.stage !== 'over' ? `Round ${roundNo(run)} · ${SURVIVAL_LEVELS[run.level].name}${run.daily ? ' · Daily' : ''}` : undefined}
     actions={run && run.stage !== 'over' && <button className="arena-secondary" onClick={() => ask({
       title: 'Give up this run?', description: 'Your current run will end without posting a result.', confirmLabel: 'Give up', destructive: true, onConfirm: () => setRun(null),

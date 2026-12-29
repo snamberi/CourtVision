@@ -47,7 +47,7 @@ export function Community({ onExit, user, onUser, back, initialTab = 'boards' }:
   const [tab, setTab] = useState<Tab>(initialTab);
   const tabs: [Tab, string][] = [['boards', 'Leaderboards'], ['ranked', 'Ranked'], ['pvp', 'Hunt PvP'], ['friends', 'Friends'], ['me', 'Account']];
   return <div className="hunt extras-room locker community">
-    <MenuHeading title={user ? 'GM profile' : 'Community'} onBack={user ? back?.go ?? (() => onUser(null)) : onExit} backLabel={user ? back?.label ?? 'Community' : 'Main Menu'} />
+    <MenuHeading art="street" line={user ? undefined : 'See who else is playing.'} title={user ? 'GM profile' : 'Community'} onBack={user ? back?.go ?? (() => onUser(null)) : onExit} backLabel={user ? back?.label ?? 'Community' : 'Main Menu'} />
     {cloudEnabled && !user && <SectionLinks label="Community sections" options={tabs.map(([id, label]) => ({ id, label }))} current={tab} onSelect={setTab} />}
     <PageJumps />
     {!cloudEnabled ? <><p className="empty-state">Accounts and online leaderboards are not switched on for this site yet.</p></>

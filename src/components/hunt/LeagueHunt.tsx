@@ -141,7 +141,7 @@ export function LeagueHunt({ onExit, ranked, openDaily }: { onExit: () => void; 
     const deck = d.deck && d.deck in DECKS ? d.deck as DeckId : undefined, difficulty = d.diff && d.diff in DIFFICULTIES ? d.diff as Difficulty : undefined;
     setRun({ ...newRun(h, d.s, { deck, difficulty, view: d.vw, harderOpponents: d.harderOpponents === true }), duel: encodeDuel(d) });
   }, [h]); // eslint-disable-line react-hooks/exhaustive-deps
-  const header = <MenuHeading title={rankedWeek ? 'Ranked Hunt' : 'League Hunt'} onBack={onExit} backLabel={ranked ? 'Back to Ranked' : undefined} status={shown && shown.stage !== 'won' && shown.stage !== 'lost' ? <>
+  const header = <MenuHeading art="road" line={run ? undefined : 'Beat every team on the map.'} slim={!!run} title={rankedWeek ? 'Ranked Hunt' : 'League Hunt'} onBack={onExit} backLabel={ranked ? 'Back to Ranked' : undefined} status={shown && shown.stage !== 'won' && shown.stage !== 'lost' ? <>
     {ranked && <span>Series {shown.seriesIndex + 1} / {shown.series.length} · {rankedHuntPoints(false, shown.seriesIndex)} pts so far</span>}
     {shown.stage !== 'draft' && <div className="hunt-purse"><span className="hunt-coins" title="Coins">{shown.coins} coins</span>
       {shown.items.map(i => <span key={i} className="hunt-item-chip" title={ITEMS[i].blurb}>{ITEMS[i].name}</span>)}</div>}

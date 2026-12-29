@@ -93,7 +93,7 @@ export function ProfileHub({ onExit, onCloset, initialTab = 'profile' }: { onExi
   ];
 
   return <div className="hunt extras-room locker">
-    <MenuHeading title="Player Profile" onBack={onExit} />
+    <MenuHeading art="lockers" line="You, your looks and your trophies." title="Player Profile" onBack={onExit} />
     <AccountBar />
     <SectionLinks label="Profile sections" options={TABS} current={tab} onSelect={setTab} />
     <PageJumps />

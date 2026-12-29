@@ -53,7 +53,7 @@ export function ClubsPage({ onExit, onUser }: { onExit: () => void; onUser: (use
     return () => { live = false; };
   }, [signedIn, tick]);
   return <div className="hunt extras-room locker clubs-page">
-    <MenuHeading title="Clans" onBack={onExit} />
+    <MenuHeading art="street" line="Team up with other GMs." title="Clans" onBack={onExit} />
     <PageJumps />
     {!cloudEnabled ? <p className="empty-state">Accounts and clans are not switched on for this site yet.</p> : <div className="clubs-grid">
       {error && <p className="empty-state" role="alert">{error}</p>}

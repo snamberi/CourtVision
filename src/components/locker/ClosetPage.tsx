@@ -17,7 +17,7 @@ import './locker.css';
 export function ClosetPage({ onExit, onProfile, initialTab = 'character' }: { onExit: () => void; onProfile?: () => void; initialTab?: ClosetTab }) {
   const [tab, setTab] = useState<ClosetTab>(initialTab);
   return <div className="hunt extras-room locker closet-page">
-    <MenuHeading title="Closet" onBack={onExit}
+    <MenuHeading art="lockers" line="Dress your player." title="Closet" onBack={onExit}
       actions={onProfile && <button type="button" className="arena-secondary" onClick={onProfile}>Profile</button>} />
     <SectionLinks label="Closet sections" options={CLOSET_TABS} current={tab} onSelect={setTab} />
     {tab === 'character' ? <AvatarEditor /> : tab === 'ratings' ? <MyRatingsPanel /> : tab === 'pets' ? <PetsPanel /> : <ClosetPickers tab={tab} />}

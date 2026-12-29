@@ -59,7 +59,7 @@ export function Arcade({ tab, onTab, onExit }: { tab: ArcadeTab; onTab: (t: Arca
     return () => { live = false; };
   }, []);
   return <main className="hunt extras-room locker arcade">
-    <MenuHeading title={GAME_NAMES[tab]} onBack={onExit} backLabel="Minigames" />
+    <MenuHeading art="arcade" title={GAME_NAMES[tab]} onBack={onExit} backLabel="Minigames" />
     <label className="menu-picker">Switch game
       <select value={tab} onChange={e => onTab(e.target.value as ArcadeTab)}>
         {Object.entries(ARCADE_GROUPS).map(([label, games]) => <optgroup key={label} label={label}>

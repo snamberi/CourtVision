@@ -160,7 +160,7 @@ export function PerfectChallenge({ onExit, onCareer }: { onExit: () => void; /**
     setRun(r);
   };
 
-  const header = <MenuHeading title="82-0 Challenge" onBack={onExit}
+  const header = <MenuHeading art="arena" line={run ? undefined : 'Draft a team that never loses.'} slim={!!run} title="82-0 Challenge" onBack={onExit}
     status={run ? run.from === 'hunt' ? 'Hunt squad · Bonus run' : `${MODE_INFO[run.mode].name}${run.daily ? ' · Daily' : ''}` : undefined}
     actions={run && run.stage !== 'done' && <button className="arena-secondary" onClick={() => ask({
       title: 'Give up this run?', description: 'Your current run will end without posting a result.', confirmLabel: 'Give up', destructive: true, onConfirm: () => setRun(null),

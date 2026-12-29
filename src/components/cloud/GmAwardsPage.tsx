@@ -18,7 +18,7 @@ export function GmAwardsPage({ view, onView, onExit }: { view: AwardView; onView
   const history = view.page !== 'races';
   const gm = (name: string) => onView({ page: 'gm', name });
   return <div className="hunt extras-room locker community aw-page">
-    <MenuHeading title={history ? 'Award History' : 'Award Races'} onBack={view.page === 'gm' ? () => onView({ page: 'history', year: null }) : onExit} backLabel={view.page === 'gm' ? 'Award History' : 'Main Menu'} />
+    <MenuHeading art="hall" line={history ? 'Everyone who has won.' : 'Who is ahead right now.'} title={history ? 'Award History' : 'Award Races'} onBack={view.page === 'gm' ? () => onView({ page: 'history', year: null }) : onExit} backLabel={view.page === 'gm' ? 'Award History' : 'Main Menu'} />
     <SectionLinks label="GM awards" options={[{ id: 'races', label: 'Award Races' }, { id: 'history', label: 'Award History' }]} current={history ? 'history' : 'races'}
       onSelect={id => onView(id === 'races' ? { page: 'races', race: 'week' } : { page: 'history', year: null })} />
     <PageJumps />
