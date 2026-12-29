@@ -21,7 +21,7 @@ export function FranchiseContext({ league, team, saveName }: { league: League; t
     {team && <TeamLogo team={team} size={34} />}
     <div>
       <p className="fc-team"><b>{team?.name ?? saveName}</b>{row && <strong aria-label={`${row.wins} wins, ${row.losses} losses this season`}>{row.wins}-{row.losses}</strong>}{row?.place && <span>{row.place}</span>}</p>
-      <p className="fc-when"><b>{now.season}</b><span>{now.stage}</span>{now.date && <time dateTime={league.calendarDate}>{now.date}</time>}</p>
+      <p className="fc-when"><b>{now.season}</b><span>{now.stage}</span>{now.date && <time dateTime={league.calendarDate}>{now.date.replace(/, \d{4}$/, '')}<span className="fc-year">{now.date.match(/, \d{4}$/)?.[0]}</span></time>}</p>
     </div>
   </div>;
 }

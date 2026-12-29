@@ -17,7 +17,7 @@ describe('Year in Review', () => {
     const r = buildYearInReview(league, extras, champ, computeSeasonAwards(league))!;
     expect(r.finish).toBe('Champion');
     expect(r.wins + r.losses).toBe(30);
-    expect(r.seasonYear).toBe('2027');
+    expect(r.seasonYear).toBe('2026-27');
     expect(r.story.at(-1)!.text).toMatch(/champions/);
     expect(r.story.some(b => b.title === 'Finals' && b.tone === 'up')).toBe(true);
     expect(r.moments.length).toBeGreaterThanOrEqual(3);

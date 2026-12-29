@@ -40,11 +40,11 @@ it('shows saved season splits after retirement and uses game archives for older 
     lastSeason={{ season: '2014', games: [game('p1', { home: false, stage: 'Playoffs · Round 1' })] }} />);
   fireEvent.change(screen.getByLabelText('Find an opponent'), { target: { value: 'curry' } });
   expect(screen.getByRole('columnheader', { name: 'Stephen Curry' })).toBeTruthy();
-  expect(within(screen.getByRole('row', { name: /2016/ })).getByText('1–0')).toBeTruthy();
-  expect(within(screen.getByRole('row', { name: /2015/ })).getByText('0–1')).toBeTruthy();
+  expect(within(screen.getByRole('row', { name: /2015-16/ })).getByText('1–0')).toBeTruthy();
+  expect(within(screen.getByRole('row', { name: /2014-15/ })).getByText('0–1')).toBeTruthy();
   fireEvent.click(screen.getByText('Seasons without results'));
   expect(screen.getByText('Box scores unavailable')).toBeTruthy();
   fireEvent.change(screen.getByLabelText('Games'), { target: { value: 'postseason' } });
   expect(screen.getByText('No meetings')).toBeTruthy();
-  expect(within(screen.getByRole('row', { name: /2015/ })).getByText('35.0')).toBeTruthy();
+  expect(within(screen.getByRole('row', { name: /2014-15/ })).getByText('35.0')).toBeTruthy();
 });

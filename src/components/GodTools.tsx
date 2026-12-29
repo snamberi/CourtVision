@@ -92,7 +92,7 @@ export function GodPanel({ league, extras, controlledTeamId, onChange, onTakeTea
   return <section className="god-panel" aria-label="God mode tools">
     <PlayerNames id={names} league={league} extras={extras} />
     <FoldList label="God mode tools">
-      <Fold title="Take control of a team" icon="crown" note={controlledTeamId ? `You run ${team(controlledTeamId)?.name}` : 'You run no team'} open>
+      <Fold title="Take control of a team" icon="owner" note={controlledTeamId ? `You run ${team(controlledTeamId)?.name}` : 'You run no team'} open>
         <p>You become its GM today. The team you leave goes back to the AI.</p>
         <Row><label>Team <select value={target} onChange={e => setTarget(e.target.value)}><option value="">Choose…</option>{league.teams.filter(t => t.teamId !== controlledTeamId).map(t => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}</select></label>
           <button type="button" className="primary" disabled={!target} onClick={() => { onTakeTeam(target); setTarget(''); }}>Take control</button></Row>
@@ -109,7 +109,7 @@ export function GodPanel({ league, extras, controlledTeamId, onChange, onTakeTea
           <NextGameChoice league={league} teamId={nextTeam} onLeague={set} /></Row>
         <p className="hint-text">{next ? `${team(next.awayTeamId)?.name} at ${team(next.homeTeamId)?.name}` : 'No game is waiting right now. Your choice keeps for the next one.'}</p>
       </Fold>
-      <Fold title="Heal and injure" icon="heart" note={injured.length ? `${injured.length} hurt in the league, ${mine.length} on your team` : 'Everyone is healthy'}>
+      <Fold title="Heal and injure" icon="bag" note={injured.length ? `${injured.length} hurt in the league, ${mine.length} on your team` : 'Everyone is healthy'}>
         <Row>{mine.length > 0 && <button type="button" className="primary" onClick={() => heal(mine.map(i => i.playerId), 'Your whole team is healthy.')}>Heal my team</button>}
           {injured.length > 0 && <button type="button" onClick={() => heal(injured.map(i => i.playerId), 'The whole league is healthy.')}>Heal everyone in the league</button>}</Row>
         {injured.length > 0 && <ul className="god-list">{injured.slice(0, 12).map(i => <li key={i.playerId}><b>{i.playerId}</b><small>{team(i.teamId)?.name}, {plural(i.gamesRemaining, 'game')} left</small><button type="button" onClick={() => heal([i.playerId], `${i.playerId} is healthy.`)}>Heal</button></li>)}</ul>}
@@ -118,7 +118,7 @@ export function GodPanel({ league, extras, controlledTeamId, onChange, onTakeTea
           <button type="button" disabled={!inLeague(hurt)} onClick={() => { set(injurePlayer(league, hurt, games)); onToast(`${hurt} is out for ${plural(games, 'game')}.`, 'info'); setHurt(''); }}>Injure</button></Row>
       </Fold>
       <Fold title="Change an award winner" icon="podium" note="Any award, this season or an old one"><AwardWinnerEditor league={league} extras={extras} names={names} onLeague={set} onToast={onToast} /></Fold>
-      <Fold title="Change a box score" icon="list" note="Points, stats and the final score">
+      <Fold title="Change a box score" icon="receipt" note="Points, stats and the final score">
         <p>Open a game and press Edit box score. Records, season stats and the standings follow the new numbers.</p>
         <Row><label>Team <select value={nextTeam} onChange={e => setNextTeam(e.target.value)}>{league.teams.map(t => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}</select></label></Row>
         {recent.length ? <ul className="god-list">{recent.map(g => <li key={g.gameId}><b>{team(g.awayTeamId)?.name} {g.awayScore}, {team(g.homeTeamId)?.name} {g.homeScore}</b><small>{g.won ? 'Won' : 'Lost'}</small><button type="button" onClick={() => onOpenGame(g.gameId!)}>Open</button></li>)}</ul> : <p className="hint-text">No games played yet this season.</p>}

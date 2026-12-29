@@ -1215,7 +1215,7 @@
           "blocks": [
             {
               "type": "p",
-              "text": "League settings expose many of these dials: shooting variance, turnover and foul frequency, era rules such as the three-point line, injuries and more. Sandbox mode unlocks experimental badges and editing for testing ideas. New to the game? Start with [How to Play](how-to-play.html)."
+              "text": "League settings expose many of these dials: scoring, pace, injuries, home court, fatigue, playoff series length, the trade deadline and the salary cap, which has six ready-made set-ups. Sandbox mode unlocks experimental badges and editing for testing ideas. New to the game? Start with [How to Play](how-to-play.html)."
             }
           ]
         }
@@ -2165,7 +2165,7 @@
           "blocks": [
             {
               "type": "p",
-              "text": "Sandbox provides editing tools for experimenting with a league, including player editing and importing historical players. It changes the competitive context: leagues marked as using Sandbox do not qualify for the normal GM achievement and Rebuild Challenge checks. Keep a separate save if you want both an experiment and a competitive franchise."
+              "text": "Sandbox is Franchise's god mode. You can take control of any team, follow a player and become the GM of every team that player joins, heal or injure anyone, decide whether a team wins or loses its next game, change award winners and box scores, edit players and import historical ones. It changes the competitive context: leagues marked as using Sandbox do not qualify for the normal GM achievement and Rebuild Challenge checks. It also stays off the weekly board and earns no card packs or Trophy Road rewards, even after you turn it off. Keep a separate save if you want both an experiment and a competitive franchise."
             }
           ]
         },

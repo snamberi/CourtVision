@@ -53,5 +53,5 @@ describe('big games', () => {
     expect(final.replay?.packedLog).toBeTruthy();
     expect(unpackLog(final.replay!.packedLog!).length).toBeGreaterThan(150);
     expect(final.replay!.homeScore).toBe(final.homeScore);
-  });
+  }, 60_000); // half a season of 30 teams: slow when every test runs at once
 });

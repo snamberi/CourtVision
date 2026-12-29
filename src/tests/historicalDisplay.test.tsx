@@ -37,11 +37,11 @@ describe('historical data on screen', () => {
     expect(container.querySelector('.real-player-facts')?.textContent).toContain('Base skills use 2017 stats.');
     expect(text).not.toMatch(/NaN/);
     const awards = container.querySelector('.awards-by-origin')!;
-    expect(awards.textContent).toMatch(/Real NBA · before 2017/);
+    expect(awards.textContent).toMatch(/Real NBA · before 2016-17/);
     expect(awards.textContent).toMatch(/MVP ×2/);
     expect(awards.textContent).toMatch(/NBA Champion/);
     expect(awards.textContent).toMatch(/None yet/); // nothing simulated yet
-    expect(container.querySelector('.real-player-facts')?.textContent).toMatch(/2017 reference Overall \d+ · Court Vision estimate from the previous season's statistics/);
+    expect(container.querySelector('.real-player-facts')?.textContent).toMatch(/2016-17 reference Overall \d+ · Court Vision estimate from the previous season's statistics/);
     expect(container.textContent).not.toMatch(/2K/);
     expect(container.querySelectorAll('.imported-row').length).toBe(curry.careerHistory!.length);
   });
@@ -74,7 +74,7 @@ describe('historical data on screen', () => {
     const votes = awardVote(rec.fullAwards!.ballots!.mvp!, '2015|mvp');
     expect(votes[0]).toMatchObject({ playerId: 'Stephen Curry', share: 1, first: 131, real: true });
     const { container } = render(<AlmanacPage league={l2016.league} extras={l2016.extras} awardSettings={DEFAULT_AWARD_SETTINGS} onSelectPlayer={() => {}} />);
-    expect(container.textContent).toMatch(/2016 Season/) // seasons are named for the year they end;
+    expect(container.textContent).toMatch(/2015-16 Season/);
     expect(container.textContent).toMatch(/100\.0% share · 131 first-place \(real voting\)/);
     expect(container.textContent).not.toMatch(/NaN/);
   });
@@ -90,7 +90,7 @@ describe('historical data on screen', () => {
     const text = container.textContent ?? '';
     expect(text).not.toMatch(/NaN/);
     expect(text).not.toMatch(/SuperSonics|Thunder/);
-    expect(text).toMatch(/1979 Seattle[^—]*Champion/);
+    expect(text).toMatch(/1978-79 Seattle[^—]*Champion/);
     expect(text).not.toMatch(/1966/); // the franchise began in 1967-68: no empty rows before it
     expect(container.querySelector('.history-summary')?.textContent).toMatch(/TITLES1/);
   });

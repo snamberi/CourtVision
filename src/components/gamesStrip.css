@@ -17,7 +17,7 @@
 :root .cv-franchise .games-strip .gs-game.next { --gs: var(--menu-accent); min-width: 104px; border-width: 2px; }
 .gs-line { display: grid; grid-template-columns: 16px 1fr auto; align-items: center; gap: 5px; color: var(--menu-muted); }
 .gs-line b { font-weight: 600; text-align: start; }
-.gs-line i { font-style: normal; font-variant-numeric: tabular-nums; }
+.gs-line i { font-style: normal; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .gs-line.strong { color: var(--menu-text); }
 .gs-line.strong i { font-weight: 800; }
 .gs-line.mine b { font-weight: 800; color: var(--menu-text); }
@@ -35,9 +35,10 @@
 .fc-when > b { color: var(--menu-text); font-weight: 700; }
 .fc-when > :not(:first-child)::before { content: '·'; margin-inline-end: 8px; }
 @media (max-width: 760px) {
-  .franchise-context { flex: 1; gap: 8px; padding-inline-start: 0; border: 0; }
+  .franchise-context { flex: 1; overflow: hidden; gap: 8px; padding-inline-start: 0; border: 0; }
   .cv-franchise .topbar .arena-brand { display: none; }
-  .fc-team > span, .fc-when > span { display: none; }
+  /* The season beside it already says the year. */
+  .fc-team > span, .fc-when > span, .fc-year { display: none; }
   .fc-team { font-size: 13px; }
   .fc-team > strong { font-size: 14px; }
   .games-strip .gs-arrow { display: none; }

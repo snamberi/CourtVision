@@ -23,3 +23,4 @@
 .lo-effect { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 12px 0 0; padding: 10px 12px; border-radius: var(--menu-control-radius); background: var(--menu-raised); color: var(--menu-muted); font: 500 13px/1.45 var(--menu-font); }
 .lo-effect b { color: var(--menu-text); }
 .lo-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-block-start: 12px; }
+:root .settings-workspace .lo-actions button { min-height: 40px; padding: 8px 16px; border-radius: var(--menu-control-radius); box-shadow: none; font: 700 14px/1.3 var(--menu-font); letter-spacing: 0; text-transform: none; }

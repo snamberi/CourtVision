@@ -17,7 +17,7 @@ it('shows real opponents and teammates from the selected historical league', asy
   render(<CareerCompetition meta={{ playerId: 'LeBron James', years: [] }} league={{ ...league, schedule: [matchup] }} live />);
   expect(screen.getByText('Stephen Curry')).toBeTruthy();
   expect(screen.getByText('Kyrie Irving')).toBeTruthy();
-  expect(screen.getByRole('option', { name: '2016 · Current season' })).toBeTruthy();
+  expect(screen.getByRole('option', { name: '2015-16 · Current season' })).toBeTruthy();
 });
 
 it('shows saved career highs and defensive ranks without a live league', async () => {

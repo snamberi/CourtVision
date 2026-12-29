@@ -25,7 +25,7 @@ export function routeHash(route: GameRoute): string {
     if (route.game) params.set('game', route.game);
     if (route.source === 'exhibition') params.set('source', 'exhibition');
   }
-  if (route.tab === 'leagueSettings') params.set('sub', route.sub ?? 'awards');
+  if (route.tab === 'leagueSettings') params.set('sub', route.sub ?? 'season');
   return `#/league/${encodeURIComponent(route.saveId)}/${route.tab}${params.size ? '?' + params : ''}`;
 }
 /** Analytics receives page categories, never local save IDs or player/game details. */

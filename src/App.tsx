@@ -2298,7 +2298,7 @@ function App() {
 
         {(tab === 'editor' || tab === 'playerDevelopment') && profileReturn && profileReturn.saveId === activeSaveId &&
           <button type="button" onClick={() => { setTab(profileReturn.tab); setProfileReturn(null); }}>Back to {profileReturn.tab === 'draft' ? 'scouting' : profileReturn.tab === 'freeAgency' ? 'free agency' : profileReturn.tab === 'trade' ? 'trade builder' : profileReturn.tab === 'roster' ? 'roster' : 'previous page'}</button>}
-        {tab === 'editor' && selectedSeason && <GodPlayerActions key={selectedPlayerId} league={league} playerId={selectedPlayerId} onLeague={setLeague} onToast={pushToast} />}
+        {tab === 'editor' && selectedSeason && <GodPlayerActions key={`god-${selectedPlayerId}`} league={league} playerId={selectedPlayerId} onLeague={setLeague} onToast={pushToast} />}
         {(tab === 'editor' || tab === 'playerDevelopment') && (
           selectedSeason
             ? <PlayerProfile key={selectedPlayerId} onLookChange={updatePlayerLook} controlledTeamId={controlledTeamId} activeTab={tab === 'playerDevelopment' ? 'development' : 'overview'} onTabChange={view => setTab(view === 'development' ? 'playerDevelopment' : 'editor')}

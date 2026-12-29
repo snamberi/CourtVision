@@ -46,14 +46,14 @@ it('shows the correct Career season in current results and when reopening from H
   fireEvent.change(screen.getByLabelText('Player source'), { target: { value: 'career' } });
   await screen.findByRole('option', { name: /Avery North/ });
   fireEvent.change(screen.getByLabelText('Career save'), { target: { value: saveId } });
-  await screen.findByRole('option', { name: 'Archive default · 2021' });
+  await screen.findByRole('option', { name: 'Archive default · 2020-21' });
   fireEvent.click(screen.getByRole('button', { name: 'Start hunt' }));
-  expect(screen.getByRole('heading', { name: 'Avery North · 2021' })).toBeDefined();
+  expect(screen.getByRole('heading', { name: 'Avery North · 2020-21' })).toBeDefined();
   fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
   view.unmount();
 
   render(<MilestoneHunt onBack={vi.fn()} />);
   fireEvent.click(screen.getByRole('button', { name: 'History' }));
   fireEvent.click(screen.getByRole('button', { name: 'View results' }));
-  expect(await screen.findByRole('heading', { name: 'Avery North · 2021' })).toBeDefined();
+  expect(await screen.findByRole('heading', { name: 'Avery North · 2020-21' })).toBeDefined();
 });
