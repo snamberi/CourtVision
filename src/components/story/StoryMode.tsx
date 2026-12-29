@@ -154,7 +154,7 @@ export function StoryMode({ onExit }: { onExit: () => void }) {
   const eyebrow = !story || story.done ? 'STREET TO THE LEAGUE'
     : story.nba ? `NBA SEASON ${nbaYear(story.nba)} OF ${NBA_SEASONS} · ${STOP_LABEL[story.nba.stop].toUpperCase()}`
     : inLeague ? 'THE NBA' : `ACT ${chapterOf(story)?.act ?? 1} OF ${ACTS} · ${(chapterOf(story)?.title ?? '').toUpperCase()}`;
-  const header = <MenuHeading title="Story Mode" onBack={onExit} status={story ? eyebrow : undefined}
+  const header = <MenuHeading art="library" line={story ? undefined : 'A season where your choices count.'} slim={!!story} title="Story Mode" onBack={onExit} status={story ? eyebrow : undefined}
     actions={story && !story.done && <button className="arena-secondary" onClick={() => ask({
       title: 'Start over?', description: 'This deletes the current story and its league.', confirmLabel: 'Start over', destructive: true, onConfirm: startOver,
     })}>Start over</button>} />;

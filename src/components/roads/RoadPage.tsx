@@ -31,7 +31,7 @@ export function RoadPage({ road, onExit, onSwitch }: { road: 'level' | 'trophy';
   useProgressTick();
   const level = road === 'level';
   return <div className="hunt extras-room road-page">
-    <MenuHeading title={level ? 'Level Road' : 'Trophy Road'} onBack={onExit}
+    <MenuHeading art="road" line={level ? 'A reward at every level.' : 'Trophies you win open the way.'} title={level ? 'Level Road' : 'Trophy Road'} onBack={onExit}
       actions={onSwitch && <button type="button" className="arena-secondary" onClick={onSwitch}>{level ? 'Trophy Road' : 'Level Road'}</button>} />
     <PageJumps />
     {level ? <LevelRoadView /> : <TrophyRoadView />}

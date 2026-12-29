@@ -125,3 +125,14 @@
 .your-team-page :is(.lineup-board-head, .lineup-bench) { display: none; }
 .your-team-page .lineup-board-grid { display: block; }
 .your-team-page .lineup-board-grid > :first-child { max-width: 620px; margin-inline: auto; }
+
+/* The way back sits on the scene; in the middle of a game the banner is a strip. */
+.page-banner-corner { position: absolute; z-index: 2; top: 10px; right: 10px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+:root .page-banner-corner button { min-height: 36px; padding: 6px 12px; background: var(--menu-page); font-size: 13px; }
+.menu-banner { min-height: clamp(124px, 14vw, 172px); }
+.menu-banner .page-banner-copy { padding-block: 16px; }
+.page-banner-slim { min-height: 92px; }
+:root .page-banner-slim h1 { font-size: clamp(21px, 2.6vw, 30px); }
+.page-fold > summary > .pg-ready { margin-left: auto; }
+.page-fold > summary:has(> .pg-ready)::after { margin-left: 0; }
+@media (max-width: 560px) { .has-corner .page-banner-copy { max-width: 62%; } }

@@ -2,6 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { menuArt } from '../../menu/art';
 import { readMenuDesign } from '../../menu/design';
 import { PixelIcon } from '../PixelIcon';
+import { PageBanner as Banner } from './PageBanner';
+import { RowArt } from './Fold';
 import './simplePage.css';
 
 /*
@@ -16,11 +18,8 @@ export function PageArt({ name, className = 'pg-icon' }: { name: string; classNa
 
 /** The top of a page: its name, one short line and the way back, on a pixel scene (scripts/menu-art/scenes.mjs). */
 export function PageBanner({ art, title, line, onBack, backLabel = 'Main Menu' }: { art: string; title: string; line?: ReactNode; onBack: () => void; backLabel?: string }) {
-  return <header className="pg-banner">
-    <PageArt name={art} className="pg-banner-art" />
-    <div className="pg-banner-copy"><h1>{title}</h1>{line && <p>{line}</p>}</div>
-    <button className="arena-secondary pg-back" type="button" onClick={onBack}><PixelIcon name="exit" size={16} /> {backLabel}</button>
-  </header>;
+  return <Banner scene={art} title={title} note={line} className="menu-banner"
+    corner={<button className="arena-secondary" type="button" onClick={onBack}><PixelIcon name="exit" size={16} /> {backLabel}</button>} />;
 }
 
 /** What you have, in one row of small chips. */
@@ -38,19 +37,17 @@ export function Section({ title, note, action, children, className = '' }: { tit
 
 /** Rows that open in place. Two to a line on a wide screen; an open one takes the full width. */
 export function Folds({ children, label }: { children: ReactNode; label: string }) {
-  return <section className="pg-folds" aria-label={label}>{children}</section>;
+  return <section className="page-folds" aria-label={label}>{children}</section>;
 }
 /** One row: a picture, a name, what's in it now. What's inside is only built once it's opened. */
 export function Fold({ art, title, note, ready, open, onOpen, children }: { art: string; title: string; note?: ReactNode; /** Something to do in here right now. */ ready?: string; open?: boolean; onOpen?: (open: boolean) => void; children: ReactNode }) {
   const [own, setOwn] = useState(false);
   const shown = open ?? own;
-  return <details className="pg-fold" open={shown}>
+  return <details className="page-fold" open={shown}>
     <summary onClick={e => { e.preventDefault(); setOwn(!shown); onOpen?.(!shown); }}>
-      <span className="pg-fold-art"><PageArt name={art} /></span>
-      <span className="pg-fold-copy"><b>{title}</b>{note && <small>{note}</small>}</span>
+      <RowArt name={art} /><span><strong>{title}</strong>{note && <small>{note}</small>}</span>
       {ready && <em className="pg-ready">{ready}</em>}
-      <i className="pg-chevron" aria-hidden="true">›</i>
     </summary>
-    {shown && <div className="pg-fold-body">{children}</div>}
+    {shown && <div className="page-fold-body">{children}</div>}
   </details>;
 }

@@ -61,7 +61,7 @@ export function SeasonPassPage({ onExit, onRelics }: { onExit: () => void; onRel
   const got = rewards.filter(r => r.tier <= p.tier).length;
 
   return <div className="hunt extras-room road-page season-page">
-    <MenuHeading title="Season Pass" onBack={onExit}
+    <MenuHeading art="road" line="Play anything, collect every tier." title="Season Pass" onBack={onExit}
       actions={onRelics && <button type="button" className="arena-secondary" onClick={onRelics}>Relic Vault{free ? ` · ${free} free Lucky Spin${free === 1 ? '' : 's'}` : ''}</button>} />
     <PageJumps />
     <section className="qol-panel"><h2>Next three tier rewards</h2>{tier >= SEASON_TIERS ? <p>All tiers completed.</p> : <ol className="qol-next-rewards">{Array.from({length: Math.min(3, SEASON_TIERS - tier)}, (_, i) => tier + i + 1).map(next => <li key={next}><b>Tier {next}</b><p>1 Lucky Spin{rewards.find(r => r.tier === next) ? ` + ${rewards.find(r => r.tier === next)!.name}` : ''}</p></li>)}</ol>}</section>

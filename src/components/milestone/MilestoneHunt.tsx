@@ -269,7 +269,7 @@ export function MilestoneHunt({ onBack }: { onBack: () => void }) {
   };
   const viewing = hunt && tab === 'hunt';
   return <main className="milestone-hunt">
-    <MenuHeading title="Milestone Hunt" backLabel="Main Menu" onBack={onBack} />
+    <MenuHeading art="hall" line="Chase the marks nobody reached." title="Milestone Hunt" backLabel="Main Menu" onBack={onBack} />
     <nav className="ranked-tabs milestone-nav" aria-label="Milestone Hunt sections">
       <button type="button" className="arena-secondary" aria-pressed={tab === 'setup'} disabled={running} onClick={() => setTab('setup')}>Setup</button>
       <button type="button" className="arena-secondary" aria-pressed={tab === 'hunt'} disabled={!hunt} onClick={() => setTab('hunt')}>Current hunt</button>
