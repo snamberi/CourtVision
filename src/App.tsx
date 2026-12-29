@@ -1047,7 +1047,8 @@ function App() {
     const parts: string[] = [];
     if (aiResult.signings.length > 0) parts.push(`${aiResult.signings.length} free-agent signing${aiResult.signings.length === 1 ? '' : 's'} around the league`);
     if (aiResult.trades.length > 0) parts.push(`${aiResult.trades.length} trade${aiResult.trades.length === 1 ? '' : 's'} completed around the league`);
-    if (aiResult.newOfferGenerated) parts.push('a new trade offer is waiting for you in Front Office › Trade Offers');
+    if (aiResult.newOfferGenerated) parts.push('a new trade offer is waiting for you in Trade Center › Offers');
+    if (aiResult.biddingNews) pushToast(aiResult.biddingNews, 'info');
     if (parts.length > 0) pushToast(`${parts.join('; ')}.`);
     for (const ev of aiResult.moraleEvents.filter(e => e.teamId === controlledTeamId)) pushToast(ev.text, ev.kind === 'trade_request' ? 'error' : 'success');
     return finalLeague;

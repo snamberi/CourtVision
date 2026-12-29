@@ -83,8 +83,8 @@ function GmPlanning({ league, extras, team, onChange }: { league: League; extras
   const record = computeStandings(league).find(row => row.teamId === team.teamId);
   const budget = computeTeamFinances(team, extras.contracts, extras.capSettings, league.rulesSettings, record?.winPct, league.owner?.fans);
   const owner = league.owner?.teamId === team.teamId ? league.owner : undefined;
-  const picks = (extras.futurePicks ?? []).filter(pick => pick.currentOwnerTeamId !== pick.originalTeamId
-    && (pick.currentOwnerTeamId === team.teamId || pick.originalTeamId === team.teamId));
+  const picks = (extras.futurePicks ?? []).filter(pick => (pick.currentOwnerTeamId !== pick.originalTeamId || pick.swapTo)
+    && [pick.currentOwnerTeamId, pick.originalTeamId, pick.swapTo].includes(team.teamId));
   const targets = kind === 'draft' ? extras.draftClass.map(p => p.trueSeason) : extras.freeAgents;
   const shortlist = new Set(extras.watchList ?? []);
   const rows = [...targets].sort((a, b) => Number(shortlist.has(b.playerId)) - Number(shortlist.has(a.playerId)) || calculateOverall(b) - calculateOverall(a)).slice(0, 40);
@@ -102,7 +102,7 @@ function GmPlanning({ league, extras, team, onChange }: { league: League; extras
     </details>
     <details className="franchise-disclosure"><summary>Pick obligations ({picks.length})</summary>
       {picks.length ? <ul>{picks.map(pick => <li key={pick.id}>
-        {pick.year} Round {pick.round} · {league.teams.find(t => t.teamId === pick.originalTeamId)?.name ?? pick.originalTeamId} → {league.teams.find(t => t.teamId === pick.currentOwnerTeamId)?.name ?? pick.currentOwnerTeamId}
+        {pick.year} Round {pick.round} · {league.teams.find(t => t.teamId === pick.originalTeamId)?.name ?? pick.originalTeamId} {pick.swapTo ? 'may be swapped by' : '→'} {league.teams.find(t => t.teamId === (pick.swapTo ?? pick.currentOwnerTeamId))?.name ?? pick.currentOwnerTeamId}
         {pick.rolledFrom && ` · Rolled from ${pick.rolledFrom}`}{pick.protection && ` · ${pick.protection.label}. If protected, rolls to ${pick.year + 1} (${loosenedProtection(pick.protection)?.label ?? 'unprotected'}).`}
       </li>)}</ul> : <p>No outstanding picks owed by or to this team.</p>}
     </details>

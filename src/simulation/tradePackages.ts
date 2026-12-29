@@ -27,11 +27,11 @@ function subsets<T>(items: T[], max: number): T[][] {
 }
 
 /** Packages for one player that the money rules allow, unsorted. `payrolls`: the giver's side first. */
-export function packagesFor(extras: GMLeagueExtras, pieces: Piece[], from: LeagueTeam, to: LeagueTeam, salaryBack: number): Package[] {
+export function packagesFor(extras: GMLeagueExtras, pieces: Piece[], from: LeagueTeam, to: LeagueTeam, salaryBack: number, most = { players: 3, picks: 3 }): Package[] {
   const cap = extras.capSettings, payFrom = teamPayroll(extras.contracts, from), payTo = teamPayroll(extras.contracts, to);
-  const picks = subsets(pieces.filter(p => p.kind === 'pick'), 3).map(set => ({ ids: set.map(p => p.id), giver: set.reduce((n, p) => n + p.giver, 0), taker: set.reduce((n, p) => n + p.taker, 0) }));
+  const picks = subsets(pieces.filter(p => p.kind === 'pick'), most.picks).map(set => ({ ids: set.map(p => p.id), giver: set.reduce((n, p) => n + p.giver, 0), taker: set.reduce((n, p) => n + p.taker, 0) }));
   const out: Package[] = [];
-  for (const set of subsets(pieces.filter(p => p.kind === 'player'), 3)) {
+  for (const set of subsets(pieces.filter(p => p.kind === 'player'), most.players)) {
     const salary = set.reduce((n, p) => n + p.salary, 0);
     if (moneyProblem(cap, '', payFrom, salary, salaryBack) || moneyProblem(cap, '', payTo, salaryBack, salary)) continue;
     const giver = set.reduce((n, p) => n + p.giver, 0), taker = packageValue(set.map(p => p.taker), 1), ids = set.map(p => p.id), main = [...set].sort((a, b) => b.salary - a.salary)[0]?.id;

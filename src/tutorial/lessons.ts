@@ -45,7 +45,7 @@ export const LESSONS: Lesson[] = [
     done: (_l, t) => t.visited.includes('development') || t.visited.includes('playerDevelopment'),
   },
   {
-    id: 'trade', title: 'Look for a trade', detail: 'Build an offer on Front Office › Trade.', feature: 'trades',
+    id: 'trade', title: 'Look for a trade', detail: 'Build an offer on Front Office › Trade Center.', feature: 'trades',
     go: { tab: 'trade', hint: 'trade' },
     done: (_l, t) => t.visited.includes('trade'),
   },

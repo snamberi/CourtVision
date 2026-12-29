@@ -46,7 +46,7 @@ export function FindTrade({ league, extras, me, target, onTarget, onChange, onBu
       <p className="trade-say">{result.line}</p>
       {result.closest != null && <><span className="talk-trust" role="img" aria-label={`Your best package covers ${Math.round(result.closest * 100)}% of the price`}><i style={{ width: `${result.closest * 100}%` }} /></span><small className="hint-text">Your best package covers {Math.round(result.closest * 100)}% of the price.</small></>}
       <ol className="find-deals">{result.trades.map(t => <li key={JSON.stringify(t.proposal)}>
-        <strong>{t.label}</strong><DealLines league={league} extras={extras} proposal={t.proposal} me={me} onSelectPlayer={onSelectPlayer} />
+        <strong>{t.label}{t.cheapest && <em className="find-tag open">Costs you the least</em>}</strong><DealLines league={league} extras={extras} proposal={t.proposal} me={me} onSelectPlayer={onSelectPlayer} />
         <div className="find-actions"><button type="button" className="page-main" onClick={() => take(t.proposal)}>Make this trade</button><button type="button" className="page-side" onClick={() => onBuild(t.proposal)}>Haggle over it</button></div>
       </li>)}</ol>
     </section>}

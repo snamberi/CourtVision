@@ -1,6 +1,7 @@
 import type { League, RetiredPlayerRecord } from './league';
 import { formatDraftYear } from './calendar';
 import type { GMLeagueExtras, TradeProposal, DraftProspect } from './gm';
+import { futureAssetLabel } from './gm';
 import type { PlayerSeason } from './types';
 import type { GameResult } from './boxscore';
 import type { CoachIdentity } from './coaching';
@@ -26,7 +27,7 @@ export function currentPickAsset(league: League, extras: GMLeagueExtras, slot: n
 export function recordTrade50(before: League, after: League, extras: GMLeagueExtras, p: TradeProposal): League {
   const s = stories50(before), names = new Map(before.teams.map(t => [t.teamId, t.name]));
   const assets = (players: string[], futures: string[] = [], slots: number[] = []): TradeAsset50[] => [
-    ...players.map(id => ({ id, kind: 'player' as const, label: id })), ...futures.map(id => { const pick = extras.futurePicks?.find(x => x.id === id); return { id, kind: 'pick' as const, label: pick ? `${pick.year} R${pick.round} · ${names.get(pick.originalTeamId) ?? pick.originalTeamId}${pick.protection ? ` (${pick.protection.label})` : ''}` : id }; }),
+    ...players.map(id => ({ id, kind: 'player' as const, label: id })), ...futures.map(id => { const pick = extras.futurePicks?.find(x => x.id === id); if (id.startsWith('swap:')) return { id, kind: 'pick' as const, label: futureAssetLabel(extras, id) }; return { id, kind: 'pick' as const, label: pick ? `${pick.year} R${pick.round} · ${names.get(pick.originalTeamId) ?? pick.originalTeamId}${pick.protection ? ` (${pick.protection.label})` : ''}` : id }; }),
     ...slots.map(slot => ({ id: currentPickAsset(before, extras, slot), kind: 'pick' as const, label: `${before.season} pick #${slot + 1}` })) ];
   const receipt: TradeReceipt50 = { id: `${before.season}:${s.trades.length}`, season: before.season ?? '', date: before.calendarDate, teamA: p.teamAId, teamB: p.teamBId,
     fromA: assets(p.playersFromA, p.picksFromA, p.currentPicksFromA), fromB: assets(p.playersFromB, p.picksFromB, p.currentPicksFromB) };

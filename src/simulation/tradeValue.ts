@@ -52,8 +52,8 @@ function recentProduction(p: PlayerSeason, league: League): PlayerAdvanced | nul
  * The rating you see on every page, on the scale the value curves were tuned on. Trades used to go by an older rating
  * that games and pages no longer use, so a starter could cost less than a bench player.
  */
-const RATING_STEP = 0.7;
-export const curveOverall = (p: PlayerSeason) => 50 + (calculateOverall(p) - 42) * RATING_STEP;
+const RATING_STEP = 0.8;
+export const curveOverall = (p: PlayerSeason) => 48 + (calculateOverall(p) - 42) * RATING_STEP;
 
 /** A player's worth in Overall-like units, before team-specific adjustments. */
 export function playerTradeScore(p: PlayerSeason, league: League): number {
@@ -126,17 +126,17 @@ export function rosterFit(p: PlayerSeason, league: League, teamId: string): numb
  * How much of a career is left to buy. From the mid-thirties a player's price falls fast, however well he still plays:
  * a contender pays for this spring, a rebuilding team has no use for a last season. His own team feels half of it.
  */
-export function careerLeft(p: PlayerSeason, league: League, teamId: string): number {
-  const dir = teamDirection(league, teamId), late = p.age - (dir === 'contender' ? 32 : dir === 'middle' ? 31 : 30);
+export function careerLeft(p: PlayerSeason, league: League, teamId: string, dir = teamDirection(league, teamId)): number {
+  const late = p.age - (dir === 'contender' ? 32 : dir === 'middle' ? 31 : 30);
   if (late <= 0) return 1;
   const left = Math.max(dir === 'rebuilding' ? 0.15 : 0.25, 1 - 0.035 * late - 0.0065 * late * late);
   return p.teamId === teamId ? (1 + left) / 2 : left;
 }
 /** An injured player is worth less, most of all to a team that needs him now. His own team, who knows him, marks him down half as much. */
-export function injuryValue(p: PlayerSeason, league: League, teamId: string): number {
+export function injuryValue(p: PlayerSeason, league: League, teamId: string, dir = teamDirection(league, teamId)): number {
   const games = league.injuries?.[p.playerId]?.gamesRemaining ?? 0;
   if (games <= 0) return 1;
-  const dir = teamDirection(league, teamId), most = dir === 'contender' ? 0.42 : dir === 'rebuilding' ? 0.18 : 0.3;
+  const most = dir === 'contender' ? 0.42 : dir === 'rebuilding' ? 0.18 : 0.3;
   return 1 - Math.min(1, games / 55) * most * (p.teamId === teamId ? 0.5 : 1);
 }
 
@@ -151,10 +151,19 @@ export function leagueStanding(p: PlayerSeason, league: League): number {
   return all.length > 1 ? Math.min(1, low / (all.length - 1)) : 1;
 }
 
-export const assetCurve = (score: number) => 100 * Math.pow(Math.max(0, score - 35) / 55, 2.7);
+export const assetCurve = (score: number) => 100 * Math.pow(Math.max(0, score - 35) / 55, 3.4);
 
+/** How much of the open market's price a team asks for its own player, however little it needs him itself. */
+const MARKET_FLOOR = 0.85;
 export function tradeAssetValue(p: PlayerSeason, league: League, extras: GMLeagueExtras, perspectiveTeamId: string): number {
-  const dir = teamDirection(league, perspectiveTeamId);
+  const own = assetValueFor(p, league, extras, perspectiveTeamId, teamDirection(league, perspectiveTeamId));
+  // A rebuilding team may have no use for a veteran star, but it knows what a contender would pay for one.
+  if (p.teamId !== perspectiveTeamId || p.morale?.tradeRequest) return own;
+  return Math.max(own, assetValueFor(p, league, extras, '', 'contender') * MARKET_FLOOR);
+}
+
+/** `perspectiveTeamId` '' asks what a contender with a fair need for him would pay. */
+function assetValueFor(p: PlayerSeason, league: League, extras: GMLeagueExtras, perspectiveTeamId: string, dir: TeamDirection): number {
   const base = playerTradeScore(p, league);
   let adj = 0;
   // Youth: the growth he can really be expected to add (growth.ts), which rebuilding teams prize and contenders discount.
@@ -177,7 +186,7 @@ export function tradeAssetValue(p: PlayerSeason, league: League, extras: GMLeagu
     if (fromElsewhere && dir === 'contender' && base >= 72) value *= 1.12;
     if (!fromElsewhere && dir === 'rebuilding' && p.age >= 29) value *= 0.9;
   }
-  value *= careerLeft(p, league, perspectiveTeamId) * rosterFit(p, league, perspectiveTeamId) * injuryValue(p, league, perspectiveTeamId);
+  value *= careerLeft(p, league, perspectiveTeamId, dir) * rosterFit(p, league, perspectiveTeamId) * injuryValue(p, league, perspectiveTeamId, dir);
   if (isUntouchableProspect(p, league, perspectiveTeamId)) value *= PROSPECT_PREMIUM;
   // A player who asked out is worth less to the team stuck with him: everyone knows they have to move him.
   if (p.morale?.tradeRequest && p.morale.teamId === perspectiveTeamId) return value * 0.85;
@@ -191,7 +200,7 @@ export function tradeAssetValue(p: PlayerSeason, league: League, extras: GMLeagu
  * overall pick is 125), so they are first mapped onto the Overall scale: the top pick is worth roughly a 77
  * Overall young player, a mid first-rounder a mid-60s player, a second-rounder about a fringe prospect.
  */
-export const pickScoreToOverall = (pickScore: number) => 45 + 26 * Math.pow(Math.max(0, Math.min(125, pickScore)) / 100, 0.75);
+export const pickScoreToOverall = (pickScore: number) => 47 + 27 * Math.pow(Math.max(0, Math.min(125, pickScore)) / 100, 0.75);
 export function pickAssetValue(pickScore: number, league: League, perspectiveTeamId: string): number {
   const dir = teamDirection(league, perspectiveTeamId);
   const deadline = league.deadlineDay?.status === 'open';

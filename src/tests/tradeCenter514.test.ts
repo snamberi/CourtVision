@@ -5,7 +5,8 @@ import { SWAP, evaluateTradeSides, futureAssetLabel, resolveTradedPicksIntoOrder
 import { injuryValue, rosterFit, teamDirection, tradeAssetValue } from '../simulation/tradeValue';
 import { validateThreeTeam, type ThreeTeamTrade } from '../simulation/threeTeamTrade';
 import { tradeVeto } from '../simulation/personality';
-import { findTradesFor } from '../simulation/findTrade';
+import { FAIR_COST, findTradesFor } from '../simulation/findTrade';
+import { displayOverall } from '../simulation/engine/overall';
 import { changeTrust, gmProfile, theirRatio, toleranceFor, trustOf } from '../simulation/gmTalks';
 import { askForMore, completeThreeTeam, completeTrade, declineTalks, rejectedProposal } from '../simulation/tradeDesk';
 import { aiAccepts, counterOffer, patienceOf, talksClosed } from '../simulation/tradeTalks';
@@ -77,6 +78,25 @@ describe('Find me a trade', () => {
       if (result.trades.length) found++;
     }
     expect(found).toBeGreaterThan(5);
+  });
+  it('never sells a star for a pile of bench players, and never suggests a deal that is bad for you', () => {
+    const stars = league.teams.flatMap(t => t.seasons.map(p => ({ p, t: t.teamId }))).sort((a, b) => displayOverall(b.p) - displayOverall(a.p)).slice(0, 25);
+    let shown = 0;
+    for (const mine of league.teams.filter((_, i) => i % 5 === 0)) {
+      const age = new Map(mine.seasons.map(p => [p.playerId, p.age])), rating = new Map(mine.seasons.map(p => [p.playerId, displayOverall(p)]));
+      for (const { p, t } of stars) {
+        if (t === mine.teamId || p.age > 32) continue;
+        const { trades } = findTradesFor(league, free, mine.teamId, p.playerId);
+        expect(new Set(trades.map(x => x.label)).size).toBe(trades.length);
+        for (const x of trades) {
+          shown++;
+          expect(x.cost).toBeLessThanOrEqual(FAIR_COST);
+          const real = x.proposal.playersFromA.some(id => rating.get(id)! >= displayOverall(p) - 14 || age.get(id)! <= 23);
+          if (!real) expect(x.proposal.picksFromA!.filter(id => id.includes('-R1-')).length, `${p.playerId} for ${x.proposal.playersFromA}`).toBeGreaterThan(0);
+        }
+      }
+    }
+    expect(shown).toBeGreaterThan(20);
   });
   it('says how far you are when nothing works', () => {
     const star = others.map(t => ranked(t)[0]).sort((a, b) => calculateOverall(b) - calculateOverall(a))[0];
@@ -212,6 +232,16 @@ describe('bidding wars', () => {
     const ignored = advanceBidding(laterBy(league, 12), state.extras, owner.teamId);
     expect(ignored.extras.bidding).toBeUndefined();
     expect(ignored.news).toMatch(/off the table/);
+  });
+  it('every team bids in its own way', () => {
+    let checked = 0;
+    for (const t of league.teams) {
+      const s = biddingStars(league, t.teamId)[0], war = s && openBidding(league, extras, t.teamId, s.playerId).extras.bidding;
+      if (!war || war.bids.length < 3) continue;
+      checked++;
+      expect(new Set(war.bids.map(b => `${b.players.length}|${b.picks.map(id => id.slice(0, 7)).sort()}`)).size).toBeGreaterThan(1);
+    }
+    expect(checked).toBeGreaterThan(5);
   });
   it('a long sim stops at the closing offers instead of skipping them', () => {
     const open = openBidding(league, extras, owner.teamId, star.playerId).extras, later = advanceBidding(laterBy(league, 12), open, owner.teamId);

@@ -11,6 +11,7 @@ import { leagueStanding } from './tradeValue';
  * What a trade of yours stirs up: the fans, the locker room and the owner each say one line, and the big ones move
  * things a little (fan mood, player morale for a while, your job security). Only the latest reaction is kept.
  */
+/** `delta` is how they feel; only the first few big trades of a season also move fan mood, morale and job security. */
 export interface Reaction { text: string; delta: number }
 export interface TradeReaction { season: string; /** Whom it was with. */ with: string; got: string[]; gave: string[]; fans: Reaction; room: Reaction; owner: Reaction; /** Notable trades so far this season: only the first few move anything. */ n: number }
 export const REACTIONS_COUNT = 5;
@@ -38,7 +39,7 @@ export function reactToTrade(before: League, league: League, extras: GMLeagueExt
   const chemistry = lockerRoom(now).chemistryDelta - lockerRoom(old).chemistryDelta;
   const roomDelta = clamp(chemistry * 0.8 - (leader ? 3 : 0) + (sour ? 2 : 0), -5, 5);
   const room: Reaction = { delta: roomDelta, text: leader ? `${leader.playerId} led that room, and the players feel it.` : sour ? `The mood is lighter without ${sour.playerId}.`
-    : roomDelta >= 2 ? 'The new group clicks right away.' : roomDelta <= -2 ? 'Some friends were split up, and it is quiet in there.' : 'The players get back to work.' };
+    : roomDelta >= 2 ? 'The new group clicks right away.' : roomDelta <= -2 ? 'Some friends were split up, and it is quiet in there.' : roomDelta < 0 ? 'A few friends are gone, and it shows.' : roomDelta > 0 ? 'The room seems fine with it.' : 'The players get back to work.' };
 
   const office = league.frontOffice?.teamId === userTeamId ? league.frontOffice : undefined, style = office?.owners[userTeamId]?.style ?? 'patient';
   const better = top8(now) - top8(old), paid = (teamPayroll(extras.contracts, now) - teamPayroll(extras.contracts, old)) / 1e6;
@@ -53,7 +54,7 @@ export function reactToTrade(before: League, league: League, extras: GMLeagueExt
   const counts = notable && earlier < REACTIONS_COUNT;
   const names = (list: PlayerSeason[], picks: number) => [...[...list].sort((a, b) => displayOverall(b) - displayOverall(a)).map(p => p.playerId), ...(picks ? [`${picks} pick${picks === 1 ? '' : 's'}`] : [])].slice(0, 4);
   const lastReaction: TradeReaction = { season, with: withTeams, got: names(got, picksIn), gave: names(gave, picksOut), n: earlier + (notable ? 1 : 0),
-    fans: counts ? fans : { ...fans, delta: 0 }, room: counts ? room : { ...room, delta: 0 }, owner: counts ? owner : { ...owner, delta: 0 } };
+    fans, room, owner };
   if (!counts || (!fansDelta && !roomDelta && !ownerDelta)) return { league, extras: { ...extras, lastReaction } };
   const press = pressState(league), mood = { ...press.playerMood };
   if (roomDelta) for (const p of now.seasons) mood[p.playerId] = clamp((mood[p.playerId] ?? 0) + roomDelta, -12, 12);
