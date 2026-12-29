@@ -74,7 +74,7 @@ it('assigns a veteran to the selected teammate and honors a World Games decision
   expect(buildTeams(rested.league, world.extras.freeAgents, 2028, 33).teams.get('USA')?.picked).not.toContain(meta.playerId);
 });
 
-it('adds shot quality only to the CPU in a solo game and keeps neutral and sandbox seeds exact', () => {
+it('adds shot quality only to the CPU in a solo game, and plays the very same game with god mode on', () => {
   const { league } = makeLeague();
   const [home, away] = league.teams;
   const input = { home, away, settings: { ...league.settings, seed: 42 }, capture: 'box' as const };
@@ -90,7 +90,8 @@ it('adds shot quality only to the CPU in a solo game and keeps neutral and sandb
   const sandbox = { ...input, settings: { ...input.settings, sandboxMode: true } };
   for (const sim of [simulateGame, simulateBackgroundGame]) {
     expect(sim({ ...input, soloTeamId: 'absent-team' })).toEqual(sim(input));
-    expect(sim({ ...sandbox, soloTeamId: home.teamId })).toEqual(sim(sandbox));
+    expect(sim({ ...sandbox, soloTeamId: home.teamId })).toEqual(sim({ ...input, soloTeamId: home.teamId }));
+    expect(sim(sandbox)).toEqual(sim(input));
   }
 });
 
@@ -187,7 +188,7 @@ it('translates the recalibrated rating gap into effective skills and usage for a
   expect(adjusted.shotTendencies).toEqual(classic.shotTendencies);
   expect(reserve.attributes).toEqual(original);
   expect(buildStaticOnCourt(starter, [], false, 0, 'calibrated-v1')).toEqual(buildStaticOnCourt(starter, [], false, 0, 'classic'));
-  expect(buildStaticOnCourt(reserve, [], true, 0)).toEqual(buildStaticOnCourt(reserve, [], true, 0, 'classic'));
+  expect(buildStaticOnCourt(reserve, [], true, 0)).toEqual(buildStaticOnCourt(reserve, [], false, 0));
 });
 
 it('applies the current model to every generated roster and respects sandbox and previous balance versions', () => {
@@ -219,7 +220,12 @@ it('applies the current model to every generated roster and respects sandbox and
   expect(buildStaticOnCourt(specialist, [], false, 0, 'impact-v2').impact?.perimeterPressure).toBeUndefined();
   expect(buildStaticOnCourt(specialist, [], false, 0, 'role-v3').impact?.playmaking).toBeUndefined();
   expect(buildStaticOnCourt(specialist, [], false, 0, 'role-v4').impact?.playmaking).toBeDefined();
-  expect(buildStaticOnCourt(player, [], true, 0).impact).toBeUndefined();
+  // God mode changes nothing for a player inside the normal limits; past them his own numbers take over.
+  expect(buildStaticOnCourt(player, [], true, 0)).toEqual(buildStaticOnCourt(player, [], false, 0));
+  const past = { ...player, attributes: { ...player.attributes, offense: { ...player.attributes.offense, threePoint: 140 } } };
+  expect(buildStaticOnCourt(past, [], true, 0).impact).toBeUndefined();
+  expect(buildStaticOnCourt(past, [], true, 0).attributes.offense.threePoint).toBe(140);
+  expect(buildStaticOnCourt(past, [], false, 0).attributes.offense.threePoint).toBe(99);
   expect(player).toEqual(original);
   expect([0, 4, 8, 15, 22].map(impactOverall)).toEqual([40, 65, 82, 99, 99]);
   const profile = { bpm: 5, minutes: 2_400, games: 70, starts: 65, evidence: 0 };

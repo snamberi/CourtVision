@@ -123,7 +123,7 @@ export function buildStaticOnCourt(season: PlayerSeason, customBadges: Badge[], 
   const usesImpact = usesPlayerImpact(season, balance, sandboxMode);
   const ratingGain = usesImpact ? 0 : competitiveRatingGain(season, sandboxMode, balance);
   if (ratingGain) balanceCourtSkills(eff.attributes, ratingGain);
-  const cap = sandboxMode ? Math.max(200, onCourtRatingCap(season)) : onCourtRatingCap(season);
+  const cap = eff.sandboxMode ? Math.max(200, onCourtRatingCap(season)) : onCourtRatingCap(season);
   const clamp = (v: number) => Math.max(0, Math.min(cap, v));
   // Team chemistry nudges communication/decision-making attributes without overpowering raw ability.
   if (chemistryModifier !== 0) {
@@ -189,7 +189,7 @@ function teamWithMinuteOverride(team: TeamInput, settings: GameSettings): TeamIn
 
 /** Pick the usual historical rotation when the team is still on its automatic depth chart. */
 export function teamWithHistoricalRotation(team: TeamInput, settings: GameSettings): TeamInput {
-  if (settings.sandboxMode || !usesCurrentBalance(settings.ratingBalance) || team.rotationOrder?.length
+  if (!usesCurrentBalance(settings.ratingBalance) || team.rotationOrder?.length
     || team.coach?.rotationPolicy?.starters.length || team.seasons.some(p => p.minutes.mode !== 'AI' || p.rotationRole)) return team;
   const recorded = team.seasons.map(player => ({ player, profile: historicalImpactFor(player) }));
   if (recorded.filter(entry => entry.profile).length < Math.max(7, team.seasons.length - 3)
@@ -225,7 +225,7 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
   const ruleMods = applyEraRules(computeRuleMods(opts.rules), settings);
   const matchup = withSoloOpponent(teamMatchup(home, away, settings, historicalRotationMargin(home, away, settings)), opts);
   const recordedRates = usesRecordedRates(settings.ratingBalance);
-  const trackShotVolume = usesMatchupBalance(settings.ratingBalance) && !settings.sandboxMode
+  const trackShotVolume = usesMatchupBalance(settings.ratingBalance)
     && [...home.seasons, ...away.seasons].some(player => historicalImpactFor(player)?.role || (recordedRates && player.real));
   const homeCoach = home.coach ?? defaultCoachTendencies();
   const awayCoach = away.coach ?? defaultCoachTendencies();

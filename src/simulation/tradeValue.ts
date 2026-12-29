@@ -102,7 +102,7 @@ export function tradeAssetValue(p: PlayerSeason, league: League, extras: GMLeagu
   let value = assetCurve(base + Math.max(-12, adj));
   // True stars are rare: every point past 84 adds 3%, so a 91 is worth well over two good starters.
   if (base > 84) value *= 1 + (base - 84) * 0.03;
-  if (league.deadlineDay?.status === 'open' && !league.settings.sandboxMode) {
+  if (league.deadlineDay?.status === 'open') {
     const fromElsewhere = p.teamId !== perspectiveTeamId;
     if (fromElsewhere && dir === 'contender' && base >= 72) value *= 1.12;
     if (!fromElsewhere && dir === 'rebuilding' && p.age >= 29) value *= 0.9;
@@ -122,7 +122,7 @@ export function tradeAssetValue(p: PlayerSeason, league: League, extras: GMLeagu
 export const pickScoreToOverall = (pickScore: number) => 45 + Math.max(0, Math.min(125, pickScore)) * 0.26;
 export function pickAssetValue(pickScore: number, league: League, perspectiveTeamId: string): number {
   const dir = teamDirection(league, perspectiveTeamId);
-  const deadline = league.deadlineDay?.status === 'open' && !league.settings.sandboxMode;
+  const deadline = league.deadlineDay?.status === 'open';
   return assetCurve(pickScoreToOverall(pickScore)) * (dir === 'rebuilding' ? (deadline ? 1.45 : 1.3) : dir === 'contender' ? (deadline ? 0.68 : 0.75) : 1);
 }
 

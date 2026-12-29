@@ -6,6 +6,7 @@ import type { GameResult } from './boxscore';
 import { NORMAL_BADGES } from './badges';
 import { playbackForEntry } from './gamePlayback';
 import { practiceHeadroom } from './engine/potential';
+import { breaksLimits } from './engine/limits';
 import { calculateOverall } from './engine/overall';
 import { RNG } from './engine/rng';
 import { ratingsHeld } from './realDevelopmentGate';
@@ -181,7 +182,7 @@ function trainDay(team:LeagueTeam,league:League,date:string,gameToday:boolean):L
   tr.practiceDays++;if(injured)tr.injuredDays++;
   const intensity=(session.intensity==='hard'?1.3:session.intensity==='light'?.65:1)*(tr.plan.intensity==='hard'?1.15:tr.plan.intensity==='light'?.8:1);
   const trainer=team.staff?.trainer?.profile?.attributes.playerDevelopment??0;
-  const balanced = !league.settings.sandboxMode && !p.careerGodMode;
+  const balanced = !p.careerGodMode;
   const load = session.type === 'recovery' || injured ? (balanced ? -23 : -18) - trainer / 20
     : session.type === 'film' ? -10 : intensity * 10 - 8;
   tr.workload=settings.trainingFatigue===0?0:clamp(tr.workload+load*(settings.trainingFatigue/100));
@@ -191,6 +192,8 @@ function trainDay(team:LeagueTeam,league:League,date:string,gameToday:boolean):L
   const overtraining = balanced ? Math.max(0.45, 1 - Math.max(0, tr.workload - 65) / 60) : 1;
   const quality=teach*(.55+p.development.workEthic/180)*(1-tr.workload/140)*overtraining*(1+mentor*.15)*(injured?.25:1);
   const familiarGain=(session.type==='offense'||session.type==='defense'?1.1:session.type==='film'?.65:.2)*settings.familiaritySpeed/100*(.7+(team.coachIdentity?.profile?.attributes.adaptability??50)/100);
+  // Only a player god mode already took past the normal limits keeps growing past them.
+  const open=!!league.settings.sandboxMode&&breaksLimits(p);
   for(const [side,system] of [['offense',team.coach?.offensiveSystem??'balanced'],['defense',team.coach?.defensiveScheme??'man']] as const){const key=side+':'+system;if(tr.familiarity[key]==null){const relatives=Object.entries(tr.familiarity).filter(([k])=>k.startsWith(side+':')).map(([,v])=>v);tr.familiarity[key]=Math.max(12,...relatives.map(v=>v*.45));}tr.familiarity[key]=clamp(tr.familiarity[key]+familiarGain*(session.type===side?1.5:1));}
   tr.roleFamiliarity=clamp(tr.roleFamiliarity+.12*(1+mentor));
   const rng=new RNG(stableSeed(p.playerId+date+':practice'));
@@ -204,9 +207,9 @@ function trainDay(team:LeagueTeam,league:League,date:string,gameToday:boolean):L
    const paths=session.type==='conditioning'?FOCUS_SKILLS.conditioning:FOCUS_SKILLS[focus];
    // Practice builds toward a player's ceiling; players in their prime mostly maintain (see engine/potential).
    const headroom=practiceHeadroom(p,league.rulesSettings);
-   for(const path of paths){if(p.lockedRatings?.includes(path))continue;const current=attributeValue(p,path);const highRating=Math.max(.08,1-current/(league.settings.sandboxMode?220:112));const ageFactor=path.startsWith('physical.')&&p.age>=29?.25:p.age>33?.4:1;
+   for(const path of paths){if(p.lockedRatings?.includes(path))continue;const current=attributeValue(p,path);const highRating=Math.max(.08,1-current/(open?220:112));const ageFactor=path.startsWith('physical.')&&p.age>=29?.25:p.age>33?.4:1;
     const gain=.045*quality*intensity*highRating*ageFactor*headroom*(variance===0?.45:1)*((league.rulesSettings?.developmentSpeed??100)/100);
-    changeSkill(p,path,gain,league.settings.sandboxMode?200:100);
+    changeSkill(p,path,gain,open?200:100);
     tr.pendingChanges??={};tr.pendingChanges[path]=(tr.pendingChanges[path]??0)+(attributeValue(p,path)-current);
    }
   }

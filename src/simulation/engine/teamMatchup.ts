@@ -61,7 +61,7 @@ function recordedRotationStrength(team: TeamInput) {
 }
 
 export function historicalRotationMargin(home: TeamInput, away: TeamInput, settings: GameSettings): number | undefined {
-  if (!usesMatchupBalance(settings.ratingBalance) || settings.sandboxMode || !home.historicalStyle || !away.historicalStyle) return;
+  if (!usesMatchupBalance(settings.ratingBalance) || !home.historicalStyle || !away.historicalStyle) return;
   const strength = usesRecordedRates(settings.ratingBalance) ? recordedRotationStrength : rotationStrength;
   const h = strength(home), a = strength(away);
   return h == null || a == null ? undefined : h - a;
@@ -80,7 +80,7 @@ function activeStyle(team: TeamInput) {
 /** Recorded efficiencies modify shot quality. Lineup changes reduce the weight of the archived team context.
  *  `correction` is how much of the gap between the forecast and the recorded margin is closed. */
 export function teamMatchup(home: TeamInput, away: TeamInput, settings: GameSettings, projectedMargin?: number, correction = .74) {
-  if (!usesMatchupBalance(settings.ratingBalance) || settings.sandboxMode || settings.eraRules === false) {
+  if (!usesMatchupBalance(settings.ratingBalance) || settings.eraRules === false) {
     return { home: 0, away: 0, pace: 1 };
   }
   const h = activeStyle(home), a = activeStyle(away);

@@ -1,6 +1,7 @@
 import type { Attributes, Badge, BadgeEffect, PlayerSeason } from '../types';
 import { getBadgeById } from '../badges';
 import { EXTENDED_CAREER_RATING_MAX, usesExtendedRatings } from './createAnything';
+import { breaksLimits } from './limits';
 import { isCareerGod } from './godMode';
 
 export interface AggregatedFlags {
@@ -67,8 +68,10 @@ export interface EffectivePlayer {
 export function resolveEffectivePlayer(
   season: PlayerSeason,
   customBadges: Badge[] = [],
-  sandboxMode = false,
+  godMode = false,
 ): EffectivePlayer {
+  // Everyone inside the normal limits plays the same with god mode on or off.
+  const sandboxMode = godMode && breaksLimits(season);
   const attributes: Attributes = {
     physical: { ...season.attributes.physical }, offense: { ...season.attributes.offense },
     defense: { ...season.attributes.defense }, mental: { ...season.attributes.mental },

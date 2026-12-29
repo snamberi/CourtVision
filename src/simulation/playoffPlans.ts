@@ -18,7 +18,7 @@ export function playoffGamePlan(league: League, team: LeagueTeam, opponentId: st
   const plan = delegated ? undefined : league.playoffPlans?.[playoffPlanKey(team.teamId, opponentId)];
   if (!plan || plan.season !== (league.season ?? '')) {
     const userCoaches = !delegated && (!league.coachingUserTeamId || team.teamId === league.coachingUserTeamId);
-    if (userCoaches || league.settings.sandboxMode) return { coach: team.coach, rotationOrder: team.rotationOrder };
+    if (userCoaches) return { coach: team.coach, rotationOrder: team.rotationOrder };
     const coach = (delegated ? undefined : team.coach) ?? defaultCoachTendencies();
     const ratings = available.map(calculateOverall).sort((a, b) => b - a);
     const usefulBench = ratings.slice(5).filter(rating => rating >= (ratings[4] ?? 0) - 8).length;

@@ -1,4 +1,5 @@
 import { usesExtendedRatings } from './createAnything';
+import { breaksLimits } from './limits';
 import type { Attributes, GameSettings, PlayerSeason } from '../types';
 import { isCareerGod } from './godMode';
 import { recordsTendencies } from '../../history/datasetInfo';
@@ -143,7 +144,7 @@ export const foulEstimate = (player: PlayerSeason) =>
   bound(.080 + (player.positions.C >= 90 ? .030 : player.positions.PF >= 90 ? .014 : 0) - (player.attributes.mental.discipline - 55) * .0005, .045, .15);
 
 export function usesPlayerImpact(player: PlayerSeason, balance: GameSettings['ratingBalance'], sandbox: boolean): boolean {
-  return usesCurrentBalance(balance) && !sandbox && !player.highRatings && !usesExtendedRatings(player) && !isCareerGod(player);
+  return usesCurrentBalance(balance) && !(sandbox && breaksLimits(player)) && !player.highRatings && !usesExtendedRatings(player) && !isCareerGod(player);
 }
 
 const aboveBaseline = (value: number, baseline: number) => Number.isFinite(value) ? Math.max(0, Math.min(99, value) - baseline) : 0;

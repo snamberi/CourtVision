@@ -124,7 +124,7 @@ export function GodPanel({ league, extras, controlledTeamId, onChange, onTakeTea
         {recent.length ? <ul className="god-list">{recent.map(g => <li key={g.gameId}><b>{team(g.awayTeamId)?.name} {g.awayScore}, {team(g.homeTeamId)?.name} {g.homeScore}</b><small>{g.won ? 'Won' : 'Lost'}</small><button type="button" onClick={() => onOpenGame(g.gameId!)}>Open</button></li>)}</ul> : <p className="hint-text">No games played yet this season.</p>}
       </Fold>
     </FoldList>
-    <p className="hint-text">This league doesn't count for the boards, achievements, daily goals, cards or coins, and that stays so if you turn god mode off again. God mode plays games from ratings alone, without the real-season balance of a normal league, so win chances change when you turn it on.</p>
+    <p className="hint-text">This league doesn't count for the boards, achievements, daily goals, cards or coins, and that stays so if you turn god mode off again. Its games are played exactly like a normal league's.</p>
   </section>;
 }
 

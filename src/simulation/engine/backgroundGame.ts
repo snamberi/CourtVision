@@ -41,9 +41,9 @@ function teamProfile(team: TeamInput, opponent: TeamInput, input: SimulateGameOp
   const coach = team.coach ?? defaultCoachTendencies();
   const chemistry = input.settings.teamChemistryEnabled ? ((team.chemistry ?? 70) - 50) * .12 : 0;
   const { sandboxMode, ratingBalance } = input.settings;
-  const modernBalance = usesCurrentBalance(ratingBalance) && !sandboxMode;
-  const specialists = usesSpecialistBalance(ratingBalance) && !sandboxMode;
-  const accurate = usesRecordedRates(ratingBalance) && !sandboxMode;
+  const modernBalance = usesCurrentBalance(ratingBalance);
+  const specialists = usesSpecialistBalance(ratingBalance);
+  const accurate = usesRecordedRates(ratingBalance);
   const defense = opponent.seasons.map(p => ({ p, ovr: gameOverall(p, ratingBalance) })).sort((a, b) => b.ovr - a.ovr).slice(0, 8);
   const defensiveIQ = defense.reduce((sum, { p }) =>
     sum + addCompetitiveSkill(p.attributes.defense.defensiveIQ, competitiveRatingGain(p, sandboxMode, ratingBalance) * .6), 0)
@@ -273,7 +273,7 @@ export function simulateBackgroundGame(input: SimulateGameOptions, compact = fal
   const awayTeam = teamWithHistoricalRotation(input.away, settings);
   const home = teamProfile(homeTeam, awayTeam, input, rules, duration, rng, form);
   const away = teamProfile(awayTeam, homeTeam, input, rules, duration, rng, form);
-  const projection = usesMatchupBalance(settings.ratingBalance) && !settings.sandboxMode && homeTeam.historicalStyle && awayTeam.historicalStyle
+  const projection = usesMatchupBalance(settings.ratingBalance) && homeTeam.historicalStyle && awayTeam.historicalStyle
     ? expectedRating(home, away, settings, rules) - expectedRating(away, home, settings, rules) : undefined;
   const matchup = withSoloOpponent(teamMatchup(homeTeam, awayTeam, settings, projection), input);
   const records: GameEvidence = { shots: {}, defense: {}, handling: {} };

@@ -40,7 +40,7 @@ describe('the header games list', () => {
     expect(chance(fresh)).toBe(first);
     expect(chance(JSON.parse(JSON.stringify(fresh)))).toBe(first);
     expect(chance({ ...fresh, settings: { ...fresh.settings, seed: 987 } })).toBe(first);
-    expect(chance(god(true))).toBe(chance(god(true)));
+    expect(chance(god(true))).toBe(first);
     expect(chance(god(false))).toBe(first);
   });
 

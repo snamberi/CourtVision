@@ -38,6 +38,7 @@ import { driftChemistryForRosterContinuity } from './engine/chemistryEvolution';
 import { RNG } from './engine/rng';
 import { calculateOverall, calculateFullAttributeOverall } from './engine/overall';
 import { developOffseasonPlayer } from './engine/development';
+import { breaksLimits } from './engine/limits';
 import { keepLockedRatings } from './ratingLocks';
 import { gameMinutes } from './gameLength';
 import { worldDefOf } from './worldLeagues';
@@ -113,7 +114,7 @@ export function rollFreeAgentsForward(league: League, freeAgents: PlayerSeason[]
     // Real Player Development: a real player follows his reference trajectory; everyone else (and real players past
     // their trajectory) develops through Court Vision.
     const realStep = followsRealDevelopment(fa, league) ? applyRealDevelopment(fa, newSeason) : null;
-    let developed = realStep ?? developOffseasonPlayer(fa, rng, league.rulesSettings, 0.9, 'balanced', league.settings.sandboxMode ? 200 : 100, gameMinutes(league.settings.era));
+    let developed = realStep ?? developOffseasonPlayer(fa, rng, league.rulesSettings, 0.9, 'balanced', league.settings.sandboxMode && breaksLimits(fa) ? 200 : 100, gameMinutes(league.settings.era));
     if (!realStep && followsRealDevelopment(fa, league)) developed = markRealFallback(developed, newSeason);
     const next: PlayerSeason = { ...deferDevelopment(fa, developed), season: newSeason, seasonStats: undefined, seasonMilestones: undefined, playoffStats: undefined, seasonStints: undefined,
       careerHistory: archived ? [...(fa.careerHistory ?? []), archived] : fa.careerHistory };
@@ -289,7 +290,7 @@ export function beginNewSeasonRoster(
       const developmentMultiplier = expenseEffects(team.expenseLevels).developmentMultiplier * (1 + (coachDevelopment - 1) * (league.rulesSettings?.coachingImpact ?? 100) / 100)
         * (1 + (team.business?.arena.practice ?? 0) * 0.02); // a better practice facility
       const realStep = followsRealDevelopment(season, league) ? applyRealDevelopment(season, newSeason) : null;
-      let developed = realStep ?? developOffseasonPlayer(season, rng, league.rulesSettings, developmentMultiplier * (1 + (teachingQuality(team, season.training?.plan.coachId) - 1) * (league.rulesSettings?.coachingImpact ?? 100) / 100), team.coach?.trainingFocus, league.settings.sandboxMode ? 200 : 100, gameMinutes(league.settings.era));
+      let developed = realStep ?? developOffseasonPlayer(season, rng, league.rulesSettings, developmentMultiplier * (1 + (teachingQuality(team, season.training?.plan.coachId) - 1) * (league.rulesSettings?.coachingImpact ?? 100) / 100), team.coach?.trainingFocus, league.settings.sandboxMode && breaksLimits(season) ? 200 : 100, gameMinutes(league.settings.era));
       if (!realStep && followsRealDevelopment(season, league)) developed = markRealFallback(developed, newSeason);
       // Two-way players log real minutes in the G League: young ones grow a little faster than bench riders.
       if (season.twoWay && !realStep && !ratingsHeld(season, league)) developed = gLeagueGrowth(season, developed);
