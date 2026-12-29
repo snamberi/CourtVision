@@ -26,6 +26,7 @@ import type { AllStarGameResult, ThreePointContestResult, DunkContestResult } fr
 import type { AllStarVotingRecord } from './allStarVoting';
 import { applyGameBonds, duoBoost } from './chemistryWeb';
 import { homeCourtEdge } from './business';
+import { clearForced, forcedWinner, forceResult } from './forcedGame';
 import { travelEdge } from './travel';
 
 /** Pulls a playerId -> minutes map out of one team's box score, for coach-relationship drift. */
@@ -221,6 +222,8 @@ export interface League {
   owner?: import('./ownerBox').OwnerState;
   /** An online league shared with friends: its id and the teams people run (see cloud/onlineLeague.ts). */
   online?: { leagueId: string; code: string; humans: string[] };
+  /** God mode: the player you follow and the next games already decided (see godTools.ts). */
+  god?: import('./godTools').GodState;
   /** GM Career: scout, assistant GM, then GM (see gmCareer.ts). */
   gmCareer?: import('./gmCareer').GmCareer;
   /** Locker-room moments and injury comebacks for your team (see lockerRoom.ts). */
@@ -790,6 +793,10 @@ export function previewGameInput(league: League, gameId: string): PreparedGame['
 function commitGame(league: League, prepared: PreparedGame, result: GameResult, evidence?: GameEvidence, feats?: import('./gameFeats').GameFeatsRecord, privateSchedule = false, compact = false): League {
   const { idx } = prepared;
   const g = league.schedule[idx];
+  // God mode may have decided this one: then it is played until it ends that way, and nothing of the first try is kept.
+  const asked = forceResult(forcedWinner(league, g.homeTeamId, g.awayTeamId), prepared.input, result);
+  if (asked !== result) { result = asked; evidence = undefined; feats = undefined; }
+  league = clearForced(league, g.homeTeamId, g.awayTeamId);
   const home = league.teams.find((t) => t.teamId === g.homeTeamId)!;
   const away = league.teams.find((t) => t.teamId === g.awayTeamId)!;
   // Replay metadata depends on the game previously committed, even when both simulations ran in parallel.

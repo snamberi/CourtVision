@@ -1,13 +1,14 @@
 import { formatSeason } from '../simulation/calendar';
 import { useEffect } from 'react';
 import type { League } from '../simulation/league';
+import { isOfficialLeague } from '../simulation/frontOffice';
 import { decadeView, noteDecadeBest, readDecadeBest, DECADE_STARS } from '../simulation/decadeChallenge';
 import { ShareCardButton } from './ShareCardButton';
 
 /** The 10-Season Dynasty scoreboard on the dashboard: seasons played, score, stars, and the final card at the end. */
 export function DecadeCard({ league, teamId }: { league: League; teamId: string | null }) {
   const v = decadeView(league, teamId);
-  useEffect(() => { if (v?.done) noteDecadeBest(v); }, [v?.done, v?.score]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (v?.done && isOfficialLeague(league)) noteDecadeBest(v); }, [v?.done, v?.score]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!v) return null;
   const best = readDecadeBest(), next = DECADE_STARS.find(s => v.score < s);
   return <section className={`decade-card ${v.done ? 'done' : ''}`} aria-label="10-Season Dynasty">

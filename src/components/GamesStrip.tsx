@@ -3,6 +3,7 @@ import type { League, LeagueTeam } from '../simulation/league';
 import type { PlayoffBracket } from '../simulation/playoffs';
 import { nextGameFor, pregameHomeChance, seasonGames, type StripGame } from '../simulation/pregame';
 import { resolveTeamIdentity } from '../simulation/teamIdentity';
+import { forcedWinner } from '../simulation/forcedGame';
 import { TeamLogo } from './TeamLogo';
 import { useFranchiseOptions } from '../lib/franchiseOptions';
 import './gamesStrip.css';
@@ -63,7 +64,10 @@ export function GamesStrip({ league, teamId, bracket, busy = false, onOpenGame, 
   const options = useFranchiseOptions();
   const games = useMemo(() => seasonGames(league, teamId, bracket, options.stripGames), [league, teamId, bracket, options.stripGames]);
   const next = useMemo(() => busy ? null : nextGameFor(league, teamId, bracket), [league, teamId, bracket, busy]);
-  const chance = useHomeChance(league, next, busy || !options.gamesStrip || !options.winChance);
+  // God mode may have decided the next game already.
+  const decided = next ? forcedWinner(league, next.homeTeamId, next.awayTeamId) : null;
+  const worked = useHomeChance(league, next, busy || !!decided || !options.gamesStrip || !options.winChance);
+  const chance = decided ? decided === 'home' ? 1 : 0 : worked;
   const row = useRef<HTMLOListElement>(null);
   const teams = useMemo(() => new Map(league.teams.map(t => [t.teamId, t])), [league.teams]);
   // Open on the newest game, and come back to it whenever a game is added.
@@ -89,7 +93,7 @@ export function GamesStrip({ league, teamId, bracket, busy = false, onOpenGame, 
         aria-label={`${next.label}: ${teams.get(next.awayTeamId)?.name ?? ''} at ${teams.get(next.homeTeamId)?.name ?? ''}. ${chance == null ? options.winChance ? 'Working out the win chance' : '' : `Your win chance is ${pct(next.homeTeamId === teamId ? chance : awayChance)}`}`}>
         {line(next.awayTeamId, pct(awayChance), (awayChance ?? 0) > .5)}
         {line(next.homeTeamId, pct(chance), (chance ?? 0) > .5)}
-        <em>NEXT</em>
+        <em>{decided ? 'DECIDED' : 'NEXT'}</em>
       </button></li>}
     </ol>
     <button className="gs-arrow" onClick={() => slide(1)} aria-label="Newer games">›</button>

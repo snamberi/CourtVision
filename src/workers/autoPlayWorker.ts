@@ -2,6 +2,7 @@
 import { autoPlayOneSeason, autoPlayOneSeasonAsync, type AutoPlaySeasonSummary } from '../simulation/autoPlay';
 import { simulateRoundPhased, type League } from '../simulation/league';
 import { EnginePool } from './enginePool';
+import { followNow } from '../simulation/godTools';
 import { compactLeagueLogs } from '../simulation/logPacking';
 import type { GMLeagueExtras } from '../simulation/gm';
 import type { AwardSettings } from '../components/LeagueSettingsPage';
@@ -24,7 +25,8 @@ export type AutoPlayWorkerOutMessage =
 
 self.onmessage = async (e: MessageEvent<AutoPlayWorkerInMessage>) => {
   if (e.data.type !== 'run') return;
-  const { controlledTeamId, awardSettings, years, seedBase } = e.data;
+  const { awardSettings, years, seedBase } = e.data;
+  let { controlledTeamId } = e.data;
   const pool = e.data.ports?.length ? new EnginePool(e.data.ports) : null;
   // Auto-played games are never replayed (the season rolls over), so their logs aren't packed or kept.
   const round = (l: League, seed: number) => simulateRoundPhased(l, seed, (inputs) => pool!.run(inputs, false));
@@ -39,6 +41,8 @@ self.onmessage = async (e: MessageEvent<AutoPlayWorkerInMessage>) => {
         : autoPlayOneSeason(league, extras, controlledTeamId, awardSettings, seed);
       league = compactLeagueLogs(result.league);
       extras = result.extras;
+      // God mode: the player you follow may have signed somewhere else this summer.
+      ({ league, teamId: controlledTeamId } = followNow(league, controlledTeamId));
       summaries.push(result.summary);
       (self as unknown as Worker).postMessage({
         type: 'yearComplete', yearIndex: year + 1, totalYears: years, league: compactLeagueLogs(league), extras, summary: result.summary,

@@ -89,6 +89,9 @@ import { PHASE_NAMES, seasonRoadMap } from './tutorial/roadmap';
 import { FranchiseContext } from './components/FranchiseContext';
 import { GamesStrip } from './components/GamesStrip';
 import { CapOptions, DisplayOptions, SeasonOptions } from './components/LeagueOptions';
+import { BoxScoreEditor, GodPlayerActions, GodTeamActions } from './components/GodTools';
+import { followedMove, godModeOn, setFollow, takeTeam, teamOfPlayer } from './simulation/godTools';
+import { forcedWinner } from './simulation/forcedGame';
 import { seasonMoment } from './simulation/seasonMoment';
 import { PixelIcon } from './components/PixelIcon';
 import { menuArt } from './menu/art';
@@ -427,7 +430,7 @@ function App() {
   const [controlledTeamId, setControlledTeamId] = useState<string | null>(null);
   const sandboxMode = league.settings.sandboxMode === true;
   // Turning Sandbox on marks the league for good: its GM record and achievements stop counting.
-  const setSandboxMode = (enabled: boolean) => setLeague(l => markSandboxUse({ ...l, settings: { ...l.settings, sandboxMode: enabled } }));
+  const setSandboxMode = (enabled: boolean) => setLeague(l => { const marked = markSandboxUse({ ...l, settings: { ...l.settings, sandboxMode: enabled || l.settings.sandboxMode } }); return { ...marked, settings: { ...marked.settings, sandboxMode: enabled } }; });
   const [confirmation, setConfirmation] = useState<'sandbox' | 'exit' | null>(null);
   /** League keyboard shortcuts (Ctrl+K, ?, N, D, R...): set each render so it sees the current league. */
   const shortcutRef = useRef<((e: KeyboardEvent) => void) | null>(null);
@@ -895,7 +898,7 @@ function App() {
   };
 
   const applyPreset = (name: PresetName) => {
-    setLeague((l) => ({ ...l, settings: { ...SETTINGS_PRESETS[name], sandboxMode: l.settings.sandboxMode } }));
+    setLeague((l) => ({ ...l, settings: { ...l.settings, ...SETTINGS_PRESETS[name], sandboxMode: l.settings.sandboxMode } }));
   };
 
   const handleExport = () => downloadUniverse(league, extras, `universe-${Date.now()}.json`);
@@ -1102,14 +1105,14 @@ function App() {
   // Owner's Box: each booked season updates your owner legacy record (Owners' Hall of Fame, Trophy Road, rewards).
   const ownerSeasons = league.owner?.seasons.length ?? 0;
   useEffect(() => {
-    if (screen !== 'app' || !ownerSeasons) return;
+    if (screen !== 'app' || !ownerSeasons || !isOfficialLeague(league)) return;
     recordOwnerLegacy(activeSaveId ?? 'unsaved', league);
   }, [ownerSeasons, activeSaveId, screen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Trading cards: when a season is archived, your roster's cards and the season's packs arrive (once per league).
   const archivedSeasons = league.franchiseHistory?.length ?? 0;
   useEffect(() => {
-    if (!activeSaveId || screen !== 'app' || !archivedSeasons) return;
+    if (!activeSaveId || screen !== 'app' || !archivedSeasons || !isOfficialLeague(league)) return;
     void import('./cards/cards').then(m => {
       const got = m.awardSeasonCards(league, activeSaveId, controlledTeamId);
       if (got && (got.added || got.packs)) pushToast(`Card album: ${got.added} new card${got.added === 1 ? '' : 's'} from your roster and ${got.packs} pack${got.packs === 1 ? '' : 's'} to open.`, 'success');
@@ -1335,7 +1338,8 @@ function App() {
     }
     const committed = applyLeagueAIPass(played, ready.extras);
     // Watching your own team's game always lets you take over coaching; "Coach" just opens on the clipboard.
-    if ((coach || watch) && myGame && controlledTeamId && franchiseRoleOf(league) !== 'gm') {
+    // A game god mode has already decided can't be coached: another call would change how it ends.
+    if ((coach || watch) && myGame && controlledTeamId && franchiseRoleOf(league) !== 'gm' && !forcedWinner(ready.league, myGame.homeTeamId, myGame.awayTeamId)) {
       setCoachSession({ base: ready.league, baseExtras: ready.extras, gameId, teamId: controlledTeamId, commands: [], committed, openCoach: coach });
     } else {
       setCoachSession(null);
@@ -1551,6 +1555,25 @@ function App() {
     pushToast(`Welcome to the ${next.teams.find(t => t.teamId === teamId)?.name ?? 'team'}. ${next.frontOffice?.goals.length ? "Your new owner's goals are in the GM Office." : "Your new owner's goals arrive when the season starts."}`, 'success');
     setTab('dashboard');
   };
+  /** God mode: you run this team from now on. Picking one yourself ends following a player who isn't on it. */
+  const takeControl = (teamId: string, following?: string) => {
+    let next = takeTeam(league, teamId);
+    if (next === league) return;
+    const name = next.teams.find(t => t.teamId === teamId)?.name ?? 'the team', stopped = !following && league.god?.follow && teamOfPlayer(league, league.god.follow)?.teamId !== teamId ? league.god.follow : null;
+    if (stopped) next = setFollow(next, null);
+    setCoachSession(null);
+    setLeague(next);
+    setExtras(e => e.pendingTradeOffers.length ? { ...e, pendingTradeOffers: [] } : e);
+    setControlledTeamId(teamId);
+    pushToast(following ? `${following} plays for ${name} now, so you're their GM.` : `You run ${name} now.${stopped ? ` You stopped following ${stopped}.` : ''}`, 'success');
+  };
+  // God mode: when the player you follow changes teams, so do you. A run in the background finishes first.
+  const followTo = screen === 'app' && !jobs.seasonSim.running && !jobs.autoPlay.running ? followedMove(league, controlledTeamId) : null;
+  const followGone = !!league.god?.follow && godModeOn(league) && !!league.retiredPlayers?.some(r => r.playerId === league.god!.follow) && !teamOfPlayer(league, league.god.follow);
+  useEffect(() => {
+    if (followTo) takeControl(followTo, league.god!.follow);
+    else if (followGone) { pushToast(`${league.god!.follow} retired, so you stay with your team.`, 'info'); setLeague(l => setFollow(l, null)); }
+  }, [followTo, followGone]); // eslint-disable-line react-hooks/exhaustive-deps
   const spectate = () => {
     setLeague(becomeSpectator(league));
     setControlledTeamId(null);
@@ -1563,9 +1586,10 @@ function App() {
     const p = challengeProgress(league);
     if (p) {
       recordRebuild(p, activeSaveId);
-      noteWeekRun('rebuild', { score: p.score, line: `${p.scenario.title}, ${'★'.repeat(p.stars)}${'☆'.repeat(3 - p.stars)}`, won: p.status === 'won' }, `rebuild-${activeSaveId}`);
+      // Sandbox and God Mode runs stay off the weekly standings too.
+      if (p.official) noteWeekRun('rebuild', { score: p.score, line: `${p.scenario.title}, ${'★'.repeat(p.stars)}${'☆'.repeat(3 - p.stars)}`, won: p.status === 'won' }, `rebuild-${activeSaveId}`);
       if (p.config.weekly && p.official) recordWeekly('rebuild', p.config.weekly.week, { best: p.score, stars: p.stars, label: p.scenario.title, results: p.results.map(r => ({ wins: r.wins, losses: r.losses, finish: r.finish })) });
-      noteHolidayFinish(p.status === 'won', `rebuild-${activeSaveId}`, new Date(), true);
+      if (p.official) noteHolidayFinish(p.status === 'won', `rebuild-${activeSaveId}`, new Date(), true);
       trackOnce(`rebuild-${activeSaveId}`, 'mode_finish', { mode: 'rebuild', result: p.status, stars: p.stars, weekly: !!p.config.weekly });
     }
   }, [screen, activeSaveId, challengeDone]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -2255,8 +2279,11 @@ function App() {
         <Suspense fallback={<p className="empty-state page-loading" role="status">Loading…</p>}>
         {gmLocked && <section className="locker-bay"><h2>AI coaching</h2><p>Your staff handles this screen while you’re the GM.</p><button onClick={() => setTab('gmOffice')}>Open Front Office</button></section>}
         {coachLocked && <CoachOnlyNotice onOpenSettings={() => { setLeagueSettingsSub('rules'); setTab('leagueSettings'); }} />}
+        {tab === 'teamProfile' && <GodTeamActions league={league} teamId={viewedTeamId} controlledTeamId={controlledTeamId} onLeague={setLeague} onTakeTeam={takeControl} onToast={pushToast} />}
+        {tab === 'injuries' && controlledTeamId && <GodTeamActions league={league} teamId={controlledTeamId} controlledTeamId={controlledTeamId} onLeague={setLeague} onTakeTeam={takeControl} onToast={pushToast} />}
+        {tab === 'awards' && godModeOn(league) && <div className="god-bar"><span className="god-tag">God mode</span><button type="button" onClick={() => setTab('sandbox')}>Change an award winner</button></div>}
         {tab === 'teamProfile' && <TeamProfilePage league={league} extras={extras} teamId={viewedTeamId} onSelectPlayer={selectPlayer} />}
-        {tab === 'sandbox' && <SandboxPage enabled={sandboxMode} league={league} extras={extras} onChange={(l, e) => { setLeague(l); setExtras(e); }} onToast={pushToast} onToggle={() => { if (sandboxMode) { setSandboxMode(false); setTab('sandbox'); } else setConfirmation('sandbox'); }} />}
+        {tab === 'sandbox' && <SandboxPage enabled={sandboxMode} league={league} extras={extras} onChange={(l, e) => { setLeague(l); setExtras(e); }} onToast={pushToast} controlledTeamId={controlledTeamId} onTakeTeam={takeControl} onOpenGame={id => { setViewedGameId(id); setBoxscoreSource('league'); setWatchNextResult(false); setTab('boxscore'); }} onToggle={() => { if (sandboxMode) { setSandboxMode(false); setTab('sandbox'); } else setConfirmation('sandbox'); }} />}
         {confirmation && <ConfirmationDialog title={confirmation === 'sandbox' ? 'Enable Sandbox Mode?' : 'Return to Main Menu?'} confirmLabel={confirmation === 'sandbox' ? 'Enable Sandbox' : 'Save & Exit'} onCancel={() => setConfirmation(null)} onConfirm={async () => {
           if (confirmation === 'sandbox') { setSandboxMode(true); setConfirmation(null); }
           else { await returnToMenu(); setConfirmation(null); }
@@ -2271,6 +2298,7 @@ function App() {
 
         {(tab === 'editor' || tab === 'playerDevelopment') && profileReturn && profileReturn.saveId === activeSaveId &&
           <button type="button" onClick={() => { setTab(profileReturn.tab); setProfileReturn(null); }}>Back to {profileReturn.tab === 'draft' ? 'scouting' : profileReturn.tab === 'freeAgency' ? 'free agency' : profileReturn.tab === 'trade' ? 'trade builder' : profileReturn.tab === 'roster' ? 'roster' : 'previous page'}</button>}
+        {tab === 'editor' && selectedSeason && <GodPlayerActions key={selectedPlayerId} league={league} playerId={selectedPlayerId} onLeague={setLeague} onToast={pushToast} />}
         {(tab === 'editor' || tab === 'playerDevelopment') && (
           selectedSeason
             ? <PlayerProfile key={selectedPlayerId} onLookChange={updatePlayerLook} controlledTeamId={controlledTeamId} activeTab={tab === 'playerDevelopment' ? 'development' : 'overview'} onTabChange={view => setTab(view === 'development' ? 'playerDevelopment' : 'editor')}
@@ -2720,7 +2748,8 @@ function App() {
             return r ? `${r.wins}-${r.losses}` : undefined;
           };
           const idx = boxscoreSource === 'league' && !archivedFilm ? (viewedIndex >= 0 ? viewedIndex : playedGames.length - 1) : -1;
-          return (
+          return (<>
+            {scheduled && !watchNextResult && <BoxScoreEditor key={scheduled.id} league={league} extras={extras} gameId={scheduled.id} result={activeResult} onSave={(l, e) => { setCoachSession(null); setLeague(l); setExtras(e); }} onToast={pushToast} />}
             <GameBoxScorePage
               myTeamId={boxscoreSource === 'league' ? controlledTeamId : null}
               key={`${archivedFilm ? viewedGameId : scheduled?.id ?? activeResult.seed}-${watchNextResult}-${watchStart ?? ''}`}
@@ -2762,7 +2791,7 @@ function App() {
               onSimNext={boxscoreSource === 'league' ? () => playNextGame() : undefined}
               canSimNext={boxscoreSource === 'league' && !archivedFilm && unplayedCount > 0}
             />
-          );
+          </>);
         })()}
 
         {tab === 'dashboard' && league.universe && <section className="tm-banner" aria-label="Universe Generations">

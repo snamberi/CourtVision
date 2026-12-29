@@ -17,15 +17,15 @@ describe('Sandbox access and franchise viewing', () => {
   it('locks every editing destination but keeps Auto Play and the Sandbox switch page accessible', () => {
     const props = { tab: 'sandbox', onNavigate: vi.fn(), onNavigateLeagueSettings: vi.fn(), collapsed: false, hasControlledTeam: true, seasonPhase: 'regular_season' as const };
     const view = render(<Sidebar {...props} sandboxMode={false} />);
-    for (const name of ['God Mode', 'Import/Export', 'Fast Edit', 'Code Mode', 'Simulation Lab']) {
+    for (const name of ['Bulk Editor', 'Import/Export', 'Fast Edit', 'Code Mode', 'Simulation Lab']) {
       expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true);
     }
     fireEvent.click(screen.getByRole('button', { name: 'Auto Play' }));
     expect(props.onNavigate).toHaveBeenCalledWith('autoPlay');
-    fireEvent.click(screen.getByRole('button', { name: 'Sandbox Mode' }));
+    fireEvent.click(screen.getByRole('button', { name: 'God mode (Sandbox)' }));
     expect(props.onNavigate).toHaveBeenCalledWith('sandbox');
     view.rerender(<Sidebar {...props} sandboxMode />);
-    fireEvent.click(screen.getByRole('button', { name: 'God Mode' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bulk Editor' }));
     expect(props.onNavigate).toHaveBeenCalledWith('bulk');
   });
   it('limits coaching to your team, then immediately restores that scope after leaving Sandbox', () => {

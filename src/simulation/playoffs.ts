@@ -8,6 +8,7 @@ import { computeStandings, computeConferenceStandings, hasConferenceStructure, t
 import { applyGameBonds } from './chemistryWeb';
 import { compactGameResult, type GameResult } from './boxscore';
 import { simulateGame } from './engine/game';
+import { clearForced, forcedWinner, forceResult } from './forcedGame';
 import { applyGameResultToLeague } from './careerStats';
 import { addDays, seasonStartDate, DAYS_PER_ROUND } from './calendar';
 import { worldDefOf } from './worldLeagues';
@@ -215,10 +216,13 @@ const seriesHost = (game: number) => [0, 1, 4, 6].includes(game);
 function playPostseasonGame(league: League, teamAId: string, teamBId: string, teamAHosts: boolean, seed: number, headless = false, compact = false): { result: GameResult; league: League; aWon: boolean } {
   const { league: ready, input, teamA, teamB, seasonsA, injuries } = postseasonGame(league, teamAId, teamBId, teamAHosts, seed);
   league = ready;
-  const result = simulateGame({
+  let result = simulateGame({
     ...(headless ? { capture: compact ? 'simulation' as const : 'development' as const } : { recordTargets50: recordTargets50(league, [teamA.teamId, teamB.teamId], true) }),
     ...input,
   });
+  // God mode may have decided this one (forcedGame.ts).
+  result = forceResult(forcedWinner(league, input.home.teamId, input.away.teamId), input, result);
+  league = clearForced(league, teamAId, teamBId);
   const aWon = teamAHosts ? result.homeScore > result.awayScore : result.awayScore > result.homeScore;
 
   let nextInjuries = tickInjuriesForTeam(injuries, teamA.teamId);

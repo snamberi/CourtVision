@@ -23,7 +23,7 @@ export function TeamProfilePage({ league, extras, teamId, onSelectPlayer }: { le
   const plan = { ...defaultCoachTendencies(), ...team.coach };
   const money = (n: number) => `$${(n / 1_000_000).toFixed(2)}M`;
   return <article className="team-profile-page">
-    <span className="pixel-eyebrow"><PixelIcon name="search" /> TEAM PROFILE · READ ONLY</span>
+    <span className="pixel-eyebrow"><PixelIcon name="search" /> TEAM PROFILE</span>
     <TeamIdentityPanel team={team} history={league.franchiseHistory} currentChampion={league.playoffBracket?.championTeamId} currentSeason={league.season} />
     <p>{record?.wins ?? 0}–{record?.losses ?? 0} · {team.conferenceId ?? 'League'} · {team.divisionId ?? 'No division'} · {plural(team.seasons.length, 'player')}</p>
     <section><h3>Roster</h3><div className="feature-table-scroll"><table className="db-table"><thead><tr><th>Player</th><th>Pos</th><th>Age</th><th>OVR</th><th>PPG</th><th>RPG</th><th>APG</th><th>Salary</th></tr></thead><tbody>{team.seasons.map(p => { const stats = perGameAverages(p.seasonStats); return <tr key={p.playerId}><td><button className="link-button" onClick={() => onSelectPlayer(p.playerId)}><PlayerNameTag playerId={p.playerId} teamId={teamId} jerseyNumber={p.jerseyNumber} size={26} /></button></td><td>{primaryPosition(p)}</td><td>{p.age}</td><td>{displayOverall(p)}</td><td>{stat1(stats.ppg)}</td><td>{stat1(stats.rpg)}</td><td>{stat1(stats.apg)}</td><td>{extras.contracts[p.playerId] ? money(extras.contracts[p.playerId].annualSalary) : '—'}</td></tr>; })}</tbody></table></div></section>

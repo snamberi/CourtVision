@@ -23,6 +23,7 @@ import {
 } from './gm';
 import { runFreeAgencyAI, runLeagueAIPass, simEntireDraft, weakestPositions } from './aiGM';
 import { primaryPosition } from './teamStatus';
+import { followNow } from './godTools';
 
 export interface AutoPlaySeasonSummary {
   season: string;
@@ -404,6 +405,8 @@ function seasonToDraft(
   currentExtras = roster.extras;
   // A fired GM no longer runs the team's draft and free agency.
   if (currentLeague.frontOffice && currentLeague.frontOffice.status !== 'employed') controlledTeamId = null;
+  // God mode: your job goes with the player you follow.
+  ({ league: currentLeague, teamId: controlledTeamId } = followNow(currentLeague, controlledTeamId));
   return { league: currentLeague, extras: currentExtras, controlledTeamId, partial: {
     season: roster.summary.previousSeason, championTeamName: championTeam?.name ?? null, mvpPlayerId: seasonAwards.mvp?.playerId ?? null,
     allStarGameMVPPlayerId, threePointChampionId, dunkChampionId,
