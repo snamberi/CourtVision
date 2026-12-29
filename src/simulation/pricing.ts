@@ -169,14 +169,14 @@ export function arrivals(league: League, extras: GMLeagueExtras, teamId: string,
 }
 
 // ---- Draft picks ----
-/** What the player taken at a slot is worth on his rookie deal, averaged over simulated drafts in three leagues (`at`: 0 the first pick, 1 the last of the round). */
-export const slotWorth = (round: 1 | 2, at: number) => round === 1 ? 5.5 + 40 * Math.pow(1 - clamp(at, 0, 1), 5) : 1.2 + 2.2 * Math.pow(1 - clamp(at, 0, 1), 1.5);
+/** What the player taken at a slot is worth on his rookie deal, averaged over simulated drafts in three leagues (`at`: 0 the first pick, 1 the last of the round). The best of a small league's small class is no such prize. */
+const slotWorth = (round: 1 | 2, at: number, teams: number) => round === 1 ? 5.5 + 40 * clamp(teams / 24, 0.3, 1) * Math.pow(1 - clamp(at, 0, 1), 4) : 1.2 + 2.2 * Math.pow(1 - clamp(at, 0, 1), 1.5);
 const PICK_VIEW: Record<TeamDirection, number> = { contender: 0.88, middle: 1, rebuilding: 1.1 };
 /** A pick on draft night, when its place is known. */
 export function slotPrice(league: League, slot: number, viewer: string): number {
   const n = league.teams.length;
   if (!n || slot < 0 || slot >= n * 2) return 0;
-  return slotWorth(slot < n ? 1 : 2, (slot % n) / Math.max(1, n - 1)) * (viewer ? PICK_VIEW[teamDirection(league, viewer)] : 1);
+  return slotWorth(slot < n ? 1 : 2, (slot % n) / Math.max(1, n - 1), n) * (viewer ? PICK_VIEW[teamDirection(league, viewer)] : 1);
 }
 
 /** Where a team's own pick should land, slot by slot: this season's record and roster say a lot about next summer and very little about the ones after. */
@@ -190,7 +190,7 @@ function landing(league: League, teamId: string, yearsOut: number): number[] {
   const row = computeStandings(league).find(r => r.teamId === teamId), games = row ? row.wins + row.losses : 0;
   const strength = strengthRanking(league), place = strength.indexOf(teamId), byRoster = place < 0 ? middle : n - 1 - place;
   const byRecord = clamp(middle + ((row?.winPct ?? 0.5) - 0.5) * 1.6 * n, 0, n - 1), trust = Math.min(0.75, games / 60);
-  const now = byRecord * trust + byRoster * (1 - trust), mean = middle + (now - middle) * [0.85, 0.6, 0.4, 0.25, 0.15][far], spread = n * [0.12, 0.19, 0.24, 0.27, 0.28][far];
+  const now = byRecord * trust + byRoster * (1 - trust), mean = middle + (now - middle) * [0.85, 0.6, 0.4, 0.25, 0.15][far], spread = 1 + n * [0.09, 0.16, 0.21, 0.24, 0.25][far];
   const odds = Array.from({ length: n }, (_, i) => Math.exp(-0.5 * ((i - mean) / spread) ** 2)), all = odds.reduce((a, b) => a + b, 0);
   const out = odds.map(v => v / all);
   cache.set(key, out);
@@ -204,7 +204,7 @@ export function pickPrice(league: League, pick: FutureDraftPick, viewer: string)
   const yearsOut = Math.max(0, pick.year - draftYear(league)), dir = viewer ? teamDirection(league, viewer) : 'middle', n = league.teams.length, odds = landing(league, pick.originalTeamId, yearsOut);
   let worth = 0, kept = 0, all = 0;
   for (let i = 0; i < n; i++) {
-    const at = slotWorth(pick.round, i / Math.max(1, n - 1));
+    const at = slotWorth(pick.round, i / Math.max(1, n - 1), n);
     all += odds[i] * at;
     if (pick.protection && i < pick.protection.topN) kept += odds[i]; else worth += odds[i] * at;
   }
@@ -215,7 +215,7 @@ export function pickPrice(league: League, pick: FutureDraftPick, viewer: string)
 export function swapPrice(league: League, theirs: FutureDraftPick, mine: FutureDraftPick | undefined, viewer: string): number {
   if (!mine) return 0;
   const yearsOut = Math.max(0, theirs.year - draftYear(league)), dir = viewer ? teamDirection(league, viewer) : 'middle', n = league.teams.length;
-  const a = landing(league, theirs.originalTeamId, yearsOut), b = landing(league, mine.originalTeamId, yearsOut), worth = Array.from({ length: n }, (_, i) => slotWorth(1, i / Math.max(1, n - 1)));
+  const a = landing(league, theirs.originalTeamId, yearsOut), b = landing(league, mine.originalTeamId, yearsOut), worth = Array.from({ length: n }, (_, i) => slotWorth(1, i / Math.max(1, n - 1), n));
   let gain = 0;
   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) gain += a[i] * b[j] * (worth[i] - worth[j]);
   return gain * Math.pow(YEAR_WAIT[dir], yearsOut) * PICK_VIEW[dir];
@@ -228,7 +228,8 @@ export function swapPrice(league: League, theirs: FutureDraftPick, mine: FutureD
  */
 const TOGETHER = 1.35;
 /** Over this price only a deal with a real centrepiece will do: the rest counts up to so many times the best piece. */
-const STAR_DEAL = 35, CENTREPIECE = 2.75, ROSTER_SPOT = 0.8;
+export const STAR_DEAL = 35;
+const CENTREPIECE = 2.75, ROSTER_SPOT = 0.8;
 export interface Weight { give: number; receive: number; /** The pieces coming in have no centrepiece near what goes out. */ pile: boolean }
 export const together = (prices: number[]) => Math.pow(prices.reduce((n, v) => n + (v > 0 ? Math.pow(v, TOGETHER) : 0), 0), 1 / TOGETHER);
 /** One team's side of a deal from the prices of what it sends and gets. A bad contract coming in is a cost, one going out a relief. */

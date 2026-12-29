@@ -2,14 +2,18 @@ import { describe, it, expect } from 'vitest';
 import { generateFullLeague } from '../simulation/leagueGenerator';
 import { validateTrade, evaluateTradeSides } from '../simulation/gm';
 import { runTradeMarketAI } from '../simulation/aiGM';
-import { assetCurve, teamDirection } from '../simulation/tradeValue';
+import { teamDirection } from '../simulation/tradeValue';
+import { marketPrice } from '../simulation/pricing';
 import { calculateOverall } from '../simulation/engine/overall';
 import { simulateRemainingSeason } from '../simulation/league';
 
 describe('trade valuation', () => {
   it('values stars far above role players (steep curve)', () => {
-    expect(assetCurve(88)).toBeGreaterThan(assetCurve(70) * 3);
-    expect(assetCurve(35)).toBe(0);
+    const { league, extras } = generateFullLeague(10, 30, 13, 10, '2026');
+    const prices = league.teams.flatMap(t => t.seasons).sort((x, y) => calculateOverall(y) - calculateOverall(x)).map(p => marketPrice(p, league, extras));
+    const average = (from: number, to: number) => prices.slice(from, to).reduce((a, b) => a + b, 0) / (to - from);
+    expect(average(0, 10)).toBeGreaterThan(average(60, 90) * 3);
+    expect(average(300, 390)).toBeLessThan(3);
   });
 
   it('refuses a star-for-three-role-players package', () => {

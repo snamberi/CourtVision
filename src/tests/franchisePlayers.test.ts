@@ -72,7 +72,8 @@ describe('contracts: max, supermax and pay cuts', async () => {
   const { supermaxEligible, supermaxSalary, maxSalary, contractTier, maxFor } = await import('../simulation/maxContracts');
   const { payCut, personalityOf } = await import('../simulation/personality');
   const { resignVerdict, signingDecision } = await import('../simulation/freeAgentDecision');
-  const { isProtectedCornerstone, wouldBeCornerstone, tradeAssetValue } = await import('../simulation/tradeValue');
+  const { isProtectedCornerstone } = await import('../simulation/tradeValue');
+  const { arrivals, marketPrice, playerPrice } = await import('../simulation/pricing');
   const g = generateFullLeague(7);
   const cap = g.extras.capSettings;
   const team = g.league.teams[0];
@@ -126,11 +127,10 @@ describe('contracts: max, supermax and pay cuts', async () => {
     // Worth more to his own team than to a team that already has a better leader...
     const rival = g.league.teams[1];
     const ledRival = { ...g.league, teams: g.league.teams.map(t => (t.teamId === rival.teamId ? { ...t, seasons: [star(t.seasons[0]), ...t.seasons.slice(1)] } : t)) };
-    const own = tradeAssetValue(best, g.league, g.extras, team.teamId), theirs = tradeAssetValue(best, ledRival, g.extras, rival.teamId);
+    const own = playerPrice(best, g.league, g.extras, team.teamId), theirs = playerPrice(best, ledRival, g.extras, rival.teamId);
     expect(own).toBeGreaterThan(theirs);
-    // ...but a team he would lead prizes him as its own does, so a swap of equal stars still balances.
-    const weakRival = { ...g.league, teams: g.league.teams.map(t => (t.teamId === rival.teamId ? { ...t, seasons: t.seasons.filter(p => calculateOverall(p) < calculateOverall(best)) } : t)) };
-    expect(wouldBeCornerstone(best, weakRival, rival.teamId)).toBe(true);
-    expect(tradeAssetValue(best, weakRival, g.extras, rival.teamId)).toBeGreaterThan(theirs);
+    // ...but a team that gives up its own leader for him prizes him the same way, so a swap of equal stars still balances.
+    const peer = g.league.teams.flatMap(t => t.seasons).filter(p => p.teamId !== team.teamId && isProtectedCornerstone(p, g.league, p.teamId!) && marketPrice(best, g.league, g.extras) >= marketPrice(p, g.league, g.extras) * 0.85)[0];
+    expect(arrivals(g.league, g.extras, peer.teamId!, [best], [peer])[0]).toBeGreaterThan(playerPrice(best, g.league, g.extras, peer.teamId!) * 1.2);
   });
 });

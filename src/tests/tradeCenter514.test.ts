@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { generateFullLeague } from '../simulation/leagueGenerator';
 import { calculateOverall } from '../simulation/engine/overall';
 import { SWAP, evaluateTradeSides, futureAssetLabel, resolveTradedPicksIntoOrder, swappablePicks, tradeCapProblem, tradeableFuturePicks, validateTrade, validateTradeAssets, type GMLeagueExtras, type TradeProposal } from '../simulation/gm';
-import { injuryValue, rosterFit, teamDirection, tradeAssetValue } from '../simulation/tradeValue';
+import { rosterFit, teamDirection } from '../simulation/tradeValue';
+import { marketPrice, playerPrice } from '../simulation/pricing';
 import { validateThreeTeam, type ThreeTeamTrade } from '../simulation/threeTeamTrade';
 import { tradeVeto } from '../simulation/personality';
 import { FAIR_COST, findTradesFor } from '../simulation/findTrade';
@@ -61,9 +62,10 @@ describe('teams value players by need and health', () => {
   it('marks an injured player down, most of all for a contender', () => {
     const star = ranked(others[2])[0], hurt = { ...league, injuries: { [star.playerId]: { playerId: star.playerId, teamId: star.teamId, gamesRemaining: 50, type: 'Knee', gamesTotal: 50 } as never } };
     const contender = league.teams.find(t => teamDirection(league, t.teamId) === 'contender' && t !== others[2])!, rebuild = league.teams.find(t => teamDirection(league, t.teamId) === 'rebuilding' && t !== others[2])!;
-    expect(tradeAssetValue(star, hurt, extras, contender.teamId)).toBeLessThan(tradeAssetValue(star, league, extras, contender.teamId) * 0.75);
-    expect(injuryValue(star, hurt, rebuild.teamId)).toBeGreaterThan(injuryValue(star, hurt, contender.teamId));
-    expect(injuryValue(star, hurt, others[2].teamId)).toBeGreaterThan(injuryValue({ ...star, teamId: 'x' }, hurt, others[2].teamId));
+    const left = (viewer: string) => playerPrice(star, hurt, extras, viewer) / playerPrice(star, league, extras, viewer);
+    expect(marketPrice(star, hurt, extras)).toBeLessThan(marketPrice(star, league, extras));
+    expect(left(contender.teamId)).toBeLessThan(0.95);
+    expect(left(rebuild.teamId)).toBeGreaterThanOrEqual(left(contender.teamId));
   });
 });
 

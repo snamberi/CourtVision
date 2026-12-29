@@ -3,7 +3,7 @@ import type { GMLeagueExtras, TradeSideView } from './gm';
 import { computeAskingSalary } from './gm';
 import type { PlayerSeason } from './types';
 import { OVERALL_OFFSET, displayOverall } from './engine/overall';
-import { marketPrice, outlook, playerPrice } from './pricing';
+import { STAR_DEAL, marketPrice, outlook, playerPrice } from './pricing';
 import { isProtectedCornerstone, isUntouchableProspect, rosterFit } from './tradeValue';
 
 /*
@@ -41,13 +41,14 @@ export function priceNotes(p: PlayerSeason, league: League, extras: GMLeagueExtr
 export function whyNot(league: League, extras: GMLeagueExtras, side: TradeSideView, sent: PlayerSeason[], got: PlayerSeason[], picksIn: number, wary = 0): string {
   const heavy = got.map(p => ({ p, price: playerPrice(p, league, extras, side.teamId) })).filter(x => x.price < 0).sort((a, b) => a.price - b.price)[0], short = side.give - side.receive;
   const star = [...sent].sort((a, b) => marketPrice(b, league, extras) - marketPrice(a, league, extras))[0], ask = star && playerPrice(star, league, extras, side.teamId);
-  if (side.pile && star) return `Role players don't add up to ${star.playerId}. The deal needs one piece close to that level`;
+  const biggest = Math.max(0, ...got.map(p => marketPrice(p, league, extras)));
+  if (star && ask && (side.pile || (ask >= STAR_DEAL && got.length > 1 && biggest < ask * 0.4))) return `Role players don't add up to ${star.playerId}. The deal needs one piece close to that level`;
   if (heavy && -heavy.price >= short * 0.4) return `${heavy.p.playerId}'s contract would weigh on them more than it helps`;
   if (star && ask && ask > marketPrice(star, league, extras) * 1.21 && side.receive > side.give * 0.7) return `They build around ${star.playerId} and want more than a fair price`;
   if (wary >= 6 && side.receive > side.give * 0.85) return "You've come out ahead in your trades lately, so GMs want a better deal than even";
   const old = got.filter(p => p.age >= 30), extra = got.find(p => rosterFit(p, league, side.teamId) < 0.8);
-  if (side.direction === 'rebuilding' && old.length && old.length >= got.length - old.length) return "They're rebuilding, so older players don't do much for them. They want youth and picks";
+  if (side.direction === 'rebuilding' && side.receive > side.give * 0.4 && old.length && old.length >= got.length - old.length) return "They're rebuilding, so older players don't do much for them. They want youth and picks";
   if (side.direction === 'contender' && picksIn && !got.some(p => displayOverall(p) >= 50)) return "They're chasing a title and want help now, not later";
-  if (extra) return `They already have better players at ${extra.playerId}'s position`;
+  if (extra && side.receive > side.give * 0.6) return `They already have better players at ${extra.playerId}'s position`;
   return side.receive < side.give * 0.5 ? "They'd get less than half of what they give up" : `They'd get about ${Math.round(side.receive / Math.max(1, side.give) * 10) * 10}% of what they give up`;
 }

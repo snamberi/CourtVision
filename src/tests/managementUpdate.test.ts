@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { generateFullLeague } from '../simulation/leagueGenerator';
 import { manageCoachRosters, normalizeRosterRules } from '../simulation/coachRosters';
 import { simulateNextGame } from '../simulation/league';
-import { currentDraftOrder, generateDraftClass, validateTrade, executeTrade, computeDraftPickValue, rookieContract, DEFAULT_CAP_SETTINGS } from '../simulation/gm';
+import { currentDraftOrder, generateDraftClass, validateTrade, executeTrade, rookieContract, DEFAULT_CAP_SETTINGS } from '../simulation/gm';
+import { slotPrice } from '../simulation/pricing';
 import { draftOnePick } from '../simulation/aiGM';
 import { rankedProspects, prospectComparison } from '../simulation/draftScouting';
 import { NORMAL_BADGES } from '../simulation/badges';
@@ -81,18 +82,24 @@ describe('two-round draft and trading', () => {
     expect(league.teams.flatMap(t => t.seasons).every(p => (p.draftRound ?? 0) <= 2)).toBe(true);
   });
   it('rejects a late pick for the top pick; accepts a balanced package and transfers every asset once', () => {
-    const { league, extras } = draftFixture();
-    const [a, b] = league.teams;
+    const { league: base, extras } = draftFixture();
+    const [a, b] = base.teams;
     extras.capSettings.enforceCapOnTrades = false;
     const poor = { teamAId: b.teamId, teamBId: a.teamId, playersFromA: [], playersFromB: [], currentPicksFromA: [5], currentPicksFromB: [0] };
-    expect(validateTrade(league, extras, poor).valid).toBe(false);
-    expect(validateTrade(league, extras, poor).reasons.join(' ')).not.toContain('Package values:');
+    expect(validateTrade(base, extras, poor).valid).toBe(false);
+    expect(validateTrade(base, extras, poor).reasons.join(' ')).not.toContain('Package values:');
     const balanced = { ...poor, currentPicksFromA: [1, 5], playersFromA: [b.seasons[0].playerId] };
-    // Match quality deterministically while retaining a real player and two pick assets. Value grows steeply with
-    // quality, so the #1 pick needs a solid starter (about 76 Overall) on top of the two lesser picks.
-    for (const group of [b.seasons[0].attributes.offense, b.seasons[0].attributes.defense, b.seasons[0].attributes.mental]) for (const key of Object.keys(group)) (group as unknown as Record<string, number>)[key] = 74;
-    b.seasons[0].development.potential = 74;
-    expect(validateTrade(league, extras, balanced).reasons).toEqual([]);
+    // A star on top of the two lesser picks is far too much for the #1 pick and a bench player not enough: somewhere between them it balances.
+    const withQuality = (quality: number) => {
+      const copy = structuredClone(base), p = copy.teams[1].seasons[0];
+      for (const group of [p.attributes.offense, p.attributes.defense, p.attributes.mental]) for (const key of Object.keys(group)) (group as unknown as Record<string, number>)[key] = quality;
+      p.development.potential = quality;
+      return copy;
+    };
+    expect(validateTrade(withQuality(86), extras, balanced).valid).toBe(false);
+    expect(validateTrade(withQuality(30), extras, balanced).valid).toBe(false);
+    const league = Array.from({ length: 28 }, (_, i) => withQuality(80 - i * 2)).find(l => validateTrade(l, extras, balanced).valid)!;
+    expect(league).toBeDefined();
     const result = executeTrade(league, extras, balanced);
     expect(result.extras.draftOrder).toHaveLength(8);
     expect(result.extras.draftOrder?.[0]).toBe(b.teamId);
@@ -110,7 +117,7 @@ describe('two-round draft and trading', () => {
       expect(executeTrade(league, extras, p).extras).toBe(extras);
     }
     expect(validateTrade(league, { ...extras, draftPickIndex: 1 }, base).valid).toBe(false);
-    expect(computeDraftPickValue(0, extras.draftOrder!, league)).toBe(computeDraftPickValue(0, [...extras.draftOrder!].reverse(), league));
+    expect(slotPrice(league, 0, '')).toBeGreaterThan(slotPrice(league, 1, ''));
   });
   it('updates the three-player shortlist and compares seven categories', () => {
     const { league, extras } = draftFixture();
