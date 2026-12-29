@@ -7,7 +7,7 @@ import { localRead, type Read } from '../lib/kv';
  */
 
 export type PetId = 'cat' | 'dog' | 'parrot' | 'goldfish' | 'hamster' | 'fox' | 'owl' | 'bunny' | 'turtle' | 'dragon';
-export type PetAccessory = 'none' | 'collar' | 'bandana' | 'bow' | 'partyHat' | 'crown' | 'shades';
+export type PetAccessory = 'none' | 'collar' | 'bandana' | 'bow' | 'partyHat' | 'crown' | 'shades' | 'headband' | 'cap' | 'scarf' | 'flower' | 'medal';
 export interface Pet { id: PetId; name: string; ability: string; mode: string; level: number; color: string; blurb: string }
 
 export const PETS: Pet[] = [
@@ -29,9 +29,11 @@ export const PET_COLORS: { id: string; name: string; css: string }[] = [
   { id: 'green', name: 'Green', css: '#55c878' }, { id: 'blue', name: 'Blue', css: '#4da3ff' }, { id: 'purple', name: 'Purple', css: '#c18cff' },
   { id: 'pink', name: 'Pink', css: '#ff9fb0' }, { id: 'gold', name: 'Gold', css: '#ffd166' }, { id: 'red', name: 'Red', css: '#e85d5d' },
 ];
-export const PET_ACCESSORIES: { id: PetAccessory; name: string }[] = [
+export const PET_ACCESSORIES: { id: PetAccessory; name: string; /** Bought with coins (relics/weeklyLooks.ts). */ shop?: string }[] = [
   { id: 'none', name: 'Nothing' }, { id: 'collar', name: 'Collar' }, { id: 'bandana', name: 'Bandana' }, { id: 'bow', name: 'Bow' },
   { id: 'partyHat', name: 'Party hat' }, { id: 'crown', name: 'Crown' }, { id: 'shades', name: 'Shades' },
+  { id: 'headband', name: 'Sweatband', shop: 'look-pet-headband' }, { id: 'cap', name: 'Ball cap', shop: 'look-pet-cap' }, { id: 'scarf', name: 'Striped scarf', shop: 'look-pet-scarf' },
+  { id: 'flower', name: 'Flower', shop: 'look-pet-flower' }, { id: 'medal', name: 'Medal', shop: 'look-pet-medal' },
 ];
 
 export interface PetLook { name: string; color: string; accessory: PetAccessory; accent: string }

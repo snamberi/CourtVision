@@ -19,6 +19,11 @@ function accessoryPixels(id: PetId, look: PetLook): [number, number, string][] {
     case 'partyHat': out.push([hx - 1, hy - 1, look.accent], [hx, hy - 1, gold], [hx + 1, hy - 1, look.accent], [hx - 1, hy - 2, gold], [hx, hy - 2, look.accent], [hx, hy - 3, '#f4f0e6']); break;
     case 'crown': for (let x = hx - 2; x <= hx + 2; x++) out.push([x, hy - 1, gold]); out.push([hx - 2, hy - 2, gold], [hx, hy - 2, gold], [hx + 2, hy - 2, gold], [hx, hy - 1, '#e85d5d']); break;
     case 'shades': for (let x = ex; x < ex + ew; x++) out.push([x, ey, ink]); out.push([ex, ey - 1, ink], [ex + ew - 1, ey - 1, ink], [ex + 1, ey, '#4da3ff']); break;
+    case 'headband': for (let x = ex - 1; x <= ex + ew; x++) out.push([x, ey - 2, look.accent]); out.push([ex + Math.floor(ew / 2), ey - 2, '#ffffff'], [ex + ew + 1, ey - 1, shade(look.accent, -0.3)]); break;
+    case 'cap': for (let x = hx - 2; x <= hx + 2; x++) out.push([x, hy - 1, look.accent]); for (let x = hx - 1; x <= hx + 1; x++) out.push([x, hy - 2, look.accent]); out.push([hx, hy - 3, gold], [hx + 3, hy - 1, shade(look.accent, -0.35)], [hx + 4, hy - 1, shade(look.accent, -0.35)]); break;
+    case 'scarf': for (let x = nx; x < nx + nw; x++) out.push([x, ny, (x - nx) % 2 ? '#f4f0e6' : look.accent], [x, ny + 1, (x - nx) % 2 ? shade('#f4f0e6', -0.2) : shade(look.accent, -0.2)]); out.push([nx + 1, ny + 2, look.accent], [nx + 1, ny + 3, '#f4f0e6']); break;
+    case 'flower': out.push([hx + 2, hy - 1, gold], [hx + 1, hy - 1, look.accent], [hx + 3, hy - 1, look.accent], [hx + 2, hy - 2, look.accent], [hx + 2, hy, look.accent]); break;
+    case 'medal': { const c = nx + Math.floor(nw / 2); out.push([nx, ny, look.accent], [nx + nw - 1, ny, look.accent], [c - 1, ny + 1, look.accent], [c + 1, ny + 1, look.accent], [c, ny + 1, look.accent], [c - 1, ny + 2, gold], [c, ny + 2, '#fff3c4'], [c + 1, ny + 2, gold], [c, ny + 3, shade(gold, -0.3)]); break; }
   }
   return out;
 }

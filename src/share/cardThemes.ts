@@ -207,6 +207,43 @@ export const CARD_THEMES: Record<FrameId, CardTheme> = {
       for (const y of [y0 + 14, y0 + h - 14]) { ctx.beginPath(); for (let x = x0; x <= x0 + w; x += 24) ctx.lineTo(x, y + (((x - x0) / 24) % 2 ? -7 : 7)); ctx.stroke(); }
     },
   },
+  // The Relic Shop's weekly looks.
+  chalk: { ...base, panel: 'rgba(16,34,28,.6)', line: '#5d7d6e', accent: '#f4f0e6', accent2: '#ffd166',
+    background: (ctx, W, H) => {
+      vgrad(ctx, W, H, [[0, '#24473a'], [1, '#17302a']]);
+      ctx.strokeStyle = 'rgba(240,246,241,.3)'; ctx.lineWidth = 5; ctx.setLineDash([18, 14]);
+      ctx.beginPath(); ctx.arc(W * 0.8, H * 0.55, Math.min(W, H) * 0.26, 0, Math.PI * 2); ctx.moveTo(W * 0.52, H * 0.86); ctx.quadraticCurveTo(W * 0.7, H * 0.7, W * 0.76, H * 0.3); ctx.stroke(); ctx.setLineDash([]);
+      for (const [x, y] of [[0.55, 0.3], [0.9, 0.82], [0.66, 0.5]]) { const s = 16; ctx.beginPath(); ctx.moveTo(W * x - s, H * y - s); ctx.lineTo(W * x + s, H * y + s); ctx.moveTo(W * x + s, H * y - s); ctx.lineTo(W * x - s, H * y + s); ctx.stroke(); }
+      box(ctx, 0, 0, W, H, '#a9743f', 22); box(ctx, 11, 11, W - 22, H - 22, '#6f4722', 4);
+    },
+    border: (ctx, x0, y0, w, h) => { box(ctx, x0, y0, w, h, '#f4f0e6', 3); corners(ctx, x0, y0, w, h, '#ffd166', 12); },
+  },
+  ticket: { ...base, panel: 'rgba(38,20,14,.72)', line: '#8a5a3c', accent: '#ff6b5a', accent2: '#ffd98a',
+    background: (ctx, W, H) => {
+      vgrad(ctx, W, H, [[0, '#e9d5a8'], [1, '#d3b67c']]);
+      ctx.fillStyle = 'rgba(200,16,46,.85)'; ctx.fillRect(0, 34, W, 16); ctx.fillRect(0, H - 50, W, 16);
+      ctx.fillStyle = '#0a0e17'; for (let y = 14; y < H; y += 36) for (const x of [0, W]) { ctx.beginPath(); ctx.arc(x, y, 12, 0, Math.PI * 2); ctx.fill(); }
+      ctx.strokeStyle = 'rgba(90,50,20,.5)'; ctx.lineWidth = 4; ctx.setLineDash([6, 12]); ctx.beginPath(); ctx.moveTo(W * 0.94, 0); ctx.lineTo(W * 0.94, H); ctx.stroke(); ctx.setLineDash([]);
+    },
+    border: (ctx, x0, y0, w, h) => { box(ctx, x0, y0, w, h, '#c8102e', 5); box(ctx, x0, y0, w, h, '#ffd98a', 2, 11); },
+  },
+  varsity: { ...base, panel: 'rgba(9,18,38,.66)', line: '#33507f', accent: '#f4ecd8', accent2: '#ff5a64',
+    background: (ctx, W, H) => {
+      vgrad(ctx, W, H, [[0, '#1a3160'], [1, '#101f40']]);
+      ctx.fillStyle = 'rgba(255,255,255,.035)'; for (let x = 0; x < W; x += 12) ctx.fillRect(x, 0, 4, H);
+      for (const y of [0, H - 48]) { ctx.fillStyle = '#c8102e'; ctx.fillRect(0, y, W, 48); ctx.fillStyle = '#f4ecd8'; ctx.fillRect(0, y + 10, W, 9); ctx.fillRect(0, y + 29, W, 9); }
+    },
+    border: (ctx, x0, y0, w, h) => { box(ctx, x0, y0, w, h, '#f4ecd8', 6); box(ctx, x0, y0, w, h, '#c8102e', 4, 12); },
+  },
+  mosaic: { ...base, panel: 'rgba(8,20,28,.66)', line: '#2f6a78', accent: '#5fd6cd', accent2: '#ffd166',
+    background: (ctx, W, H) => {
+      vgrad(ctx, W, H, [[0, '#11303a'], [1, '#0a1c26']]);
+      const s = 24, c = ['#2fa7a0', '#ffd166', '#e85d5d', '#4b7bd8', '#f4f0e6'];
+      for (let x = 0, i = 0; x < W; x += s) for (const y of [0, s, H - s * 2, H - s]) { ctx.fillStyle = c[Math.floor(rnd(++i) * 5)]; ctx.fillRect(x + 1, y + 1, s - 2, s - 2); }
+      for (let y = s * 2, i = 900; y < H - s * 2; y += s) for (const x of [0, W - s]) { ctx.fillStyle = c[Math.floor(rnd(++i) * 5)]; ctx.fillRect(x + 1, y + 1, s - 2, s - 2); }
+    },
+    border: (ctx, x0, y0, w, h) => { box(ctx, x0, y0, w, h, '#5fd6cd', 4); corners(ctx, x0, y0, w, h, '#ffd166', 16); },
+  },
   ember: { ...base, panel: 'rgba(24,10,6,.58)', line: '#5a2414', accent: '#ff6b2d', accent2: '#ffd166',
     background: (ctx, W, H) => {
       vgrad(ctx, W, H, [[0, '#120806'], [1, '#2a0e06']]);

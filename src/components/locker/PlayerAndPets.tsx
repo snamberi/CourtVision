@@ -1,3 +1,5 @@
+import { shopOwned } from '../../relics/shopOwned';
+import { hasOwnerAccess } from '../../profile/ownerAccess';
 import { displayRating } from '../../simulation/engine/overall';
 import { useEffect, useState } from 'react';
 import { PixelIcon } from '../PixelIcon';
@@ -109,7 +111,7 @@ export function PetsPanel() {
           : <p className="pet-locked"><PixelIcon name="lock" size={12} /> Opens at level {pet.level} (you are level {level}).</p>}
         <label className="pet-field">Name <input className="year-input" value={look.name} maxLength={16} onChange={e => commit(setLook(s, focus, { name: e.target.value }))} onBlur={e => { if (!e.target.value.trim()) commit(setLook(s, focus, { name: pet.name })); }} /></label>
         <div className="pet-field"><span>Colour</span><div className="pet-swatches" role="radiogroup" aria-label="Colour">{PET_COLORS.map(c => <button key={c.id} role="radio" aria-checked={look.color === c.css} aria-label={c.name} title={c.name} className={look.color === c.css ? 'selected' : ''} style={{ background: c.css }} onClick={() => commit(setLook(s, focus, { color: c.css }))} />)}</div></div>
-        <div className="pet-field"><span>Wearing</span><div className="pet-accessories" role="radiogroup" aria-label="Accessory">{PET_ACCESSORIES.map(a => <button key={a.id} role="radio" aria-checked={look.accessory === a.id} className={look.accessory === a.id ? 'selected' : ''} onClick={() => commit(setLook(s, focus, { accessory: a.id }))}>{a.name}</button>)}</div></div>
+        <div className="pet-field"><span>Wearing</span><div className="pet-accessories" role="radiogroup" aria-label="Accessory">{PET_ACCESSORIES.map(a => <button key={a.id} role="radio" disabled={!!a.shop && !hasOwnerAccess() && !shopOwned().includes(a.shop)} title={a.shop && !shopOwned().includes(a.shop) ? 'Sold in the Relic Shop' : undefined} aria-checked={look.accessory === a.id} className={look.accessory === a.id ? 'selected' : ''} onClick={() => commit(setLook(s, focus, { accessory: a.id }))}>{a.name}</button>)}</div></div>
         {look.accessory !== 'none' && look.accessory !== 'shades' && look.accessory !== 'crown' && <div className="pet-field"><span>Accessory colour</span><div className="pet-swatches" role="radiogroup" aria-label="Accessory colour">{PET_COLORS.map(c => <button key={c.id} role="radio" aria-checked={look.accent === c.css} aria-label={c.name} title={c.name} className={look.accent === c.css ? 'selected' : ''} style={{ background: c.css }} onClick={() => commit(setLook(s, focus, { accent: c.css }))} />)}</div></div>}
       </div>
     </div>

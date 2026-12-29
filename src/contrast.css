@@ -577,3 +577,9 @@ html.lite *, html.lite *::before, html.lite *::after { backdrop-filter: none !im
 /* Install app in the menu header (gone once installed); the label hides on phones like Discord's. */
 .menu-install-app { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 @media (max-width: 680px) { .menu-install-app span { display: none; } .menu-install-app { padding: 6px; } }
+
+/* The Relic Shop's weekly card frames. */
+.profile-card-big.frame-chalk { border-color: var(--c-border-a9743f, #a9743f); box-shadow: inset 0 0 0 2px var(--c-shadow-dfe9e2, #dfe9e2); }
+.profile-card-big.frame-ticket { border-style: dotted; border-color: var(--c-border-f3e6c8, #f3e6c8); box-shadow: 0 0 0 3px var(--c-shadow-c8102e, #c8102e); }
+.profile-card-big.frame-varsity { border-color: var(--c-border-14264a, #14264a); box-shadow: 0 0 0 3px var(--c-shadow-f4ecd8, #f4ecd8), 0 0 0 6px var(--c-shadow-c8102e, #c8102e); }
+.profile-card-big.frame-mosaic { border-image: repeating-linear-gradient(45deg, var(--c-border-2fa7a0, #2fa7a0) 0 8px, var(--c-border-ffd166, #ffd166) 8px 16px, var(--c-border-e85d5d, #e85d5d) 16px 24px, var(--c-border-4b7bd8, #4b7bd8) 24px 32px) 6; }

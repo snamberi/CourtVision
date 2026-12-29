@@ -1,3 +1,4 @@
+import { shopOwned } from '../relics/shopOwned';
 import { rewardBonusXp } from './rewardMultipliers';
 import { readActivityScore, activityScore } from './activityScore';
 import { countsForCareerRewards } from '../career/modes';
@@ -125,17 +126,18 @@ export function levelFor(xp: number): { level: number; into: number; need: numbe
 // ---------------------------------------------------------------- cosmetics
 
 export type FrameId = 'classic' | 'gold' | 'hardwood' | 'neon' | 'banner' | 'fire'
-  | 'diamond' | 'jade' | 'pixel' | 'ice' | 'lightning' | 'ember' | 'royal' | 'galaxy' | 'rainbow' | 'legend' | 'sovereign' | 'glitch' | 'frozen' | 'inferno';
+  | 'diamond' | 'jade' | 'pixel' | 'ice' | 'lightning' | 'ember' | 'royal' | 'galaxy' | 'rainbow' | 'legend' | 'sovereign' | 'glitch' | 'frozen' | 'inferno' | 'chalk' | 'ticket' | 'varsity' | 'mosaic';
 export type FloorId = 'team' | 'planks' | 'parquet' | 'blonde' | 'midnight' | 'asphalt'
-  | 'cherry' | 'sand' | 'retro' | 'herringbone' | 'ebony' | 'ice' | 'neon' | 'lava' | 'gold' | 'galaxy' | 'celestial' | 'glitch' | 'frozen' | 'inferno';
-export type PhoneId = 'classic' | 'courtside' | 'hardwood' | 'jersey' | 'neon' | 'handheld' | 'ice' | 'gold' | 'lava' | 'galaxy' | 'diamond' | 'glitch' | 'frozen' | 'inferno';
+  | 'cherry' | 'sand' | 'retro' | 'herringbone' | 'ebony' | 'ice' | 'neon' | 'lava' | 'gold' | 'galaxy' | 'celestial' | 'glitch' | 'frozen' | 'inferno' | 'clay' | 'bluewood' | 'schoolgym' | 'pastel';
+export type PhoneId = 'classic' | 'courtside' | 'hardwood' | 'jersey' | 'neon' | 'handheld' | 'ice' | 'gold' | 'lava' | 'galaxy' | 'diamond' | 'glitch' | 'frozen' | 'inferno' | 'bubblegum' | 'scoreboard' | 'denim' | 'mint' | 'sunset';
 export interface Unlock<T extends string> { id: T; name: string; level: number; blurb: string; /** Opened on the Trophy Road at this many trophies instead of a level. */ trophies?: number; /** The game owner's account only (ownerAccess.ts); hidden from everyone else. */ staff?: boolean;
-  /** Opened at this tier of a season's pass (season.ts) instead. */ season?: { season: string; tier: number } }
+  /** Opened at this tier of a season's pass (season.ts) instead. */ season?: { season: string; tier: number };
+  /** Bought with coins: its key in the relic save (relics/weeklyLooks.ts). */ shop?: string }
 /** Whether a level-road, Trophy Road or Season Pass unlock is open. */
-export const unlockOpen = (u: { level: number; trophies?: number; staff?: boolean; season?: { season: string; tier: number } }, level: number, trophies: number) =>
-  hasOwnerAccess() || (!u.staff && (u.season ? seasonTier(u.season.season) >= u.season.tier : u.trophies != null ? trophies >= u.trophies : u.level <= level));
+export const unlockOpen = (u: { level: number; trophies?: number; staff?: boolean; shop?: string; season?: { season: string; tier: number } }, level: number, trophies: number) =>
+  hasOwnerAccess() || (!u.staff && (u.shop ? shopOwned().includes(u.shop) : u.season ? seasonTier(u.season.season) >= u.season.tier : u.trophies != null ? trophies >= u.trophies : u.level <= level));
 /** How a locked unlock opens, for the pickers. */
-export const unlockHow = (u: { level: number; trophies?: number; season?: { season: string; tier: number } }) => (u.season ? seasonHow(u.season) : u.trophies != null ? `${u.trophies.toLocaleString()} trophies` : `Level ${u.level}`);
+export const unlockHow = (u: { level: number; trophies?: number; shop?: string; season?: { season: string; tier: number } }) => (u.shop ? 'Relic Shop' : u.season ? seasonHow(u.season) : u.trophies != null ? `${u.trophies.toLocaleString()} trophies` : `Level ${u.level}`);
 /** Owner-only items are listed only for the owner. */
 export const listedFor = <T extends { staff?: boolean }>(list: T[]) => (hasOwnerAccess() ? list : list.filter(u => !u.staff));
 
@@ -157,6 +159,11 @@ export const FRAMES: Unlock<FrameId>[] = [
   { id: 'sovereign', name: 'Celestial Sovereign', level: 1, staff: true, blurb: 'Deep space, blue fire and a king\'s crown. Game Owner only.' },
   { id: 'glitch', name: 'Glitch', level: 1, season: seasonRule('frame', 'glitch'), blurb: 'Torn scanlines and a cyan-magenta channel split. Season 1.' },
   { id: 'frozen', name: 'Frozen', level: 1, season: seasonRule('frame', 'frozen', 'frozen'), blurb: 'Packed snow, hanging icicles and drifting flakes. Season 2.' },
+  // The Relic Shop's weekly looks.
+  { id: 'chalk', name: 'Chalkboard', level: 1, shop: 'look-frame-chalk', blurb: 'A coach\'s board with a play drawn on it.' },
+  { id: 'ticket', name: 'Ticket stub', level: 1, shop: 'look-frame-ticket', blurb: 'Cream card with torn, punched edges.' },
+  { id: 'varsity', name: 'Varsity stripes', level: 1, shop: 'look-frame-varsity', blurb: 'Navy wool with cream and red stripes.' },
+  { id: 'mosaic', name: 'Mosaic', level: 1, shop: 'look-frame-mosaic', blurb: 'Small coloured tiles all round.' },
   { id: 'inferno', name: 'Inferno', level: 1, season: seasonRule('frame', 'inferno', 'inferno'), blurb: 'Cracked obsidian, rivers of lava and rising embers. Season 3.' },
 ];
 export const FLOORS: Unlock<FloorId>[] = [
@@ -174,6 +181,11 @@ export const FLOORS: Unlock<FloorId>[] = [
   { id: 'celestial', name: 'Celestial throne', level: 1, staff: true, blurb: 'A starfield floor laced with blue fire. Game Owner only.' },
   { id: 'glitch', name: 'Corrupted court', level: 1, season: seasonRule('floor', 'glitch'), blurb: 'Black tiles, dead pixels and cyan error lines. Season 1.' },
   { id: 'frozen', name: 'Frozen rink', level: 1, season: seasonRule('floor', 'frozen', 'frozen'), blurb: 'A polished ice rink with skate marks and blue lines. Season 2.' },
+  // The Relic Shop's weekly looks.
+  { id: 'clay', name: 'Clay tiles', level: 1, shop: 'look-floor-clay', blurb: 'Warm terracotta tiles from an outdoor court.' },
+  { id: 'bluewood', name: 'Blue stain', level: 1, shop: 'look-floor-bluewood', blurb: 'Maple planks stained deep blue.' },
+  { id: 'schoolgym', name: 'School gym', level: 1, shop: 'look-floor-schoolgym', blurb: 'Honey wood with a little wear and tape.' },
+  { id: 'pastel', name: 'Pastel tiles', level: 1, shop: 'look-floor-pastel', blurb: 'Pink, mint and sky playground tiles.' },
   { id: 'inferno', name: 'Lava court', level: 1, season: seasonRule('floor', 'inferno', 'inferno'), blurb: 'Black basalt with glowing lava seams. Season 3.' },
 ];
 /** Looks for the phone on the main menu: five on the level road, five on the Trophy Road. */
@@ -189,6 +201,12 @@ export const PHONES: Unlock<PhoneId>[] = [
     .map(([id, name, blurb]) => ({ id, name, blurb, level: 1, trophies: trophyNeed('phone', id) ?? 750_000 })),
   { id: 'glitch', name: 'Glitch', level: 1, season: seasonRule('phone', 'glitch'), blurb: 'A cracked black screen that never stops glitching. Season 1.' },
   { id: 'frozen', name: 'Frozen', level: 1, season: seasonRule('phone', 'frozen', 'frozen'), blurb: 'A frosted case with falling snow. Season 2.' },
+  // The Relic Shop's weekly looks.
+  { id: 'bubblegum', name: 'Bubblegum', level: 1, shop: 'look-phone-bubblegum', blurb: 'Soft pink with a glossy shine.' },
+  { id: 'scoreboard', name: 'Scoreboard', level: 1, shop: 'look-phone-scoreboard', blurb: 'Black case with amber bulbs.' },
+  { id: 'denim', name: 'Denim', level: 1, shop: 'look-phone-denim', blurb: 'Blue denim with orange stitches.' },
+  { id: 'mint', name: 'Mint', level: 1, shop: 'look-phone-mint', blurb: 'Cool mint green and cream.' },
+  { id: 'sunset', name: 'Sunset', level: 1, shop: 'look-phone-sunset', blurb: 'Purple to orange, like the last game outside.' },
   { id: 'inferno', name: 'Inferno', level: 1, season: seasonRule('phone', 'inferno', 'inferno'), blurb: 'A molten case with embers drifting up. Season 3.' },
 ];
 export const TITLES: Unlock<string>[] = ROAD_TITLES.map(id => ({ id, name: id, level: id === 'Rookie GM' ? 1 : road('title', id), blurb: '' }));

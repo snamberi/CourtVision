@@ -118,6 +118,29 @@ for (const [id, base] of Object.entries(THEME_SKINS)) for (const mode of ['nativ
       floor(p.panel, p.secondary); hoop(p.accent);
       for (let i=0;i<5;i++) rect(100+i*60, 140+i%2*8, 48, 2, p.secondary, .16);
       break;
+    case 'rosegold':
+      stars(p.secondary, 40); mountains(p, 96, p.line); mountains(p, 120, p.raised, true);
+      for (const x of [58, 122, 358, 422]) {
+        rect(x - 1, 112, 3, 60, p.line);
+        path(`M${x} 78l14 10l-3 18l-11 8l-11 -8l-3 -18Z`, p.accent); path(`M${x} 84l8 6l-2 11l-6 5l-6 -5l-2 -11Z`, p.edge); rect(x - 2, 92, 4, 5, p.raised);
+        path(`M${x} 136l14 -8v8l-14 8ZM${x} 150l-14 -8v8l14 8Z`, p.edge);
+      }
+      floor(p.raised, p.edge); hoop(p.accent);
+      break;
+    case 'deepsea':
+      for (let i = 0; i < 7; i++) path(`M${40 + i * 66} 0h16l-30 120h-30Z`, p.raised);
+      for (let i = 0; i < 46; i++) { const s = 2 + Math.floor(rnd() * 4); rect(rnd() * 480, rnd() * 160, s, s, p.edge, .3 + rnd() * .5); }
+      for (const [x, y, k] of [[92, 62, 1], [146, 88, .7], [342, 48, .8], [398, 104, 1.1]]) { path(`M${x} ${y}h${18 * k}l${7 * k} ${5 * k}l${-7 * k} ${5 * k}h${-18 * k}l${-9 * k} ${6 * k}v${-22 * k}Z`, p.accent); rect(x + 15 * k, y + 2 * k, 2, 2, p.page); }
+      for (const x of [18, 44, 440, 466]) for (let y = 78; y < 172; y += 12) rect(x + (y / 12 % 2 ? 4 : 0), y, 5, 12, p.line);
+      floor(p.raised, p.edge); hoop(p.accent);
+      break;
+    case 'claycourt':
+      path('M206 96h68v-14h-10v-12h-12v-8h-24v8h-12v12h-10Z', p.accent); rect(196, 96, 88, 3, p.accent, .6); rect(208, 104, 64, 2, p.accent, .45);
+      mountains(p, 118, p.line);
+      path('M20 172v-52h22v-16h62v16h20v52ZM352 172v-44h16v-22h58v22h26v44Z', p.raised); path('M42 104h62v4h-62ZM368 106h58v4h-58Z', p.edge);
+      for (const x of [150, 322]) { rect(x, 118, 8, 54, p.line); rect(x - 14, 132, 6, 20, p.line); rect(x - 14, 146, 16, 6, p.line); rect(x + 16, 126, 6, 18, p.line); rect(x + 6, 140, 16, 6, p.line); }
+      floor(p.raised, p.accent, true); hoop(p.accent);
+      break;
     case 'winterland':
       stars(p.text, 65); mountains(p, 89, p.line); mountains(p, 115, p.edge, true);
       for (const x of [25, 67, 112, 357, 405, 451]) {

@@ -32,6 +32,8 @@ export type ThemeId = typeof STARTER_THEME_IDS[number]
   | 'sovereign'
   // Season Pass looks (retention/season.ts).
   | 'glitch' | 'frozen' | 'inferno'
+  // Bought in the Relic Shop (relics/weeklyLooks.ts).
+  | 'rosegold' | 'deepsea' | 'claycourt'
   // Holiday event looks (retention/holidayShop.ts).
   | 'haunted' | 'winterland';
 type Family = 'red' | 'orange' | 'gold' | 'green' | 'blue' | 'purple';
@@ -214,6 +216,27 @@ THEMES.push(
     shadow: '#070201',
     accent: { red: '#ff4d2e', orange: '#ff6b2d', gold: '#ffe066', green: '#c8e05a', blue: '#ffb347', purple: '#ff7a8a' },
     preview: { bg: '#140604', panel: '#22100a', line: '#a8401c', text: '#fff1e6', dim: '#f2c9a8', accent: '#ff6b2d', onAccent: '#140604', hi: '#ffe066', display: "'Oswald', sans-serif", body: "'Inter', sans-serif" },
+  },
+  {
+    id: 'rosegold', name: 'Rose Gold', blurb: 'Relic Shop: deep plum panels, rose gold lines and warm copper buttons.', shop: 'look-look-rosegold',
+    ramps: darkRamps({ floor: '#170c12', panel: '#26141d', panel2: '#2d1823', panel3: '#361d2a', raised: '#432535', line: '#613a4c', lineMid: '#a5677f', lineStrong: '#ffc9b8', dim: '#ecd0d3', text: '#fff4f0', bright: '#ffffff', ink: '#170c12' }),
+    shadow: '#170c12',
+    accent: { red: '#ff6b6b', orange: '#f0a08a', gold: '#ffd98a', green: '#7fd69a', blue: '#8cc4f0', purple: '#cfa8f0' },
+    preview: { bg: '#170c12', panel: '#26141d', line: '#a5677f', text: '#fff4f0', dim: '#ecd0d3', accent: '#f0a08a', onAccent: '#170c12', hi: '#ffd98a', display: "'Oswald', sans-serif", body: "'Inter', sans-serif" },
+  },
+  {
+    id: 'deepsea', name: 'Deep Sea', blurb: 'Relic Shop: dark teal water, pale foam lines and coral buttons.', shop: 'look-look-deepsea',
+    ramps: darkRamps({ floor: '#04121a', panel: '#0a212d', panel2: '#0d2836', panel3: '#103040', raised: '#153b4d', line: '#20566d', lineMid: '#368aa8', lineStrong: '#8be4f2', dim: '#c3e2ea', text: '#f0fbfd', bright: '#ffffff', ink: '#04121a' }),
+    shadow: '#04121a',
+    accent: { red: '#ff6b6b', orange: '#ff8a6b', gold: '#ffd98a', green: '#7fd69a', blue: '#8cc4f0', purple: '#cfa8f0' },
+    preview: { bg: '#04121a', panel: '#0a212d', line: '#368aa8', text: '#f0fbfd', dim: '#c3e2ea', accent: '#ff8a6b', onAccent: '#04121a', hi: '#ffd98a', display: "'Oswald', sans-serif", body: "'Inter', sans-serif" },
+  },
+  {
+    id: 'claycourt', name: 'Clay Court', blurb: 'Relic Shop: brown clay panels, sandy lines and burnt orange buttons.', shop: 'look-look-claycourt',
+    ramps: darkRamps({ floor: '#150d08', panel: '#261811', panel2: '#2d1d14', panel3: '#362319', raised: '#442d20', line: '#684532', lineMid: '#ad7048', lineStrong: '#ffd0a3', dim: '#ecd6c2', text: '#fff6ec', bright: '#ffffff', ink: '#150d08' }),
+    shadow: '#150d08',
+    accent: { red: '#ff6b6b', orange: '#f08548', gold: '#ffd98a', green: '#7fd69a', blue: '#8cc4f0', purple: '#cfa8f0' },
+    preview: { bg: '#150d08', panel: '#261811', line: '#ad7048', text: '#fff6ec', dim: '#ecd6c2', accent: '#f08548', onAccent: '#150d08', hi: '#ffd98a', display: "'Oswald', sans-serif", body: "'Inter', sans-serif" },
   },
   {
     id: 'haunted', name: 'Haunted', blurb: 'Spooky Season: a purple night, pumpkin-orange buttons and ghostly green glows.', shop: 'evt-halloween-theme',
