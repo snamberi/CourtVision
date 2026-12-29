@@ -13,7 +13,7 @@ beforeEach(() => {
   // Works out the win chance like the real background worker; every other worker stays silent.
   vi.stubGlobal('Worker', class {
     heard = new Set<(e: unknown) => void>();
-    postMessage(m: { id?: string; input?: Parameters<typeof pregameHomeChance>[0] }) { if (m?.input) { const home = pregameHomeChance(m.input, 12); setTimeout(() => this.heard.forEach(f => f({ data: { id: m.id, home } }))); } }
+    postMessage(m: { id?: string; input?: Parameters<typeof pregameHomeChance>[0] }) { if (m?.input) { worked++; const home = pregameHomeChance(m.input, 12); setTimeout(() => this.heard.forEach(f => f({ data: { id: m.id, home } }))); } }
     terminate() {} addEventListener(_: string, f: (e: unknown) => void) { this.heard.add(f); } removeEventListener(_: string, f: (e: unknown) => void) { this.heard.delete(f); }
   });
   localStorage.clear(); localStorage.setItem(FIRST_GAME_KEY, 'played');
@@ -29,6 +29,8 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
+/** How often a win chance was worked out. */
+let worked = 0;
 const wait = { timeout: 20_000 };
 const header = () => document.querySelector('.franchise-context')!.textContent!;
 const wins = () => document.querySelector('.fc-team strong')!.textContent;
@@ -61,8 +63,12 @@ describe('god mode in the real game', () => {
     expect(header()).toMatch(/Los Angeles.*\d-\d.*20\d\d-\d\d season/);
     expect(played()).toHaveLength(8);
     await waitFor(() => expect(strip().textContent).toMatch(/\d+%/), wait);
+    const chance = () => within(strip()).getByRole('button', { name: /Your win chance is/ }).getAttribute('aria-label'), first = chance(), asked = worked;
     await go('leagueSettings?sub=season');
     await go('leagueSettings?sub=cap');
+    // Two pages and two trips through the save later, the same game still shows the same chance, without working it out again.
+    await waitFor(() => expect(chance()).toBe(first), wait);
+    expect(worked).toBe(asked);
     // A league that counts shows none of it.
     expect(document.querySelector('.god-bar, .god-panel')).toBeNull();
 

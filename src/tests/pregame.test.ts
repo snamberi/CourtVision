@@ -34,6 +34,16 @@ describe('the header games list', () => {
     expect(Math.abs(chance - wins / n)).toBeLessThan(.13);
   });
 
+  it('always reads the same for the same game: asked again, from a saved league, or with god mode on and off again', () => {
+    const chance = (league: League) => pregameHomeChance(nextGameFor(league, team, null)!.input()!, 24);
+    const first = chance(fresh), god = (on: boolean): League => ({ ...fresh, settings: { ...fresh.settings, sandboxMode: on } });
+    expect(chance(fresh)).toBe(first);
+    expect(chance(JSON.parse(JSON.stringify(fresh)))).toBe(first);
+    expect(chance({ ...fresh, settings: { ...fresh.settings, seed: 987 } })).toBe(first);
+    expect(chance(god(true))).toBe(chance(god(true)));
+    expect(chance(god(false))).toBe(first);
+  });
+
   it('knows a much stronger team should win', () => {
     const next = nextGameFor(fresh, team, null)!, input = next.input()!;
     const better = input.home.seasons.map(p => ({ ...p, attributes: { ...p.attributes, offense: Object.fromEntries(Object.entries(p.attributes.offense).map(([k, v]) => [k, Math.min(99, v + 12)])) as unknown as typeof p.attributes.offense } }));
