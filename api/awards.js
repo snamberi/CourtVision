@@ -4524,6 +4524,47 @@ try {
 	window.addEventListener(LIKENESS_EVENT, () => {});
 } catch {}
 //#endregion
+//#region src/simulation/teamDesigns.ts
+const jersey$1 = (id, name, price = 0) => ({
+	id,
+	name,
+	price,
+	key: price ? `team-jersey-${id}` : null
+});
+const court = (id, name, price) => ({
+	id,
+	name,
+	price,
+	key: `team-court-${id}`
+});
+const JERSEY_DESIGNS = [
+	jersey$1("classic", "Classic"),
+	jersey$1("stripe", "Chest stripe"),
+	jersey$1("split", "Split panel"),
+	jersey$1("pinstripe", "Pinstripes", 800),
+	jersey$1("hoops", "Hoops", 800),
+	jersey$1("sides", "Side panels", 1e3),
+	jersey$1("sash", "Sash", 1e3),
+	jersey$1("chevron", "Chevron", 1e3),
+	jersey$1("checker", "Checkers", 1200),
+	jersey$1("waves", "Waves", 1200),
+	jersey$1("bolt", "Lightning", 1500),
+	jersey$1("stars", "Stars", 1500),
+	jersey$1("fade", "Fade", 2e3)
+];
+const COURT_DESIGNS = [
+	court("stripes", "Stripes", 800),
+	court("rings", "Rings", 1e3),
+	court("diamonds", "Diamonds", 1e3),
+	court("rays", "Sunburst", 1200),
+	court("peaks", "Mountains", 1200),
+	court("waves", "Waves", 1200),
+	court("bolts", "Lightning", 1500),
+	court("skyline", "Skyline", 2e3)
+];
+new Set(JERSEY_DESIGNS.map((d) => d.id));
+new Set(COURT_DESIGNS.map((d) => d.id));
+//#endregion
 //#region src/visuals/playerSprite.ts
 const HAIR_STYLES = [
 	"bald",

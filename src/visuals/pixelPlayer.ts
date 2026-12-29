@@ -1,3 +1,4 @@
+import { jerseyPattern } from '../simulation/teamDesigns';
 import { drawPlayerHead } from './arcadeHead';
 import { PixelMask } from './pixelMask';
 import { mix, playerTraits, type SpriteGrid, type SpriteOptions } from './playerSprite';
@@ -81,15 +82,20 @@ function drawFist(rect: Stamp, x: number, y: number, t: HeadPalette, far: boolea
 function uniformTorso(rect: Stamp, kit: ClothPalette, trim: ClothPalette, style: SpriteOptions['jerseyStyle']) {
   // A roomy tank: straps over the traps, deep armholes, the body tucked loosely into the waistband.
   const tank = new PixelMask().shape([[40, 46], [46, 46], [48, 50], [54, 50], [56, 46], [61, 46], [62, 50], [63, 54], [62, 60], [62, 66], [39, 66], [39, 60], [39, 55], [41, 51]]);
-  tank.paint(rect, (x, y) => {
+  const fold = (x: number, y: number): 'deep' | 'shade' | 'light' | 'base' => {
     const right = tank.reach(x, y, 1, 0, 6);
-    if (right < 2) return kit.deep;
-    if (right < 5) return kit.shade;
+    if (right < 2) return 'deep';
+    if (right < 5) return 'shade';
     // Folds hang from the armholes and gather at the waist.
-    if ((x - 41) === Math.floor((y - 56) / 2) && y > 57) return kit.shade;
-    if (y > 62 && (x + y) % 9 < 2) return kit.shade;
-    if (x > 41 && x < 44 && y > 52 && y < 62) return kit.light;
-    return kit.base;
+    if ((x - 41) === Math.floor((y - 56) / 2) && y > 57) return 'shade';
+    if (y > 62 && (x + y) % 9 < 2) return 'shade';
+    if (x > 41 && x < 44 && y > 52 && y < 62) return 'light';
+    return 'base';
+  };
+  // A bought pattern puts the trim colour on the same folds, softer behind the number so it stays easy to read.
+  tank.paint(rect, (x, y) => {
+    const tone = fold(x, y), k = jerseyPattern(style, x - 39, y - 46), quiet = x > 43 && x < 58 && y > 52 && y < 63;
+    return k > 0 ? mix(kit[tone], trim[tone], quiet ? k * .4 : k) : kit[tone];
   });
   if (style === 'stripe') {
     rect(41, 52, 21, 1, trim.base); rect(40, 64, 22, 1, trim.base); rect(58, 52, 4, 1, trim.shade); rect(58, 64, 4, 1, trim.shade);

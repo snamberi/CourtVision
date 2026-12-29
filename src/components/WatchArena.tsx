@@ -1,3 +1,4 @@
+import { CourtDesign } from './CourtDesign';
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { equippedFloor } from '../profile/profile';
 import { formatSeasonYear } from '../simulation/calendar';
@@ -21,6 +22,8 @@ interface ArenaProps {
   beat?: number;
   fill?: number;
   loud?: number;
+  /** Everyone in the home colour (an arena night). */
+  colorOut?: boolean;
   mascot?: number;
   rivalry?: boolean;
   building?: { name: string; suites: number };
@@ -117,6 +120,7 @@ function Floor({ id, home, identity, rivalry, awayTrim }: { id: string; home: Te
     {[31, 969].map(x => <g key={x} transform={`translate(${x - 25} 98)`}><TeamMark logo={identity.logo} fill={secondary} accent={primary} /></g>)}
     <rect x="62" y="85" width="876" height="450" fill={`url(#${id}-${style})`} />
     {style === 'parquet' && <rect x="62" y="85" width="876" height="450" fill="#ffce89" opacity=".22" />}
+    {identity.courtDesign && <CourtDesign design={identity.courtDesign} paint={courtPaint} trim={courtApron} />}
     <path d="M62 238H239V382H62ZM938 238H761V382H938Z" fill={courtPaint} opacity=".97" />
     <path d="M62 238H239V245H62ZM938 238H761V245H938Z" fill={white} opacity=".06" />
     <CourtLines line={line} lane={lane} />
@@ -212,7 +216,7 @@ function StaticLayer({ children, floor=false }: { children: ReactNode; floor?: b
 }
 
 // Seat colors and attendance stay fixed across replays, independent of the simulation seed.
-function Crowd({ id, primary, secondary, fill, loud }: { id: string; primary: string; secondary: string; fill: number; loud: number }) {
+function Crowd({ id, primary, secondary, fill, loud, colorOut }: { id: string; primary: string; secondary: string; fill: number; loud: number; colorOut: boolean }) {
   const active: ReactNode[] = [];
   const fan = (x: number, y: number, opacity: number, back = false, section = false) => {
     const mix = Math.imul(x + 191, 14879137) ^ Math.imul(y + 213, 73428767);
@@ -220,7 +224,7 @@ function Crowd({ id, primary, secondary, fill, loud }: { id: string; primary: st
     const index = (n >>> 4) % (back ? 8 : 16) + (back ? 16 : 0);
     const club = section && loud > 0;
     const shade = (n >>> 11) % 12;
-    const color = club || shade < 4 ? primary : shade === 4 ? secondary : shirts[(n >>> 8) % shirts.length];
+    const color = club || colorOut || shade < 4 ? primary : shade === 4 ? secondary : shirts[(n >>> 8) % shirts.length];
     const key = x * 1000 + y;
     if (!club && (n % 1000) / 1000 >= fill) return <use key={key} x={x} y={y} href={`#${id}-chair`} />;
     const fy = y + (n >>> 12) % 3;
@@ -235,7 +239,7 @@ function Crowd({ id, primary, secondary, fill, loud }: { id: string; primary: st
     return null;
   };
   return <g shapeRendering="crispEdges">
-    <StaticLayer key={[id, primary, secondary, fill, loud].join(':')}>
+    <StaticLayer key={[id, primary, secondary, fill, loud, colorOut].join(':')}>
       <CrowdDefs id={id} />
       <rect x="-140" y="-175" width="1280" height="865" fill="#12101b" />
       {[-175, 601].map(y => <g key={y} transform={`translate(-140 ${y})`}>
@@ -292,13 +296,13 @@ function ScorersTable({ name, primary, secondary }: { name: string; primary: str
   </g>;
 }
 
-const Bowl = memo(function Bowl({ homeId, name, identity, awayTrim, id, fill, loud, rivalry, arenaName, suites }: {
+const Bowl = memo(function Bowl({ homeId, name, identity, awayTrim, id, fill, loud, colorOut, rivalry, arenaName, suites }: {
   homeId: string; name: string; identity: TeamIdentity; awayTrim: string; id: string;
-  fill: number; loud: number; rivalry: boolean; arenaName: string; suites: number;
+  fill: number; loud: number; colorOut: boolean; rivalry: boolean; arenaName: string; suites: number;
 }) {
   const { primary, secondary, bannerPlacement, championshipYears } = identity;
   return <>
-    <Crowd id={id} primary={primary} secondary={secondary} fill={fill} loud={loud} />
+    <Crowd id={id} primary={primary} secondary={secondary} fill={fill} loud={loud} colorOut={colorOut} />
     <StaticLayer floor key={JSON.stringify([homeId,name,identity,awayTrim,rivalry])}>
       <Floor id={id} home={{ teamId: homeId, name }} identity={identity} awayTrim={awayTrim} rivalry={rivalry} />
     </StaticLayer>
@@ -333,10 +337,10 @@ const TableLights=memo(function TableLights({beat,accent}:{beat:number;accent:st
   </g>;
 });
 
-export function Arena({ home, identity, awayKit, id, hype, beat=0, fill = 1, loud = 0, rivalry = false, building }: ArenaProps) {
+export function Arena({ home, identity, awayKit, id, hype, beat=0, fill = 1, loud = 0, colorOut = false, rivalry = false, building }: ArenaProps) {
   return <g className="court-bowl" data-cheer={Math.min(3, Math.floor(hype * 3.4))}>
     <Bowl homeId={home.teamId} name={home.name} identity={identity} awayTrim={awayKit.secondary} id={id}
-      fill={fill} loud={loud} rivalry={rivalry} arenaName={identity.arenaName || building?.name || ''} suites={building?.suites ?? 0} />
+      fill={fill} loud={loud} colorOut={colorOut} rivalry={rivalry} arenaName={identity.arenaName || building?.name || ''} suites={building?.suites ?? 0} />
     <TableLights beat={beat} accent={identity.secondary}/>
   </g>;
 }

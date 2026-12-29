@@ -1,3 +1,4 @@
+import { jerseyPatternSmall } from '../simulation/teamDesigns';
 import { playerTraits, mix, gridToPaths, type HairStyle, type BeardStyle, type HatStyle, type SpritePath } from './playerSprite';
 import type { ActionLook, Pose } from './actionSprites';
 import { PLAYER_PIXEL_SCALE, RIG_X_SCALE, RIG_Y_SCALE } from './pixelPlayer';
@@ -99,6 +100,7 @@ function buildUpper(look: ActionLook, view: CourtView): Upper {
   rect(jl, 22, jr - jl + 1, 9, kit);
   rect(jl, 23, 1, 8, kitLight);
   rect(jr - 1, 23, 2, 8, kitDark);
+  for (let py = 23; py < 31; py++) for (let px = jl; px <= jr; px++) if (jerseyPatternSmall(look.jerseyStyle, px - jl, jr - jl + 1, py - 22)) rect(px, py, 1, 1, trim);
   if (!side) {
     // Tank straps and armholes, a V (front) or round (back) collar.
     rect(jl, 22, 3, 1, trim); rect(jr - 2, 22, 3, 1, trim);

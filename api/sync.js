@@ -130,6 +130,10 @@ function mergeFeats50(a, b) {
 	}]));
 }
 //#endregion
+//#region src/relics/nightPasses.ts
+/** Season passes for arena nights: the last 12, about 25 bytes each. */
+const cleanNights = (raw) => Array.isArray(raw) ? [...new Set(raw.filter((x) => typeof x === "string" && x.length <= 90))].slice(-12) : [];
+//#endregion
 //#region src/relics/statueCode.ts
 const ORDER$1 = "bsg";
 const metalRank = (m) => ORDER$1.indexOf(m);
@@ -1314,6 +1318,7 @@ function loadRelics(read = localRead) {
 				...r,
 				...r.coinFlow ? { coinFlow: cleanFlow(r.coinFlow) } : {},
 				...r.statues ? { statues: cleanStatues(r.statues) } : {},
+				...r.nights ? { nights: cleanNights(r.nights) } : {},
 				deliveries: cleanDeliveries(r.deliveries),
 				adRewards: cleanAdRewards(r.adRewards),
 				gems: gemBalance(r),
@@ -1496,6 +1501,7 @@ function mergeRelics(a, b) {
 		coins: Math.max(0, base.coins - unseenSpending(...flows)),
 		...Object.keys(coinFlow).length ? { coinFlow } : {},
 		...a.statues || b.statues ? { statues: mergeStatues(base.statues, other.statues) } : {},
+		...a.nights || b.nights ? { nights: cleanNights([...other.nights ?? [], ...base.nights ?? []]) } : {},
 		adRewards: cleanAdRewards([...cleanAdRewards(a.adRewards), ...cleanAdRewards(b.adRewards)]),
 		gemLedger,
 		gems: gemBalance({ gemLedger }),
@@ -7221,6 +7227,47 @@ function likenessCode(look) {
 	while (compact.length && compact[compact.length - 1] == null) compact.pop();
 	return `CVL1.${btoa(JSON.stringify(compact)).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_")}`;
 }
+//#endregion
+//#region src/simulation/teamDesigns.ts
+const jersey$1 = (id, name, price = 0) => ({
+	id,
+	name,
+	price,
+	key: price ? `team-jersey-${id}` : null
+});
+const court = (id, name, price) => ({
+	id,
+	name,
+	price,
+	key: `team-court-${id}`
+});
+const JERSEY_DESIGNS = [
+	jersey$1("classic", "Classic"),
+	jersey$1("stripe", "Chest stripe"),
+	jersey$1("split", "Split panel"),
+	jersey$1("pinstripe", "Pinstripes", 800),
+	jersey$1("hoops", "Hoops", 800),
+	jersey$1("sides", "Side panels", 1e3),
+	jersey$1("sash", "Sash", 1e3),
+	jersey$1("chevron", "Chevron", 1e3),
+	jersey$1("checker", "Checkers", 1200),
+	jersey$1("waves", "Waves", 1200),
+	jersey$1("bolt", "Lightning", 1500),
+	jersey$1("stars", "Stars", 1500),
+	jersey$1("fade", "Fade", 2e3)
+];
+const COURT_DESIGNS = [
+	court("stripes", "Stripes", 800),
+	court("rings", "Rings", 1e3),
+	court("diamonds", "Diamonds", 1e3),
+	court("rays", "Sunburst", 1200),
+	court("peaks", "Mountains", 1200),
+	court("waves", "Waves", 1200),
+	court("bolts", "Lightning", 1500),
+	court("skyline", "Skyline", 2e3)
+];
+new Set(JERSEY_DESIGNS.map((d) => d.id));
+new Set(COURT_DESIGNS.map((d) => d.id));
 //#endregion
 //#region src/visuals/playerSprite.ts
 const HAIR_STYLES = [

@@ -1,5 +1,6 @@
 import { LOGO_MARKS, teamTheme } from './teamColors';
 import type { LeagueTeam } from './league';
+import { isCourtDesign, isJerseyStyle, type CourtDesignId, type JerseyStyle } from './teamDesigns';
 
 export const LOGO_STYLES = LOGO_MARKS;
 export interface TeamIdentity {
@@ -14,7 +15,9 @@ export interface TeamIdentity {
   centerMark?: 'crest' | 'initials' | 'none';
   bannerPlacement?: 'left' | 'right' | 'hidden';
   championshipYears?: string[];
-  jerseyStyle: 'classic' | 'stripe' | 'split';
+  jerseyStyle: JerseyStyle;
+  /** Paint over the floor (teamDesigns.ts); left out for a plain floor. */
+  courtDesign?: CourtDesignId;
 }
 const validColor = (value: unknown, fallback: string) => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
 export function resolveTeamIdentity(team: Pick<LeagueTeam, 'teamId' | 'name' | 'identity'>): TeamIdentity {
@@ -32,6 +35,7 @@ export function resolveTeamIdentity(team: Pick<LeagueTeam, 'teamId' | 'name' | '
     centerMark: identity?.centerMark === 'none' || identity?.centerMark === 'initials' ? identity.centerMark : 'crest',
     bannerPlacement: identity?.bannerPlacement === 'right' || identity?.bannerPlacement === 'hidden' ? identity.bannerPlacement : 'left',
     championshipYears: identity?.championshipYears,
-    jerseyStyle: identity?.jerseyStyle === 'stripe' || identity?.jerseyStyle === 'split' ? identity.jerseyStyle : 'classic',
+    jerseyStyle: isJerseyStyle(identity?.jerseyStyle) ? identity.jerseyStyle : 'classic',
+    ...(isCourtDesign(identity?.courtDesign) ? { courtDesign: identity.courtDesign } : {}),
   };
 }

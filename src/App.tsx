@@ -1,3 +1,4 @@
+import { nightKeys } from './arena/arenaNight';
 import './components/extrasRooms.css';
 import './components/rosterWorkspace.css';
 import { LeagueAwardProvider } from './components/AwardStudio';
@@ -2714,7 +2715,7 @@ function App() {
                 // An owner with a big enough legacy dresses his coach in the gold suit (Owner's Box reward).
                 const gold = !!league.owner && ownerBest() >= OWNER_REWARD.goldSuit;
                 const look = (t?: typeof homeTeam) => t?.coachIdentity ? { ...coachLook(t.coachIdentity.coachId, t.coachIdentity.age), ...(gold && t.teamId === league.owner?.teamId ? { outfit: 'suit' as const, suit: '#c9a227' } : {}) } : undefined;
-                return { arena: arenaLevels(homeTeam), duos: new Set([...duoKeys(homeTeam), ...duoKeys(awayTeam)]), rivalryWeek: rw && controlledTeamId ? { hype: rivalryHype(league, controlledTeamId, rw) } : null,
+                return { arena: arenaLevels(homeTeam), night: homeTeam && homeTeam.teamId === controlledTeamId ? nightKeys(league.origin?.seed, homeTeam.teamId, league.season ?? '', scheduled?.id ?? activeResult.seed ?? '') : null, duos: new Set([...duoKeys(homeTeam), ...duoKeys(awayTeam)]), rivalryWeek: rw && controlledTeamId ? { hype: rivalryHype(league, controlledTeamId, rw) } : null,
                   coaches: { home: look(homeTeam), away: look(awayTeam) },
                   ...(league.owner && homeTeam?.teamId === league.owner.teamId ? { building: { name: league.owner.arena.name, suites: league.owner.arena.suites } } : {}) };
               })() : undefined}

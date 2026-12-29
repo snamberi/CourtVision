@@ -1,0 +1,8 @@
+.team-designs { grid-column: 1 / -1; display: grid; gap: 9px; min-width: 0; }
+.team-designs h4 { margin: 4px 0 0; }
+.team-designs h4 small { font-weight: 400; opacity: .75; }
+.team-design-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; }
+.team-design-row > button { flex: none; display: grid; justify-items: center; align-content: end; gap: 3px; min-width: 92px; padding: 8px; }
+.team-design-row > button.active { outline: 2px solid var(--menu-accent, var(--c-border-ff9a3a, #ff9a3a)); outline-offset: -2px; }
+.team-design-row small { opacity: .8; font-size: .78rem; }
+.team-design-buy { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
