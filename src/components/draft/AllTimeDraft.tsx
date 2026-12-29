@@ -1,5 +1,5 @@
+import { PageBanner } from '../page/PageBanner';
 import { displayRating } from '../../simulation/engine/overall';
-import { OfficeArt } from '../OfficeDisplay';
 import '../extrasRooms.css';
 import { challengePrefs, saveChallengePrefs, type Level } from '../../retention/challenge';
 import { LevelPicker } from '../ChallengeOptions';
@@ -91,10 +91,8 @@ export function AllTimeDraft({ onExit, onStart }: { onExit: () => void; onStart:
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); setBusy(null); }
   };
 
-  const header = <header className="hunt-top">
-    <button className="hunt-exit" onClick={onExit}><PixelIcon name="exit" size={16} /> Main Menu</button>
-    <OfficeArt name="mini-dailyDraft" /><div className="hunt-title"><span className="pixel-eyebrow">06 / DRAFT</span><h1>All-Time Draft</h1></div>
-  </header>;
+  const header = <PageBanner scene="draft" title="All-Time Draft" note={state ? undefined : 'Every player in history, thirteen rounds.'} slim={!!state} className="menu-banner"
+    corner={<button className="page-side" onClick={onExit}><PixelIcon name="exit" size={16} /> Main Menu</button>} />;
   if (error) return <div className="hunt extras-room draft">{header}<p className="empty-state">{error}</p></div>;
   if (!h || !base || busy) return <div className="hunt extras-room draft">{header}<p className="hint-text" role="status">{busy}</p></div>;
   if (!state) return <div className="hunt extras-room draft">{header}<Setup h={h} teams={base.league.teams.map(t => ({ id: t.teamId, name: t.name })).sort((a, b) => a.name.localeCompare(b.name))} saved={saved} onResume={s => { setState(s); }} onStart={begin} /></div>;

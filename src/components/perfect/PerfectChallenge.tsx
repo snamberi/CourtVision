@@ -1,5 +1,6 @@
 import { Tip } from '../page/Tip';
 import { displayRating } from '../../simulation/engine/overall';
+import { Fold, FoldList, RowArt } from '../page/Fold';
 import { MenuHeading } from '../menu/MenuScreen';
 import { useConfirmation } from '../useConfirmation';
 import '../modeRooms.css';
@@ -231,30 +232,26 @@ function Hub({ h, records, onStart, onWhatIf, onBattle }: { h: NbaHistory; recor
   const mult = challengeMultiplier(prefs.level, prefs.view);
   return <section className="p820-hub">
     <BoardUpdateNotice />
-    <section className="p820-quickstart"><h2>Quick start</h2><p>Draft ten players, go 82–0, and sweep all four playoff rounds. This run uses Rookie difficulty, visible ratings, and untimed picks.</p><button className="arena-gold" onClick={() => onStart('quick', Math.floor(Math.random() * 1_000_000_000), undefined, { level: 'rookie', view: { numbers: true, colors: true }, catOpts: { tips: true, clock: false, mixed: false } })}>Start my first run</button></section>
-    <details className="p820-setup-details"><summary>Customize difficulty & draft rules</summary>
-    <div className="p820-options">
-      <div><h3 className="hunt-subhead">Difficulty</h3><LevelPicker value={prefs.level} onChange={level => set({ level })} blurbs={LEVEL_BLURB} /></div>
-      <div><h3 className="hunt-subhead">Challenge yourself</h3><ViewToggles value={prefs.view} onChange={view => set({ view })} note={`Ratings shown: scores ×0.9. Colours hidden: scores ×1.1. This run: score ×${mult}. The Daily always uses the standard view.`} /></div>
-    </div>
-    <div className="p820-catopts">
-      <h3 className="hunt-subhead">Category Draft options</h3>
-      <label><input type="checkbox" checked={!!catOpts.tips} onChange={e => setCatOpts({ ...catOpts, tips: e.target.checked })} /> <b>Scouting tips</b> <small>a scout's word on each player ("Floor general", "Rim protector"), no numbers · score ×{OPTION_MULTIPLIER.tips}</small></label>
-      <label><input type="checkbox" checked={!!catOpts.clock} onChange={e => setCatOpts({ ...catOpts, clock: e.target.checked })} /> <b>Shot clock</b> <small>{SHOT_CLOCK} seconds a pick, or a random player · score ×{OPTION_MULTIPLIER.clock}</small></label>
-      <label><input type="checkbox" checked={!!catOpts.mixed} onChange={e => setCatOpts({ ...catOpts, mixed: e.target.checked })} /> <b>Mixed rolls</b> <small>half the rolls are two categories at once ("Lakers × 90s players") · score ×{OPTION_MULTIPLIER.mixed}</small></label>
-    </div>
-    </details>
-    <details className="p820-setup-details"><summary>All game modes · daily, weekly & custom drafts</summary>
+    <section className="p820-quickstart page-next"><RowArt name="ball" /><span><strong>Quick start</strong><small>Ten players, ratings shown, no timer.</small></span><button className="page-main" onClick={() => onStart('quick', Math.floor(Math.random() * 1_000_000_000), undefined, { level: 'rookie', view: { numbers: true, colors: true }, catOpts: { tips: true, clock: false, mixed: false } })}><PixelIcon name="play" size={16} /> {records.runs ? 'Start a quick run' : 'Start my first run'}</button></section>
+    <h2 className="page-part">Today and this week</h2>
     <div className="p820-modes">
+      <button className="p820-mode p820-daily" onClick={() => onStart(daily.mode, daily.seed, today)}>
+        <span className="hunt-mode-icon"><ModeIcon mode="perfect-daily" size={64} /></span><b>Daily 82-0</b>
+        <small>Today: {MODE_INFO[daily.mode].name}. Same spins for everyone, best try counts. {perfectHardWeek(week) ? 'Tougher opponents.' : 'Original opponent rules.'}</small>
+        <em>{todayBest ? `Best today: ${todayBest.w}-${todayBest.l} · ${todayBest.score.toLocaleString()}` : 'Play today'}</em></button>
       <button className="p820-mode p820-weekly" onClick={() => onStart('category', weekSeed(week), undefined, { weekly: week, catOpts })}>
         <span className="p820-new-tag">THIS WEEK</span>
         <span className="hunt-mode-icon"><ModeIcon mode="perfect-weekly" size={64} /></span><b>Weekly Category Challenge</b>
-        <small>Everyone's starters come from <strong>{weekCat.name}</strong> (tier {weekCat.tier}, ×{TIER_MULTIPLIER[weekCat.tier]}). Same bench rolls for everyone; your best try counts on the weekly board. {perfectHardWeek(week) ? 'Tougher opponents.' : 'Original opponent rules.'}</small>
+        <small>Starters from <strong>{weekCat.name}</strong> (tier {weekCat.tier}, ×{TIER_MULTIPLIER[weekCat.tier]}). Your best try counts. {perfectHardWeek(week) ? 'Tougher opponents.' : 'Original opponent rules.'}</small>
         <em>{weekBest ? `Best this week: ${weekBest.w}-${weekBest.l} · ${weekBest.score.toLocaleString()}` : 'Play this week'}</em></button>
       <button className="p820-mode p820-weekly" onClick={() => onStart('quick', Math.floor(Math.random() * 1_000_000_000), undefined, { ...prefs, rule: weekRule })}>
         <span className="p820-new-tag">WEEKLY RULE</span>
         <span className="hunt-mode-icon"><ModeIcon mode="perfect-rule" size={64} /></span><b>Quick Spin: {ERA_RULES[weekRule].name}</b>
         <small>This week, {ERA_RULES[weekRule].blurb}. A new rule every Monday.</small><em>Start</em></button>
+    </div>
+    <FoldList label="More of 82-0">
+      <Fold title="More drafts" icon="wheel" note="Category Roll, Slot Spin, Franchise Spin, battles and what-ifs" open={building || !!whatIf || undefined}>
+    <div className="p820-modes">
       {(['category', 'slots', 'quick', 'franchise'] as PerfectMode[]).map(m => <button key={m} className={`p820-mode ${isCategoryMode(m) ? 'p820-mode-new' : ''}`} onClick={() => onStart(m, Math.floor(Math.random() * 1_000_000_000), undefined, { ...prefs, catOpts })}>
         {isCategoryMode(m) && <span className="p820-new-tag">NEW</span>}
         <span className="hunt-mode-icon"><ModeIcon mode={`perfect-${m}`} size={64} /></span><b>{MODE_INFO[m].name}</b><small>{MODE_INFO[m].blurb}</small><em>Start</em></button>)}
@@ -268,15 +265,24 @@ function Hub({ h, records, onStart, onWhatIf, onBattle }: { h: NbaHistory; recor
         <span className="hunt-mode-icon"><ModeIcon mode="perfect-battle" size={64} /></span><b>Draft Battle</b>
         <small>One category, two GMs, a snake draft. Then your eight against theirs in a best-of-seven. Play an AI rival GM or a friend on this device.</small>
         <em>{battles.played ? `${battles.won}-${battles.played - battles.won} in battles` : 'Start'}</em></button>
-      <button className="p820-mode p820-daily" onClick={() => onStart(daily.mode, daily.seed, today)}>
-        <span className="hunt-mode-icon"><ModeIcon mode="perfect-daily" size={64} /></span><b>Daily 82-0</b>
-        <small>Today: {MODE_INFO[daily.mode].name}. The same spins for everyone; your best try counts on the weekly board. {perfectHardWeek(week) ? 'Tougher opponents.' : 'Original opponent rules.'}</small>
-        <em>{todayBest ? `Best today: ${todayBest.w}-${todayBest.l} · ${todayBest.score.toLocaleString()}` : 'Play today'}</em></button>
     </div>
     {building && <CustomBuilder h={h} onPlay={custom => onStart('category', Math.floor(Math.random() * 1_000_000_000), undefined, { ...prefs, catOpts, custom })} />}
     <WhatIfRows open={whatIf} onOpen={setWhatIf} />
     {whatIf && <WhatIfSetup key={whatIf} h={h} kind={whatIf} records={records} numbers={!!prefs.view?.numbers} onPlay={w => onWhatIf(w, prefs)} />}
-    </details>
+      </Fold>
+      <Fold title="Difficulty and draft rules" icon="dial" note={`Score ×${mult} with your picks`}>
+    <div className="p820-options">
+      <div><h3 className="hunt-subhead">Difficulty</h3><LevelPicker value={prefs.level} onChange={level => set({ level })} blurbs={LEVEL_BLURB} /></div>
+      <div><h3 className="hunt-subhead">Challenge yourself</h3><ViewToggles value={prefs.view} onChange={view => set({ view })} note={`Ratings shown: scores ×0.9. Colours hidden: scores ×1.1. This run: score ×${mult}. The Daily always uses the standard view.`} /></div>
+    </div>
+    <div className="p820-catopts">
+      <h3 className="hunt-subhead">Category Draft options</h3>
+      <label><input type="checkbox" checked={!!catOpts.tips} onChange={e => setCatOpts({ ...catOpts, tips: e.target.checked })} /> <b>Scouting tips</b> <small>a scout's word on each player ("Floor general", "Rim protector"), no numbers · score ×{OPTION_MULTIPLIER.tips}</small></label>
+      <label><input type="checkbox" checked={!!catOpts.clock} onChange={e => setCatOpts({ ...catOpts, clock: e.target.checked })} /> <b>Shot clock</b> <small>{SHOT_CLOCK} seconds a pick, or a random player · score ×{OPTION_MULTIPLIER.clock}</small></label>
+      <label><input type="checkbox" checked={!!catOpts.mixed} onChange={e => setCatOpts({ ...catOpts, mixed: e.target.checked })} /> <b>Mixed rolls</b> <small>half the rolls are two categories at once ("Lakers × 90s players") · score ×{OPTION_MULTIPLIER.mixed}</small></label>
+    </div>
+      </Fold>
+      <Fold title="Your records" icon="shelf" note={records.best ? `Best ${records.best.w}-${records.best.l} · ${records.runs} runs` : 'No run yet'}>
     <div className="p820-records">
       <span><b>{records.best ? `${records.best.w}-${records.best.l}` : '—'}</b><small>Best record (all rules)</small></span>
       {legacyPerfectWins(records) > 0 && <span><b>{legacyPerfectWins(records)} wins</b><small>Your legacy record</small></span>}
@@ -289,7 +295,9 @@ function Hub({ h, records, onStart, onWhatIf, onBattle }: { h: NbaHistory; recor
     </div>
     <CategoryBook records={records} />
     <RecordBookPanel />
-    <details className="hunt-how"><summary>How scoring and rewards work</summary>
+      </Fold>
+      <Fold title="Scoring and rewards" icon="chart" note="What a win, a sweep and 82-0 are worth">
+        <div className="hunt-how">
       <ul>
         <li>Every win: {SCORE.win} points plus the margin (up to {SCORE.marginCap}). Beating a boss team: +{SCORE.boss}.</li>
         <li>Playoff win: +{SCORE.playoffWin}; a sweep: +{SCORE.sweep}; the title: +{SCORE.title.toLocaleString()}.</li>
@@ -304,7 +312,9 @@ function Hub({ h, records, onStart, onWhatIf, onBattle }: { h: NbaHistory; recor
         <li>Coaches have eras: a run-and-gun coach beats the slow 1990s, the triangle wins grinders, a five-out coach is lost without a three-point line. ±2 to your team that game.</li>
         <li>Every game is played under the rules of the opponent's era, and ratings are ranked within each season, so a 1965 star and a 2016 star stand on the same scale.</li>
         <li>Rewards: the <b>Undefeated</b> title and profile frame for 82-0; the gold <b>Perfection</b> title and frame for 98-0. Trophy Road points for your best season, titles and perfect seasons.</li>
-      </ul></details>
+      </ul></div>
+      </Fold>
+    </FoldList>
   </section>;
 }
 

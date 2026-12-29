@@ -1,3 +1,4 @@
+import { PageBanner } from '../page/PageBanner';
 import { useEffect, useState } from 'react';
 import { modesIn, type ArcadeTabId, type ModeEntry } from '../../menu/modeCatalog';
 import { ARCADE_GROUPS } from '../../menu/arcadeGroups';
@@ -46,7 +47,7 @@ export function MinigamesHub({ onOpen, busy }: { onOpen: (entry: ModeEntry) => v
   }, []);
   const visible = games.filter(e => inFilter(e, filter));
   return <div className="arena-minis">
-    <div className="arena-heading"><h1>Minigames</h1></div>
+    <PageBanner scene="arcade" title="Minigames" note="A few minutes, one more try." className="menu-banner" />
     <div className="arena-filters" role="group" aria-label="Filter minigames">{filters.map(f =>
       <button type="button" key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>
         {f}

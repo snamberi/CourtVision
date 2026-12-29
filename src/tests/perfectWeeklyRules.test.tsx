@@ -104,7 +104,6 @@ it('shows the preserved legacy record in the 82-0 hub and starts a tougher Daily
   render(<PerfectChallenge onExit={() => {}} />);
   expect(await screen.findByText('Your legacy record', {}, { timeout: 15_000 })).toBeTruthy();
   expect(screen.getByText('67 wins')).toBeTruthy();
-  fireEvent.click(screen.getByText('All game modes · daily, weekly & custom drafts'));
   fireEvent.click(screen.getByRole('button', { name: /Daily 82-0/ }));
   expect(loadPerfectRun()).toMatchObject({ daily: tougherDay, harderOpponents: true });
   expect(legacyPerfectWins(loadPerfectRecords())).toBe(67);
