@@ -11,6 +11,7 @@ import { hasPlayed } from '../../tutorial/firstGame';
 import { Modal } from '../Modal';
 import { PixelIcon } from '../PixelIcon';
 import { needsThemeChoice, ThemeWelcome } from '../ThemePicker';
+import { ChestAndSpins } from './ChestAndSpins';
 import { TodayGoals } from './TodayGoals';
 
 const primaryModes = ['franchise', 'career'].map(id => modeById(id)!);
@@ -25,9 +26,10 @@ interface Props {
   busy: string | null;
   playerTools?: ReactNode;
   onWeek?: () => void;
+  onSpins?: () => void;
 }
 
-export function PlayHub({ design = 'fieldhouse', onOpen, onContinue, onResume, saves, busy, playerTools, onWeek = () => {} }: Props) {
+export function PlayHub({ design = 'fieldhouse', onOpen, onContinue, onResume, saves, busy, playerTools, onWeek = () => {}, onSpins = () => {} }: Props) {
   const [options, setOptions] = useState<ModeEntry | null>(null);
   // Nobody picks a look before their first game any more: it is offered here until they do.
   const [look, setLook] = useState<'offer' | 'open' | null>(() => (needsThemeChoice() && hasPlayed() ? 'offer' : null));
@@ -75,6 +77,7 @@ export function PlayHub({ design = 'fieldhouse', onOpen, onContinue, onResume, s
       </button>)}
     </div>
     <TodayGoals busy={!!busy} onOpen={onOpen} onFranchise={latest ? () => onResume(latest.id) : undefined} onWeek={onWeek} />
+    <ChestAndSpins design={design} onSpins={onSpins} />
     <button className="arena-row" type="button" disabled={!!busy} onClick={() => onOpen(modeById('ranked')!)}>
       <span className="arena-mode-icon"><PixelIcon name="podium" size={20} /></span>
       <span className="arena-row-copy"><strong>Ranked</strong><small>Enter this week’s Ranked Hunt and climb the season standings.</small></span>

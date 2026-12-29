@@ -16,6 +16,7 @@ import { weekKey } from '../retention/week';
 import { lastWeekKey, noteWeekPoints, noteWeekRun, readWeekLog, WEEK_LOG_KEY } from '../retention/weekLog';
 import { addPoints, POINT_CAP, POINT_RULES, pointsKey, weekTotal } from '../retention/weekPoints';
 import { isNewcomer } from '../tutorial/firstGame';
+import { loadRelics, saveRelics } from '../relics/relics';
 import type { League } from '../simulation/league';
 import { derive } from '../../server/derive';
 import { computeHonors } from '../../server/honors';
@@ -224,6 +225,24 @@ describe('the menu', () => {
     cleanup();
     menu([save]);
     expect(await screen.findByRole('dialog', { name: 'Welcome to Court Vision' })).toBeTruthy();
+  });
+  it('opens the daily chest once and points at the spins waiting', () => {
+    const spins = vi.fn();
+    render(<PlayHub onOpen={nothing} onContinue={nothing} onResume={nothing} saves={[]} busy={null} onSpins={spins} />);
+    const box = screen.getByRole('region', { name: 'Ready to open' }), before = loadRelics();
+    fireEvent.click(within(box).getByRole('button', { name: /Open your daily chest/ }));
+    const after = loadRelics();
+    expect(after.spins).toBe(before.spins + 2);
+    expect(after.coins).toBeGreaterThanOrEqual(before.coins + 200);
+    expect(within(box).getByRole('status').textContent).toContain(`${(after.coins - before.coins).toLocaleString()} coins`);
+    expect(within(box).queryByRole('button', { name: /daily chest/ })).toBeNull();
+    fireEvent.click(within(box).getByRole('button', { name: /spins waiting/ }));
+    expect(spins).toHaveBeenCalledOnce();
+    // Opened and nothing waiting: the section steps aside until tomorrow.
+    cleanup();
+    saveRelics({ ...after, spins: 0, luckySpins: 0 });
+    render(<PlayHub onOpen={nothing} onContinue={nothing} onResume={nothing} saves={[]} busy={null} />);
+    expect(screen.queryByRole('region', { name: 'Ready to open' })).toBeNull();
   });
   it('shows the day’s goals in both modes and offers a look until one is picked', () => {
     localStorage.setItem('cv-play-time', '{"total":60,"areas":{"gm":60}}');

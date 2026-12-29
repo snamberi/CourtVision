@@ -1975,6 +1975,17 @@ function cleanName(raw, max = 24) {
 	if (!/^[\p{L}\p{N}][\p{L}\p{N} ._'-]*$/u.test(name) || name.length < 2 || name.length > max) return null;
 	return isClean(name) ? name : null;
 }
+//#endregion
+//#region src/relics/shopOwned.ts
+/** The Relic Shop cosmetics you own (their keys), read straight from the relic save so the cosmetic lists need no import of the vault. */
+function shopOwned(read = localRead) {
+	try {
+		const s = JSON.parse(read("cv-relics") ?? "null");
+		return Array.isArray(s?.cosmetics) ? s.cosmetics.filter((k) => typeof k === "string") : [];
+	} catch {
+		return [];
+	}
+}
 function readActivityScore(read = localRead) {
 	try {
 		return cleanActivityScore(JSON.parse(read("cv-activity-score") ?? "{}"));
@@ -9791,17 +9802,6 @@ const FOUNDING_KEY = "cv-founding";
 const FOUNDING_TITLE = "Founding GM";
 const hasFoundingAccount = (read = localRead) => read(FOUNDING_KEY) === "1";
 //#endregion
-//#region src/relics/shopOwned.ts
-/** The Relic Shop cosmetics you own (their keys), read straight from the relic save so the cosmetic lists need no import of the vault. */
-function shopOwned(read = localRead) {
-	try {
-		const s = JSON.parse(read("cv-relics") ?? "null");
-		return Array.isArray(s?.cosmetics) ? s.cosmetics.filter((k) => typeof k === "string") : [];
-	} catch {
-		return [];
-	}
-}
-//#endregion
 //#region src/profile/rankedPassCosmetics.ts
 const PASS_ICONS = [
 	{
@@ -11673,7 +11673,25 @@ const AVATAR_FRAMES = [
 		blurb,
 		shop: id,
 		passTier: tier
-	}))
+	})),
+	{
+		id: "laurel",
+		name: "Laurel wreath",
+		blurb: "Gold leaves tied with a ribbon. Relic Shop.",
+		shop: "look-avatarFrame-laurel"
+	},
+	{
+		id: "hoopnet",
+		name: "Rim and net",
+		blurb: "An orange rim with the net flying. Relic Shop.",
+		shop: "look-avatarFrame-hoopnet"
+	},
+	{
+		id: "stitched",
+		name: "Game leather",
+		blurb: "Pebbled leather and white stitches. Relic Shop.",
+		shop: "look-avatarFrame-stitched"
+	}
 ];
 const avatarFrameDef = (id) => AVATAR_FRAMES.find((f) => f.id === id) ?? AVATAR_FRAMES[0];
 //#endregion
@@ -14551,6 +14569,7 @@ function publicAvatar(blob, level, honors, owner = false) {
 	} catch {}
 	const f = avatarFrameDef(frame);
 	if (f.passTier != null && !owner && !bought.includes(f.id)) return encodeAvatar(look, "none");
+	if (f.shop?.startsWith("look-") && !owner && !bought.includes(f.shop)) return encodeAvatar(look, "none");
 	const modes = f.modes ? earnedModeAchievements(read) : [];
 	const hours = playTime(read, /* @__PURE__ */ new Date()).playSeconds / 3600;
 	const ok = owner || (f.staff ? false : f.account ? true : f.hours != null ? hours >= f.hours : f.modes ? f.modes.some((m) => modes.includes(m)) : f.honors ? f.honors.some((h) => honors.includes(h)) : f.level != null ? level >= f.level : true);
