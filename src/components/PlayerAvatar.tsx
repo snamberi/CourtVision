@@ -1,3 +1,4 @@
+import type { JerseyStyle } from '../simulation/teamDesigns';
 import type { PlayerSeason } from '../simulation/types';
 import { PlayerStatSummary } from './qol/PlayerStatSummary';
 import { useTeamIdentity, usePlayerLook } from '../visuals/TeamIdentityContext';
@@ -12,7 +13,7 @@ export type AvatarMode = 'full' | 'portrait';
 interface PlayerAvatarProps {
   playerId: string;
   teamId?: string | null;
-  jerseyStyle?: 'classic' | 'stripe' | 'split';
+  jerseyStyle?: JerseyStyle;
   primaryColor?: string;
   secondaryColor?: string;
   jerseyNumber?: number | null;

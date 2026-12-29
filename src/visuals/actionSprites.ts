@@ -1,3 +1,4 @@
+import type { JerseyStyle } from '../simulation/teamDesigns';
 import { buildPlayerGrid, outlineGrid, gridToPaths, playerTraits, type Appearance, type SpriteGrid, type SpritePath } from './playerSprite';
 import { drawPlayerShoe, drawSock, skinLimb, PLAYER_PIXELS, PLAYER_CENTER_X, PLAYER_FEET_Y, PLAYER_NECK_Y, PLAYER_HIP_Y, RIG_X_SCALE, RIG_Y_SCALE, RIG_HEAD_SCALE, RIG_LEAN_SCALE, type PlayerView } from './pixelPlayer';
 import { PLAYER_INK } from './arcadeFace';
@@ -528,7 +529,7 @@ function hex(value: string, fallback: string): string {
 }
 
 export type CourtView = PlayerView;
-export interface ActionLook { playerId: string; primary: string; secondary: string; jerseyNumber?: number | null; jerseyLabel?: string; age?: number; jerseyStyle?: 'classic' | 'stripe' | 'split'; appearance?: Appearance }
+export interface ActionLook { playerId: string; primary: string; secondary: string; jerseyNumber?: number | null; jerseyLabel?: string; age?: number; jerseyStyle?: JerseyStyle; appearance?: Appearance }
 
 interface UpperBody {
   runs: Uint16Array;

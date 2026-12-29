@@ -1,3 +1,4 @@
+import { CourtDesign } from './CourtDesign';
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { equippedFloor } from '../profile/profile';
 import { formatSeasonYear } from '../simulation/calendar';
@@ -117,6 +118,7 @@ function Floor({ id, home, identity, rivalry, awayTrim }: { id: string; home: Te
     {[31, 969].map(x => <g key={x} transform={`translate(${x - 25} 98)`}><TeamMark logo={identity.logo} fill={secondary} accent={primary} /></g>)}
     <rect x="62" y="85" width="876" height="450" fill={`url(#${id}-${style})`} />
     {style === 'parquet' && <rect x="62" y="85" width="876" height="450" fill="#ffce89" opacity=".22" />}
+    {identity.courtDesign && <CourtDesign design={identity.courtDesign} paint={courtPaint} trim={courtApron} />}
     <path d="M62 238H239V382H62ZM938 238H761V382H938Z" fill={courtPaint} opacity=".97" />
     <path d="M62 238H239V245H62ZM938 238H761V245H938Z" fill={white} opacity=".06" />
     <CourtLines line={line} lane={lane} />

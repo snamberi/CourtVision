@@ -2,6 +2,7 @@
  * Keep the original ID hash and trait order: existing players retain their skin,
  * hair, beard and headwear choices while receiving the more detailed artwork.
  */
+import type { JerseyStyle } from '../simulation/teamDesigns';
 import { likenessOf } from './likeness';
 import { buildPixelPlayer, PLAYER_PIXELS, type PlayerView } from './pixelPlayer';
 import { SPRITE_CELL } from './spriteGrid';
@@ -119,7 +120,7 @@ export function mix(a: string, b: string, amount: number): string {
 export interface SpriteOptions {
   view?: PlayerView;
   playerId: string;
-  jerseyStyle?: 'classic' | 'stripe' | 'split';
+  jerseyStyle?: JerseyStyle;
   primary: string;
   secondary: string;
   jerseyNumber?: number | null;
