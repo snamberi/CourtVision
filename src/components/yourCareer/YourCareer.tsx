@@ -1,3 +1,4 @@
+import { PageBanner } from '../page/PageBanner';
 import { displayRating } from '../../simulation/engine/overall';
 import { formatSeasonYear } from '../../simulation/calendar';
 import '../modeRooms.css';
@@ -66,10 +67,8 @@ export function YourCareer({ onExit }: { onExit: () => void }) {
   }, []);
   return <div className="cv-arena career-shell">
     <main className="arena-content yc mode-suite career-workspace">
-      <header className="arena-heading">
-        <h1>Your Career</h1>
-        <button className="arena-secondary" onClick={onExit}><PixelIcon name="exit" size={16} /> Main Menu</button>
-      </header>
+      <PageBanner scene="tunnel" title="Your Career" note={state ? undefined : 'Your own player, one choice at a time.'} slim={!!state} className="menu-banner"
+        corner={<button className="arena-secondary" onClick={onExit}><PixelIcon name="exit" size={16} /> Main Menu</button>} />
       {parked.length > 0 && <div className="save-nudge yc-parked" role="status"><b>Also saved from your other device</b>{parked.map(p => <span key={p.seed}>{p.name}, {p.pos}, {p.seasons.length} season{p.seasons.length === 1 ? '' : 's'}{' '}
         <button onClick={() => { const next = swapParked(state, p.seed); setState(next); setParked(loadParked()); }}>Play this one</button>{' '}
         <button className="link-button" onClick={() => ask({ title: `Remove ${p.name}?`, description: 'This run is deleted from your account.', confirmLabel: 'Remove', destructive: true, onConfirm: () => { saveParked(loadParked().filter(x => x.seed !== p.seed)); setParked(loadParked()); } })}>Remove</button></span>)}</div>}

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { PixelIcon } from '../PixelIcon';
 import { PageBanner } from '../page/PageBanner';
 import './menuScreen.css';
+import '../page/modeLook.css';
 
 export function MenuScreen({ children }: { children: ReactNode }) {
   return <div className="cv-arena menu-screen">{children}</div>;

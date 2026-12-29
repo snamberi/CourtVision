@@ -205,9 +205,8 @@ function Create({ endings, onStart }: { endings: StoryEndings; onStart: (name: s
   const [town, setTown] = useState(HOMETOWNS[0]);
   return <section className="hunt-stage story-create">
     <div className="story-pitch">
-      <span className="pixel-eyebrow">THE ROAD UP · FIFTEEN NBA SEASONS · YOUR CHOICES</span>
       <h2>From the park to the Hall of Fame</h2>
-      <p>You're sixteen, from {town}, and nobody knows your name. Win at the park, make varsity, run the summer circuit, choose your road (a blue blood, a mid-major, Europe, the G League or junior college) and hear your name on draft night. Then fifteen seasons in today's real NBA, every game played by the real engine: training camps, Christmas games, trade deadlines, All-Star Weekends, playoff runs, free agency. Your best friend Dre, Coach Ray, your little sister Maya and your rival Marcus "Ice" Vance are with you the whole way. Your choices, your games and the people you keep close decide which of nine endings you get.</p>
+      <details className="page-tip"><summary>You're sixteen, from {town}, and nobody knows your name.</summary>Win at the park, make varsity, run the summer circuit, choose your road (a blue blood, a mid-major, Europe, the G League or junior college) and hear your name on draft night. Then fifteen seasons in today's real NBA, every game played by the real engine: training camps, Christmas games, trade deadlines, All-Star Weekends, playoff runs, free agency. Your best friend Dre, Coach Ray, your little sister Maya and your rival Marcus "Ice" Vance are with you the whole way. Your choices, your games and the people you keep close decide which of nine endings you get.</details>
     </div>
     <div className="cv-panel">
       <label className="story-field"><span>Your name</span><input className="year-input" maxLength={24} value={name} placeholder="Jaylen Carter" onChange={e => setName(e.target.value)} /></label>

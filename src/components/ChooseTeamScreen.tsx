@@ -1,3 +1,4 @@
+import { PageBanner } from './page/PageBanner';
 import { lazy, Suspense, useState } from 'react';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
@@ -35,9 +36,8 @@ export function ChooseTeamScreen({ league, extras, onConfirm, onBack }: Props) {
 
   return (
     <main className="franchise-team-entry">
-      <header className="franchise-heading"><h1>Choose your team</h1>
-        <button type="button" className="franchise-home-action" onClick={onBack}>Back to setup</button>
-      </header>
+      <PageBanner scene="lockers" title="Choose your team" note="Take over a team, or start your own." className="menu-banner"
+        corner={<button type="button" className="page-side" onClick={onBack}>Back to setup</button>} />
       <div className="franchise-segments" role="group" aria-label="Franchise role">
         <button type="button" aria-pressed={mode === 'pick'} onClick={() => setMode('pick')}>Manage a team</button>
         <button type="button" aria-pressed={mode === 'create'} onClick={() => setMode('create')}>Expansion team</button>

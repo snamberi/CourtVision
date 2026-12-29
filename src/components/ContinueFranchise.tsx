@@ -1,3 +1,4 @@
+import { PageBanner } from './page/PageBanner';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { organizeSave, type SaveSummary } from '../storage/saves';
@@ -56,7 +57,10 @@ export function ContinueFranchise({ saves, onContinue, onDeleteSave, onRenameSav
   const deleteMany = (ids: string[]) => act('bulk', async () => { for (const id of ids) await onDeleteSave(id); stopSelecting(); });
   const bulkIds = bulk === 'all' ? saves.map(s => s.id) : [...picked];
   return <main className="continue-franchise create-page franchise-desk" data-environment="franchise">
-    <header className="create-top"><button className="hunt-exit" onClick={onBack}><PixelIcon name="exit" size={16} /> Main Menu</button><h1>Saved leagues</h1>{saves.length > 0 && <button onClick={onCreate}>New franchise</button>}</header>
+    <PageBanner scene="hall" title="Saved leagues" note="Pick up where you left off." className="menu-banner"
+      corner={<button className="page-side" onClick={onBack}><PixelIcon name="exit" size={16} /> Main Menu</button>}>
+      {saves.length > 0 && <div className="page-banner-actions"><button className="page-side" onClick={onCreate}>New franchise</button></div>}
+    </PageBanner>
     {recovery && <details className="franchise-disclosure"><summary>Backups &amp; recovery</summary>{recovery}</details>}
     {saves.length > 0 && <div className="continue-heading">
       <div role="group" aria-label="Save library"><button aria-pressed={shelf === 'active'} onClick={() => { setShelf('active'); stopSelecting(); }}>Active</button>

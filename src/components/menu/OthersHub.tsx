@@ -1,3 +1,4 @@
+import { PageBanner } from '../page/PageBanner';
 import { useState } from 'react';
 import { modeById, modesIn, type ModeEntry } from '../../menu/modeCatalog';
 import { routeHash } from '../../navigation/routes';
@@ -68,7 +69,7 @@ export function OthersHub({ saves, wallet, onOpen, onProfile, onBoards, onRelics
     ] },
   ];
   return <>
-    <div className="arena-heading"><h1>More</h1></div>
+    <PageBanner scene="street" title="More" note="Friends, your profile and the rest." className="menu-banner" />
     <div className="arena-utility-grid">{groups.map(group => <section className="arena-panel arena-utility-group" key={group.title}>
       <h2>{group.title}</h2>
       {group.links.map(link => <button className="arena-row" key={link.title} type="button" onClick={link.go}>
