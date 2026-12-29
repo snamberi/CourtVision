@@ -6,6 +6,8 @@ import { priceNotes } from '../simulation/priceTalk';
 import { isProtectedCornerstone, isUntouchableProspect, teamDirection } from '../simulation/tradeValue';
 import { noteBargain, toleranceFor, wariness } from '../simulation/gmTalks';
 import { aiAccepts } from '../simulation/tradeTalks';
+import { findTradesFor } from '../simulation/findTrade';
+import { tradeMood } from '../simulation/tradeMood';
 import { completeTrade } from '../simulation/tradeDesk';
 import { strengthRanking } from '../simulation/freeAgentDecision';
 import { displayOverall } from '../simulation/engine/overall';
@@ -130,6 +132,33 @@ describe('deals', () => {
       const seconds = tradeableFuturePicks(extras, me.teamId).filter(p => p.round === 2).map(p => p.id);
       for (const n of [2, 4, bench.length]) expect(aiAccepts(league, free, { teamAId: me.teamId, teamBId: star.teamId!, playersFromA: bench.slice(0, n), playersFromB: [star.playerId], picksFromA: seconds, picksFromB: [] }, me.teamId), `${star.playerId} for ${n} of ${me.teamId}`).toBe(false);
     }
+  });
+  it('a deal the game suggests is accepted when you build it by hand, and a throw-in never spoils it', () => {
+    let suggested = 0, thrown = 0;
+    for (const me of league.teams.filter((_, i) => i % 7 === 0)) for (const target of byRating.filter((p, i) => i % 11 === 0 && p.teamId !== me.teamId).slice(0, 26)) {
+      const them = target.teamId!;
+      for (const { proposal } of findTradesFor(league, extras, me.teamId, target.playerId).trades) {
+        suggested++;
+        const hand: TradeProposal = { ...proposal, playersFromA: [...proposal.playersFromA].reverse(), picksFromA: [...proposal.picksFromA ?? []].reverse() };
+        const mood = (p: TradeProposal) => tradeMood(evaluateTradeSides(league, extras, p).b, toleranceFor(league, extras, them)).mood;
+        expect(aiAccepts(league, extras, hand, me.teamId)).toBe(true);
+        expect(['thinking', 'happy', 'thrilled']).toContain(mood(hand));
+        for (const p of me.seasons) {
+          const worth = playerPrice(p, league, extras, them);
+          if (hand.playersFromA.includes(p.playerId) || worth < 0 || worth > 3) continue;
+          thrown++;
+          expect(['thinking', 'happy', 'thrilled'], `${target.playerId} with ${p.playerId} thrown in`).toContain(mood({ ...hand, playersFromA: [...hand.playersFromA, p.playerId] }));
+        }
+      }
+    }
+    expect(suggested).toBeGreaterThan(60);
+    expect(thrown).toBeGreaterThan(300);
+  });
+  it('a full roster makes a crowd cost a little, never more than a tenth', () => {
+    const plain = weigh([20], [18, 3, 1]), full = weigh([20], [18, 3, 1], 2);
+    expect(full.receive).toBeLessThan(plain.receive);
+    expect(full.receive).toBeGreaterThanOrEqual(plain.receive * 0.9);
+    expect(weigh([2], [2, 0, 0, 0, 0], 4).receive).toBeGreaterThanOrEqual(2 * 0.9);
   });
   it('says why: a pile of role players, or what they would get back', () => {
     const star = byRating.find(p => p.age <= 30 && !isUntouchableProspect(p, league, p.teamId!))!, me = others(star.teamId!)[0], small = [...me.seasons].sort((a, b) => displayOverall(b) - displayOverall(a)).slice(4, 14).map(p => p.playerId);

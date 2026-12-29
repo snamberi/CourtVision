@@ -45,6 +45,7 @@ export function whyNot(league: League, extras: GMLeagueExtras, side: TradeSideVi
   if (star && ask && (side.pile || (ask >= STAR_DEAL && got.length > 1 && biggest < ask * 0.4))) return `Role players don't add up to ${star.playerId}. The deal needs one piece close to that level`;
   if (heavy && -heavy.price >= short * 0.4) return `${heavy.p.playerId}'s contract would weigh on them more than it helps`;
   if (star && ask && ask > marketPrice(star, league, extras) * 1.21 && side.receive > side.give * 0.7) return `They build around ${star.playerId} and want more than a fair price`;
+  if (side.cut && side.receive + side.cut > side.give * 0.85) return "They'd have to cut players to make room";
   if (wary >= 6 && side.receive > side.give * 0.85) return "You've come out ahead in your trades lately, so GMs want a better deal than even";
   const old = got.filter(p => p.age >= 30), extra = got.find(p => rosterFit(p, league, side.teamId) < 0.8);
   if (side.direction === 'rebuilding' && side.receive > side.give * 0.4 && old.length && old.length >= got.length - old.length) return "They're rebuilding, so older players don't do much for them. They want youth and picks";

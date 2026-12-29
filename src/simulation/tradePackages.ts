@@ -1,7 +1,7 @@
 import type { League, LeagueTeam } from './league';
 import type { GMLeagueExtras, TradeProposal } from './gm';
 import { futureAssetValue, moneyProblem, teamPayroll, tradeableFuturePicks, validateTrade } from './gm';
-import { playerPrice, weigh } from './pricing';
+import { playerPrice, playersTooMany, weigh } from './pricing';
 import { isStuck } from './sticky';
 
 /*
@@ -36,7 +36,7 @@ export function packagesFor(extras: GMLeagueExtras, pieces: Piece[], from: Leagu
     if (moneyProblem(cap, '', payFrom, salary, salaryBack) || moneyProblem(cap, '', payTo, salaryBack, salary)) continue;
     const ids = set.map(p => p.id), giver = set.map(p => p.giver), taker = set.map(p => p.taker), main = [...set].sort((a, b) => b.salary - a.salary)[0]?.id;
     for (const pk of picks) if (ids.length || pk.ids.length) {
-      const mine = weigh([...giver, ...pk.giver], [1]), theirs = weigh([1], [...taker, ...pk.taker], ids.length - 1);
+      const mine = weigh([...giver, ...pk.giver], [1]), theirs = weigh([1], [...taker, ...pk.taker], playersTooMany(extras, to.seasons.length, 1, ids.length));
       // A contract nobody wants makes the package worth less to them, and costs you nothing to lose.
       out.push({ players: ids, picks: pk.ids, head: main ?? pk.ids[0], giver: mine.give - mine.receive + 1, taker: theirs.receive - theirs.give + 1 });
     }

@@ -107,7 +107,9 @@ function priceFor(p: PlayerSeason, league: League, extras: GMLeagueExtras, dir: 
   }
   const worth = play / usual, saved = pay / usual * money;
   // A good contract lifts a player who can play; a bad one weighs on anyone, but never sinks a star.
-  return Math.max(WORST_CONTRACT, worth + (saved > 0 ? Math.min(saved, worth * 0.6 + 0.5) : Math.max(saved, -(worth > 30 ? worth * 0.35 : 30))));
+  const price = Math.max(WORST_CONTRACT, worth + (saved > 0 ? Math.min(saved, worth * 0.6 + 0.5) : Math.max(saved, -(worth > 30 ? worth * 0.35 : 30))));
+  // Nobody minds a small contract: less than a point of trouble is none.
+  return price < 0 && price > -1 ? 0 : price;
 }
 
 /** Prices are asked for thousands of times while a page builds offers, so each league and set of contracts keeps its own. */
@@ -158,9 +160,9 @@ export function playerPrice(p: PlayerSeason, league: League, extras: GMLeagueExt
  */
 export function arrivals(league: League, extras: GMLeagueExtras, teamId: string, incoming: PlayerSeason[], outgoing: PlayerSeason[]): number[] {
   const prices = incoming.map(p => playerPrice(p, league, extras, teamId)), leader = outgoing.find(p => isProtectedCornerstone(p, league, teamId));
-  if (leader && prices.length) {
-    const best = prices.indexOf(Math.max(...prices));
-    if (marketPrice(incoming[best], league, extras) >= marketPrice(leader, league, extras) * 0.85) prices[best] *= LEADER_PREMIUM;
+  if (leader) {
+    const near = marketPrice(leader, league, extras) * 0.85, best = incoming.reduce((top, p, i) => marketPrice(p, league, extras) >= near && (top < 0 || prices[i] > prices[top]) ? i : top, -1);
+    if (best >= 0) prices[best] *= LEADER_PREMIUM;
   }
   return prices;
 }
@@ -226,15 +228,19 @@ export function swapPrice(league: League, theirs: FutureDraftPick, mine: FutureD
 const TOGETHER = 1.35;
 /** Over this price only a deal with a real centrepiece will do: the rest counts up to so many times the best piece. */
 export const STAR_DEAL = 35;
-const CENTREPIECE = 2.75, ROSTER_SPOT = 0.8;
-export interface Weight { give: number; receive: number; /** The pieces coming in have no centrepiece near what goes out. */ pile: boolean }
+const CENTREPIECE = 2.75;
+/** A player too many has to be cut, which costs a little: never more than a tenth of what comes in, so a throw-in can't spoil a deal. */
+const ROSTER_SPOT = 0.8, ROSTER_COST = 0.1;
+/** How many players past its roster limit a trade leaves a team with. */
+export const playersTooMany = (extras: GMLeagueExtras, roster: number, sent: number, got: number) => got > sent ? Math.min(got - sent, Math.max(0, roster - sent + got - extras.capSettings.maxRosterSize)) : 0;
+export interface Weight { give: number; receive: number; /** The pieces coming in have no centrepiece near what goes out. */ pile: boolean; /** What making room on the roster takes off. */ cut: number }
 export const together = (prices: number[]) => Math.pow(prices.reduce((n, v) => n + (v > 0 ? Math.pow(v, TOGETHER) : 0), 0), 1 / TOGETHER);
 /** One team's side of a deal from the prices of what it sends and gets. A bad contract coming in is a cost, one going out a relief. */
-export function weigh(out: number[], inc: number[], bodies = 0): Weight {
+export function weigh(out: number[], inc: number[], tooMany = 0): Weight {
   const good = (list: number[]) => list.filter(v => v > 0), burden = (list: number[]) => list.reduce((n, v) => n - Math.min(0, v), 0);
   const sent = good(out), got = good(inc), whole = together(sent), each = sent.reduce((a, b) => a + b, 0);
   // Giving up several good pieces for fewer thins a team out, so they don't come at the full package discount.
   const give = whole + (each - whole) * 0.5 * (sent.length > got.length && sent.length ? (sent.length - got.length) / sent.length : 0) + burden(inc);
-  const sum = together(got), most = Math.max(STAR_DEAL, CENTREPIECE * Math.max(0, ...got));
-  return { give, receive: Math.max(0, Math.min(sum, most) - Math.max(0, bodies) * ROSTER_SPOT) + burden(out), pile: sum > most && give > most };
+  const sum = together(got), most = Math.max(STAR_DEAL, CENTREPIECE * Math.max(0, ...got)), counts = Math.min(sum, most), cut = Math.min(tooMany * ROSTER_SPOT, counts * ROSTER_COST);
+  return { give, receive: counts - cut + burden(out), pile: sum > most && give > most, cut };
 }

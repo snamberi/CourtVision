@@ -2,7 +2,7 @@ import type { League } from './league';
 import type { GMLeagueExtras } from './gm';
 import { futureAssetValue, isTradeDeadlinePassed, tradeCapProblem, tradeTolerance, tradeableFuturePicks, type TradeSideView } from './gm';
 import { teamDirection } from './tradeValue';
-import { arrivals, playerPrice, weigh } from './pricing';
+import { arrivals, playerPrice, playersTooMany, weigh } from './pricing';
 import { whyNot } from './priceTalk';
 import { toleranceFor, wariness } from './gmTalks';
 import { tradeVeto, withGrudge } from './personality';
@@ -35,7 +35,7 @@ export function threeTeamSides(league: League, extras: GMLeagueExtras, trade: Th
   return trade.teams.map(teamId => {
     const out = trade.moves.filter(m => m.from === teamId), inc = trade.moves.filter(m => m.to === teamId);
     const sent = playersOf(league, out), got = playersOf(league, inc), picks = (list: AssetMove[]) => list.filter(m => m.kind === 'pick').map(m => assetValue(league, extras, m, teamId));
-    const side = weigh([...sent.map(p => playerPrice(p, league, extras, teamId)), ...picks(out)], [...arrivals(league, extras, teamId, got, sent), ...picks(inc)], got.length - sent.length);
+    const side = weigh([...sent.map(p => playerPrice(p, league, extras, teamId)), ...picks(out)], [...arrivals(league, extras, teamId, got, sent), ...picks(inc)], playersTooMany(extras, league.teams.find(t => t.teamId === teamId)?.seasons.length ?? 0, sent.length, got.length));
     const tolerance = userTeamId ? toleranceFor(league, extras, teamId) : tradeTolerance(extras);
     return { teamId, direction: teamDirection(league, teamId), ...side, ok: side.give <= 0 || side.receive >= side.give * (1 - tolerance) };
   });

@@ -9,7 +9,7 @@ import { withGrudge, tradeVeto } from './personality';
 import { recordRivalryTrade } from './rivalry';
 import { closeStint } from './stints';
 import { teamDirection, type TeamDirection } from './tradeValue';
-import { arrivals, marketPrice, pickPrice, playerPrice, slotPrice, swapPrice, together, weigh } from './pricing';
+import { arrivals, marketPrice, pickPrice, playerPrice, playersTooMany, slotPrice, swapPrice, together, weigh } from './pricing';
 import { whyNot } from './priceTalk';
 import { compressElitePotential } from './engine/potential';
 import type { PlayerId, PlayerSeason, TeamId } from './types';
@@ -490,7 +490,7 @@ export function validateTrade(league: League, extras: GMLeagueExtras, proposal: 
 const TRADE_TOLERANCE_BY_DIFFICULTY: Record<TradeDifficulty, number> = { easy: 0.3, normal: 0.12, hard: 0.04 };
 /** How much less than it gives up a team will still take (by trade difficulty). */
 export const tradeTolerance = (extras: GMLeagueExtras) => TRADE_TOLERANCE_BY_DIFFICULTY[extras.tradeSettings.difficulty] ?? 0.12;
-export interface TradeSideView { teamId: string; direction: TeamDirection; give: number; receive: number; /** What comes in is a pile of small pieces for a star. */ pile?: boolean }
+export interface TradeSideView { teamId: string; direction: TeamDirection; give: number; receive: number; /** What comes in is a pile of small pieces for a star. */ pile?: boolean; /** What making room on the roster takes off. */ cut?: number }
 /** Both sides' valuations of a proposal, each from its own team's perspective (pricing.ts). */
 export function evaluateTradeSides(league: League, extras: GMLeagueExtras, proposal: TradeProposal): { a: TradeSideView; b: TradeSideView } {
   const players = (teamId: string, ids: string[]) => ids.map(id => league.teams.find(t => t.teamId === teamId)?.seasons.find(s => s.playerId === id)).filter((p): p is PlayerSeason => !!p);
@@ -498,7 +498,7 @@ export function evaluateTradeSides(league: League, extras: GMLeagueExtras, propo
   const view = (me: string, other: string, out: string[], inc: string[], outF?: string[], outS?: number[], inF?: string[], inS?: number[]): TradeSideView => {
     const sent = players(me, out), got = players(other, inc);
     return { teamId: me, direction: teamDirection(league, me), ...weigh([...sent.map(p => playerPrice(p, league, extras, me)), ...picks(me, other, outF, outS)],
-      [...arrivals(league, extras, me, got, sent), ...picks(me, me, inF, inS)], got.length - sent.length) };
+      [...arrivals(league, extras, me, got, sent), ...picks(me, me, inF, inS)], playersTooMany(extras, league.teams.find(t => t.teamId === me)?.seasons.length ?? 0, sent.length, got.length)) };
   };
   return {
     a: view(proposal.teamAId, proposal.teamBId, proposal.playersFromA, proposal.playersFromB, proposal.picksFromA, proposal.currentPicksFromA, proposal.picksFromB, proposal.currentPicksFromB),

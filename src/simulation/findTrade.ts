@@ -31,7 +31,8 @@ export function findTradesFor(league: League, extras: GMLeagueExtras, userTeamId
   const veto = tradeVeto(target, userTeamId, league);
   if (veto) return { trades: [], line: veto };
   const give = playerPrice(target, league, extras, them.teamId), worth = playerPrice(target, league, extras, userTeamId);
-  const floor = give * (1 - toleranceFor(league, extras, them.teamId));
+  // A point to spare, so a deal suggested here still stands after a little haggling.
+  const floor = give * (1.01 - toleranceFor(league, extras, them.teamId));
   const all = packagesFor(extras, piecesOf(league, extras, me, them.teamId), me, them, extras.contracts[playerId]?.annualSalary ?? 0);
   // Your own cost decides the order; fewer pieces break a tie.
   const works = all.filter(p => p.taker >= floor), fair = works.filter(p => p.giver <= worth * FAIR_COST);

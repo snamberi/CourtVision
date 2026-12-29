@@ -1,7 +1,7 @@
 import type { League } from './league';
 import type { GMLeagueExtras, TradeProposal } from './gm';
 import { futureAssetValue, validateTrade, tradeableFuturePicks, tradeTolerance } from './gm';
-import { arrivals, playerPrice, weigh } from './pricing';
+import { arrivals, playerPrice, playersTooMany, weigh } from './pricing';
 import { toleranceFor } from './gmTalks';
 import { isStuck } from './sticky';
 import type { PlayerSeason } from './types';
@@ -54,8 +54,8 @@ export function seekTradeOffers(league: League, extras: GMLeagueExtras, userTeam
     const candidates = combos(assets)
       .map(set => {
         const players = set.filter(a => a.kind === 'player');
-        const you = weigh(mine, set.map(a => a.you), players.length - outPlayers.length);
-        const them = weigh(set.map(a => a.them), [...arrivals(league, extras, team.teamId, outPlayers, players.map(a => byId.get(a.id)!)), ...theirPicks], outPlayers.length - players.length);
+        const you = weigh(mine, set.map(a => a.you), playersTooMany(extras, me.seasons.length, outPlayers.length, players.length));
+        const them = weigh(set.map(a => a.them), [...arrivals(league, extras, team.teamId, outPlayers, players.map(a => byId.get(a.id)!)), ...theirPicks], playersTooMany(extras, team.seasons.length, players.length, outPlayers.length));
         return { set, youGet: you.receive, giveMine: you.give, theyGive: them.give, theirReceive: them.receive };
       })
       // Both sides must be within the league's trade tolerance; the team prefers to give up as little as it can.
