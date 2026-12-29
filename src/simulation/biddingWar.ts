@@ -34,13 +34,15 @@ export function biddingStars(league: League, userTeamId: string | null): PlayerS
 }
 export const bidProposal = (userTeamId: string, playerId: string, bid: Pick<Bid, 'teamId' | 'players' | 'picks'>): TradeProposal => ({ teamAId: userTeamId, teamBId: bid.teamId, playersFromA: [playerId], playersFromB: bid.players, picksFromA: [], picksFromB: bid.picks });
 
-/** Front offices bid in their own way: some pile up picks, some send players, and each keeps one of its firsts out of it. */
+/** Front offices bid in their own way: some pile up picks, some send players, and each keeps some of its firsts out of it. */
 const BID_STYLE = { aggressive: { players: 3, picks: 1 }, balanced: { players: 2, picks: 2 }, conservative: { players: 1, picks: 3 } } as const;
 const styleOf = (extras: GMLeagueExtras, teamId: string) => extras.teamPersonalities?.[teamId] ?? (['aggressive', 'balanced', 'conservative'] as const)[[...teamId].reduce((n, c) => n * 7 + c.charCodeAt(0), 3) % 3];
 function bidPieces(league: League, extras: GMLeagueExtras, them: LeagueTeam, userTeamId: string) {
   const pieces = piecesOf(league, extras, them, userTeamId, 11), firsts = pieces.filter(p => p.kind === 'pick' && p.id.includes('-R1-'));
-  const kept = firsts.length > 1 ? firsts[[...them.teamId].reduce((n, c) => n + c.charCodeAt(0), 0) % firsts.length].id : '';
-  return pieces.filter(p => p.id !== kept);
+  // Which years it holds on to is its own habit, so two teams rarely put up the same firsts.
+  const habit = (id: string) => [...them.teamId, ...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) * 4937 % 9973;
+  const kept = [...firsts].sort((x, y) => habit(x.id) - habit(y.id)).slice(0, Math.floor(firsts.length / 2)).map(p => p.id);
+  return pieces.filter(p => !kept.includes(p.id));
 }
 /** What a team would put up for him at a share of its limit: the package you'd like best. */
 function offerAt(league: League, extras: GMLeagueExtras, userTeamId: string, teamId: string, player: PlayerSeason, level: number, atLeast = 0): Bid | null {

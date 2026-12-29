@@ -9485,7 +9485,7 @@ const LESSONS = [
 	{
 		id: "trade",
 		title: "Look for a trade",
-		detail: "Build an offer on Front Office › Trade.",
+		detail: "Build an offer on Front Office › Trade Center.",
 		feature: "trades",
 		go: {
 			tab: "trade",

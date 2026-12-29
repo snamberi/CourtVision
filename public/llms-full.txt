@@ -77,7 +77,7 @@ Use the **Play** button to simulate a day, a week, to the next event or the rest
 
 ## 4. Make moves
 
-- **Trades.** Build an offer and the AI front office answers, often with a counteroffer instead of a flat no. Three-team trades are possible too.
+- **Trades.** The Trade Center holds every way to make a deal: build one with a team or two, let Find me a trade name the price of a player you want, open a bidding war for a star, and follow the rumors. Each GM wants something, protects someone and remembers how you deal.
 - **Free agency.** Players weigh money, role, winning and loyalty. Negotiate through their agents; a player who walks away will not sign with you that offseason.
 - **Contracts.** Extend players during the season before they reach free agency. Watch the salary cap and the luxury tax on the Finances page.
 - **Medical room.** When a player is hurt, the doctors ask for a call: rest him longer or bring him back early at a risk.
@@ -1072,7 +1072,15 @@ The biggest recent additions to Court Vision, newest first.
 - **Your games, in the header.** Scroll through your last results, tap one for its box score, and see your chance to win the next one. The chance comes from playing that game over and over in the real engine. Turn the list off or make it longer under **Settings**.
 - **More league settings.** Game style, how often players get hurt, home court, fatigue, series length, the play-in, the trade deadline, All-Star Weekend, free agency days, the draft lottery and more, on one page.
 - **Your own salary cap.** Pick Standard, Like the NBA, Hard cap, Big spenders or Tight money, or set the cap, taxes, spending line and yearly growth yourself. Contracts move with the cap. In a league that has started, a change begins next season.
-- **God mode grew up.** With Sandbox on: take control of any team, follow a player and be the GM wherever they go, win or lose the next game, heal or injure anyone, hand an award to someone else, and rewrite a box score. A league that used god mode stays off the boards and earns no rewards.
+- **The Trade Center.** Every way to make a deal is on one page now: build one with a team or two, answer offers, shop your players and read the rumors. Old links still open the right part. Overpaying is your own call, and three-team trades follow the same cap rules as any other.
+- **Find me a trade.** Pick a player you want and the other team names its price: real deals from your players and picks that work under the cap. Take one on the spot, or haggle over it.
+- **GMs you can talk to.** Every GM says what the team wants, who is off limits and how far you are trusted. Fair deals build trust and lowballs burn it. Ask for a little more, but not forever: they do hang up.
+- **Bidding wars.** Open the bidding on a star of yours and watch teams raise their offers over four game days.
+- **Rumors all season.** Who is shopping, who is buying, who wants out and who likes your players, with new talk every week.
+- **Smarter trades.** Teams pay for what they need, so a fourth center costs less than a first one, and injuries and age count. Prices follow the rating you see on the page. Computer teams match salaries now, so they trade with each other all season.
+- **Pick swaps and reactions.** Offer the right to swap first-round picks. After a trade, hear from your fans, your locker room and your owner.
+- **Equip best and Unequip all.** Fill your relic slots with the most luck you can have in one tap, this week’s relic included, or empty them, with an undo.
+- **God mode grew up.** With Sandbox on: take control of any team, follow a player and be the GM wherever they go, win or lose the next game, heal or injure anyone, hand an award to someone else, rewrite a box score, and force any trade on any day. Its games are played exactly like a normal league’s. A league that used god mode stays off the boards and earns no rewards.
 - **Relics, made simple.** Spins, your relics and the shop are three short pages with new pixel art, instead of one long one.
 - **Franchise and Career come first** on the Play page, with Ranked just below.
 - **Your daily chest, on the Play page.** The free chest (200 coins, 2 spins, relics and gems) and any spins you haven’t used are now one tap away.
