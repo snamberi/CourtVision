@@ -37,3 +37,10 @@
 :root .cv-arena .extras-room button:not([class]) { border: 1px solid var(--menu-line); border-radius: 9px; background: var(--menu-surface); color: var(--menu-text); box-shadow: none; font: 650 14px/1.3 var(--menu-font); letter-spacing: 0; text-transform: none; }
 :root .cv-arena .p820-hub { grid-template-columns: minmax(0, 1fr); }
 :root .cv-arena .p820-mode strong { color: var(--menu-accent); }
+/* The six Hunt choices stand two to a line on a phone: a smaller picture leaves room for whole words. */
+:root .cv-arena .hunt-mode-tile:has(.mode-icon) { grid-template-columns: 40px minmax(0, 1fr); column-gap: 10px; }
+:root .cv-arena .hunt-mode-tile .hunt-mode-icon:has(.mode-icon) { width: 40px; height: 40px; }
+:root:root .cv-arena .hunt-mode-tile, :root:root .cv-arena .hunt-mode-tile > b { overflow-wrap: break-word; }
+:root .cv-arena .hunt-mode-tile .hunt-mode-icon { grid-column: 1; }
+:root .cv-arena .hunt-mode-tile .hunt-mode-icon > .mode-icon { width: 40px; height: 40px; }
+:root .cv-arena .hunt-mode-tile > :is(b, small) { grid-column: 2; }
