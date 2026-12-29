@@ -18,8 +18,8 @@ export const ROLE_BLURB: Record<GmRole, string> = {
 };
 /** Tabs a role can't use (the GM above you does those). */
 export const ROLE_LOCKED: Record<GmRole, string[]> = {
-  scout: ['trade', 'threeTeam', 'tradeBlock', 'tradeOffers', 'deadline', 'freeAgency', 'extensions'],
-  assistant: ['trade', 'threeTeam', 'tradeBlock', 'tradeOffers', 'deadline'],
+  scout: ['trade', 'tradeFind', 'tradeRumors', 'threeTeam', 'tradeBlock', 'tradeOffers', 'deadline', 'freeAgency', 'extensions'],
+  assistant: ['trade', 'tradeFind', 'tradeRumors', 'threeTeam', 'tradeBlock', 'tradeOffers', 'deadline'],
   gm: [],
 };
 

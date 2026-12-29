@@ -2,10 +2,11 @@ import { Tip } from './page/Tip';
 import { counterOffer } from '../simulation/tradeTalks';
 import { classifyBuyerSeller } from '../simulation/aiGM';
 import { useState } from 'react';
+import { completeTrade } from '../simulation/tradeDesk';
 import { ARCHETYPE, rivalAgenda, relationLabel } from '../simulation/gmRivals';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras, TradeProposal } from '../simulation/gm';
-import { evaluateTradeSides, executeTrade, isTradeDeadlinePassed, validateTrade } from '../simulation/gm';
+import { evaluateTradeSides, isTradeDeadlinePassed, validateTrade } from '../simulation/gm';
 import { formatSeason } from '../simulation/calendar';
 import {
   DEADLINE_HOURS, daysToDeadline, deadlineClock, describeDeadlineTrade, isBlockbuster, pruneOffers, rumorOutcome, tradeDeadlineEnabled,
@@ -141,13 +142,13 @@ function Phone({ league, extras, controlledTeamId, offers, day, name, onChange, 
   const [counter, setCounter] = useState<{ proposal: TradeProposal; original: TradeProposal; text: string; hour: number } | null>(null);
   const drop = (offer: TradeProposal) => extras.pendingTradeOffers.filter(o => o !== offer);
   const accept = (offer: TradeProposal) => {
-    const check = validateTrade(league, extras, offer);
+    const check = validateTrade(league, extras, offer, controlledTeamId);
     if (!check.valid) {
       setMessage(`That deal fell through: ${check.reasons.join(' ')}`);
       onChange(league, { ...extras, pendingTradeOffers: drop(offer) });
       return;
     }
-    const done = executeTrade(league, extras, offer);
+    const done = completeTrade(league, extras, offer, controlledTeamId);
     // Other calls built around the players you just moved no longer work.
     onChange(done.league, pruneOffers(done.league, { ...done.extras, pendingTradeOffers: done.extras.pendingTradeOffers.filter(o => o !== offer) }));
     setMessage('Deal done. It will break across the league in seconds.');
@@ -187,9 +188,9 @@ function Phone({ league, extras, controlledTeamId, offers, day, name, onChange, 
     {counter && counter.hour === day.hour && offers.includes(counter.original) && <section aria-label="Deadline counteroffer">
       <p><TeamText text={counter.text} /></p>
       <button type="button" onClick={() => {
-        const check = validateTrade(league, extras, counter.proposal);
+        const check = validateTrade(league, extras, counter.proposal, controlledTeamId);
         if (!check.valid) { setMessage(check.reasons.join(' ')); setCounter(null); return; }
-        const done = executeTrade(league, { ...extras, pendingTradeOffers: drop(counter.original) }, counter.proposal);
+        const done = completeTrade(league, { ...extras, pendingTradeOffers: drop(counter.original) }, counter.proposal, controlledTeamId, { counter: true });
         onChange(done.league, pruneOffers(done.league, done.extras)); setCounter(null); setMessage('Counteroffer accepted.');
       }}>Accept counteroffer</button>
       <button type="button" onClick={() => setCounter(null)}>Dismiss counter</button>

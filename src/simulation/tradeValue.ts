@@ -7,6 +7,7 @@ import { legacyOverall } from './engine/overall';
 import { currentSeasonAdvanced, type PlayerAdvanced } from './advancedStats';
 import { strengthRanking } from './freeAgentDecision';
 import { expectedGrowth } from './growth';
+import { primaryPosition } from './teamStatus';
 
 /* How front offices value trade assets. Separate from computeTradeValue (which still drives salaries) so that:
  *  - production matters, not just ratings (PER and win shares per 48 blend into a player's worth),
@@ -81,6 +82,59 @@ export function wouldBeCornerstone(p: PlayerSeason, league: League, teamId: stri
   return teamDirection(league, teamId) !== 'rebuilding' || p.age <= CORNERSTONE_YOUNG;
 }
 
+/** The one youngster a team that isn't chasing a title builds around: he costs PROSPECT_PREMIUM more. */
+export const PROSPECT_PREMIUM = 1.15;
+export function isUntouchableProspect(p: PlayerSeason, league: League, teamId: string): boolean {
+  const potential = (x: PlayerSeason) => x.development?.potential ?? 0;
+  if (p.age > 22 || potential(p) < 82 || p.morale?.tradeRequest || teamDirection(league, teamId) === 'contender') return false;
+  const team = league.teams.find(t => t.teamId === teamId);
+  return !!team?.seasons.some(s => s.playerId === p.playerId) && !team.seasons.some(s => s.age <= 22 && s.playerId !== p.playerId && potential(s) > potential(p));
+}
+
+/** Everyone's Overall by position on a team, best first. */
+const depthCache = new WeakMap<League['teams'][number], Map<string, { id: string; overall: number }[]>>();
+function depthAt(team: League['teams'][number], position: string) {
+  let chart = depthCache.get(team);
+  if (!chart) {
+    chart = new Map();
+    for (const s of team.seasons) { const at = primaryPosition(s); chart.set(at, [...(chart.get(at) ?? []), { id: s.playerId, overall: legacyOverall(s) }]); }
+    for (const list of chart.values()) list.sort((a, b) => b.overall - a.overall);
+    depthCache.set(team, chart);
+  }
+  return chart.get(position) ?? [];
+}
+/**
+ * How a player fits what a team has at his position: a clear upgrade on its best man there is worth a little more, a
+ * third or fourth man behind better ones much less. A team lets go of its own extra bodies a little cheaper too.
+ */
+export function rosterFit(p: PlayerSeason, league: League, teamId: string): number {
+  const team = league.teams.find(t => t.teamId === teamId);
+  if (!team || team.seasons.length < 8) return 1;
+  const overall = legacyOverall(p), mine = team.seasons.some(s => s.playerId === p.playerId);
+  const others = depthAt(team, primaryPosition(p)).filter(s => s.id !== p.playerId), better = others.filter(s => s.overall >= overall).length;
+  if (mine) return better >= 3 ? 0.88 : better === 2 ? 0.95 : 1;
+  if (better === 0) return overall - (others[0]?.overall ?? 0) >= 5 && overall >= 60 ? 1.06 : 1;
+  return better >= 3 ? 0.72 : better === 2 ? 0.86 : 1;
+}
+/** An injured player is worth less, most of all to a team that needs him now. His own team, who knows him, marks him down half as much. */
+export function injuryValue(p: PlayerSeason, league: League, teamId: string): number {
+  const games = league.injuries?.[p.playerId]?.gamesRemaining ?? 0;
+  if (games <= 0) return 1;
+  const dir = teamDirection(league, teamId), most = dir === 'contender' ? 0.42 : dir === 'rebuilding' ? 0.18 : 0.3;
+  return 1 - Math.min(1, games / 55) * most * (p.teamId === teamId ? 0.5 : 1);
+}
+
+/** Where a player stands in his league, 0 (the last man) to 1 (the best): leagues with made-up players have their own stars. */
+const standingCache = new WeakMap<League['teams'], number[]>();
+export function leagueStanding(p: PlayerSeason, league: League): number {
+  let all = standingCache.get(league.teams);
+  if (!all) { all = league.teams.flatMap(t => t.seasons.map(legacyOverall)).sort((a, b) => a - b); standingCache.set(league.teams, all); }
+  const overall = legacyOverall(p);
+  let low = 0, high = all.length;
+  while (low < high) { const mid = (low + high) >> 1; if (all[mid] < overall) low = mid + 1; else high = mid; }
+  return all.length > 1 ? Math.min(1, low / (all.length - 1)) : 1;
+}
+
 export const assetCurve = (score: number) => 100 * Math.pow(Math.max(0, score - 35) / 55, 2.7);
 
 export function tradeAssetValue(p: PlayerSeason, league: League, extras: GMLeagueExtras, perspectiveTeamId: string): number {
@@ -107,6 +161,8 @@ export function tradeAssetValue(p: PlayerSeason, league: League, extras: GMLeagu
     if (fromElsewhere && dir === 'contender' && base >= 72) value *= 1.12;
     if (!fromElsewhere && dir === 'rebuilding' && p.age >= 29) value *= 0.9;
   }
+  value *= rosterFit(p, league, perspectiveTeamId) * injuryValue(p, league, perspectiveTeamId);
+  if (isUntouchableProspect(p, league, perspectiveTeamId)) value *= PROSPECT_PREMIUM;
   // A player who asked out is worth less to the team stuck with him: everyone knows they have to move him.
   if (p.morale?.tradeRequest && p.morale.teamId === perspectiveTeamId) return value * 0.85;
   // A team's leader is worth more to it than to anyone else (and so is the star who would take his place).

@@ -5,18 +5,20 @@ import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
 import { tradeableFuturePicks } from '../simulation/gm';
 import { displayOverall } from '../simulation/engine/overall';
-import { validateThreeTeam, threeTeamSides, threeTeamCounter, executeThreeTeam, type AssetMove, type ThreeTeamTrade } from '../simulation/threeTeamTrade';
+import { threeTeamAssetProblems, validateThreeTeam, threeTeamSides, threeTeamCounter, type AssetMove, type ThreeTeamTrade } from '../simulation/threeTeamTrade';
+import { completeThreeTeam } from '../simulation/tradeDesk';
 import { TeamLogo } from './TeamLogo';
 
 interface Props {
   league: League;
   extras: GMLeagueExtras;
   controlledTeamId: string | null;
+  sandboxMode?: boolean;
   onChange: (league: League, extras: GMLeagueExtras) => void;
 }
 
 /** Build a deal between your team and two others: send each player or pick to either partner. */
-export function ThreeTeamTradePage({ league, extras, controlledTeamId, onChange }: Props) {
+export function ThreeTeamTradePage({ league, extras, controlledTeamId, sandboxMode = false, onChange }: Props) {
   const others = league.teams.filter(t => t.teamId !== controlledTeamId);
   const [b, setB] = useState(others[0]?.teamId ?? '');
   const [c, setC] = useState(others[1]?.teamId ?? '');
@@ -37,7 +39,7 @@ export function ThreeTeamTradePage({ league, extras, controlledTeamId, onChange 
 
   const propose = () => {
     const reasons = validateThreeTeam(league, extras, trade, controlledTeamId);
-    if (!reasons.length) { const r = executeThreeTeam(league, extras, trade); onChange(r.league, r.extras); reset(); setMessage('Three-team deal done.'); return; }
+    if (!reasons.length) { const r = completeThreeTeam(league, extras, trade, controlledTeamId); onChange(r.league, r.extras); reset(); setMessage('Three-team deal done.'); return; }
     const answer = threeTeamCounter(league, extras, trade, controlledTeamId);
     setCounter(answer);
     setMessage(answer ? null : reasons.join(' '));
@@ -45,7 +47,13 @@ export function ThreeTeamTradePage({ league, extras, controlledTeamId, onChange 
   const acceptCounter = () => {
     if (!counter) return;
     if (validateThreeTeam(league, extras, counter.trade, controlledTeamId).length) { setCounter(null); setMessage('That counter is no longer on the table.'); return; }
-    const r = executeThreeTeam(league, extras, counter.trade); onChange(r.league, r.extras); reset(); setMessage('Three-team deal done on their terms.');
+    const r = completeThreeTeam(league, extras, counter.trade, controlledTeamId); onChange(r.league, r.extras); reset(); setMessage('Three-team deal done on their terms.');
+  };
+
+  const force = () => {
+    const problems = threeTeamAssetProblems(league, extras, trade);
+    if (problems.length) { setMessage(problems.join(' ')); return; }
+    const r = completeThreeTeam(league, extras, trade, controlledTeamId, { forced: true }); onChange(r.league, r.extras); reset(); setMessage('Trade forced. Nobody had a say in it.');
   };
 
   const column = (teamId: string, pickTeam?: (v: string) => void) => {
@@ -57,7 +65,7 @@ export function ThreeTeamTradePage({ league, extras, controlledTeamId, onChange 
     const side = sides.find(s => s.teamId === teamId);
     return <section className="three-team-col">
       <header><TeamLogo team={team} size={28} />
-        {pickTeam ? <select value={teamId} onChange={e => { pickTeam(e.target.value); reset(); }}>{others.map(t => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}</select> : <b>{team.name}</b>}</header>
+        {pickTeam ? <select aria-label="Partner team" value={teamId} onChange={e => { pickTeam(e.target.value); reset(); }}>{others.map(t => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}</select> : <b>{team.name}</b>}</header>
       {side && <p className={`three-team-verdict ${side.ok || teamId === controlledTeamId ? 'ok' : 'no'}`}>Gives {side.give.toFixed(0)} · gets {side.receive.toFixed(0)}{teamId === controlledTeamId ? '' : side.ok ? ' · on board' : ' · wants more'}</p>}
       <ul>{[...team.seasons].sort((x, y) => displayOverall(y) - displayOverall(x)).map(p => <li key={p.playerId}><span><PlayerNameTag season={p} playerId={p.playerId} teamId={p.teamId} /> <small>{displayOverall(p)} OVR</small></span>{select('player', p.playerId)}</li>)}
         {tradeableFuturePicks(extras, teamId).map(pk => <li key={pk.id}><span>{pk.year} R{pk.round} pick{pk.originalTeamId !== teamId ? <small> via {name(pk.originalTeamId)}</small> : null}</span>{select('pick', pk.id)}</li>)}</ul>
@@ -69,7 +77,7 @@ export function ThreeTeamTradePage({ league, extras, controlledTeamId, onChange 
       <Tip>Send each player or pick to either partner. Every front office judges its own side of the deal; if one wants more, it will say what it needs from you.</Tip></header>
     <div className="three-team-grid">{column(controlledTeamId)}{column(b, v => setB(v))}{column(c, v => setC(v))}</div>
     {new Set(ids).size !== 3 && <p className="hint-text" role="alert">Pick two different partners.</p>}
-    <div className="trade-counter-actions"><button className="primary" disabled={!moves.length || new Set(ids).size !== 3} onClick={propose}>Propose deal</button><button onClick={reset}>Clear</button></div>
+    <div className="trade-counter-actions"><button className="primary" disabled={!moves.length || new Set(ids).size !== 3} onClick={propose}>Propose deal</button>{sandboxMode && <button type="button" className="trade-force" disabled={!moves.length || new Set(ids).size !== 3} title="God mode: make this trade as built, whatever the cap, the deadline or the other teams say" onClick={force}>Force trade</button>}<button onClick={reset}>Clear</button></div>
     {counter && <div className="trade-counter" role="group" aria-label="Counter-offer"><span className="pixel-eyebrow">COUNTER-OFFER</span><p>{counter.text}</p>
       <div className="trade-counter-actions"><button className="primary" onClick={acceptCounter}>Accept counter</button><button onClick={() => { setMoves(counter.trade.moves); setCounter(null); }}>Put it in the builder</button><button onClick={() => setCounter(null)}>Decline</button></div></div>}
     {message && <p className="hint-text" role="status">{message}</p>}

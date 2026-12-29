@@ -3,10 +3,11 @@ import { TeamText } from './TeamLink';
 import { useState } from 'react';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras, TradeProposal, FutureDraftPick } from '../simulation/gm';
-import { validateTrade, executeTrade, evaluateTradeSides, computeFutureDraftPickValue, isTradeDeadlinePassed } from '../simulation/gm';
+import { validateTrade, evaluateTradeSides, computeFutureDraftPickValue, isTradeDeadlinePassed } from '../simulation/gm';
 import type { PlayerSeason } from '../simulation/types';
 import { tradeVerdict, TradePlayerCompareTable } from './gmShared';
 import { offerKey } from '../simulation/aiGM';
+import { completeTrade } from '../simulation/tradeDesk';
 
 interface Props {
   league: League;
@@ -48,13 +49,13 @@ export function TradeOffersPage({ league, extras, controlledTeamId, onChange }: 
 
   const accept = (offer: TradeProposal) => {
     if (!offers.includes(offer) || isTradeDeadlinePassed(league)) return;
-    const validation = validateTrade(league, extras, offer);
+    const validation = validateTrade(league, extras, offer, controlledTeamId);
     if (!validation.valid) {
       setMessage(`Can't accept: ${validation.reasons.join(' ')}`);
       onChange(league, { ...extras, pendingTradeOffers: extras.pendingTradeOffers.filter((o) => o !== offer) });
       return;
     }
-    const { league: newLeague, extras: newExtras } = executeTrade(league, extras, offer);
+    const { league: newLeague, extras: newExtras } = completeTrade(league, extras, offer, controlledTeamId);
     onChange(newLeague, { ...newExtras, pendingTradeOffers: newExtras.pendingTradeOffers.filter((o) => o !== offer) });
     setMessage('Trade accepted.');
   };

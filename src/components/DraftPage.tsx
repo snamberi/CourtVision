@@ -57,7 +57,7 @@ export function DraftPage({ league, extras, controlledTeamId, onChange, onSelect
   const proposal: TradeProposal | null = target != null && controlledTeamId ? {
     teamAId: controlledTeamId, teamBId: order[target], playersFromA: offeredPlayers, playersFromB: [], currentPicksFromA: offeredPicks, currentPicksFromB: [target],
   } : null;
-  const validation = proposal ? validateTrade(league, extras, proposal) : null;
+  const validation = proposal ? validateTrade(league, extras, proposal, controlledTeamId) : null;
   // War room: a pick clock when you're up, and teams calling to move into your slot.
   // The clock belongs to the pick: a new pick starts a fresh minute.
   const [clockState, setClockState] = useState({ pick: extras.draftPickIndex, left: PICK_CLOCK });
@@ -102,7 +102,7 @@ export function DraftPage({ league, extras, controlledTeamId, onChange, onSelect
 
   const confirmTrade = () => {
     if (!proposal || !targetAvailable) return;
-    const check = validateTrade(league, extras, proposal);
+    const check = validateTrade(league, extras, proposal, controlledTeamId);
     if (!check.valid) { setMessage(check.reasons.join(' ')); return; }
     const result = executeTrade(league, extras, proposal);
     onChange(result.league, result.extras);
@@ -121,7 +121,7 @@ export function DraftPage({ league, extras, controlledTeamId, onChange, onSelect
     const wanted = computeDraftPickValue(target!, order, league);
     for (const picks of bundles) for (const players of [[], ...myPlayers.map(p => [p.playerId])]) {
       const candidate = { ...proposal, currentPicksFromA: picks, playersFromA: players };
-      if (!validateTrade(league, extras, candidate).valid) continue;
+      if (!validateTrade(league, extras, candidate, controlledTeamId).valid) continue;
       const value = tradePackageValue(league, extras, candidate.teamAId, players, [], picks);
       const cost = Math.abs(value - wanted) + players.length * 2;
       if (cost < bestCost) { bestCost = cost; best = candidate; }

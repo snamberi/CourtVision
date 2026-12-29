@@ -3,11 +3,14 @@ import { relicRunOpts } from '../relics/apply';
 import { TeamLink } from './TeamLink';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras, FutureDraftPick } from '../simulation/gm';
-import { canManageTeam, toggleTradeBlock, computeTradeValue, tradeableFuturePicks, computeFutureDraftPickValue, togglePickOnBlock, isTradeDeadlinePassed, validateTrade, executeTrade } from '../simulation/gm';
+import { canManageTeam, toggleTradeBlock, computeTradeValue, tradeableFuturePicks, computeFutureDraftPickValue, togglePickOnBlock, isTradeDeadlinePassed, validateTrade } from '../simulation/gm';
 import { seekTradeOffers, type SoughtOffer } from '../simulation/seekOffers';
 import { displayOverall } from '../simulation/engine/overall';
 import { useState } from 'react';
 import { PlayerNameTag } from './PlayerAvatar';
+import { completeTrade } from '../simulation/tradeDesk';
+import { Fold } from './page/Fold';
+import { BiddingPanel } from './trade/BiddingPanel';
 import './seekTrade.css';
 
 interface Props {
@@ -16,13 +19,16 @@ interface Props {
   controlledTeamId: string | null;
   onChange: (league: League, extras: GMLeagueExtras) => void;
   onSelectPlayer: (id: string) => void;
+  /** God mode lists players for any team. */
+  manageAny?: boolean;
 }
 
 function pickLabel(pick: FutureDraftPick): string {
   return `${pick.year} Round ${pick.round}${pick.protection ? ` (${pick.protection.label})` : ''}`;
 }
 
-export function TradeBlockPage({ league, extras, controlledTeamId, onChange, onSelectPlayer }: Props) {
+export function TradeBlockPage({ league, extras, controlledTeamId, onChange, onSelectPlayer, manageAny = false }: Props) {
+  const manages = (teamId: string) => canManageTeam(controlledTeamId, teamId), clears = (teamId: string) => manageAny || manages(teamId);
   const blockedPlayers = league.teams.flatMap((t) => t.seasons.filter((s) => extras.tradeBlock.includes(s.playerId)).map((s) => ({ season: s, team: t })));
   const currentYear = parseInt((league.season ?? '2026').slice(0, 4), 10);
   const picksOnBlock = extras.picksOnBlock ?? [];
@@ -49,9 +55,9 @@ export function TradeBlockPage({ league, extras, controlledTeamId, onChange, onS
     setNote(found.length ? null : 'No team can make a fair offer for this package right now. Try a different mix of players or picks.');
   };
   const accept = (o: SoughtOffer) => {
-    const check = validateTrade(league, extras, o.proposal);
+    const check = validateTrade(league, extras, o.proposal, controlledTeamId);
     if (!check.valid) { setNote(check.reasons[0] ?? 'That deal is no longer possible.'); return; }
-    const done = executeTrade(league, extras, o.proposal);
+    const done = completeTrade(league, extras, o.proposal, controlledTeamId);
     onChange(done.league, done.extras);
     setOffers(null);
     setNote(`Deal done with ${league.teams.find(t => t.teamId === o.proposal.teamBId)?.name ?? o.proposal.teamBId}.`);
@@ -62,8 +68,7 @@ export function TradeBlockPage({ league, extras, controlledTeamId, onChange, onS
   return (
     <div>
       {deadlinePassed && <p className="calendar-banner">Trade deadline has passed for this season - listed players and picks can't be traded away until next season.</p>}
-      <p className="hint-text">Players and future draft picks any team has marked as available for trade discussion.</p>
-      {blockedPlayers.length === 0 && blockedPicks.length === 0 && <p className="empty-state">Nothing on the trade block yet.</p>}
+      {myTeam && <BiddingPanel league={league} extras={extras} me={myTeam.teamId} onChange={onChange} onSelectPlayer={onSelectPlayer} />}
       {myTeam && <section className="seek-trade" aria-label="Seek trade offers">
         <div className="seek-trade-head">
           <div><b>Seek trade</b><small>Put everything you want to move on the block, then every team answers at once with offers you can accept on the spot.</small></div>
@@ -84,6 +89,7 @@ export function TradeBlockPage({ league, extras, controlledTeamId, onChange, onS
         })}</ol>}
       </section>}
 
+      {blockedPlayers.length === 0 && blockedPicks.length === 0 && <p className="empty-state">Nothing on the trade block yet.</p>}
       {blockedPlayers.length > 0 && (
         <table className="db-table">
           <thead><tr><th>Player</th><th>Team</th>{showValues && <th>Trade Value</th>}<th></th></tr></thead>
@@ -94,7 +100,7 @@ export function TradeBlockPage({ league, extras, controlledTeamId, onChange, onS
                 <td><TeamLink name={team.name} /></td>
                 {showValues && <td>{computeTradeValue(season).toFixed(0)}</td>}
                 <td>
-                  {canManageTeam(controlledTeamId, team.teamId) && (
+                  {clears(team.teamId) && (
                     <button onClick={() => onChange(league, toggleTradeBlock(extras, season.playerId))}>Remove</button>
                   )}
                 </td>
@@ -116,7 +122,7 @@ export function TradeBlockPage({ league, extras, controlledTeamId, onChange, onS
                   <td><TeamLink name={team?.name ?? pick.currentOwnerTeamId} /></td>
                   {showValues && <td>{computeFutureDraftPickValue(pick, league, currentYear)}</td>}
                   <td>
-                    {team && canManageTeam(controlledTeamId, team.teamId) && (
+                    {team && clears(team.teamId) && (
                       <button onClick={() => onChange(league, togglePickOnBlock(extras, pick.id))}>Remove</button>
                     )}
                   </td>
@@ -127,8 +133,8 @@ export function TradeBlockPage({ league, extras, controlledTeamId, onChange, onS
         </>
       )}
 
-      <h5>Add your players to the block</h5>
-      {league.teams.filter((t) => canManageTeam(controlledTeamId, t.teamId)).map((t) => (
+      <Fold title="Add your players" icon="jersey" open note="Tap a player to list them">
+      {league.teams.filter((t) => manages(t.teamId)).map((t) => (
         <div key={t.teamId} className="badge-grid">
           {t.seasons.filter((s) => !extras.tradeBlock.includes(s.playerId)).map((s) => (
             <button key={s.playerId} className="fa-card" onClick={() => onChange(league, toggleTradeBlock(extras, s.playerId))}>
@@ -138,8 +144,9 @@ export function TradeBlockPage({ league, extras, controlledTeamId, onChange, onS
         </div>
       ))}
 
-      <h5>Add your draft picks to the block</h5>
-      {league.teams.filter((t) => canManageTeam(controlledTeamId, t.teamId)).map((t) => {
+      </Fold>
+      <Fold title="Add your draft picks" icon="ticket" note="Tap a pick to list it">
+      {league.teams.filter((t) => manages(t.teamId)).map((t) => {
         const available = tradeableFuturePicks(extras, t.teamId).filter((p) => !picksOnBlock.includes(p.id));
         return (
           <div key={t.teamId} className="badge-grid">
@@ -152,6 +159,7 @@ export function TradeBlockPage({ league, extras, controlledTeamId, onChange, onS
           </div>
         );
       })}
+      </Fold>
     </div>
   );
 }

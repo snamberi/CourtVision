@@ -4,7 +4,7 @@ import type { League } from './league';
  * re-signing, through aiUserTeam and the rollover). You run rotations, play calls and the sideline. */
 
 /** Front-office pages a coach-only league hides. */
-export const COACH_ONLY_HIDDEN = ['trade', 'threeTeam', 'tradeBlock', 'tradeOffers', 'freeAgency', 'extensions', 'deadline', 'resignWaive'];
+export const COACH_ONLY_HIDDEN = ['trade', 'tradeFind', 'tradeRumors', 'threeTeam', 'tradeBlock', 'tradeOffers', 'freeAgency', 'extensions', 'deadline', 'resignWaive'];
 
 export type FranchiseRole = 'combined' | 'coach' | 'gm';
 export const FRANCHISE_ROLES: { id: FranchiseRole; title: string; detail: string }[] = [

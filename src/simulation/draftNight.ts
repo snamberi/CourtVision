@@ -55,7 +55,6 @@ export function tradeDownOffers(league: League, extras: GMLeagueExtras, userTeam
   const made = new Set((extras.draftPicksMade ?? []).map(p => p.pickNumber));
   const n = Math.max(1, league.teams.length);
   const name = (id: string) => league.teams.find(t => t.teamId === id)?.name ?? id;
-  const mine = league.teams.find(t => t.teamId === userTeamId)?.name ?? userTeamId;
   const offers: (TradeProposal & { note: string })[] = [];
   const seen = new Set<string>();
   for (let later = slot + 2; later < Math.min(order.length, slot + 14) && offers.length < max; later++) {
@@ -65,8 +64,7 @@ export function tradeDownOffers(league: League, extras: GMLeagueExtras, userTeam
     const futures = tradeableFuturePicks(extras, team).sort((a, b) => b.round - a.round || a.year - b.year);
     for (const extra of [undefined, ...futures.slice(0, 4)]) {
       const p: TradeProposal = { teamAId: team, teamBId: userTeamId, playersFromA: [], playersFromB: [], currentPicksFromA: [later], currentPicksFromB: [slot], ...(extra ? { picksFromA: [extra.id] } : {}) };
-      const reasons = validateTrade(league, extras, p).reasons.filter(r => !r.startsWith(`${mine} would lose too much value`));
-      if (reasons.length) continue;
+      if (!validateTrade(league, extras, p, userTeamId).valid) continue;
       const label = (s: number) => `R${Math.floor(s / n) + 1} #${s % n + 1}`;
       offers.push({ ...p, note: `${name(team)} want to move up: their ${label(later)}${extra ? ` and a ${extra.year} ${extra.round === 1 ? 'first' : 'second'}-rounder` : ''} for your ${label(slot)}.` });
       break;
@@ -88,7 +86,6 @@ export function tradeUpOffers(league: League, extras: GMLeagueExtras, userTeamId
   const n = Math.max(1, league.teams.length);
   const label = (s: number) => `R${Math.floor(s / n) + 1} #${s % n + 1}`;
   const name = (id: string) => league.teams.find(t => t.teamId === id)?.name ?? id;
-  const mine = league.teams.find(t => t.teamId === userTeamId)?.name ?? userTeamId;
   const myFutures = tradeableFuturePicks(extras, userTeamId).sort((a, b) => b.round - a.round || a.year - b.year);
   const offers: (TradeProposal & { note: string })[] = [];
   for (let slot = extras.draftPickIndex; slot < mySlot && offers.length < max; slot++) {
@@ -96,8 +93,7 @@ export function tradeUpOffers(league: League, extras: GMLeagueExtras, userTeamId
     if (team === userTeamId || made.has(slot)) continue;
     for (const extra of [undefined, ...myFutures.slice(0, 4)]) {
       const p: TradeProposal = { teamAId: team, teamBId: userTeamId, playersFromA: [], playersFromB: [], currentPicksFromA: [slot], currentPicksFromB: [mySlot], ...(extra ? { picksFromB: [extra.id] } : {}) };
-      const reasons = validateTrade(league, extras, p).reasons.filter(r => !r.startsWith(`${mine} would lose too much value`));
-      if (reasons.length) continue;
+      if (!validateTrade(league, extras, p, userTeamId).valid) continue;
       offers.push({ ...p, note: `${name(team)} will give you ${label(slot)} for your ${label(mySlot)}${extra ? ` and your ${extra.year} ${extra.round === 1 ? 'first' : 'second'}-rounder` : ''}.` });
       break;
     }

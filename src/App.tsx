@@ -114,7 +114,7 @@ import { pendingDecisions, chooseTreatment } from './simulation/medical';
 import { InjuryDecisionDialog } from './components/InjuryDecisionDialog';
 import { QuickJump, ShortcutHelp } from './components/QuickJump';
 import { typingIn, type JumpItem } from './navigation/quickJump';
-import { type LeagueSettingsSub, FRANCHISE_HUBS, managementMenuFor, visibleNavItems } from './navigation/menu';
+import { type LeagueSettingsSub, FRANCHISE_HUBS, isTradePart, managementMenuFor, visibleNavItems } from './navigation/menu';
 import { crowdFill, arenaLevels } from './simulation/business';
 import { useBackgroundJobs } from './workers/useBackgroundJobs';
 import { ToastStack, type ToastData } from './components/ToastStack';
@@ -238,7 +238,6 @@ const PlayerProfile = lazy(() => import('./components/PlayerProfile').then(m => 
 const SimulationLab = lazy(() => import('./components/SimulationLab').then(m => ({ default: m.SimulationLab })));
 const PlayerDatabase = lazy(() => import('./components/PlayerDatabase').then(m => ({ default: m.PlayerDatabase })));
 const StandingsPage = lazy(() => import('./components/StandingsPage').then(m => ({ default: m.StandingsPage })));
-const ThreeTeamTradePage = lazy(() => import('./components/ThreeTeamTradePage').then(m => ({ default: m.ThreeTeamTradePage })));
 const ExtensionsPage = lazy(() => import('./components/ExtensionsPage').then(m => ({ default: m.ExtensionsPage })));
 const Arcade = lazy(() => import('./components/arcade/Arcade').then(m => ({ default: m.Arcade })));
 const WorldGamesMode = lazy(() => import('./components/worldGames/WorldGamesMode').then(m => ({ default: m.WorldGamesMode })));
@@ -278,9 +277,7 @@ const PressRoomPage = lazy(() => import('./components/PressRoomPage').then(m => 
 const SchedulePage = lazy(() => import('./components/SchedulePage').then(m => ({ default: m.SchedulePage })));
 const BulkEditor = lazy(() => import('./components/BulkEditor').then(m => ({ default: m.BulkEditor })));
 const FinancesPage = lazy(() => import('./components/FinancesPage').then(m => ({ default: m.FinancesPage })));
-const TradePage = lazy(() => import('./components/TradePage').then(m => ({ default: m.TradePage })));
-const TradeBlockPage = lazy(() => import('./components/TradeBlockPage').then(m => ({ default: m.TradeBlockPage })));
-const TradeOffersPage = lazy(() => import('./components/TradeOffersPage').then(m => ({ default: m.TradeOffersPage })));
+const TradeCenter = lazy(() => import('./components/trade/TradeCenter').then(m => ({ default: m.TradeCenter })));
 const FreeAgencyPage = lazy(() => import('./components/FreeAgencyPage').then(m => ({ default: m.FreeAgencyPage })));
 const DraftPage = lazy(() => import('./components/DraftPage').then(m => ({ default: m.DraftPage })));
 const AllStarWeekendPage = lazy(() => import('./components/AllStarWeekendPage').then(m => ({ default: m.AllStarWeekendPage })));
@@ -379,7 +376,7 @@ const LEAGUE_SETTINGS_SECTIONS = [
   { id: 'awards', label: 'Award formulas' },
 ] as const;
 type FranchiseSettingsSection = (typeof FRANCHISE_SETTINGS_SECTIONS)[number]['id'];
-const rosterTabs = new Set(['roster', 'yourTeam', 'database', 'editor', 'playerDevelopment', 'compare', 'lineupLab', 'development', 'coaching', 'watchList', 'medical', 'injuries', 'draft', 'trade', 'tradeOffers', 'tradeBlock', 'threeTeam', 'deadline', 'freeAgency', 'extensions', 'resignWaive', 'summerCamp', 'summerLeague']);
+const rosterTabs = new Set(['roster', 'yourTeam', 'database', 'editor', 'playerDevelopment', 'compare', 'lineupLab', 'development', 'coaching', 'watchList', 'medical', 'injuries', 'draft', 'trade', 'tradeFind', 'tradeRumors', 'tradeOffers', 'tradeBlock', 'threeTeam', 'deadline', 'freeAgency', 'extensions', 'resignWaive', 'summerCamp', 'summerLeague']);
 type Screen = 'continue' | 'menu' | 'chooseTeam' | 'app' | 'hunt' | 'perfect' | 'survival' | 'story' | 'relics' | 'shop' | 'levelRoad' | 'trophyRoad' | 'seasonPass' | 'career' | 'locker' | 'profile' | 'community' | 'draft' | 'settings' | 'arcade' | 'create' | 'worldGamesMode' | 'friends' | 'clubs' | 'online' | 'closet' | 'holiday' | 'updates' | 'yourCareer' | 'ranked' | 'milestoneHunt' | 'gmAwards';
 const ARCADE_HASH: Record<ArcadeTab, string> = { grid: '#/grid', guess: '#/guess', categorize: '#/categorize', guessTeam: '#/guess-the-team', hilo: '#/higher-lower', bracket: '#/bracket', quiz: '#/quiz', legends: '#/legends', street: '#/street', oneOnOne: '#/1v1', tour: '#/tournament', dailyDraft: '#/daily-draft' };
 const arcadeTabOf = (hash: string) => (Object.entries(ARCADE_HASH).find(([, h]) => h === hash)?.[0] as ArcadeTab | undefined);
@@ -2274,7 +2271,7 @@ function App() {
         {league.teams.length > 0 && <TabBanner tab={tab} team={controlledTeamId && league.teams.some(t => t.teamId === controlledTeamId) ? <TeamLink teamId={controlledTeamId} /> : undefined} />}
         {league.teams.length > 0 && (() => {
           const section = managementMenuFor(tab, menuContext, lockedTabSet);
-          return section && <SectionLinks label={section.label} options={section.options} current={tab} onSelect={navigateFromMenu} />;
+          return section && <SectionLinks label={section.label} options={section.options} current={section.current} onSelect={navigateFromMenu} />;
         })()}
         <Suspense fallback={<p className="empty-state page-loading" role="status">Loading…</p>}>
         {gmLocked && <section className="locker-bay"><h2>AI coaching</h2><p>Your staff handles this screen while you’re the GM.</p><button onClick={() => setTab('gmOffice')}>Open Front Office</button></section>}
@@ -2414,33 +2411,13 @@ function App() {
               />
         )}
 
-        {tab === 'trade' && !coachLocked && (
+        {isTradePart(tab) && !coachLocked && (
           league.teams.length === 0
             ? <p className="empty-state">No teams yet.</p>
-            : <TradePage key={activeSaveId} recallKey={activeSaveId ? `${activeSaveId}:trade` : undefined} onSelectPlayer={selectPlayer}
-              sandboxMode={sandboxMode}
-                league={league} extras={extras} controlledTeamId={managerId}
-                onChange={(l, e) => { setLeague(l); setExtras(e); }} onToast={pushToast}
+            : <TradeCenter key={activeSaveId} part={tab} onPart={setTab} recallKey={activeSaveId ? `${activeSaveId}:trade` : undefined}
+                league={league} extras={extras} controlledTeamId={controlledTeamId} sandboxMode={sandboxMode}
+                onChange={(l, e) => { setLeague(l); setExtras(e); }} onSelectPlayer={selectPlayer} onToast={pushToast}
                 onOnlineOffer={online ? sendOnlineOffer : undefined}
-              />
-        )}
-
-        {tab === 'tradeBlock' && !coachLocked && (
-          league.teams.length === 0
-            ? <p className="empty-state">No teams yet.</p>
-            : <TradeBlockPage
-                league={league} extras={extras} controlledTeamId={managerId}
-                onChange={(l, e) => { setLeague(l); setExtras(e); }} onSelectPlayer={selectPlayer}
-              />
-        )}
-
-
-        {tab === 'tradeOffers' && !coachLocked && (
-          league.teams.length === 0
-            ? <p className="empty-state">No teams yet.</p>
-            : <TradeOffersPage
-                league={league} extras={extras} controlledTeamId={controlledTeamId}
-                onChange={(l, e) => { setLeague(l); setExtras(e); }}
               />
         )}
 
@@ -2502,7 +2479,6 @@ function App() {
             : <InjuryReportPage sandboxMode={sandboxMode} league={league} controlledTeamId={controlledTeamId} onChange={setLeague} onSelectPlayer={selectPlayer} />
         )}
 
-        {tab === 'threeTeam' && !coachLocked && <ThreeTeamTradePage league={league} extras={extras} controlledTeamId={controlledTeamId} onChange={(l, e) => { setLeague(l); setExtras(e); }} />}
         {tab === 'extensions' && !coachLocked && <ExtensionsPage league={league} extras={extras} controlledTeamId={controlledTeamId} onChange={(l, e) => { setLeague(l); setExtras(e); }} onSelectPlayer={selectPlayer} />}
         {tab === 'storylines' && <StorylinesPage league={league} extras={extras} controlledTeamId={controlledTeamId} onSelectPlayer={selectPlayer} />}
         {tab === 'courtChat' && <CourtChatPage league={league} extras={extras} controlledTeamId={controlledTeamId} onSelectPlayer={selectPlayer} onChange={setLeague} />}

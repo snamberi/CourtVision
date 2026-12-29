@@ -28,7 +28,7 @@ describe('Simple menu', () => {
     expect(homeLinks.open).toBe(true);
     expect(within(homeLinks).getByRole('button', { name: 'News' })).toBeTruthy();
     // Locked tools are not in the menu, but are listed with when they open.
-    expect(within(nav).queryByRole('button', { name: 'Trade' })).toBeNull();
+    expect(within(nav).queryByRole('button', { name: 'Trade Center' })).toBeNull();
     expect(within(nav).queryByRole('button', { name: 'Finances' })).toBeNull();
     const unlocks = within(nav).getByText(/Unlocks as you play/).closest('details')!;
     expect(unlocks.open).toBe(false);
@@ -43,7 +43,7 @@ describe('Simple menu', () => {
   it('tags a newly unlocked page NEW and offers the Full menu', () => {
     const onMode = vi.fn();
     render(<Sidebar {...base} tab="trade" onNavigate={() => {}} navMode="simple" onNavModeChange={onMode} lockedFeatures={lockedAll.slice(1)} newTabs={new Set(['trade'])} />);
-    const trade = screen.getByRole('button', { name: 'Trade' });
+    const trade = screen.getByRole('button', { name: 'Trade Center' });
     expect(trade.getAttribute('aria-current')).toBe('page');
     expect(within(trade).getByText('NEW')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Show all tools' }));
@@ -55,7 +55,7 @@ describe('Simple menu', () => {
   it('shows all groups and tools in the Full menu', () => {
     render(<Sidebar {...base} tab="dashboard" onNavigate={() => {}} />);
     for (const title of ['League', 'Team', 'Front Office', 'More', 'History', 'Sandbox', 'Settings']) expect(screen.getByText(title)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Trade' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Trade Center' })).toBeTruthy();
     expect(screen.queryByRole('radiogroup', { name: 'Menu size' })).toBeNull();
   });
 });

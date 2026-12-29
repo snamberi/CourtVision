@@ -2,6 +2,7 @@ import { recordTrade50, recordDraft50 } from './leagueStories50';
 import { enforceSticky, stickyTradeProblems, isStuck } from './sticky';
 import { lotteryFirstRound } from './draftLottery';
 import { rememberRivalTrade } from './gmRivals';
+import { toleranceFor } from './gmTalks';
 import { consensusBoard, pickReaction } from './draftNight';
 import { formatDraftYear } from './calendar';
 import { withGrudge, tradeVeto } from './personality';
@@ -138,6 +139,12 @@ export interface GMLeagueExtras {
   tradeTalks?: Record<string, import('./tradeTalks').TradeTalkState>;
   /** In-season extension talks, by player (see extensions.ts). */
   extensionTalks?: Record<string, import('./agents').Negotiation>;
+  /** How far each GM trusts you, -100 to 100 (gmTalks.ts); the three GM rivals keep theirs on the league. */
+  gmTrust?: import('./gmTalks').GmTrust;
+  /** The bidding war for a star on your block (biddingWar.ts). */
+  bidding?: import('./biddingWar').BiddingWar;
+  /** What your latest trade stirred up (tradeReactions.ts). */
+  lastReaction?: import('./tradeReactions').TradeReaction;
   freeAgencyDaysRemaining: number; // counts down during the 30-day free agency window in the season-flow lifecycle; 0 when not in that window
   teamPersonalities?: Record<TeamId, 'aggressive' | 'conservative' | 'balanced'>; // AI front-office archetype per team; absent teams default to 'balanced'
   draftOrder?: TeamId[]; // this draft's determined pick order (post-lottery), set once when the draft class is generated
@@ -172,6 +179,8 @@ export interface FutureDraftPick {
   originalTeamId: TeamId; // whichever team's record actually determines where this pick lands
   currentOwnerTeamId: TeamId; // who gets to use it (or trade it again) - starts equal to originalTeamId
   protection: PickProtection | null;
+  /** Pick swap: this team may trade its own first for this one on draft night if this one lands higher. */
+  swapTo?: TeamId;
   /** Set when an earlier protected pick stayed home and the obligation rolled onto this one, e.g. "2026 R1 (Top-10 Protected)". */
   rolledFrom?: string;
 }
@@ -208,7 +217,36 @@ export function generateFutureDraftPicks(teamIds: TeamId[], startYear: number, y
 
 /** Picks a given team currently has the right to trade away (whether originally theirs or already acquired from someone else). */
 export function tradeableFuturePicks(extras: GMLeagueExtras, teamId: TeamId): FutureDraftPick[] {
-  return (extras.futurePicks ?? []).filter((p) => p.currentOwnerTeamId === teamId);
+  return (extras.futurePicks ?? []).filter((p) => p.currentOwnerTeamId === teamId && !swapTied(extras, p));
+}
+
+// ---- Pick swaps: the right to trade your first for theirs if theirs lands higher. In a deal the right is written as an id of its own. ----
+export const SWAP = 'swap:';
+/** A pick promised in a swap (either side of it) stays put until that draft. */
+export const swapTied = (extras: GMLeagueExtras, p: FutureDraftPick): boolean => p.round === 1 && (!!p.swapTo
+  || (extras.futurePicks ?? []).some(q => q.swapTo === p.originalTeamId && q.year === p.year && p.currentOwnerTeamId === p.originalTeamId));
+/** The firsts `giver` can offer `taker` a swap on: both still own their own first that year, free and clear. */
+export function swappablePicks(extras: GMLeagueExtras, giver: TeamId, taker: TeamId): FutureDraftPick[] {
+  const own = (team: TeamId) => tradeableFuturePicks(extras, team).filter(p => p.round === 1 && p.originalTeamId === team && !p.protection);
+  const years = new Set(own(taker).map(p => p.year));
+  return own(giver).filter(p => years.has(p.year));
+}
+const pickOf = (extras: GMLeagueExtras, id: string) => extras.futurePicks?.find(p => p.id === (id.startsWith(SWAP) ? id.slice(SWAP.length) : id));
+/** What a future pick, or the right to swap for one, is worth to a team. */
+export function futureAssetValue(league: League, extras: GMLeagueExtras, id: string, viewer: TeamId, taker?: TeamId): number {
+  const pick = pickOf(extras, id), year = parseInt((league.season ?? '2026').slice(0, 4), 10);
+  if (!pick) return 0;
+  const worth = (p: FutureDraftPick) => pickAssetValue(computeFutureDraftPickValue(p, league, year), league, viewer);
+  if (!id.startsWith(SWAP)) return worth(pick);
+  // The gap between the two firsts as they look today, plus a little for what nobody can know yet.
+  const theirs = extras.futurePicks?.find(p => p.year === pick.year && p.round === 1 && p.originalTeamId === taker);
+  return worth(pick) * 0.12 + Math.max(0, worth(pick) - (theirs ? worth(theirs) : worth(pick))) * 0.85;
+}
+/** "2028 first", "2027 second (Top-4 Protected)" or "2029 first swap". */
+export function futureAssetLabel(extras: GMLeagueExtras, id: string): string {
+  const p = pickOf(extras, id);
+  if (!p) return 'a pick';
+  return id.startsWith(SWAP) ? `${p.year} first-round swap` : `${p.year} ${p.round === 1 ? 'first' : 'second'}${p.protection ? ` (${p.protection.label})` : ''}`;
 }
 
 /** Only the team that still owns its OWN original pick can attach protection to it when trading it away (matches real practice - you protect your own unresolved pick, not one you already acquired from someone else). */
@@ -272,6 +310,13 @@ export function resolveTradedPicksIntoOrder(
       continue; // protection triggered: stays with the original team this year
     }
     resolved[i] = pick.currentOwnerTeamId;
+  }
+  // Pick swaps: the holder takes the other first if it landed higher.
+  for (const pick of futurePicks) {
+    if (!pick.swapTo || pick.year !== year || pick.round !== 1) continue;
+    const theirs = order.indexOf(pick.originalTeamId), mine = order.indexOf(pick.swapTo);
+    if (theirs < 0 || mine < 0 || theirs > mine || mine >= teamCount) continue;
+    if (resolved[theirs] === pick.originalTeamId && resolved[mine] === pick.swapTo) { resolved[theirs] = pick.swapTo; resolved[mine] = pick.originalTeamId; }
   }
   return { order: resolved, protectionsTriggered };
 }
@@ -394,7 +439,11 @@ export function validateTradeAssets(league: League, extras: GMLeagueExtras, prop
     if (!players.length && !futures.length && !slots.length) reasons.push(`${team.name} must include something in the deal to avoid a value mismatch.`);
     if ([players, futures, slots].some(ids => new Set<string | number>(ids).size !== ids.length)) reasons.push('An asset cannot be offered twice.');
     if (players.some(id => !team.seasons.some(p => p.playerId === id))) reasons.push(`${team.name} no longer owns an offered player.`);
-    if (futures.some(id => !extras.futurePicks?.some(p => p.id === id && p.currentOwnerTeamId === team.teamId))) reasons.push(`${team.name} does not currently own an offered future pick.`);
+    const other = team === a ? b : a, swaps = futures.filter(id => id.startsWith(SWAP));
+    if (swaps.some(id => !swappablePicks(extras, team.teamId, other.teamId).some(p => SWAP + p.id === id)
+      || [...(proposal.picksFromA ?? []), ...(proposal.picksFromB ?? [])].some(x => x !== id && pickOf(extras, x)?.year === pickOf(extras, id)?.year && pickOf(extras, x)?.round === 1
+        && [team.teamId, other.teamId].includes(pickOf(extras, x)!.originalTeamId)))) reasons.push(`${team.name} can't offer that pick swap.`);
+    if (futures.some(id => !id.startsWith(SWAP) && !tradeableFuturePicks(extras, team.teamId).some(p => p.id === id))) reasons.push(`${team.name} does not currently own an offered future pick.`);
     if (slots.some(slot => !extras.draftDayOpen || !Number.isInteger(slot) || slot < extras.draftPickIndex || slot >= order.length || order[slot] !== team.teamId || extras.draftPicksMade?.some(p => p.pickNumber === slot))) reasons.push(`${team.name} cannot trade a used or unowned draft pick.`);
   }
   return { valid: reasons.length === 0, reasons };
@@ -404,11 +453,27 @@ export function tradePackageValue(league: League, extras: GMLeagueExtras, teamId
   const team = league.teams.find(t => t.teamId === teamId);
   const year = parseInt((league.season ?? '2026').slice(0, 4), 10);
   return players.reduce((total, id) => { const p = team?.seasons.find(s => s.playerId === id); return total + (p ? computeTradeValue(p) : 0); }, 0)
-    + futures.reduce((total, id) => { const p = extras.futurePicks?.find(s => s.id === id); return total + (p ? computeFutureDraftPickValue(p, league, year) : 0); }, 0)
+    + futures.reduce((total, id) => { const p = pickOf(extras, id); return total + (p ? computeFutureDraftPickValue(p, league, year) * (id.startsWith(SWAP) ? 0.2 : 1) : 0); }, 0)
     + slots.reduce((total, slot) => total + computeDraftPickValue(slot, currentDraftOrder(league, extras), league), 0);
 }
 
-export function validateTrade(league: League, extras: GMLeagueExtras, proposal: TradeProposal): TradeValidation {
+/** What the league's cap rules say about one team's side of any trade, two teams or three. */
+export function tradeCapProblem(extras: GMLeagueExtras, team: LeagueTeam, outgoing: string[], incoming: string[]): string | null {
+  const pay = (ids: string[]) => ids.reduce((sum, id) => sum + (extras.contracts[id]?.annualSalary ?? 0), 0);
+  return moneyProblem(extras.capSettings, team.name, teamPayroll(extras.contracts, team), pay(outgoing), pay(incoming));
+}
+/** The same check from the numbers alone, for code that tries many packages. */
+export function moneyProblem(cap: SalaryCapSettings, name: string, before: number, salaryOut: number, salaryIn: number): string | null {
+  const payroll = before - salaryOut + salaryIn;
+  if (salaryIn <= salaryOut) return null;
+  if (cap.hardCapEnabled && payroll > cap.salaryCap) return `${name} would exceed the hard cap.`;
+  if (cap.apronLine && !cap.noCap && payroll > cap.apronLine) return `${name} is above the spending line ($${(cap.apronLine / 1e6).toFixed(0)}M) and can't take on salary.`;
+  if (cap.enforceCapOnTrades && !cap.noCap && payroll > cap.salaryCap && salaryIn > salaryOut * (cap.tradeMatchPct ?? 125) / 100 + cap.minSalary) return `${name} needs salary matching or cap space for the incoming contracts.`;
+  return null;
+}
+
+/** Every reason a trade can't happen. `ownCall`: the team the person runs, whose side of the bargain is their own business. */
+export function validateTrade(league: League, extras: GMLeagueExtras, proposal: TradeProposal, ownCall?: string | null): TradeValidation {
   const assets = validateTradeAssets(league, extras, proposal);
   if (!league.teams.some(t => t.teamId === proposal.teamAId) || !league.teams.some(t => t.teamId === proposal.teamBId) || proposal.teamAId === proposal.teamBId) return assets;
   const reasons: string[] = [...assets.reasons, ...stickyTradeProblems(league, proposal.playersFromA, proposal.playersFromB)];
@@ -421,20 +486,16 @@ export function validateTrade(league: League, extras: GMLeagueExtras, proposal: 
   }
   for (const [team, outgoing, incoming] of [[a, proposal.playersFromA, proposal.playersFromB], [b, proposal.playersFromB, proposal.playersFromA]] as const) {
     // Roster sizes don't block a trade: AI coaches trim or fill their rosters before games (coachRosters.ts).
-    const salaryOut = outgoing.reduce((sum, id) => sum + (extras.contracts[id]?.annualSalary ?? 0), 0);
-    const salaryIn = incoming.reduce((sum, id) => sum + (extras.contracts[id]?.annualSalary ?? 0), 0);
-    const payroll = teamPayroll(extras.contracts, team) - salaryOut + salaryIn;
-    const cap = extras.capSettings;
-    if (cap.hardCapEnabled && payroll > cap.salaryCap && salaryIn > salaryOut) reasons.push(`${team.name} would exceed the hard cap.`);
-    else if (cap.apronLine && !cap.noCap && payroll > cap.apronLine && salaryIn > salaryOut) reasons.push(`${team.name} is above the spending line ($${(cap.apronLine / 1e6).toFixed(0)}M) and can't take on salary.`);
-    else if (cap.enforceCapOnTrades && !cap.noCap && payroll > cap.salaryCap && salaryIn > salaryOut * (cap.tradeMatchPct ?? 125) / 100 + cap.minSalary) reasons.push(`${team.name} needs salary matching or cap space for the incoming contracts.`);
+    const problem = tradeCapProblem(extras, team, outgoing, incoming);
+    if (problem) reasons.push(problem);
   }
   // Each front office judges the deal from its own situation (see tradeValue.ts): win-win trades are possible,
   // but nobody accepts a package worth clearly less to them than what they give up.
   const sides = evaluateTradeSides(league, extras, proposal);
-  const tolerance = TRADE_TOLERANCE_BY_DIFFICULTY[extras.tradeSettings.difficulty] ?? 0.12;
   for (const side of [sides.a, sides.b]) {
-    if (side.give <= 0 && side.receive <= 0) continue;
+    // A GM who trusts you bends a little further; one you burned wants more (gmTalks.ts).
+    const tolerance = ownCall ? toleranceFor(league, extras, side.teamId) : tradeTolerance(extras);
+    if (side.teamId === ownCall || (side.give <= 0 && side.receive <= 0)) continue;
     if (side.receive < side.give * (1 - tolerance)) {
       const name = side.teamId === a.teamId ? a.name : b.name;
       reasons.push(`${name} would lose too much value (${side.direction === 'contender' ? 'a contender wants help now' : side.direction === 'rebuilding' ? 'a rebuilding team wants youth and picks' : 'they want a fair return'}). Add a player or a pick for them.${extras.tradeSettings.showValues ? ` Their view: receive ${Math.round(side.receive)} vs give ${Math.round(side.give)}.` : ''}`);
@@ -450,15 +511,14 @@ export interface TradeSideView { teamId: string; direction: TeamDirection; give:
 /** Both sides' valuations of a proposal, each from its own team's perspective. */
 export function evaluateTradeSides(league: League, extras: GMLeagueExtras, proposal: TradeProposal): { a: TradeSideView; b: TradeSideView } {
   const order = currentDraftOrder(league, extras);
-  const year = parseInt((league.season ?? '2026').slice(0, 4), 10);
   const players = (teamId: string, ids: string[]) => ids.map(id => league.teams.find(t => t.teamId === teamId)?.seasons.find(s => s.playerId === id)).filter((p): p is PlayerSeason => !!p);
-  const picks = (viewer: string, futures: string[] = [], slots: number[] = []) =>
-    futures.reduce((n, id) => { const pk = extras.futurePicks?.find(x => x.id === id); return n + (pk ? pickAssetValue(computeFutureDraftPickValue(pk, league, year), league, viewer) : 0); }, 0)
+  const picks = (viewer: string, taker: string, futures: string[] = [], slots: number[] = []) =>
+    futures.reduce((n, id) => n + futureAssetValue(league, extras, id, viewer, taker), 0)
     + slots.reduce((n, slot) => n + pickAssetValue(computeDraftPickValue(slot, order, league), league, viewer), 0);
   const view = (me: string, other: string, out: string[], inc: string[], outF?: string[], outS?: number[], inF?: string[], inS?: number[]): TradeSideView => ({
     teamId: me, direction: teamDirection(league, me),
-    give: players(me, out).reduce((n, p) => n + tradeAssetValue(p, league, extras, me), 0) + picks(me, outF, outS),
-    receive: packageValue(players(other, inc).map(p => tradeAssetValue(p, league, extras, me)), out.length) + picks(me, inF, inS),
+    give: players(me, out).reduce((n, p) => n + tradeAssetValue(p, league, extras, me), 0) + picks(me, other, outF, outS),
+    receive: packageValue(players(other, inc).map(p => tradeAssetValue(p, league, extras, me)), out.length) + picks(me, me, inF, inS),
   });
   return {
     a: view(proposal.teamAId, proposal.teamBId, proposal.playersFromA, proposal.playersFromB, proposal.picksFromA, proposal.currentPicksFromA, proposal.picksFromB, proposal.currentPicksFromB),
@@ -501,6 +561,8 @@ export function executeTrade(league: League, extras: GMLeagueExtras, proposal: T
   const futurePicks = (extras.futurePicks ?? []).map((p) => {
     if (picksFromA.includes(p.id)) return { ...p, currentOwnerTeamId: proposal.teamBId };
     if (picksFromB.includes(p.id)) return { ...p, currentOwnerTeamId: proposal.teamAId };
+    if (picksFromA.includes(SWAP + p.id)) return { ...p, swapTo: proposal.teamBId };
+    if (picksFromB.includes(SWAP + p.id)) return { ...p, swapTo: proposal.teamAId };
     return p;
   });
   const picksOnBlock = (extras.picksOnBlock ?? []).filter((id) => !picksFromA.includes(id) && !picksFromB.includes(id));

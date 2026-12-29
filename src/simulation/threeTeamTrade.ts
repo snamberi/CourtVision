@@ -1,8 +1,8 @@
 import type { League } from './league';
 import type { GMLeagueExtras } from './gm';
-import { isTradeDeadlinePassed, computeFutureDraftPickValue, tradeableFuturePicks } from './gm';
+import { isTradeDeadlinePassed, computeFutureDraftPickValue, tradeCapProblem, tradeableFuturePicks } from './gm';
 import { packageValue, pickAssetValue, tradeAssetValue } from './tradeValue';
-import { withGrudge } from './personality';
+import { tradeVeto, withGrudge } from './personality';
 import { closeStint } from './stints';
 import { appendHistoryEvent } from './playerHistory';
 import { enforceSticky, stickyTradeProblems } from './sticky';
@@ -39,12 +39,11 @@ export function threeTeamSides(league: League, extras: GMLeagueExtras, trade: Th
   });
 }
 
-/** Everything that stops the deal, from any team's side. `userTeamId`'s own value is his call, not a blocker. */
-export function validateThreeTeam(league: League, extras: GMLeagueExtras, trade: ThreeTeamTrade, userTeamId?: string | null): string[] {
+/** What makes a deal impossible whoever agrees: a missing player, an asset sent twice, a team left out. Even a forced trade can't get past these. */
+export function threeTeamAssetProblems(league: League, extras: GMLeagueExtras, trade: ThreeTeamTrade): string[] {
   const reasons: string[] = [];
   const name = (id: string) => league.teams.find(t => t.teamId === id)?.name ?? id;
   if (new Set(trade.teams).size !== 3 || trade.teams.some(id => !league.teams.some(t => t.teamId === id))) return ['Choose three different teams.'];
-  if (isTradeDeadlinePassed(league)) reasons.push('The trade deadline has passed for this season.');
   for (const id of trade.teams) {
     const out = trade.moves.filter(m => m.from === id), inc = trade.moves.filter(m => m.to === id);
     if (!out.length && !inc.length) reasons.push(`${name(id)} isn't part of the deal yet.`);
@@ -57,7 +56,26 @@ export function validateThreeTeam(league: League, extras: GMLeagueExtras, trade:
     if (m.kind === 'player' && !league.teams.find(t => t.teamId === m.from)?.seasons.some(p => p.playerId === m.id)) reasons.push(`${name(m.from)} no longer has ${m.id}.`);
     if (m.kind === 'pick' && !tradeableFuturePicks(extras, m.from).some(p => p.id === m.id)) reasons.push(`${name(m.from)} doesn't own that pick.`);
   }
+  return [...new Set(reasons)];
+}
+
+/** Everything that stops the deal, from any team's side. `userTeamId`'s own value is that person's call, not a blocker. */
+export function validateThreeTeam(league: League, extras: GMLeagueExtras, trade: ThreeTeamTrade, userTeamId?: string | null): string[] {
+  const reasons = threeTeamAssetProblems(league, extras, trade);
+  if (reasons[0] === 'Choose three different teams.') return reasons;
+  const name = (id: string) => league.teams.find(t => t.teamId === id)?.name ?? id;
+  if (isTradeDeadlinePassed(league)) reasons.push('The trade deadline has passed for this season.');
   reasons.push(...stickyTradeProblems(league, trade.moves.filter(m => m.kind === 'player').map(m => m.id), []));
+  // The same cap rules and the same star's say as any other trade.
+  for (const team of league.teams.filter(t => trade.teams.includes(t.teamId))) {
+    const ids = (side: 'from' | 'to') => trade.moves.filter(m => m.kind === 'player' && m[side] === team.teamId).map(m => m.id);
+    const problem = tradeCapProblem(extras, team, ids('from'), ids('to'));
+    if (problem) reasons.push(problem);
+    for (const m of trade.moves) {
+      const p = m.kind === 'player' && m.from === team.teamId ? team.seasons.find(s => s.playerId === m.id) : undefined, no = p && tradeVeto(p, m.to, league);
+      if (no) reasons.push(no);
+    }
+  }
   for (const s of threeTeamSides(league, extras, trade)) if (!s.ok && s.teamId !== userTeamId) reasons.push(`${name(s.teamId)} would lose too much value.`);
   return [...new Set(reasons)];
 }

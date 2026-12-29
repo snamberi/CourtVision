@@ -1,5 +1,4 @@
 import { Tip } from './page/Tip';
-import { RosterHeading } from './RosterHeading';
 import { TeamLink, TeamText } from './TeamLink';
 import { shortMoney } from '../lib/humanize';
 import { useScreenRecall } from '../navigation/screenRecall';
@@ -7,15 +6,18 @@ import { useState } from 'react';
 import type { League, LeagueTeam } from '../simulation/league';
 import type { GMLeagueExtras, FutureDraftPick, TradeProposal } from '../simulation/gm';
 import {
-  validateTrade, validateTradeAssets, executeTrade, computeTradeValue, evaluateTradeSides, tradeTolerance, canManageTeam, isTradeDeadlinePassed,
-  tradeableFuturePicks, computeFutureDraftPickValue, canProtectPick, setPickProtection, PICK_PROTECTION_OPTIONS,
+  validateTrade, validateTradeAssets, computeTradeValue, evaluateTradeSides, tradeTolerance, canManageTeam, isTradeDeadlinePassed,
+  tradeableFuturePicks, computeFutureDraftPickValue, canProtectPick, futureAssetLabel, setPickProtection, swappablePicks, SWAP, PICK_PROTECTION_OPTIONS,
 } from '../simulation/gm';
 import { computeTeamOverallAverage, primaryPosition } from '../simulation/teamStatus';
 import { displayOverall, displayRating } from '../simulation/engine/overall';
 import { tradeVerdict, TradePlayerCompareTable, ImprovementMeter } from './gmShared';
 import { PlayerNameTag } from './PlayerAvatar';
 import { TradeScale } from './trade/TradeScale';
-import { counterOffer, aiAccepts, recordTalkRound, talksClosed, talkState, PATIENCE, type Counter } from '../simulation/tradeTalks';
+import { counterOffer, aiAccepts, talksClosed, talkState, patienceOf, type Counter } from '../simulation/tradeTalks';
+import { askForMore, completeTrade, declineTalks, rejectedProposal } from '../simulation/tradeDesk';
+import { toleranceFor } from '../simulation/gmTalks';
+import { GmCard } from './trade/GmCard';
 import { CapPlanner } from './CapPlanner';
 import { rivalOf, rivalRefuses } from '../simulation/gmRivals';
 
@@ -30,25 +32,28 @@ interface Props {
   onToast?: (message: string, tone?: 'info' | 'success' | 'error') => void;
   /** Online leagues: an offer to a team a friend runs goes to that friend instead of the AI. */
   onOnlineOffer?: (proposal: TradeProposal) => Promise<string>;
+  /** A deal to start from (Find me a trade), or just whom to call (a rumor). */
+  start?: TradeProposal;
+  partner?: string;
 }
 
 function pickLabel(pick: FutureDraftPick): string {
   return `${pick.year} Round ${pick.round}${pick.protection ? ` (${pick.protection.label})` : ''}${pick.rolledFrom ? ` · rolled over from ${pick.rolledFrom}` : ''}`;
 }
 
-export function TradePage({ league, extras, controlledTeamId, onChange, onToast, onOnlineOffer, recallKey, onSelectPlayer, sandboxMode = false }: Props) {
+export function TradePage({ league, extras, controlledTeamId, onChange, onToast, onOnlineOffer, recallKey, onSelectPlayer, sandboxMode = false, start, partner }: Props) {
   const deadlinePassed = isTradeDeadlinePassed(league);
   const showValues = extras.tradeSettings.showValues === true;
   const tradingBlocked = deadlinePassed;
   const currentYear = parseInt((league.season ?? '2026').slice(0, 4), 10);
   const recall = useScreenRecall<{ teamAId: string; teamBId: string; fromA: string[]; fromB: string[]; picksFromA: string[]; picksFromB: string[] }>(recallKey);
-  const [selectedAId, setTeamAId] = useState(recall.previous?.teamAId ?? controlledTeamId ?? league.teams[0].teamId);
+  const [selectedAId, setTeamAId] = useState(start?.teamAId ?? recall.previous?.teamAId ?? controlledTeamId ?? league.teams[0].teamId);
   const teamAId = sandboxMode ? selectedAId : controlledTeamId ?? ''; 
-  const [teamBId, setTeamBId] = useState(recall.previous?.teamBId ?? league.teams.find((t) => t.teamId !== teamAId)?.teamId ?? league.teams[0].teamId);
-  const [fromA, setFromA] = useState(recall.previous?.fromA ?? []);
-  const [fromB, setFromB] = useState(recall.previous?.fromB ?? []);
-  const [picksFromA, setPicksFromA] = useState(recall.previous?.picksFromA ?? []);
-  const [picksFromB, setPicksFromB] = useState(recall.previous?.picksFromB ?? []);
+  const [teamBId, setTeamBId] = useState(start?.teamBId ?? partner ?? recall.previous?.teamBId ?? league.teams.find((t) => t.teamId !== teamAId)?.teamId ?? league.teams[0].teamId);
+  const [fromA, setFromA] = useState(start?.playersFromA ?? recall.previous?.fromA ?? []);
+  const [fromB, setFromB] = useState(start?.playersFromB ?? recall.previous?.fromB ?? []);
+  const [picksFromA, setPicksFromA] = useState(start?.picksFromA ?? recall.previous?.picksFromA ?? []);
+  const [picksFromB, setPicksFromB] = useState(start?.picksFromB ?? recall.previous?.picksFromB ?? []);
   const [message, setMessage] = useState<string | null>(null);
   const [counter, setCounter] = useState<Counter | null>(null);
   const [pinned, setPinned] = useState<{ names: string[]; rows: ReturnType<typeof packageRows> } | null>(null);
@@ -58,7 +63,7 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
   const teamA = league.teams.find((t) => t.teamId === teamAId)!;
   const teamB = league.teams.find((t) => t.teamId === teamBId)!;
   if (!teamA || !teamB) return <p className="empty-state">Control a team to propose trades, or enable Sandbox Mode to manage any team.</p>;
-  const canManageA = canManageTeam(controlledTeamId, teamAId);
+  const canManageA = sandboxMode || canManageTeam(controlledTeamId, teamAId);
   const teamAPicks = tradeableFuturePicks(extras, teamAId);
   const teamBPicks = tradeableFuturePicks(extras, teamBId);
 
@@ -89,7 +94,7 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
         const payroll = row.team.seasons.reduce((sum, player) => sum + (extras.contracts[player.playerId]?.annualSalary ?? 0), 0);
         const next = projectedRoster(row.team, row.outgoing, row.incoming);
         const depth = ['PG', 'SG', 'SF', 'PF', 'C'].map(position => `${position} ${next.seasons.filter(p => primaryPosition(p) === position).length}`).join(' · ');
-        const protections = row.picks.map(id => extras.futurePicks?.find(pick => pick.id === id)).filter(pick => pick !== undefined).map(pick => pickLabel(pick)).join(', ');
+        const protections = row.picks.map(id => futureAssetLabel(extras, id)).join(', ');
         return { name: row.team.name, delta: row.inSalary - row.outSalary, room: extras.capSettings.salaryCap - payroll - row.inSalary + row.outSalary, depth, picks: protections || 'No incoming picks' };
       });
   }
@@ -100,7 +105,11 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
   const respondingTeam = controlledTeamId && teamAId === controlledTeamId ? teamB : controlledTeamId && teamBId === controlledTeamId ? teamA : null;
   const packageDraft = { teamAId, teamBId, playersFromA: fromA, playersFromB: fromB, picksFromA, picksFromB };
   const friendTrade = !!(respondingTeam && league.online?.humans.includes(respondingTeam.teamId));
-  const packageReview = review ? (friendTrade ? validateTradeAssets : validateTrade)(league, extras, packageDraft) : null;
+  // Your own side of the bargain is your business; both sides count when god mode trades between two other teams.
+  const check = (p: TradeProposal) => friendTrade ? validateTradeAssets(league, extras, p) : validateTrade(league, extras, p, respondingTeam ? controlledTeamId : null);
+  const packageReview = review ? check(packageDraft) : null;
+  const mySide = respondingTeam ? (teamAId === controlledTeamId ? sides.a : sides.b) : null;
+  const overpaying = !!mySide && mySide.give > 0 && mySide.receive < mySide.give * 0.75;
   const reasons = packageReview?.reasons ?? [];
   const reasonGroup = (reason: string) => /salary|hard cap|cap space/i.test(reason) ? 'Salary matching'
     : /lose too much value|refus|veto/i.test(reason) ? 'Willingness to deal'
@@ -126,7 +135,7 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
     }
     let best: typeof suggestion = null;
     for (const candidate of candidates) {
-      const result = (friendTrade ? validateTradeAssets : validateTrade)(league, extras, candidate.proposal);
+      const result = check(candidate.proposal);
       if (result.reasons.length >= (best?.reasons.length ?? reasons.length)) continue;
       best = { forPackage: packageKey, label: candidate.label, reasons: result.reasons };
       if (result.valid) break;
@@ -144,20 +153,22 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
       void onOnlineOffer(proposal).then(m => { setMessage(m); resetSelection(); }, (e: Error) => setMessage(e.message));
       return;
     }
-    if (respondingTeam && talksClosed(league, extras, respondingTeam.teamId)) { const gm = rivalOf(league, respondingTeam.teamId); setMessage(gm && rivalRefuses(league, respondingTeam.teamId) ? `${gm.name}, GM of the ${respondingTeam.name}, won't take your calls. He still hasn't forgotten your last deal (see GM Rivals).` : `${respondingTeam.name} have broken off talks for now. Try again in a few game days.`); return; }
-    const validation = validateTrade(league, extras, proposal);
+    if (respondingTeam && talksClosed(league, extras, respondingTeam.teamId)) { const gm = rivalOf(league, respondingTeam.teamId); setMessage(gm && rivalRefuses(league, respondingTeam.teamId) ? `${gm.name}, GM of the ${respondingTeam.name}, won't take your calls after your last deal (see GM Rivals).` : `${respondingTeam.name} have broken off talks for now. Try again in a few game days.`); return; }
+    const validation = check(proposal);
     if (!validation.valid) {
       // An AI front office answers a lowball with a counter rather than a flat no, when one exists.
-      const answer = respondingTeam && controlledTeamId ? counterOffer(league, extras, proposal, controlledTeamId) : null;
+      const talk = respondingTeam && controlledTeamId ? rejectedProposal(league, extras, proposal, controlledTeamId) : null;
+      if (talk && (talk.extras !== extras || talk.league !== league)) onChange(talk.league, talk.extras);
+      const answer = talk && !talk.closed && controlledTeamId ? counterOffer(talk.league, talk.extras, proposal, controlledTeamId) : null;
       setCounter(answer);
-      setMessage(answer ? null : respondingTeam
-        ? `${respondingTeam.name} won't make this deal: ${validation.reasons.join(' ')}`
+      setMessage(answer ? talk?.line ?? null : talk?.closed && talk.line ? talk.line : respondingTeam
+        ? `${talk?.line ? `${talk.line} ` : ''}${respondingTeam.name} won't make this deal: ${validation.reasons.join(' ')}`
         : `Trade blocked: ${validation.reasons.join(' ')}`);
       if (!answer) onToast?.('Trade rejected — see the details on the Trade page.', 'error');
       return;
     }
     setCounter(null);
-    const { league: newLeague, extras: newExtras } = executeTrade(league, extras, proposal);
+    const { league: newLeague, extras: newExtras } = completeTrade(league, extras, proposal, controlledTeamId);
     onChange(newLeague, newExtras);
     resetSelection();
     setMessage(respondingTeam ? `${respondingTeam.name} accepted the trade.` : 'Trade executed.');
@@ -167,7 +178,7 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
   const acceptCounter = () => {
     if (!counter) return;
     if (!controlledTeamId || !aiAccepts(league, extras, counter.proposal, controlledTeamId)) { setCounter(null); setMessage('That counter is no longer on the table.'); return; }
-    const { league: newLeague, extras: newExtras } = executeTrade(league, extras, counter.proposal);
+    const { league: newLeague, extras: newExtras } = completeTrade(league, extras, counter.proposal, controlledTeamId, { counter: true });
     onChange(newLeague, newExtras);
     resetSelection(); setCounter(null);
     setMessage('Deal done on their terms.');
@@ -175,10 +186,18 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
   };
   const declineCounter = () => {
     if (!counter || !respondingTeam) return;
-    const r = recordTalkRound(league, extras, respondingTeam.teamId);
-    onChange(league, r.extras);
+    const r = declineTalks(league, extras, respondingTeam.teamId);
+    onChange(r.league, r.extras);
     setCounter(null);
     setMessage(r.closed ? `${respondingTeam.name} have heard enough and hang up. Talks are off for a few game days.` : `You turned down their counter. ${respondingTeam.name} are still listening.`);
+  };
+  /** Haggle: ask the other GM to put in a little something on the deal in front of you both. */
+  const sweeten = () => {
+    if (!controlledTeamId || !respondingTeam) return;
+    const r = askForMore(league, extras, counter?.proposal ?? packageDraft, controlledTeamId);
+    onChange(r.league, r.extras);
+    if (r.counter) setCounter(r.counter); else if (r.closed) setCounter(null);
+    setMessage(r.line || null);
   };
   const editCounter = () => {
     if (!counter) return;
@@ -191,11 +210,16 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
     if (!sandboxMode) return;
     if (!canManageA) { setMessage('You can only propose trades involving your own team.'); return; }
     const proposal = { teamAId, teamBId, playersFromA: fromA, playersFromB: fromB, picksFromA, picksFromB };
-    const { league: newLeague, extras: newExtras } = executeTrade(league, extras, proposal);
+    const assets = validateTradeAssets(league, extras, proposal);
+    const reasons = assets.reasons.filter(r => !r.includes('must include something'));
+    // A gift is fine when it's forced: everything else still has to exist and belong to the team sending it.
+    if (reasons.length) { setMessage(`That trade can't be made: ${reasons.join(' ')}`); return; }
+    if (!assets.valid) { setMessage('Both teams have to send something, even if it is only a second-round pick.'); return; }
+    const { league: newLeague, extras: newExtras } = completeTrade(league, extras, proposal, controlledTeamId, { forced: true });
     onChange(newLeague, newExtras);
-    resetSelection();
-    setMessage('Trade forced through (sandbox override).');
-    onToast?.('Trade forced through, bypassing validation.', 'info');
+    resetSelection(); setCounter(null);
+    setMessage('Trade forced. Nobody had a say in it.');
+    onToast?.(`Forced a trade between ${teamA.name} and ${teamB.name}.`, 'info');
   };
 
   const cycleProtection = (pick: FutureDraftPick) => {
@@ -204,8 +228,8 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
     onChange(league, setPickProtection(extras, pick.id, next));
   };
 
-  const renderPickList = (picks: FutureDraftPick[], selected: string[], setSelected: (v: string[]) => void) => (
-    picks.length === 0 ? <p className="hint-text">No tradeable future picks.</p> : (
+  const renderPickList = (picks: FutureDraftPick[], selected: string[], setSelected: (v: string[]) => void, swaps: FutureDraftPick[]) => (
+    picks.length === 0 && !swaps.length ? <p className="hint-text">No tradeable future picks.</p> : (
       <div className="badge-grid">
         {picks.slice().sort((a, b) => a.year - b.year || a.round - b.round).map((pick) => (
           <label key={pick.id} className="badge-chip">
@@ -223,6 +247,8 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
             )}
           </label>
         ))}
+        {swaps.map(pick => <label key={SWAP + pick.id} className="badge-chip pick-swap" title="The other team may trade its own first for this one if this one lands higher">
+          <input type="checkbox" checked={selected.includes(SWAP + pick.id)} onChange={() => toggle(selected, setSelected, SWAP + pick.id)} /> Swap {pick.year} firsts</label>)}
       </div>
     )
   );
@@ -250,8 +276,7 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
 
   return (
     <div className="trade-view">
-      <RosterHeading title="Trade builder" art="franchise" />
-      {deadlinePassed && <p className="calendar-banner">Trade deadline has passed for this season - trades are locked.</p>}
+      {deadlinePassed && <p className="calendar-banner">The trade deadline has passed for this season.{sandboxMode ? ' God mode can still force a trade.' : ' Trades open again in the summer.'}</p>}
       {!canManageA && <p className="calendar-banner">You can only build trades starting from your own team.</p>}
       <div className="trade-columns" data-tour="trade">
         <div>
@@ -261,7 +286,7 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
           </select> : <h3><TeamLink name={teamA.name} /></h3>}
           {renderRoster(teamA, fromA, setFromA)}
           <details className="franchise-disclosure"><summary>Draft picks{picksFromA.length > 0 && ` · ${picksFromA.length} selected`}</summary>
-            {renderPickList(teamAPicks, picksFromA, setPicksFromA)}
+            {renderPickList(teamAPicks, picksFromA, setPicksFromA, swappablePicks(extras, teamAId, teamBId))}
           </details>
         </div>
         <div>
@@ -269,14 +294,16 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
           <select aria-label="Trade partner" value={teamBId} onChange={(e) => { setTeamBId(e.target.value); setFromB([]); setPicksFromB([]); }}>
             {league.teams.map((t) => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}
           </select>
+          {respondingTeam && respondingTeam === teamB && !friendTrade && <GmCard league={league} extras={extras} teamId={teamBId} userTeamId={controlledTeamId!} />}
           {renderRoster(teamB, fromB, setFromB)}
           <details className="franchise-disclosure"><summary>Draft picks{picksFromB.length > 0 && ` · ${picksFromB.length} selected`}</summary>
-            {renderPickList(teamBPicks, picksFromB, setPicksFromB)}
+            {renderPickList(teamBPicks, picksFromB, setPicksFromB, swappablePicks(extras, teamBId, teamAId))}
           </details>
         </div>
       </div>
       <TradeScale aName={teamA.name} bName={teamB.name} aiSide={teamAId === controlledTeamId ? 'b' : teamBId === controlledTeamId ? 'a' : 'b'} view={teamAId === controlledTeamId || teamBId !== controlledTeamId ? sides.b : sides.a}
-        tolerance={tradeTolerance(extras)} empty={!fromA.length && !fromB.length && !picksFromA.length && !picksFromB.length} />
+        tolerance={respondingTeam && !friendTrade ? toleranceFor(league, extras, respondingTeam.teamId) : tradeTolerance(extras)} empty={!fromA.length && !fromB.length && !picksFromA.length && !picksFromB.length} />
+      {overpaying && <p className="trade-say">You'd give up clearly more than you get back. If that's the plan, go ahead.</p>}
       <details className="franchise-disclosure">
         <summary>Trade breakdown</summary>
         <label className="trade-value-toggle"><input type="checkbox" checked={showValues} onChange={e => onChange(league, { ...extras, tradeSettings: { ...extras.tradeSettings, showValues: e.target.checked } })} /> Show trade values across the league</label>
@@ -325,12 +352,13 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
         >
           Propose Trade
         </button>
-        {sandboxMode && <button
-          disabled={deadlinePassed || (fromA.length === 0 && fromB.length === 0 && picksFromA.length === 0 && picksFromB.length === 0)}
-          title={deadlinePassed ? 'The deadline has passed — even a sandbox override can\'t bypass that.' : 'Skip the cap/value/roster-size validation and execute this trade exactly as built.'}
+        {respondingTeam && !friendTrade && !counter && fromB.length + picksFromB.length > 0 && fromA.length + picksFromA.length > 0 && <button type="button" disabled={tradingBlocked || talksClosed(league, extras, respondingTeam.teamId)} onClick={sweeten}>Ask for a little more</button>}
+        {sandboxMode && <button type="button" className="trade-force"
+          disabled={(fromA.length === 0 && fromB.length === 0 && picksFromA.length === 0 && picksFromB.length === 0)}
+          title="God mode: make this trade as built, whatever the cap, the deadline or the other team says"
           onClick={forceThrough}
         >
-          Force Through (Sandbox)
+          Force trade
         </button>}
       </div>
       {packageReview && <section className="trade-counter" aria-label="Trade checks">
@@ -348,8 +376,8 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
       {counter && respondingTeam && <div className="trade-counter" role="group" aria-label="Counter-offer">
         <span className="pixel-eyebrow">COUNTER-OFFER · {(extras.teamPersonalities?.[respondingTeam.teamId] ?? 'balanced').toUpperCase()} FRONT OFFICE</span>
         <p><TeamText text={counter.text} /></p>
-        <p className="hint-text">Their patience: {Math.max(0, PATIENCE[extras.teamPersonalities?.[respondingTeam.teamId] ?? 'balanced'] - talkState(league, extras, respondingTeam.teamId).rounds)} more round(s) before they hang up.</p>
-        <div className="trade-counter-actions"><button className="primary" onClick={acceptCounter}>Accept counter</button><button onClick={editCounter}>Put it in the builder</button><button onClick={declineCounter}>Decline</button></div>
+        <p className="hint-text">Their patience: {Math.max(0, patienceOf(league, extras, respondingTeam.teamId) - talkState(league, extras, respondingTeam.teamId).rounds)} more round(s) before they hang up.</p>
+        <div className="trade-counter-actions"><button className="primary" onClick={acceptCounter}>Accept counter</button><button onClick={sweeten}>Ask for a little more</button><button onClick={editCounter}>Put it in the builder</button><button onClick={declineCounter}>Decline</button></div>
       </div>}
     </div>
   );

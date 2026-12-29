@@ -1,9 +1,10 @@
 import type { League } from './league';
 import { rivalRefuses } from './gmRivals';
 import type { GMLeagueExtras, TradeProposal } from './gm';
-import { validateTrade, tradeableFuturePicks, computeFutureDraftPickValue } from './gm';
-import { pickAssetValue, tradeAssetValue } from './tradeValue';
+import { SWAP, futureAssetLabel, futureAssetValue, swappablePicks, tradeableFuturePicks, validateTrade } from './gm';
+import { tradeAssetValue } from './tradeValue';
 import type { GMPersonality } from './aiGM';
+import { trustOf } from './gmTalks';
 
 /*
  * Trade talks: when an AI front office turns a proposal down on value, it answers with a counter instead of a flat
@@ -13,7 +14,7 @@ import type { GMPersonality } from './aiGM';
 
 export type CounterKind = 'add' | 'swap' | 'remove';
 export interface Counter { kind: CounterKind; proposal: TradeProposal; text: string }
-export interface TradeTalkState { rounds: number; closedUntilRound?: number }
+export interface TradeTalkState { rounds: number; closedUntilRound?: number; /** How your last turned-down offer looked to them, in percent of what they'd give. */ last?: number }
 
 /** How many counters a front office will trade before walking away. */
 export const PATIENCE: Record<GMPersonality, number> = { aggressive: 2, balanced: 3, conservative: 4 };
@@ -30,26 +31,30 @@ export function talksClosed(league: League, extras: GMLeagueExtras, teamId: stri
   return rivalRefuses(league, teamId) || (s.closedUntilRound != null && currentRound(league) < s.closedUntilRound);
 }
 
-function withTalks(league: League, extras: GMLeagueExtras, teamId: string, state: TradeTalkState): GMLeagueExtras {
+export function withTalks(league: League, extras: GMLeagueExtras, teamId: string, state: TradeTalkState): GMLeagueExtras {
   return { ...extras, tradeTalks: { ...(extras.tradeTalks ?? {}), [talksKey(league, teamId)]: state } };
+}
+
+/** Rounds this GM will talk with you: his nature, plus or minus one for how far he trusts you. */
+export function patienceOf(league: League, extras: GMLeagueExtras, aiTeamId: string): number {
+  const trust = trustOf(league, extras, aiTeamId);
+  return PATIENCE[extras.teamPersonalities?.[aiTeamId] ?? 'balanced'] + (trust >= 30 ? 1 : trust <= -30 ? -1 : 0);
 }
 
 /** Records a rejected round (declined counter or another lowball); returns whether talks just broke off. */
 export function recordTalkRound(league: League, extras: GMLeagueExtras, aiTeamId: string): { extras: GMLeagueExtras; closed: boolean } {
-  const personality = extras.teamPersonalities?.[aiTeamId] ?? 'balanced';
   const s = talkState(league, extras, aiTeamId);
   const rounds = s.rounds + 1;
-  if (rounds >= PATIENCE[personality]) return { extras: withTalks(league, extras, aiTeamId, { rounds: 0, closedUntilRound: currentRound(league) + 5 }), closed: true };
+  if (rounds >= patienceOf(league, extras, aiTeamId)) return { extras: withTalks(league, extras, aiTeamId, { rounds: 0, closedUntilRound: currentRound(league) + 5 }), closed: true };
   return { extras: withTalks(league, extras, aiTeamId, { rounds }), closed: false };
 }
 
 const name = (league: League, id: string) => league.teams.find(t => t.teamId === id)?.name ?? id;
-const pickText = (extras: GMLeagueExtras, id: string) => { const p = extras.futurePicks?.find(x => x.id === id); return p ? `your ${p.year} ${p.round === 1 ? 'first' : 'second'}-round pick` : 'a pick'; };
+const pickText = (extras: GMLeagueExtras, id: string) => id.startsWith(SWAP) ? `a ${futureAssetLabel(extras, id)}` : (() => { const p = extras.futurePicks?.find(x => x.id === id); return p ? `your ${p.year} ${p.round === 1 ? 'first' : 'second'}-round pick` : 'a pick'; })();
 
 /** Would the AI side sign off? Everything must check out except whether it's a good deal for you (that's your call). */
 export function aiAccepts(league: League, extras: GMLeagueExtras, proposal: TradeProposal, userTeamId: string): boolean {
-  const mine = league.teams.find(t => t.teamId === userTeamId)?.name ?? userTeamId;
-  return validateTrade(league, extras, proposal).reasons.every(r => r.startsWith(`${mine} would lose too much value`));
+  return validateTrade(league, extras, proposal, userTeamId).valid;
 }
 
 /**
@@ -70,11 +75,10 @@ export function counterOffer(league: League, extras: GMLeagueExtras, proposal: T
   const setAi = (players: string[]): TradeProposal => userIsA ? { ...proposal, playersFromB: players } : { ...proposal, playersFromA: players };
   const user = league.teams.find(t => t.teamId === userTeamId);
   if (!user) return null;
-  const year = parseInt((league.season ?? '2026').slice(0, 4), 10);
 
   // What it would take: the smallest addition (a pick, or a player) that gets the deal done.
-  const pickOptions = tradeableFuturePicks(extras, userTeamId).filter(p => !userPicks.includes(p.id))
-    .map(p => ({ id: p.id, value: pickAssetValue(computeFutureDraftPickValue(p, league, year), league, aiId), round: p.round }))
+  const pickOptions = [...tradeableFuturePicks(extras, userTeamId).map(p => p.id), ...swappablePicks(extras, userTeamId, aiId).map(p => SWAP + p.id)].filter(id => !userPicks.includes(id))
+    .map(id => ({ id, value: futureAssetValue(league, extras, id, aiId, aiId) }))
     .sort((a, b) => a.value - b.value);
   const playerOptions = user.seasons.filter(p => !userGives.includes(p.playerId) && !p.stick)
     .map(p => ({ id: p.playerId, value: tradeAssetValue(p, league, extras, aiId) })).sort((a, b) => a.value - b.value);

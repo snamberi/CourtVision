@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { DiscordLink } from './DiscordLink';
 import { SANDBOX_TABS } from '../navigation/permissions';
-import { FRANCHISE_HUBS, NAV_ICONS, hubForTab, visibleNavItems, type HubId, type LeagueSettingsSub, type NavContext, type NavGroup, type NavItem } from '../navigation/menu';
+import { FRANCHISE_HUBS, NAV_ICONS, hubForTab, isTradePart, listedNavItems, type HubId, type LeagueSettingsSub, type NavContext, type NavGroup, type NavItem } from '../navigation/menu';
 import type { NavMode } from '../tutorial/tutorialState';
 import type { FeatureStatus } from '../tutorial/unlocks';
 import { PixelIcon } from './PixelIcon';
@@ -63,8 +63,8 @@ export function Sidebar(props: Props) {
     if (item.leagueSettingsSub) onNavigateLeagueSettings(item.leagueSettingsSub);
     else onNavigate(item.tab);
   };
-  const isCurrent = (item: NavItem) => item.tab === tab && (!item.leagueSettingsSub || item.leagueSettingsSub === leagueSettingsSub);
-  const badgeFor = (item: NavItem) => item.tab === 'tradeOffers' ? pendingTradeOfferCount : item.tab === 'courtChat' ? courtChatNew : item.tab === 'inbox' ? inboxUnread : 0;
+  const isCurrent = (item: NavItem) => (item.tab === tab || (item.tab === 'trade' && isTradePart(tab))) && (!item.leagueSettingsSub || item.leagueSettingsSub === leagueSettingsSub);
+  const badgeFor = (item: NavItem) => item.tab === 'trade' ? pendingTradeOfferCount : item.tab === 'courtChat' ? courtChatNew : item.tab === 'inbox' ? inboxUnread : 0;
   const sectionHeading = (item: NavItem, previous?: NavItem) => !collapsed && item.section && item.section !== previous?.section
     ? <div className="sidebar-section-title">{item.section}</div> : null;
   const modeSwitch = !collapsed && onNavModeChange ? <ModeSwitch mode={navMode} onChange={onNavModeChange} /> : null;
@@ -83,7 +83,7 @@ export function Sidebar(props: Props) {
     const activeHub = hubForTab(tab);
     const openHub = activeHub ?? lastHub;
     const renderHub = (hub: NavGroup) => {
-      const items = visibleNavItems(hub, props).filter(item => !lockedTabs.has(item.tab) && (sandboxMode || !SANDBOX_TABS.has(item.tab)));
+      const items = listedNavItems(hub, props).filter(item => !lockedTabs.has(item.tab) && (sandboxMode || !SANDBOX_TABS.has(item.tab)));
       if (items.length === 0) return null;
       // The hub button opens its first page; a page named like the hub (Home) isn't listed again under it.
       const subItems = items.filter((i) => i.label !== hub.label);
@@ -166,7 +166,7 @@ export function Sidebar(props: Props) {
   return frame('sidebar-full', (
     <>
       {FRANCHISE_HUBS.map((group) => {
-        const visibleItems = visibleNavItems(group, props);
+        const visibleItems = listedNavItems(group, props);
         if (visibleItems.length === 0) return null;
         return (
           <div className="sidebar-group" key={group.id} data-tour={`hub-${group.id}`}>

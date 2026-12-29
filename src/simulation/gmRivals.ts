@@ -27,6 +27,9 @@ const LAST = ['Kessler', 'Vance', 'Holloway', 'Pruitt', 'Castellano', 'Brandt', 
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 const clamp = (n: number) => Math.max(-100, Math.min(100, Math.round(n)));
 
+/** Every team's GM has a name of his own; the three rivals use the same ones. */
+export const gmNameOf = (teamId: string) => { const h = hash(`${teamId}|gm`); return `${FIRST[h % FIRST.length]} ${LAST[(h >>> 5) % LAST.length]}`; };
+
 /** Picks the three rival GMs (once per league and team you run), and lets grudges cool at a new season. */
 export function ensureGmRivals(league: League, userTeamId: string | null): League {
   if (!userTeamId) return league;
@@ -40,7 +43,7 @@ export function ensureGmRivals(league: League, userTeamId: string | null): Leagu
   const archetypes: RivalArchetype[] = ['shark', 'collector', 'oldschool'];
   const rivals = others.slice(0, 3).map((t, i): RivalGM => {
     const h = hash(`${t.teamId}|gm`);
-    return { teamId: t.teamId, name: `${FIRST[h % FIRST.length]} ${LAST[(h >>> 5) % LAST.length]}`, age: 38 + (h >>> 9) % 30, archetype: archetypes[i], relation: 0, memory: [] };
+    return { teamId: t.teamId, name: gmNameOf(t.teamId), age: 38 + (h >>> 9) % 30, archetype: archetypes[i], relation: 0, memory: [] };
   });
   return { ...league, gmRivals: { userTeamId, season: league.season ?? '', rivals } };
 }

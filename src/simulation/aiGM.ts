@@ -1,3 +1,4 @@
+import { advanceBidding } from './biddingWar';
 import { midseasonCarousel } from './coachingCarousel';
 import { queuedDraftProspect } from './draftQueue';
 import { enforceSticky } from './sticky';
@@ -601,6 +602,8 @@ export interface LeagueAIPassResult {
   trades: ExecutedAITrade[];
   newOfferGenerated: boolean;
   moraleEvents: MoraleEvent[];
+  /** The latest from your bidding war, when it moved. */
+  biddingNews?: string;
 }
 
 /**
@@ -633,6 +636,7 @@ export function runLeagueAIPass(
 
   // Historical rosters: once the deadline passes, the real mid-season moves happen.
   const real = isTradeDeadlinePassed(trade.league) ? applyHistoricalDeadline(trade.league, finalExtras, controlledTeamId) : { league: trade.league, extras: finalExtras };
-  const settled = enforceSticky(real.league, real.extras);
-  return { league: settled.league, extras: settled.extras, signings: fa.signings, trades: trade.trades, newOfferGenerated, moraleEvents: mood.events };
+  const war = advanceBidding(real.league, real.extras, controlledTeamId);
+  const settled = enforceSticky(war.league, war.extras);
+  return { biddingNews: war.news, league: settled.league, extras: settled.extras, signings: fa.signings, trades: trade.trades, newOfferGenerated, moraleEvents: mood.events };
 }
