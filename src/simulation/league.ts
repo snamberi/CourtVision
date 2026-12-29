@@ -119,12 +119,13 @@ export interface RetiredJersey {
 }
 
 export function retireJerseyNumber(team: LeagueTeam, number: number, playerId: string, season: string): LeagueTeam {
-  const withoutExisting = (team.retiredJerseys ?? []).filter((j) => j.number !== number);
-  return { ...team, retiredJerseys: [...withoutExisting, { number, playerId, season }] };
+  // Two greats can share a number: only the same player's same number is never raised twice.
+  if (team.retiredJerseys?.some(j => j.number === number && j.playerId === playerId)) return team;
+  return { ...team, retiredJerseys: [...(team.retiredJerseys ?? []), { number, playerId, season }] };
 }
 
-export function unretireJerseyNumber(team: LeagueTeam, number: number): LeagueTeam {
-  return { ...team, retiredJerseys: (team.retiredJerseys ?? []).filter((j) => j.number !== number) };
+export function unretireJerseyNumber(team: LeagueTeam, number: number, playerId: string): LeagueTeam {
+  return { ...team, retiredJerseys: (team.retiredJerseys ?? []).filter((j) => j.number !== number || j.playerId !== playerId) };
 }
 
 /** Per-team budget dials (0-100). Each costs real money against revenue and buys a concrete effect. */

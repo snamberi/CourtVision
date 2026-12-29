@@ -38,7 +38,7 @@ export function OfficeRoom({ league, extras, teamId, onGoTo }: { league: League;
       <span>{titles.length ? `${titles.length} title${titles.length === 1 ? '' : 's'}${titles.length > MAX_TROPHIES ? ` (+${titles.length - MAX_TROPHIES} more)` : ''}` : 'Empty shelf'}</span>
     </button>
     <button className="or-obj or-jerseys" onClick={() => onGoTo('teamHistory')} title="Retired numbers">
-      <span className="or-frames">{jerseys.length ? jerseys.slice(0, MAX_JERSEYS).map(j => <i key={j.number} title={j.playerId}>{j.number}</i>) : <i className="empty">?</i>}</span>
+      <span className="or-frames">{jerseys.length ? jerseys.slice(0, MAX_JERSEYS).map(j => <i key={`${j.number}-${j.playerId}`} title={j.playerId}>{j.number}</i>) : <i className="empty">?</i>}</span>
       <span>{jerseys.length ? `${jerseys.length} retired` : 'No retired numbers'}</span>
     </button>
     <button className="or-obj or-tv" onClick={() => onGoTo(security == null ? 'news' : 'gmOffice')} title={security == null ? 'League news' : `Owner: ${mood!.label} (${security})`}>

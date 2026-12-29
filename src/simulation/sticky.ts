@@ -1,3 +1,4 @@
+import { numberNewcomers } from './jerseys';
 import type { League } from './league';
 import type { GMLeagueExtras, Contract } from './gm';
 import type { PlayerSeason } from './types';
@@ -63,7 +64,7 @@ export function enforceSticky(league: League, extras: GMLeagueExtras): { league:
     if (!changed) break;
   }
   if (!moved.length) return { league, extras, moved };
-  return { league: { ...league, teams }, extras: { ...extras, contracts, freeAgents }, moved };
+  return { league: numberNewcomers(league, { ...league, teams }), extras: { ...extras, contracts, freeAgents }, moved };
 }
 
 /** Trade rules for stuck players: team-stuck players can't be traded; a follower moves only with his anchor. */

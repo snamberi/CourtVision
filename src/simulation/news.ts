@@ -264,7 +264,7 @@ export function generateNewsFeed(league: League, extras: GMLeagueExtras, maxItem
   }
   // Numbers raised to the rafters (AI legends at retirement, or your own choice).
   for (const t of league.teams) for (const j of t.retiredJerseys ?? []) {
-    add({ id: `jersey:${t.teamId}:${j.number}`, season: j.season, category: 'Teams', teamId: t.teamId, teamName: t.name,
+    add({ id: `jersey:${t.teamId}:${j.number}${t.retiredJerseys!.find(x => x.number === j.number) === j ? '' : `:${j.playerId}`}`, season: j.season, category: 'Teams', teamId: t.teamId, teamName: t.name,
       headline: `${t.name} retire #${j.number} for ${j.playerId}.`, detail: 'No one on the team will wear it again. The banner goes up in the rafters.', playerId: j.playerId, order: 296_000 });
   }
   // Contract talks with agents: ultimatums, walkouts and deals that went the distance (see agents.ts).

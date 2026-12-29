@@ -42,7 +42,7 @@ export function TeamIdentityPanel({ team, history = [], currentChampion, current
     </form>}
     <div className="franchise-rafters" aria-label="Franchise banners">
       {years.map(year => <TitleBanner key={year} identity={identity} year={formatSeasonYear(year)} />)}
-      {(team.retiredJerseys ?? []).map(j => <JerseyBanner key={`jersey-${j.number}`} identity={identity} number={j.number} name={j.playerId} years={formatSeasonYear(j.season)} />)}
+      {(team.retiredJerseys ?? []).map(j => <JerseyBanner key={`jersey-${j.number}-${j.playerId}`} identity={identity} number={j.number} name={j.playerId} years={formatSeasonYear(j.season)} />)}
       {!years.length && !team.retiredJerseys?.length && <p className="hint-text">The rafters are waiting. Championships and retired numbers will appear here.</p>}
     </div>
   </section>;

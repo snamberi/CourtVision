@@ -21,6 +21,7 @@ import { compactBracket, conferenceSeeds } from './almanac';
 import { primaryPosition } from './teamStatus';
 import { seasonAdvancedWithStints, regularSeasonContext, type PlayerAdvanced, type SeasonContext } from './advancedStats';
 import { seasonStintsFor } from './stints';
+import { numberNote } from './jerseys';
 import type { PlayoffFinish, TeamSeasonRosterLine, TeamSeasonSummary } from './league';
 import { initializeCoaching, teachingQuality, advanceStaffSeason } from './staffManagement';
 import { recordOffseasonDevelopment, offseasonTrainingCamp } from './playerDevelopment';
@@ -110,6 +111,7 @@ export function rollFreeAgentsForward(league: League, freeAgents: PlayerSeason[]
       ...(fa.playoffStats ? { playoffStats: fa.playoffStats } : {}),
       ...(advanced.get(fa.playerId) ? { advanced: advanced.get(fa.playerId) } : {}),
       ...(stintSplits.get(fa.playerId) ? { stints: stintSplits.get(fa.playerId) } : {}),
+      ...numberNote(fa),
     } : null;
     // Real Player Development: a real player follows his reference trajectory; everyone else (and real players past
     // their trajectory) develops through Court Vision.
@@ -284,6 +286,7 @@ export function beginNewSeasonRoster(
         ...(season.playoffStats ? { playoffStats: season.playoffStats } : {}),
         ...(seasonAdvanced.get(season.playerId) ? { advanced: seasonAdvanced.get(season.playerId) } : {}),
         ...(seasonStintSplits.get(season.playerId) ? { stints: seasonStintSplits.get(season.playerId) } : {}),
+        ...numberNote(season),
       };
 
       const coachDevelopment = coachPerformanceModifiers(team.coachIdentity, team.seasons).development;

@@ -447,7 +447,7 @@ export function emptySeasonMilestones(): SeasonMilestones {
 export interface HistoricalAward { season: string; label: string; detail?: string }
 
 /** One team's share of a player's regular season. */
-export interface SeasonStint { teamId: string; stats: SeasonStatTotals; advanced?: import('./advancedStats').PlayerAdvanced; teamLabel?: string }
+export interface SeasonStint { teamId: string; /** The number he wore there. */ no?: number; stats: SeasonStatTotals; advanced?: import('./advancedStats').PlayerAdvanced; teamLabel?: string }
 
 export interface CareerSeasonRecord {
   season: string; // the season string that just ended, e.g. "2026-27"
@@ -464,6 +464,8 @@ export interface CareerSeasonRecord {
   imported?: boolean;
   /** Stat fields the era did not record — shown as "—", never as 0. */
   missing?: MissingStat[];
+  /** His jersey number, kept only when it differs from the last one kept (see jerseys.ts). */
+  no?: number;
   /** Team label as it was that season (e.g. SEA) when it differs from today's franchise id. */
   teamLabel?: string;
   /** Start-of-season Overall (Court Vision's own, from statistics) and its provenance, for imported seasons. */

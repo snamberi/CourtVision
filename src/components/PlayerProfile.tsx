@@ -10,7 +10,10 @@ import { PixelIcon, MedalIcon } from './PixelIcon';
 import { TeamLink } from './TeamLink';
 import { Fragment, useState, useMemo } from 'react';
 import type { PlayerSeason } from '../simulation/types';
-import type { League } from '../simulation/league';
+import { retireJerseyNumber, unretireJerseyNumber, type League } from '../simulation/league';
+import { jerseysWorn } from '../simulation/jerseys';
+import { JerseyShelf } from './jerseys/JerseyShelf';
+import { canEditTeam } from '../navigation/permissions';
 import { FullPlayerEditor } from './FullPlayerEditor';
 import { AppearancePanel } from './AppearancePanel';
 import type { Appearance } from '../visuals/playerSprite';
@@ -131,7 +134,10 @@ export function PlayerProfile({ season, teamName, onChange, sandboxMode, onLookC
           league={league} extras={extras} onLeagueExtrasChange={onLeagueExtrasChange}
         />
       ) : (
-        <>{league && extras && !prospect && <PersonalityPanel p={season} league={league} extras={extras} />}
+        <>{league && !prospect && <JerseyShelf jerseys={jerseysWorn(season, { teamId: league.teams.find(t => t.seasons.some(s => s.playerId === season.playerId))?.teamId ?? null, retired: !!league.retiredPlayers?.some(r => r.playerId === season.playerId) })} league={league} playerId={season.playerId}
+          canRetire={id => !!onLeagueExtrasChange && canEditTeam(sandboxMode, controlledTeamId, id)}
+          onToggle={extras && onLeagueExtrasChange ? (id, number, who, raise) => onLeagueExtrasChange({ ...league, teams: league.teams.map(t => t.teamId !== id ? t : raise ? retireJerseyNumber(t, number, who, league.season ?? '2026') : unretireJerseyNumber(t, number, who)) }, extras) : undefined} />}
+        {league && extras && !prospect && <PersonalityPanel p={season} league={league} extras={extras} />}
         {league && <PlayerChatPosts league={league} playerId={season.playerId} controlledTeamId={controlledTeamId} />}
         <PlayerCard season={season} ratings={ratings} badgeNames={badgeNames} awardsHistory={awardsHistory} league={league} family={family} /></>
       )}

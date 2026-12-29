@@ -4,6 +4,7 @@ import { computeAskingSalary } from '../simulation/gm';
 import type { League } from '../simulation/league';
 import { calculateOverall } from '../simulation/engine/overall';
 import { assignRosterNumbers } from './jerseyNumbers';
+import { numberNewcomers } from '../simulation/jerseys';
 import { enforceSticky } from '../simulation/sticky';
 import type { HistoricalLeagueMeta } from './historicalLeague';
 import { NBA_HISTORY_DATASET } from './datasetInfo';
@@ -83,7 +84,7 @@ export function applyHistoricalRosters(league: League, extras: GMLeagueExtras, c
     // Any historical league: real numbers where known, stable ones otherwise, no clashes (also fixes older saves).
     // Your own team keeps whatever numbers you gave it.
     if (!meta) return { league, extras, moved: 0 };
-    return { league: { ...league, teams: league.teams.map(t => t.teamId === userTeamId ? t : ({ ...t, seasons: assignRosterNumbers(t.seasons, t.teamId, endYear) })) }, extras, moved: 0 };
+    return { league: { ...league, teams: league.teams.map(t => t.teamId === userTeamId ? t : ({ ...t, seasons: assignRosterNumbers(t.seasons, t.teamId, endYear, t) })) }, extras, moved: 0 };
   }
   const target = new Map<string, string>();
   for (const [teamId, row] of Object.entries(plan)) if (teamId !== userTeamId && league.teams.some(t => t.teamId === teamId)) for (const id of row.ids) target.set(id, teamId);
@@ -117,7 +118,7 @@ export function applyHistoricalRosters(league: League, extras: GMLeagueExtras, c
       placed.add(p.playerId);
       moved++;
     }
-    return { ...t, seasons: assignRosterNumbers(kept, plan[t.teamId].abbr, endYear) };
+    return { ...t, seasons: assignRosterNumbers(kept, plan[t.teamId].abbr, endYear, t) };
   });
   const onTeams = new Set(teams.flatMap(t => t.seasons.map(p => p.playerId)));
   const freeAgents = [...extras.freeAgents.filter(p => !onTeams.has(p.playerId)), ...released.filter(p => !onTeams.has(p.playerId))];
@@ -158,7 +159,7 @@ export function applyHistoricalDeadline(league: League, extras: GMLeagueExtras, 
     moved.push(player.playerId);
   }
   const historical = { ...meta, movesApplied: [...(meta.movesApplied ?? []), season] };
-  const settled = enforceSticky({ ...league, teams, historical }, { ...extras, contracts, freeAgents });
+  const settled = enforceSticky(numberNewcomers(league, { ...league, teams, historical }), { ...extras, contracts, freeAgents });
   return { league: settled.league, extras: settled.extras, moved };
 }
 

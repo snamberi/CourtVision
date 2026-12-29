@@ -1,5 +1,6 @@
 import type { League, RetiredPlayerRecord } from './league';
 import { retireJerseyNumber } from './league';
+import { numberWith } from './jerseys';
 import { getPlayerAwardsHistory } from './leagueAnalytics';
 
 /*
@@ -26,7 +27,8 @@ export function jerseyHonorFor(league: League, record: RetiredPlayerRecord): Omi
   const reason = mvps ? `${mvps} MVP${mvps > 1 ? 's' : ''}` : fmvps ? `${fmvps} Finals MVP${fmvps > 1 ? 's' : ''}`
     : allStars >= 4 ? `${allStars} All-Star seasons` : titles >= 2 && allStars >= 1 ? `${titles} titles` : seasons.length >= 10 && peak >= 78 ? `${seasons.length} seasons` : null;
   if (!reason) return null;
-  return { teamId, playerId: record.playerId, number: data.jerseyNumber, reason: `${reason} in ${seasons.length} seasons` };
+  // The number he wore for them, not the one he finished with somewhere else.
+  return { teamId, playerId: record.playerId, number: numberWith(data, teamId) ?? data.jerseyNumber, reason: `${reason} in ${seasons.length} seasons` };
 }
 
 /** Raises the numbers of this offseason's retirees on AI teams. Returns the league and the honors (for news). */
@@ -37,7 +39,7 @@ export function retireLegendJerseys(league: League, retirees: RetiredPlayerRecor
     const honor = jerseyHonorFor(league, r);
     if (!honor || honor.teamId === userTeamId) continue;
     const team = teams.find(t => t.teamId === honor.teamId);
-    if (!team || team.retiredJerseys?.some(j => j.number === honor.number || j.playerId === honor.playerId)) continue;
+    if (!team || team.retiredJerseys?.some(j => j.playerId === honor.playerId)) continue;
     teams = teams.map(t => t.teamId === honor.teamId ? retireJerseyNumber(t, honor.number, honor.playerId, season) : t);
     honors.push(honor);
   }

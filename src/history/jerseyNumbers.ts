@@ -64,17 +64,21 @@ export const plausibleJerseyNumber = (key: string) => COMMON[hash(key) % COMMON.
 
 /**
  * Gives a roster its numbers: real ones where known, otherwise each player's own stable number, and no two
- * teammates share one (the less established player moves to his next free number). `retired` numbers are skipped.
+ * teammates share one (the less established player moves to his next free number). With a running league's `team`, a
+ * player who stays keeps the number he wore there, and a number in its rafters goes to nobody new.
  */
-export function assignRosterNumbers(players: PlayerSeason[], teamAbbr: string, endYear: number, retired: number[] = []): PlayerSeason[] {
-  const taken = new Set<number>(retired);
+export function assignRosterNumbers(players: PlayerSeason[], teamAbbr: string, endYear: number, team?: { teamId: string; retiredJerseys?: { number: number; playerId: string }[] }): PlayerSeason[] {
+  const taken = new Set<number>();
+  const stays = (p: PlayerSeason) => { const last = p.careerHistory?.at(-1); return !!team && !!last && !last.imported && last.teamId === team.teamId && p.jerseyNumber != null; };
+  const hangs = (p: PlayerSeason, n: number) => !!team?.retiredJerseys?.some(j => j.number === n && j.playerId !== p.playerId) && !(stays(p) && p.jerseyNumber === n);
   const wanted = players.map(p => ({ p, real: p.real ? realJerseyNumber(p.real.id, teamAbbr, endYear) : undefined }));
   // Real numbers first (a star keeps his number), then everyone else by minutes.
   const order = [...wanted].sort((a, b) => Number(b.real != null) - Number(a.real != null) || (b.p.minutes?.target ?? 0) - (a.p.minutes?.target ?? 0));
   const result = new Map<string, number>();
   for (const { p, real } of order) {
-    let n = real ?? (p.jerseyNumber != null && p.jerseyNumber < 100 && p.real == null ? p.jerseyNumber : plausibleJerseyNumber(p.real?.id ?? p.playerId));
-    if (taken.has(n)) { const start = COMMON.indexOf(n); n = [...COMMON.slice(start + 1), ...COMMON.slice(0, Math.max(0, start))].find(x => !taken.has(x)) ?? n; }
+    let n = real ?? (p.jerseyNumber != null && p.jerseyNumber < 100 && (p.real == null || stays(p)) ? p.jerseyNumber : plausibleJerseyNumber(p.real?.id ?? p.playerId));
+    const free = (x: number) => !taken.has(x) && !hangs(p, x);
+    if (!free(n)) { const start = COMMON.indexOf(n); n = [...COMMON.slice(start + 1), ...COMMON.slice(0, Math.max(0, start))].find(free) ?? n; }
     taken.add(n);
     result.set(p.playerId, n);
   }

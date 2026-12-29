@@ -106,7 +106,7 @@ export function TeamHistoryPage({ league, extras, initialTeamId, onSelectPlayer,
         {teamDynasties.map(d => <DynastyBanner key={d.from} identity={identity} from={formatSeasonYear(d.from)} to={formatSeasonYear(d.to)} titles={d.titles.length} />)}
         {titles.map(s => <TitleBanner key={s.season} identity={identity} year={formatSeasonYear(s.season)} />)}
         {cups.map(season => <CupBanner key={`cup-${season}`} identity={identity} year={formatSeason(season)} />)}
-        {retired.map(j => <button key={j.number} className="banner-button" onClick={() => onSelectPlayer(j.playerId)} title={`${j.playerId} — retired ${formatSeasonYear(j.season)}`}><JerseyBanner identity={identity} number={j.number} name={j.playerId} years={formatSeasonYear(j.season)} /></button>)}
+        {retired.map(j => <button key={`${j.number}-${j.playerId}`} className="banner-button" onClick={() => onSelectPlayer(j.playerId)} title={`${j.playerId} — retired ${formatSeasonYear(j.season)}`}><JerseyBanner identity={identity} number={j.number} name={j.playerId} years={formatSeasonYear(j.season)} /></button>)}
       </div>}
     </section>
     <section className="history-trophy-case" aria-label="Trophy case">

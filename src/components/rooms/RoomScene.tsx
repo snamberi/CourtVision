@@ -13,7 +13,7 @@ function Num({ n, cx, y, fill, k = 1 }: { n: number; cx: number; y: number; fill
 function Desk({ facts, c }: { facts: RoomFacts; c: RoomColors }) {
   const titles = Math.min(6, facts.titles ?? 0), numbers = (facts.numbers ?? []).slice(0, 3);
   return <>
-    {numbers.map((n, i) => <g key={n}><path d={`M${250 + i * 22} 10h18v24l-9 -5l-9 5z`} fill={c.team} stroke="#0b1018" /><Num n={n} cx={259 + i * 22} y={15} fill={c.trim} /></g>)}
+    {numbers.map((n, i) => <g key={i}><path d={`M${250 + i * 22} 10h18v24l-9 -5l-9 5z`} fill={c.team} stroke="#0b1018" /><Num n={n} cx={259 + i * 22} y={15} fill={c.trim} /></g>)}
     <path d={R(246, 60, 66, 4)} fill="#8a5a34" /><path d={R(250, 64, 3, 5) + R(305, 64, 3, 5)} fill="#5c3b22" />
     {Array.from({ length: titles }, (_, i) => <Cup key={i} x={249 + i * 10.5} y={50} />)}
     <path d={R(252, 98, 66, 48)} fill="#0b1018" /><path d={R(250, 100, 70, 7)} fill="#a8713f" /><path d={R(254, 107, 62, 38)} fill="#7d5433" /><path d={R(258, 112, 24, 13) + R(258, 128, 24, 13) + R(290, 112, 22, 29)} fill="#63401f" /><path d={R(268, 117, 4, 2) + R(268, 133, 4, 2) + R(293, 125, 2, 4)} fill="#ffd166" />

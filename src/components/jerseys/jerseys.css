@@ -1,0 +1,32 @@
+/* Jerseys on a rail: one for each team and number, gold when it hangs in the rafters. */
+.jersey-shelf { margin: 0 0 16px; padding: 16px 14px 12px; border: 1px solid var(--menu-line); border-radius: 14px; background: var(--menu-surface); color: var(--menu-text); font: 400 14px/1.4 var(--menu-font); }
+.jersey-shelf ul { position: relative; display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 14px 8px; margin: 0; padding: 0; list-style: none; }
+.jersey-shelf li { position: relative; display: grid; }
+/* The rail and the hook each one hangs from. */
+.jersey-shelf li::before { content: ''; position: absolute; top: 0; left: -8px; right: 0; height: 4px; background: color-mix(in srgb, var(--menu-muted), transparent 45%); }
+.jersey-shelf li::after { content: ''; position: absolute; top: 4px; left: calc(50% - 1px); width: 2px; height: 8px; background: color-mix(in srgb, var(--menu-muted), transparent 30%); }
+:root .jersey-shelf li > :is(button, div) { display: grid; justify-items: center; align-content: start; gap: 1px; width: 100%; min-width: 0; padding: 10px 4px 8px; border: 0; border-radius: 10px; background: none; color: inherit; box-shadow: none; font: inherit; text-align: center; text-transform: none; letter-spacing: 0; white-space: normal; }
+:root .jersey-shelf li > button { cursor: pointer; }
+:root .jersey-shelf li > button:hover { background: var(--menu-raised); }
+.pixel-jersey { display: block; max-width: 100%; image-rendering: pixelated; }
+.jersey-shelf li b { font-weight: 720; overflow-wrap: anywhere; }
+.jersey-shelf li small { color: var(--menu-muted); font-size: 12px; }
+.jersey-tag { margin-top: 5px; padding: 3px 11px; border: 1px solid var(--menu-line); border-radius: 99px; font-size: 12px; font-weight: 700; }
+.jersey-tag.gold { border-color: var(--c-border-c9862b, #c9862b); background: var(--c-bg-ffd166, #ffd166); color: var(--c-fg-2b1c05, #2b1c05); }
+.jersey-note { margin: 8px 0 0; color: var(--menu-muted); font: 400 13px/1.45 var(--menu-font); }
+.jersey-note:empty { display: none; }
+.jersey-shelf li.raised .pixel-jersey { animation: jersey-raise .7s steps(9) both; }
+@keyframes jersey-raise { from { transform: translateY(22px); filter: brightness(1.9); } to { transform: none; filter: none; } }
+.jersey-picker { display: grid; gap: 10px; margin-top: 10px; }
+.jersey-picker label { display: grid; gap: 4px; max-width: 420px; color: var(--menu-muted); font-size: 13px; }
+.jersey-picker input { width: 100%; min-height: 44px; }
+.jersey-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+:root .jersey-people button { display: grid; justify-items: start; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--menu-line); border-radius: 9px; background: var(--menu-surface); color: var(--menu-text); text-align: left; text-transform: none; letter-spacing: 0; }
+.jersey-people small { color: var(--menu-muted); }
+/* The team page's rafters. */
+.jersey-rafters { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px 8px; margin: 0 0 12px; padding: 0; list-style: none; }
+.jersey-rafters li { display: grid; justify-items: center; align-content: start; gap: 2px; text-align: center; }
+.jersey-rafters small { color: var(--menu-muted); font-size: 12px; }
+@media (max-width: 480px) { .jersey-shelf ul { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); } .jersey-shelf .pixel-jersey { width: 84px; height: auto; } }
+@media (prefers-reduced-motion: reduce) { .jersey-shelf li.raised .pixel-jersey { animation: none; } }
+:root.reduce-motion .jersey-shelf li.raised .pixel-jersey { animation: none; }

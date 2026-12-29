@@ -31,8 +31,9 @@ export function closeStint(p: PlayerSeason, fromTeamId: string): PlayerSeason {
   if (!hasPlayed(open)) return p;
   const stints = [...(p.seasonStints ?? [])];
   const last = stints[stints.length - 1];
-  if (last && last.teamId === fromTeamId) stints[stints.length - 1] = { teamId: fromTeamId, stats: addTotals(last.stats, open) };
-  else stints.push({ teamId: fromTeamId, stats: open });
+  const no = p.jerseyNumber != null ? { no: p.jerseyNumber } : {};
+  if (last && last.teamId === fromTeamId) stints[stints.length - 1] = { teamId: fromTeamId, ...no, stats: addTotals(last.stats, open) };
+  else stints.push({ teamId: fromTeamId, ...no, stats: open });
   return { ...p, seasonStints: stints };
 }
 

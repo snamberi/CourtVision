@@ -7,6 +7,7 @@ import { whyNot } from './priceTalk';
 import { toleranceFor, wariness } from './gmTalks';
 import { tradeVeto, withGrudge } from './personality';
 import { closeStint } from './stints';
+import { numberNewcomers } from './jerseys';
 import { appendHistoryEvent } from './playerHistory';
 import { enforceSticky, stickyTradeProblems } from './sticky';
 import type { PlayerSeason } from './types';
@@ -131,6 +132,6 @@ export function executeThreeTeam(league: League, extras: GMLeagueExtras, trade: 
   for (const m of players) if (contracts[m.id]) contracts[m.id] = { ...contracts[m.id], teamId: m.to };
   const pickTo = new Map(trade.moves.filter(m => m.kind === 'pick').map(m => [m.id, m.to]));
   const futurePicks = (extras.futurePicks ?? []).map(p => pickTo.has(p.id) ? { ...p, currentOwnerTeamId: pickTo.get(p.id)! } : p);
-  const settled = enforceSticky({ ...league, teams }, { ...extras, contracts, futurePicks, tradeBlock: extras.tradeBlock.filter(id => !moving.has(id)), picksOnBlock: (extras.picksOnBlock ?? []).filter(id => !pickTo.has(id)) });
+  const settled = enforceSticky(numberNewcomers(league, { ...league, teams }), { ...extras, contracts, futurePicks, tradeBlock: extras.tradeBlock.filter(id => !moving.has(id)), picksOnBlock: (extras.picksOnBlock ?? []).filter(id => !pickTo.has(id)) });
   return { league: settled.league, extras: settled.extras };
 }

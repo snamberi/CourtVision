@@ -8,6 +8,7 @@ import { formatDraftYear } from './calendar';
 import { withGrudge, tradeVeto } from './personality';
 import { recordRivalryTrade } from './rivalry';
 import { closeStint } from './stints';
+import { numberNewcomers } from './jerseys';
 import { teamDirection, type TeamDirection } from './tradeValue';
 import { arrivals, marketPrice, pickPrice, playerPrice, playersTooMany, slotPrice, swapPrice, together, weigh } from './pricing';
 import { whyNot } from './priceTalk';
@@ -552,7 +553,7 @@ export function executeTrade(league: League, extras: GMLeagueExtras, proposal: T
   const movedPlayers = new Set([...proposal.playersFromA, ...proposal.playersFromB]);
   const topOverall = Math.max(0, ...league.teams.flatMap(t => t.seasons.filter(s => movedPlayers.has(s.playerId)).map(calculateOverall)));
   const notable = topOverall >= 72;
-  const logged = logDeadlineTrade({ ...league, teams }, proposal, topOverall);
+  const logged = logDeadlineTrade(numberNewcomers(league, { ...league, teams }), proposal, topOverall);
   // Players stuck with a traded player go with him (Sandbox).
   const settled = enforceSticky(recordRivalryTrade(logged, proposal.teamAId, proposal.teamBId, notable), { ...extras, contracts, futurePicks, picksOnBlock,
     draftOrder: extras.draftDayOpen ? draftOrder : extras.draftOrder,
@@ -594,7 +595,7 @@ export function signFreeAgent(
   const contracts = { ...extras.contracts, [playerId]: { playerId, teamId, ...contract } };
 
   // A free agent stuck with the new signing comes along (Sandbox).
-  const settled = enforceSticky({ ...league, teams }, { ...extras, freeAgents, contracts });
+  const settled = enforceSticky(numberNewcomers(league, { ...league, teams }), { ...extras, freeAgents, contracts });
   return { league: settled.league, extras: settled.extras };
 }
 
@@ -733,7 +734,7 @@ export function movePlayerToTeam(league: League, extras: GMLeagueExtras, playerI
   const freeAgents = extras.freeAgents.filter((s) => s.playerId !== playerId);
   const contracts = extras.contracts[playerId] ? { ...extras.contracts, [playerId]: { ...extras.contracts[playerId], teamId: newTeamId } } : extras.contracts;
 
-  return { league: { ...league, teams }, extras: { ...extras, freeAgents, contracts } };
+  return { league: numberNewcomers(league, { ...league, teams }), extras: { ...extras, freeAgents, contracts } };
 }
 
 /** A player's ballpark contract demand in free agency, scaled between the league minimum and a true
@@ -911,7 +912,7 @@ export function draftProspect(
   const draftPicksMade = [...(extras.draftPicksMade ?? []), { pickNumber: extras.draftPickIndex, teamId, playerId: draftedId, boardRank, reaction: pickReaction(boardRank, pickNumber % Math.max(1, teamCount) + (round - 1) * teamCount, bestRemaining) }];
   const draftBoard = extras.draftBoard ?? (pickNumber === 0 ? consensusBoard(extras.draftClass) : undefined);
 
-  const result = { league: recordDraft50(league, { ...league, teams }, extras, prospect, draftedId, teamId, pickNumber), extras: { ...extras, draftOrder: order, draftClass, contracts, draftPickIndex: pickNumber + 1, draftPicksMade, ...(draftBoard ? { draftBoard } : {}) } };
+  const result = { league: recordDraft50(league, numberNewcomers(league, { ...league, teams }), extras, prospect, draftedId, teamId, pickNumber), extras: { ...extras, draftOrder: order, draftClass, contracts, draftPickIndex: pickNumber + 1, draftPicksMade, ...(draftBoard ? { draftBoard } : {}) } };
   return result.extras.draftPickIndex >= order.length || draftClass.length === 0 ? finalizeDraftDay(result.league, result.extras) : result;
 }
 

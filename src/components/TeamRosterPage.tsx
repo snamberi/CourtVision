@@ -1,3 +1,5 @@
+import { PixelJersey, RetireAJersey } from './jerseys/JerseyShelf';
+import type { woreTheJersey } from '../simulation/jerseys';
 import { useScreenRecall } from '../navigation/screenRecall';
 import { RosterHeading } from './RosterHeading';
 import { Fold, FoldList } from './page/Fold';
@@ -47,9 +49,10 @@ interface Props {
   onOpenCoachMarket?: (teamId: string) => void;
   onHireCoach?: (teamId: string, candidate: CoachIdentity) => void;
   coachCandidates?: CoachIdentity[] | null;
-  retiredPlayers?: { playerId: string; finalTeamId: string }[];
+  /** Everyone who wore a team's jersey, to pick from when you retire one. */
+  jerseyPeople?: (teamId: string) => ReturnType<typeof woreTheJersey>;
   onRetireJersey?: (teamId: string, number: number, playerId: string) => void;
-  onUnretireJersey?: (teamId: string, number: number) => void;
+  onUnretireJersey?: (teamId: string, number: number, playerId: string) => void;
   /** Your team: set a player's scoring option (null clears it). */
   onScoringOption?: (teamId: string, playerId: string, option: ScoringOption | null) => void;
   /** Your team: set a player's playtime in minutes a game (null hands it back to the coach). */
@@ -62,10 +65,8 @@ export function TeamRosterPage({
   tradeValue, initialTeamId, teams, onRunDevelopmentPass, onSelectPlayer, recallKey, injuries,
   contracts, capSettings, standings, onRelease, onTradeAway, schedule,
   onOpenCoachMarket, onHireCoach, coachCandidates,
-  retiredPlayers, onRetireJersey, onUnretireJersey, onScoringOption, onPlaytime, gameMinutes = 48, franchiseHistory, currentChampion, currentSeason, canEditIdentity, onIdentityChange,
+  jerseyPeople, onRetireJersey, onUnretireJersey, onScoringOption, onPlaytime, gameMinutes = 48, franchiseHistory, currentChampion, currentSeason, canEditIdentity, onIdentityChange,
 }: Props) {
-  const [retireNumber, setRetireNumber] = useState('');
-  const [retirePlayerId, setRetirePlayerId] = useState('');
   const recall = useScreenRecall<{ teamId: string; showDetails: boolean }>(recallKey);
   const [teamId, setTeamId] = useState(recall.previous?.teamId ?? initialTeamId ?? teams[0]?.teamId ?? '');
   const [showDetails, setShowDetails] = useState(recall.previous?.showDetails ?? false);
@@ -272,49 +273,15 @@ export function TeamRosterPage({
         <Fold title="Retired numbers" icon="shelf" note={(team.retiredJerseys ?? []).length ? `${team.retiredJerseys!.length} in the rafters` : 'None yet'}>
       {team && (
         <div className="retired-jerseys-panel">
-          
-          <div className="retired-jerseys-list">
-            {(team.retiredJerseys ?? []).length === 0 ? (
-              <span className="hint-text">No retired numbers yet.</span>
-            ) : (team.retiredJerseys ?? []).map((j) => (
-              <div key={j.number} className="retired-jersey-banner">
-                <span className="retired-jersey-number">{j.number}</span>
-                <span className="award-team-player" onClick={() => openPlayer?.(j.playerId)}>
-                  <PlayerNameTag playerId={j.playerId} teamId={team.teamId} jerseyNumber={j.number} size={20} />
-                </span>
-                <span className="hint-text">{formatSeason(j.season)}</span>
-                {canManage && onUnretireJersey && <button onClick={() => onUnretireJersey(team.teamId, j.number)}>Undo</button>}
-              </div>
-            ))}
-          </div>
-          {canManage && onRetireJersey && (
-            <details className="retire-form"><summary>Retire a number</summary><div className="identity-grid">
-              <label>
-                Player
-                <select value={retirePlayerId} onChange={(e) => {
-                  const id = e.target.value;
-                  setRetirePlayerId(id);
-                  // Fill in the number he wore, when the save knows it.
-                  const worn = team.seasons.find(x => x.playerId === id)?.jerseyNumber;
-                  if (worn != null) setRetireNumber(String(worn));
-                }}>
-                  <option value="">— choose —</option>
-                  {team.seasons.map((s) => <option key={s.playerId} value={s.playerId}>{s.playerId} (current)</option>)}
-                  {(retiredPlayers ?? []).filter((r) => r.finalTeamId === team.teamId).map((r) => (
-                    <option key={r.playerId} value={r.playerId}>{r.playerId} (retired)</option>
-                  ))}
-                </select>
-              </label>
-              <label>Number<input type="number" min={0} max={99} value={retireNumber} onChange={(e) => setRetireNumber(e.target.value)} /></label>
-              <button
-                className="primary"
-                disabled={!retirePlayerId || retireNumber === ''}
-                onClick={() => { onRetireJersey(team.teamId, Number(retireNumber), retirePlayerId); setRetireNumber(''); setRetirePlayerId(''); }}
-              >
-                Retire Number
-              </button>
-            </div></details>
-          )}
+          {(team.retiredJerseys ?? []).length === 0 ? <p className="hint-text">No retired numbers yet.</p>
+            : <ul className="jersey-rafters">{team.retiredJerseys!.map(j => <li key={`${j.number}-${j.playerId}`}>
+              <PixelJersey team={team} teamId={team.teamId} number={j.number} retired size={84} />
+              <button className="link-button" onClick={() => openPlayer?.(j.playerId)}>{j.playerId}</button>
+              <small>{formatSeason(j.season)}</small>
+              {canManage && onUnretireJersey && <button className="page-side" aria-label={`Take down number ${j.number}, ${j.playerId}`} onClick={() => onUnretireJersey(team.teamId, j.number, j.playerId)}>Take down</button>}
+            </li>)}</ul>}
+          {canManage && onRetireJersey && onUnretireJersey && jerseyPeople && <RetireAJersey key={team.teamId} people={() => jerseyPeople(team.teamId)} league={{ teams }} teamId={team.teamId}
+            onToggle={(id, number, who, raise) => raise ? onRetireJersey(id, number, who) : onUnretireJersey(id, number, who)} />}
         </div>
       )}
         </Fold>

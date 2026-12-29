@@ -135,6 +135,7 @@ import './components/franchiseWorkspace.css';
 const SettingsPage = lazy(() => import('./components/SettingsPage').then(m => ({ default: m.SettingsPage })));
 import { ChooseTeamScreen } from './components/ChooseTeamScreen';
 import { retireJerseyNumber, unretireJerseyNumber } from './simulation/league';
+import { woreTheJersey } from './simulation/jerseys';
 import { collectPlayerIds, withUniquePlayerId } from './simulation/playerIds';
 import { repairDuplicatePlayerIds } from './simulation/playerIntegrity';
 import { syncLeaguePotentials } from './simulation/potentialMigration';
@@ -2351,14 +2352,14 @@ function App() {
                   setTab('tradeBlock');
                 }}
                 onOpenCoachMarket={() => setTab('staff')}
-                retiredPlayers={league.retiredPlayers}
+                jerseyPeople={teamId => woreTheJersey(league, extras.freeAgents, teamId)}
                 onRetireJersey={(teamId, number, playerId) => {
                   if (!canEditTeam(sandboxMode, controlledTeamId, teamId)) return;
                   setLeague((l) => ({ ...l, teams: l.teams.map((t) => (t.teamId === teamId ? retireJerseyNumber(t, number, playerId, l.season ?? '2026') : t)) }));
                 }}
-                onUnretireJersey={(teamId, number) => {
+                onUnretireJersey={(teamId, number, playerId) => {
                   if (!canEditTeam(sandboxMode, controlledTeamId, teamId)) return;
-                  setLeague((l) => ({ ...l, teams: l.teams.map((t) => (t.teamId === teamId ? unretireJerseyNumber(t, number) : t)) }));
+                  setLeague((l) => ({ ...l, teams: l.teams.map((t) => (t.teamId === teamId ? unretireJerseyNumber(t, number, playerId) : t)) }));
                 }}
               />
         )}

@@ -1,3 +1,4 @@
+import { changeNumber } from '../simulation/jerseys';
 import { Tip } from './page/Tip';
 import { formatSeasonYear } from '../simulation/calendar';
 import { OfficeArt } from './OfficeDisplay';
@@ -393,7 +394,7 @@ function IdentityContractPanel({ season, onChange, league, extras, sandboxMode, 
       <h5 className="stats-subheading">Biographical</h5>
       <div className="identity-grid">
         <label>Age<input type="number" min={16} max={50} value={season.age} onChange={(e) => update({ age: Number(e.target.value) })} /></label>
-        <label>Jersey #<input type="number" min={0} max={99} value={season.jerseyNumber ?? ''} onChange={(e) => update({ jerseyNumber: Number(e.target.value) })} /></label>
+        <label>Jersey #<input type="number" min={0} max={99} value={season.jerseyNumber ?? ''} onChange={(e) => onChange(changeNumber(season, Number(e.target.value)))} /></label>
         <label>College<input type="text" value={season.college ?? ''} placeholder="e.g. Duke" onChange={(e) => update({ college: e.target.value })} /></label>
         <label>Nationality<input type="text" value={season.nationality ?? ''} placeholder="e.g. USA" onChange={(e) => update({ nationality: e.target.value })} /></label>
       </div>
