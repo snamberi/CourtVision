@@ -1,3 +1,4 @@
+import { PageBanner } from './page/PageBanner';
 import { Tip } from './page/Tip';
 import { displayRating } from '../simulation/engine/overall';
 import { PixelIcon } from './PixelIcon';
@@ -97,11 +98,8 @@ export function TeamHistoryPage({ league, extras, initialTeamId, onSelectPlayer,
   const trophies = teamTrophyEntries(league, team.teamId);
   const teamName = (id: string) => league.teams.find(t => t.teamId === id)?.name ?? id;
   return <div className="team-history-page">
-    <div className="team-history-head">
-      <TeamLogo team={team} size={110} />
-      <div><span className="pixel-eyebrow">FRANCHISE HISTORY</span><h2>{team.name}</h2>
-        <label className="team-history-select">Team <select value={teamId} onChange={e => { setTeamId(e.target.value); setOpen(null); }}>{league.teams.map(t => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}</select></label></div>
-    </div>
+    <PageBanner slim scene="hall" kicker="Franchise history" title={team.name} figure={<TeamLogo team={team} size={56} />} />
+        <label className="team-history-select">Team <select value={teamId} onChange={e => { setTeamId(e.target.value); setOpen(null); }}>{league.teams.map(t => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}</select></label>
     <section className="history-rafters" aria-label="Banners">
       <h4>The Rafters</h4>
       {titles.length === 0 && retired.length === 0 && cups.length === 0 ? <p className="hint-text">No banners yet. Win a title or retire a legend's number to raise one.</p> : <div className="banner-row">

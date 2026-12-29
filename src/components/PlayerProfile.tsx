@@ -1,3 +1,4 @@
+import { Fold } from './page/Fold';
 import { Tip } from './page/Tip';
 import { playerTags } from '../simulation/playerLabels';
 import { PlayerChatPosts } from './social/PlayerChatPosts';
@@ -449,8 +450,7 @@ function PlayerCard({ season, ratings, badgeNames, awardsHistory, league, family
         {rows.some(r => r.imported) && <p className="hint-text">Shaded seasons are real NBA regular seasons imported from history; later seasons are simulated in this league. — = not recorded in that era (e.g. steals and blocks before 1974, three-pointers before 1980). * = career figure from the seasons that recorded it.</p>}
       </section>
 
-      <section>
-        <h4>Bio</h4>
+      <Fold title="Bio" icon="jersey" note="Where he comes from">
         <table className="db-table">
           <tbody>
             <tr><td>Build</td><td>{season.archetypeLabel ?? '—'}</td></tr>
@@ -467,10 +467,9 @@ function PlayerCard({ season, ratings, badgeNames, awardsHistory, league, family
             </tr>
           </tbody>
         </table>
-      </section>
+      </Fold>
 
-      <section>
-        <h4>Team History</h4>
+      <Fold title="Team History" icon="swap" note="Every team so far">
         {teamHistory.length === 0 ? (
           <p className="hint-text">No team history on record yet.</p>
         ) : (
@@ -486,10 +485,9 @@ function PlayerCard({ season, ratings, badgeNames, awardsHistory, league, family
             </tbody>
           </table>
         )}
-      </section>
+      </Fold>
 
-      <section>
-        <h4>Full History</h4>
+      <Fold title="Full History" icon="news" note="Every move, day by day">
         {history.length === 0 ? (
           <p className="hint-text">No history recorded yet — trades, signings, waives, and injuries will appear here as they happen.</p>
         ) : (
@@ -502,10 +500,9 @@ function PlayerCard({ season, ratings, badgeNames, awardsHistory, league, family
             ))}
           </ul>
         )}
-      </section>
+      </Fold>
 
-      <section>
-        <h4>Award Races (This Season)</h4>
+      <Fold title="Award Races (This Season)" icon="chart" note="Where he stands today">
         {placements.length === 0 ? (
           <p className="hint-text">Not currently in the top 10 of any award ballot.</p>
         ) : (
@@ -521,10 +518,9 @@ function PlayerCard({ season, ratings, badgeNames, awardsHistory, league, family
             ))}
           </div>
         )}
-      </section>
+      </Fold>
 
-      <section>
-        <h4>Award Races by Year</h4>
+      <Fold title="Award Races by Year" icon="shelf" note="How close he came">
         {raceHistory.length === 0 ? (
           <p className="hint-text">No archived award-ballot finishes yet — these accumulate as full seasons are completed.</p>
         ) : (
@@ -540,7 +536,7 @@ function PlayerCard({ season, ratings, badgeNames, awardsHistory, league, family
             ))}
           </div>
         )}
-      </section>
+      </Fold>
 
       {(season.worldGames?.length ?? 0) > 0 && <section className="profile-world-games">
         <h4>World Games</h4>

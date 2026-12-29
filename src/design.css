@@ -446,7 +446,7 @@ button { border-radius: 0; }
 @media (max-width:700px) { .press-around li { grid-template-columns:1fr; gap:2px; } }
 
 /* ---- Business ---- */
-.business-panel { display:grid; gap:12px; margin-bottom:16px; padding:12px 14px; border:1px solid var(--cv-border, var(--c-border-2a3546, #2a3546)); background:var(--cv-surface, var(--c-bg-121926, #121926)); box-shadow:2px 2px 0 var(--c-shadow-060a11, #060a11); }
+.business-panel { display:grid; grid-template-columns:minmax(0, 1fr); gap:12px; margin-bottom:16px; padding:12px 14px; border:1px solid var(--cv-border, var(--c-border-2a3546, #2a3546)); background:var(--cv-surface, var(--c-bg-121926, #121926)); box-shadow:2px 2px 0 var(--c-shadow-060a11, #060a11); }
 .business-panel h3 { margin:0; }
 .business-kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; }
 .business-kpis > div { display:grid; gap:2px; padding:8px 10px; background:var(--cv-bg, var(--c-bg-0b1018, #0b1018)); border:1px solid var(--cv-border, var(--c-border-2a3546, #2a3546)); }

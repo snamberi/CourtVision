@@ -443,6 +443,7 @@ button.prospect-name { background: transparent; border: 0; box-shadow: none; pad
 @media (max-width: 850px) { .draft-package-grid { grid-template-columns: 1fr; } .prospect-spotlight { padding: 12px; } }
 .prospect-comparison .player-name-with-avatar { font-family: var(--font-body, monospace); font-size: 14px; line-height: 1.4; }
 .prospect-comparison .prospect-name { font-family: inherit; font-size: 12px; }
+.prospect-comparison .prospect-name .player-name-with-avatar { flex-direction: column; align-items: flex-start; gap: 4px; }
 
 /* Courtside replay: the same detailed pixel players, backed by recorded possessions. */
 .gbs-watch-action,.watch-heading,.watch-controls { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:16px; }

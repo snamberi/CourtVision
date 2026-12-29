@@ -1,3 +1,4 @@
+import { Fold } from './page/Fold';
 import { formatSeasonYear } from '../simulation/calendar';
 import { OfficeArt, OfficeFigures } from './OfficeDisplay';
 import { TeamLink } from './TeamLink';
@@ -44,6 +45,7 @@ export function FinancesPage({ league, extras, controlledTeamId, onChange, sandb
           )}
         />
       )}
+      <Fold title="Every team's money" icon="chart" note={`Cap $${(extras.capSettings.salaryCap / 1_000_000).toFixed(1)}M · tax line $${(extras.capSettings.luxuryTaxLine / 1_000_000).toFixed(1)}M`}>
       <p className="hint-text">
         Salary cap: ${(extras.capSettings.salaryCap / 1_000_000).toFixed(1)}M (teams over this amount cannot sign
         free agents for more than the minimum contract) · Luxury tax line: ${(extras.capSettings.luxuryTaxLine / 1_000_000).toFixed(1)}M
@@ -98,6 +100,7 @@ export function FinancesPage({ league, extras, controlledTeamId, onChange, sandb
           </tbody>
         </table>
       </div>
+      </Fold>
     </div>
   );
 }

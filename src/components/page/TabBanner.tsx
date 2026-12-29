@@ -19,6 +19,7 @@ const TABS: Record<string, [scene: string, title: string, line: string]> = {
   draft: ['draft', 'Draft', 'Pick your next star.'],
   schedule: ['arena', 'Schedule', 'Who you play, and when.'],
   standings: ['arena', 'Standings', 'Where every team is right now.'],
+  news: ['tunnel', 'News', 'Every headline comes from your league.'],
   inbox: ['office', 'Inbox', 'What needs you comes first.'],
   leagueSettings: ['office', 'League settings', 'The rules of your league.'],
   settings: ['office', 'Settings', 'Saves, looks and how it plays.'],

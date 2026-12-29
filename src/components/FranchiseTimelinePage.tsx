@@ -1,3 +1,4 @@
+import { PageBanner } from './page/PageBanner';
 import { displayRating } from '../simulation/engine/overall';
 import { useMemo, useState } from 'react';
 import type { League } from '../simulation/league';
@@ -69,11 +70,9 @@ export function FranchiseTimelinePage({ league, extras, controlledTeamId, onSele
     catch { setStatus('Sharing was cancelled.'); }
   };
   return <div className="timeline-page" style={{ ['--tl1' as string]: id.primary, ['--tl2' as string]: id.secondary }}>
-    <div className="season-feature-header"><div><span className="pixel-eyebrow">FRANCHISE TIMELINE</span>
-      <h2 className="timeline-title"><TeamLogo team={team} size={40} /> {team.name}</h2>
-      <p>{seasons.length} season{seasons.length === 1 ? '' : 's'} · {titles.length} title{titles.length === 1 ? '' : 's'}{titles.length ? ` (${titles.map(t => formatSeasonYear(t.season)).join(', ')})` : ''}</p></div>
+    <PageBanner slim scene="hall" kicker="Franchise timeline" title={team.name} figure={<TeamLogo team={team} size={56} />} note={<>{seasons.length} season{seasons.length === 1 ? '' : 's'} · {titles.length} title{titles.length === 1 ? '' : 's'}{titles.length ? ` (${titles.map(t => formatSeasonYear(t.season)).join(', ')})` : ''}</>} />
       <div className="timeline-actions"><label>Team<select value={teamId} onChange={e => { setTeamId(e.target.value); setSel(null); }}>{league.teams.map(t => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}</select></label>
-        <button onClick={() => void share()}>Share as image</button>{status && <small role="status">{status}</small>}</div></div>
+        <button onClick={() => void share()}>Share as image</button>{status && <small role="status">{status}</small>}</div>
     <EarnedTrophyRoom seasons={seasons} teamId={teamId} identity={id} selected={picked?.season} onSeason={revisit} />
     {!!team.retiredJerseys?.length && <div className="timeline-rafters detailed-rafters" aria-label="Retired jerseys">{team.retiredJerseys.map(j => <button key={j.number} className="banner-select" onClick={() => onSelectPlayer(j.playerId)} aria-label={`View ${j.playerId}, retired number ${j.number}`}><JerseyBanner identity={id} number={j.number} name={j.playerId} years={formatSeasonYear(j.season)} /></button>)}</div>}
     <ol className="timeline-rail">{seasons.map(s => <li key={s.season}><button className={`timeline-stop${s.champion ? ' champ' : ''}${s === picked ? ' active' : ''}${s.current ? ' current' : ''}`} onClick={() => setSel(s.season)} aria-pressed={s === picked}>

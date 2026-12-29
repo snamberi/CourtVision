@@ -142,3 +142,9 @@
 @media (max-width: 560px) { .mode-suite .page-next { flex-wrap: wrap; } .mode-suite .page-next > .page-main { flex: 1 1 100%; } }
 /* The name column that stays while a table scrolls takes the page's surface in every look. */
 :root .has-tab-banner .roster-table tbody :is(th, td):first-child { background: var(--menu-surface); }
+.news-feed-page > button { margin-bottom: 10px; }
+:root .page-fold.expense-levels-panel { margin: 0 0 8px; }
+.page-fold.expense-levels-panel summary small { white-space: normal; }
+:is(.team-history-page, .timeline-page) > :is(.team-history-select, .timeline-actions) { margin: 10px 0 14px; }
+:root .coaching-page :is(.coaching-systems, .coaching-dials) label { color: var(--menu-muted); }
+:root .coaching-page :is(.coaching-systems, .coaching-dials) label strong { color: var(--menu-text); }
