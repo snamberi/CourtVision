@@ -25,6 +25,7 @@ import { careerSummary } from '../src/career/finished';
 import { careerRankReason, countsForCareerRewards } from '../src/career/modes';
 import { loadMyRatings } from '../src/profile/myRatings';
 import { AVATAR_CATEGORIES, DEFAULT_AVATAR, cleanAvatar, type AvatarLook } from '../src/profile/avatar';
+import { publicStatues, type PublicStatue } from '../src/career/statues';
 import { avatarFrameDef } from '../src/profile/avatarFrames';
 import { encodeAvatar } from '../src/profile/avatarCode';
 import { shopOwned } from '../src/relics/shopOwned';
@@ -225,7 +226,7 @@ export function derive(blob: ProgressBlob, now = new Date(), boostedXp = 0, rank
     careers: players.length, hallOfFame: hof, bestPlayer: best, ...playTime(read, now), xpParts: Object.fromEntries(parts.map(p => [p.id, p.xp])),
     summary: `${plural(gm.titles, 'title')} · ${plural(hof, 'Hall of Famer')} · ${plural(hunt.wins, 'hunt')} won`,
     weekPts: weekPoints(read, now),
-    relicShelf: relicShelf(read), showcase: showcase(read, levelFor(xp).level, hunt.wins),
+    relicShelf: relicShelf(read), ...statues(read, blob.careers as CareerMeta[], cleanName), showcase: showcase(read, levelFor(xp).level, hunt.wins),
     // Your Player (the Closet ratings), kept within the points this level has earned: others play 1v1 against it.
     myPlayer: (({ skills, height }) => ({ skills, height }))(loadMyRatings(levelFor(xp).level, read)),
   };
@@ -270,6 +271,12 @@ function playTime(read: (k: string) => string | null, now: Date): { playSeconds:
   return { playSeconds: Math.min(cap, Math.floor(t.total)), playTop: topArea(t) };
 }
 
+/** Up to three statues from your garden. Left out when you have none. */
+function statues(read: (k: string) => string | null, careers: CareerMeta[], name: (n: string) => string | null): { statues?: PublicStatue[] } {
+  const done = careers.filter(m => m?.status === 'retired' && m.retired && Array.isArray(m.years) && m.years.length > 0 && m.years.length <= 25 && typeof m.playerId === 'string');
+  // A career this old or broken can't stop the rest of the profile.
+  try { const list = publicStatues(loadRelics(read), done, name, read); return list.length ? { statues: list } : {}; } catch { return {}; }
+}
 /** The relic museum on a public profile: up to six relics you own, rarest first, and how many secrets. */
 function relicShelf(read: (k: string) => string | null): { ids: string[]; secrets: number } {
   const s = loadRelics(read);

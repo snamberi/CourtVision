@@ -2,6 +2,7 @@ import { memo, useMemo } from 'react';
 import { usePlayerLook } from '../../visuals/TeamIdentityContext';
 import { pixelTextPath, pixelTextWidth } from '../../visuals/pixelFont';
 import { METAL_RAMPS, STATUE_H, STATUE_W, statuePaths } from '../../visuals/statueArt';
+import type { Appearance } from '../../visuals/playerSprite';
 import type { StatueMetal, StatuePose } from '../../relics/statueCode';
 import './statues.css';
 
@@ -34,10 +35,10 @@ const Plot = memo(function Plot() {
   </>;
 });
 
-export interface StatueProps { name: string; line?: string; metal: StatueMetal; pose: StatuePose; number?: number | null; size?: number; /** Stand in the garden (the default), or on a plain ground. */ garden?: boolean; className?: string }
+export interface StatueProps { name: string; line?: string; metal: StatueMetal; pose: StatuePose; number?: number | null; size?: number; /** Stand in the garden (the default), or on a plain ground. */ garden?: boolean; className?: string; /** How he looks, for someone else's player. */ look?: Appearance }
 /** A finished career's player in bronze, silver or gold, on his stand with a plaque. */
-export const Statue = memo(function Statue({ name, line = '', metal, pose, number, size = 160, garden = true, className }: StatueProps) {
-  const look = usePlayerLook(pose === 't' ? '' : name);
+export const Statue = memo(function Statue({ name, line = '', metal, pose, number, size = 160, garden = true, className, look: given }: StatueProps) {
+  const saved = usePlayerLook(pose === 't' ? '' : name), look = given ?? saved;
   const key = look ? JSON.stringify(look) : '';
   const paths = useMemo(() => statuePaths({ playerId: name, number, appearance: key ? JSON.parse(key) : undefined }, metal, pose), [name, number, key, metal, pose]);
   const ramp = METAL_RAMPS[metal], words = fold(name), last = words.split(' ').at(-1) ?? words;
