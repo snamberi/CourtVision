@@ -40,8 +40,9 @@ describe('AI front offices', () => {
       const r = runTradeMarketAI(league, extras, null, 3000 + day, 3);
       for (const t of r.trades) {
         trades++;
-        const age = (team: string, ids: string[]) => Math.max(...ids.map(id => league.teams.find(x => x.teamId === team)!.seasons.find(p => p.playerId === id)?.age ?? 0), 0);
-        const buyer = age(t.teamBId, t.playersFromB) >= age(t.teamAId, t.playersFromA) ? t.teamAId : t.teamBId;
+        // The buyer is the one who gets the best player of the deal (a bench contract that makes the money work can be older).
+        const best = (team: string, ids: string[]) => Math.max(...ids.map(id => { const p = league.teams.find(x => x.teamId === team)!.seasons.find(q => q.playerId === id); return p ? calculateOverall(p) : 0; }), 0);
+        const buyer = best(t.teamBId, t.playersFromB) >= best(t.teamAId, t.playersFromA) ? t.teamAId : t.teamBId;
         const gave = buyer === t.teamAId ? t.playersFromA : t.playersFromB;
         const core = new Set(top(league, buyer, 5).map(p => p.playerId));
         expect(gave.some(id => core.has(id))).toBe(false);

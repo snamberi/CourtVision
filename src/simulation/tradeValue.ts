@@ -1,9 +1,9 @@
 import type { League } from './league';
 import { computeStandings } from './league';
 import type { GMLeagueExtras } from './gm';
-import { computeAskingSalary } from './gm';
+import { computeAskingSalary, computeTradeValue } from './gm';
 import type { PlayerSeason } from './types';
-import { legacyOverall } from './engine/overall';
+import { calculateOverall } from './engine/overall';
 import { currentSeasonAdvanced, type PlayerAdvanced } from './advancedStats';
 import { strengthRanking } from './freeAgentDecision';
 import { expectedGrowth } from './growth';
@@ -48,14 +48,20 @@ function recentProduction(p: PlayerSeason, league: League): PlayerAdvanced | nul
   return last?.advanced ?? null;
 }
 
+/**
+ * The rating you see on every page, on the scale the value curves were tuned on. Trades used to go by an older rating
+ * that games and pages no longer use, so a starter could cost less than a bench player.
+ */
+const RATING_STEP = 0.7;
+export const curveOverall = (p: PlayerSeason) => 50 + (calculateOverall(p) - 42) * RATING_STEP;
+
 /** A player's worth in Overall-like units, before team-specific adjustments. */
 export function playerTradeScore(p: PlayerSeason, league: League): number {
-  // The player, production and draft-pick curves were tuned in the same original units.
-  const overall = legacyOverall(p);
+  const overall = curveOverall(p);
   const adv = recentProduction(p, league);
   // Production on an Overall scale: PER 15 / .100 WS48 ≈ 66, PER 25 / .200 ≈ 85.
   const production = adv ? Math.max(40, Math.min(99, 40 + adv.per * 1.5 + adv.ws48 * 40)) : overall;
-  return overall * 0.65 + production * 0.35;
+  return overall * 0.8 + production * 0.2;
 }
 
 /** Steep curve: a 90 is worth several 70s. Scores are in Overall-like units. */
@@ -68,8 +74,8 @@ export function isProtectedCornerstone(p: PlayerSeason, league: League, teamId: 
   const team = league.teams.find(t => t.teamId === teamId);
   if (!team || !team.seasons.some(s => s.playerId === p.playerId)) return false;
   if (p.morale?.tradeRequest) return false;
-  const overall = legacyOverall(p);
-  if (team.seasons.some(s => s.playerId !== p.playerId && legacyOverall(s) > overall)) return false;
+  const overall = calculateOverall(p);
+  if (team.seasons.some(s => s.playerId !== p.playerId && calculateOverall(s) > overall)) return false;
   return teamDirection(league, teamId) !== 'rebuilding' || p.age <= CORNERSTONE_YOUNG;
 }
 /** A player from elsewhere who would become this team's leader: it prizes him as it would its own (so a star-for-star
@@ -77,8 +83,8 @@ export function isProtectedCornerstone(p: PlayerSeason, league: League, teamId: 
 export function wouldBeCornerstone(p: PlayerSeason, league: League, teamId: string): boolean {
   const team = league.teams.find(t => t.teamId === teamId);
   if (!team || team.seasons.some(s => s.playerId === p.playerId) || p.morale?.tradeRequest) return false;
-  const overall = legacyOverall(p);
-  if (team.seasons.some(s => legacyOverall(s) > overall)) return false;
+  const overall = calculateOverall(p);
+  if (team.seasons.some(s => calculateOverall(s) > overall)) return false;
   return teamDirection(league, teamId) !== 'rebuilding' || p.age <= CORNERSTONE_YOUNG;
 }
 
@@ -97,7 +103,7 @@ function depthAt(team: League['teams'][number], position: string) {
   let chart = depthCache.get(team);
   if (!chart) {
     chart = new Map();
-    for (const s of team.seasons) { const at = primaryPosition(s); chart.set(at, [...(chart.get(at) ?? []), { id: s.playerId, overall: legacyOverall(s) }]); }
+    for (const s of team.seasons) { const at = primaryPosition(s); chart.set(at, [...(chart.get(at) ?? []), { id: s.playerId, overall: calculateOverall(s) }]); }
     for (const list of chart.values()) list.sort((a, b) => b.overall - a.overall);
     depthCache.set(team, chart);
   }
@@ -110,11 +116,21 @@ function depthAt(team: League['teams'][number], position: string) {
 export function rosterFit(p: PlayerSeason, league: League, teamId: string): number {
   const team = league.teams.find(t => t.teamId === teamId);
   if (!team || team.seasons.length < 8) return 1;
-  const overall = legacyOverall(p), mine = team.seasons.some(s => s.playerId === p.playerId);
+  const overall = calculateOverall(p), mine = team.seasons.some(s => s.playerId === p.playerId);
   const others = depthAt(team, primaryPosition(p)).filter(s => s.id !== p.playerId), better = others.filter(s => s.overall >= overall).length;
   if (mine) return better >= 3 ? 0.88 : better === 2 ? 0.95 : 1;
   if (better === 0) return overall - (others[0]?.overall ?? 0) >= 5 && overall >= 60 ? 1.06 : 1;
   return better >= 3 ? 0.72 : better === 2 ? 0.86 : 1;
+}
+/**
+ * How much of a career is left to buy. From the mid-thirties a player's price falls fast, however well he still plays:
+ * a contender pays for this spring, a rebuilding team has no use for a last season. His own team feels half of it.
+ */
+export function careerLeft(p: PlayerSeason, league: League, teamId: string): number {
+  const dir = teamDirection(league, teamId), late = p.age - (dir === 'contender' ? 32 : dir === 'middle' ? 31 : 30);
+  if (late <= 0) return 1;
+  const left = Math.max(dir === 'rebuilding' ? 0.15 : 0.25, 1 - 0.035 * late - 0.0065 * late * late);
+  return p.teamId === teamId ? (1 + left) / 2 : left;
 }
 /** An injured player is worth less, most of all to a team that needs him now. His own team, who knows him, marks him down half as much. */
 export function injuryValue(p: PlayerSeason, league: League, teamId: string): number {
@@ -128,8 +144,8 @@ export function injuryValue(p: PlayerSeason, league: League, teamId: string): nu
 const standingCache = new WeakMap<League['teams'], number[]>();
 export function leagueStanding(p: PlayerSeason, league: League): number {
   let all = standingCache.get(league.teams);
-  if (!all) { all = league.teams.flatMap(t => t.seasons.map(legacyOverall)).sort((a, b) => a - b); standingCache.set(league.teams, all); }
-  const overall = legacyOverall(p);
+  if (!all) { all = league.teams.flatMap(t => t.seasons.map(calculateOverall)).sort((a, b) => a - b); standingCache.set(league.teams, all); }
+  const overall = calculateOverall(p);
   let low = 0, high = all.length;
   while (low < high) { const mid = (low + high) >> 1; if (all[mid] < overall) low = mid + 1; else high = mid; }
   return all.length > 1 ? Math.min(1, low / (all.length - 1)) : 1;
@@ -142,15 +158,15 @@ export function tradeAssetValue(p: PlayerSeason, league: League, extras: GMLeagu
   const base = playerTradeScore(p, league);
   let adj = 0;
   // Youth: the growth he can really be expected to add (growth.ts), which rebuilding teams prize and contenders discount.
-  adj += expectedGrowth(p) * (dir === 'rebuilding' ? 1.3 : dir === 'contender' ? 0.5 : 0.9);
+  adj += expectedGrowth(p) * RATING_STEP * (dir === 'rebuilding' ? 1.3 : dir === 'contender' ? 0.5 : 0.9);
   if (p.age > 30) adj -= (p.age - 30) * (dir === 'contender' ? 0.8 : 1.6);
   if (dir === 'rebuilding' && p.age >= 28) adj -= Math.min(10, (p.age - 27) * 2);
   // Contract: salary below a player's fair price is surplus value, above it is a burden.
   const contract = extras.contracts[p.playerId];
   if (contract) {
-    const fair = computeAskingSalary(Math.round(base + adj), extras.capSettings);
+    const fair = computeAskingSalary(Math.round(computeTradeValue(p)), extras.capSettings);
     const years = Math.min(3, Math.max(1, contract.yearsRemaining));
-    adj += Math.max(-8, Math.min(8, (fair - contract.annualSalary) / 1e6 * 0.25 * years));
+    adj += Math.max(-6, Math.min(5, (fair - contract.annualSalary) / 1e6 * 0.2 * years));
   }
   // Age and contract shade a player's worth but never turn an 80 into a bench player (they could take off 20+).
   let value = assetCurve(base + Math.max(-12, adj));
@@ -161,7 +177,7 @@ export function tradeAssetValue(p: PlayerSeason, league: League, extras: GMLeagu
     if (fromElsewhere && dir === 'contender' && base >= 72) value *= 1.12;
     if (!fromElsewhere && dir === 'rebuilding' && p.age >= 29) value *= 0.9;
   }
-  value *= rosterFit(p, league, perspectiveTeamId) * injuryValue(p, league, perspectiveTeamId);
+  value *= careerLeft(p, league, perspectiveTeamId) * rosterFit(p, league, perspectiveTeamId) * injuryValue(p, league, perspectiveTeamId);
   if (isUntouchableProspect(p, league, perspectiveTeamId)) value *= PROSPECT_PREMIUM;
   // A player who asked out is worth less to the team stuck with him: everyone knows they have to move him.
   if (p.morale?.tradeRequest && p.morale.teamId === perspectiveTeamId) return value * 0.85;
@@ -175,17 +191,19 @@ export function tradeAssetValue(p: PlayerSeason, league: League, extras: GMLeagu
  * overall pick is 125), so they are first mapped onto the Overall scale: the top pick is worth roughly a 77
  * Overall young player, a mid first-rounder a mid-60s player, a second-rounder about a fringe prospect.
  */
-export const pickScoreToOverall = (pickScore: number) => 45 + Math.max(0, Math.min(125, pickScore)) * 0.26;
+export const pickScoreToOverall = (pickScore: number) => 45 + 26 * Math.pow(Math.max(0, Math.min(125, pickScore)) / 100, 0.75);
 export function pickAssetValue(pickScore: number, league: League, perspectiveTeamId: string): number {
   const dir = teamDirection(league, perspectiveTeamId);
   const deadline = league.deadlineDay?.status === 'open';
-  return assetCurve(pickScoreToOverall(pickScore)) * (dir === 'rebuilding' ? (deadline ? 1.45 : 1.3) : dir === 'contender' ? (deadline ? 0.68 : 0.75) : 1);
+  return assetCurve(pickScoreToOverall(pickScore)) * (dir === 'rebuilding' ? (deadline ? 1.4 : 1.25) : dir === 'contender' ? (deadline ? 0.76 : 0.84) : 1);
 }
 
 /**
  * What a package of incoming players is worth to the team receiving them. Only as many players as the team sends
- * back count fully; each extra body is worth less because it takes a roster spot from someone already there.
+ * back count fully; each extra body is worth much less, because it takes a roster spot and minutes from someone already
+ * there. Three bench players don't add up to a starter.
  */
+const EXTRA_BODY = [1, 0.38, 0.2, 0.1];
 export function packageValue(values: number[], outgoingCount: number): number {
-  return [...values].sort((a, b) => b - a).reduce((sum, v, i) => sum + v * (i < Math.max(1, outgoingCount) ? 1 : 0.55), 0);
+  return [...values].sort((a, b) => b - a).reduce((sum, v, i) => sum + v * (EXTRA_BODY[Math.max(0, i - Math.max(1, outgoingCount) + 1)] ?? 0.1), 0);
 }

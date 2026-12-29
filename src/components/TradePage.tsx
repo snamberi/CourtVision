@@ -280,7 +280,7 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
       {!canManageA && <p className="calendar-banner">You can only build trades starting from your own team.</p>}
       <div className="trade-columns" data-tour="trade">
         <div>
-          <h4 className="package-label">First team sends</h4>
+          <h4 className="package-label">{teamAId === controlledTeamId ? 'You send' : 'First team sends'}</h4>
           {sandboxMode ? <select aria-label="First team" value={teamAId} onChange={(e) => { setTeamAId(e.target.value); setFromA([]); setPicksFromA([]); }}>
             {league.teams.map((t) => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}
           </select> : <h3><TeamLink name={teamA.name} /></h3>}
@@ -290,7 +290,7 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
           </details>
         </div>
         <div>
-          <h4 className="package-label">Trade partner sends</h4>
+          <h4 className="package-label">{respondingTeam === teamB ? 'They send' : 'Trade partner sends'}</h4>
           <select aria-label="Trade partner" value={teamBId} onChange={(e) => { setTeamBId(e.target.value); setFromB([]); setPicksFromB([]); }}>
             {league.teams.map((t) => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}
           </select>
@@ -304,43 +304,6 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
       <TradeScale aName={teamA.name} bName={teamB.name} aiSide={teamAId === controlledTeamId ? 'b' : teamBId === controlledTeamId ? 'a' : 'b'} view={teamAId === controlledTeamId || teamBId !== controlledTeamId ? sides.b : sides.a}
         tolerance={respondingTeam && !friendTrade ? toleranceFor(league, extras, respondingTeam.teamId) : tradeTolerance(extras)} empty={!fromA.length && !fromB.length && !picksFromA.length && !picksFromB.length} />
       {overpaying && <p className="trade-say">You'd give up clearly more than you get back. If that's the plan, go ahead.</p>}
-      <details className="franchise-disclosure">
-        <summary>Trade breakdown</summary>
-        <label className="trade-value-toggle"><input type="checkbox" checked={showValues} onChange={e => onChange(league, { ...extras, tradeSettings: { ...extras.tradeSettings, showValues: e.target.checked } })} /> Show trade values across the league</label>
-        <button disabled={!fromA.length && !fromB.length && !picksFromA.length && !picksFromB.length}
-          type="button" onClick={() => setPinned({ names: [teamAId, teamBId], rows: packageRows() })}>Save this package for comparison</button>
-        {pinned?.names.join('/') === [teamAId, teamBId].join('/') && <div className="finances-table-wrap">
-          <table className="db-table"><thead><tr><th>Team</th><th>Saved proposal</th><th>Current proposal</th></tr></thead>
-            <tbody>{packageRows().map((row, index) => <tr key={row.name}><th scope="row">{row.name}</th>
-              {[pinned.rows[index], row].map((option, i) => <td key={i}>Room {shortMoney(option.room)} · Payroll change {shortMoney(option.delta)}<br />{option.depth}<br />{option.picks}</td>)}
-            </tr>)}</tbody></table>
-        </div>}
-        <Tip>A pick in its protected draft range stays with the original team. You can protect your own unresolved picks.</Tip>
-      <div className="trade-comparison">
-        <div><strong><TeamLink name={teamA.name} /> sends:</strong> {shortMoney(salaryA)} <small className="hint-text">· {directionLabel(sides.a.direction)}{showValues && <> · their view: give {sides.a.give.toFixed(0)} / get {sides.a.receive.toFixed(0)}</>}</small></div>
-        <div><strong><TeamLink name={teamB.name} /> sends:</strong> {shortMoney(salaryB)} <small className="hint-text">· {directionLabel(sides.b.direction)}{showValues && <> · their view: give {sides.b.give.toFixed(0)} / get {sides.b.receive.toFixed(0)}</>}</small></div>
-        <div className={`trade-verdict ${tradeVerdict(sides.a.give, sides.a.receive).className}`}>{teamA.name}: {tradeVerdict(sides.a.give, sides.a.receive).label}</div>
-        <div className={`trade-verdict ${tradeVerdict(sides.b.give, sides.b.receive).className}`}>{teamB.name}: {tradeVerdict(sides.b.give, sides.b.receive).label}</div>
-      </div>
-
-      <div className="trade-compare-columns">
-        <TradePlayerCompareTable showValues={showValues} title={`${teamA.name} gives up`} players={incomingForB} />
-        <TradePlayerCompareTable showValues={showValues} title={`${teamA.name} receives`} players={incomingForA} />
-      </div>
-
-      <div className="trade-comparison improvement-meters">
-        <p>{teamA.name} roster {teamA.seasons.length} → {projectedRoster(teamA, fromA, incomingForA).seasons.length}</p>
-        <p>{teamB.name} roster {teamB.seasons.length} → {projectedRoster(teamB, fromB, incomingForB).seasons.length}</p>
-        <ImprovementMeter label={`${teamA.name} avg overall`} before={displayRating(avgBeforeA)} after={displayRating(avgAfterA)} />
-        <ImprovementMeter label={`${teamB.name} avg overall`} before={displayRating(avgBeforeB)} after={displayRating(avgAfterB)} />
-      </div>
-      {[{ team: teamA, outgoing: fromA, incoming: fromB }, { team: teamB, outgoing: fromB, incoming: fromA }].map(({ team, outgoing, incoming }) => {
-        const current = Object.values(extras.contracts).filter(contract => contract.teamId === team.teamId);
-        const next = [...current.filter(contract => !outgoing.includes(contract.playerId)), ...incoming.flatMap(id => extras.contracts[id] ? [extras.contracts[id]] : [])];
-        return <section key={team.teamId}><h4>{team.name}</h4><CapPlanner contracts={current} proposed={next} cap={extras.capSettings} /></section>;
-      })}
-      </details>
-
       <div className="trade-actions">
         <button type="button" disabled={!fromA.length && !fromB.length && !picksFromA.length && !picksFromB.length} onClick={() => { resetSelection(); setCounter(null); setMessage(''); }}>Clear package</button>
         <button type="button" aria-expanded={review} onClick={() => setReview(open => !open)}>Check trade</button>
@@ -379,6 +342,42 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
         <p className="hint-text">Their patience: {Math.max(0, patienceOf(league, extras, respondingTeam.teamId) - talkState(league, extras, respondingTeam.teamId).rounds)} more round(s) before they hang up.</p>
         <div className="trade-counter-actions"><button className="primary" onClick={acceptCounter}>Accept counter</button><button onClick={sweeten}>Ask for a little more</button><button onClick={editCounter}>Put it in the builder</button><button onClick={declineCounter}>Decline</button></div>
       </div>}
+      <details className="franchise-disclosure">
+        <summary>Trade breakdown</summary>
+        <label className="trade-value-toggle"><input type="checkbox" checked={showValues} onChange={e => onChange(league, { ...extras, tradeSettings: { ...extras.tradeSettings, showValues: e.target.checked } })} /> Show trade values across the league</label>
+        <button disabled={!fromA.length && !fromB.length && !picksFromA.length && !picksFromB.length}
+          type="button" onClick={() => setPinned({ names: [teamAId, teamBId], rows: packageRows() })}>Save this package for comparison</button>
+        {pinned?.names.join('/') === [teamAId, teamBId].join('/') && <div className="finances-table-wrap">
+          <table className="db-table"><thead><tr><th>Team</th><th>Saved proposal</th><th>Current proposal</th></tr></thead>
+            <tbody>{packageRows().map((row, index) => <tr key={row.name}><th scope="row">{row.name}</th>
+              {[pinned.rows[index], row].map((option, i) => <td key={i}>Room {shortMoney(option.room)} · Payroll change {shortMoney(option.delta)}<br />{option.depth}<br />{option.picks}</td>)}
+            </tr>)}</tbody></table>
+        </div>}
+        <Tip>A pick in its protected draft range stays with the original team. You can protect your own unresolved picks.</Tip>
+      <div className="trade-comparison">
+        <div><strong><TeamLink name={teamA.name} /> sends:</strong> {shortMoney(salaryA)} <small className="hint-text">· {directionLabel(sides.a.direction)}{showValues && <> · their view: give {sides.a.give.toFixed(0)} / get {sides.a.receive.toFixed(0)}</>}</small></div>
+        <div><strong><TeamLink name={teamB.name} /> sends:</strong> {shortMoney(salaryB)} <small className="hint-text">· {directionLabel(sides.b.direction)}{showValues && <> · their view: give {sides.b.give.toFixed(0)} / get {sides.b.receive.toFixed(0)}</>}</small></div>
+        <div className={`trade-verdict ${tradeVerdict(sides.a.give, sides.a.receive).className}`}>{teamA.name}: {tradeVerdict(sides.a.give, sides.a.receive).label}</div>
+        <div className={`trade-verdict ${tradeVerdict(sides.b.give, sides.b.receive).className}`}>{teamB.name}: {tradeVerdict(sides.b.give, sides.b.receive).label}</div>
+      </div>
+
+      <div className="trade-compare-columns">
+        <TradePlayerCompareTable showValues={showValues} title={`${teamA.name} gives up`} players={incomingForB} />
+        <TradePlayerCompareTable showValues={showValues} title={`${teamA.name} receives`} players={incomingForA} />
+      </div>
+
+      <div className="trade-comparison improvement-meters">
+        <p>{teamA.name} roster {teamA.seasons.length} → {projectedRoster(teamA, fromA, incomingForA).seasons.length}</p>
+        <p>{teamB.name} roster {teamB.seasons.length} → {projectedRoster(teamB, fromB, incomingForB).seasons.length}</p>
+        <ImprovementMeter label={`${teamA.name} avg overall`} before={displayRating(avgBeforeA)} after={displayRating(avgAfterA)} />
+        <ImprovementMeter label={`${teamB.name} avg overall`} before={displayRating(avgBeforeB)} after={displayRating(avgAfterB)} />
+      </div>
+      {[{ team: teamA, outgoing: fromA, incoming: fromB }, { team: teamB, outgoing: fromB, incoming: fromA }].map(({ team, outgoing, incoming }) => {
+        const current = Object.values(extras.contracts).filter(contract => contract.teamId === team.teamId);
+        const next = [...current.filter(contract => !outgoing.includes(contract.playerId)), ...incoming.flatMap(id => extras.contracts[id] ? [extras.contracts[id]] : [])];
+        return <section key={team.teamId}><h4>{team.name}</h4><CapPlanner contracts={current} proposed={next} cap={extras.capSettings} /></section>;
+      })}
+      </details>
     </div>
   );
 }

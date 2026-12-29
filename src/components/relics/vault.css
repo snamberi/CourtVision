@@ -164,3 +164,5 @@
 }
 @media (max-width: 420px) { .vault-mini { grid-template-columns: repeat(5, minmax(0, 1fr)); } .vault-mini > * { min-height: 42px; } .vault-mini .relic-art { width: 36px !important; height: 36px !important; } }
 @media (prefers-reduced-motion: reduce) { .vault-crate, .vault-scene.rolling .vault-crate, .vault-scene > .relic-art { animation: none; } }
+.relic-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 12px; }
+.relic-quick span { color: var(--menu-muted); font-size: 13px; }

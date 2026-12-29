@@ -12,10 +12,10 @@ export function TradeRumors({ league, extras, me, onFind, onCall }: { league: Le
   const rumors = useMemo(() => seasonRumors(league, extras, me), [league, extras, me]), closed = isTradeDeadlinePassed(league);
   return <div className="rumor-page">
     {closed && <p className="calendar-banner">The deadline has passed. The phones are quiet until summer.</p>}
-    <ul className="rumor-list" aria-label="This week's rumors">{rumors.map(r => { const team = league.teams.find(t => t.teamId === r.teamId), theirs = r.teamId !== me;
+    <ul className="talk-rumors" aria-label="This week's rumors">{rumors.map(r => { const team = league.teams.find(t => t.teamId === r.teamId), theirs = r.teamId !== me;
       return <li key={r.id} className={`heat-${r.heat}`}>{team && <TeamLogo team={team} size={34} />}
-        <div><small>{KIND[r.kind]}<span className="rumor-heat" role="img" aria-label={['A whisper', 'Gaining steam', 'Hot'][r.heat - 1]}>{[1, 2, 3].map(n => <i key={n} className={n <= r.heat ? 'on' : ''} />)}</span></small><p><TeamText text={r.text} /></p></div>
-        {me && theirs && !closed && (r.playerId && r.kind !== 'watching' ? <button type="button" className="page-side" onClick={() => onFind(r.playerId!)}>Ask the price</button> : <button type="button" className="page-side" onClick={() => onCall(r.teamId)}>Call them</button>)}
+        <div><small>{KIND[r.kind]}<span className="talk-heat" role="img" aria-label={['A whisper', 'Gaining steam', 'Hot'][r.heat - 1]}>{[1, 2, 3].map(n => <i key={n} className={n <= r.heat ? 'on' : ''} />)}</span></small><p><TeamText text={r.text} /></p>
+        {me && theirs && !closed && (r.playerId && r.kind !== 'watching' ? <button type="button" className="page-side" onClick={() => onFind(r.playerId!)}>Ask the price</button> : <button type="button" className="page-side" onClick={() => onCall(r.teamId)}>Call them</button>)}</div>
       </li>; })}</ul>
     {!rumors.length && <p className="empty-state">Quiet week. New talk comes every seven game days.</p>}
   </div>;

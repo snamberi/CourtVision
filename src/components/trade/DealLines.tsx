@@ -17,10 +17,10 @@ function Side({ title, league, extras, teamId, players, picks, onSelectPlayer }:
   </ul></div>;
 }
 /** A whole deal from your side: what comes in, what goes out. */
-export function DealLines({ league, extras, proposal, me, onSelectPlayer }: { league: League; extras: GMLeagueExtras; proposal: TradeProposal; me: string; onSelectPlayer?: (id: string) => void }) {
+export function DealLines({ league, extras, proposal, me, onSelectPlayer, incoming = false }: { /** Only what comes in, when the other side is plain already. */ incoming?: boolean; league: League; extras: GMLeagueExtras; proposal: TradeProposal; me: string; onSelectPlayer?: (id: string) => void }) {
   const mineIsA = proposal.teamAId === me, them = mineIsA ? proposal.teamBId : proposal.teamAId, shared = { league, extras, onSelectPlayer };
-  return <div className="deal-lines">
+  return <div className={`deal-lines${incoming ? ' one' : ''}`}>
     <Side title="You get" teamId={them} players={mineIsA ? proposal.playersFromB : proposal.playersFromA} picks={(mineIsA ? proposal.picksFromB : proposal.picksFromA) ?? []} {...shared} />
-    <Side title="You send" teamId={me} players={mineIsA ? proposal.playersFromA : proposal.playersFromB} picks={(mineIsA ? proposal.picksFromA : proposal.picksFromB) ?? []} {...shared} />
+    {!incoming && <Side title="You send" teamId={me} players={mineIsA ? proposal.playersFromA : proposal.playersFromB} picks={(mineIsA ? proposal.picksFromA : proposal.picksFromB) ?? []} {...shared} />}
   </div>;
 }

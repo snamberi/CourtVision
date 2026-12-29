@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import {
-  BASE_SLOTS, EXTRA_SLOTS, FUSE_COST, MAX_SLOTS, RARITY_ORDER, RELICS, RELIC_BY_ID, RELIC_RARITY, RELIC_SETS, SECRET_CHANCE, SECRET_RELICS, SLOT_PRICES, STACK_MAX, WEEKLY_BOOST,
-  canUpgrade, equipRelic, fuseCost, fuseDuplicates, loadRelics, moveToPowerSlot, relicLuck, relicOfWeek, relicPower, saveRelics, setBonus, setComplete, slotCount, spareCopies, unequipRelic, upgradeCost, upgradeLevel, upgradeRelic,
-  type Relic, type RelicRarity, type RelicState, type SpinResult,
+  BASE_SLOTS, EXTRA_SLOTS, FUSE_COST, MAX_SLOTS, RARITY_ORDER, RELICS, RELIC_BY_ID, RELIC_RARITY, RELIC_SETS, SECRET_CHANCE, SECRET_RELICS, SLOT_PRICES, STACK_MAX, WEEKLY_BOOST, canUpgrade, equipRelic, fuseCost, fuseDuplicates, loadRelics, moveToPowerSlot, relicLuck, relicOfWeek, relicPower, saveRelics, setBonus, setComplete, slotCount, spareCopies, unequipRelic, upgradeCost, upgradeLevel, upgradeRelic, type Relic, type RelicRarity, type RelicState, type SpinResult, equipBest, unequipAll, totalLuck,
 } from '../../relics/relics';
 import { mastered50 } from '../../relics/mastery50';
 import { SECRET_COSMETICS } from '../../relics/shopCosmetics';
@@ -113,7 +111,15 @@ export function RelicCollection({ state, commit, discount, luck, busy, onShop, o
 /** Your slots: press a relic to see it, take it out or upgrade it. */
 function Slots({ state, commit, onOpen, onShop }: { state: RelicState; commit: Commit; onOpen: (id: string) => void; onShop?: () => void }) {
   const slots = slotCount(state), next = slots - BASE_SLOTS;
+  const [undo, setUndo] = useState<{ equipped: string[]; text: string } | null>(null);
+  const best = equipBest(state), gain = Math.round((totalLuck(best) - totalLuck(state)) * 100) / 100;
+  const put = (change: (s: RelicState) => RelicState, text: string) => { setUndo({ equipped: state.equipped, text }); commit(change); };
   return <>
+    <div className="relic-quick">
+      <button type="button" className="arena-gold" disabled={gain <= 0} onClick={() => put(s => equipBest(s), 'Your best relics are in.')}>{gain > 0 ? `Equip best (+${fmtLuck(gain)} luck)` : 'Best relics equipped'}</button>
+      <button type="button" className="arena-secondary" disabled={!state.equipped.length} onClick={() => put(unequipAll, 'All slots are empty.')}>Unequip all</button>
+      {undo && <span role="status">{undo.text} <button type="button" className="link-button" onClick={() => { const back = undo.equipped; commit(s => ({ ...s, equipped: back.filter(id => (s.owned[id] ?? 0) > 0).slice(0, slotCount(s)) })); setUndo(null); }}>Undo</button></span>}
+    </div>
     <div className="relic-slots">
       {Array.from({ length: slots }, (_, i) => {
         const r = RELIC_BY_ID.get(state.equipped[i] ?? '');

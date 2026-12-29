@@ -17,8 +17,7 @@ import { RNG } from './engine/rng';
 import {
   type GMLeagueExtras, type TradeProposal, type DraftProspect,
   computeTradeValue, tradePackageValue, validateTrade, validateTradeAssets, executeTrade, evaluateTradeSides, signFreeAgent, draftProspect, currentDraftOrder,
-  isTradeDeadlinePassed, signingRoom, teamPayroll, finalizeDraftDay, tradeableFuturePicks, computeFutureDraftPickValue, waiveToFreeAgency,
-} from './gm';
+  isTradeDeadlinePassed, signingRoom, teamPayroll, finalizeDraftDay, tradeableFuturePicks, computeFutureDraftPickValue, waiveToFreeAgency, tradeCapProblem } from './gm';
 import { computeTeamFinances } from './finances';
 import { ownerLean, ownerSpendFactor } from './ownerDials';
 
@@ -322,6 +321,7 @@ export function findAITrade(league: League, extras: GMLeagueExtras, teamAId: str
   const top8 = (team: LeagueTeam, out: string[], inc: PlayerSeason[]) => [...team.seasons.filter(p => !out.includes(p.playerId)), ...inc]
     .map(calculateOverall).sort((a, b) => b - a).slice(0, 8).reduce((n, v) => n + v, 0);
 
+  let first: TradeProposal | null = null;
   for (const sellerVet of vets) {
     if (named && calculateOverall(sellerVet) < rotationLine) return null;
     const vetToSeller = tradeAssetValue(sellerVet, league, extras, seller.teamId);
@@ -334,6 +334,10 @@ export function findAITrade(league: League, extras: GMLeagueExtras, teamAId: str
         return distA - distB;
       })[0];
     const fromBuyer = buyerYoung ? [buyerYoung.playerId] : [];
+    // Taking on a real salary means sending one back: the cheapest bench contract (or two) that makes the money work.
+    const match = matchingSalary(extras, buyer, seller, [sellerVet.playerId], fromBuyer, buyer.seasons.filter(p => !buyerCore.has(p.playerId) && !fromBuyer.includes(p.playerId) && !p.stick)
+      .map(p => ({ id: p.playerId, value: tradeAssetValue(p, league, extras, buyer.teamId) })));
+    fromBuyer.push(...match ?? []);
     const proposal: TradeProposal = seller.teamId === teamAId
       ? { teamAId: seller.teamId, teamBId: buyer.teamId, playersFromA: [sellerVet.playerId], playersFromB: fromBuyer }
       : { teamAId: buyer.teamId, teamBId: seller.teamId, playersFromA: fromBuyer, playersFromB: [sellerVet.playerId] };
@@ -344,7 +348,8 @@ export function findAITrade(league: League, extras: GMLeagueExtras, teamAId: str
       const shortfall = side.give - side.receive;
       if (shortfall <= side.give * 0.05 && (side.give > 0 || side.receive > 0)) continue;
       const payer = side.teamId === proposal.teamAId ? proposal.teamBId : proposal.teamAId;
-      const options = tradeableFuturePicks(extras, payer).map(pick => ({ pick, value: pickAssetValue(computeFutureDraftPickValue(pick, league, currentYear), league, side.teamId) }));
+      // A seller may add a second-rounder to move a contract, never a first: those are what it is selling for.
+      const options = tradeableFuturePicks(extras, payer).filter(p => payer !== seller.teamId || p.round === 2).map(pick => ({ pick, value: pickAssetValue(computeFutureDraftPickValue(pick, league, currentYear), league, side.teamId) }));
       if (!options.length) break;
       // Closest match that covers most of the gap; otherwise the best pick they have (validation decides if it's enough).
       const covering = options.filter(o => o.value >= shortfall * 0.6).sort((x, y) => Math.abs(x.value - shortfall) - Math.abs(y.value - shortfall));
@@ -357,9 +362,25 @@ export function findAITrade(league: League, extras: GMLeagueExtras, teamAId: str
     if (!proposal.playersFromB.length && !proposal.picksFromB?.length) continue;
     // The buyer has to come out better today: its best eight improve.
     if (top8(buyer, fromBuyer, [sellerVet]) <= top8(buyer, [], [])) continue;
-    return proposal;
+    // One vet nobody can agree on doesn't end the call: on to the next.
+    if (named || validateTrade(league, extras, proposal).valid) return proposal;
+    first ??= proposal;
   }
-  return null;
+  return first;
+}
+
+/** The players a buyer adds so the league allows the money: none, one or two, giving up as little as it can. Null when nothing works. */
+function matchingSalary(extras: GMLeagueExtras, buyer: LeagueTeam, seller: LeagueTeam, incoming: string[], outgoing: string[], bench: { id: string; value: number }[]): string[] | null {
+  const works = (more: string[]) => !tradeCapProblem(extras, buyer, [...outgoing, ...more], incoming) && !tradeCapProblem(extras, seller, incoming, [...outgoing, ...more]);
+  if (works([])) return [];
+  const sorted = [...bench].sort((a, b) => a.value - b.value), one = sorted.find(p => works([p.id]));
+  if (one) return [one.id];
+  let best: { ids: string[]; value: number } | null = null;
+  for (let i = 0; i < sorted.length; i++) for (let j = i + 1; j < sorted.length; j++) {
+    const value = sorted[i].value + sorted[j].value;
+    if ((!best || value < best.value) && works([sorted[i].id, sorted[j].id])) best = { ids: [sorted[i].id, sorted[j].id], value };
+  }
+  return best?.ids ?? null;
 }
 
 export interface ExecutedAITrade {
@@ -404,7 +425,8 @@ export function runTradeMarketAI(
   let currentLeague = league;
   let currentExtras = extras;
   const trades: ExecutedAITrade[] = [];
-  const attempts = Math.round(Math.min(20, ids.length * 3) * aggressiveness);
+  // Most random pairs have nothing to talk about, so it takes many calls to find the few deals a week brings.
+  const attempts = Math.round(Math.min(75, ids.length * 3) * aggressiveness);
   // One deal per team per pass: a front office settles one trade before it shops again (its core can change).
   const dealt = new Set<string>();
 

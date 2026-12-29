@@ -44,21 +44,22 @@ export function FindTrade({ league, extras, me, target, onTarget, onChange, onBu
       <header>{chosen ? <><PlayerNameTag season={chosen.p} playerId={target} teamId={chosen.p.teamId} jerseyNumber={chosen.p.jerseyNumber} size={34} /><small>{primaryPosition(chosen.p)} · {displayOverall(chosen.p)} OVR · <TeamLink name={chosen.team} /></small></> : <b>{target}</b>}
         <button type="button" className="page-side" onClick={() => onTarget(null)}>Pick someone else</button></header>
       <p className="trade-say">{result.line}</p>
-      {result.closest != null && <><span className="gm-trust" role="img" aria-label={`Your best package covers ${Math.round(result.closest * 100)}% of the price`}><i style={{ width: `${result.closest * 100}%` }} /></span><small className="hint-text">Your best package covers {Math.round(result.closest * 100)}% of the price.</small></>}
+      {result.closest != null && <><span className="talk-trust" role="img" aria-label={`Your best package covers ${Math.round(result.closest * 100)}% of the price`}><i style={{ width: `${result.closest * 100}%` }} /></span><small className="hint-text">Your best package covers {Math.round(result.closest * 100)}% of the price.</small></>}
       <ol className="find-deals">{result.trades.map(t => <li key={JSON.stringify(t.proposal)}>
         <strong>{t.label}</strong><DealLines league={league} extras={extras} proposal={t.proposal} me={me} onSelectPlayer={onSelectPlayer} />
-        <div className="trade-actions"><button className="primary" onClick={() => take(t.proposal)}>Make this trade</button><button onClick={() => onBuild(t.proposal)}>Haggle over it</button></div>
+        <div className="find-actions"><button type="button" className="page-main" onClick={() => take(t.proposal)}>Make this trade</button><button type="button" className="page-side" onClick={() => onBuild(t.proposal)}>Haggle over it</button></div>
       </li>)}</ol>
     </section>}
     <div className="find-controls"><input type="search" aria-label="Search players or teams" placeholder="Search players or teams" value={search} onChange={e => setSearch(e.target.value)} />
       <div className="find-positions" role="group" aria-label="Position">{POSITIONS.map(p => <button key={p} type="button" aria-pressed={position === p} onClick={() => setPosition(p)}>{p}</button>)}</div></div>
     <ul className="find-list" aria-label="Players you could ask for">{list.slice(0, show).map(({ p, team }) => <li key={p.playerId}>
       <button type="button" disabled={isTradeDeadlinePassed(league)} aria-label={`What would ${p.playerId} cost?`} aria-current={target === p.playerId || undefined} onClick={() => { setNote(null); onTarget(p.playerId); }}>
-        <PlayerNameTag season={p} playerId={p.playerId} teamId={p.teamId} jerseyNumber={p.jerseyNumber} size={26} />
+        <span className="find-row"><PlayerNameTag season={p} playerId={p.playerId} teamId={p.teamId} jerseyNumber={p.jerseyNumber} size={26} />
+          {status.get(p.playerId) && <em className={`find-tag ${status.get(p.playerId)}`}>{status.get(p.playerId) === 'off' ? 'Off limits' : 'Available'}</em>}
+          {(league.injuries?.[p.playerId]?.gamesRemaining ?? 0) > 0 && <em className="find-tag off">Injured</em>}
+          <b>{displayOverall(p)}</b></span>
         <small>{primaryPosition(p)} · {p.age} yrs · {shortMoney(extras.contracts[p.playerId]?.annualSalary ?? 0)} · {team}</small>
-        {status.get(p.playerId) && <em className={`find-tag ${status.get(p.playerId)}`}>{status.get(p.playerId) === 'off' ? 'Off limits' : 'Available'}</em>}
-        {(league.injuries?.[p.playerId]?.gamesRemaining ?? 0) > 0 && <em className="find-tag off">Injured</em>}
-        <b>{displayOverall(p)}</b></button></li>)}</ul>
+        </button></li>)}</ul>
     {!list.length && <p className="empty-state">Nobody by that name on another team.</p>}
     {list.length > show && <button type="button" className="page-side" onClick={() => setShow(n => n + 24)}>Show more</button>}
   </div>;

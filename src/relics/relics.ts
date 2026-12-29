@@ -353,6 +353,18 @@ export function weeklyLuck(s: LuckView, now = new Date()): number {
   const r = relicOfWeek(now), active = s.equipped ?? autoEquip(s);
   return active.includes(r.id) ? Math.round(luckOf(s, r.id) * WEEKLY_BOOST * 100) / 100 : 0;
 }
+/** The slots with the most luck you can have right now: this week's relic counts with its boost, and slot 15 doubles the relic that gains most from it. */
+export function equipBest(s: RelicState, now = new Date()): RelicState {
+  const week = relicOfWeek(now).id, round = (n: number) => Math.round(n * 100) / 100, slots = slotCount(s);
+  const worth = (id: string, power: number) => { const luck = relicLuck(RELIC_BY_ID.get(id)!, s.owned[id] ?? 0, upgradeLevel(s, id), power); return luck + (id === week ? round(luck * WEEKLY_BOOST) : 0); };
+  const all = Object.keys(s.owned).filter(id => (s.owned[id] ?? 0) > 0 && RELIC_BY_ID.has(id)).sort((a, b) => worth(b, 1) - worth(a, 1) || a.localeCompare(b));
+  const best = all.slice(0, slots);
+  if (best.length < MAX_SLOTS) return { ...s, equipped: best };
+  const top = best.reduce((a, b) => worth(b, 2) - worth(b, 1) > worth(a, 2) - worth(a, 1) ? b : a);
+  return { ...s, equipped: [...best.filter(id => id !== top), top] };
+}
+export const unequipAll = (s: RelicState): RelicState => ({ ...s, equipped: [] });
+
 /** All your luck: the relics, sets and this week's relic (no cap). */
 export const totalLuck = (s: LuckView, now = new Date()) => getOwnerLuck() ?? Math.round((luckPercent(s) + weeklyLuck(s, now)) * 100) / 100;
 

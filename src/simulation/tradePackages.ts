@@ -9,7 +9,7 @@ import { isStuck } from './sticky';
  * builds them from your side, a bidding war from theirs.
  */
 export interface Piece { kind: 'player' | 'pick'; id: string; giver: number; taker: number; salary: number }
-export interface Package { players: string[]; picks: string[]; /** Its worth to the team giving it up, and to the one receiving it. */ giver: number; taker: number }
+export interface Package { players: string[]; picks: string[]; /** The piece it is built around: its biggest contract, or its best pick. */ head: string; /** Its worth to the team giving it up, and to the one receiving it. */ giver: number; taker: number }
 
 export function piecesOf(league: League, extras: GMLeagueExtras, team: LeagueTeam, takerId: string, limit = 13): Piece[] {
   const players = team.seasons.filter(p => !isStuck(p)).map((p): Piece => ({ kind: 'player', id: p.playerId, salary: extras.contracts[p.playerId]?.annualSalary ?? 0,
@@ -34,8 +34,8 @@ export function packagesFor(extras: GMLeagueExtras, pieces: Piece[], from: Leagu
   for (const set of subsets(pieces.filter(p => p.kind === 'player'), 3)) {
     const salary = set.reduce((n, p) => n + p.salary, 0);
     if (moneyProblem(cap, '', payFrom, salary, salaryBack) || moneyProblem(cap, '', payTo, salaryBack, salary)) continue;
-    const giver = set.reduce((n, p) => n + p.giver, 0), taker = packageValue(set.map(p => p.taker), 1), ids = set.map(p => p.id);
-    for (const pk of picks) if (ids.length || pk.ids.length) out.push({ players: ids, picks: pk.ids, giver: giver + pk.giver, taker: taker + pk.taker });
+    const giver = set.reduce((n, p) => n + p.giver, 0), taker = packageValue(set.map(p => p.taker), 1), ids = set.map(p => p.id), main = [...set].sort((a, b) => b.salary - a.salary)[0]?.id;
+    for (const pk of picks) if (ids.length || pk.ids.length) out.push({ players: ids, picks: pk.ids, head: main ?? pk.ids[0], giver: giver + pk.giver, taker: taker + pk.taker });
   }
   return out;
 }
@@ -45,12 +45,11 @@ export function firstValid(league: League, extras: GMLeagueExtras, userTeamId: s
   const found: { pack: Package; proposal: TradeProposal }[] = [], heads = new Set<string>();
   for (const pack of options) {
     if (found.length >= max || tries <= 0) break;
-    const head = pack.players[0] ?? pack.picks[0];
-    if (heads.has(head)) continue;
+    if (heads.has(pack.head)) continue;
     tries--;
     const proposal = toProposal(pack);
     if (!validateTrade(league, extras, proposal, userTeamId).valid) continue;
-    heads.add(head);
+    heads.add(pack.head);
     found.push({ pack, proposal });
   }
   return found;

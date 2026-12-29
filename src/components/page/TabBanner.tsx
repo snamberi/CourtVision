@@ -11,7 +11,7 @@ const TABS: Record<string, [scene: string, title: string, line: string]> = {
   coaching: ['tunnel', 'Coaching', 'How your team plays.'],
   development: ['lockers', 'Development', 'What each player works on.'],
   trade: ['office', 'Trade Center', 'Tick who goes and who comes, then propose.'],
-  tradeFind: ['office', 'Find me a trade', 'Pick a player. His team names the price.'],
+  tradeFind: ['office', 'Find me a trade', 'Pick a player. The other team names the price.'],
   tradeRumors: ['tunnel', 'Trade rumors', 'Who is shopping, who is buying, who wants out.'],
   tradeOffers: ['office', 'Trade offers', 'What other teams want to do.'],
   tradeBlock: ['office', 'Trading block', 'Put players up and see who calls.'],

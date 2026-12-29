@@ -54,7 +54,12 @@ export function openBidding(league: League, extras: GMLeagueExtras, userTeamId: 
   // The keenest first: who values him most against what he costs, contenders ahead of the rest.
   const keen = league.teams.filter(t => t.teamId !== userTeamId).map(t => ({ id: t.teamId, want: tradeAssetValue(player, league, extras, t.teamId) * (teamDirection(league, t.teamId) === 'contender' ? 1.1 : 1) })).sort((a, b) => b.want - a.want);
   const bids: Bid[] = [];
-  for (const { id } of keen.slice(0, 14)) { if (bids.length >= MAX_BIDDERS) break; const bid = offerAt(league, extras, userTeamId, id, player, LEVEL[0]); if (bid) bids.push(bid); }
+  // An older star on a big contract is hard to match, so when nobody can open low they open near their limit.
+  for (const level of [LEVEL[0], LEVEL[3]]) for (const { id } of keen.slice(0, 14)) {
+    if (bids.length >= (level === LEVEL[0] ? MAX_BIDDERS : 2)) break;
+    const bid = bids.some(b => b.teamId === id) ? null : offerAt(league, extras, userTeamId, id, player, level);
+    if (bid) bids.push(bid);
+  }
   if (!bids.length) return { extras, reason: `Nobody can put a fair offer together for ${playerId} right now.` };
   bids.sort((a, b) => b.value - a.value);
   return { extras: { ...extras, tradeBlock: extras.tradeBlock.includes(playerId) ? extras.tradeBlock : [...extras.tradeBlock, playerId], bidding: { playerId, season: league.season ?? '', day: 0, round: nextRound(league), bids } } };
@@ -62,8 +67,12 @@ export function openBidding(league: League, extras: GMLeagueExtras, userTeamId: 
 
 function nextDay(league: League, extras: GMLeagueExtras, userTeamId: string, war: BiddingWar, player: PlayerSeason): BiddingWar {
   const day = war.day + 1;
-  // Offers that no longer work (a player moved, the cap changed) come off the table first.
-  const live = war.bids.filter(b => validateTrade(league, extras, bidProposal(userTeamId, war.playerId, b), userTeamId).valid);
+  // An offer that no longer works (a player moved, a bad week changed his price) is replaced, or comes off the table.
+  const live = war.bids.flatMap((b): Bid[] => {
+    if (validateTrade(league, extras, bidProposal(userTeamId, war.playerId, b), userTeamId).valid) return [b];
+    const instead = offerAt(league, extras, userTeamId, b.teamId, player, LEVEL[Math.min(day, BIDDING_DAYS)]) ?? offerAt(league, extras, userTeamId, b.teamId, player, 1);
+    return instead ? [instead] : [];
+  });
   if (day > BIDDING_DAYS) return { ...war, day, bids: live };
   const top = Math.max(0, ...live.map(b => b.value));
   const bids = live.map((b): Bid => {

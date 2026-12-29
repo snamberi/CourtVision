@@ -11,11 +11,11 @@ import { tradeMood, type Mood } from '../../simulation/tradeMood';
  */
 
 const MOOD_TEXT: Record<Mood, string> = {
-  furious: 'Not even close. He hangs up.',
-  unhappy: 'He wants more. Add a player or a pick.',
-  thinking: 'Close to even. He would take this.',
-  happy: 'He likes it. You may be giving a little extra.',
-  thrilled: 'He loves it. You are overpaying.',
+  furious: 'Not even close. That call is over.',
+  unhappy: 'They want more. Add a player or a pick.',
+  thinking: 'Close to even. They would take this.',
+  happy: 'They like it. You may be giving a little extra.',
+  thrilled: 'They love it. You are overpaying.',
 };
 /** A consistent, detailed front-office portrait instead of the old oversized 8×8 face. */
 function Face({ mood, name }: { mood: Mood; name: string }) {
