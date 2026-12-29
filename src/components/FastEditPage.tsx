@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { useState } from 'react';
 import type { LeagueTeam } from '../simulation/league';
 import type { PlayerSeason } from '../simulation/types';
@@ -43,10 +44,7 @@ export function FastEditPage({ teams, sandboxMode, onUpdatePlayer, onSelectPlaye
 
   return (
     <div className="fast-edit-page">
-      <p className="hint-text">
-        Inline editing for the most-used ratings across the whole roster at once. Actual ratings
-        (everything but Potential) are still locked outside Sandbox Mode.
-      </p>
+      <Tip>Inline editing for the most-used ratings across the whole roster at once. Actual ratings (everything but Potential) are still locked outside Sandbox Mode.</Tip>
       <select value={teamId} onChange={(e) => setTeamId(e.target.value)}>
         {teams.map((t) => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}
       </select>

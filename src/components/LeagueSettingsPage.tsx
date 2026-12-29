@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { DEFAULT_MVP_WEIGHTS, DEFAULT_DPOY_WEIGHTS, DEFAULT_AWARD_SETTINGS, STAT_TITLE_SHARE, ROOKIE_GAMES_SHARE, gamesNeeded, type AwardSettings, type MVPFormulaWeights, type DPOYFormulaWeights } from '../simulation/awards';
 
 export { DEFAULT_AWARD_SETTINGS, type AwardSettings };
@@ -37,7 +38,7 @@ export function LeagueSettingsPage({ settings, onChange, onSave, seasonGames = 8
       <div className="code-mode-actions">
         <button className="primary" onClick={() => onSave?.()}>Save Settings</button>
       </div>
-      <p className="hint-text">Every setting on this page applies immediately and is stored with this league. "Save Settings" saves the game now.</p>
+      <Tip>Every setting on this page applies immediately and is stored with this league. "Save Settings" saves the game now.</Tip>
 
       <section>
         <h4>Award Eligibility</h4>
@@ -65,7 +66,7 @@ export function LeagueSettingsPage({ settings, onChange, onSave, seasonGames = 8
 
       <section>
         <h4>MVP Formula</h4>
-        <p className="hint-text">Score = ppg·W + apg·W + rpg·W + spg·W + bpg·W + tov·W (usually negative) + team win%·W + efficiency·W + Win Shares (82-game pace)·W. The 100-member panel votes on these scores.</p>
+        <Tip>Score = ppg·W + apg·W + rpg·W + spg·W + bpg·W + tov·W (usually negative) + team win%·W + efficiency·W + Win Shares (82-game pace)·W. The 100-member panel votes on these scores.</Tip>
         <WeightSlider label="Points" value={settings.mvpWeights.ppg} min={-5} max={5} step={0.1} onChange={(v) => setMvp('ppg', v)} description="How many MVP-score points each point-per-game is worth." />
         <WeightSlider label="Assists" value={settings.mvpWeights.apg} min={-5} max={5} step={0.1} onChange={(v) => setMvp('apg', v)} description="How many MVP-score points each assist-per-game is worth." />
         <WeightSlider label="Rebounds" value={settings.mvpWeights.rpg} min={-5} max={5} step={0.1} onChange={(v) => setMvp('rpg', v)} description="How many MVP-score points each rebound-per-game is worth." />

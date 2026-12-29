@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import './leagueStories50.css';
 import { formatSeasonYear } from '../simulation/calendar';
 import { TeamLink, TeamText } from './TeamLink';
@@ -35,7 +36,7 @@ export function NewsFeedPage({ league, extras, onSelectPlayer, onGame, onPlayoff
   return (
     <div className="news-feed-page">
       <span className="pixel-eyebrow">THE LEAGUE WIRE</span><h4>{paper ? 'The CourtVision Times' : 'News Feed'}</h4><button onClick={() => setPaper(!paper)}>{paper ? 'Switch to news feed' : 'Read newspaper'}</button>
-      <p className="hint-text">Game nights, emerging stars, familiar faces. Every headline comes from your league’s results and history.</p>
+      <Tip>Game nights, emerging stars, familiar faces. Every headline comes from your league’s results and history.</Tip>
       <div className="news-selectors"><label>Team<select value={teamFilter} onChange={e => setTeamFilter(e.target.value)}><option value="all">All teams</option>{league.teams.map(t => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}</select></label>
       <label>Season<select value={seasonFilter} onChange={e => setSeasonFilter(e.target.value)}><option value="all">All seasons</option>{[...new Set(items.map(i => i.season).filter(Boolean))].map(s => <option key={s} value={s}>{formatSeasonYear(s)}</option>)}</select></label></div>
       <div className="news-filter-chips">

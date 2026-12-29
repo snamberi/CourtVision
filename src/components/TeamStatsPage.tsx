@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { TeamLink } from './TeamLink';
 import { useMemo, useState } from 'react';
 import type { League } from '../simulation/league';
@@ -28,8 +29,8 @@ export function TeamStatsPage({ league }: { league: League }) {
   }), [league, col]);
   return (
     <div className="team-stats-page">
-      <h4>Team Stats</h4>
-      <p className="hint-text">Regular season. Ratings are per 100 possessions, so fast and slow teams compare fairly. Click a column to sort.</p>
+      <h4 className="page-old-title">Team Stats</h4>
+      <Tip>Regular season. Ratings are per 100 possessions, so fast and slow teams compare fairly. Click a column to sort.</Tip>
       {rows.length === 0 ? <p className="empty-state">No teams yet.</p> : (
         <div className="stat-table-scroll"><table className="db-table stat-line-table">
           <thead><tr><th className="col-name">Team</th><th>GP</th>{COLS.map(c => <th key={c.key} title={c.title} aria-sort={c.key === col.key ? (c.lowerIsBetter ? 'ascending' : 'descending') : undefined}>

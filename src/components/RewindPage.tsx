@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { useEffect, useState } from 'react';
 import { listRestorePoints, restorePointInfo, type RestorePoint } from '../storage/saves';
 import { formatSeasonYear } from '../simulation/calendar';
@@ -21,8 +22,8 @@ export function RewindPage({ saveId, onRewind }: { saveId: string | null; onRewi
   };
   return (
     <div className="rewind-page">
-      <div className="season-feature-header"><div><span className="pixel-eyebrow">UNDO A BAD MOVE</span><h2>Rewind</h2></div></div>
-      <p className="hint-text">The game saves a copy of your league just before Deadline Day, the playoffs, the draft, re-signing, free agency and each new season, plus regular backups. Rewinding first saves where you are now as "Before rewind", so you can always come back.</p>
+      <div className="season-feature-header"><div><span className="pixel-eyebrow">UNDO A BAD MOVE</span><h2 className="page-old-title">Rewind</h2></div></div>
+      <Tip>The game saves a copy of your league just before Deadline Day, the playoffs, the draft, re-signing, free agency and each new season, plus regular backups. Rewinding first saves where you are now as "Before rewind", so you can always come back.</Tip>
       {confirm && <div className="reset-preview" role="alertdialog" aria-label="Confirm rewind">
         <h4>Rewind to "{confirm.label}"?</h4>
         <p className="hint-text">Everything after that moment in this league is replaced (it stays in Rewind as "Before rewind").</p>

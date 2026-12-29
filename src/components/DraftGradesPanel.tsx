@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { draftGrades, type GradedPick } from '../simulation/draftGrades';
 import { TeamLink } from './TeamLink';
 
@@ -21,6 +22,6 @@ export function DraftGradesPanel({ picks, teamName, controlledTeamId }: { picks:
         <span className={`draft-grade-letter grade-${team.letter[0].toLowerCase()}`}>{team.letter}</span> <TeamLink name={teamName(team.teamId)} /> <small>· {team.picks} pick{team.picks === 1 ? '' : 's'}</small>
       </li>)}</ol>
     </details>
-    <p className="hint-text">Grades compare where each pick sat on the consensus big board with where it was taken, next to how the other teams did. Early picks count more.</p>
+    <Tip>Grades compare where each pick sat on the consensus big board with where it was taken, next to how the other teams did. Early picks count more.</Tip>
   </section>;
 }

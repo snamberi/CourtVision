@@ -1,3 +1,4 @@
+import { Tip } from '../page/Tip';
 import { teamColors } from '../../simulation/teamColors';
 import { formatSeasonYear } from '../../simulation/calendar';
 import { playerFinish } from '../presentation/cardFinish';
@@ -221,7 +222,7 @@ export function MyPlayerBuilder({ seed, onDone, onBack }: { seed: number; onDone
       <div><small>DRAFT STOCK</small><b>{stock.tier.name}</b><span>{stock.tier.blurb} {budget} points for his prime.</span></div>
       <button disabled={roll >= POTENTIAL_REROLLS} onClick={() => { setRoll(roll + 1); setB(fitBuild(b, rollPotential(seed, roll + 1).budget)); }}>Reroll ({POTENTIAL_REROLLS - roll})</button>
     </div>
-    <p className="hint-text">These are his prime ratings: what he grows into. Pick a part of him to work on. Height sets the limits: a big man can't handle like a point guard, and a guard can't protect the rim like a center.</p>
+    <Tip>These are his prime ratings: what he grows into. Pick a part of him to work on. Height sets the limits: a big man can't handle like a point guard, and a guard can't protect the rim like a center.</Tip>
     <div className="mp-layout">
       <MyPlayerBoard b={b} name="" selected={selected} onSelect={setSelected} />
       <div className="mp-editor">

@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { displayRating } from '../simulation/engine/overall';
 import { PixelIcon } from './PixelIcon';
 import { CupBanner, DynastyBanner, JerseyBanner, TitleBanner } from './Banners';
@@ -122,7 +123,7 @@ export function TeamHistoryPage({ league, extras, initialTeamId, onSelectPlayer,
       <div><small>BEST SEASON</small><b>{best ? `${best.wins}–${best.losses}` : '—'}</b>{best && <small>{formatSeasonYear(best.season)}</small>}</div>
     </div>
     <section className="history-rivals"><h4>Rivalries</h4>
-      {rivals.length === 0 ? <p className="hint-text">No rivalries yet. Playoff meetings, close games and trades between teams build them over time.</p>
+      {rivals.length === 0 ? <Tip>No rivalries yet. Playoff meetings, close games and trades between teams build them over time.</Tip>
         : <div className="stat-table-scroll"><table className="db-table history-rivals-table"><thead><tr><th className="col-name">Opponent</th><th>Level</th><th>Reg. season</th><th>Close games</th><th>Playoff series</th><th>Last playoff meeting</th><th>Heat</th></tr></thead>
           <tbody>{rivals.map(r => { const us = r.a === team.teamId, opp = us ? r.b : r.a, last = r.eliminations.at(-1);
             return <tr key={opp}><td className="col-name"><TeamLink teamId={opp} name={teamName(opp)} /></td>

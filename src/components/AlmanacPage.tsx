@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { OfficeArt } from './OfficeDisplay';
 import { useMemo, useState } from 'react';
 import { CupSeasonLine } from './CupPage';
@@ -39,7 +40,7 @@ export function AlmanacPage({ league, extras, awardSettings, onSelectPlayer, you
   const archived = !!entry?.standings.some(r => r.finish);
   const imported = !!entry && !!league.franchiseHistory?.find(r => r.season === entry.season)?.imported;
 
-  if (!seasons.length || !entry) return <div className="almanac-page"><span className="pixel-eyebrow">LEAGUE ALMANAC</span><div className="archive-title"><OfficeArt name="almanac" /><h2>Almanac</h2></div><p className="empty-state">Play some games and each season gets its own almanac page.</p></div>;
+  if (!seasons.length || !entry) return <div className="almanac-page"><span className="pixel-eyebrow">LEAGUE ALMANAC</span><div className="archive-title"><OfficeArt name="almanac" /><h2 className="page-old-title">Almanac</h2></div><p className="empty-state">Play some games and each season gets its own almanac page.</p></div>;
   const champ = team(entry.championTeamId);
   const record = league.franchiseHistory?.find(r => r.season === entry.season);
   // The live Finals (this season) have series stats; archived seasons keep the Finals MVP's name.
@@ -109,7 +110,7 @@ export function AlmanacPage({ league, extras, awardSettings, onSelectPlayer, you
         </tr>)}</tbody></table></div>)}</div>
     </section>
 
-    {imported ? <section className="almanac-section"><h4>Stat leaders</h4><p className="hint-text">This is a real NBA season from before the league started. Its complete player statistics — including players who retired before the start — are in NBA History. Standings use today's conference alignment.</p></section>
+    {imported ? <section className="almanac-section"><h4>Stat leaders</h4><Tip>This is a real NBA season from before the league started. Its complete player statistics — including players who retired before the start — are in NBA History. Standings use today's conference alignment.</Tip></section>
     : <section className="almanac-section"><h4>Stat leaders</h4>
       <div className="almanac-leaders">{entry.leaders.map(b => <div key={b.key} className="almanac-leader"><b>{b.label}</b>
         <ol>{b.rows.map(r => <li key={r.playerId}><button className="link-button" onClick={() => onSelectPlayer(r.playerId)}>{r.playerId}</button><span>{fmt(r.value, b.format)}</span></li>)}</ol>

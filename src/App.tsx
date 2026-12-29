@@ -14,6 +14,8 @@ import { HistoryTour, historyTourDone } from './components/HistoryTour';
 import { RewindPage } from './components/RewindPage';
 import { prepareRewind } from './storage/saves';
 import { DynastyDesk } from './components/DynastyDesk';
+import { TeamLink } from './components/TeamLink';
+import { TabBanner, hasTabBanner } from './components/page/TabBanner';
 import { questXp } from './tutorial/quests';
 import { canStartUniverseDraft, prepareUniverseDraft } from './career/universeHandoff';
 import type { ClassStrength } from './career/classStrength';
@@ -2235,7 +2237,8 @@ function App() {
           inboxUnread={inboxUnread}
           courtChatNew={courtChatNew}
         />
-        <main className={rosterTabs.has(tab) ? 'roster-workspace' : extrasTabs.has(tab) ? 'extras-workspace' : undefined} tabIndex={0} aria-label="Game content">
+        <main className={[rosterTabs.has(tab) ? 'roster-workspace' : extrasTabs.has(tab) && 'extras-workspace', league.teams.length > 0 && hasTabBanner(tab) && 'has-tab-banner'].filter(Boolean).join(' ') || undefined} tabIndex={0} aria-label="Game content">
+        {league.teams.length > 0 && <TabBanner tab={tab} team={controlledTeamId && league.teams.some(t => t.teamId === controlledTeamId) ? <TeamLink teamId={controlledTeamId} /> : undefined} />}
         {league.teams.length > 0 && (() => {
           const section = managementMenuFor(tab, menuContext, lockedTabSet);
           return section && <SectionLinks label={section.label} options={section.options} current={tab} onSelect={navigateFromMenu} />;

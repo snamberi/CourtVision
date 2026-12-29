@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { useMemo, useState } from 'react';
 import { clutchPossessions, makeCourtChallenge, playOutRest, readCourtChallenge, runClutchPossession, runDefensiveCall, type CourtChallenge, type CourtMoment, type DefensiveCall, type PlayOut } from '../simulation/takeTheCourt';
 import { formatGameClock } from '../simulation/highlights';
@@ -23,7 +24,7 @@ export function TakeTheCourt(props: Props) {
   return <details className="franchise-gm-career">
     <summary>Take the Court <small>· Preview</small></summary>
     {moment ? <>
-      <p className="hint-text">Replay a late possession with a new play call. The original result stays in the record book.</p>
+      <Tip>Replay a late possession with a new play call. The original result stays in the record book.</Tip>
       {moments.length > 1 && <label>Clutch possession <select aria-label="Clutch possession" value={selected} onChange={e => setSelected(Number(e.target.value))}>
         {moments.map((m, i) => <option key={m.index} value={i}>{formatGameClock(m.entry.quarter, m.entry.clockSeconds, props.game.regulationPeriods)} · {m.score.away}–{m.score.home}</option>)}
       </select></label>}

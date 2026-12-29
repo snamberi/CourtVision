@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import type { League } from '../simulation/league';
 import { planRivalryWeek, rivalryHype, hypeLabel, type RivalryWeekGame } from '../simulation/rivalryWeek';
 import { rivalryBetween } from '../simulation/rivalry';
@@ -38,7 +39,7 @@ export function RivalryWeekCard({ league, controlledTeamId, onPress }: { league:
     <div className="rivalry-week-hype"><small>Hype</small><HypeMeter hype={hype} /><b>{hypeLabel(hype)}</b></div>
     {next ? <>
       {game.talk ? <p className="hint-text">At the podium you went with <b>{game.talk.tone.toLowerCase()}</b>.{game.talk.trash ? ' Lose this one and the fans won\'t forget it.' : ''}</p>
-        : <p className="hint-text">Special court, a crowd on its feet. Win: bragging rights and a morale boost. Lose: the fans let you know.</p>}
+        : <Tip>Special court, a crowd on its feet. Win: bragging rights and a morale boost. Lose: the fans let you know.</Tip>}
       {pressWaiting && <button className="primary" onClick={onPress}>Trash-talk press conference</button>}
     </> : <p className="hint-text">{game.result!.won ? `Bragging rights are yours. Morale +${game.result!.mood}, fans +${game.result!.fans}.` : `The boos were loud. Fan mood ${game.result!.fans}.`}</p>}
   </section>;

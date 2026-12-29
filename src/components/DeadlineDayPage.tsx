@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { counterOffer } from '../simulation/tradeTalks';
 import { classifyBuyerSeller } from '../simulation/aiGM';
 import { useState } from 'react';
@@ -45,7 +46,7 @@ export function DeadlineDayPage({ league, extras, controlledTeamId, onChange, on
         <div className="deadline-clock deadline-clock--idle"><PixelIcon name="clock" size={40} /></div>
         <div>
           <span className="pixel-eyebrow">{formatSeasonYear(league.season ?? '')} · TRADE DEADLINE</span>
-          <h2>Trade Deadline Day</h2>
+          <h2 className="page-old-title">Trade Deadline Day</h2>
           <p>{days == null
             ? (isTradeDeadlinePassed(league) ? 'The trade deadline has passed for this season.' : 'The trade deadline is still to come once the regular season starts.')
             : days === 0 ? 'Deadline Day is today. Play on to open it.'
@@ -155,7 +156,7 @@ function Phone({ league, extras, controlledTeamId, offers, day, name, onChange, 
 
   return <section className="dashboard-panel deadline-phone" aria-label="Your phone">
     <h5>Your phone</h5>
-    {offers.length === 0 && <p className="hint-text">No offers on the table. Teams call as the day goes on; you can also shop your players on the Trade page.</p>}
+    {offers.length === 0 && <Tip>No offers on the table. Teams call as the day goes on; you can also shop your players on the Trade page.</Tip>}
     {offers.map((offer, i) => {
       const mineIsA = offer.teamAId === controlledTeamId;
       const partner = mineIsA ? offer.teamBId : offer.teamAId;

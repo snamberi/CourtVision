@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { formatSeasonYear } from '../simulation/calendar';
 import { useState } from 'react';
 import {
@@ -71,7 +72,7 @@ export function FilmRoom({ league, onWatch, onRemove, onChange }: {
       <button type="button" disabled={!pasted.trim()} onClick={addPasted}>Add clip</button>
       {shared.length ? <ul>{shared.map(clip => <SharedClipRow key={clip.id} clip={clip}
         onRemove={() => onChange(removeSharedClip(league, clip.id))} />)}</ul>
-        : <p className="hint-text">Clips friends share with you appear here. A shared clip shows the play-by-play, not a full replay.</p>}
+        : <Tip>Clips friends share with you appear here. A shared clip shows the play-by-play, not a full replay.</Tip>}
     </details>}
     <CourtChallengeBox />
     {status && <p className="hint-text film-status" role="status">{status}</p>}

@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import type { League } from '../simulation/league';
 import { hotSeats } from '../simulation/coachingCarousel';
 import { formatSeasonYear } from '../simulation/calendar';
@@ -19,7 +20,7 @@ export function CarouselPanel({ league, controlledTeamId }: { league: League; co
         {moves.length ? <ul className="carousel-moves">{moves.map((e, i) => <li key={i} className={`carousel-${e.kind}`}>
           <span className="carousel-tag">{e.kind === 'fired' ? 'FIRED' : e.kind === 'interim' ? 'INTERIM' : 'HIRED'}</span>
           <span><b>{e.coachId}</b> · <TeamLink name={name(e.teamId)} />{e.midseason ? ' · mid-season' : ''}<small>{e.detail}</small></span>
-        </li>)}</ul> : <p className="hint-text">No coaching changes yet. AI owners review their head coaches after the season, and a disastrous start can cost a coach his job mid-season.</p>}
+        </li>)}</ul> : <Tip>No coaching changes yet. AI owners review their head coaches after the season, and a disastrous start can cost a coach his job mid-season.</Tip>}
       </div>
       <div>
         <h5>Hot seat</h5>

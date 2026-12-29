@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { useMemo, useState } from 'react';
 import type { PlayerSeason } from '../simulation/types';
 import { SPEECHES, speechOutcome, type Speech } from '../simulation/halftime';
@@ -19,7 +20,7 @@ export function HalftimeSpeech({ teamName, roster, starters, margin, onGive, onS
     <div className="halftime-box">
       <span className="pixel-eyebrow">HALFTIME · LOCKER ROOM</span>
       <h3 id="halftime-head">{teamName} {margin > 0 ? `lead by ${margin}` : margin < 0 ? `trail by ${-margin}` : 'are tied'}</h3>
-      <p className="hint-text">What do you tell them? Players react by personality and the score; their reaction carries into the second half.</p>
+      <Tip>What do you tell them? Players react by personality and the score; their reaction carries into the second half.</Tip>
       <div className="halftime-speeches" role="radiogroup" aria-label="Halftime speech">{SPEECHES.map(s => <button key={s.id} role="radio" aria-checked={pick === s.id} className={pick === s.id ? 'active' : ''} onClick={() => setPick(s.id)}>
         <b>{s.label}</b><small>{s.line}</small></button>)}</div>
       {outcome && <div className="halftime-room">

@@ -13,7 +13,7 @@ export function LegendsPage(_props: { sandboxMode?: boolean; seed?: number }) {
     return () => { live = false; };
   }, []);
   return <div className="legends-page">
-    <div className="season-feature-header"><div><span className="pixel-eyebrow">REAL NBA HISTORY</span><h2>Dream Matchup</h2></div></div>
+    <div className="season-feature-header"><div><span className="pixel-eyebrow">REAL NBA HISTORY</span><h2 className="page-old-title">Dream Matchup</h2></div></div>
     {error ? <p className="empty-state">Could not load the NBA history data: {error}</p> : !h ? <p className="empty-state">Loading NBA history…</p> : <DreamMatchup h={h} />}
   </div>;
 }

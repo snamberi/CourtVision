@@ -1,3 +1,4 @@
+import { Tip } from '../page/Tip';
 import { MenuHeading } from '../menu/MenuScreen';
 import '../extrasRooms.css';
 import { PageJumps } from '../PageJumps';
@@ -54,7 +55,7 @@ function LevelRoadView() {
         <small>{xp.toLocaleString()} Court Score{need ? ` · ${(need - into).toLocaleString()} Court Score to level ${level + 1}` : ''} · {opened} of {LEVEL_ROAD.length} rewards · max level {MAX_LEVEL}</small></div>
     </div>
     <BrawlRoad stops={stops} value={level + (need ? into / need : 0)} marker={`LV ${level}`} label="Level Road" icon="star" />
-    <p className="hint-text">XP comes from everything you finish in every mode. Wear what you unlock in your Closet (a phone app). Ranked tiers, leaderboards, achievements and the Season Pass unlock more on top of the road.</p>
+    <Tip>XP comes from everything you finish in every mode. Wear what you unlock in your Closet (a phone app). Ranked tiers, leaderboards, achievements and the Season Pass unlock more on top of the road.</Tip>
   </section>;
 }
 
@@ -77,6 +78,6 @@ function TrophyRoadView() {
     <BrawlRoad stops={stops} value={trophies} marker={trophies.toLocaleString()} label="Trophy Road" />
     <h2 className="road-sub">Where your trophies come from</h2>
     <table className="db-table profile-xp"><tbody>{parts.map(p => <tr key={p.id}><td className="col-name">{p.label}</td><td>{p.trophies.toLocaleString()} trophies</td></tr>)}</tbody></table>
-    <p className="hint-text">Trophies come from winning: GM wins, seasons and titles (official leagues), achievements, careers and Hall of Famers, League Hunt runs and wins, Rebuild stars and titles, weekly challenges, daily goals, Legend Challenge stars, the Season Pass and your card album. Wear what you unlock in your Closet (a phone app): it shows on the leaderboards too.</p>
+    <Tip>Trophies come from winning: GM wins, seasons and titles (official leagues), achievements, careers and Hall of Famers, League Hunt runs and wins, Rebuild stars and titles, weekly challenges, daily goals, Legend Challenge stars, the Season Pass and your card album. Wear what you unlock in your Closet (a phone app): it shows on the leaderboards too.</Tip>
   </section>;
 }

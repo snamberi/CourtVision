@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { useRef, useState } from 'react';
 import type { Backup, BackupSummary } from '../storage/backup';
 import { PixelIcon } from './PixelIcon';
@@ -63,7 +64,7 @@ export function BackupPanel({ compact = false }: { compact?: boolean }) {
 
   return <section className={`backup-panel ${compact ? 'compact' : ''}`}>
     <h3><PixelIcon name="lock" size={16} /> Backup everything</h3>
-    <p className="hint-text">Your progress lives in this browser. One file keeps all of it safe: GM leagues, Career Mode players, League Hunt, achievements and records. Restore it here or on another device.</p>
+    <Tip>Your progress lives in this browser. One file keeps all of it safe: GM leagues, Career Mode players, League Hunt, achievements and records. Restore it here or on another device.</Tip>
     <div className="contest-actions">
       <button className="primary" disabled={!!busy} onClick={download}>Download a backup</button>
       <button disabled={!!busy} onClick={() => input.current?.click()}>Restore from a file</button>

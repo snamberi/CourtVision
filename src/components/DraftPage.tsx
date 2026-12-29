@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { PixelIcon } from './PixelIcon';
 import { plural } from '../lib/humanize';
 import { TeamLink, TeamText } from './TeamLink';
@@ -158,7 +159,7 @@ export function DraftPage({ league, extras, controlledTeamId, onChange, onSelect
         <ul>{shortlist.map(p => <li key={p.playerId}>{p.playerId} · projected potential {Math.round(perceivedPotential(p, league, extras, controlledTeamId))}</li>)}</ul>
       </div>
       <div className="war-room-calls"><h4><PixelIcon name="phone" size={14} /> Calls</h4>{calls.length ? calls.map((c, i) => <div key={i} className="war-room-call"><span><TeamText text={c.note} /></span><button onClick={() => takeCall(c)}>Accept</button></div>)
-        : <p className="hint-text">Nobody's calling to move up right now. You can still call around: use "Propose trade" on any pick below.</p>}</div>
+        : <Tip>Nobody's calling to move up right now. You can still call around: use "Propose trade" on any pick below.</Tip>}</div>
       <p className="hint-text">Make your pick from the board below before the clock hits zero, or the war room takes the best player on your board.</p>
     </section>}
     {extras.draftDayOpen && !warRoom && controlledTeamId && <section className="war-room war-room-up" aria-label="Move up">
@@ -172,7 +173,7 @@ export function DraftPage({ league, extras, controlledTeamId, onChange, onSelect
     {!extras.draftDayOpen && extras.draftPickIndex > 0 && (extras.draftPicksMade?.length ?? 0) > 0 && <DraftGradesPanel picks={extras.draftPicksMade!} teamName={teamName} controlledTeamId={controlledTeamId} />}
     {extras.draftDayOpen && extras.draftPickIndex < 5 && shortlist.length > 0 && <section className="prospect-spotlight" aria-label="Top prospect comparison">
       <div className="section-label">TOP FIVE SPOTLIGHT · PICK {extras.draftPickIndex + 1}</div><h4>Three best players still on the board</h4>
-      <p className="hint-text">Ranked by your scouts' potential read and current ability. Highlighted ratings lead this group.</p>
+      <Tip>Ranked by your scouts' potential read and current ability. Highlighted ratings lead this group.</Tip>
       <div className="finances-table-wrap"><table className="db-table prospect-comparison"><thead><tr><th>Category</th>{shortlist.map(p => <th key={p.playerId}><button className="prospect-name" onClick={() => onSelectPlayer(p.playerId)}><PlayerNameTag playerId={p.playerId} size={30} />{p.trueSeason.archetypeLabel}</button></th>)}</tr></thead>
         <tbody>{(Object.keys(prospectComparison(shortlist[0].trueSeason)) as (keyof ReturnType<typeof prospectComparison>)[]).map(key => {
           const values = shortlist.map(p => prospectComparison(p.trueSeason)[key]);

@@ -1,3 +1,4 @@
+import { Tip } from '../../page/Tip';
 import { useEffect, useState } from 'react';
 import { useAccount } from '../../../cloud/account';
 import { block, loadCards, loadPeople, markFollowersSeen, newFollowerCount, followersSeenAt, recentFollowers, squadOf, useFollows, type FriendCard, type Person } from '../../../cloud/friends';
@@ -137,7 +138,7 @@ export function FriendsTab({ onUser, onFind, onInvite }: { onUser: (username: st
           {p.relation === 'follower' ? <FollowButton id={p.id} username={p.username} /> : giftButton(p)}
           {open === p.id && <FriendPanel person={p} onUser={onUser} />}
         </li>)}</ul>}
-      <p className="hint-text">Tap a GM for this week's head to head, a 1v1 and more. A gift is free for you: they get 150 coins and a Lucky Spin. Up to 10 GMs a day, once each; new gifts at midnight UTC.</p>
+      <Tip>Tap a GM for this week's head to head, a 1v1 and more. A gift is free for you: they get 150 coins and a Lucky Spin. Up to 10 GMs a day, once each; new gifts at midnight UTC.</Tip>
       {follows.blocked != null && follows.blocked.size > 0 && <BlockedGms ids={[...follows.blocked]} />}
     </section>
   </>;

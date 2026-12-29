@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { formatSeasonYear } from '../simulation/calendar';
 import { plural } from '../lib/humanize';
 import { useEffect, useRef, useState } from 'react';
@@ -35,7 +36,7 @@ export function SaveRecoveryPanel({ saveId, beforeAction, onOpen }: {
   return <section className="save-recovery" aria-label="Save backups and recovery">
     <h3>Backups &amp; recovery</h3>
     <p>Each league keeps up to {MAX_RESTORE_POINTS} regular backups and {MAX_KEY_POINTS} milestone backups. Restoring a backup opens a separate league.</p>
-    <p className="hint-text">Local backups share this browser’s storage. Download a backup to protect against clearing browser data or changing devices.</p>
+    <Tip>Local backups share this browser’s storage. Download a backup to protect against clearing browser data or changing devices.</Tip>
     {!saveId && <label>Saved league <select aria-label="Backup league" value={current} disabled={busy} onChange={e => setSelected(e.target.value)}>
       {!saves.length && <option value="">No saved leagues</option>}
       {saves.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}

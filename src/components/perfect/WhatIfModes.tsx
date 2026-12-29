@@ -1,3 +1,4 @@
+import { Tip } from '../page/Tip';
 import { displayRating } from '../../simulation/engine/overall';
 import { ModeIcon } from '../ModeIcon';
 import { useMemo, useState } from 'react';
@@ -128,7 +129,7 @@ export function WhatIfSetup({ h, kind, records, numbers, onPlay }: { h: NbaHisto
       {picks.length < 8 && <p className="hint-text">Pick at least 8 (up to {SQUAD}). Everyone comes at his best season.</p>}
     </>}
 
-    {kind === 'chaos' && <p className="hint-text">The spin picks ten players and the season when you press play. You'll see them at the coach pick.</p>}
+    {kind === 'chaos' && <Tip>The spin picks ten players and the season when you press play. You'll see them at the coach pick.</Tip>}
     {best && <p className="hint-text">Your best with this: {best.w}-{best.l}{best.champion ? ' and the title' : ''}.</p>}
     {kind !== 'chaos' && choice && !squad && <p className="hint-text">That team doesn't have enough players with a full season to play this.</p>}
     <button className="primary p820-big" disabled={!choice || (kind !== 'chaos' && !squad)} onClick={() => choice && onPlay(choice)}>

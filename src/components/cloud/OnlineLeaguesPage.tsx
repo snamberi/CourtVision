@@ -1,3 +1,4 @@
+import { Tip } from '../page/Tip';
 import { MenuHeading } from '../menu/MenuScreen';
 import '../extrasRooms.css';
 import { useEffect, useState } from 'react';
@@ -129,7 +130,7 @@ function CreateLeague({ onCreated }: { onCreated: (l: OnlineLeague) => void }) {
   };
   return <section className="locker-bay">
     <h2><PixelIcon name="crown" size={18} /> Start an online league</h2>
-    <p className="hint-text">Pick one of your leagues on this device: a copy goes online, and you are its commissioner. Friends join with the code it gets.</p>
+    <Tip>Pick one of your leagues on this device: a copy goes online, and you are its commissioner. Friends join with the code it gets.</Tip>
     {saves == null ? <p className="hint-text">Loading your leagues…</p> : !saves.length ? <p className="empty-state">Start a GM league first (New Franchise), then bring it online here.</p> : <div className="online-create">
       <label>League<select className="year-input" value={saveId} onChange={e => { setSaveId(e.target.value); setName(''); }}>{saves.map(s => <option key={s.id} value={s.id}>{s.name}{s.season ? ` · ${formatSeasonYear(s.season)}` : ''}</option>)}</select></label>
       <label>Your team<select className="year-input" value={team} onChange={e => setTeam(e.target.value)}>{teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>

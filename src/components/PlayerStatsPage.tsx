@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { TeamLink } from './TeamLink';
 import { useMemo, useState } from 'react';
 import type { League, LeagueTeam } from '../simulation/league';
@@ -148,7 +149,7 @@ export function PlayerStatsPage({ teams, league, onSelect }: Props) {
       <div className="stats-view-toggle player-stats-view-toggle">
         {VIEWS.map(v => <button key={v.id} className={view === v.id ? 'active' : ''} onClick={() => { setView(v.id); setSortKey(v.sort); }}>{v.label}</button>)}
       </div>
-      {(view === 'advanced' || view === 'winShares') && <p className="hint-text">Regular season only. PER is scaled so the league average is 15; win shares estimate how many team wins a player produced on offense (OWS) and defense (DWS).</p>}
+      {(view === 'advanced' || view === 'winShares') && <Tip>Regular season only. PER is scaled so the league average is 15; win shares estimate how many team wins a player produced on offense (OWS) and defense (DWS).</Tip>}
       {rows.length === 0 ? (
         <p className="empty-state">{view === 'playoffs' ? 'No playoff games played yet this season.'
           : !teams.some(t => t.seasons.some(s => (s.seasonStats?.gamesPlayed ?? 0) > 0)) ? 'No games played yet this season: stats show up after the first tip-off.'

@@ -1,3 +1,4 @@
+import { Tip } from '../page/Tip';
 import '../extrasRooms.css';
 import { ModeIcon } from '../ModeIcon';
 import { MenuHeading } from '../menu/MenuScreen';
@@ -136,7 +137,7 @@ function GuessGame({ h, onNext }: { h: NbaHistory; onNext: () => void }) {
   return <section className="arcade-guess">
     <PlaySwitch value={mode} options={GUESS_MODES} onChange={setMode} label="Guess the Player mode" />
     {mode === 'daily' ? <DailyGuess h={h} onNext={onNext} onEndless={() => setMode('endless')} /> : <EndlessGuess h={h} />}
-    <p className="hint-text">Close means: the same position letter, height within 2 inches, debut within 3 seasons, within 2 points a game, within 1 All-Star game. Every solved daily puzzle adds 100-600 points to your weekly score (fewer guesses, more points); endless rounds are just for fun and your streak.</p>
+    <Tip>Close means: the same position letter, height within 2 inches, debut within 3 seasons, within 2 points a game, within 1 All-Star game. Every solved daily puzzle adds 100-600 points to your weekly score (fewer guesses, more points); endless rounds are just for fun and your streak.</Tip>
   </section>;
 }
 

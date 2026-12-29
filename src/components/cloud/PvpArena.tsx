@@ -1,3 +1,4 @@
+import { Tip } from '../page/Tip';
 import { displayRating } from '../../simulation/engine/overall';
 import { useEffect, useState, type ReactNode } from 'react';
 import { NameTag } from '../ProfileIcon';
@@ -75,11 +76,11 @@ export function PvpArena({ onUser }: { onUser: (u: string) => void }) {
     setBusy(null);
   };
 
-  if (acct.status !== 'signedIn') return <section className="locker-bay"><h2><PixelIcon name="trophy" size={18} /> League Hunt PvP</h2><p className="hint-text">Your finished League Hunt squad becomes your ghost team. Challenge other GMs' ghosts in a best-of-seven, climb the Elo ladder, and defend your rating while you are away.</p><button className="primary" onClick={openSignIn}>Log in to play</button><h3 className="hunt-subhead">Ladder</h3><BoardTable spec={{ kind: 'pvp' }} scoreLabel="Rating" onUser={onUser} /></section>;
+  if (acct.status !== 'signedIn') return <section className="locker-bay"><h2><PixelIcon name="trophy" size={18} /> League Hunt PvP</h2><Tip>Your finished League Hunt squad becomes your ghost team. Challenge other GMs' ghosts in a best-of-seven, climb the Elo ladder, and defend your rating while you are away.</Tip><button className="primary" onClick={openSignIn}>Log in to play</button><h3 className="hunt-subhead">Ladder</h3><BoardTable spec={{ kind: 'pvp' }} scoreLabel="Rating" onUser={onUser} /></section>;
   const newer = local && (!mine || JSON.stringify(mine.squad.squad) !== JSON.stringify(local.squad));
   return <section className="locker-bay pvp">
     <h2><PixelIcon name="trophy" size={18} /> League Hunt PvP</h2>
-    <p className="hint-text">Your last finished hunt squad is your team, with everything it built: coach, training, boosts and items. Each match is a best-of-seven under one era's rules; the result moves both ratings (Elo). Once a match is found it counts as a loss until you play it.</p>
+    <Tip>Your last finished hunt squad is your team, with everything it built: coach, training, boosts and items. Each match is a best-of-seven under one era's rules; the result moves both ratings (Elo). Once a match is found it counts as a loss until you play it.</Tip>
     {!h ? <p className="hint-text" role="status">Loading the card pool…</p> : <>
       {mine === undefined ? <p className="hint-text">Loading your team…</p> : mine ? <div className="pvp-me"><div className="ranked-tier"><small>RATING</small><b>{mine.rating}</b></div><span>{mine.wins}-{mine.losses} in PvP</span></div> : <p className="empty-state">No PvP team yet. {local ? 'Publish your last hunt squad below.' : 'Finish a League Hunt (reach at least series 3): your squad becomes your PvP team.'}</p>}
       {newer && <div className="signin-strip"><span>Your last hunt squad is {mine ? 'newer than your PvP team' : 'ready'}.</span><button className="primary" disabled={!!busy} onClick={() => void publish()}>{mine ? 'Use it as your PvP team' : 'Publish it'}</button></div>}

@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { formatSeasonYear } from '../simulation/calendar';
 import { OfficeArt } from './OfficeDisplay';
 import { HistoricalRatingsPreset } from './HistoricalRatingsPreset';
@@ -337,7 +338,7 @@ export function FullPlayerEditor({ season, onChange, sandboxMode, league, extras
             />
           </>
         )}
-        <p className="hint-text">Automatic OVR summarizes ability and specialties. Individual skills determine how a player performs on each possession.</p>
+        <Tip>Automatic OVR summarizes ability and specialties. Individual skills determine how a player performs on each possession.</Tip>
       </Collapsible>
     </div>
   );
