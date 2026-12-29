@@ -1,5 +1,5 @@
 import { OfficeDecor } from './rooms/OfficeDecor';
-import { formatSeasonYear } from '../simulation/calendar';
+import { seasonMoment } from '../simulation/seasonMoment';
 import { ordinal } from '../lib/humanize';
 import type { ReactNode } from 'react';
 import { TeamLogo } from './TeamLogo';
@@ -111,7 +111,7 @@ export function DashboardPage({ league, extras, controlledTeamId, seasonPhase, o
 
   return (
     <div className="dashboard-page office-page">
-      <PageBanner scene="arena" tint={team ? teamColors(team.teamId).primary : undefined} kicker={`${formatSeasonYear(league.season)} · ${PHASE_LABEL[seasonPhase]}`}
+      <PageBanner scene="arena" tint={team ? teamColors(team.teamId).primary : undefined} kicker={`${seasonMoment(league).season} · ${PHASE_LABEL[seasonPhase]}`}
         title={team?.name ?? 'CourtVision'} figure={team && <TeamLogo team={team} size={132} />}
         note={nextGame && opponent ? <>Next: {nextGame.homeTeamId === team?.teamId ? 'vs' : 'at'} <TeamLink name={opponent.name} /></> : 'No games scheduled'}>
         <dl className="page-facts">

@@ -1,7 +1,7 @@
 import { Tip } from './page/Tip';
 import { useEffect, useState } from 'react';
 import { listRestorePoints, restorePointInfo, type RestorePoint } from '../storage/saves';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import '../improvements.css';
 
 /** Rewind: go back to a moment saved before Deadline Day, the playoffs, the draft, re-signing or free agency. */
@@ -16,7 +16,7 @@ export function RewindPage({ saveId, onRewind }: { saveId: string | null; onRewi
   const row = (p: RestorePoint) => {
     const i = restorePointInfo(p);
     return <li key={p.id} className={`rewind-row ${p.key ? 'key' : ''}`}>
-      <div><b>{p.label}</b><small>{formatSeasonYear(i.season)} · {i.phase?.replace('_', ' ') ?? 'regular season'} · {i.games} games played · saved {new Date(p.createdAt).toLocaleString()}</small></div>
+      <div><b>{p.label}</b><small>{formatSeason(i.season)} · {i.phase?.replace('_', ' ') ?? 'regular season'} · {i.games} games played · saved {new Date(p.createdAt).toLocaleString()}</small></div>
       <button disabled={!!busy} onClick={() => setConfirm(p)}>Rewind here</button>
     </li>;
   };

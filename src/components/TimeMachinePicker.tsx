@@ -1,5 +1,5 @@
 import { displayRating } from '../simulation/engine/overall';
-import { formatSeasonYear as seasonName } from '../simulation/calendar';
+import { formatSeason as seasonName } from '../simulation/calendar';
 import { PixelIcon } from './PixelIcon';
 import { useEffect, useMemo, useState } from 'react';
 import type { NbaHistory } from '../history/nbaHistoryData';

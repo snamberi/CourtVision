@@ -4,13 +4,13 @@ import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
 import { computeRecords, type RecordEntry, type RecordFormat, type RecordGroup, type RecordResult } from '../simulation/records';
 import { TeamLink } from './TeamLink';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import { resolveTeamIdentity } from '../simulation/teamIdentity';
 import { AllTimeLeaders } from './AllTimeLeaders';
 
 const GROUPS: RecordGroup[] = ['Single Game', 'Season', 'Career', 'Playoffs', 'Team', 'Awards'];
 const fmt = (v: number, f: RecordFormat) => f === 'pct' ? `${(v * 100).toFixed(1)}%` : f === 'dec1' ? v.toFixed(1) : f === 'dec2' ? v.toFixed(2) : f === 'dec3' ? v.toFixed(3).replace(/^0/, '') : Math.round(v).toLocaleString();
-const seasonLabel = (s: string) => /^\d{4}/.test(s) ? formatSeasonYear(s) : s;
+const seasonLabel = (s: string) => /^\d{4}/.test(s) ? formatSeason(s) : s;
 
 function Holder({ e, onSelectPlayer, teamName, teamAbbr }: { e: RecordEntry; onSelectPlayer: (id: string) => void; teamName: (id?: string) => string | undefined; teamAbbr: (id?: string) => string | undefined }) {
   return <span className="record-holder">

@@ -3,7 +3,7 @@ import { playerFinish } from '../presentation/cardFinish';
 import type { CareerMeta } from '../../career/career';
 import { careerResume } from '../../career/career';
 import { cardTier, type CardTier } from '../../career/card';
-import { formatSeasonYear as fy } from '../../simulation/calendar';
+import { formatSeason as fy, formatSeasonYear } from '../../simulation/calendar';
 import { PlayerAvatar } from '../PlayerAvatar';
 import { categoryScore } from '../../career/categories';
 import { displayRating } from '../../simulation/engine/overall';
@@ -50,7 +50,7 @@ export function CareerCard({ meta, overall, age, teamName, teamId, prime }: { me
   return <figure style={playerFinish(team)} className={`cv-card player-finish tier-${tier}`} aria-label={`${meta.playerId}: ${TIER_NAME[tier]} card, ${displayRating(ovr)} overall`}>
     <div className="cv-card-inner">
       <div className="cv-card-top">
-        <span>{retired ? `RETIRED · ${fy(retired.season)}` : `${teamName.toUpperCase()}${last ? ` · SEASON ${meta.years.length + (meta.status === 'active' ? 1 : 0)}` : ' · ROOKIE'}`}</span>
+        <span>{retired ? `RETIRED · ${formatSeasonYear(retired.season)}` : `${teamName.toUpperCase()}${last ? ` · SEASON ${meta.years.length + (meta.status === 'active' ? 1 : 0)}` : ' · ROOKIE'}`}</span>
         <span className="cv-card-tier">{TIER_NAME[tier].toUpperCase()}</span>
       </div>
       <div className="cv-card-art">

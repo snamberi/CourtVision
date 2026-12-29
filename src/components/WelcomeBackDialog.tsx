@@ -9,7 +9,7 @@ import { readActivity } from '../retention/activity';
 import { CHALLENGE_INFO, challengeDone, challengeFor, today } from '../retention/dailyChallenge';
 import { activeHolidays, daysLeft } from '../retention/holiday';
 import { collectGift, giftFor, withGift, type Absence } from '../retention/welcomeBack';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import type { SaveSummary } from '../storage/saves';
 import { Modal } from './Modal';
 import { PixelIcon } from './PixelIcon';
@@ -32,7 +32,7 @@ export function WelcomeBackDialog({ absence, saves, onDone, onResume, onOpenMode
   const league = saves.filter(s => !s.archived).sort((a, b) => b.updatedAt - a.updatedAt)[0];
   const progress = localProgress();
   const rows: Row[] = [
-    ...(league ? [{ key: 'league', title: league.name, line: [league.controlledTeamName, league.season && formatSeasonYear(league.season)].filter(Boolean).join(' · ') || 'Your league', open: () => onResume(league.id) }] : []),
+    ...(league ? [{ key: 'league', title: league.name, line: [league.controlledTeamName, league.season && formatSeason(league.season)].filter(Boolean).join(' · ') || 'Your league', open: () => onResume(league.id) }] : []),
     ...(career ? [{ key: 'career', title: 'Career Mode', line: career, open: open('career') }] : []),
     ...Object.entries(progress).flatMap(([id, line]) => { const entry = modeById(id); return entry && line ? [{ key: id, title: entry.title, line, open: open(id) }] : []; }),
   ].slice(0, RESUME_SHOWN);

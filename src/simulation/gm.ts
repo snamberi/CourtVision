@@ -3,7 +3,7 @@ import { enforceSticky, stickyTradeProblems, isStuck } from './sticky';
 import { lotteryFirstRound } from './draftLottery';
 import { rememberRivalTrade } from './gmRivals';
 import { consensusBoard, pickReaction } from './draftNight';
-import { formatSeasonYear } from './calendar';
+import { formatDraftYear } from './calendar';
 import { withGrudge, tradeVeto } from './personality';
 import { recordRivalryTrade } from './rivalry';
 import { closeStint } from './stints';
@@ -836,7 +836,7 @@ export function draftProspect(
       draftedByUser: league.frontOffice?.teamId === teamId,
     },
     'drafted',
-    `Drafted by ${teamName} — Round ${round}, Pick ${pickNumber + 1} (${formatSeasonYear(league.season)})`,
+    `Drafted by ${teamName} — Round ${round}, Pick ${pickNumber + 1} (${formatDraftYear(league.season)})`,
     teamId,
   );
   const teams = league.teams.map((t) => (t.teamId === teamId ? { ...t, seasons: [...t.seasons, drafted] } : t));

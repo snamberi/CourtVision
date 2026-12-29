@@ -10,7 +10,7 @@ import type { PlayerSeason } from '../simulation/types';
 import { calculateOverall } from '../simulation/engine/overall';
 import { RNG } from '../simulation/engine/rng';
 import { generatePlayer } from '../simulation/leagueGenerator';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import { findPlayer, replacePlayer, uniqueName, seasonRecord, freeAgentOffers, signOffer, requestTrade, careerResume, hallOfFame, retiredJerseys, type CareerYear, type Offer } from '../career/career';
 import { legacyScore } from '../career/legacy';
 import { tendenciesFor } from '../career/create';
@@ -134,7 +134,7 @@ export function nbaCtx(s: StoryState, world: StoryWorld): NbaCtx {
   const nextGame = teamId ? league.schedule.find(g => !g.played && (g.homeTeamId === teamId || g.awayTeamId === teamId)) : undefined;
   const nextId = nextGame ? (nextGame.homeTeamId === teamId ? nextGame.awayTeamId : nextGame.homeTeamId) : null;
   return {
-    s, n, league, extras, year: nbaYear(n), age: found?.player.age ?? s.hero.age, ovr: calculateOverall(s.hero), season: formatSeasonYear(league.season),
+    s, n, league, extras, year: nbaYear(n), age: found?.player.age ?? s.hero.age, ovr: calculateOverall(s.hero), season: formatSeason(league.season),
     hero: found?.player ?? null, teamId, teamName: teamName(league, teamId),
     w: st?.wins ?? 0, l: st?.losses ?? 0, rank,
     gp, ppg: perGame(stats?.points ?? 0, gp), rpg: perGame((stats?.oreb ?? 0) + (stats?.dreb ?? 0), gp), apg: perGame(stats?.ast ?? 0, gp),
@@ -569,7 +569,7 @@ export function continueNba(run: NbaRun): NbaRun {
     if (y) {
       const head = seasonHeadline(y);
       const text = `${y.teamName}${y.record ? `, ${y.record.w}-${y.record.l}` : ''}: ${perGame(y.stats.points, y.stats.gamesPlayed)} points, ${perGame(y.stats.oreb + y.stats.dreb, y.stats.gamesPlayed)} rebounds and ${perGame(y.stats.ast, y.stats.gamesPlayed)} assists a game in ${y.stats.gamesPlayed} games.${y.awards.length ? ` ${y.awards.map(a => a.label).join(', ')}.` : ''}`;
-      s = addJournal(s, { when: `Season ${s.nba!.years.length} · ${formatSeasonYear(y.season)}`, title: head ?? 'The season', text, kind: 'season' });
+      s = addJournal(s, { when: `Season ${s.nba!.years.length} · ${formatSeason(y.season)}`, title: head ?? 'The season', text, kind: 'season' });
     }
   }
   return { ...run, s: { ...dequeue(s), last: undefined } };

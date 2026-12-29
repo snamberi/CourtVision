@@ -2,7 +2,7 @@ import { PageBanner } from './page/PageBanner';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { organizeSave, type SaveSummary } from '../storage/saves';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import { ScenarioCodeImport } from './ScenarioChallenge';
 import { PixelIcon } from './PixelIcon';
 import { menuArt } from '../menu/art';
@@ -93,7 +93,7 @@ export function ContinueFranchise({ saves, onContinue, onDeleteSave, onRenameSav
           {selecting ? <label className="continue-pick"><input type="checkbox" checked={picked.has(s.id)} onChange={() => toggle(s.id)} aria-label={`Select ${s.name}`} /></label>
             : <div className="continue-save-icon" aria-hidden="true"><PixelIcon name="trophy" size={32} /></div>}
           <div className="continue-save-info">
-            <span className="pixel-eyebrow">{s.id === lastPlayed ? 'LAST PLAYED' : 'FRANCHISE'} · {s.season ? formatSeasonYear(s.season) : 'PRESEASON'}</span>
+            <span className="pixel-eyebrow">{s.id === lastPlayed ? 'LAST PLAYED' : 'FRANCHISE'} · {s.season ? formatSeason(s.season) : 'PRESEASON'}</span>
             {renaming === s.id ? <form onSubmit={e => { e.preventDefault(); if (name.trim()) void act(s.id, () => onRenameSave(s.id, name.trim())); }}><label>League name<input autoFocus value={name} maxLength={100} onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setRenaming(null); }} /></label><button className="primary" disabled={!name.trim() || !!pending}>Save name</button><button type="button" onClick={() => setRenaming(null)}>Cancel</button></form>
               : <h3>{s.name}</h3>}
             <p>{s.controlledTeamName || 'League commissioner'} · {s.teamCount} teams</p>

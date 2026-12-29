@@ -1,6 +1,6 @@
 import { Tip } from '../page/Tip';
 import { teamColors } from '../../simulation/teamColors';
-import { formatSeasonYear } from '../../simulation/calendar';
+import { formatSeason } from '../../simulation/calendar';
 import { playerFinish } from '../presentation/cardFinish';
 import { RevealSparks } from '../presentation/PlayerFinish';
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
@@ -379,7 +379,7 @@ function CustomStart({ h, setup, change }: { h: NbaHistory; setup: CareerSetup |
         change({ ...setup, seasonYear, teamId: validTeam ? setup.teamId : startingTeam ?? null });
       }}>
         {Array.from({ length: newest - first + 2 }, (_, i) => defaultYear - i).map(year =>
-          <option key={year} value={year}>{formatSeasonYear(year)}{year === defaultYear ? ' (through the draft)' : ''}</option>)}
+          <option key={year} value={year}>{formatSeason(year)}{year === defaultYear ? ' (through the draft)' : ''}</option>)}
       </select></label>
       <label><span>Starting team</span><select value={setup.teamId ?? ''} onChange={event => change({ ...setup, teamId: event.target.value || null })}>
         {setup.seasonYear !== first && <option value="">Enter the draft</option>}

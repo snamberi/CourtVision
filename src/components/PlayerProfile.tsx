@@ -32,7 +32,7 @@ import { NORMAL_BADGES, EXPERIMENTAL_BADGES } from '../simulation/badges';
 import { getPlayerAwardsHistory, getPlayerAwardRaceHistory, type PlayerAwardEntry } from '../simulation/leagueAnalytics';
 import { TrophyShelf } from './TrophyShelf';
 import { awardOptions, computeSeasonAwards, placementsForPlayer } from '../simulation/awards';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatDraftYear, formatSeason } from '../simulation/calendar';
 
 import type { GMLeagueExtras } from '../simulation/gm';
 import { toggleWatchList } from '../simulation/gm';
@@ -395,7 +395,7 @@ function PlayerCard({ season, ratings, badgeNames, awardsHistory, league, family
             <tbody>
               {rows.map((r) => { const m = r.missing; return (<Fragment key={r.season}>
                 <tr className={r.isCurrent ? 'current-season-row' : r.imported ? 'imported-row' : undefined}>
-                  <td title={r.imported ? 'Real NBA season (imported)' : undefined}>{formatSeasonYear(r.season)}{r.isCurrent && ' *'}</td>
+                  <td title={r.imported ? 'Real NBA season (imported)' : undefined}>{formatSeason(r.season)}{r.isCurrent && ' *'}</td>
                   <td title={r.splits ? 'Total across teams' : r.teamLabel ? `${r.teamLabel} (today: ${r.teamId})` : undefined}>{r.splits ? 'TOT' : r.teamLabel ?? r.teamId ?? '—'}</td>
                   <td>{r.age || '—'}</td>
                   <td title={r.rating ? `Start-of-season Overall ${displayRating(r.rating.ovr)}: ${ratingSourceLabel(r.rating.source)}` : r.imported ? 'No rating on record' : undefined}>{r.overall ? (r.season === season.season ? overall : displayRating(r.overall)) : '—'}</td>
@@ -462,7 +462,7 @@ function PlayerCard({ season, ratings, badgeNames, awardsHistory, league, family
             <tr>
               <td>Draft</td>
               <td>
-                {season.draftYear ? <>{formatSeasonYear(season.draftYear)} draft — Round {season.draftRound ?? '?'}, Pick {season.draftPick ?? '?'}{season.draftTeamId && <> (<TeamLink teamId={season.draftTeamId} name={league?.teams.find(t => t.teamId === season.draftTeamId)?.name ?? season.draftTeamId} />)</>}</> : 'Undrafted'}
+                {season.draftYear ? <>{formatDraftYear(season.draftYear)} draft — Round {season.draftRound ?? '?'}, Pick {season.draftPick ?? '?'}{season.draftTeamId && <> (<TeamLink teamId={season.draftTeamId} name={league?.teams.find(t => t.teamId === season.draftTeamId)?.name ?? season.draftTeamId} />)</>}</> : 'Undrafted'}
               </td>
             </tr>
           </tbody>
@@ -479,7 +479,7 @@ function PlayerCard({ season, ratings, badgeNames, awardsHistory, league, family
               {teamHistory.map((s, i) => (
                 <tr key={i}>
                   <td className="col-name"><TeamLink name={s.teamName} /></td>
-                  <td>{formatSeasonYear(s.fromSeason) === formatSeasonYear(s.toSeason) ? formatSeasonYear(s.fromSeason) : `${formatSeasonYear(s.fromSeason)} to ${formatSeasonYear(s.toSeason)}`}</td>
+                  <td>{formatSeason(s.fromSeason) === formatSeason(s.toSeason) ? formatSeason(s.fromSeason) : `${formatSeason(s.fromSeason)} to ${formatSeason(s.toSeason)}`}</td>
                 </tr>
               ))}
             </tbody>
@@ -494,7 +494,7 @@ function PlayerCard({ season, ratings, badgeNames, awardsHistory, league, family
           <ul className="history-log">
             {history.map((e, i) => (
               <li key={i} className={`history-entry history-${e.type}`}>
-                <span className="history-season">{formatSeasonYear(e.season)}</span>
+                <span className="history-season">{formatSeason(e.season)}</span>
                 <span className="history-desc">{e.description}</span>
               </li>
             ))}
@@ -529,9 +529,9 @@ function PlayerCard({ season, ratings, badgeNames, awardsHistory, league, family
               <span
                 key={i}
                 className={`award-placement-chip ${p.place === 1 ? 'place-1' : p.place <= 3 ? 'place-podium' : ''}`}
-                title={`${formatSeasonYear(p.season)}: ${p.label}, ${p.place}${p.place === 1 ? 'st' : p.place === 2 ? 'nd' : p.place === 3 ? 'rd' : 'th'} place`}
+                title={`${formatSeason(p.season)}: ${p.label}, ${p.place}${p.place === 1 ? 'st' : p.place === 2 ? 'nd' : p.place === 3 ? 'rd' : 'th'} place`}
               >
-                {formatSeasonYear(p.season)} {p.label}-{p.place}
+                {formatSeason(p.season)} {p.label}-{p.place}
               </span>
             ))}
           </div>
@@ -555,7 +555,7 @@ function PlayerCard({ season, ratings, badgeNames, awardsHistory, league, family
           <details className="trophy-list-details"><summary>Every honor, season by season</summary>
             <div className="badge-grid">
               {groupedAwards.map((g) => (
-                <span key={g.label} className={`badge-chip${g.label.startsWith('Unanimous ') ? ' badge-chip--unanimous' : ''}`} title={g.years.map(formatSeasonYear).join(', ')}>
+                <span key={g.label} className={`badge-chip${g.label.startsWith('Unanimous ') ? ' badge-chip--unanimous' : ''}`} title={g.years.map(formatSeason).join(', ')}>
                   {g.label.startsWith('Unanimous ') ? <><UnanimousTag compact /> {g.label.slice('Unanimous '.length)}</> : g.label}{g.years.length > 1 ? ` ×${g.years.length}` : ''}
                 </span>
               ))}
@@ -575,7 +575,7 @@ function CareerAdvancedTable({ rows }: { rows: CareerYearRow[] }) {
   return <div className="stat-table-scroll"><table className="db-table stat-line-table">
     <thead><tr><th>Season</th><th>Age</th><th>GP</th><th title="Player Efficiency Rating">PER</th><th>TS%</th><th>USG%</th><th>ORB%</th><th>DRB%</th><th>TRB%</th><th>AST%</th><th>STL%</th><th>BLK%</th><th>TOV%</th><th>ORtg</th><th>DRtg</th><th>OWS</th><th>DWS</th><th>WS</th><th>WS/48</th></tr></thead>
     <tbody>{rows.map(r => <Fragment key={r.season}><tr className={r.isCurrent ? 'current-season-row' : undefined}>
-      <td>{formatSeasonYear(r.season)}{r.isCurrent && ' *'}</td><td>{r.age || '—'}</td><td>{r.totals.gamesPlayed}</td>
+      <td>{formatSeason(r.season)}{r.isCurrent && ' *'}</td><td>{r.age || '—'}</td><td>{r.totals.gamesPlayed}</td>
       <td>{f1(r.adv?.per)}</td><td>{pct(r.adv?.tsPct ?? r.advanced.tsPct)}</td><td>{f1(r.adv?.usgPct)}</td><td>{f1(r.adv?.orbPct)}</td><td>{f1(r.adv?.drbPct)}</td><td>{f1(r.adv?.trbPct)}</td>
       <td>{f1(r.adv?.astPct)}</td><td>{f1(r.adv?.stlPct)}</td><td>{f1(r.adv?.blkPct)}</td><td>{f1(r.adv?.tovPct)}</td><td>{f1(r.adv?.ortg)}</td><td>{f1(r.adv?.drtg)}</td>
       <td>{f1(r.adv?.ows)}</td><td>{f1(r.adv?.dws)}</td><td><b>{f1(r.adv?.ws)}</b></td><td>{fx(r.adv?.ws48, 3)}</td></tr>
@@ -593,7 +593,7 @@ function CareerPlayoffTable({ rows }: { rows: CareerYearRow[] }) {
   const pg = (n: number, g: number) => per1(n, Math.max(1, g));
   return <div className="stat-table-scroll"><table className="db-table stat-line-table">
     <thead><tr><th>Season</th><th>GP</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>FG%</th><th>3P%</th><th>FT%</th></tr></thead>
-    <tbody>{played.map(r => { const p = r.playoffs!; return <tr key={r.season}><td>{formatSeasonYear(r.season)}</td><td>{p.gamesPlayed}</td><td>{pg(p.minutes, p.gamesPlayed)}</td><td>{pg(p.points, p.gamesPlayed)}</td>
+    <tbody>{played.map(r => { const p = r.playoffs!; return <tr key={r.season}><td>{formatSeason(r.season)}</td><td>{p.gamesPlayed}</td><td>{pg(p.minutes, p.gamesPlayed)}</td><td>{pg(p.points, p.gamesPlayed)}</td>
       <td>{pg(p.oreb + p.dreb, p.gamesPlayed)}</td><td>{pg(p.ast, p.gamesPlayed)}</td><td>{pg(p.stl, p.gamesPlayed)}</td><td>{pg(p.blk, p.gamesPlayed)}</td>
       <td>{p.fga ? pct1(p.fgm / p.fga) : '—'}</td><td>{p.tpa ? pct1(p.tpm / p.tpa) : '—'}</td><td>{p.fta ? pct1(p.ftm / p.fta) : '—'}</td></tr>; })}</tbody>
   </table>{importedNote}</div>;

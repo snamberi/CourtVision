@@ -1,0 +1,27 @@
+import { useMemo } from 'react';
+import { computeConferenceStandings, computeStandings, hasConferenceStructure, type League, type LeagueTeam } from '../simulation/league';
+import { seasonMoment } from '../simulation/seasonMoment';
+import { ordinal } from '../lib/humanize';
+import { TeamLogo } from './TeamLogo';
+
+/** In the header on every Franchise page: your team, its record this season and where it stands, then the season, the
+ * stage of the year and the date. It is the one place that says what year it is. */
+export function FranchiseContext({ league, team, saveName }: { league: League; team: LeagueTeam | undefined; saveName: string }) {
+  const now = seasonMoment(league);
+  const row = useMemo(() => {
+    if (!team) return null;
+    const conferences = hasConferenceStructure(league), split = conferences ? computeConferenceStandings(league) : null;
+    const table = split ? split[team.conferenceId === 'west' ? 'west' : 'east'] : computeStandings(league);
+    const at = table.findIndex(r => r.teamId === team.teamId);
+    if (at < 0) return null;
+    const { wins, losses } = table[at];
+    return { wins, losses, place: wins + losses ? `${ordinal(at + 1)}${split ? ` in the ${team.conferenceId === 'west' ? 'West' : 'East'}` : ''}` : '' };
+  }, [league, team]);
+  return <div className="franchise-context">
+    {team && <TeamLogo team={team} size={34} />}
+    <div>
+      <p className="fc-team"><b>{team?.name ?? saveName}</b>{row && <strong aria-label={`${row.wins} wins, ${row.losses} losses this season`}>{row.wins}-{row.losses}</strong>}{row?.place && <span>{row.place}</span>}</p>
+      <p className="fc-when"><b>{now.season}</b><span>{now.stage}</span>{now.date && <time dateTime={league.calendarDate}>{now.date}</time>}</p>
+    </div>
+  </div>;
+}

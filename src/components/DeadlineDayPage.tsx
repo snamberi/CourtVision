@@ -6,7 +6,7 @@ import { ARCHETYPE, rivalAgenda, relationLabel } from '../simulation/gmRivals';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras, TradeProposal } from '../simulation/gm';
 import { evaluateTradeSides, executeTrade, isTradeDeadlinePassed, validateTrade } from '../simulation/gm';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import {
   DEADLINE_HOURS, daysToDeadline, deadlineClock, describeDeadlineTrade, isBlockbuster, pruneOffers, rumorOutcome, tradeDeadlineEnabled,
   type DeadlineDayState, type DeadlineRumor, type DeadlineTrade,
@@ -45,7 +45,7 @@ export function DeadlineDayPage({ league, extras, controlledTeamId, onChange, on
       <section className="deadline-hero">
         <div className="deadline-clock deadline-clock--idle"><PixelIcon name="clock" size={40} /></div>
         <div>
-          <span className="pixel-eyebrow">{formatSeasonYear(league.season ?? '')} · TRADE DEADLINE</span>
+          <span className="pixel-eyebrow">{formatSeason(league.season ?? '')} · TRADE DEADLINE</span>
           <h2 className="page-old-title">Trade Deadline Day</h2>
           <p>{days == null
             ? (isTradeDeadlinePassed(league) ? 'The trade deadline has passed for this season.' : 'The trade deadline is still to come once the regular season starts.')
@@ -69,7 +69,7 @@ export function DeadlineDayPage({ league, extras, controlledTeamId, onChange, on
         <span className="deadline-clock-left">{open ? `${hoursLeft} hour${hoursLeft === 1 ? '' : 's'} left` : 'DEADLINE PASSED'}</span>
       </div>
       <div className="deadline-hero-copy">
-        <span className="pixel-eyebrow">{formatSeasonYear(day.season)} · TRADE DEADLINE DAY</span>
+        <span className="pixel-eyebrow">{formatSeason(day.season)} · TRADE DEADLINE DAY</span>
         <h2>{open ? 'The phones are ringing' : 'The deadline has passed'}</h2>
         <p>{open
           ? `Trading locks at 3:00 PM. ${day.trades.length} deal${day.trades.length === 1 ? '' : 's'} so far. Take a call, work the Trade page, or let the clock run.`

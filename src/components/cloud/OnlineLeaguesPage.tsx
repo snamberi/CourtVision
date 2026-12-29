@@ -6,7 +6,7 @@ import { cloudEnabled, useAccount } from '../../cloud/account';
 import { openSignIn } from '../../cloud/signIn';
 import { myOnlineLeagues, peekOnlineLeague, joinOnlineLeague, createOnlineLeague, leaveOnlineLeague, MAX_MEMBERS, type OnlineLeague, type Peek } from '../../cloud/onlineLeague';
 import { listSaves, getSave, type SaveSummary } from '../../storage/saves';
-import { formatSeasonYear } from '../../simulation/calendar';
+import { formatSeason } from '../../simulation/calendar';
 import { PixelIcon } from '../PixelIcon';
 import '../hunt/hunt.css';
 import '../locker/locker.css';
@@ -46,7 +46,7 @@ export function OnlineLeaguesPage({ onExit, onOpen }: { onExit: () => void; onOp
         <h2><PixelIcon name="team" size={18} /> Your online leagues</h2>
         {leagues == null ? <p className="hint-text">Loading…</p> : !leagues.length ? <p className="hint-text">You're not in an online league yet. Start one below or join a friend's with their code.</p>
           : <ul className="online-list">{leagues.map(l => <li key={l.id}>
-            <div><b>{l.name}</b><small>Code <code>{l.code}</code>{l.season ? ` · ${formatSeasonYear(l.season)}` : ''}{l.statusLine ? ` · ${l.statusLine}` : ''}</small></div>
+            <div><b>{l.name}</b><small>Code <code>{l.code}</code>{l.season ? ` · ${formatSeason(l.season)}` : ''}{l.statusLine ? ` · ${l.statusLine}` : ''}</small></div>
             <button className="primary" disabled={!!busy || !l.statePath} onClick={() => void open(l)}>Open</button>
             <button disabled={!!busy} onClick={() => { if (window.confirm(`Leave ${l.name}? Your team goes back to the AI.`)) void leaveOnlineLeague(l.id).then(() => setTick(t => t + 1), (e: Error) => setError(e.message)); }}>Leave</button>
           </li>)}</ul>}
@@ -88,7 +88,7 @@ function JoinLeague({ onJoined }: { onJoined: () => void }) {
       <div><input id="online-code" className="year-input" value={code} maxLength={6} onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} placeholder="ABC123" autoComplete="off" /><button type="submit" disabled={code.length !== 6}>Find</button></div>
     </form>
     {peek && <div className="online-peek">
-      <p><b>{peek.name}</b> · {peek.members}/{MAX_MEMBERS} GMs{peek.season ? ` · ${formatSeasonYear(peek.season)}` : ''}</p>
+      <p><b>{peek.name}</b> · {peek.members}/{MAX_MEMBERS} GMs{peek.season ? ` · ${formatSeason(peek.season)}` : ''}</p>
       {peek.members >= MAX_MEMBERS ? <p className="empty-state">This league is full.</p> : <>
         <label>Your team<select className="year-input" value={team} onChange={e => setTeam(e.target.value)}>{peek.teams.map(t => <option key={t.id} value={t.id} disabled={peek.taken.includes(t.id)}>{t.name}{peek.taken.includes(t.id) ? ' (taken)' : ''}</option>)}</select></label>
         <button className="primary" disabled={!team} onClick={() => void join()}>Join as {peek.teams.find(t => t.id === team)?.name ?? '…'}</button>
@@ -132,7 +132,7 @@ function CreateLeague({ onCreated }: { onCreated: (l: OnlineLeague) => void }) {
     <h2><PixelIcon name="crown" size={18} /> Start an online league</h2>
     <Tip>Pick one of your leagues on this device: a copy goes online, and you are its commissioner. Friends join with the code it gets.</Tip>
     {saves == null ? <p className="hint-text">Loading your leagues…</p> : !saves.length ? <p className="empty-state">Start a GM league first (New Franchise), then bring it online here.</p> : <div className="online-create">
-      <label>League<select className="year-input" value={saveId} onChange={e => { setSaveId(e.target.value); setName(''); }}>{saves.map(s => <option key={s.id} value={s.id}>{s.name}{s.season ? ` · ${formatSeasonYear(s.season)}` : ''}</option>)}</select></label>
+      <label>League<select className="year-input" value={saveId} onChange={e => { setSaveId(e.target.value); setName(''); }}>{saves.map(s => <option key={s.id} value={s.id}>{s.name}{s.season ? ` · ${formatSeason(s.season)}` : ''}</option>)}</select></label>
       <label>Your team<select className="year-input" value={team} onChange={e => setTeam(e.target.value)}>{teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
       <label>Name online<input className="year-input" value={name} maxLength={40} onChange={e => setName(e.target.value)} /></label>
       <label>Deadline<select className="year-input" value={hours} onChange={e => setHours(Number(e.target.value))}>{[6, 12, 24, 48, 72].map(h => <option key={h} value={h}>{h} hours</option>)}</select></label>

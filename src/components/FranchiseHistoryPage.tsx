@@ -2,7 +2,7 @@ import { LeagueStories50 } from './LeagueStories50';
 import type { GMLeagueExtras } from '../simulation/gm';
 import { TeamLink } from './TeamLink';
 import type { League } from '../simulation/league';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import { GmCareerTable } from './FrontOfficePanels';
 import { removeFilmMoment } from '../simulation/filmRoom';
 import { FilmRoom } from './FilmRoom';
@@ -35,7 +35,7 @@ export function FranchiseHistoryPage({ league, extras, controlledTeamId, onChang
           <tbody>
             {history.map((h) => (
               <tr key={h.season}>
-                <td>{formatSeasonYear(h.season)}</td>
+                <td>{formatSeason(h.season)}</td>
                 <td><TeamLink name={h.championTeamName ?? '—'} /></td>
                 <td>{h.fmvpPlayerId ? <span className="award-team-player" onClick={() => onSelectPlayer(h.fmvpPlayerId!)}>{h.fmvpPlayerId}{h.fmvpTeamId && h.fmvpTeamId !== h.championTeamId && <small className="hint-text"> ({h.fmvpTeamName ?? h.fmvpTeamId}, in defeat)</small>}</span> : '—'}</td>
                 <td>{h.mvpPlayerId ? <span className="award-team-player" onClick={() => onSelectPlayer(h.mvpPlayerId!)}>{h.mvpPlayerId}</span> : '—'}</td>

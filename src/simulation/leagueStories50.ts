@@ -1,5 +1,5 @@
 import type { League, RetiredPlayerRecord } from './league';
-import { formatSeasonYear } from './calendar';
+import { formatDraftYear } from './calendar';
 import type { GMLeagueExtras, TradeProposal, DraftProspect } from './gm';
 import type { PlayerSeason } from './types';
 import type { GameResult } from './boxscore';
@@ -20,7 +20,7 @@ export const stories50 = (league: League): Stories50 => league.stories50 ?? { tr
 export function tradeAssetLabel50(asset: TradeAsset50): string {
   if (asset.kind === 'player') return asset.label;
   const match = /^(.+) (pick #\d+)$/.exec(asset.label);
-  return match ? `${formatSeasonYear(match[1])} ${match[2]}` : asset.label;
+  return match ? `${formatDraftYear(match[1])} ${match[2]}` : asset.label;
 }
 export function currentPickAsset(league: League, extras: GMLeagueExtras, slot: number): string { return extras.draftAssetIds?.[slot] ?? `${league.season ?? 'draft'}-slot-${slot}`; }
 export function recordTrade50(before: League, after: League, extras: GMLeagueExtras, p: TradeProposal): League {

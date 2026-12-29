@@ -5,7 +5,7 @@ import type { PlayerStatLine } from './boxscore';
 import type { PlayerSeason } from './types';
 import { bracketFinish, goalProgress, strengthRank } from './frontOffice';
 import { calculateOverall } from './engine/overall';
-import { formatSeasonYear } from './calendar';
+import { formatDraftYear, formatSeason } from './calendar';
 import { CUP_NAME } from './cup';
 import { deadlineClock, describeDeadlineTrade } from './deadlineDay';
 import type { SeasonAwards } from './awards';
@@ -160,7 +160,7 @@ export function buildYearInReview(league: League, extras: GMLeagueExtras, teamId
     const verdict: DraftVerdict['verdict'] = yearsIn < 1 ? 'Too early' : pick == null ? 'As expected'
       : (classRank <= 3 || classRank <= expectedRank * 0.6) && overall >= 58 ? 'Hit'
       : pick <= 14 && (classRank >= expectedRank + 6 || (yearsIn >= 3 && overall < 55)) ? 'Miss' : 'As expected';
-    return { playerId: p.playerId, draftYear: formatSeasonYear(p.draftYear!), pick, overall, classRank, classSize: cls.length, verdict };
+    return { playerId: p.playerId, draftYear: formatDraftYear(p.draftYear!), pick, overall, classRank, classSize: cls.length, verdict };
   };
   const recent = (p: PlayerSeason) => p.draftYear && parseInt(season, 10) - parseInt(p.draftYear, 10) <= 6;
   const draft = everyone.filter(p => p.draftTeamId === teamId && recent(p)).map(verdictFor).sort((a, b) => b.draftYear.localeCompare(a.draftYear) || (a.pick ?? 99) - (b.pick ?? 99)).slice(0, 10);
@@ -177,5 +177,5 @@ export function buildYearInReview(league: League, extras: GMLeagueExtras, teamId
   const firings = (league.coachingCarousel?.events ?? []).filter(e => e.season === season && e.kind === 'fired');
   if (firings.length) leagueLines.push({ label: 'Coaching changes', text: `${firings.length} head coach${firings.length === 1 ? '' : 'es'} fired during the season` });
 
-  return { season, seasonYear: formatSeasonYear(season), teamId, teamName: team.name, wins, losses, finish, story, moments, grade: { letter: letter(score), score, parts }, draft, steals, league: leagueLines };
+  return { season, seasonYear: formatSeason(season), teamId, teamName: team.name, wins, losses, finish, story, moments, grade: { letter: letter(score), score, parts }, draft, steals, league: leagueLines };
 }

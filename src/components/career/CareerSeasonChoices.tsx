@@ -5,7 +5,7 @@ import { CAREER_DEFENSE, CAREER_OFFENSE, type CareerPlaystyle } from '../../care
 import { canStartCareerDuo, careerTeamFit, careerWorldInvitation, currentMentee, DUO_BUILDS, eligibleCareerMentees } from '../../career/seasonChoices';
 import type { CareerWorld } from '../../career/storage';
 import type { NbaHistory } from '../../history/nbaHistoryData';
-import { formatSeasonYear } from '../../simulation/calendar';
+import { formatSeason } from '../../simulation/calendar';
 import { displayOverall } from '../../simulation/engine/overall';
 import type { PlayerSeason } from '../../simulation/types';
 
@@ -56,7 +56,7 @@ export function CareerLegacyChoices({ meta, world }: { meta: CareerMeta; world?:
   const rows = duo?.years ?? [];
   return <>
     {mentee && <section className="cv-panel career-plan-wide"><h3 className="hunt-subhead">Mentorship · {mentee.playerId}</h3>
-      <p className="hint-text">Ratings since you began mentoring in {formatSeasonYear(mentee.season)}</p>
+      <p className="hint-text">Ratings since you began mentoring in {formatSeason(mentee.season)}</p>
       <dl className="career-record-grid">{Object.entries(mentee.baseline).map(([skill, rating]) =>
         <div className="career-record" key={skill}><dt>{skill}</dt><dd>{Math.round(rating)} → {Math.round(mentee.latest[skill] ?? rating)}</dd></div>)}</dl>
     </section>}
@@ -70,7 +70,7 @@ export function CareerLegacyChoices({ meta, world }: { meta: CareerMeta; world?:
       {!rows.length && <p className="hint-text">Both rookies are in the same league. Season stats appear after simulation.</p>}
       {!!rows.length && <div className="feature-table-scroll"><table className="db-table career-data-table">
         <thead><tr><th>Season</th><th>Team</th><th>GP</th><th>PPG</th><th>RPG</th><th>APG</th><th>Awards</th></tr></thead>
-        <tbody>{rows.map(({ season, stats, teamName, awards }) => <tr key={season}><th scope="row">{formatSeasonYear(season)}</th>
+        <tbody>{rows.map(({ season, stats, teamName, awards }) => <tr key={season}><th scope="row">{formatSeason(season)}</th>
           <td>{teamName}</td><td>{stats.gamesPlayed}</td>{[stats.points, stats.oreb + stats.dreb, stats.ast].map((total, i) =>
             <td key={i}>{stats.gamesPlayed ? (total / stats.gamesPlayed).toFixed(1) : '—'}</td>)}<td>{awards.map(award => award.label).join(', ') || '—'}</td>
         </tr>)}</tbody>

@@ -1,7 +1,7 @@
 import { Fold } from '../page/Fold';
 import { Tip } from '../page/Tip';
 import { calculateOverall, displayRating } from '../../simulation/engine/overall';
-import { formatSeasonYear } from '../../simulation/calendar';
+import { formatSeason } from '../../simulation/calendar';
 import { useEffect, useEffectEvent, useMemo, useState } from 'react';
 import type { CareerMeta } from '../../career/career';
 import { listCareers } from '../../career/storage';
@@ -242,7 +242,7 @@ export function MilestoneSetup({ history, config, change, onStart }: {
           <option value="">Select a Career player</option>
           {savedPlayer && !careers?.some(save => save.id === config.player) && <option value={config.player}>{savedPlayer.name} · Hunt snapshot</option>}
           {careers?.map(save => <option key={save.id} value={save.id}>
-            {save.identity.name} · {save.status === 'retired' ? 'Retired' : 'Active'} · {formatSeasonYear(save.retired?.season ?? save.years.at(-1)?.season ?? save.startSeason)} · {new Date(save.updatedAt).toLocaleDateString()}
+            {save.identity.name} · {save.status === 'retired' ? 'Retired' : 'Active'} · {formatSeason(save.retired?.season ?? save.years.at(-1)?.season ?? save.startSeason)} · {new Date(save.updatedAt).toLocaleDateString()}
           </option>)}
         </select></label>}
       </div>
@@ -309,7 +309,7 @@ export function MilestoneSetup({ history, config, change, onStart }: {
             age={config.careerStart?.age ?? preview.ratings.age} jerseyNumber={savedPlayer ? preview.ratings.jerseyNumber : undefined}
             appearance={savedPlayer ? preview.ratings.appearance : undefined} size={76} />
           <div><strong>{preview.name}</strong><p>{primaryPosition(preview.ratings)} · {teamId ?? preview.team ?? 'Choose a team'} · Age {config.careerStart?.age ?? preview.ratings.age}</p>
-            {savedPlayer && <p className="hint-text">{savedPlayer.reconstructed ? 'Rebuilt from Career save' : 'Saved Career build'} · {formatSeasonYear(savedPlayer.season)}</p>}</div>
+            {savedPlayer && <p className="hint-text">{savedPlayer.reconstructed ? 'Rebuilt from Career save' : 'Saved Career build'} · {formatSeason(savedPlayer.season)}</p>}</div>
           <div className="milestone-preview-overall"><b>{displayRating(calculateOverall(preview.ratings))}</b><small>OVR</small></div>
         </div>
         <details><summary>Attributes</summary><div className="milestone-settings">
@@ -368,9 +368,9 @@ export function MilestoneSetup({ history, config, change, onStart }: {
         </select></label>
         <label>Starting season <select disabled={!preview} value={config.careerStart?.seasonYear ?? ''} onChange={event =>
           changeStart({ seasonYear: event.target.value ? +event.target.value : undefined, teamId: undefined })}>
-          <option value="">{savedPlayer && defaultStart !== undefined ? `Archive default · ${formatSeasonYear(defaultStart)}` : 'Use the season version'}</option>
+          <option value="">{savedPlayer && defaultStart !== undefined ? `Archive default · ${formatSeason(defaultStart)}` : 'Use the season version'}</option>
           {history && Array.from({ length: history.manifest.coverage.supportedStartYears[1] - FIRST_START_YEAR + 1 }, (_, i) =>
-            history.manifest.coverage.supportedStartYears[1] - i).map(year => <option key={year} value={year}>{formatSeasonYear(year)}</option>)}
+            history.manifest.coverage.supportedStartYears[1] - i).map(year => <option key={year} value={year}>{formatSeason(year)}</option>)}
         </select></label>
         <label>Starting team <select disabled={!preview} value={config.careerStart?.teamId ?? ''} onChange={event => changeStart({ teamId: event.target.value || undefined })}>
           <option value="">{originalTeam ? `Original franchise · ${originalTeam.name}` : 'Choose a team'}</option>

@@ -6,7 +6,7 @@ import type { GMLeagueExtras } from '../simulation/gm';
 import { franchiseTimeline, type TimelineSeason } from '../simulation/timeline';
 import { pixelIconPath } from './pixelIconData';
 import { resolveTeamIdentity } from '../simulation/teamIdentity';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import { TeamLogo } from './TeamLogo';
 import { PlayerNameTag } from './PlayerAvatar';
 import { EarnedTrophyRoom } from './presentation/EarnedTrophyRoom';
@@ -31,7 +31,7 @@ async function timelineImage(teamName: string, primary: string, seasons: Timelin
     const h = rowH(s);
     x.fillStyle = s.champion ? '#3a2f10' : '#121926'; x.fillRect(40, y, W - 80, h - 10);
     x.fillStyle = s.champion ? '#ffd166' : primary; x.fillRect(40, y, 8, h - 10);
-    x.fillStyle = '#ffd166'; x.font = "bold 26px 'Oswald', sans-serif"; x.fillText(formatSeasonYear(s.season), 68, y + 38);
+    x.fillStyle = '#ffd166'; x.font = "bold 26px 'Oswald', sans-serif"; x.fillText(formatSeason(s.season), 68, y + 38);
     x.fillStyle = '#f4f0e6'; x.fillText(`${s.wins}-${s.losses}`, 300, y + 38);
     x.fillStyle = s.champion ? '#ffd166' : '#94a0b2'; x.font = "bold 20px 'Oswald', sans-serif"; x.fillText(s.champion ? 'CHAMPIONS' : s.finish.toUpperCase(), 440, y + 38);
     x.fillStyle = '#c9ced8'; x.font = "18px 'Inter', sans-serif";
@@ -70,16 +70,16 @@ export function FranchiseTimelinePage({ league, extras, controlledTeamId, onSele
     catch { setStatus('Sharing was cancelled.'); }
   };
   return <div className="timeline-page" style={{ ['--tl1' as string]: id.primary, ['--tl2' as string]: id.secondary }}>
-    <PageBanner slim scene="hall" kicker="Franchise timeline" title={team.name} figure={<TeamLogo team={team} size={56} />} note={<>{seasons.length} season{seasons.length === 1 ? '' : 's'} · {titles.length} title{titles.length === 1 ? '' : 's'}{titles.length ? ` (${titles.map(t => formatSeasonYear(t.season)).join(', ')})` : ''}</>} />
+    <PageBanner slim scene="hall" kicker="Franchise timeline" title={team.name} figure={<TeamLogo team={team} size={56} />} note={<>{seasons.length} season{seasons.length === 1 ? '' : 's'} · {titles.length} title{titles.length === 1 ? '' : 's'}{titles.length ? ` (${titles.map(t => formatSeason(t.season)).join(', ')})` : ''}</>} />
       <div className="timeline-actions"><label>Team<select value={teamId} onChange={e => { setTeamId(e.target.value); setSel(null); }}>{league.teams.map(t => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}</select></label>
         <button onClick={() => void share()}>Share as image</button>{status && <small role="status">{status}</small>}</div>
     <EarnedTrophyRoom seasons={seasons} teamId={teamId} identity={id} selected={picked?.season} onSeason={revisit} />
-    {!!team.retiredJerseys?.length && <div className="timeline-rafters detailed-rafters" aria-label="Retired jerseys">{team.retiredJerseys.map(j => <button key={j.number} className="banner-select" onClick={() => onSelectPlayer(j.playerId)} aria-label={`View ${j.playerId}, retired number ${j.number}`}><JerseyBanner identity={id} number={j.number} name={j.playerId} years={formatSeasonYear(j.season)} /></button>)}</div>}
+    {!!team.retiredJerseys?.length && <div className="timeline-rafters detailed-rafters" aria-label="Retired jerseys">{team.retiredJerseys.map(j => <button key={j.number} className="banner-select" onClick={() => onSelectPlayer(j.playerId)} aria-label={`View ${j.playerId}, retired number ${j.number}`}><JerseyBanner identity={id} number={j.number} name={j.playerId} years={formatSeason(j.season)} /></button>)}</div>}
     <ol className="timeline-rail">{seasons.map(s => <li key={s.season}><button className={`timeline-stop${s.champion ? ' champ' : ''}${s === picked ? ' active' : ''}${s.current ? ' current' : ''}`} onClick={() => setSel(s.season)} aria-pressed={s === picked}>
-      <b>{formatSeasonYear(s.season)}</b><span className="timeline-record">{s.wins}-{s.losses}</span><small>{s.champion ? 'CHAMPIONS' : s.finish}</small>
+      <b>{formatSeason(s.season)}</b><span className="timeline-record">{s.wins}-{s.losses}</span><small>{s.champion ? 'CHAMPIONS' : s.finish}</small>
       <span className="timeline-icons">{s.events.slice(0, 5).map((e, i) => <i key={i} className={`tl-${e.kind}`} title={e.text}><PixelIcon name={TIMELINE_ICON[e.kind]} size={15} /></i>)}</span></button></li>)}</ol>
-    {picked && <section className="timeline-detail" id="franchise-season-detail" aria-label={`Season ${formatSeasonYear(picked.season)}`}>
-      <h3>{formatSeasonYear(picked.season)} · {picked.wins}-{picked.losses} · {picked.champion ? 'Champions' : picked.finish}</h3>
+    {picked && <section className="timeline-detail" id="franchise-season-detail" aria-label={`Season ${formatSeason(picked.season)}`}>
+      <h3>{formatSeason(picked.season)} · {picked.wins}-{picked.losses} · {picked.champion ? 'Champions' : picked.finish}</h3>
       {picked.events.length > 0 ? <ul className="timeline-events">{picked.events.map((e, i) => <li key={i} className={`tl-${e.kind}`}><i><PixelIcon name={TIMELINE_ICON[e.kind]} size={18} /></i>{e.text}</li>)}</ul> : <p className="hint-text">A quiet season: no banners, big trades or awards.</p>}
       {picked.summary ? <div className="feature-table-scroll"><table className="db-table"><thead><tr><th className="col-name">Player</th><th>Pos</th><th>Age</th><th>OVR</th><th>GP</th><th>PTS</th><th>REB</th><th>AST</th><th>WS</th></tr></thead>
         <tbody>{picked.summary.roster.map(r => <tr key={r.playerId}><td className="col-name"><button className="prospect-name" onClick={() => onSelectPlayer(r.playerId)}><PlayerNameTag playerId={r.playerId} teamId={teamId} size={22} /></button></td>

@@ -1,5 +1,5 @@
 import { keepLockedRatings } from '../simulation/ratingLocks';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import type { PlayerSeason } from '../simulation/types';
 import type { League } from '../simulation/league';
 import { calculateOverall, calculateFullAttributeOverall, calibrateOverall, legacyOverall } from '../simulation/engine/overall';
@@ -91,24 +91,24 @@ export const realCareerContinues = (p: PlayerSeason, newSeason: string) => !!p.r
 export function realDevelopmentStatus(p: PlayerSeason, league: Pick<League, 'historical' | 'season'>): string | null {
   if (!p.real) return null;
   if (!realDevelopmentOn(league)) return 'Real Player Development is off in this league: this real player develops through Court Vision (team, coaching, training, minutes and aging).';
-  if (p.real.fallbackSince) return `Reference trajectory ended after ${formatSeasonYear(realCoverageEnd(p.real))}. Since ${formatSeasonYear(p.real.fallbackSince)} he develops, ages and retires through Court Vision's system.`;
+  if (p.real.fallbackSince) return `Reference trajectory ended after ${formatSeason(realCoverageEnd(p.real))}. Since ${formatSeason(p.real.fallbackSince)} he develops, ages and retires through Court Vision's system.`;
   const season = Number(league.season ?? p.season);
   const upcoming = realTargetFor(p.real, season + 1);
   const first = referencePoints(p.real)[0]?.[0];
-  if (first != null && season < first) return `His real trajectory starts in ${formatSeasonYear(first)}; until then he develops through Court Vision.`;
+  if (first != null && season < first) return `His real trajectory starts in ${formatSeason(first)}; until then he develops through Court Vision.`;
   if (p.real.appliedSeason !== String(season)) return 'Real Player Development resumes at the next season rollover (this season\'s ratings came from Court Vision development).';
   return upcoming
     ? `Follows his real rating trajectory: base ratings change only at season rollover${upcoming.kind === 'interpolated' ? ' (next season is interpolated between two reference points)' : ''}. Training affects workload, recovery, morale and familiarity, not ratings.`
-    : `Follows his real rating trajectory through ${formatSeasonYear(realCoverageEnd(p.real))}. After that the reference data ends and Court Vision development takes over.`;
+    : `Follows his real rating trajectory through ${formatSeason(realCoverageEnd(p.real))}. After that the reference data ends and Court Vision development takes over.`;
 }
 /** The offseason log line for a real player (training history and coach reports). */
 export function realDevelopmentNote(after: PlayerSeason, applied: boolean): string {
   const r = after.real;
   if (!r) return '';
   if (!applied) return r.fallbackSince
-    ? `Real Player Development: no reference rating for ${formatSeasonYear(r.fallbackSince)} — developed through Court Vision (aging, minutes, coaching).`
+    ? `Real Player Development: no reference rating for ${formatSeason(r.fallbackSince)} — developed through Court Vision (aging, minutes, coaching).`
     : 'Real Player Development: his real trajectory has not started yet — developed through Court Vision.';
   const what = r.rating.kind === 'interpolated' ? 'interpolated between two reference seasons'
     : `Overall ${calibrateOverall(r.rating.ovr)}, from his statistics`;
-  return `Real Player Development: moved to his ${formatSeasonYear(r.rating.startYear)} reference (${what}). Training and coaching did not change his ratings.`;
+  return `Real Player Development: moved to his ${formatSeason(r.rating.startYear)} reference (${what}). Training and coaching did not change his ratings.`;
 }

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { League } from '../simulation/league';
 import type { PlayerSeason } from '../simulation/types';
 import { calculateOverall } from '../simulation/engine/overall';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason, formatSeasonYear } from '../simulation/calendar';
 import { resolveTeamIdentity } from '../simulation/teamIdentity';
 import { PlayerAvatar } from './PlayerAvatar';
 import { PixelTrophy } from './PixelTrophy';
@@ -81,14 +81,14 @@ export function ChampionshipCelebration({ league, info, onClose, onSelectPlayer,
   );
 
   return <div className="cc-backdrop" role="presentation">
-    <div className="cc-dialog" role="dialog" aria-modal="true" aria-label={`${team.name} are the ${formatSeasonYear(info.season)} champions`} tabIndex={-1} ref={dialog}
+    <div className="cc-dialog" role="dialog" aria-modal="true" aria-label={`${team.name} are the ${formatSeason(info.season)} champions`} tabIndex={-1} ref={dialog}
       style={{ ['--cc-primary' as string]: identity.primary, ['--cc-secondary' as string]: identity.secondary, ['--cc-court' as string]: identity.courtPaint }}>
       <div className="cc-stage">
         <div className="cc-lights" aria-hidden="true"><i /><i /><i /></div>
         <div className="cc-flashes" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <i key={i} style={{ left: `${8 + i * 12}%`, animationDelay: `${i * 0.37}s` }} />)}</div>
         <div className="cc-banner">
           <TeamLogo team={team} size={44} />
-          <div><span className="pixel-eyebrow">{formatSeasonYear(info.season)} CHAMPIONS</span><h2>{team.name}</h2></div>
+          <div><span className="pixel-eyebrow">{formatSeason(info.season)} CHAMPIONS</span><h2>{team.name}</h2></div>
           <TeamLogo team={team} size={44} />
         </div>
         <div className="cc-group">

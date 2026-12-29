@@ -5,7 +5,7 @@ import { localProgress, careerProgress } from '../../menu/inProgress';
 import { modeById, subModesOf, type ModeEntry } from '../../menu/modeCatalog';
 import { modeRecords } from '../../menu/modePresentation';
 import { modeOfWeek } from '../../retention/modeOfWeek';
-import { formatSeasonYear } from '../../simulation/calendar';
+import { formatSeason } from '../../simulation/calendar';
 import type { SaveSummary } from '../../storage/saves';
 import { hasPlayed } from '../../tutorial/firstGame';
 import { Modal } from '../Modal';
@@ -61,7 +61,7 @@ export function PlayHub({ design = 'fieldhouse', onOpen, onContinue, onResume, s
     </div>
     {latest && <button className="arena-resume" type="button" aria-labelledby="resume-label resume-league" disabled={!!busy} onClick={() => onResume(latest.id)}>
       <span className="arena-mode-icon"><PixelIcon name="play" size={16} /></span>
-      <span><strong id="resume-label">Resume league</strong><small id="resume-league">{[latest.name, latest.controlledTeamName, latest.season && formatSeasonYear(latest.season)].filter(Boolean).join(' · ')}</small></span>
+      <span><strong id="resume-label">Resume league</strong><small id="resume-league">{[latest.name, latest.controlledTeamName, latest.season && formatSeason(latest.season)].filter(Boolean).join(' · ')}</small></span>
       <span className="arena-chevron" aria-hidden="true">›</span>
     </button>}
     <div className="arena-primary-modes">

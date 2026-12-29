@@ -4,7 +4,7 @@ import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
 import { collectLeagueTransactions, TRANSACTION_TYPE_LABELS } from '../simulation/transactions';
 import type { PlayerHistoryEventType } from '../simulation/types';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import { PlayerNameTag } from './PlayerAvatar';
 
 interface Props {
@@ -41,7 +41,7 @@ export function TransactionsPage({ league, extras, onSelectPlayer }: Props) {
         <ul className="history-log">
           {rows.map((e, i) => (
             <li key={i} className={`history-entry history-${e.type}`}>
-              <span className="history-season">{formatSeasonYear(e.season)}</span>
+              <span className="history-season">{formatSeason(e.season)}</span>
               <span className={`transaction-type-tag transaction-${e.type}`}>{TRANSACTION_TYPE_LABELS[e.type]}</span>
               <span className="history-desc">
                 <span className="award-team-player" onClick={() => onSelectPlayer(e.playerId)}>

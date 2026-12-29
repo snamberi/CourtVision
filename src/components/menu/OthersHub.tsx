@@ -2,7 +2,7 @@ import { PageBanner } from '../page/PageBanner';
 import { useState } from 'react';
 import { modeById, modesIn, type ModeEntry } from '../../menu/modeCatalog';
 import { routeHash } from '../../navigation/routes';
-import { formatSeasonYear } from '../../simulation/calendar';
+import { formatSeason } from '../../simulation/calendar';
 import type { SaveSummary } from '../../storage/saves';
 import { IS_DESKTOP_BUILD } from '../../appMode';
 import { startInstall, downloadsWindows, useInstallState } from '../../pwa/pwa';
@@ -79,7 +79,7 @@ export function OthersHub({ saves, wallet, onOpen, onProfile, onBoards, onRelics
     {panel && <Modal label={panel} className="arena-dialog" onClose={() => setPanel(null)}>
       <div className="arena-dialog-head"><h2>{panel}</h2><button onClick={() => setPanel(null)}>Close</button></div>
       {panel === 'Almanac' ? (saves.length ? <><p>Choose a league to open its almanac.</p><div className="arena-option-list">{[...saves].sort((a, b) => b.updatedAt - a.updatedAt).map(s =>
-        <a className="arena-row" key={s.id} href={routeHash({ saveId: s.id, tab: 'almanac' })}><PixelIcon name="book" /><span className="arena-row-copy"><strong>{s.name}</strong><small>{[s.controlledTeamName, s.season && formatSeasonYear(s.season)].filter(Boolean).join(' · ')}</small></span><span className="arena-chevron" aria-hidden="true">›</span></a>)}</div></>
+        <a className="arena-row" key={s.id} href={routeHash({ saveId: s.id, tab: 'almanac' })}><PixelIcon name="book" /><span className="arena-row-copy"><strong>{s.name}</strong><small>{[s.controlledTeamName, s.season && formatSeason(s.season)].filter(Boolean).join(' · ')}</small></span><span className="arena-chevron" aria-hidden="true">›</span></a>)}</div></>
         : <><p>Start a franchise to build a league almanac. Each saved league keeps its own history.</p><button className="arena-gold" onClick={() => { setPanel(null); onOpen(modeById('franchise')!); }}>New franchise</button></>)
         : <><p>CourtVision is a basketball management and simulation game by NineFoldVision.</p>
           {!IS_DESKTOP_BUILD && <a href="/about.html">About CourtVision</a>}</>}

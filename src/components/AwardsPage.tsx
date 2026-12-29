@@ -8,7 +8,7 @@ import type { PlayoffBracket, PlayoffSeries } from '../simulation/playoffs';
 import { awardOptions, awardRaceStandings, computeSeasonAwards, finalsMVPLine, RACE_LABELS, type AwardWinner, type RaceKey, type TeamAwardWinner } from '../simulation/awards';
 import { ladderTrend, type PeriodHonor } from '../simulation/awardRace';
 import { isOffseason, isUnanimous } from '../simulation/almanac';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import { simulateAllStarGame, type AllStarGameResult } from '../simulation/allStarGame';
 import { perGameAverages } from '../simulation/careerStats';
 import { formatDisplayDate } from '../simulation/calendar';
@@ -156,7 +156,7 @@ export function AwardsPage({ league, onSelectPlayer, awardSettings, finalsBracke
       <CustomAwardBoard league={league} season={awardsSeason} onSelectPlayer={onSelectPlayer} />
       {awards?.mvp && <div className={`awards-night-cta${recap ? ' awards-night-cta-live' : ''}`}>
         <PixelTrophy award="mvp" size={40} />
-        <div><span className="pixel-eyebrow">{archived ? `${formatSeasonYear(awardsSeason)} AWARDS` : recap ? 'THE SEASON IS OVER' : 'AWARDS NIGHT'}</span>
+        <div><span className="pixel-eyebrow">{archived ? `${formatSeason(awardsSeason)} AWARDS` : recap ? 'THE SEASON IS OVER' : 'AWARDS NIGHT'}</span>
           <p>{archived ? 'The new season starts at opening night. Relive last season\'s ceremony, or find every past season in the Almanac.' : recap ? 'The votes are in. Take the stage for every trophy, the vote tallies and the All-League teams.' : 'Preview the ceremony with the current races and how the panel would vote today.'}</p></div>
         <button className="primary" onClick={() => setNight(true)}>{archived ? 'Replay Awards Night' : recap ? 'Start Awards Night' : 'Preview Awards Night'}</button>
       </div>}
@@ -216,7 +216,7 @@ export function AwardsPage({ league, onSelectPlayer, awardSettings, finalsBracke
 
       {awards && (
         <>
-          <h4 className="stats-subheading">{archived ? `The ${formatSeasonYear(awardsSeason)} Winners` : recap ? 'The Winners' : 'If the Vote Were Today'}</h4>
+          <h4 className="stats-subheading">{archived ? `The ${formatSeason(awardsSeason)} Winners` : recap ? 'The Winners' : 'If the Vote Were Today'}</h4>
           <div className="awards-grid">
             <WinnerCard trophy="mvp" winner={awards.mvp} note={note(awards.mvp)} co={awards.coWinners?.mvp} unanimous={unanimous('mvp', awards.mvp)} onSelectPlayer={onSelectPlayer} />
             <WinnerCard trophy="dpoy" winner={awards.dpoy} note={note(awards.dpoy)} co={awards.coWinners?.dpoy} unanimous={unanimous('dpoy', awards.dpoy)} onSelectPlayer={onSelectPlayer} />

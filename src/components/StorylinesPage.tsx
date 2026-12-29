@@ -1,5 +1,5 @@
 import { Tip } from './page/Tip';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import { useMemo, useState } from 'react';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
@@ -35,7 +35,7 @@ export function StorylinesPage({ league, extras, controlledTeamId, onSelectPlaye
         : <div className="finances-table-wrap"><table className="db-table"><thead><tr><th className="col-name">Rivalry</th><th>Level</th><th>Games</th><th>Series</th><th>Game 7s</th><th>Last playoff meeting</th></tr></thead>
           <tbody>{rivals.map(r => { const last = r.eliminations[r.eliminations.length - 1]; return <tr key={`${r.a}|${r.b}`}>
             <td className="col-name"><TeamLink name={name(r.a)} /> vs <TeamLink name={name(r.b)} /></td><td>{r.level}</td><td>{r.winsA}–{r.winsB}</td><td>{r.seriesWinsA}–{r.seriesWinsB}</td><td>{r.gameSevens}</td>
-            <td>{last ? `${formatSeasonYear(last.season)}: ${name(last.winner)}` : '—'}</td></tr>; })}</tbody></table></div>}
+            <td>{last ? `${formatSeason(last.season)}: ${name(last.winner)}` : '—'}</td></tr>; })}</tbody></table></div>}
     </section>
   </div>;
 }

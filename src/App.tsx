@@ -86,6 +86,9 @@ import { featureForTab, featureStatuses, lockedFeatures, newTabs as newFeatureTa
 import { lessonStatuses, LESSONS, type HintId, type Lesson } from './tutorial/lessons';
 import { hintStep, tourSteps } from './tutorial/guide';
 import { PHASE_NAMES, seasonRoadMap } from './tutorial/roadmap';
+import { FranchiseContext } from './components/FranchiseContext';
+import { GamesStrip } from './components/GamesStrip';
+import { seasonMoment } from './simulation/seasonMoment';
 import { PixelIcon } from './components/PixelIcon';
 import { menuArt } from './menu/art';
 import { readMenuDesign } from './menu/design';
@@ -200,7 +203,7 @@ import { LockerRoomCard } from './components/LockerRoomCard';
 import { autoGeneratePlayoffBracket, simulateFullPlayoffs, simulatePlayoffGameDay, type PlayoffBracket } from './simulation/playoffs';
 import { rosterComplianceIssues } from './simulation/rosterRequirements';
 import { PlayButton } from './components/PlayButton';
-import { addDays, formatDisplayDate, formatSeasonYear } from './simulation/calendar';
+import { addDays, formatDisplayDate, formatSeason } from './simulation/calendar';
 import { awardOptions, finalsMVPLine, normalizeAwardSettings, seasonGamesPerTeam } from './simulation/awards';
 import { ChampionshipCelebration, type CelebrationInfo } from './components/ChampionshipCelebration';
 import { Sidebar } from './components/Sidebar';
@@ -770,9 +773,9 @@ function App() {
         const built = buildHistoricalLeague(h, c.year, { realDevelopment: true, difficulty: 'normal', seed: tmSeed, allPlayers: true });
         const moved = tm.applyTimeMachine(h, built.league, built.extras, c.from, c.replace, tmSeed);
         const ready = manageCoachRosters(moved.league, moved.extras, [moved.teamId]);
-        enterApp(ready.league, ready.extras, moved.teamId, `Time Machine: ${moved.league.timeMachine?.fromLabel ?? 'Your team'} in ${formatSeasonYear(c.year)}`);
+        enterApp(ready.league, ready.extras, moved.teamId, `Time Machine: ${moved.league.timeMachine?.fromLabel ?? 'Your team'} in ${formatSeason(c.year)}`);
         setTab('dashboard');
-        pushToast(`The ${moved.league.timeMachine?.fromLabel} have arrived in the ${formatSeasonYear(c.year)} NBA. Good luck.`, 'success');
+        pushToast(`The ${moved.league.timeMachine?.fromLabel} have arrived in the ${formatSeason(c.year)} NBA. Good luck.`, 'success');
         resolve();
       }, 30))).catch((err: unknown) => pushToast(`Time Machine failed: ${err instanceof Error ? err.message : String(err)}`, 'error')).finally(() => setMenuBusy(null));
       return;
@@ -809,7 +812,7 @@ function App() {
     if (mode === 'real' && real?.source === 'history') {
       // Built-in NBA history: load the reference data on demand, then pick a team like any new league.
       startFromOrigin({ kind: 'history', year: parseInt(year, 10), seed, difficulty, realDevelopment: real.realDevelopment, forceRosters: !!real.forceRosters, ...(real.forceRosters && real.userTeamToo ? { userTeamToo: true } : {}), allPlayers: !!real.allPlayers },
-        { name: leagueName || `NBA ${formatSeasonYear(year)}` });
+        { name: leagueName || `NBA ${formatSeason(year)}` });
       return;
     }
     if (mode === 'random') {
@@ -1497,7 +1500,7 @@ function App() {
     const real = applyHistoricalRosters(base.league, { ...base.extras, freeAgencyOpen: false }, controlledTeamId);
     setExtras(real.extras);
     setLeague({ ...real.league, seasonPhase: 'preseason' });
-    if (real.moved) pushToast(`Historical rosters: ${real.moved} players joined their real ${formatSeasonYear(base.league.season)} teams.`, 'info');
+    if (real.moved) pushToast(`Historical rosters: ${real.moved} players joined their real ${formatSeason(base.league.season)} teams.`, 'info');
     setTab('preseason');
   };
 
@@ -2084,15 +2087,16 @@ function App() {
           <img src={menuArt('hoop', readMenuDesign())} alt="" />
           <span>CourtVision</span>
         </div>
-        <span className="franchise-context">{controlledTeam?.name ?? saveName}</span>
+        <FranchiseContext league={league} team={controlledTeam ?? undefined} saveName={saveName} />
         <div className="franchise-header-actions">
-          {league.calendarDate && <time className="franchise-date">{formatDisplayDate(league.calendarDate)}</time>}
           {league.teams.length > 0 && <button className="topbar-jump" onClick={() => setOverlay('jump')} title="Find a page (Ctrl+K)" aria-label="Find a page" aria-keyshortcuts="Control+K">
             <PixelIcon name="search" size={16} /><span>Find a page</span><kbd>Ctrl K</kbd>
           </button>}
           <PagePins name={tab} compact />
         </div>
       </header>
+      {controlledTeamId && <GamesStrip league={league} teamId={controlledTeamId} bracket={playoffBracket} busy={jobs.seasonSim.running || jobs.autoPlay.running}
+        onOpenGame={id => { setViewedGameId(id); setBoxscoreSource('league'); setWatchNextResult(false); setTab('boxscore'); }} onSchedule={() => setTab('schedule')} onPlayoffs={() => setTab('playoffs')} />}
       {online && <OnlineBar session={online} league={league} extras={extras} teamId={controlledTeamId} onSession={setOnline}
         onReload={(snap, s) => { setLeague(snap.league); setExtras(snap.extras); setOnline(s); }}
         onApply={(l, e) => { setLeague(l); setExtras(e); }} />}
@@ -2183,7 +2187,7 @@ function App() {
       {importMessage && <div className="import-toast">{importMessage} <button onClick={() => setImportMessage(null)} aria-label="Dismiss">×</button></div>}
       {seasonSummary && (
         <div className="import-toast">
-          {formatSeasonYear(seasonSummary.previousSeason)} → {formatSeasonYear(seasonSummary.newSeason)}: {seasonSummary.retiredPlayerIds.length} retired,{' '}
+          {formatSeason(seasonSummary.previousSeason)} → {formatSeason(seasonSummary.newSeason)}: {seasonSummary.retiredPlayerIds.length} retired,{' '}
           {seasonSummary.expiredToFreeAgencyIds.length} hit free agency, {seasonSummary.newDraftClassSize} new draft prospects.
           {seasonSummary.seasonAwards.mvp && <> MVP: {seasonSummary.seasonAwards.mvp.playerId}.</>}
           {seasonSummary.pickProtectionsTriggered.length > 0 && (
@@ -2739,7 +2743,7 @@ function App() {
               awayRoster={awayTeam?.seasons}
               rivalry={boxscoreSource === 'league' ? rivalryBadge(league, activeResult.homeTeamId, activeResult.awayTeamId) : null}
               onSelectPlayer={selectPlayer}
-              gamesLabel={archivedFilm ? `Film Room · ${formatSeasonYear(archivedFilm.season)}` : boxscoreSource === 'league' && playedGames.length > 0 ? `Game ${idx + 1} of ${playedGames.length} played` : 'Exhibition game'}
+              gamesLabel={archivedFilm ? `Film Room · ${formatSeason(archivedFilm.season)}` : boxscoreSource === 'league' && playedGames.length > 0 ? `Game ${idx + 1} of ${playedGames.length} played` : 'Exhibition game'}
               canPrev={boxscoreSource === 'league' && idx > 0}
               onPrev={() => setViewedGameId(playedGames[idx - 1]?.id ?? null)}
               canNext={boxscoreSource === 'league' && idx >= 0 && idx < playedGames.length - 1}
@@ -2757,7 +2761,7 @@ function App() {
         </section>}
         {tab === 'dashboard' && <ScenarioChallengeProgress league={league} />}
         {tab === 'dashboard' && controlledTeamId && league.frontOffice?.demand?.status === 'active' && league.frontOffice.demand.season === league.season && (() => { const d = league.frontOffice!.demand!, pr = demandProgress(league, d, controlledTeamId); return <div className="tm-banner demand-banner" role="note"><PixelIcon name="warning" size={16} /> <b>Owner's demand</b> Win {d.need} of {d.games}: {pr.won}-{pr.played - pr.won} so far, {d.games - pr.played} to play. <small>{d.text}</small></div>; })()}
-        {tab === 'dashboard' && league.timeMachine && <div className="tm-banner" role="note"><PixelIcon name="clock" size={16} /> <b>Time Machine</b> The {league.timeMachine.fromLabel.replace(/^\d{4}[-–]\d{2}(?=\s)/, formatSeasonYear)} in the {formatSeasonYear(league.timeMachine.year)} NBA, in place of the {league.timeMachine.replaced}.</div>}
+        {tab === 'dashboard' && league.timeMachine && <div className="tm-banner" role="note"><PixelIcon name="clock" size={16} /> <b>Time Machine</b> The {league.timeMachine.fromLabel.replace(/^\d{4}[-–]\d{2}(?=\s)/, formatSeason)} in the {formatSeason(league.timeMachine.year)} NBA, in place of the {league.timeMachine.replaced}.</div>}
         {(tab === 'dashboard' || tab === 'database') && league.rebuildChallenge && <Suspense fallback={null}><ChallengeBanner league={league} contracts={extras.contracts} onMenu={() => setConfirmation('exit')} /></Suspense>}
         {tab === 'dashboard' && league.gmCareer && <GmCareerCard league={league} onTakeOffer={() => { const teamId = league.gmCareer?.offer?.teamId; if (teamId) { acceptOffer(teamId); setLeague(l => takeGmOffer(l)); } }} />}
         {tab === 'dashboard' && (
@@ -2772,7 +2776,7 @@ function App() {
           onNavigate={(t, sub) => { if (sub) setLeagueSettingsSub(sub); navigateFromMenu(t); }} /> : null}
             roadMap={homeMap ? <SeasonRoadMap
               map={homeMap}
-              eyebrow={`${formatSeasonYear(league.season)} · ${PHASE_NAMES[seasonPhase]}`}
+              eyebrow={`${seasonMoment(league).season} · ${PHASE_NAMES[seasonPhase]}`}
               onGo={(t) => { setHint(null); setTab(t as Tab); }}
             /> : null}
             checklist={tutorial && controlledTeamId && !tutorial.checklistHidden && lessons.length > 0

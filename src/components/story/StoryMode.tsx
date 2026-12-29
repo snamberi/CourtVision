@@ -17,7 +17,7 @@ import {
 import { prepareStoryLeague, runStoryStep, storyStepRunning, onStoryStatus, storyStatus, leaguePrepPct, storyWorldId, type StoryStatus } from '../../story/storyRunner';
 import { loadStoryWorld, saveStoryWorld, dropStoryWorlds, type StoryWorld } from '../../story/storyStorage';
 import { currentMatchup } from '../../simulation/playoffs';
-import { formatSeasonYear } from '../../simulation/calendar';
+import { formatSeason } from '../../simulation/calendar';
 import { OFFER_LABEL } from '../../career/career';
 import { CATEGORY_BY_ID, categoryScore, categoryValues } from '../../career/categories';
 import { PlayerAvatar } from '../PlayerAvatar';
@@ -396,7 +396,7 @@ function NbaView({ s, world, worldMissing, ctx, run, now, onJoin }: NbaViewProps
     const hist = world.league.franchiseHistory?.at(-1);
     const per = (v: number) => (y && y.stats.gamesPlayed ? (v / y.stats.gamesPlayed).toFixed(1) : '0');
     return <section className="story-scene">
-      <span className="pixel-eyebrow">SEASON {n.years.length} OF {NBA_SEASONS} · {y?.season ? formatSeasonYear(y.season) : ''}</span>
+      <span className="pixel-eyebrow">SEASON {n.years.length} OF {NBA_SEASONS} · {y?.season ? formatSeason(y.season) : ''}</span>
       {seasonHeadline(y) && <p className="story-headline"><PixelIcon name="trophy" size={16} /> {seasonHeadline(y)}</p>}
       <h2>{y ? `${y.teamName}${y.record ? `, ${y.record.w}-${y.record.l}` : ''}` : 'The season'}</h2>
       {y && <p>{y.stats.gamesPlayed} games: {per(y.stats.points)} points, {per(y.stats.oreb + y.stats.dreb)} rebounds, {per(y.stats.ast)} assists a game.{y.finish ? ` ${y.finish}.` : ''}</p>}

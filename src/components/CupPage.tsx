@@ -1,7 +1,7 @@
 import { Tip } from './page/Tip';
 import { useMemo, useState } from 'react';
 import type { League } from '../simulation/league';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import { CUP_NAME, cupGroupGamesLeft, cupGroupTable, cupLines, type CupGame, type CupState } from '../simulation/cup';
 import { BoxScoreTable } from './BoxScoreTable';
 import { PlayerNameTag } from './PlayerAvatar';
@@ -36,7 +36,7 @@ export function CupPage({ league, controlledTeamId, onSelectPlayer }: Props) {
     <section className="cup-hero">
       <PixelTrophy award="cup" size={64} />
       <div>
-        <span className="pixel-eyebrow">{formatSeasonYear(league.season)} · IN-SEASON TOURNAMENT</span>
+        <span className="pixel-eyebrow">{formatSeason(league.season)} · IN-SEASON TOURNAMENT</span>
         <h2 className="page-old-title">{CUP_NAME}</h2>
         <p>{!cup ? 'The Cup is drawn when a regular season starts. This season is already past the group stage window.'
           : !cup.knockout ? `Group stage: ${cupGroupGamesLeft(league)} Cup games left. Group games are regular-season games that also count for the Cup. Group winners and the best runners-up in each conference reach the knockouts.`
@@ -55,7 +55,7 @@ export function CupPage({ league, controlledTeamId, onSelectPlayer }: Props) {
       <h5>Past champions</h5>
       {past.length ? <div className="finances-table-wrap"><table className="db-table stat-line-table">
         <thead><tr><th>Season</th><th>Champion</th><th>Runner-up</th><th>Cup MVP</th></tr></thead>
-        <tbody>{past.map(r => <tr key={r.season}><td>{formatSeasonYear(r.season)}</td><td><TeamLink name={name(r.cup!.championTeamId)} /></td><td><TeamLink name={name(r.cup!.runnerUpTeamId)} /></td>
+        <tbody>{past.map(r => <tr key={r.season}><td>{formatSeason(r.season)}</td><td><TeamLink name={name(r.cup!.championTeamId)} /></td><td><TeamLink name={name(r.cup!.runnerUpTeamId)} /></td>
           <td>{r.cup!.mvpId ? <button className="link-button" onClick={() => onSelectPlayer(r.cup!.mvpId!)}>{r.cup!.mvpId}</button> : '—'}</td></tr>)}</tbody>
       </table></div> : <p className="hint-text">No Cup has finished yet in this league.</p>}
     </section>

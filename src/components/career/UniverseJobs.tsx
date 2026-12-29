@@ -3,7 +3,7 @@ import type { CareerMeta } from '../../career/career';
 import type { CareerWorld } from '../../career/storage';
 import { continueUniverseAfterRetirement, hasUniverseFranchise, universeGmOffers, type UniverseJob } from '../../career/universeHandoff';
 import { FRANCHISE_ROLES } from '../../simulation/coachOnly';
-import { formatSeasonYear } from '../../simulation/calendar';
+import { formatDraftYear } from '../../simulation/calendar';
 
 export function UniverseJobs({ meta, world, onOpen }: { meta: CareerMeta; world: CareerWorld | null; onOpen: (id: string) => Promise<void> }) {
   const [continued, setContinued] = useState<boolean | null>(null);
@@ -39,7 +39,7 @@ export function UniverseJobs({ meta, world, onOpen }: { meta: CareerMeta; world:
     {continued === null ? <p role="status">Checking your Franchise save…</p>
       : continued ? <button className="arena-gold" disabled={pending} onClick={() => void open()}>Continue Universe Franchise</button>
       : world?.phase === 'atDraft' ? <>
-        <p>Interview for your next job before the {formatSeasonYear(world.league.season)} draft.</p>
+        <p>Interview for your next job before the {formatDraftYear(world.league.season)} draft.</p>
         <div className="hunt-roads">
           {universeGmOffers(meta, world.league).map(({ team, reason }) =>
             <section key={team.teamId}>

@@ -1,7 +1,7 @@
 import { Tip } from './page/Tip';
 import type { League } from '../simulation/league';
 import { hotSeats } from '../simulation/coachingCarousel';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import { TeamLink } from './TeamLink';
 
 /** The coaching carousel around the league: this year's moves and the coaches on the hot seat. */
@@ -16,7 +16,7 @@ export function CarouselPanel({ league, controlledTeamId }: { league: League; co
     <h3>Coaching Carousel</h3>
     <div className="carousel-grid">
       <div>
-        <h5>{latest ? `${formatSeasonYear(latest)} moves` : 'Moves'}</h5>
+        <h5>{latest ? `${formatSeason(latest)} moves` : 'Moves'}</h5>
         {moves.length ? <ul className="carousel-moves">{moves.map((e, i) => <li key={i} className={`carousel-${e.kind}`}>
           <span className="carousel-tag">{e.kind === 'fired' ? 'FIRED' : e.kind === 'interim' ? 'INTERIM' : 'HIRED'}</span>
           <span><b>{e.coachId}</b> · <TeamLink name={name(e.teamId)} />{e.midseason ? ' · mid-season' : ''}<small>{e.detail}</small></span>

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ordinal, gameScore, PATHS, type JournalEntry, type StoryState } from '../../story/story';
 import { SEASON_STOPS, type NbaCtx, type NbaStop, type StoryNba } from '../../story/storyNba';
 import { PixelIcon } from '../PixelIcon';
-import { formatSeasonYear } from '../../simulation/calendar';
+import { formatSeason } from '../../simulation/calendar';
 import { TROPHIES, type TrophyKey } from '../../simulation/trophies';
 
 /*
@@ -122,7 +122,7 @@ function trophiesOf(s: StoryState): Trophy[] {
   const out = new Map<string, Trophy>();
   for (const y of s.nba?.years ?? []) for (const a of y.awards) {
     const t = out.get(a.key) ?? { key: a.key, label: a.label, count: 0, when: [] };
-    t.count++; t.when.push(formatSeasonYear(y.season));
+    t.count++; t.when.push(formatSeason(y.season));
     out.set(a.key, t);
   }
   // The biggest honours first (the same weights the Hall of Fame uses).

@@ -2,7 +2,7 @@ import { Tip } from './page/Tip';
 import { useState } from 'react';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import { DataCredits } from './DataCredits';
 import { parseTeamNameLines, MAX_TEAM_NAME as MAX_NAME } from '../history/teamNames';
 import { seasonEraSettings, eraSummary } from '../simulation/eraRules';
@@ -19,7 +19,7 @@ export function HistoricalSettingsCard({ league, extras, onChange }: { league: L
     <section className="settings-card">
       <h4>NBA history</h4>
       <p className="hint-text">
-        Started at the opening of {formatSeasonYear(meta.startYear)}. Imported history: {meta.startYear > 1946 ? `1947 to ${formatSeasonYear(meta.startYear - 1)}` : 'none (first season)'}; from {formatSeasonYear(meta.startYear)} on, this league’s own results are the history.
+        Started at the opening of {formatSeason(meta.startYear)}. Imported history: {meta.startYear > 1946 ? `1947 to ${formatSeason(meta.startYear - 1)}` : 'none (first season)'}; from {formatSeason(meta.startYear)} on, this league’s own results are the history.
         Reference data: {meta.dataset}.
       </p>
       <label className="trade-value-toggle">
@@ -32,7 +32,7 @@ export function HistoricalSettingsCard({ league, extras, onChange }: { league: L
       </p>
       <p className="hint-text">
         {players.length} real players in the league · {following} on their reference this season · {fallback} past the end of their real data (developing through Court Vision).
-        Missed seasons between two reference points are interpolated and labelled. The data ends with {formatSeasonYear(meta.lastDataStartYear)}; after that, and after a player’s real career, Court Vision development, aging and retirement take over.
+        Missed seasons between two reference points are interpolated and labelled. The data ends with {formatSeason(meta.lastDataStartYear)}; after that, and after a player’s real career, Court Vision development, aging and retirement take over.
       </p>
       {league.settings.yearAccurate && <>
         <label className="trade-value-toggle">

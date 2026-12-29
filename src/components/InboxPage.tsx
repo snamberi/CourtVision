@@ -7,7 +7,7 @@ import type { League } from '../simulation/league';
 import { teamGamesPlayed } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
 import { loadInbox, markAllRead, clearInbox, type InboxMessage } from '../inbox';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import '../improvements.css';
 
 /** Inbox: what needs you right now, then every message from this league (newest first). */
@@ -58,7 +58,7 @@ export function InboxPage({ league, extras, saveId, teamId, onNavigate, onSelect
 
   return (
     <div className="inbox-page office-page">
-      <div className="season-feature-header office-heading"><OfficeArt name="gifts" /><div><span className="pixel-eyebrow">{formatSeasonYear(league.season).toUpperCase()}</span><h2 className="page-old-title">Inbox</h2></div></div>
+      <div className="season-feature-header office-heading"><OfficeArt name="gifts" /><div><span className="pixel-eyebrow">{formatSeason(league.season).toUpperCase()}</span><h2 className="page-old-title">Inbox</h2></div></div>
       <section className="reset-preview" aria-label="Needs your attention">
         <h4>Needs your attention <b className="office-count">{needs.length + careerDecisions.length}</b></h4>
         {needs.length || careerDecisions.length ? <ul>{careerDecisions.map(career => <li key={career.id}><button className="link-button" onClick={() => onOpenCareer?.(career.id)}>{career.name} has a Career decision waiting</button></li>)}{needs.map((n, i) => <li key={i}>{n.tab ? <button className="link-button" onClick={() => onNavigate(n.tab!)}>{n.text}</button>
@@ -72,7 +72,7 @@ export function InboxPage({ league, extras, saveId, teamId, onNavigate, onSelect
       </div>
       {shown.length === 0 ? <p className="empty-state">{messages.length ? 'No messages in this category.' : 'No messages yet. League updates will appear here.'}</p> : (
         <ul className="inbox-list">{shown.map(m => <li key={m.id} className={`inbox-msg ${m.tone} ${m.read ? '' : 'unread'}`}>
-          <span className="inbox-when">{m.date ?? new Date(m.at).toLocaleDateString()}{m.season ? ` · ${formatSeasonYear(m.season)}` : ''}</span>
+          <span className="inbox-when">{m.date ?? new Date(m.at).toLocaleDateString()}{m.season ? ` · ${formatSeason(m.season)}` : ''}</span>
           <span>{m.text}</span>
         </li>)}</ul>)}
     </div>

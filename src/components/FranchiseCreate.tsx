@@ -7,7 +7,7 @@ import { lazy, Suspense, useState } from 'react';
 import type { TimeMachinePick } from './TimeMachinePicker';
 const TimeMachinePicker = lazy(() => import('./TimeMachinePicker').then(m => ({ default: m.TimeMachinePicker })));
 import type { TradeDifficulty } from '../simulation/gm';
-import { formatSeasonYear as seasonName, nbaHistoryYearRange } from '../simulation/calendar';
+import { formatSeason as seasonName, nbaHistoryYearRange } from '../simulation/calendar';
 import { SCENARIOS, loadRebuildRecords } from '../simulation/rebuildChallenge';
 import { MOMENTS, momentById } from '../history/moments';
 import '../improvements.css';

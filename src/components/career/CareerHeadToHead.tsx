@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { CareerMeta } from '../../career/career';
 import { careerMatchups, matchupTotals, topRivals, type CareerMatchup, type MatchupStage, type MatchupTotals } from '../../career/headToHead';
 import { captureUniverseSeason, type UniverseSeason } from '../../career/universe';
-import { formatSeasonYear } from '../../simulation/calendar';
+import { formatSeason } from '../../simulation/calendar';
 import type { League } from '../../simulation/league';
 import { PlayerAvatar } from '../PlayerAvatar';
 
@@ -75,7 +75,7 @@ export function CareerHeadToHead({ playerId, years, liveLeague, lastSeason, earl
         </tr></thead>
         <tbody role="rowgroup">{played.map(year => {
           const stats = year.stats!;
-          return <tr role="row" className="career-matchup-entry" key={year.season}><th scope="row">{formatSeasonYear(year.season)}</th>
+          return <tr role="row" className="career-matchup-entry" key={year.season}><th scope="row">{formatSeason(year.season)}</th>
               <td className="career-matchup-games">{stats.games}<span className="career-matchup-mobile-label" aria-hidden="true"> GP</span></td>
               <td className="career-matchup-record"><span className="career-matchup-mobile-label" aria-hidden="true">Your W–L </span>{stats.wins}–{stats.games - stats.wins}</td>
               <td className="career-matchup-box"><strong className="career-matchup-mobile-label" aria-hidden="true">{playerId}</strong>
@@ -89,14 +89,14 @@ export function CareerHeadToHead({ playerId, years, liveLeague, lastSeason, earl
         <summary>Rivalry history vs. {selected}</summary>
         <ul className="career-matchup-missing">{results.filter(row => row.matchup?.best).map(({ season, matchup }) => {
           const best = matchup!.best!;
-          return <li key={season}><strong>{formatSeasonYear(season)}</strong> · Best scoring game {best.player} PTS vs. {best.opponent} PTS · {best.score}
+          return <li key={season}><strong>{formatSeason(season)}</strong> · Best scoring game {best.player} PTS vs. {best.opponent} PTS · {best.score}
             {best.stage && ` · ${best.stage}`}{matchup?.series && ` · Eliminated them ${matchup.series.won} time(s) · Eliminated by them ${matchup.series.lost} time(s)`}</li>;
         })}</ul>
       </details>}
       {selected && missing.length > 0 && <details className="career-options">
         <summary>Seasons without results <small>{missing.length}</small></summary>
         <ul className="career-matchup-missing">{missing.map(year => <li key={year.season}>
-          <strong>{formatSeasonYear(year.season)}</strong> {year.available ? 'No meetings' : 'Box scores unavailable'}
+          <strong>{formatSeason(year.season)}</strong> {year.available ? 'No meetings' : 'Box scores unavailable'}
         </li>)}</ul>
       </details>}
     </> : <p>{seasons.some(year => !year.matchups)

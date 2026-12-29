@@ -2,7 +2,7 @@ import { SeasonHeading } from './SeasonHeading';
 import { useEffect, useMemo, useState } from 'react';
 import type { League } from '../simulation/league';
 import { buildSeasonPreview, gradePreview, withSeasonPreview } from '../simulation/seasonPreview';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import '../improvements.css';
 
 /** Season Preview: preseason predictions for every team, graded as the season goes and when it ends. */
@@ -20,7 +20,7 @@ export function SeasonPreviewPage({ league, onChange, onSelectPlayer }: { league
     <div className="season-preview">
       <div className="season-feature-header"><div><span className="pixel-eyebrow">LEAGUE OFFICE PREDICTIONS</span><SeasonHeading title="Season preview" art="weekly" /></div></div>
       {seasons.length > 1 && <div className="fa-controls"><select value={season} onChange={e => setSeason(e.target.value)}>
-        {seasons.map(s => <option key={s} value={s}>{formatSeasonYear(s)}</option>)}</select></div>}
+        {seasons.map(s => <option key={s} value={s}>{formatSeason(s)}</option>)}</select></div>}
       {!preview || !card ? <p className="empty-state">Predictions are made before the first game of a season. The next preview comes when the next season starts.</p> : <>
         <div className="rvy-score">
           <div className={`grade-badge grade-${card.grade}`} aria-label={`Grade ${card.grade}`}>{card.grade}</div>

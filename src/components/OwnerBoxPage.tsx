@@ -14,7 +14,7 @@ import { homeCities } from '../simulation/travel';
 import { resolveTeamIdentity } from '../simulation/teamIdentity';
 import { coachLook } from '../visuals/coachLook';
 import { OWNER_REWARD } from '../profile/cosmetics';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import { TeamLogo } from './TeamLogo';
 import { CoachFigure } from './CoachFigure';
 import { RelocationMap } from './RoadTripsPage';
@@ -43,7 +43,7 @@ export function OwnerBoxPage(props: Props) {
   return <div className="owner-box" style={{ ['--ob1' as string]: id.primary, ['--ob2' as string]: id.secondary }}>
     <header className="owner-head">
       <TeamLogo team={team} size={56} />
-      <div><span className="pixel-eyebrow">OWNER'S BOX · SINCE {formatSeasonYear(owner.since)}</span><h2>{team.name}</h2>
+      <div><span className="pixel-eyebrow">OWNER'S BOX · SINCE {formatSeason(owner.since)}</span><h2>{team.name}</h2>
         <p>{row ? `${row.wins}-${row.losses}` : '0-0'} · {owner.arena.name} · GM: {owner.gm ? owner.gm.name : 'interim'}</p></div>
       <dl className="owner-stats">
         <div><dt>Cash</dt><dd className={owner.cash < 0 ? 'down' : ''}>{money(owner.cash)}</dd></div>
@@ -95,7 +95,7 @@ function FrontOffice({ league, extras, onChange, onToast }: Props) {
           <div><b>{o.gm.name}</b><small>{ARCHETYPE[o.gm.archetype].label} · age {o.gm.age}</small><span>{GM_STYLE[o.gm.archetype].note}</span>
             <small>{o.gm.years > 0 ? `${o.gm.years} year${o.gm.years === 1 ? '' : 's'} left` : 'Contract ran out'} · {money(o.gm.salary)} a year</small></div></div>
         {o.gm.record.length > 0 && <table className="db-table owner-report"><thead><tr><th>Season</th><th>Record</th><th>Expected</th><th>Finish</th><th>Goal</th><th>Grade</th></tr></thead>
-          <tbody>{o.gm.record.map(r => { const g = gmGrade(r); return <tr key={r.season}><td>{formatSeasonYear(r.season)}</td><td>{r.wins}-{r.losses}</td><td>#{r.expectedRank} → #{r.actualRank}</td><td>{r.finish}</td><td>{r.goalMet ? 'Met' : 'Missed'}</td><td title={g.note}><b className={`grade-${g.grade}`}>{g.grade}</b></td></tr>; })}</tbody></table>}
+          <tbody>{o.gm.record.map(r => { const g = gmGrade(r); return <tr key={r.season}><td>{formatSeason(r.season)}</td><td>{r.wins}-{r.losses}</td><td>#{r.expectedRank} → #{r.actualRank}</td><td>{r.finish}</td><td>{r.goalMet ? 'Met' : 'Missed'}</td><td title={g.note}><b className={`grade-${g.grade}`}>{g.grade}</b></td></tr>; })}</tbody></table>}
         <div className="contest-actions">
           {o.gm.years <= 1 && <button onClick={() => { onChange(extendGm(league)); onToast('Extended three more years.', 'success'); }}>Extend (3 years, +10%)</button>}
           {confirmFire === 'gm' ? <button className="danger" onClick={() => { apply(fireGm(league, extras)); setConfirmFire(null); onToast('General manager fired.', 'info'); }}>Fire him ({money(o.gm.salary * Math.max(0, o.gm.years))} payout)</button>
@@ -139,7 +139,7 @@ function Arena({ league, onChange, onToast }: Props) {
     <section className="owner-panel">
       <h3>{o.arena.name}</h3>
       <ArenaArt name={o.arena.name} suites={o.arena.suites} primary={id.primary} secondary={id.secondary} built={!!o.arena.builtSeason} />
-      <p className="hint-text">{o.arena.builtSeason ? `Opened ${formatSeasonYear(o.arena.builtSeason)}` : 'The old building'} · {o.arena.suites} level{o.arena.suites === 1 ? '' : 's'} of luxury suites ({money(o.arena.suites * SUITE_INCOME)} a year){o.arena.sponsor ? ` · naming rights ${money(o.arena.sponsor.annual)} a year, ${o.arena.sponsor.years} left` : ''}</p>
+      <p className="hint-text">{o.arena.builtSeason ? `Opened ${formatSeason(o.arena.builtSeason)}` : 'The old building'} · {o.arena.suites} level{o.arena.suites === 1 ? '' : 's'} of luxury suites ({money(o.arena.suites * SUITE_INCOME)} a year){o.arena.sponsor ? ` · naming rights ${money(o.arena.sponsor.annual)} a year, ${o.arena.sponsor.years} left` : ''}</p>
       <h4>Build a new arena</h4>
       <div className="owner-form"><label>Name <input className="year-input" value={name} maxLength={40} onChange={e => setName(e.target.value)} /></label>
         <label>Luxury suites <input type="range" min={0} max={4} value={suites} onChange={e => setSuites(Number(e.target.value))} /> <b>{suites}</b></label>
@@ -208,7 +208,7 @@ function LeagueOfficeTab({ league, onChange, onToast, onExpand }: Props) {
     </section>
     <section className="owner-panel">
       <h3>Around the league</h3>
-      {office?.events.length ? <ul className="owner-feed">{[...office.events].reverse().map((e, i) => <li key={i} className={`k-${e.kind}`}><small>{formatSeasonYear(e.season)}{e.teamId ? ` · ${name(e.teamId)}` : ''}</small>{e.text}</li>)}</ul> : <p className="hint-text">Moves, protests, expansion and new rules show up here.</p>}
+      {office?.events.length ? <ul className="owner-feed">{[...office.events].reverse().map((e, i) => <li key={i} className={`k-${e.kind}`}><small>{formatSeason(e.season)}{e.teamId ? ` · ${name(e.teamId)}` : ''}</small>{e.text}</li>)}</ul> : <p className="hint-text">Moves, protests, expansion and new rules show up here.</p>}
       <h4>Votes</h4>
       {office?.votes.length ? <table className="db-table"><thead><tr><th className="col-name">Question</th><th>Yes</th><th>No</th><th>Result</th><th>You</th></tr></thead>
         <tbody>{[...office.votes].reverse().map((v, i) => <tr key={i}><td className="col-name">{v.title}</td><td>{v.yes}</td><td>{v.no}</td><td>{v.passed ? 'Passed' : 'Failed'}</td><td>{v.yours == null ? '—' : v.yours ? 'Yes' : 'No'}</td></tr>)}</tbody></table>
@@ -232,15 +232,15 @@ function Legacy({ league }: Props) {
       <ul className="owner-rewards">{rewards.map(([label, need, icon]) => <li key={label} className={best >= need ? 'open' : ''}>{icon && <ProfileIcon id={icon} size={28} />}<b>{label}</b><small>{best >= need ? 'Unlocked' : `Legacy ${need}`}</small></li>)}</ul>
       <h4>Seasons</h4>
       {o.seasons.length ? <table className="db-table"><thead><tr><th>Season</th><th>Record</th><th>Finish</th><th>Profit</th><th>Goal</th></tr></thead>
-        <tbody>{[...o.seasons].reverse().map(s => <tr key={s.season}><td>{formatSeasonYear(s.season)}</td><td>{s.wins}-{s.losses}</td><td>{s.finish}</td><td>{money(s.profit)}</td><td>{GOALS[s.goal].label}: {s.goalMet ? 'met' : 'missed'}</td></tr>)}</tbody></table>
+        <tbody>{[...o.seasons].reverse().map(s => <tr key={s.season}><td>{formatSeason(s.season)}</td><td>{s.wins}-{s.losses}</td><td>{s.finish}</td><td>{money(s.profit)}</td><td>{GOALS[s.goal].label}: {s.goalMet ? 'met' : 'missed'}</td></tr>)}</tbody></table>
         : <p className="hint-text">Your first season is under way.</p>}
     </section>
     <section className="owner-panel">
       <h3>Owners' Hall of Fame</h3>
-      {records.length ? <ol className="owner-hof">{records.map(r => <li key={r.key} className={r.legacy >= OWNER_HOF ? 'in' : ''}><b>{r.teamName}</b><small>since {formatSeasonYear(r.since)} · {r.seasons} season{r.seasons === 1 ? '' : 's'} · {r.titles} title{r.titles === 1 ? '' : 's'}</small><span>{r.legacy}{r.legacy >= OWNER_HOF ? ' · INDUCTED' : ''}</span></li>)}</ol>
+      {records.length ? <ol className="owner-hof">{records.map(r => <li key={r.key} className={r.legacy >= OWNER_HOF ? 'in' : ''}><b>{r.teamName}</b><small>since {formatSeason(r.since)} · {r.seasons} season{r.seasons === 1 ? '' : 's'} · {r.titles} title{r.titles === 1 ? '' : 's'}</small><span>{r.legacy}{r.legacy >= OWNER_HOF ? ' · INDUCTED' : ''}</span></li>)}</ol>
         : <p className="hint-text">Your ownerships appear here after their first season.</p>}
       <h4>Your decisions</h4>
-      <ul className="owner-feed">{[...o.log].reverse().slice(0, 30).map((e, i) => <li key={i}><small>{formatSeasonYear(e.season)}</small>{e.text}</li>)}</ul>
+      <ul className="owner-feed">{[...o.log].reverse().slice(0, 30).map((e, i) => <li key={i}><small>{formatSeason(e.season)}</small>{e.text}</li>)}</ul>
     </section>
   </div>;
 }

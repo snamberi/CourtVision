@@ -67,9 +67,7 @@
   background: var(--menu-header);
   color: var(--menu-text);
 }
-.franchise-context { min-width: 0; padding-left: 12px; border-left: 1px solid var(--menu-line); color: var(--menu-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .franchise-header-actions { display: flex; align-items: center; gap: 10px; margin-inline-start: auto; }
-.franchise-date { color: var(--menu-muted); font-size: 12px; white-space: nowrap; }
 :root .cv-franchise :is(button.sidebar-toggle, button.topbar-jump, button.franchise-home-action, .franchise-segments button, .roster-controls button) {
   display: inline-flex;
   width: auto;
@@ -235,7 +233,7 @@
   :root .cv-franchise .topbar { min-height: 59px; gap: 7px; padding: 8px 45px 8px 11px; }
   .cv-franchise .arena-brand { font-size: 15px; white-space: nowrap; }
   .cv-franchise .arena-brand img { width: 24px; height: 24px; }
-  .franchise-context, .franchise-date, .cv-franchise .topbar-jump :is(span, kbd) { display: none; }
+  .cv-franchise .topbar-jump :is(span, kbd) { display: none; }
   .franchise-header-actions { gap: 4px; min-width: 0; }
   :root .cv-franchise .app-body > main { width: 100%; margin: 0; padding-inline: 14px; padding-bottom: 130px; }
   .cv-franchise .app-body .sidebar:not(.collapsed) { height: auto; bottom: calc(60px + env(safe-area-inset-bottom)); }

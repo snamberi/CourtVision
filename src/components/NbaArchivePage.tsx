@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
 import type { NbaHistory, HistPlayer, HistSeasonRow } from '../history/nbaHistoryData';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import { fx, NA } from './statFormat';
 import { DataCredits } from './DataCredits';
 import { preStartCount } from '../history/retirees';
@@ -45,7 +45,7 @@ export function NbaArchivePage({ league, extras, onSelectPlayer, initialQuery = 
   return (
     <div className="nba-archive">
       <div className="season-feature-header"><div><span className="pixel-eyebrow">REAL NBA · {lastEnd >= firstEnd ? `${label(firstEnd)} TO ${label(lastEnd)}` : 'NO SEASONS BEFORE THE START'}</span><h2 className="page-old-title">NBA History</h2></div></div>
-      <p className="hint-text">Real NBA/BAA history up to this league's start ({formatSeasonYear(meta.startYear)}). From then on this league's own results are its history — see Almanac and History. Teams are listed by city.</p>
+      <p className="hint-text">Real NBA/BAA history up to this league's start ({formatSeason(meta.startYear)}). From then on this league's own results are its history — see Almanac and History. Teams are listed by city.</p>
       <DataCredits />
       {onLoadRetirees && <div className="archive-load-all">
         {loaded > 0

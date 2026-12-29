@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
 import { historicalRosterPreview } from '../history/realRollover';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import '../improvements.css';
 
 /** Offseason card: what "Your team too" will do to your roster when the preseason starts, with a way out. */
@@ -17,8 +17,8 @@ export function RosterResetPreview({ league, extras, teamId, onKeepRoster, onSel
     : <p className="hint-text">Nobody.</p>;
   return (
     <section className="reset-preview" aria-label="Historical roster preview">
-      <h4>When the {formatSeasonYear(league.season)} preseason starts</h4>
-      <p className="hint-text">Historical rosters is on for your team too, so it will take its real {formatSeasonYear(league.season)} roster. Signings and picks made before then may still be released.</p>
+      <h4>When the {formatSeason(league.season)} preseason starts</h4>
+      <p className="hint-text">Historical rosters is on for your team too, so it will take its real {formatSeason(league.season)} roster. Signings and picks made before then may still be released.</p>
       <div className="reset-cols">
         <div><b className="out">Leaving ({preview.leaving.length})</b>{list(preview.leaving, 'out')}</div>
         <div><b className="in">Arriving ({preview.arriving.length})</b>{list(preview.arriving, 'in')}</div>

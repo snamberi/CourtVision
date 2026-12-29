@@ -21,7 +21,7 @@ import { perGameAverages } from '../simulation/careerStats';
 import { teamLeader, effectiveRotation, primaryPosition } from '../simulation/teamStatus';
 import { StarIcon } from './Icons';
 import { coachStrengths, coachWeaknesses, relationshipWith, relationshipLabel, COACH_TRAIT_LABELS, type CoachTraitKey, type CoachIdentity } from '../simulation/coaching';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import { PlayerNameTag } from './PlayerAvatar';
 import { stat1 } from './statFormat';
 import { contractTier, TIER_LABEL } from '../simulation/maxContracts';
@@ -212,7 +212,7 @@ export function TeamRosterPage({
                   Rating {coach.rating} · Age {coach.age} · Career {coach.careerWins}-{coach.careerLosses}
                   {coach.championships > 0 && ` · ${coach.championships}x champion`} ·{' '}
                   ${(coach.contract.annualSalary / 1_000_000).toFixed(1)}M/yr, {plural(coach.contract.yearsRemaining, 'year')} left ·{' '}
-                  Hired {formatSeasonYear(coach.hiredSeason)}
+                  Hired {formatSeason(coach.hiredSeason)}
                 </span>
                 <div className="coach-tags">
                   {coachStrengths(coach).map((k) => (
@@ -282,7 +282,7 @@ export function TeamRosterPage({
                 <span className="award-team-player" onClick={() => openPlayer?.(j.playerId)}>
                   <PlayerNameTag playerId={j.playerId} teamId={team.teamId} jerseyNumber={j.number} size={20} />
                 </span>
-                <span className="hint-text">{formatSeasonYear(j.season)}</span>
+                <span className="hint-text">{formatSeason(j.season)}</span>
                 {canManage && onUnretireJersey && <button onClick={() => onUnretireJersey(team.teamId, j.number)}>Undo</button>}
               </div>
             ))}

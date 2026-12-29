@@ -4,7 +4,7 @@ import { generationBests, generationRows, roleLabel, type ActiveCareer } from '.
 import type { UniverseChapter } from '../../career/universe';
 import { universeChapterList } from '../../career/universe';
 import type { League } from '../../simulation/league';
-import { formatSeasonYear } from '../../simulation/calendar';
+import { formatDraftYear, formatSeason } from '../../simulation/calendar';
 import { UniverseLeague } from './UniverseLeague';
 import { UniverseBook } from './UniverseBook';
 import './universeLeague.css';
@@ -24,8 +24,8 @@ export function UniverseArchive({ league, active }: { league: League; active?: A
       {chapters.map((item, index) => <option value={item.careerId} key={item.careerId}>{index + 1}. {item.playerId}</option>)}
     </select></label>}
     <ol>
-      {chapter.draft && <li>{formatSeasonYear(chapter.draft.season)} · {chapter.draft.pick == null ? 'Entered the league undrafted' : `Picked #${chapter.draft.pick} by ${chapter.draft.teamName}`}</li>}
-      {chapter.retired && <li>{formatSeasonYear(chapter.retired.season)} · Retired · {chapter.retired.legacy.toFixed(1)} Legacy{chapter.retired.hallOfFame !== 'no' ? ' · Hall of Fame' : ''}</li>}
+      {chapter.draft && <li>{formatDraftYear(chapter.draft.season)} · {chapter.draft.pick == null ? 'Entered the league undrafted' : `Picked #${chapter.draft.pick} by ${chapter.draft.teamName}`}</li>}
+      {chapter.retired && <li>{formatSeason(chapter.retired.season)} · Retired · {chapter.retired.legacy.toFixed(1)} Legacy{chapter.retired.hallOfFame !== 'no' ? ' · Hall of Fame' : ''}</li>}
       {job && <li>Joined {teamName} as {job.role === 'combined' ? 'coach and general manager' : job.role === 'coach' ? 'head coach' : 'general manager'}</li>}
     </ol>
     <UniverseBook league={league} />

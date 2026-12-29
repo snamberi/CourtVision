@@ -4,7 +4,7 @@ import { computeConferenceStandings } from '../simulation/league';
 import type { PlayInGame, PlayoffBracket, PlayoffSeries } from '../simulation/playoffs';
 import { resolveTeamIdentity } from '../simulation/teamIdentity';
 import { TeamLogo } from './TeamLogo';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 
 /* An NBA-style playoff bracket drawn as one pixel-art SVG: West on the left, East on the right, the play-in on the
  * outer edges and the Finals in the middle. Geometry is fixed so connector lines are exact at any screen size. */
@@ -103,7 +103,7 @@ export function PlayoffBracketView({ league, bracket, selectedId, onSelect, seed
       <rect width={W} height={H} fill="url(#br-glow)" />
       {Array.from({ length: 24 }, (_, i) => <rect key={i} x={0} y={i * 26} width={W} height="1" fill="#ffffff" opacity=".025" />)}
       <text x={CX} y="44" textAnchor="middle" className="br-title">PLAYOFFS</text>
-      <text x={CX} y="66" textAnchor="middle" className="br-sub">{formatSeasonYear(season ?? league.season ?? '')} POSTSEASON</text>
+      <text x={CX} y="66" textAnchor="middle" className="br-sub">{formatSeason(season ?? league.season ?? '')} POSTSEASON</text>
       {(['west', 'east'] as Side[]).map(side => <g key={side}>
         <text transform={`translate(${side === 'west' ? 20 : W - 20},${mid(R1_Y[0], R1_Y[3] + CARD_H)}) rotate(${side === 'west' ? -90 : 90})`} textAnchor="middle" className="br-conf">{side.toUpperCase()}</text>
         {bracket.playIn && <text x={x(side, 'playIn') + CARD_W / 2} y={R1_Y[0] - 76} textAnchor="middle" className="br-col">PLAY-IN</text>}

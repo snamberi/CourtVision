@@ -9,7 +9,7 @@ import { deleteSavedHunt, markSavedHunt, readHuntRecords, readHunts, saveCheckpo
 import { HISTORY_LIMIT, LABEL_MAX, PIN_LIMIT, pinnedFirst } from '../../milestone/historyEdit';
 import { huntDefaultStartYear } from '../../milestone/player';
 import type { GameResult } from '../../simulation/boxscore';
-import { formatSeasonYear } from '../../simulation/calendar';
+import { formatSeason } from '../../simulation/calendar';
 import { BoxScoreTable } from '../BoxScoreTable';
 import { MenuHeading } from '../menu/MenuScreen';
 import { Modal } from '../Modal';
@@ -68,7 +68,7 @@ function ComparisonResult({ label, result, targets, onInspect }: {
     targets.includes(metric.id) && Number.isFinite(result.observation.stats[metric.id]));
   return <section className="milestone-comparison">
     <h4>{label}</h4>
-    <p>Attempt {n(result.attempt)} · {formatSeasonYear(result.observation.season)}</p>
+    <p>Attempt {n(result.attempt)} · {formatSeason(result.observation.season)}</p>
     <dl>{stats.map(metric => <div key={metric.id}>
       <dt>{metric.label}</dt><dd>{n(result.observation.stats[metric.id])}</dd>
     </div>)}</dl>
@@ -93,7 +93,7 @@ function HuntResults({ hunt, running, data, onInspect, inFlight }: {
   const jointRate = fixed && hunt.config.mode === 'combined' ? rarity(hunt.jointSuccesses, hunt.attempts) : undefined;
   return <>
     <section className="arena-panel">
-      <div className="milestone-heading"><h2>{name}{start !== undefined && ` · ${formatSeasonYear(start)}`}</h2><span>{status}</span></div>
+      <div className="milestone-heading"><h2>{name}{start !== undefined && ` · ${formatSeason(start)}`}</h2><span>{status}</span></div>
       <dl className="milestone-totals">
         <div><dt>Attempts</dt><dd>{n(hunt.attempts)}{Number.isFinite(maxAttempts) ? ` / ${n(maxAttempts)}` : ' · No limit'}</dd></div>
         <div><dt>Completed milestones</dt><dd>{complete} / {hunt.config.milestones.length}</dd></div>
@@ -140,7 +140,7 @@ function HuntResults({ hunt, running, data, onInspect, inFlight }: {
         {won && hunt.config.mode === 'combined' && <p>Combined result on attempt {n(won.attempt)} · {elapsed(won.elapsed)}</p>}
         {best && <>
           <h4>{won ? 'Successful result' : best.success ? 'Best individual hit' : 'Closest result'}</h4>
-          <p>Attempt {n(best.attempt)} · {best.observation.team} · {formatSeasonYear(best.observation.season)} · {best.observation.detail}</p>
+          <p>Attempt {n(best.attempt)} · {best.observation.team} · {formatSeason(best.observation.season)} · {best.observation.detail}</p>
           {best.streak !== undefined && <p>Streak · {best.streak} of {m.streak} consecutive games</p>}
           <dl className="milestone-totals">
             {METRICS[m.unit].filter(metric => targets.includes(metric.id) && Number.isFinite(best.observation.stats[metric.id])).map(metric =>
@@ -177,7 +177,7 @@ function ResultDetail({ match, config, close }: { match: RecordedMatch; config: 
   const row = match.observation;
   return <Modal label="Milestone result" onClose={close} className="arena-dialog milestone-detail">
     <div className="milestone-heading"><h2>{UNITS[row.unit].label} results</h2><button className="arena-secondary" onClick={close}>Close</button></div>
-    <p>{row.team} · {formatSeasonYear(row.season)} · {row.detail}</p>
+    <p>{row.team} · {formatSeason(row.season)} · {row.detail}</p>
     <p>Attempt {n(match.attempt)} · Simulation seed {match.seed}</p>
     <dl className="milestone-totals">{METRICS[row.unit].filter(metric => Number.isFinite(row.stats[metric.id])).map(metric =>
       <div key={metric.id}><dt>{metric.label}</dt><dd>{n(row.stats[metric.id])}</dd></div>)}</dl>
@@ -349,7 +349,7 @@ function HuntRecordBook({ data }: { data: NbaHistory | null }) {
       <dl className="milestone-totals">{Object.entries(HUNT_RECORD_STATS).map(([stat, label]) => {
         const record = row.records[stat as keyof typeof HUNT_RECORD_STATS];
         return record && <div key={stat}><dt>{label}</dt><dd>{n(record.value)}</dd>
-          <dd><small>{formatSeasonYear(record.season)} · {record.playoff ? 'Postseason' : 'Regular season'} · {record.detail}</small></dd></div>;
+          <dd><small>{formatSeason(record.season)} · {record.playoff ? 'Postseason' : 'Regular season'} · {record.detail}</small></dd></div>;
       })}</dl>
     </details>)}
   </section>;

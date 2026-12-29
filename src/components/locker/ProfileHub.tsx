@@ -10,7 +10,7 @@ import { loadRecords, loadAlbum, type HuntRecords } from '../../hunt/storage';
 import { readLegacy, legacyTotals, LEGACY_EVENT, type GmLegacy } from '../../storage/gmLegacy';
 import { ACHIEVEMENTS } from '../../simulation/frontOffice';
 import { SCENARIOS, loadRebuildRecords } from '../../simulation/rebuildChallenge';
-import { formatSeasonYear } from '../../simulation/calendar';
+import { formatSeason } from '../../simulation/calendar';
 import { StatueGarden } from '../statues/StatuePanel';
 import { TrophyShelf } from '../TrophyShelf';
 import { PixelTrophy } from '../PixelTrophy';
@@ -139,7 +139,7 @@ export function ProfileHub({ onExit, onCloset, initialTab = 'profile' }: { onExi
       <h2><PixelIcon name="chart" size={18} /> Rebuild Challenge</h2>
       <ul className="locker-achievements">{SCENARIOS.map(sc => { const r = rebuild[sc.id]; return <li key={sc.id} className={r?.titleIn ? 'got' : ''}>
         <PixelTrophy award="champion" size={30} dim={!r?.titleIn} />
-        <div><b>{sc.title}</b><small>{sc.team} {formatSeasonYear(sc.startYear)} · {r ? `${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)} · best ${r.best.toLocaleString()}${r.titleIn ? ` · title in year ${r.titleIn}` : ''}` : 'Not played yet'}</small></div>
+        <div><b>{sc.title}</b><small>{sc.team} {formatSeason(sc.startYear)} · {r ? `${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)} · best ${r.best.toLocaleString()}${r.titleIn ? ` · title in year ${r.titleIn}` : ''}` : 'Not played yet'}</small></div>
       </li>; })}</ul>
     </section>
 
@@ -161,7 +161,7 @@ function GmAchievements({ legacy, rarity }: { legacy: GmLegacy; rarity: Record<s
     <p className="hint-text">These count in official leagues (Sandbox and God Mode leagues don't).</p>
     <ul className="locker-achievements">{ACHIEVEMENTS.filter(a => !a.secret || legacy.achievements[a.id]).map(a => { const got = legacy.achievements[a.id]; return <li key={a.id} className={got ? 'got' : ''}>
       <PixelTrophy award={a.icon} size={30} dim={!got} />
-      <div><b>{a.name}</b><small>{a.description}</small>{got && <small className="locker-when">{formatSeasonYear(got.season)} · {got.leagueName}</small>}{rarity[a.id] != null && <small className="locker-rarity">{rarity[a.id]}% of GMs have this</small>}</div>
+      <div><b>{a.name}</b><small>{a.description}</small>{got && <small className="locker-when">{formatSeason(got.season)} · {got.leagueName}</small>}{rarity[a.id] != null && <small className="locker-rarity">{rarity[a.id]}% of GMs have this</small>}</div>
     </li>; })}</ul>
   </section>;
 }

@@ -3,7 +3,7 @@ import { recordTargets50 } from './replayStories50';
 import { prepareCoachingForGame, finishCoachingGame } from './playerDevelopment';
 import { gameStaffCoach } from './staffManagement';
 import { recordCoachResult, driftRelationships } from './coaching';
-import type { League, InjuryRecord } from './league';
+import type { League, InjuryRecord, PreparedGame } from './league';
 import { computeStandings, computeConferenceStandings, hasConferenceStructure, tickInjuriesForTeam, gameBoost, delegatesTeamCoaching, gameRotationInput, soloLeagueTeamId } from './league';
 import { applyGameBonds } from './chemistryWeb';
 import { compactGameResult, type GameResult } from './boxscore';
@@ -167,8 +167,8 @@ export interface PlayoffGameStepResult {
  * instead of being frozen "out" for the rest of the postseason. Because playoff series only involve the two teams playing,
  * the countdown only ticks for teamA/teamB's injuries — everyone else's stays exactly where it was.
  */
-/** Plays one postseason game between two teams and applies everything it changes (injuries, stats, coaching, calendar). */
-function playPostseasonGame(league: League, teamAId: string, teamBId: string, teamAHosts: boolean, seed: number, headless = false, compact = false): { result: GameResult; league: League; aWon: boolean } {
+/** A postseason game set up as it would tip off now: who dresses, both game plans, the home edge. */
+function postseasonGame(league: League, teamAId: string, teamBId: string, teamAHosts: boolean, seed: number) {
   league = prepareCoachingForGame(league, [teamAId, teamBId], addDays(league.calendarDate ?? seasonStartDate(league.season), DAYS_PER_ROUND));
   const teamA = league.teams.find((t) => t.teamId === teamAId)!;
   const teamB = league.teams.find((t) => t.teamId === teamBId)!;
@@ -185,14 +185,39 @@ function playPostseasonGame(league: League, teamAId: string, teamBId: string, te
     const plan = playoffGamePlan(league, team, team === teamA ? teamBId : teamAId, rotation.seasons, delegated);
     return { teamId: team.teamId, ...rotation, ...plan, chemistry: team.chemistry, coachIdentity: gameStaffCoach(team), ...gameBoost(league, team, seasons.map(s => s.playerId), home) };
   };
-  const result = simulateGame({
-    ...(headless ? { capture: compact ? 'simulation' as const : 'development' as const } : { recordTargets50: recordTargets50(league, [teamA.teamId, teamB.teamId], true) }),
+  const input: PreparedGame['input'] = {
     soloTeamId: soloLeagueTeamId(league, teamAId, teamBId),
     home: teamAHosts ? side(teamA, seasonsA, true) : side(teamB, seasonsB, true),
     away: teamAHosts ? side(teamB, seasonsB, false) : side(teamA, seasonsA, false),
     settings: { ...league.settings, seed },
     isPlayoffs: true,
     rules: league.rulesSettings, moraleImpact: league.coachingSettings?.moraleImpact,
+  };
+  return { league, input, teamA, teamB, seasonsA, injuries };
+}
+
+/** A team's next postseason game, for a win chance before tip-off. Null when it has none to play. */
+export function previewPlayoffGame(bracket: PlayoffBracket, league: League, teamId: string): { input: PreparedGame['input']; homeTeamId: string; awayTeamId: string; label: string } | null {
+  const mine = (g: { teamAId?: string | null; teamBId?: string | null }) => g.teamAId === teamId || g.teamBId === teamId;
+  const playIn = bracket.playIn?.find(g => !g.winnerTeamId && g.teamAId && g.teamBId && mine(g));
+  const series = playIn ? undefined : bracket.rounds.flat().find(s => !s.winnerTeamId && s.teamAId && s.teamBId && mine(s));
+  const next = playIn ?? series;
+  if (!next || (!playIn && playInPending(bracket))) return null;
+  const game = series ? series.teamAWins + series.teamBWins : 0;
+  const { input } = postseasonGame(league, next.teamAId!, next.teamBId!, playIn ? true : seriesHost(game), 0);
+  return { input, homeTeamId: input.home.teamId, awayTeamId: input.away.teamId, label: playIn ? 'Play-in' : `Round ${series!.round + 1}, game ${game + 1}` };
+}
+
+/** Whether the better seed hosts this game of a series (0 is the opener). */
+const seriesHost = (game: number) => [0, 1, 4, 6].includes(game);
+
+/** Plays one postseason game between two teams and applies everything it changes (injuries, stats, coaching, calendar). */
+function playPostseasonGame(league: League, teamAId: string, teamBId: string, teamAHosts: boolean, seed: number, headless = false, compact = false): { result: GameResult; league: League; aWon: boolean } {
+  const { league: ready, input, teamA, teamB, seasonsA, injuries } = postseasonGame(league, teamAId, teamBId, teamAHosts, seed);
+  league = ready;
+  const result = simulateGame({
+    ...(headless ? { capture: compact ? 'simulation' as const : 'development' as const } : { recordTargets50: recordTargets50(league, [teamA.teamId, teamB.teamId], true) }),
+    ...input,
   });
   const aWon = teamAHosts ? result.homeScore > result.awayScore : result.awayScore > result.homeScore;
 
@@ -257,7 +282,7 @@ export function simulateNextPlayoffGame(bracket: PlayoffBracket, league: League,
 /** Plays the next game of one series and advances the bracket if that game ended it. */
 function playSeriesGame(bracket: PlayoffBracket, league: League, next: PlayoffSeries, seedBase: number, headless = false, compact = false): PlayoffGameStepResult {
   const gameIndex = next.teamAWins + next.teamBWins;
-  const teamAHosts = [0, 1, 4, 6].includes(gameIndex);
+  const teamAHosts = seriesHost(gameIndex);
   const played = playPostseasonGame(league, next.teamAId!, next.teamBId!, teamAHosts, seedBase + gameIndex, headless, compact);
   const result = played.result, aWonThisGame = played.aWon;
 

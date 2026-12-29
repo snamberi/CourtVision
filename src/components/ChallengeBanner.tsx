@@ -7,7 +7,7 @@ import type { Contract } from '../simulation/gm';
 import { rebuildSnapshot, type RebuildSnapshot } from '../simulation/rebuildSnapshot';
 import { PlayerAvatar } from './PlayerAvatar';
 import { challengeProgress, loadRebuildRecords } from '../simulation/rebuildChallenge';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import { PixelIcon } from './PixelIcon';
 import { ShareCardButton } from './ShareCardButton';
 import { TWISTS } from '../retention/weekly';
@@ -48,17 +48,17 @@ function BeforeAfter({ league, contracts, p }: { league: League; contracts: Reco
   const record = row && row.wins + row.losses > 0 ? { wins: row.wins, losses: row.losses, season: league.season ?? '' } : last ? { wins: last.wins, losses: last.losses, season: last.season } : undefined;
   const now = rebuildSnapshot(team, contracts, record);
   const first = Number(p.config.startSeason);
-  const deadline = formatSeasonYear(String(first + p.config.seasons - 1));
+  const deadline = formatSeason(String(first + p.config.seasons - 1));
   const left = p.config.seasons - p.results.length;
   return <div className="rb-split">
-    {start && <Side label="HANDED OVER" when={start.record ? formatSeasonYear(start.record.season) : formatSeasonYear(p.config.startSeason)} snap={start} />}
+    {start && <Side label="HANDED OVER" when={start.record ? formatSeason(start.record.season) : formatSeason(p.config.startSeason)} snap={start} />}
     {start && <span className="rb-arrow" aria-hidden="true">➜</span>}
-    <Side label={p.status === 'active' ? 'NOW' : 'FINAL'} when={record ? formatSeasonYear(record.season) : ''} snap={now} vs={start} />
+    <Side label={p.status === 'active' ? 'NOW' : 'FINAL'} when={record ? formatSeason(record.season) : ''} snap={now} vs={start} />
     <div className="rb-clock" aria-label={`${left} season${left === 1 ? '' : 's'} left, deadline ${deadline}`}>
       <small>TITLE DEADLINE · {deadline}</small>
       <b>{p.status === 'won' ? 'DONE' : Math.max(0, left)}</b><span>{p.status === 'won' ? 'banner raised' : `season${left === 1 ? '' : 's'} left`}</span>
       <ol>{Array.from({ length: p.config.seasons }, (_, i) => { const r = p.results[i];
-        return <li key={i} className={r ? (r.finish === 'Champion' ? 'won' : 'done') : i === p.results.length && p.status === 'active' ? 'here' : ''} title={r ? `Y${i + 1}: ${r.wins}-${r.losses} · ${r.finish}` : `Y${i + 1}: ${formatSeasonYear(String(first + i))}`} />; })}</ol>
+        return <li key={i} className={r ? (r.finish === 'Champion' ? 'won' : 'done') : i === p.results.length && p.status === 'active' ? 'here' : ''} title={r ? `Y${i + 1}: ${r.wins}-${r.losses} · ${r.finish}` : `Y${i + 1}: ${formatSeason(String(first + i))}`} />; })}</ol>
     </div>
   </div>;
 }
@@ -82,7 +82,7 @@ export function ChallengeBanner({ league, contracts, onMenu }: { league: League;
     </div>
     <div className="rb-score"><small>SCORE</small><b>{p.score.toLocaleString()}</b><Stars n={p.stars} />{best && <small>Best {best.best.toLocaleString()}</small>}</div>
     {contracts && <BeforeAfter league={league} contracts={contracts} p={p} />}
-    {p.results.length > 0 && <ol className="rb-seasons">{p.results.map((r, i) => <li key={r.season} className={r.finish === 'Champion' ? 'won' : ''}><small>Y{i + 1} · {formatSeasonYear(r.season)}</small><b>{r.wins}-{r.losses}</b><span>{r.finish}</span></li>)}</ol>}
+    {p.results.length > 0 && <ol className="rb-seasons">{p.results.map((r, i) => <li key={r.season} className={r.finish === 'Champion' ? 'won' : ''}><small>Y{i + 1} · {formatSeason(r.season)}</small><b>{r.wins}-{r.losses}</b><span>{r.finish}</span></li>)}</ol>}
     {!p.official && <p className="hint-text">Sandbox was used in this league: the score does not go on the board.</p>}
     {over && <div className="contest-actions"><button className="primary" onClick={onMenu}>Back to the menu</button>
       <ShareCardButton fileName={`rebuild-${p.scenario.id}.png`} text={`Rebuild Challenge: ${p.scenario.title} · ${'★'.repeat(p.stars)}${'☆'.repeat(3 - p.stars)} · ${p.score.toLocaleString()} points`} spec={{

@@ -1,5 +1,5 @@
 import { Tip } from './page/Tip';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason, formatSeasonYear } from '../simulation/calendar';
 import { useState } from 'react';
 import {
   addSharedClip, canWatchFilm, FILM_SORT_LABEL, filmGameKey, makeClipCode, parseFilmTags, readClipCode, removeSharedClip, setFilmNotes, sortFilm,
@@ -26,7 +26,7 @@ export function FilmRoom({ league, onWatch, onRemove, onChange }: {
     return league.teams.find(t => t.teamId === film.teamId)?.name ?? film.teamId;
   }
   const filtered = sortFilm(bookmarks, sort).filter(film => {
-    const text = [film.title, film.playerId, teamName(film), film.teamId, film.kind, formatSeasonYear(film.season), film.note ?? '', ...(film.tags ?? [])]
+    const text = [film.title, film.playerId, teamName(film), film.teamId, film.kind, formatSeason(film.season), formatSeasonYear(film.season), film.note ?? '', ...(film.tags ?? [])]
       .join(' ').toLowerCase();
     return terms.every(term => text.includes(term));
   });
@@ -56,7 +56,7 @@ export function FilmRoom({ league, onWatch, onRemove, onChange }: {
       </select></label>}
       {filtered.length ? <ul>{filtered.map(film => <li key={film.id}>
         <p><strong>{film.title}</strong> · {film.playerId} · {teamName(film)} · {film.kind}<br />
-          <small>{formatSeasonYear(film.season)} · {film.clock}</small></p>
+          <small>{formatSeason(film.season)} · {film.clock}</small></p>
         {film.tags?.length ? <p className="film-tags">{film.tags.map(tag => <button type="button" key={tag} className="film-tag" onClick={() => setQuery(tag)}>#{tag}</button>)}</p> : null}
         {film.note && <p className="hint-text">{film.note}</p>}
         {canWatchFilm(league, film) ? <button onClick={() => onWatch(league.filmGames?.[filmGameKey(film.season, film.gameId)] ? filmGameKey(film.season, film.gameId) : film.gameId, film.index)}>{film.wholeGame ? 'Open replay' : 'Watch possession'}</button> : <small>Play-by-play unavailable </small>}
@@ -93,7 +93,7 @@ function FilmNotes({ film, onSave }: { film: FilmBookmark; onSave: (note: string
 function SharedClipRow({ clip, onRemove }: { clip: SharedClip; onRemove: () => void }) {
   return <li>
     <p><strong>{clip.title}</strong> · {clip.playerId} · {clip.offense}{clip.defense ? ` vs ${clip.defense}` : ''} · {clip.kind}<br />
-      <small>{clip.season ? formatSeasonYear(clip.season) + ' · ' : ''}{clip.clock}{clip.score ? ` · ${clip.score}` : ''}</small></p>
+      <small>{clip.season ? formatSeason(clip.season) + ' · ' : ''}{clip.clock}{clip.score ? ` · ${clip.score}` : ''}</small></p>
     {clip.tags?.length ? <p className="film-tags">{clip.tags.map(tag => <span key={tag} className="film-tag">#{tag}</span>)}</p> : null}
     {clip.note && <p className="hint-text">{clip.note}</p>}
     {clip.events.length > 0 && <p>{clip.events.join(' · ')}</p>}

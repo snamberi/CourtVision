@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { League } from '../simulation/league';
 import type { PlayerSeason } from '../simulation/types';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import { CURRENT_HISTORICAL_ATTRIBUTES, recordsTendencies, ratingSourceLabel, ratingSourceTag } from '../history/datasetInfo';
 import { realDevelopmentStatus } from '../history/realDevelopment';
 import { calibrateOverall, displayRating } from '../simulation/engine/overall';
@@ -20,7 +20,7 @@ export function RealPlayerFacts({ player, league }: { player: PlayerSeason; leag
           <tr>
             <td>Rating source</td>
             <td>
-              {formatSeasonYear(r.startYear)} reference Overall {displayRating(calibrateOverall(r.ovr))} · {ratingSourceLabel(source)}
+              {formatSeason(r.startYear)} reference Overall {displayRating(calibrateOverall(r.ovr))} · {ratingSourceLabel(source)}
               <span className="origin-tag est">{ratingSourceTag(source)}</span>
             </td>
           </tr>
@@ -57,16 +57,16 @@ export function AwardsByOrigin({ player, league, awardsHistory }: { player: Play
   const simulated = group(awardsHistory.filter(a => !imported.has(a.season) || edited(a.season, a.key)));
   return (
     <div className="awards-by-origin">
-      <h5>Real NBA{start != null ? ` · before ${formatSeasonYear(start)}` : ''} <span className="origin-tag real">Imported</span></h5>
+      <h5>Real NBA{start != null ? ` · before ${formatSeason(start)}` : ''} <span className="origin-tag real">Imported</span></h5>
       {real.length ? (
         <div className="badge-grid">
-          {real.map(g => <span key={g.label} className="badge-chip" tabIndex={0} title={g.items.map(i => `${formatSeasonYear(i.season)}${i.detail ? ` (${i.detail})` : ''}`).join(', ')}>{g.label}{g.items.length > 1 ? ` ×${g.items.length}` : ''}</span>)}
+          {real.map(g => <span key={g.label} className="badge-chip" tabIndex={0} title={g.items.map(i => `${formatSeason(i.season)}${i.detail ? ` (${i.detail})` : ''}`).join(', ')}>{g.label}{g.items.length > 1 ? ` ×${g.items.length}` : ''}</span>)}
         </div>
       ) : <p className="hint-text">No real NBA honours before this league's start.</p>}
       <h5>In this league <span className="origin-tag sim">League history</span></h5>
       {simulated.length ? (
         <div className="badge-grid">
-          {simulated.map(g => <span key={g.label} className="badge-chip" tabIndex={0} title={g.items.map(i => formatSeasonYear(i.season)).join(', ')}>{g.label}{g.items.length > 1 ? ` ×${g.items.length}` : ''}</span>)}
+          {simulated.map(g => <span key={g.label} className="badge-chip" tabIndex={0} title={g.items.map(i => formatSeason(i.season)).join(', ')}>{g.label}{g.items.length > 1 ? ` ×${g.items.length}` : ''}</span>)}
         </div>
       ) : <p className="hint-text">None yet. Awards won in this league are archived after each season's playoffs.</p>}
       {real.some(g => g.label === 'NBA Champion') && <p className="hint-text">Real titles are credited to players whose last regular-season team won the championship (player playoff rosters are not in the data).</p>}

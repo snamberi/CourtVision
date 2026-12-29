@@ -1,5 +1,5 @@
 import { Fold } from './page/Fold';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import { OfficeArt, OfficeFigures } from './OfficeDisplay';
 import { TeamLink } from './TeamLink';
 import { useState } from 'react';
@@ -28,7 +28,7 @@ export function FinancesPage({ league, extras, controlledTeamId, onChange, sandb
   const myTeam = league.teams.find(t => t.teamId === (sandboxMode ? selectedTeamId : controlledTeamId));
   return (
     <div className="league-finances-page office-page">
-      <header className="office-heading"><OfficeArt name="coin" /><div><span className="pixel-eyebrow">{myTeam?.name ?? formatSeasonYear(league.season)}</span><h2 className="page-old-title">Finances</h2></div></header>
+      <header className="office-heading"><OfficeArt name="coin" /><div><span className="pixel-eyebrow">{myTeam?.name ?? formatSeason(league.season)}</span><h2 className="page-old-title">Finances</h2></div></header>
       {myTeam && <OfficeFigures items={[
         ['Player payroll', teamPayroll(extras.contracts, myTeam)],
         ['Cap space', capSpaceRemaining(extras.contracts, myTeam, extras.capSettings)],

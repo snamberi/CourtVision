@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { displayRating } from '../../simulation/engine/overall';
 import type { CareerYear } from '../../career/career';
-import { formatSeasonYear } from '../../simulation/calendar';
+import { formatSeason } from '../../simulation/calendar';
 
 const W = 640, H = 220, PAD = { l: 36, r: 24, t: 24, b: 28 };
 
@@ -30,7 +30,7 @@ export function OverallChart({ years }: { years: CareerYear[] }) {
         {years.map((yr, i) => <circle key={yr.season} cx={x(i)} cy={y(ovr[i])} r={i === peak ? 6 : hover === i ? 5 : 4} className={i === peak ? 'cv-dot peak' : 'cv-dot'} />)}
         <text x={x(peak)} y={y(ovr[peak]) - 11} className="cv-peak-label" textAnchor={peak >= years.length - 2 ? 'end' : peak <= 1 ? 'start' : 'middle'}>Peak {ovr[peak]}</text>
       </svg>
-      {h && <div className="cv-tip" style={{ left: `${Math.min(84, Math.max(16, (x(hover!) / W) * 100))}%` }}><b>{formatSeasonYear(h.season)} · age {h.age}</b><span>{displayRating(h.overall)} OVR · {h.teamName}</span>
+      {h && <div className="cv-tip" style={{ left: `${Math.min(84, Math.max(16, (x(hover!) / W) * 100))}%` }}><b>{formatSeason(h.season)} · age {h.age}</b><span>{displayRating(h.overall)} OVR · {h.teamName}</span>
         <span>{(h.stats.points / Math.max(1, h.stats.gamesPlayed)).toFixed(1)} PTS · {((h.stats.oreb + h.stats.dreb) / Math.max(1, h.stats.gamesPlayed)).toFixed(1)} REB · {(h.stats.ast / Math.max(1, h.stats.gamesPlayed)).toFixed(1)} AST</span></div>}
     </div>
   </figure>;

@@ -13,7 +13,7 @@ import { finalsMVPLine } from '../simulation/awards';
 import { PixelTrophy } from './PixelTrophy';
 import { ChampionshipCelebration, type CelebrationInfo } from './ChampionshipCelebration';
 import type { TrophyKey } from '../simulation/trophies';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import type { AwardSettings } from './LeagueSettingsPage';
 import { PlayoffBracketView } from './PlayoffBracketView';
 import { AwardsNight } from './AwardsNight';
@@ -60,9 +60,9 @@ export function AlmanacPage({ league, extras, awardSettings, onSelectPlayer, you
 
   return <div className="almanac-page">
     <div className="almanac-head"><OfficeArt name="almanac" />
-      <div><span className="pixel-eyebrow">LEAGUE ALMANAC{imported && <span className="origin-tag real">Real NBA · imported</span>}</span><h2>{formatSeasonYear(entry.season)} Season{entry.inProgress && <small className="hint-text"> · in progress</small>}</h2></div>
+      <div><span className="pixel-eyebrow">LEAGUE ALMANAC{imported && <span className="origin-tag real">Real NBA · imported</span>}</span><h2>{formatSeason(entry.season)} Season{entry.inProgress && <small className="hint-text"> · in progress</small>}</h2></div>
       <label className="almanac-season-select">Season <select value={active ?? ''} onChange={e => { setSeason(e.target.value); setSelected(null); }}>
-        {seasons.map(s => <option key={s} value={s}>{formatSeasonYear(s)}</option>)}</select></label>
+        {seasons.map(s => <option key={s} value={s}>{formatSeason(s)}</option>)}</select></label>
     </div>
 
     <section className="almanac-banner">

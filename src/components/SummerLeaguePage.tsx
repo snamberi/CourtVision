@@ -1,7 +1,7 @@
 import { Tip } from './page/Tip';
 import { useState } from 'react';
 import type { League } from '../simulation/league';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatDraftYear } from '../simulation/calendar';
 import { summerStandings, type SummerGame } from '../simulation/draftSeason';
 import { BoxScoreTable } from './BoxScoreTable';
 import { PlayerNameTag } from './PlayerAvatar';
@@ -32,10 +32,10 @@ export function SummerLeaguePage({ league, controlledTeamId, canPlay, busy, onPl
       <section className="dashboard-panel summer-intro">
         <p>After the draft, every team sends its rookies and young players to Summer League. Teams short of players invite undrafted free agents looking for a contract.</p>
         <Tip>Four 40-minute games each, then the two best records play for the title. It's a showcase: results don't change ratings, season stats or contracts.</Tip>
-        {canPlay ? <button className="primary" disabled={busy} onClick={onPlay}>{busy ? 'Playing…' : `Play the ${formatSeasonYear(league.season)} Summer League`}</button>
+        {canPlay ? <button className="primary" disabled={busy} onClick={onPlay}>{busy ? 'Playing…' : `Play the ${formatDraftYear(league.season)} Summer League`}</button>
           : <p className="hint-text">Summer League opens when the draft is complete.</p>}
       </section>
-      {sl && <p className="hint-text">Last played: {formatSeasonYear(sl.season)}, won by {name(sl.championTeamId)}.</p>}
+      {sl && <p className="hint-text">Last played: {formatDraftYear(sl.season)}, won by {name(sl.championTeamId)}.</p>}
     </div>;
   }
 
@@ -49,7 +49,7 @@ export function SummerLeaguePage({ league, controlledTeamId, canPlay, busy, onPl
   return <div className="summer-league">
     {header}
     <section className="summer-banner">
-      <div><PixelTrophy award="champion" size={34} /><div><small>{formatSeasonYear(sl.season)} SUMMER LEAGUE CHAMPIONS</small><b><TeamLink name={name(sl.championTeamId)} /></b>
+      <div><PixelTrophy award="champion" size={34} /><div><small>{formatDraftYear(sl.season)} SUMMER LEAGUE CHAMPIONS</small><b><TeamLink name={name(sl.championTeamId)} /></b>
         {final && <span className="hint-text">Beat {name(final.homeTeamId === sl.championTeamId ? final.awayTeamId : final.homeTeamId)} {Math.max(final.homeScore, final.awayScore)}–{Math.min(final.homeScore, final.awayScore)} in the final</span>}</div></div>
       {sl.mvpId && <div><PixelTrophy award="mvp" size={34} /><div><small>SUMMER LEAGUE MVP</small><button className="prospect-name" onClick={() => onSelectPlayer(sl.mvpId!)}><PlayerNameTag playerId={sl.mvpId} size={26} /></button></div></div>}
       {onContinue && <button className="primary" onClick={onContinue}>Continue to re-signing</button>}

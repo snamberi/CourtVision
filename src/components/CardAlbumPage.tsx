@@ -4,18 +4,18 @@ import { useEffect, useMemo, useState } from 'react';
 import { loadAlbum, loadSets, packsWaiting, openPack, albumStats, ALBUM_EVENT, VARIANT_LABEL, type TradingCard, type Rarity } from '../cards/cards';
 import { PlayerAvatar } from './PlayerAvatar';
 import { ShareCardButton } from './ShareCardButton';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 
 /** One trading card: pixel portrait, name, team colours, the season line, and a frame that shows the variant. */
 export function TradingCardView({ card, onOpen, flip = false }: { card: TradingCard; onOpen?: () => void; flip?: boolean }) {
   const Tag = onOpen ? 'button' : 'div';
   return <Tag className={`tcard tcard-${card.variant} rarity-${card.rarity}${flip ? ' tcard-flip' : ''}`} onClick={onOpen} style={{ ['--tc1' as string]: card.primary, ['--tc2' as string]: card.secondary }}
-    aria-label={`${card.playerId}, ${formatSeasonYear(card.season)} ${card.teamName}, ${VARIANT_LABEL[card.variant]}`}>
+    aria-label={`${card.playerId}, ${formatSeason(card.season)} ${card.teamName}, ${VARIANT_LABEL[card.variant]}`}>
     <span className="tcard-top"><b>{card.abbr}</b><i>{displayRating(card.ovr)}</i></span>
     <span className="tcard-art"><PlayerAvatar playerId={card.playerId} teamId={card.teamId} size={72} jerseyNumber={card.jersey} age={card.age} primaryColor={card.primary} secondaryColor={card.secondary} />
       {card.variant === 'rookie' && <em className="tcard-rc">RC</em>}{card.variant === 'champion' && <em className="tcard-ring">◆</em>}</span>
     <span className="tcard-name">{card.playerId.replace(/ '\d+$/, '')}</span>
-    <span className="tcard-meta">{card.pos} · {formatSeasonYear(card.season)}</span>
+    <span className="tcard-meta">{card.pos} · {formatSeason(card.season)}</span>
     <span className="tcard-stats"><span><b>{card.pts.toFixed(1)}</b>PTS</span><span><b>{card.reb.toFixed(1)}</b>REB</span><span><b>{card.ast.toFixed(1)}</b>AST</span></span>
     <span className="tcard-variant">{VARIANT_LABEL[card.variant]}</span>
   </Tag>;
@@ -55,12 +55,12 @@ export function CardAlbumPage() {
       {cards.length ? <div className="card-grid">{cards.slice(0, 240).map(c => <TradingCardView key={c.id} card={c} onOpen={() => setOpen(c)} />)}</div>
         : <p className="empty-state">No cards yet. Finish a season in any league and your roster's cards arrive, with packs to open.</p>}
     </> : <div className="card-sets">{setRows.length ? setRows.slice(0, 120).map(({ s, have }) => <div key={s.key} className={have === s.ids.length ? 'done' : ''}>
-      <b>{s.teamName}</b><small>{formatSeasonYear(s.season)}</small><span className="card-set-bar"><i style={{ width: `${have / s.ids.length * 100}%` }} /></span><em>{have}/{s.ids.length}</em></div>)
+      <b>{s.teamName}</b><small>{formatSeason(s.season)}</small><span className="card-set-bar"><i style={{ width: `${have / s.ids.length * 100}%` }} /></span><em>{have}/{s.ids.length}</em></div>)
       : <p className="empty-state">Team sets appear after your first finished season.</p>}</div>}
     {open && <div className="card-zoom" role="dialog" aria-modal="true" aria-label={open.playerId} onClick={e => { if (e.target === e.currentTarget) setOpen(null); }}>
       <div className="card-zoom-box"><TradingCardView card={open} />
-        <div className="contest-actions"><ShareCardButton label="Share card" fileName={`card-${open.playerId.replace(/\W+/g, '-')}-${formatSeasonYear(open.season)}.png`} text={`${open.playerId} · ${VARIANT_LABEL[open.variant]} · Court Vision`}
-          spec={{ kicker: `${formatSeasonYear(open.season)} · ${VARIANT_LABEL[open.variant].toUpperCase()}`, title: open.playerId.replace(/ '\d+$/, ''), subtitle: `${open.teamName} · ${open.pos}`,
+        <div className="contest-actions"><ShareCardButton label="Share card" fileName={`card-${open.playerId.replace(/\W+/g, '-')}-${formatSeason(open.season)}.png`} text={`${open.playerId} · ${VARIANT_LABEL[open.variant]} · Court Vision`}
+          spec={{ kicker: `${formatSeason(open.season)} · ${VARIANT_LABEL[open.variant].toUpperCase()}`, title: open.playerId.replace(/ '\d+$/, ''), subtitle: `${open.teamName} · ${open.pos}`,
             stats: [{ label: 'OVR', value: String(displayRating(open.ovr)) }, { label: 'PTS', value: open.pts.toFixed(1) }, { label: 'REB', value: open.reb.toFixed(1) }, { label: 'AST', value: open.ast.toFixed(1) }],
             badge: open.rarity.toUpperCase(), avatar: { playerId: open.playerId, jersey: open.jersey ?? undefined, primary: open.primary, secondary: open.secondary },
             accent: open.rarity === 'legendary' ? 'gold' : open.rarity === 'epic' ? 'red' : open.rarity === 'rare' ? 'green' : 'orange' }} />

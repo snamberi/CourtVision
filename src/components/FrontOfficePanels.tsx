@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { LEGACY_EVENT, legacyTotals, readLegacy, type GmLegacy } from '../storage/gmLegacy';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import {
   ACHIEVEMENTS, ACHIEVEMENT_BY_ID, isOfficialLeague, OWNER_STYLE_BLURB, OWNER_STYLE_LABEL, goalProgress, projectedSecurity, securityLabel,
   type GoalStatus, type OwnerReview, type ReviewOutcome,
@@ -95,7 +95,7 @@ export function GmOfficePage({ league, extras, onAcceptOffer, onSpectate, onTogg
       </section>
 
       <section className="dashboard-panel">
-        <h5>{formatSeasonYear(league.season)} goals</h5>
+        <h5>{formatSeason(league.season)} goals</h5>
         {team ? <GoalList league={league} extras={extras} /> : <p className="hint-text">No team, no goals.</p>}
         <label className="fo-toggle"><input type="checkbox" checked={fo.firingEnabled && !sandbox} disabled={sandbox} onChange={e => onToggleFiring(e.target.checked)} />
           The owner can fire me{sandbox ? ' (off in Sandbox mode)' : ''}</label>
@@ -114,10 +114,10 @@ export function GmOfficePage({ league, extras, onAcceptOffer, onSpectate, onTogg
         const got = fo.achievements[a.id];
         const elsewhere = !got ? legacy.achievements[a.id] : undefined;
         const hidden = !got && !elsewhere && a.secret;
-        return <li key={a.id} className={got ? (official ? 'got' : 'got void') : elsewhere ? 'elsewhere' : 'locked'} title={got ? `Unlocked ${formatSeasonYear(got.season)}${got.teamName ? ` with ${got.teamName}` : ''}` : elsewhere ? `Earned in ${elsewhere.leagueName}` : 'Locked'}>
+        return <li key={a.id} className={got ? (official ? 'got' : 'got void') : elsewhere ? 'elsewhere' : 'locked'} title={got ? `Unlocked ${formatSeason(got.season)}${got.teamName ? ` with ${got.teamName}` : ''}` : elsewhere ? `Earned in ${elsewhere.leagueName}` : 'Locked'}>
           <PixelTrophy award={a.icon} size={28} dim={!got && !elsewhere} />
           <div><b>{hidden ? '???' : a.name}</b><small>{hidden ? 'A secret achievement.' : a.description}</small>
-            {got && <small className="fo-ach-when">{formatSeasonYear(got.season)}{got.teamName ? ` · ${got.teamName}` : ''}{official ? '' : ' · not counted (Sandbox)'}</small>}
+            {got && <small className="fo-ach-when">{formatSeason(got.season)}{got.teamName ? ` · ${got.teamName}` : ''}{official ? '' : ' · not counted (Sandbox)'}</small>}
             {elsewhere && <small className="fo-ach-elsewhere">Earned in another league: {elsewhere.leagueName}</small>}</div>
         </li>;
       })}</ul>
@@ -127,7 +127,7 @@ export function GmOfficePage({ league, extras, onAcceptOffer, onSpectate, onTogg
 
     {events.length > 0 && <section className="dashboard-panel">
       <h5>Front office news</h5>
-      <ul className="fo-events">{events.map(e => <li key={`${e.season}-${e.order}`}><small>{formatSeasonYear(e.season)}</small> {e.headline}</li>)}</ul>
+      <ul className="fo-events">{events.map(e => <li key={`${e.season}-${e.order}`}><small>{formatSeason(e.season)}</small> {e.headline}</li>)}</ul>
     </section>}
   </div>;
 }
@@ -171,7 +171,7 @@ export function OwnerReviewDialog({ review, newAchievements, onClose }: { review
   useEffect(() => { const el = dialog.current!; if (!el.open) el.showModal(); ok.current?.focus(); return () => el.close(); }, []);
   const delta = review.securityAfter - review.securityBefore;
   return <dialog ref={dialog} className={`pixel-confirm fo-dialog fo-review fo-review--${review.outcome}`} aria-labelledby={titleId} onCancel={e => { e.preventDefault(); onClose(); }}>
-    <div className="pixel-confirm-heading"><PixelTrophy award="eoy" size={30} /><h2 id={titleId}>Owner's review · {formatSeasonYear(review.season)}</h2></div>
+    <div className="pixel-confirm-heading"><PixelTrophy award="eoy" size={30} /><h2 id={titleId}>Owner's review · {formatSeason(review.season)}</h2></div>
     <div className="pixel-confirm-body">
       <p className="fo-review-verdict"><span className={`fo-outcome fo-outcome--${review.outcome}`}>{OUTCOME_TEXT[review.outcome]}</span> {review.note}</p>
       <p className="hint-text">{review.teamName}: {review.wins}–{review.losses}, {review.finish}.</p>
@@ -209,7 +209,7 @@ export function LegacyPanel({ legacy, table }: { legacy: GmLegacy; /** Only the 
       {!table && <p className="fo-career-line"><b>{t.wins}–{t.losses}</b> <span className="hint-text">{t.seasons} season{t.seasons === 1 ? '' : 's'} · {t.titles} title{t.titles === 1 ? '' : 's'} · {t.leagues} league{t.leagues === 1 ? '' : 's'} · {t.achievements} / {ACHIEVEMENTS.length} achievements</span></p>}
       <div className="finances-table-wrap"><table className="db-table stat-line-table">
         <thead><tr><th>League</th><th>Teams</th><th>Seasons</th><th>W</th><th>L</th><th>Titles</th><th>Last season</th></tr></thead>
-        <tbody>{leagues.map(l => <tr key={l.saveId}><td>{l.name}</td><td>{l.teams.join(', ')}</td><td>{l.seasons}</td><td>{l.wins}</td><td>{l.losses}</td><td>{l.titles}</td><td>{formatSeasonYear(l.lastSeason)}</td></tr>)}</tbody>
+        <tbody>{leagues.map(l => <tr key={l.saveId}><td>{l.name}</td><td>{l.teams.join(', ')}</td><td>{l.seasons}</td><td>{l.wins}</td><td>{l.losses}</td><td>{l.titles}</td><td>{formatSeason(l.lastSeason)}</td></tr>)}</tbody>
       </table></div>
     </> : <p className="hint-text">Finish a season in a league without Sandbox to start your all-leagues record.</p>}
   </section>;
@@ -227,7 +227,7 @@ export function GmCareerTable({ league }: { league: League }) {
     <div className="finances-table-wrap"><table className="db-table stat-line-table fo-career">
       <thead><tr><th>Season</th><th>Team</th><th>W</th><th>L</th><th>Finish</th><th>Goals</th><th>Security</th><th>Review</th></tr></thead>
       <tbody>{[...career].reverse().map(r => <tr key={`${r.season}-${r.teamId}`}>
-        <td>{formatSeasonYear(r.season)}</td><td>{r.teamName}</td><td>{r.wins}</td><td>{r.losses}</td><td>{r.finish}</td>
+        <td>{formatSeason(r.season)}</td><td>{r.teamName}</td><td>{r.wins}</td><td>{r.losses}</td><td>{r.finish}</td>
         <td>{r.goals.filter(g => g.met).length}/{r.goals.length}</td>
         <td>{r.securityBefore} → {r.securityAfter}</td>
         <td><span className={`fo-outcome fo-outcome--${r.outcome}`}>{OUTCOME_TEXT[r.outcome]}</span>{r.unofficial && <span className="fo-unofficial-tag" title="Sandbox was used: not counted">Unofficial</span>}</td>

@@ -1,5 +1,5 @@
 import { Tip } from './page/Tip';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason, formatSeasonYear } from '../simulation/calendar';
 import { TeamLink } from './TeamLink';
 import { useMemo, useState } from 'react';
 import type { League } from '../simulation/league';
@@ -60,13 +60,13 @@ export function HallOfFamePage({ league, onSelectPlayer }: Props) {
           <div className="hof-card-header"><button className="link-button hof-name" onClick={() => onSelectPlayer(career.playerId)}>{career.playerId}</button><span className="hof-score">{career.score}</span></div>
           <p className="hint-text">Retired {formatSeasonYear(career.finalSeason)} · No recorded championship</p>
           <ul className="hof-resume">{career.resume.map((line, i) => <li key={i}>{line}</li>)}</ul>
-          <h5>Closest recorded runs</h5>{runs.length ? <ul>{runs.slice(0, 5).map((run, i) => <li key={`${run.season}:${run.teamName}:${i}`}>{formatSeasonYear(run.season)} · {run.teamName} · {run.finish}{run.opponent ? ` · lost to ${run.opponent}${run.result ? ` ${run.result}` : ''}` : ''}</li>)}</ul> : <p className="hint-text">No team playoff runs are available in the archived roster data.</p>}
+          <h5>Closest recorded runs</h5>{runs.length ? <ul>{runs.slice(0, 5).map((run, i) => <li key={`${run.season}:${run.teamName}:${i}`}>{formatSeason(run.season)} · {run.teamName} · {run.finish}{run.opponent ? ` · lost to ${run.opponent}${run.result ? ` ${run.result}` : ''}` : ''}</li>)}</ul> : <p className="hint-text">No team playoff runs are available in the archived roster data.</p>}
         </article>)}</div>}
       </section> : view === 'ballots' ? (
         classes.length === 0 ? <p className="empty-state">The first vote comes after the first completed season.</p> : (
           <div className="hof-ballots">{[...classes].reverse().map(c => (
             <div key={c.season} className="hof-ballot">
-              <h5>{formatSeasonYear(c.season)} vote</h5>
+              <h5>{formatSeason(c.season)} vote</h5>
               {c.ballot.length === 0 ? <p className="hint-text">Nobody eligible.</p> : <table className="db-table"><tbody>{c.ballot.map(b => (
                 <tr key={b.playerId} className={b.inducted ? 'hof-yes' : ''}>
                   <td className="col-name"><button className="link-button" onClick={() => onSelectPlayer(b.playerId)}>{b.playerId}</button></td>

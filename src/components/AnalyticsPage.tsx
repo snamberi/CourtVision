@@ -1,6 +1,6 @@
 import { Tip } from './page/Tip';
 import { displayRating } from '../simulation/engine/overall';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import { TeamLink } from './TeamLink';
 import { useMemo, useState } from 'react';
 import type { League } from '../simulation/league';
@@ -127,7 +127,7 @@ export function AnalyticsPage({ league, onSelectPlayer }: Props) {
                 <tr key={r.playerId + r.finalSeason}>
                   <td>{r.playerId}</td>
                   <td><TeamLink name={r.finalTeamName} /></td>
-                  <td>{formatSeasonYear(r.finalSeason)}</td>
+                  <td>{formatSeason(r.finalSeason)}</td>
                   <td>{r.finalAge}</td>
                   <td>{displayRating(r.finalOverall)}</td>
                 </tr>

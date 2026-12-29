@@ -6,7 +6,7 @@ import { coachLook } from '../visuals/coachLook';
 import { useTeamIdentity } from '../visuals/TeamIdentityContext';
 import { CoachFigure } from './CoachFigure';
 import { TeamLogo } from './TeamLogo';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 
 function RivalCard({ league, extras, rival }: { league: League; extras: GMLeagueExtras; rival: RivalGM }) {
   const team = league.teams.find(t => t.teamId === rival.teamId);
@@ -26,7 +26,7 @@ function RivalCard({ league, extras, rival }: { league: League; extras: GMLeague
     <p><b>{relationLabel(rival.relation)}</b> <small>({rival.relation > 0 ? '+' : ''}{rival.relation})</small></p>
     <blockquote>{rivalQuote(rival)}</blockquote>
     <p><b>His agenda:</b> {agenda.text}</p>
-    {rival.memory.length > 0 ? <ul className="gm-rival-memory">{[...rival.memory].reverse().map((m, i) => <li key={i} className={m.delta < 0 ? 'bad' : 'good'}><small>{formatSeasonYear(m.season)}</small> {m.text} <em>{m.delta > 0 ? '+' : ''}{m.delta}</em></li>)}</ul>
+    {rival.memory.length > 0 ? <ul className="gm-rival-memory">{[...rival.memory].reverse().map((m, i) => <li key={i} className={m.delta < 0 ? 'bad' : 'good'}><small>{formatSeason(m.season)}</small> {m.text} <em>{m.delta > 0 ? '+' : ''}{m.delta}</em></li>)}</ul>
       : <p className="hint-text">No deals with you yet. He'll remember the first one.</p>}
   </article>;
 }

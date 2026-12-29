@@ -1,7 +1,7 @@
 import { useContext } from 'react';
 import { LeagueAwardContext } from './AwardStudio';
 import { awardDefinition } from '../simulation/awardStudio';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import { TROPHY_ORDER } from '../simulation/trophies';
 import { PixelTrophy } from './PixelTrophy';
 
@@ -16,7 +16,7 @@ export function TrophyShelf({ entries, empty, size = 40 }: { entries: ShelfEntry
   return <div className="trophy-shelf" role="list">
     {groups.map(g => {
       const definition = awardDefinition(league, g.key);
-      const detail = g.items.map(e => `${formatSeasonYear(e.season)}${e.who ? ` — ${e.who}` : ''}`).join('\n');
+      const detail = g.items.map(e => `${formatSeason(e.season)}${e.who ? ` — ${e.who}` : ''}`).join('\n');
       return <div key={g.key} className={`trophy-slot${definition.prestige >= 8 ? ' trophy-slot--major' : ''}`} role="listitem" title={`${definition.name}\n${detail}`} tabIndex={0} aria-label={`${definition.name}: ${g.items.length}. ${detail.replace(/\n/g, ', ')}`}>
         <PixelTrophy award={g.key} size={size} />
         {g.items.length > 1 && <span className="trophy-count">×{g.items.length}</span>}

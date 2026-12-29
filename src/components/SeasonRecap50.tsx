@@ -1,4 +1,4 @@
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import { useEffect, useMemo, useState } from 'react';
 import type { League } from '../simulation/league';
 import { computeStandings } from '../simulation/league';
@@ -7,7 +7,7 @@ import { resolveTeamIdentity } from '../simulation/teamIdentity';
 
 export function SeasonRecap50({ league, teamId }: { league: League; teamId: string }) {
   const [season, setSeason] = useState(league.franchiseHistory?.at(-1)?.season ?? league.season ?? '');
-  const displaySeason = formatSeasonYear(season);
+  const displaySeason = formatSeason(season);
   const [headline, setHeadline] = useState(''), [image, setImage] = useState(''), [status, setStatus] = useState('');
   const recap = useMemo(() => {
     const record = league.franchiseHistory?.find(r => r.season === season), team = league.teams.find(t => t.teamId === teamId);
@@ -35,5 +35,5 @@ export function SeasonRecap50({ league, teamId }: { league: League; teamId: stri
     text(recap.best ? `BIG NIGHT: ${recap.best.playerId} — ${recap.best.points} PTS` : `YOUR LEAGUE. YOUR LEGACY.`, 70, 575, 25, '#edc66b');
     text('courtvisiongame.com', 70, 630, 20, '#c6d7e9'); setImage(canvas.toDataURL('image/png'));
   }, [recap, displaySeason, headline]);
-  return <section><h4>Share your season</h4><div className="studio-toolbar"><label>Season <select value={season} onChange={e => setSeason(e.target.value)}>{[...new Set([league.season ?? '', ...(league.franchiseHistory ?? []).map(r => r.season)])].map(y => <option key={y} value={y}>{formatSeasonYear(y)}</option>)}</select></label><label>Headline <input value={headline} maxLength={80} onChange={e => setHeadline(e.target.value)} placeholder="Choose your headline" /></label></div>{image && <img className="recap50-preview" src={image} alt={`${displaySeason} season recap for ${recap.title}`} />}<div className="studio-toolbar"><button disabled={!image} onClick={() => { const a = document.createElement('a'); a.href = image; a.download = `CourtVision-${displaySeason}-recap.png`; a.click(); }}>Download PNG</button><button disabled={!image} onClick={async () => { try { const blob = await (await fetch(image)).blob(); const file = new File([blob], 'CourtVision-season.png', { type: 'image/png' }); if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: `${recap.title} · ${displaySeason}` }); else setStatus('Download the PNG to share it in your favorite app.'); } catch (e) { if (!(e instanceof DOMException && e.name === 'AbortError')) setStatus('Sharing is unavailable. Download the PNG instead.'); } }}>Share card</button></div>{status && <p role="status">{status}</p>}</section>;
+  return <section><h4>Share your season</h4><div className="studio-toolbar"><label>Season <select value={season} onChange={e => setSeason(e.target.value)}>{[...new Set([league.season ?? '', ...(league.franchiseHistory ?? []).map(r => r.season)])].map(y => <option key={y} value={y}>{formatSeason(y)}</option>)}</select></label><label>Headline <input value={headline} maxLength={80} onChange={e => setHeadline(e.target.value)} placeholder="Choose your headline" /></label></div>{image && <img className="recap50-preview" src={image} alt={`${displaySeason} season recap for ${recap.title}`} />}<div className="studio-toolbar"><button disabled={!image} onClick={() => { const a = document.createElement('a'); a.href = image; a.download = `CourtVision-${displaySeason}-recap.png`; a.click(); }}>Download PNG</button><button disabled={!image} onClick={async () => { try { const blob = await (await fetch(image)).blob(); const file = new File([blob], 'CourtVision-season.png', { type: 'image/png' }); if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: `${recap.title} · ${displaySeason}` }); else setStatus('Download the PNG to share it in your favorite app.'); } catch (e) { if (!(e instanceof DOMException && e.name === 'AbortError')) setStatus('Sharing is unavailable. Download the PNG instead.'); } }}>Share card</button></div>{status && <p role="status">{status}</p>}</section>;
 }

@@ -779,6 +779,13 @@ function prepareGame(league: League, idx: number, seedBase: number, injuries: Re
   return { league, prepared: { idx, input, homeAvailableIds: homeAvailable.map((s) => s.playerId) } };
 }
 
+/** One coming game exactly as it would be set up tonight (injuries, rest, rotation, home edge), for a win chance before
+ * tip-off. Nothing is played and the league isn't changed. */
+export function previewGameInput(league: League, gameId: string): PreparedGame['input'] | null {
+  const idx = league.schedule.findIndex(g => g.id === gameId && !g.played);
+  return idx < 0 ? null : prepareGame(league, idx, 0, league.injuries ?? {}, undefined, undefined, true).prepared.input;
+}
+
 /** Applies a finished game: injuries, chemistry, calendar, stats and records, then post-game development and rotation review. */
 function commitGame(league: League, prepared: PreparedGame, result: GameResult, evidence?: GameEvidence, feats?: import('./gameFeats').GameFeatsRecord, privateSchedule = false, compact = false): League {
   const { idx } = prepared;

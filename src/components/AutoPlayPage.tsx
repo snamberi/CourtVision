@@ -6,7 +6,7 @@ import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
 import type { AwardSettings } from './LeagueSettingsPage';
 import type { AutoPlayLogRow, AutoPlayProgress, AutoPlayStartArgs } from '../workers/useBackgroundJobs';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 
 interface Props {
   league: League;
@@ -80,7 +80,7 @@ export function AutoPlayPage({
             <tbody>
               {log.map((row, i) => (
                 <tr key={i}>
-                  <td>{formatSeasonYear(row.season)}</td>
+                  <td>{formatSeason(row.season)}</td>
                   <td><TeamLink name={row.summary.championTeamName ?? '—'} /></td>
                   <td>{row.summary.mvpPlayerId ?? '—'}</td>
                   <td>{row.summary.allStarGameMVPPlayerId ?? '—'}</td>

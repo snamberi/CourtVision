@@ -8,7 +8,7 @@ import type { AwardBallotKey, AwardVote, AwardWinner, SeasonAwards, StatSnapshot
 import { savedVoteRows, voteRows, type VoteRow } from '../simulation/almanac';
 import { VoterSplit } from './VoterSplit';
 import { UnanimousTag } from './UnanimousTag';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason, formatSeasonYear } from '../simulation/calendar';
 import { awardDefinition } from '../simulation/awardStudio';
 import { TROPHIES, type TrophyKey } from '../simulation/trophies';
 import { PlayerAvatar, PlayerNameTag } from './PlayerAvatar';
@@ -146,7 +146,7 @@ export function AwardsNight({ league, extras, awards, season, fmvp, onSelectPlay
       <div className="an-beams" aria-hidden="true"><i /><i /></div>
       <div className="an-intro-trophies" aria-hidden="true">{(['roy', 'dpoy', 'mvp', 'fmvp', 'coy'] as const).map((k, i) => <PixelTrophy key={k} award={k} size={k === 'mvp' ? 64 : 40} className={`an-float an-float-${i}`} />)}</div>
       <span className="pixel-eyebrow">LIVE FROM THE LEAGUE BALLROOM</span>
-      <h2>The {formatSeasonYear(season)} Awards</h2>
+      <h2>The {formatSeason(season)} Awards</h2>
       <p className="hint-text">{awardsCount} trophies and {steps.filter(s => s.kind === 'teams').length} team selections. The major awards were decided by a 100-member media panel of four kinds of voter{awards.votes ? '' : ' (vote shares for this season are estimated)'}; Executive of the Year by the league's front offices.</p>
       <button className="primary" onClick={() => go(1)}>Raise the curtain</button>
     </div>;
@@ -247,9 +247,9 @@ export function AwardsNight({ league, extras, awards, season, fmvp, onSelectPlay
   }
 
   return <div className="awards-night-backdrop" role="presentation" onKeyDown={e => { if (e.key === 'ArrowRight') go(index + 1); if (e.key === 'ArrowLeft') go(index - 1); }}>
-    <div className="awards-night" role="dialog" aria-modal="true" aria-label={`${formatSeasonYear(season)} awards night`} tabIndex={-1} ref={dialog}>
+    <div className="awards-night" role="dialog" aria-modal="true" aria-label={`${formatSeason(season)} awards night`} tabIndex={-1} ref={dialog}>
       <header className="awards-night-head">
-        <span className="pixel-eyebrow">{formatSeasonYear(season)} AWARDS NIGHT</span>
+        <span className="pixel-eyebrow">{formatSeason(season)} AWARDS NIGHT</span>
         <span className="awards-night-progress" aria-label={`Step ${index + 1} of ${steps.length}`}>{steps.map((_, i) => <i key={i} className={i < index ? 'done' : i === index ? 'now' : ''} />)}</span>
         <label className="an-program">Program <select value={index} onChange={e => go(Number(e.target.value))}>{program.map(p => <option key={p.i} value={p.i}>{p.label}</option>)}</select></label>
         <button onClick={onClose} aria-label="Close awards night">✕</button>

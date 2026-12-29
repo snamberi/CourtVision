@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { universeSeasonList, type UniverseChapter, type UniverseSeason } from '../../career/universe';
 import type { League } from '../../simulation/league';
 import { stories50, tradeAssetLabel50 } from '../../simulation/leagueStories50';
-import { formatSeasonYear } from '../../simulation/calendar';
+import { formatDraftYear, formatSeason, formatSeasonYear } from '../../simulation/calendar';
 import { BoxScoreTable } from '../BoxScoreTable';
 import { StandingsPage } from '../StandingsPage';
 import './universeLeague.css';
@@ -26,29 +26,29 @@ export function UniverseLeague({ league, lastUniverseSeason, earlierSeasons, pla
   const teamName = (id: string) => names.get(id) ?? league.teams.find(t => t.teamId === id)?.name ?? id;
   const query = search.trim().toLowerCase();
   const matches = (...terms: (string | undefined)[]) => !query || terms.join(' ').toLowerCase().includes(query);
-  const years = timeline?.filter(year => matches(formatSeasonYear(year.season), year.teamName, year.finish, ...year.awards.map(award => award.label))) ?? [];
+  const years = timeline?.filter(year => matches(formatSeason(year.season), formatSeasonYear(year.season), year.teamName, year.finish, ...year.awards.map(award => award.label))) ?? [];
   const trades = stories50(league).trades.filter(trade =>
     [...trade.fromA, ...trade.fromB].some(asset => asset.kind === 'player' && asset.id === playerId)
-    && matches(formatSeasonYear(trade.season), teamName(trade.teamA), teamName(trade.teamB), ...trade.fromA.map(tradeAssetLabel50), ...trade.fromB.map(tradeAssetLabel50)));
-  const games = (selected?.games ?? []).filter(entry => matches(formatSeasonYear(selected?.season), teamName(entry.away.teamId), teamName(entry.home.teamId), entry.stage ?? 'Regular season'));
+    && matches(formatSeason(trade.season), formatSeasonYear(trade.season), teamName(trade.teamA), teamName(trade.teamB), ...trade.fromA.map(tradeAssetLabel50), ...trade.fromB.map(tradeAssetLabel50)));
+  const games = (selected?.games ?? []).filter(entry => matches(formatSeason(selected?.season), formatSeasonYear(selected?.season), teamName(entry.away.teamId), teamName(entry.home.teamId), entry.stage ?? 'Regular season'));
   const game = games.find(entry => entry.id === gameId) ?? games.at(-1);
 
   return <section className="cv-panel universe-league" aria-label="Universe league">
     <label>Search career history <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Season, team, award, or trade" /></label>
     {(draft || timeline?.length) && <details className="franchise-disclosure">
       <summary>Career timeline</summary>
-      {draft && matches(formatSeasonYear(draft.season), draft.teamName, 'draft') && <p>{formatSeasonYear(draft.season)} · {draft.pick == null ? 'Undrafted' : `Drafted #${draft.pick} by ${draft.teamName}`}</p>}
+      {draft && matches(formatDraftYear(draft.season), draft.teamName, 'draft') && <p>{formatDraftYear(draft.season)} draft · {draft.pick == null ? 'Undrafted' : `Drafted #${draft.pick} by ${draft.teamName}`}</p>}
       <ol>{years.map(year => <li key={year.season}>
-        <b>{formatSeasonYear(year.season)} · {year.teamName}</b>
+        <b>{formatSeason(year.season)} · {year.teamName}</b>
         {year.finish && ` · ${year.finish}`}{year.awards.length > 0 && ` · ${year.awards.map(award => award.label).join(', ')}`}
         {seasons.some(row => row.season === year.season && row.games.length > 0) &&
           <button className="link-button" onClick={() => { setSeasonChoice(year.season); setGameId(''); }}>Show box scores</button>}
       </li>)}</ol>
     </details>}
     {seasons.length > 1 && <label>Playing season <select value={season ?? ''} onChange={e => { setSeasonChoice(e.target.value); setGameId(''); }}>
-      {seasons.map(entry => <option key={entry.season} value={entry.season}>{entry.season ? formatSeasonYear(entry.season) : 'Playing season'}</option>)}
+      {seasons.map(entry => <option key={entry.season} value={entry.season}>{entry.season ? formatSeason(entry.season) : 'Playing season'}</option>)}
     </select></label>}
-    {season && <h3 className="hunt-subhead">{formatSeasonYear(season)} league results</h3>}
+    {season && <h3 className="hunt-subhead">{formatSeason(season)} league results</h3>}
     {record?.championTeamName && <p>Champions · <b>{record.championTeamName}</b></p>}
     {standings.length > 0 ? <div className="universe-table">
       <table className="standings-table">
@@ -61,7 +61,7 @@ export function UniverseLeague({ league, lastUniverseSeason, earlierSeasons, pla
     </div> : <div className="universe-table"><StandingsPage league={league} /></div>}
     <h3 className="hunt-subhead">Playing career trades</h3>
     {trades.length ? <ul>{trades.map(trade => <li key={trade.id}>
-      <strong>{formatSeasonYear(trade.season)} · {teamName(trade.teamA)} and {teamName(trade.teamB)}</strong>
+      <strong>{formatSeason(trade.season)} · {teamName(trade.teamA)} and {teamName(trade.teamB)}</strong>
       <div>{teamName(trade.teamA)} sent {trade.fromA.map(tradeAssetLabel50).join(', ') || 'no players or picks'}.</div>
       <div>{teamName(trade.teamB)} sent {trade.fromB.map(tradeAssetLabel50).join(', ') || 'no players or picks'}.</div>
     </li>)}</ul> : <p>{query ? 'No matching trades.' : `No trades involving ${playerId} have been recorded.`}</p>}

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { CAREER_RACES, seasonCompetition, type CareerTeammate } from '../../career/competition';
 import type { CareerMeta } from '../../career/career';
 import { awardOptions, awardRaceStandings, RACE_LABELS, type RaceKey } from '../../simulation/awards';
-import { formatSeasonYear } from '../../simulation/calendar';
+import { formatSeason } from '../../simulation/calendar';
 import { calculateOverall, displayRating } from '../../simulation/engine/overall';
 import type { League, LeagueTeam } from '../../simulation/league';
 import { statsWithTeam } from '../../simulation/stints';
@@ -56,8 +56,8 @@ export function CareerCompetition({ meta, league, live = false }: {
       <h3>Career competition</h3>
       {selection &&
       <label>Season <select value={selection} onChange={event => setChoice(event.target.value)}>
-        {canShowLive && <option value="live">{formatSeasonYear(league?.season)} · Current season</option>}
-        {years.map(row => <option key={row.season} value={row.season}>{formatSeasonYear(row.season)} · {row.teamName}</option>)}
+        {canShowLive && <option value="live">{formatSeason(league?.season)} · Current season</option>}
+        {years.map(row => <option key={row.season} value={row.season}>{formatSeason(row.season)} · {row.teamName}</option>)}
       </select></label>}
     </header>
     {selection ? <>

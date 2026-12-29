@@ -13,7 +13,7 @@ import type { PlayerSeason, SeasonStatTotals } from '../simulation/types';
 import { resolveTeamIdentity } from '../simulation/teamIdentity';
 import { useTeamIdentity } from '../visuals/TeamIdentityContext';
 import { TeamLogo } from './TeamLogo';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason, formatSeasonYear } from '../simulation/calendar';
 import { seasonAdvancedWithStints, regularSeasonContext } from '../simulation/advancedStats';
 import { buildTeamSeasonSummaries } from '../simulation/seasonTransition';
 import { primaryPosition } from '../simulation/teamStatus';
@@ -105,7 +105,7 @@ export function TeamHistoryPage({ league, extras, initialTeamId, onSelectPlayer,
       {titles.length === 0 && retired.length === 0 && cups.length === 0 ? <p className="hint-text">No banners yet. Win a title or retire a legend's number to raise one.</p> : <div className="banner-row">
         {teamDynasties.map(d => <DynastyBanner key={d.from} identity={identity} from={formatSeasonYear(d.from)} to={formatSeasonYear(d.to)} titles={d.titles.length} />)}
         {titles.map(s => <TitleBanner key={s.season} identity={identity} year={formatSeasonYear(s.season)} />)}
-        {cups.map(season => <CupBanner key={`cup-${season}`} identity={identity} year={formatSeasonYear(season)} />)}
+        {cups.map(season => <CupBanner key={`cup-${season}`} identity={identity} year={formatSeason(season)} />)}
         {retired.map(j => <button key={j.number} className="banner-button" onClick={() => onSelectPlayer(j.playerId)} title={`${j.playerId} — retired ${formatSeasonYear(j.season)}`}><JerseyBanner identity={identity} number={j.number} name={j.playerId} years={formatSeasonYear(j.season)} /></button>)}
       </div>}
     </section>
@@ -118,7 +118,7 @@ export function TeamHistoryPage({ league, extras, initialTeamId, onSelectPlayer,
       <div><small>RECORD</small><b>{known.length ? `${wins}–${losses}` : '—'}</b></div>
       <div><small>PLAYOFFS</small><b>{playoffs}</b></div>
       <div><small>TITLES</small><b>{titles.length}</b></div>
-      <div><small>BEST SEASON</small><b>{best ? `${best.wins}–${best.losses}` : '—'}</b>{best && <small>{formatSeasonYear(best.season)}</small>}</div>
+      <div><small>BEST SEASON</small><b>{best ? `${best.wins}–${best.losses}` : '—'}</b>{best && <small>{formatSeason(best.season)}</small>}</div>
     </div>
     <section className="history-rivals"><h4>Rivalries</h4>
       {rivals.length === 0 ? <Tip>No rivalries yet. Playoff meetings, close games and trades between teams build them over time.</Tip>
@@ -128,16 +128,16 @@ export function TeamHistoryPage({ league, extras, initialTeamId, onSelectPlayer,
               <td className={`rival-level rival-${(r.level ?? 'none').replace(/\s/g, '-').toLowerCase()}`}>{r.level ?? 'Building'}</td>
               <td>{us ? r.winsA : r.winsB}–{us ? r.winsB : r.winsA}</td><td>{r.closeGames}</td>
               <td>{r.series ? `${us ? r.seriesWinsA : r.seriesWinsB}–${us ? r.seriesWinsB : r.seriesWinsA}` : '—'}{r.gameSevens ? <small> · {r.gameSevens} Game 7{r.gameSevens > 1 ? 's' : ''}</small> : null}</td>
-              <td>{last ? `${formatSeasonYear(last.season)} · ${last.winner === team.teamId ? 'won' : 'lost'}` : '—'}</td>
+              <td>{last ? `${formatSeason(last.season)} · ${last.winner === team.teamId ? 'won' : 'lost'}` : '—'}</td>
               <td><span className="heat-bar" title={r.total.toFixed(1)}><span style={{ width: `${Math.min(100, r.total / 45 * 100)}%` }} /></span></td></tr>; })}</tbody></table></div>}
     </section>
     <section><h4>Season by season</h4>
-      {seasons.some(s => s.imported) && <p className="hint-text">Seasons before {formatSeasonYear(String(league.historical?.startYear ?? ''))} are real NBA results (records, ratings, playoff qualification and titles; playoff rounds and rosters are in the NBA History archive). Franchise leaders below count seasons played in this league.</p>}
+      {seasons.some(s => s.imported) && <p className="hint-text">Seasons before {formatSeason(String(league.historical?.startYear ?? ''))} are real NBA results (records, ratings, playoff qualification and titles; playoff rounds and rosters are in the NBA History archive). Franchise leaders below count seasons played in this league.</p>}
       {seasons.length === 0 ? <p className="empty-state">No seasons yet.</p> : <div className="stat-table-scroll"><table className="db-table stat-line-table history-table">
         <thead><tr><th>Season</th><th>W</th><th>L</th><th>Win%</th><th>ORtg</th><th>DRtg</th><th>Playoffs</th><th className="col-name">Best player</th><th /></tr></thead>
         <tbody>{[...seasons].reverse().map(s => { const top = s.roster[0]; const isOpen = open === s.season; return <Fragment key={s.season}>
           <tr className={`${s.inProgress ? 'current-season-row' : ''} finish-${(s.finish ?? 'unknown').toLowerCase().replace(/\s/g, '-')}`}>
-            <td title={s.imported ? `Real NBA season ${formatSeasonYear(s.season)} (imported)` : undefined}>{formatSeasonYear(s.season)}{s.inProgress && ' *'}{s.imported && s.teamName && s.teamName !== team.name ? <small> {s.teamName}</small> : null}</td><td>{s.wins ?? '—'}</td><td>{s.losses ?? '—'}</td>
+            <td title={s.imported ? `Real NBA season ${formatSeason(s.season)} (imported)` : undefined}>{formatSeason(s.season)}{s.inProgress && ' *'}{s.imported && s.teamName && s.teamName !== team.name ? <small> {s.teamName}</small> : null}</td><td>{s.wins ?? '—'}</td><td>{s.losses ?? '—'}</td>
             <td>{s.wins != null && s.losses != null && s.wins + s.losses > 0 ? (s.wins / (s.wins + s.losses)).toFixed(3).replace(/^0/, '') : '—'}</td>
             <td>{fx(s.ortg)}</td><td>{fx(s.drtg)}</td>
             <td className="history-finish">{s.finish === 'Champion' ? <><PixelIcon name="trophy" size={12} /> Champion</> : s.finish ?? '—'}{s.playoffRecord && <small> ({s.playoffRecord})</small>}</td>

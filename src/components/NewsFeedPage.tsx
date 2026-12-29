@@ -1,6 +1,6 @@
 import { Fold } from './page/Fold';
 import './leagueStories50.css';
-import { formatSeasonYear } from '../simulation/calendar';
+import { formatSeason } from '../simulation/calendar';
 import { TeamLink, TeamText } from './TeamLink';
 import { TeamLogo } from './TeamLogo';
 import { useMemo, useState } from 'react';
@@ -38,7 +38,7 @@ export function NewsFeedPage({ league, extras, onSelectPlayer, onGame, onPlayoff
       <button onClick={() => setPaper(!paper)}>{paper ? 'Switch to news feed' : 'Read newspaper'}</button>
       <Fold title="Choose what you read" icon="news" note={[teamFilter === 'all' ? 'All teams' : league.teams.find(t => t.teamId === teamFilter)?.name, active.size === ALL_CATEGORIES.length ? 'every subject' : `${active.size} of ${ALL_CATEGORIES.length} subjects`].join(' · ')}>
       <div className="news-selectors"><label>Team<select value={teamFilter} onChange={e => setTeamFilter(e.target.value)}><option value="all">All teams</option>{league.teams.map(t => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}</select></label>
-      <label>Season<select value={seasonFilter} onChange={e => setSeasonFilter(e.target.value)}><option value="all">All seasons</option>{[...new Set(items.map(i => i.season).filter(Boolean))].map(s => <option key={s} value={s}>{formatSeasonYear(s)}</option>)}</select></label></div>
+      <label>Season<select value={seasonFilter} onChange={e => setSeasonFilter(e.target.value)}><option value="all">All seasons</option>{[...new Set(items.map(i => i.season).filter(Boolean))].map(s => <option key={s} value={s}>{formatSeason(s)}</option>)}</select></label></div>
       <div className="news-filter-chips">
         {ALL_CATEGORIES.map((cat) => (
           <button
@@ -58,14 +58,14 @@ export function NewsFeedPage({ league, extras, onSelectPlayer, onGame, onPlayoff
       {filtered.length === 0 ? (
         <p className="empty-state">Nothing to show — try enabling more categories, or check back after simulating some games.</p>
       ) : (
-        <div className={paper ? 'newspaper50' : 'news-feed-grid'}>{paper && <header className="paper-masthead50"><b>The CourtVision Times</b><span>{seasonFilter === 'all' ? 'League archive' : formatSeasonYear(seasonFilter)} · {league.calendarDate ?? formatSeasonYear(league.season)} · {teamFilter === 'all' ? 'All franchises' : league.teams.find(t => t.teamId === teamFilter)?.name}</span></header>}
+        <div className={paper ? 'newspaper50' : 'news-feed-grid'}>{paper && <header className="paper-masthead50"><b>The CourtVision Times</b><span>{seasonFilter === 'all' ? 'League archive' : formatSeason(seasonFilter)} · {league.calendarDate ?? formatSeason(league.season)} · {teamFilter === 'all' ? 'All franchises' : league.teams.find(t => t.teamId === teamFilter)?.name}</span></header>}
           {filtered.map((item) => (
             <div key={item.id} className="news-card">
               <div className="news-card-header">
                 <span className="news-card-team team-name-logo">{item.teamId && <TeamLogo team={league.teams.find(t => t.teamId === item.teamId) ?? { teamId: item.teamId, name: item.teamName ?? item.teamId }} size={30} />}<TeamLink name={item.teamName ?? 'League'} /></span>
                 <span className={`news-chip news-chip-${item.category.toLowerCase().replace(/\s/g, '')}`}>{item.category}</span>
               </div>
-              <small className="news-season">{formatSeasonYear(item.season)}</small>
+              <small className="news-season">{formatSeason(item.season)}</small>
               <h3 className="news-card-body"><TeamText text={item.headline} /></h3>
               {item.detail && <p className="news-detail"><TeamText text={item.detail} /></p>}
               <div className="news-links">

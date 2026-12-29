@@ -19,7 +19,7 @@ import { calculateOverall, displayOverall, displayRating, playerCaliber } from '
 import { needsHistoricalStyles } from '../../simulation/engine/teamMatchup';
 import { teamColors } from '../../simulation/teamColors';
 import { godModeLabel } from '../../simulation/engine/godMode';
-import { addDays, formatSeasonYear as fy, seasonStartDate } from '../../simulation/calendar';
+import { addDays, formatDraftYear, formatSeason as fy, formatSeasonYear, seasonStartDate } from '../../simulation/calendar';
 import { chooseTreatment, treatmentOptions, type Treatment } from '../../simulation/medical';
 import { setDevelopmentPlan } from '../../simulation/playerDevelopment';
 import { initializeCoaching } from '../../simulation/staffManagement';
@@ -831,8 +831,8 @@ export function HallOfFame({ careers, onOpen }: { careers: CareerMeta[]; onOpen?
       const teams = [...new Set(m.years.map(y => y.teamName).filter(t => t && t !== 'Free agent'))];
       return <li key={m.id} className={ret.hallOfFame === 'first-ballot' ? 'first' : ''}>
         <div className="cv-plaque-top"><PlayerAvatar playerId={m.playerId} primaryColor="#ffd166" secondaryColor="#f4f0e6" size={56} />
-          <div><span className="pixel-eyebrow">CLASS OF {Number(fy(ret.season)) + 3}{ret.hallOfFame === 'first-ballot' ? ' · FIRST BALLOT' : ''}</span><strong>{m.playerId}</strong>
-            <small>{fy(m.years[0]?.season)}-{fy(m.years.at(-1)?.season)}{teams.length > 0 && ` · ${teams.join(', ')}`}</small></div></div>
+          <div><span className="pixel-eyebrow">CLASS OF {Number(formatSeasonYear(ret.season)) + 3}{ret.hallOfFame === 'first-ballot' ? ' · FIRST BALLOT' : ''}</span><strong>{m.playerId}</strong>
+            <small>{fy(m.years[0]?.season)} to {fy(m.years.at(-1)?.season)}{teams.length > 0 && ` · ${teams.join(', ')}`}</small></div></div>
         <p>{per(r.pts, g)} PTS · {per(r.reb, g)} REB · {per(r.ast, g)} AST · {r.pts.toLocaleString()} points{ret.rank ? ` · #${ret.rank} all time` : ''}</p>
         <TrophyShelf entries={careerShelf(m)} size={28} />
         {ret.jerseys?.length ? <small>#{m.identity.jersey} retired by {ret.jerseys.join(' and ')}</small> : null}
@@ -1062,7 +1062,7 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
         {world.league.universe && <GenerationChase lineage={world.league.universe} meta={meta} />}
         <CareerRecordChase history={h} meta={meta} world={world} busy={busy} onChoice={onChoice} />
         <p className="hint-text">{[overall != null && playerCaliber(overall), meta.godMode && `${godModeLabel(meta.godMode)} active`,
-          meta.draft && (meta.draft.pick ? `Drafted #${meta.draft.pick} by ${meta.draft.teamName}` : `Undrafted in ${fy(meta.draft.season)}`),
+          meta.draft && (meta.draft.pick ? `Drafted #${meta.draft.pick} by ${meta.draft.teamName}` : `Undrafted in ${formatDraftYear(meta.draft.season)}`),
           meta.squadStar && squadStarLine(h, meta.squadStar)].filter(Boolean).join(' · ')}</p>
       </Fold>
       {(dreamsOpen(meta) || dreams.length > 0) && <Fold title="Career dreams" icon="dream" note={dreamNote}><CareerDreams meta={meta} busy={busy} onDreams={onDreams} /></Fold>}
@@ -1181,7 +1181,7 @@ function Legacy({ h, meta, onNew }: { h: NbaHistory; meta: CareerMeta; onNew: ()
       <div className="cv-legacy-card"><CareerCard meta={meta} overall={meta.summary?.peak ?? meta.years.reduce((m, y) => Math.max(m, y.overall), 0)} teamName={meta.years.at(-1)?.teamName ?? ''} /></div>
       <div className="career-retirement-copy">
         <header className="career-retirement-title">
-          <div><span>Retired at {ret.age} · {fy(ret.season)}</span><h2>{meta.playerId}</h2></div>
+          <div><span>Retired at {ret.age} · {formatSeasonYear(ret.season)}</span><h2>{meta.playerId}</h2></div>
           {ret.hallOfFame !== 'no' && <div aria-hidden="true"><ResultCrest celebrateWin label="" /></div>}
         </header>
         <dl className="career-record-grid">
