@@ -27,7 +27,7 @@ export function ChestAndSpins({ design = 'fieldhouse', onSpins }: { design?: Men
     setGot(`2 spins, ${(out.state.coins - before.coins).toLocaleString()} coins, ${plural(out.results.length, 'relic')} and ${plural(out.gems, 'gem')}. The next chest comes tomorrow.`);
   };
   if (!ready && !got && !spins) return null;
-  return <section className="arena-section" aria-labelledby="free-today">
+  return <section className="arena-section ready-open" aria-labelledby="free-today">
     <h2 id="free-today">Ready to open</h2>
     <div className="arena-mode-grid">
       {got ? <p ref={opened} tabIndex={-1} role="status" className="arena-row chest-opened">

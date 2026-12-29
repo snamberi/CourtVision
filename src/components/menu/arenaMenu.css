@@ -234,6 +234,7 @@
 .arena-leaders li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .arena-progress { grid-row: span 2; }
 .chest-art { flex: 0 0 48px; width: 48px; height: 40px; border-radius: 8px; object-fit: cover; image-rendering: pixelated; }
+.ready-open { margin-bottom: 12px; }
 .chest-opened { margin: 0; cursor: default; }
 .today-goals-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .today-goals-head small { color: var(--menu-muted); font-size: 12px; }
