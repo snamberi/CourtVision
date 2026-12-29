@@ -16,7 +16,7 @@
 :root .cv-franchise .games-strip .gs-game.lost { --gs: var(--c-fg-e85d5d, #e85d5d); }
 :root .cv-franchise .games-strip .gs-game.next { --gs: var(--menu-accent); min-width: 104px; border-width: 2px; }
 .gs-line { display: grid; grid-template-columns: 16px 1fr auto; align-items: center; gap: 5px; color: var(--menu-muted); }
-.gs-line b { font-weight: 600; text-align: start; }
+.gs-line b { font-weight: 600; text-align: start; white-space: nowrap; }
 .gs-line i { font-style: normal; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .gs-line.strong { color: var(--menu-text); }
 .gs-line.strong i { font-weight: 800; }
