@@ -1075,6 +1075,7 @@ The biggest recent additions to Court Vision, newest first.
 - **Statues.** Spend coins on a bronze, silver or gold statue of a player whose career is finished. They stand together in your profile, and other players see your three finest.
 - **Title parades.** Win a title and you can spend coins on a parade: your character and the cup on an open-top bus, with a picture to keep. Statues and parades are only for show.
 - **Jerseys and courts.** Ten jersey patterns and eight painted courts for the team you run in Franchise. Buy one once and use it in every league.
+- **Your own rooms.** Decorate your Franchise office and your career locker room with 44 pieces, from a 200-coin cactus to a penthouse. A piece you buy can stand in both rooms.
 - **Arena nights.** Dress up a home game you watch with a light show, the whole crowd in your colour and a mascot costume: 100 coins for one game, or 800 for the season. The game itself plays the same.
 - **Simpler pages.** Career, New franchise and the Franchise pages have pixel art banners, clearer buttons and less to scroll past. Rotation, Roster, Trade and Schedule show the main thing first, and the rest opens from a row.
 - **Fixes.** The weekly mission “Finish an All-Time Draft” now counts your drafts. Opening the game in the moment an update goes live no longer leaves a blank page. Coins you spend on one device stay spent on your others.

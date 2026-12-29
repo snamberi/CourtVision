@@ -13311,6 +13311,7 @@ const SYNC_KEYS = [
 	"cv-quests",
 	"cv-trophy-case",
 	"cv-relics",
+	"cv-rooms",
 	"cv-daily-challenge",
 	"cv-activity-score",
 	"cv-survival-records",
@@ -13588,6 +13589,7 @@ function mergeValue(key, local, cloud) {
 		case "cv-code-results": return JSON.stringify(mergeCodes(parse$1(local, {}), parse$1(cloud, {})));
 		case "cv-feats": return JSON.stringify(mergeFeats(readFeats(() => local), readFeats(() => cloud)));
 		case "cv-profile-equip": return local;
+		case "cv-rooms": return local;
 		case "cv-avatar": return avatarSavedAt(cloud) > avatarSavedAt(local) ? cloud : local;
 		case "cv-streak": return JSON.stringify(mergeStreak(readStreak(() => local), readStreak(() => cloud)));
 		case "cv-visits": return JSON.stringify(mergeVisits(readVisits(() => local), readVisits(() => cloud)));

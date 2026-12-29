@@ -1,3 +1,4 @@
+import { OfficeDecor } from './rooms/OfficeDecor';
 import { formatSeasonYear } from '../simulation/calendar';
 import { ordinal } from '../lib/humanize';
 import type { ReactNode } from 'react';
@@ -170,6 +171,7 @@ export function DashboardPage({ league, extras, controlledTeamId, seasonPhase, o
         <div className="franchise-dashboard-stack">
           <LeagueTicker league={league} extras={extras} />
           {controlledTeamId && <CoachIdentityCard league={league} teamId={controlledTeamId} onCoaching={() => onGoTo('coaching')} />}
+          {controlledTeamId && <OfficeDecor league={league} teamId={controlledTeamId} />}
           {controlledTeamId && <OfficeRoom league={league} extras={extras} teamId={controlledTeamId} onGoTo={onGoTo} />}
           <DecadeCard league={league} teamId={controlledTeamId} />
           <div className="dashboard-duo">

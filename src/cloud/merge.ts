@@ -34,7 +34,7 @@ export const SYNC_KEYS = [
   'cv-weekly-records', 'cv-daily-history', 'cv-profile-equip', 'cv-code-results', 'cv-feats',
   'cv-legend-records', 'cv-card-album', 'cv-card-sets', 'cv-avatar', 'cv-streak', 'cv-pass',
   'cv-perfect-records', 'cv-bonus-xp', 'cv-record-book', 'cv-play-time', 'cv-activity', 'cv-profile-public', 'cv-arcade', 'cv-missions', 'cv-quests', 'cv-trophy-case',
-  'cv-relics', 'cv-daily-challenge', 'cv-activity-score',
+  'cv-relics', 'cv-rooms', 'cv-daily-challenge', 'cv-activity-score',
   // More records the achievements read, and the rest of your look (theme, menu style, favourites, phone layout, saved
   // characters, profile name, your player's ratings and your pets).
   'cv-survival-records', 'cv-story-endings', 'cv-owner-records', 'cv-battle-records', 'cv-decade-best', 'cv-street-best', 'cv-ranked-best', 'cv-founding',
@@ -61,7 +61,7 @@ export type SyncKey = typeof SYNC_KEYS[number];
  * its last sync, the cloud's copy is the newer one and is taken; otherwise this device's stands. (Theme, menu style and
  * phone layout are left out on purpose: each device keeps its own.) No clock is involved, so a wrong one can't matter.
  */
-export const CHOICE_KEYS = ['cv-your-career', 'cv-your-career-parked', 'cv-avatar-presets-v1', 'cv-my-ratings', 'cv-favorites', 'cv-profile-name', 'cv-profile-public', 'cv-trophy-case', 'cv-profile-equip'] as const satisfies readonly SyncKey[];
+export const CHOICE_KEYS = ['cv-your-career', 'cv-your-career-parked', 'cv-avatar-presets-v1', 'cv-my-ratings', 'cv-favorites', 'cv-profile-name', 'cv-profile-public', 'cv-trophy-case', 'cv-profile-equip', 'cv-rooms'] as const satisfies readonly SyncKey[];
 
 const parse = <T>(raw: string | null | undefined, fallback: T): T => { if (!raw) return fallback; try { return JSON.parse(raw) as T ?? fallback; } catch { return fallback; } };
 const max = (a?: number | null, b?: number | null) => Math.max(a ?? 0, b ?? 0);
@@ -201,6 +201,8 @@ export function mergeValue(key: SyncKey, local: string | null | undefined, cloud
     case 'cv-code-results': return JSON.stringify(mergeCodes(parse(local, {}), parse(cloud, {})));
     case 'cv-feats': return JSON.stringify(mergeFeats(readFeats(() => local), readFeats(() => cloud)));
     case 'cv-profile-equip': return local;
+    // How your rooms look: this device's, or the other one's when nothing was placed here since the last sync.
+    case 'cv-rooms': return local;
     // Your character: the one changed most recently (a random first character never beats a chosen one).
     case 'cv-avatar': return avatarSavedAt(cloud) > avatarSavedAt(local) ? cloud : local;
     case 'cv-streak': return JSON.stringify(mergeStreak(readStreak(() => local), readStreak(() => cloud)));

@@ -1,4 +1,5 @@
 import { Tip } from '../page/Tip';
+import { LockerDecor } from '../rooms/LockerDecor';
 import { branchCareer50 } from '../../career/storage';
 import { CareerDetailedStats } from '../qol/CareerDetailedStats';
 import { ResultCount, ResultCrest } from '../presentation/ResultPresentation';
@@ -1055,6 +1056,7 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
           <Tip>Hard sessions build skills with more workload. Film builds familiarity. Recovery clears fatigue.</Tip>
         </section>}
       </Fold>
+      <Fold title="Locker room" icon="hanger" note="Make it yours with coins"><LockerDecor meta={meta} teamId={teamId} /></Fold>
       <Fold title="Hall of Fame and records" icon="shelf" note={`Legacy ${legacy.toLocaleString()} · ${hallOfFameProgress(legacy).status === 'no' ? '45 gets you in' : 'on a Hall of Fame pace'}`}>
         {meta.years.length > 0 && <HallOfFameMeter legacy={legacy} />}
         {world.league.universe && <GenerationChase lineage={world.league.universe} meta={meta} />}

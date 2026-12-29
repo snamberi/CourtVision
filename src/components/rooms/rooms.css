@@ -1,0 +1,11 @@
+.room-card { display: grid; gap: 10px; min-width: 0; }
+.room-scene { display: block; width: 100%; max-width: 640px; height: auto; border-radius: 10px; overflow: hidden; }
+.room-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.room-actions small { color: var(--menu-muted, var(--c-fg-9aa7bd, #9aa7bd)); }
+.room-slots, .room-pieces { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 5px; scrollbar-width: thin; }
+.room-slots > button { flex: none; min-height: 36px; }
+.room-slots > button.active, .room-pieces > button.active { outline: 2px solid var(--menu-accent, var(--c-border-ff9a3a, #ff9a3a)); outline-offset: -2px; }
+.room-pieces > button { flex: none; display: grid; justify-items: center; align-content: end; gap: 3px; width: 112px; padding: 8px; }
+.room-pieces svg { width: 92px; height: 60px; }
+.room-pieces b { font-size: .84rem; }
+.room-pieces small { font-size: .78rem; opacity: .8; }
