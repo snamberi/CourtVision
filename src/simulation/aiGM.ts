@@ -16,7 +16,7 @@ import { RNG } from './engine/rng';
 import {
   type GMLeagueExtras, type TradeProposal, type DraftProspect,
   computeTradeValue, tradePackageValue, validateTrade, validateTradeAssets, executeTrade, evaluateTradeSides, signFreeAgent, draftProspect, currentDraftOrder,
-  isTradeDeadlinePassed, capSpaceRemaining, finalizeDraftDay, tradeableFuturePicks, computeFutureDraftPickValue, waiveToFreeAgency,
+  isTradeDeadlinePassed, signingRoom, teamPayroll, finalizeDraftDay, tradeableFuturePicks, computeFutureDraftPickValue, waiveToFreeAgency,
 } from './gm';
 import { computeTeamFinances } from './finances';
 import { ownerLean, ownerSpendFactor } from './ownerDials';
@@ -106,7 +106,7 @@ export function runFreeAgencyAI(
     if (!team) continue;
     if (currentExtras.freeAgents.length === 0) break;
 
-    const space = capSpaceRemaining(currentExtras.contracts, team, currentExtras.capSettings);
+    const space = signingRoom(currentExtras.contracts, team, currentExtras.capSettings);
     // A full-enough roster only adds with real cap room, and only someone who would crack its top ten.
     const filling = team.seasons.length < fillTo;
     if (!filling && (locked || space < currentExtras.capSettings.minSalary * 2)) continue;
@@ -223,8 +223,8 @@ export function runStarChaseAI(league: League, extras: GMLeagueExtras, controlle
       const years = star ? 2 + rng.nextInt(3) : 1 + rng.nextInt(2);
       // Teams under the salary floor have money they must spend: they bid harder, up to their cap room.
       const cap = current.extras.capSettings;
-      const room = capSpaceRemaining(current.extras.contracts, team, cap);
-      const underFloor = cap.salaryCap - room < cap.salaryCap * SALARY_FLOOR;
+      const room = signingRoom(current.extras.contracts, team, cap);
+      const underFloor = teamPayroll(current.extras.contracts, team) < cap.salaryCap * (cap.floorPct == null ? SALARY_FLOOR : cap.floorPct / 100);
       const offerBase = Math.round(value * 250_000 * (personality === 'aggressive' ? 1.2 : personality === 'conservative' ? 0.95 : 1.08) * (star ? 1.15 : 1) * (underFloor ? 1.2 : 1));
       const quote = signingDecision(current.league, current.extras, fa, teamId, undefined, { ranking });
       if (quote.refuses) continue;

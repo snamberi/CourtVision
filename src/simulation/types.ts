@@ -553,6 +553,8 @@ export interface GameSettings {
   seed?: number; // deterministic simulation seed
   tradeDeadlinePct?: number; // fraction of the schedule played (0-1) at which the trade deadline hits; defaults to 0.65
   gamesPerSeason?: number; // used by finalizeNewSeasonSchedule for next season's schedule length once set
+  /** Wins that take a playoff series (1 to 4, 4 when absent). Other leagues keep their own. */
+  playoffWins?: number;
   freeAgencyDurationDays?: number; // length of the guided free-agency window; defaults to 30
   /** How the first round is ordered (see draftLottery.ts). Absent: year accurate in historical leagues, today's rule otherwise. */
   draftLottery?: import('./draftLottery').LotteryFormat;

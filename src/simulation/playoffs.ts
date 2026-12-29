@@ -134,7 +134,7 @@ export function autoGeneratePlayoffBracket(league: League, gamesToWin?: number):
   // Other leagues (worldLeagues.ts): one table, their own bracket size and series length.
   const world = worldDefOf(league);
   if (world) return generatePlayoffBracket(league, Math.min(world.playoffs.teams, pickPlayoffBracketSize(league.teams.length)) as 4 | 8 | 16, gamesToWin ?? world.playoffs.gamesToWin);
-  return generateConferencePlayoffBracket(league, gamesToWin ?? 4);
+  return generateConferencePlayoffBracket(league, gamesToWin ?? Math.min(4, Math.max(1, Math.round(league.settings.playoffWins ?? 4))));
 }
 
 /** The undecided play-in game or series `teamId` is in (its id), or null when the team's postseason is over (or never began). */

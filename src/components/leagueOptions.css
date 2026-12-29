@@ -1,0 +1,25 @@
+/* League settings: Season and games, Salary cap, Header and flow. One look for every setting: a name, its control, a line on what it does. */
+.lo-page { display: grid; gap: 14px; min-width: 0; }
+.lo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 12px; }
+.lo-option { display: grid; gap: 8px; align-content: start; min-width: 0; padding: 12px; border: 1px solid var(--menu-line); border-radius: var(--menu-control-radius); background: var(--menu-page); }
+.lo-option.wide { grid-column: 1 / -1; }
+.lo-option > b { color: var(--menu-text); font: 700 14px/1.35 var(--menu-font); }
+.lo-option > small { color: var(--menu-muted); font: 500 13px/1.45 var(--menu-font); }
+.lo-option input[type='range'] { width: 100%; accent-color: var(--menu-accent); }
+.lo-option select { width: 100%; }
+.lo-choice { display: flex; flex-wrap: wrap; gap: 6px; }
+:root .settings-workspace .lo-choice button { flex: 1 1 auto; min-height: 38px; padding: 6px 10px; border: 1px solid var(--menu-line); border-radius: 7px; background: var(--menu-surface); color: var(--menu-text); box-shadow: none; font: 600 13px/1.25 var(--menu-font); letter-spacing: 0; text-transform: none; }
+:root .settings-workspace .lo-choice button[aria-checked='true'] { border-color: var(--menu-accent); background: var(--menu-accent); color: var(--menu-on-accent); }
+:root .settings-workspace .lo-choice button:disabled { opacity: .5; }
+.lo-check { display: flex; align-items: center; gap: 9px; min-height: 28px; color: var(--menu-text); font: 500 14px/1.4 var(--menu-font); cursor: pointer; }
+.lo-check input { flex: none; width: 18px; height: 18px; accent-color: var(--menu-accent); }
+.lo-presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 10px; margin-block: 12px; }
+:root .settings-workspace .lo-presets button { display: grid; gap: 4px; align-content: start; padding: 12px; border: 1px solid var(--menu-line); border-radius: var(--menu-control-radius); background: var(--menu-page); color: var(--menu-text); box-shadow: none; text-align: start; text-transform: none; letter-spacing: 0; white-space: normal; font: 500 13px/1.4 var(--menu-font); }
+:root .settings-workspace .lo-presets button b { font: 750 15px/1.3 var(--menu-font); }
+:root .settings-workspace .lo-presets button span { color: var(--menu-muted); }
+:root .settings-workspace .lo-presets button em { color: var(--menu-accent); font: 650 12px/1.4 var(--menu-font); }
+:root .settings-workspace .lo-presets button[aria-checked='true'] { border-color: var(--menu-accent); box-shadow: inset 0 0 0 1px var(--menu-accent); background: var(--menu-raised); }
+:root .settings-workspace .lo-presets button:disabled { opacity: .55; }
+.lo-effect { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 12px 0 0; padding: 10px 12px; border-radius: var(--menu-control-radius); background: var(--menu-raised); color: var(--menu-muted); font: 500 13px/1.45 var(--menu-font); }
+.lo-effect b { color: var(--menu-text); }
+.lo-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-block-start: 12px; }

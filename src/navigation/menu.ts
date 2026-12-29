@@ -1,6 +1,7 @@
 import type { SeasonPhase } from '../simulation/league';
 
-export type LeagueSettingsSub = 'awards' | 'rules';
+export const LEAGUE_SETTINGS_SUBS = ['season', 'cap', 'rules', 'awards'] as const;
+export type LeagueSettingsSub = (typeof LEAGUE_SETTINGS_SUBS)[number];
 export type HubId = 'home' | 'myTeam' | 'frontOffice' | 'league' | 'more';
 
 export interface NavItem {
@@ -84,7 +85,9 @@ export const FRANCHISE_HUBS: NavGroup[] = [
   ] },
   { id: 'more', label: 'More', icon: 'menu', items: [
     { label: 'Settings & saves', tab: 'settings', aliases: ['Global Settings', 'Settings & tools'], section: 'Settings' },
-    { label: 'League rules', tab: 'leagueSettings', aliases: ['League Settings'], leagueSettingsSub: 'rules', section: 'Settings' },
+    { label: 'League settings', tab: 'leagueSettings', aliases: ['Injuries', 'Trade difficulty', 'Playoff length', 'Season and games'], leagueSettingsSub: 'season', section: 'Settings' },
+    { label: 'Salary cap', tab: 'leagueSettings', aliases: ['Luxury tax', 'Hard cap', 'Cap settings'], leagueSettingsSub: 'cap', section: 'Settings' },
+    { label: 'League rules', tab: 'leagueSettings', aliases: ['Simulation rules'], leagueSettingsSub: 'rules', section: 'Settings' },
     { label: 'Award formulas', tab: 'leagueSettings', aliases: ['Award Settings'], leagueSettingsSub: 'awards', section: 'Settings' },
     { label: 'Rewind', tab: 'rewind', section: 'Settings' },
     { label: 'Auto Play', tab: 'autoPlay', section: 'Settings' },
@@ -97,8 +100,8 @@ export const FRANCHISE_HUBS: NavGroup[] = [
     { label: 'Real vs Yours', tab: 'realVsYours', requiresHistorical: true, section: 'History' },
     { label: 'Dynasty Rankings', tab: 'dynastyRankings', section: 'History' },
     { label: 'Dream matchup', tab: 'legends', section: 'History' },
-    { label: 'Sandbox Mode', tab: 'sandbox', section: 'Sandbox' },
-    { label: 'God Mode', tab: 'bulk', aliases: ['Bulk Editor'], section: 'Sandbox' },
+    { label: 'God mode (Sandbox)', tab: 'sandbox', aliases: ['Sandbox Mode', 'God Mode', 'Take control of a team', 'Heal a player', 'Win next game'], section: 'Sandbox' },
+    { label: 'Bulk Editor', tab: 'bulk', aliases: ['Edit many players'], section: 'Sandbox' },
     { label: 'Fast Edit', tab: 'fastEdit', section: 'Sandbox' },
     { label: 'Code Mode', tab: 'code', section: 'Sandbox' },
     { label: 'Simulation Lab', tab: 'lab', section: 'Sandbox' },

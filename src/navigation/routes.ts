@@ -1,6 +1,7 @@
+import { LEAGUE_SETTINGS_SUBS, type LeagueSettingsSub } from './menu';
 export const TABS = ["worldGames", "staff", "development", "playerDevelopment", "sandbox", "imports", "teamProfile", "database", "editor", "yourTeam", "roster", "code", "bulk", "fastEdit", "compare", "coaching", "standings", "schedule", "playoffs", "finances", "trade", "tradeBlock", "tradeOffers", "freeAgency", "draft", "allStarWeekend", "legends", "awards", "lab", "settings", "leagueSettings", "injuries", "analytics", "resignWaive", "preseason", "history", "boxscore", "dashboard", "powerRankings", "transactions", "news", "watchList", "playerStats", "teamStats", "autoPlay", "dailySchedule", "hallOfFame", "teamHistory", "records", "almanac", "nbaArchive", "gmOffice", "summerLeague", "cup", "deadline", "yearInReview", "press", "medical", "extensions", "threeTeam", "summerCamp", "storylines", "courtChat", "travel", "cards", "gmRivals", "timeline", "ownerBox", "historyBook", "realVsYours", "lineupLab", "seasonPreview", "inbox", "rewind", "dynastyRankings"] as const;
 export type Tab = typeof TABS[number];
-export interface GameRoute { saveId: string; tab: Tab; player?: string; team?: string; game?: string; sub?: 'awards' | 'rules'; source?: 'league' | 'exhibition' }
+export interface GameRoute { saveId: string; tab: Tab; player?: string; team?: string; game?: string; sub?: LeagueSettingsSub; source?: 'league' | 'exhibition' }
 export function parseRoute(hash: string): GameRoute | null {
   try {
     const [path, query] = hash.split('?');
@@ -13,7 +14,7 @@ export function parseRoute(hash: string): GameRoute | null {
       ...(tab === 'teamProfile' && params.get('team') ? { team: params.get('team')! } : {}),
       ...((tab === 'editor' || tab === 'playerDevelopment') && params.get('player') ? { player: params.get('player')! } : {}),
       ...(tab === 'boxscore' ? { game: params.get('game') ?? undefined, source: params.get('source') === 'exhibition' ? 'exhibition' : 'league' } : {}),
-      ...(tab === 'leagueSettings' ? { sub: params.get('sub') === 'rules' ? 'rules' : 'awards' } : {}) };
+      ...(tab === 'leagueSettings' ? { sub: LEAGUE_SETTINGS_SUBS.find(s => s === params.get('sub')) ?? 'season' } : {}) };
   } catch { return null; }
 }
 export function routeHash(route: GameRoute): string {

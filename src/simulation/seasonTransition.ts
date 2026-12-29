@@ -30,6 +30,7 @@ import { coachPerformanceModifiers } from './coaching';
 import { expenseEffects } from './league';
 import type { CareerSeasonRecord, PlayerSeason, SeasonStatTotals, SeasonStint } from './types';
 import { emptySeasonStatTotals, emptySeasonMilestones } from './types';
+import { newCapYear } from './capConfig';
 import type { League, LeagueTeam, RetiredPlayerRecord, FranchiseHistoryRecord } from './league';
 import { generateSeasonSchedule, totalGamesForTeam } from './league';
 import { seasonStartDate } from './calendar';
@@ -249,6 +250,8 @@ export function beginNewSeasonRoster(
   // Where the owner's roster ranked going into the offseason (the GM's report card compares it to the record).
   const ownerExpected = league.owner ? strengthRank(league, league.owner.teamId) : undefined;
   league = offseasonTrainingCamp(league);
+  // A cap change filed during the season starts with the new league year, then the cap grows if the league has it grow.
+  extras = newCapYear(extras, !!league.settings.sandboxMode);
 
   const retiredPlayerIds: string[] = [];
   const expiredToFreeAgencyIds: string[] = [];

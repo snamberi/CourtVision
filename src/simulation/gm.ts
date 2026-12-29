@@ -46,6 +46,23 @@ export interface SalaryCapSettings {
   supermaxPctOfCap?: number; // a franchise player's supermax with his own team (default 0.35, see maxContracts.ts)
   minRosterSize: number; // AI teams sign up to this during the season (coachRosters.ts); yours may go below it
   maxRosterSize: number; // AI teams waive down to this during the season; yours may go above it
+  // League Settings > Salary cap (capConfig.ts); absent in leagues that never changed them.
+  /** God mode: nobody needs cap room to sign a player, and trades don't have to match salaries. */
+  noCap?: boolean;
+  /** How much salary a team over the cap may take back in a trade, as a percent of what it sends out (125 when absent). */
+  tradeMatchPct?: number;
+  /** Teams with a payroll above this can't take on salary in a trade. */
+  apronLine?: number;
+  /** The cap, the tax line and the minimum contract grow by this percent every summer. */
+  growthPct?: number;
+  /** AI teams under this share of the cap have to spend (90 when absent). */
+  floorPct?: number;
+  /** Rookie pay against the usual scale, in percent. */
+  rookiePct?: number;
+  /** The cap this league's income was set up for: revenue grows and shrinks with the cap from here. */
+  baseCap?: number;
+  /** A change waiting for the next season, for leagues that count on the boards. */
+  next?: import('./capConfig').CapConfig;
 }
 
 export const DEFAULT_CAP_SETTINGS: SalaryCapSettings = {
@@ -304,6 +321,11 @@ export function capSpaceRemaining(contracts: Record<PlayerId, Contract>, team: L
   return cap.salaryCap - teamPayroll(contracts, team);
 }
 
+/** What a team can offer someone else's free agent: its cap room, or a whole cap's worth where there is no cap. */
+export function signingRoom(contracts: Record<PlayerId, Contract>, team: LeagueTeam, cap: SalaryCapSettings): number {
+  return cap.noCap ? cap.salaryCap : capSpaceRemaining(contracts, team, cap);
+}
+
 // ---- Trades ----
 export interface TradeProposal {
   deadlineExpiresHour?: number;
@@ -402,8 +424,10 @@ export function validateTrade(league: League, extras: GMLeagueExtras, proposal: 
     const salaryOut = outgoing.reduce((sum, id) => sum + (extras.contracts[id]?.annualSalary ?? 0), 0);
     const salaryIn = incoming.reduce((sum, id) => sum + (extras.contracts[id]?.annualSalary ?? 0), 0);
     const payroll = teamPayroll(extras.contracts, team) - salaryOut + salaryIn;
-    if (extras.capSettings.hardCapEnabled && payroll > extras.capSettings.salaryCap && salaryIn > salaryOut) reasons.push(`${team.name} would exceed the hard cap.`);
-    else if (extras.capSettings.enforceCapOnTrades && payroll > extras.capSettings.salaryCap && salaryIn > salaryOut * 1.25 + extras.capSettings.minSalary) reasons.push(`${team.name} needs salary matching or cap space for the incoming contracts.`);
+    const cap = extras.capSettings;
+    if (cap.hardCapEnabled && payroll > cap.salaryCap && salaryIn > salaryOut) reasons.push(`${team.name} would exceed the hard cap.`);
+    else if (cap.apronLine && !cap.noCap && payroll > cap.apronLine && salaryIn > salaryOut) reasons.push(`${team.name} is above the spending line ($${(cap.apronLine / 1e6).toFixed(0)}M) and can't take on salary.`);
+    else if (cap.enforceCapOnTrades && !cap.noCap && payroll > cap.salaryCap && salaryIn > salaryOut * (cap.tradeMatchPct ?? 125) / 100 + cap.minSalary) reasons.push(`${team.name} needs salary matching or cap space for the incoming contracts.`);
   }
   // Each front office judges the deal from its own situation (see tradeValue.ts): win-win trades are possible,
   // but nobody accepts a package worth clearly less to them than what they give up.
@@ -799,7 +823,7 @@ export function computeDraftPickValue(pickNumber: number, order: TeamId[], leagu
 export function rookieContract(pickNumber: number, teamCount: number, cap: SalaryCapSettings, firstRoundYears = 4): Omit<Contract, 'playerId' | 'teamId'> {
   const firstRound = pickNumber < teamCount;
   const rank = (pickNumber % Math.max(1, teamCount)) / Math.max(1, teamCount - 1);
-  const salary = firstRound ? cap.salaryCap * (0.018 + 0.062 * Math.pow(1 - rank, 1.6)) : cap.minSalary * (1.05 + 0.45 * (1 - rank));
+  const salary = (firstRound ? cap.salaryCap * (0.018 + 0.062 * Math.pow(1 - rank, 1.6)) : cap.minSalary * (1.05 + 0.45 * (1 - rank))) * (cap.rookiePct ?? 100) / 100;
   const years = firstRound ? Math.max(1, Math.min(5, Math.round(firstRoundYears) || 4)) : 2;
   return { annualSalary: Math.max(cap.minSalary, Math.round(salary / 10_000) * 10_000), yearsRemaining: years, playerOption: false, teamOption: true };
 }

@@ -172,7 +172,7 @@ const WIRED_FIELDS = new Set<FieldKey>([
   'primeDevelopment', 'veteranDevelopment', 'lateCareerDecline', 'developmentFromPlayingTime', 'peakAgeShiftYears',
   'declineSpeed', 'agingRandomness', 'athleticDeclineRate', 'shootingDevelopment', 'finishingDevelopment',
   'passingDevelopment', 'defenseDevelopment', 'mentalDevelopment', 'retirementAgeShiftYears',
-  'earlyRetirementChance', 'forcedRetirementChance', 'recoveryTimeMultiplier',
+  'earlyRetirementChance', 'forcedRetirementChance', 'recoveryTimeMultiplier', 'tradeDeadlineEnabled', 'rookieContractLengthYears',
   // AI front-office behavior (aiGM.ts)
   'aiFreeAgentAggressiveness', 'tradeAIAggressiveness', 'aiWinNowTendency', 'aiRebuildingTendency',
   // Team finances (finances.ts)

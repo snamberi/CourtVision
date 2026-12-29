@@ -88,6 +88,7 @@ import { hintStep, tourSteps } from './tutorial/guide';
 import { PHASE_NAMES, seasonRoadMap } from './tutorial/roadmap';
 import { FranchiseContext } from './components/FranchiseContext';
 import { GamesStrip } from './components/GamesStrip';
+import { CapOptions, DisplayOptions, SeasonOptions } from './components/LeagueOptions';
 import { seasonMoment } from './simulation/seasonMoment';
 import { PixelIcon } from './components/PixelIcon';
 import { menuArt } from './menu/art';
@@ -110,7 +111,7 @@ import { pendingDecisions, chooseTreatment } from './simulation/medical';
 import { InjuryDecisionDialog } from './components/InjuryDecisionDialog';
 import { QuickJump, ShortcutHelp } from './components/QuickJump';
 import { typingIn, type JumpItem } from './navigation/quickJump';
-import { FRANCHISE_HUBS, managementMenuFor, visibleNavItems } from './navigation/menu';
+import { type LeagueSettingsSub, FRANCHISE_HUBS, managementMenuFor, visibleNavItems } from './navigation/menu';
 import { crowdFill, arenaLevels } from './simulation/business';
 import { useBackgroundJobs } from './workers/useBackgroundJobs';
 import { ToastStack, type ToastData } from './components/ToastStack';
@@ -362,12 +363,15 @@ function buildInitialExtras(league: League): GMLeagueExtras {
 const extrasTabs = new Set(['history', 'historyBook', 'almanac', 'records', 'hallOfFame', 'nbaArchive', 'dynastyRankings', 'teamHistory', 'timeline', 'legends', 'sandbox', 'fastEdit', 'bulk', 'imports', 'code', 'settings', 'leagueSettings', 'cards', 'courtChat', 'rewind']);
 const FRANCHISE_SETTINGS_SECTIONS = [
   { id: 'saves', label: 'Saves' },
+  { id: 'display', label: 'Header & flow' },
   { id: 'menu', label: 'Menu & lessons' },
   { id: 'exhibition', label: 'Exhibition' },
   { id: 'imports', label: 'CSV import' },
   { id: 'sandbox', label: 'Sandbox tools' },
 ] as const;
 const LEAGUE_SETTINGS_SECTIONS = [
+  { id: 'season', label: 'Season & games' },
+  { id: 'cap', label: 'Salary cap' },
   { id: 'rules', label: 'League rules' },
   { id: 'awards', label: 'Award formulas' },
 ] as const;
@@ -463,7 +467,7 @@ function App() {
   // Award settings live in the league, so they're saved with it and travel with Auto Play.
   const awardSettings = useMemo<AwardSettings>(() => normalizeAwardSettings(league.awardSettings), [league.awardSettings]);
   const setAwardSettings = useCallback((next: AwardSettings) => setLeague((l) => ({ ...l, awardSettings: normalizeAwardSettings(next) })), [setLeague]);
-  const [leagueSettingsSub, setLeagueSettingsSub] = useState<'awards' | 'rules'>('awards');
+  const [leagueSettingsSub, setLeagueSettingsSub] = useState<LeagueSettingsSub>('season');
   const [franchiseSettingsSection, setFranchiseSettingsSection] = useState<FranchiseSettingsSection | null>(null);
   const playoffBracket = league.playoffBracket ?? null;
   const setPlayoffBracket = (bracket: PlayoffBracket | null) => setLeague(l => ({ ...l, playoffBracket: bracket ?? undefined }));
@@ -583,7 +587,7 @@ function App() {
     if (route.player) setSelectedPlayerId(route.player);
     setViewedGameId(route.game ?? null);
     setBoxscoreSource(route.source ?? 'league');
-    setLeagueSettingsSub(route.sub ?? 'awards');
+    setLeagueSettingsSub(route.sub ?? 'season');
     setWatchNextResult(false);
   }, () => { setScreen('menu'); setActiveSaveId(null); pushToast('Could not open this saved league. Your saves have not been deleted.', 'error'); });
 
@@ -2552,6 +2556,8 @@ function App() {
             <header className="settings-heading"><h1>League settings</h1></header>
             <SettingsNavigation label="League settings categories" sections={LEAGUE_SETTINGS_SECTIONS} active={leagueSettingsSub} onSelect={setLeagueSettingsSub} />
             {leagueSettingsSub === 'awards' && <Suspense fallback={<p className="empty-state page-loading" role="status">Loading…</p>}><LeagueSettingsPage settings={awardSettings} onChange={setAwardSettings} seasonGames={seasonGamesPerTeam(league)} onSave={() => { handleSaveNow(); pushToast('Award settings saved.', 'success'); }} /></Suspense>}
+            {leagueSettingsSub === 'season' && <SeasonOptions league={league} extras={extras} onLeague={setLeague} onExtras={setExtras} />}
+            {leagueSettingsSub === 'cap' && <CapOptions key={sandboxMode ? 'god' : 'counts'} league={league} extras={extras} teamId={controlledTeamId} onExtras={setExtras} onToast={pushToast} />}
             {leagueSettingsSub === 'rules' && <div className="settings-panel">
               <div className="settings-panel settings-panel-grid">
                 <GameLengthCard league={league} onChange={setLeague} />
@@ -2618,6 +2624,11 @@ function App() {
               </section>
             </div>
 
+            {hasTeams && active === 'display' && <DisplayOptions flow={[
+              { id: 'hands', label: 'Hands-off', note: 'Every stop in the season is handled for you.', on: handsOff, set: toggleHandsOff },
+              { id: 'allstar', label: 'All-Star Weekend', note: 'Plays by itself, then the season goes on.', on: autoAllStar, set: toggleAutoAllStar },
+              { id: 'deadline', label: 'Deadline Day', note: 'Runs by itself instead of stopping for you.', on: autoDeadline, set: toggleAutoDeadline },
+            ]} />}
             {hasTeams && <div className="settings-panel" hidden={active !== 'menu'}>
               <LessonsSettingsCard
                 navMode={navMode}

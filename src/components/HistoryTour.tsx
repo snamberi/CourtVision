@@ -9,7 +9,7 @@ const DONE_KEY = 'cv-history-tour-done';
 export const historyTourDone = () => { try { return localStorage.getItem(DONE_KEY) === '1'; } catch { return false; } };
 const finish = () => { try { localStorage.setItem(DONE_KEY, '1'); } catch { /* storage blocked: the tour shows again next time */ } };
 
-export function HistoryTour({ league, onNavigate, onClose }: { league: League; onNavigate: (tab: string, sub?: 'rules' | 'awards') => void; onClose: () => void }) {
+export function HistoryTour({ league, onNavigate, onClose }: { league: League; onNavigate: (tab: string, sub?: import('../navigation/menu').LeagueSettingsSub) => void; onClose: () => void }) {
   const [step, setStep] = useState(0);
   const meta = league.historical;
   if (!meta) return null;

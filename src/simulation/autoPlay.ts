@@ -19,7 +19,7 @@ import {
 } from './allStarGame';
 import { RNG } from './engine/rng';
 import {
-  type GMLeagueExtras, capSpaceRemaining, signFreeAgent, computeTradeValue, hasRosterRoom,
+  type GMLeagueExtras, signingRoom, signFreeAgent, computeTradeValue, hasRosterRoom,
 } from './gm';
 import { runFreeAgencyAI, runLeagueAIPass, simEntireDraft, weakestPositions } from './aiGM';
 import { primaryPosition } from './teamStatus';
@@ -102,7 +102,7 @@ export function autoSignForControlledTeam(
     const team = currentLeague.teams.find((t) => t.teamId === controlledTeamId);
     if (!team || team.seasons.length >= targetRosterSize || !hasRosterRoom(team, currentExtras.capSettings)) break;
     if (currentExtras.freeAgents.length === 0) break;
-    const space = capSpaceRemaining(currentExtras.contracts, team, currentExtras.capSettings);
+    const space = signingRoom(currentExtras.contracts, team, currentExtras.capSettings);
     if (currentExtras.capSettings.enforceCapOnTrades && space <= 0) break;
 
     const need = weakestPositions(team);

@@ -1,6 +1,6 @@
 import type { League, LeagueTeam } from './league';
 import type { Contract, GMLeagueExtras } from './gm';
-import { capSpaceRemaining, computeAskingSalary, priorTeamId, signFreeAgent } from './gm';
+import { signingRoom, computeAskingSalary, priorTeamId, signFreeAgent } from './gm';
 import { moraleContractAdjustment, payCut } from './personality';
 import { maxSalary, supermaxEligible, supermaxSalary } from './maxContracts';
 import { currentNegotiation } from './agents';
@@ -74,7 +74,7 @@ export function freeAgentVerdict(league: League, extras: GMLeagueExtras, player:
   }
   // Stars get other offers: every AI team with room to pay him pushes his price up.
   if (star) {
-    const rivals = league.teams.filter(t => t.teamId !== teamId && t.teamId !== ranking[0] && capSpaceRemaining(extras.contracts, t, cap) >= asking * 0.9).length;
+    const rivals = league.teams.filter(t => t.teamId !== teamId && t.teamId !== ranking[0] && signingRoom(extras.contracts, t, cap) >= asking * 0.9).length;
     if (rivals) { premium += 0.06 * Math.min(3, rivals); notes.push(`${rivals} rival bid${rivals === 1 ? '' : 's'}`); }
   }
   // A win-first player who doesn't care much about money takes less to play for a contender.
@@ -146,7 +146,7 @@ export function signingDecision(league: League, extras: GMLeagueExtras, player: 
   const payroll = team.seasons.reduce((n, s) => n + (extras.contracts[s.playerId]?.annualSalary ?? 0), 0);
   if (cap.hardCapEnabled && payroll + offer.annualSalary > cap.salaryCap) return reject(`${team.name} would go over the hard cap.`);
   if (path === 'market') {
-    const room = capSpaceRemaining(extras.contracts, team, cap);
+    const room = signingRoom(extras.contracts, team, cap);
     if (offer.annualSalary > Math.max(room, cap.minSalary)) return reject(`${player.playerId} is willing, but ${team.name} only has $${(Math.max(0, room) / 1e6).toFixed(1)}M in cap space. Clear room or offer a minimum deal.`);
   }
   // Nobody is paid past his max (never below a minimum deal): the supermax only for a franchise player with his own

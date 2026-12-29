@@ -1,6 +1,6 @@
 /* The Ctrl+K quick jump's search and the keyboard shortcut list (src/components/QuickJump.tsx draws them). */
 
-export interface JumpItem { label: string; tab: string; group: string; sub?: 'awards' | 'rules'; aliases?: readonly string[]; /** Players and teams are found by name once you type. */ kind?: 'player' | 'team'; id?: string }
+export interface JumpItem { label: string; tab: string; group: string; sub?: import('./menu').LeagueSettingsSub; aliases?: readonly string[]; /** Players and teams are found by name once you type. */ kind?: 'player' | 'team'; id?: string }
 
 /** Search words: a page matches when every word starts a word of its name or group ("fr ag" finds Free Agents). */
 export function matchJump(items: JumpItem[], query: string): JumpItem[] {
