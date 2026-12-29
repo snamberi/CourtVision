@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { useMemo, useState } from 'react';
 import type { League } from '../simulation/league';
 import { formatSeasonYear } from '../simulation/calendar';
@@ -36,7 +37,7 @@ export function CupPage({ league, controlledTeamId, onSelectPlayer }: Props) {
       <PixelTrophy award="cup" size={64} />
       <div>
         <span className="pixel-eyebrow">{formatSeasonYear(league.season)} · IN-SEASON TOURNAMENT</span>
-        <h2>{CUP_NAME}</h2>
+        <h2 className="page-old-title">{CUP_NAME}</h2>
         <p>{!cup ? 'The Cup is drawn when a regular season starts. This season is already past the group stage window.'
           : !cup.knockout ? `Group stage: ${cupGroupGamesLeft(league)} Cup games left. Group games are regular-season games that also count for the Cup. Group winners and the best runners-up in each conference reach the knockouts.`
           : cup.championTeamId ? `${name(cup.championTeamId)} are Cup champions.` : 'Knockouts complete.'}</p>
@@ -99,7 +100,7 @@ function Bracket({ cup, name, onSelectPlayer, controlledTeamId, onWatch }: { cup
       <BoxScoreTable box={openGame.awayBox} title={name(openGame.awayTeamId)} onSelectPlayer={onSelectPlayer} />
       <BoxScoreTable box={openGame.homeBox} title={name(openGame.homeTeamId)} onSelectPlayer={onSelectPlayer} />
     </div>}
-    <p className="hint-text">Knockout games are extra games: they don't count in the standings or season stats. Select a game for its box score.</p>
+    <Tip>Knockout games are extra games: they don't count in the standings or season stats. Select a game for its box score.</Tip>
   </section>;
 }
 

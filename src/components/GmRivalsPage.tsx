@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
 import { ARCHETYPE, rivalAgenda, rivalQuote, relationLabel, REFUSE_AT, type RivalGM } from '../simulation/gmRivals';
@@ -34,8 +35,8 @@ function RivalCard({ league, extras, rival }: { league: League; extras: GMLeague
 export function GmRivalsPage({ league, extras }: { league: League; extras: GMLeagueExtras }) {
   const rivals = league.gmRivals?.rivals ?? [];
   return <div className="gm-rivals">
-    <div className="season-feature-header"><div><span className="pixel-eyebrow">FRONT OFFICE</span><h2>GM Rivals</h2><p>Three general managers with long memories.</p></div></div>
-    <p className="hint-text">They remember every trade they make with you. Fleece one and he holds a grudge; push it far enough and he won't take your calls at all. Fair deals (and giving the old-school GM his veterans) win them over. Grudges cool a little every season.</p>
+    <div className="season-feature-header"><div><span className="pixel-eyebrow">FRONT OFFICE</span><h2 className="page-old-title">GM Rivals</h2><p>Three general managers with long memories.</p></div></div>
+    <Tip>They remember every trade they make with you. Fleece one and he holds a grudge; push it far enough and he won't take your calls at all. Fair deals (and giving the old-school GM his veterans) win them over. Grudges cool a little every season.</Tip>
     {rivals.length ? <div className="gm-rival-grid">{rivals.map(r => <RivalCard key={r.teamId} league={league} extras={extras} rival={r} />)}</div>
       : <p className="empty-state">Your rivals appear once you run a team.</p>}
   </div>;

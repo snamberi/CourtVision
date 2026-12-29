@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import './seasonRooms.css';
 import { liveRecordChases50 } from '../simulation/replayStories50';
 import { OccasionBanner } from './OccasionBanner';
@@ -528,7 +529,7 @@ export function WatchGame({game,home,away,homeRoster=EMPTY_ROSTER,awayRoster=EMP
         </>}
       </div>
     </div>}
-    <p className="hint-text">Replay follows the recorded game. Older saves reconstruct free throws from recorded totals. Focus the viewer and press Space to pause or use the arrow keys to step through possessions.</p>
+    <Tip>Replay follows the recorded game. Older saves reconstruct free throws from recorded totals. Focus the viewer and press Space to pause or use the arrow keys to step through possessions.</Tip>
     <details className="watch-recent"><summary>Recent possessions</summary><ol>{game.possessionLog.slice(Math.max(0,completed-6),completed).reverse().map((p,i)=>{
       const at=completed-i-1;
       return <li key={at}><button type="button" onClick={()=>seek(at)}><strong>{playbackClock(game,at,1)}</strong> {p.events.join(' · ')} <span>{p.homeScoreAfter}–{p.awayScoreAfter}</span></button></li>;

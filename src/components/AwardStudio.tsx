@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
@@ -82,7 +83,7 @@ export function AwardStudio({ league, extras, onChange }: { league: League; extr
         <label><input type="checkbox" checked={draft.enabled} onChange={e => change({ enabled: e.target.checked })} /> Award enabled</label></div>
       <label>Description <textarea maxLength={1000} value={draft.description} onChange={e => change({ description: e.target.value })} /></label>
       {draft.method === 'formula' && <>
-        <h4>Winning formula</h4><p className="hint-text">Each selected stat is multiplied by its weight, then added. Negative weights penalize a stat. Shooting percentages use 0–100; team win percentage uses 0–1.</p>
+        <h4>Winning formula</h4><Tip>Each selected stat is multiplied by its weight, then added. Negative weights penalize a stat. Shooting percentages use 0–100; team win percentage uses 0–1.</Tip>
         <div className="studio-grid"><label>Games used <select value={draft.scope} onChange={e => change({ scope: e.target.value as AwardDefinition['scope'] })}><option value="season">Regular season</option><option value="playoffs">Playoffs</option><option value="finals">Finals</option></select></label><label>Winner order <select value={draft.order} onChange={e => change({ order: e.target.value as AwardDefinition['order'] })}><option value="highest">Highest score first</option><option value="lowest">Lowest score first</option></select></label></div>
         <div className="studio-weights">{Object.entries(draft.weights).map(([k, w]) => <label key={k}>{AWARD_METRICS[k as AwardMetric]} <input aria-label={`${AWARD_METRICS[k as AwardMetric]} weight`} type="number" step="0.1" min={-10000} max={10000} value={w} onChange={e => change({ weights: { ...draft.weights, [k]: Number(e.target.value) } })} /><button aria-label={`Remove ${AWARD_METRICS[k as AwardMetric]}`} onClick={() => { const next = { ...draft.weights }; delete next[k as AwardMetric]; change({ weights: next }); }}>Remove</button></label>)}</div>
         <div className="studio-toolbar"><select aria-label="Add stat" value={metric} onChange={e => setMetric(e.target.value as AwardMetric)}>{metricOptions}</select><button onClick={() => change({ weights: { ...draft.weights, [metric]: 1 } })}>Add stat</button></div>

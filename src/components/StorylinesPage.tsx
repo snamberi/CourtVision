@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { formatSeasonYear } from '../simulation/calendar';
 import { useMemo, useState } from 'react';
 import type { League } from '../simulation/league';
@@ -18,7 +19,7 @@ export function StorylinesPage({ league, extras, controlledTeamId, onSelectPlaye
   const name = (id: string) => league.teams.find(t => t.teamId === id)?.name ?? id;
   const shown = list.filter(s => kind === 'all' || s.kind === kind).slice(0, 40);
   return <div className="storylines-page">
-    <header><span className="pixel-eyebrow">AROUND THE LEAGUE</span><h2>Storylines</h2></header>
+    <header><span className="pixel-eyebrow">AROUND THE LEAGUE</span><h2 className="page-old-title">Storylines</h2></header>
     <div className="stats-view-toggle" role="tablist" aria-label="Storyline kinds">
       {(['all', 'chase', 'revenge', 'rivalry', 'streak', 'race', 'rookie'] as const).map(k => <button key={k} role="tab" aria-selected={kind === k} className={kind === k ? 'active' : ''} onClick={() => setKind(k)}>{k === 'all' ? `All (${list.length})` : `${KIND_LABEL[k][0]}${KIND_LABEL[k].slice(1).toLowerCase()} (${list.filter(s => s.kind === k).length})`}</button>)}
     </div>
@@ -30,7 +31,7 @@ export function StorylinesPage({ league, extras, controlledTeamId, onSelectPlaye
       </li>)}</ol>}
     <section>
       <h3>Rivalries</h3>
-      {rivals.length === 0 ? <p className="hint-text">No rivalries yet. They build from playoff series, close games and trades between the same teams.</p>
+      {rivals.length === 0 ? <Tip>No rivalries yet. They build from playoff series, close games and trades between the same teams.</Tip>
         : <div className="finances-table-wrap"><table className="db-table"><thead><tr><th className="col-name">Rivalry</th><th>Level</th><th>Games</th><th>Series</th><th>Game 7s</th><th>Last playoff meeting</th></tr></thead>
           <tbody>{rivals.map(r => { const last = r.eliminations[r.eliminations.length - 1]; return <tr key={`${r.a}|${r.b}`}>
             <td className="col-name"><TeamLink name={name(r.a)} /> vs <TeamLink name={name(r.b)} /></td><td>{r.level}</td><td>{r.winsA}–{r.winsB}</td><td>{r.seriesWinsA}–{r.seriesWinsB}</td><td>{r.gameSevens}</td>

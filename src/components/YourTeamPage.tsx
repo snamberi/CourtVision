@@ -1,7 +1,7 @@
-import { TeamLink } from './TeamLink';
 import { FranchiseLineup } from './presentation/LineupBoard';
 import { TeamIdentityPanel } from './TeamIdentityPanel';
 import { useState } from 'react';
+import { Fold } from './page/Fold';
 import type { League } from '../simulation/league';
 import { computeStandings } from '../simulation/league';
 import {
@@ -25,6 +25,7 @@ interface Props {
 
 export function YourTeamPage({ league, controlledTeamId, onSelectPlayer, onChange, currentChampion }: Props) {
   const team = league.teams.find((t) => t.teamId === controlledTeamId);
+  const [allStats, setAllStats] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
 
@@ -110,40 +111,28 @@ export function YourTeamPage({ league, controlledTeamId, onSelectPlayer, onChang
   );
 
   return (
-    <div className="your-team-page">
-      <div className="yt-header">
-        <div>
-          <h2><TeamLink name={team.name} /></h2>
-          <p className={`yt-status yt-status-${status.toLowerCase().replace(/\s+/g, '-')}`}>{status}</p>
-        </div>
-        <div className="yt-stats">
-          <div><span className="qs-label">Team Overall (sum)</span><span className="qs-value">{overallSum}</span></div>
-          <div><span className="qs-label">Avg Overall</span><span className="qs-value">{overallAvg.toFixed(1)}</span></div>
-          {row && <div><span className="qs-label">Record</span><span className="qs-value">{row.wins}-{row.losses}</span></div>}
-        </div>
-      </div>
+    <div className={`your-team-page ${allStats ? '' : 'page-few-stats'}`}>
+      <dl className="page-chips">
+        <div><dt>Standing</dt><dd className={`yt-status yt-status-${status.toLowerCase().replace(/\s+/g, '-')}`}>{status}</dd></div>
+        <div><dt>Average overall</dt><dd title={`${overallSum} in total`}>{overallAvg.toFixed(1)}</dd></div>
+        {row && <div><dt>Record</dt><dd>{row.wins}-{row.losses}</dd></div>}
+      </dl>
       <FranchiseLineup team={team} injuries={league.injuries} onOpenPlayer={onSelectPlayer} />
-      <details className="franchise-disclosure"><summary>Team identity & banners</summary>
-        <TeamIdentityPanel team={team} history={league.franchiseHistory} currentChampion={currentChampion} currentSeason={league.season} onChange={onChange ? identity => applyTeamUpdate({ ...team, identity }) : undefined} />
-      </details>
-
-      {onChange && (
-        <p className="hint-text">
-          Drag a row or use the arrow buttons to reorder the depth chart. The top five start.
-        </p>
-      )}
-
-      <h4 className="rotation-section-title">Starters</h4>
+      <div className="page-table-head"><h4>Starters</h4>
+        <button type="button" className="page-side" aria-pressed={allStats} onClick={() => setAllStats(on => !on)}>{allStats ? 'Fewer stats' : 'All stats'}</button></div>
       <table className="db-table roster-table" data-tour="rotation">
         <thead>{headerRow}</thead>
         <tbody>{starters.map((s, i) => renderRow(s, i, starters.length))}</tbody>
       </table>
 
-      <h4 className="rotation-section-title">Bench</h4>
+      <h4>Bench</h4>
       <table className="db-table roster-table">
         <thead>{headerRow}</thead>
         <tbody>{bench.map((s, i) => renderRow(s, i, bench.length))}</tbody>
       </table>
+      <Fold title="Team identity and banners" icon="jersey" note="Colors, court and what hangs in the rafters">
+        <TeamIdentityPanel team={team} history={league.franchiseHistory} currentChampion={currentChampion} currentSeason={league.season} onChange={onChange ? identity => applyTeamUpdate({ ...team, identity }) : undefined} />
+      </Fold>
     </div>
   );
 }

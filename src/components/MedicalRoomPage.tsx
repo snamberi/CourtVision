@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import type { League } from '../simulation/league';
 import { displayOverall } from '../simulation/engine/overall';
 import { chooseTreatment, medicalState, pendingDecisions, REST_LABEL, setRestPlan, treatmentOptions, type RestPlan } from '../simulation/medical';
@@ -21,11 +22,11 @@ export function MedicalRoomPage({ league, controlledTeamId, onChange, onSelectPl
   const rotation = [...team.seasons].sort((a, b) => b.minutes.target - a.minutes.target || displayOverall(b) - displayOverall(a)).slice(0, 10);
 
   return <div className="medical-room">
-    <header><span className="pixel-eyebrow">TRAINING STAFF</span><h2><PixelIcon name="warning" size={24} /> Medical Room</h2></header>
+    <header><span className="pixel-eyebrow">TRAINING STAFF</span><h2 className="page-old-title"><PixelIcon name="warning" size={24} /> Medical Room</h2></header>
 
     <section>
       <h3>Decisions</h3>
-      {decisions.length === 0 ? <p className="hint-text">No injuries waiting on you. When a player gets hurt, the doctors bring you the options here.</p>
+      {decisions.length === 0 ? <Tip>No injuries waiting on you. When a player gets hurt, the doctors bring you the options here.</Tip>
         : decisions.map(inj => <article key={inj.playerId} className="medical-card">
           <p><b><button className="link-button" onClick={() => onSelectPlayer(inj.playerId)}>{inj.playerId}</button></b> · {inj.severity} injury · first estimate {inj.totalGames} game{inj.totalGames === 1 ? '' : 's'}</p>
           <div className="medical-options">{treatmentOptions(inj).map(o => <button key={o.id} onClick={() => onChange(chooseTreatment(league, inj.playerId, o.id))}>
@@ -43,7 +44,7 @@ export function MedicalRoomPage({ league, controlledTeamId, onChange, onSelectPl
 
     <section>
       <h3>Load management</h3>
-      <p className="hint-text">Resting a player keeps his workload down, and with it his fatigue and injury risk. Rested games are regular-season only; everyone plays in the playoffs.</p>
+      <Tip>Resting a player keeps his workload down, and with it his fatigue and injury risk. Rested games are regular-season only; everyone plays in the playoffs.</Tip>
       <div className="finances-table-wrap"><table className="db-table"><thead><tr><th className="col-name">Player</th><th>OVR</th><th>Age</th><th>Workload</th><th>Plan</th></tr></thead><tbody>
         {rotation.map(p => { const load = Math.round(p.training?.workload ?? 0); return <tr key={p.playerId}>
           <td className="col-name">{p.playerId}</td><td>{displayOverall(p)}</td><td>{p.age}</td>

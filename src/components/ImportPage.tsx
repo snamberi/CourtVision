@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { formatSeasonYear } from '../simulation/calendar';
 import { useState } from 'react';
 import { parseCSV } from '../data/import/parser';
@@ -59,9 +60,7 @@ export function ImportPage({ teams, onAddToTeam, onBuildLeague }: Props) {
 
   return (
     <div className="import-page">
-      <p className="hint-text">
-        Paste a player CSV or use the sample. Preview the rows and any warnings before adding players. The game estimates attributes from their stats.
-      </p>
+      <Tip>Paste a player CSV or use the sample. Preview the rows and any warnings before adding players. The game estimates attributes from their stats.</Tip>
       <textarea
         className="code-editor" rows={8} spellCheck={false} aria-label="Player CSV"
         value={csvText} onChange={(e) => setCsvText(e.target.value)}

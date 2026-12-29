@@ -1,5 +1,6 @@
 import { useScreenRecall } from '../navigation/screenRecall';
 import { RosterHeading } from './RosterHeading';
+import { Fold, FoldList } from './page/Fold';
 import { LockerRoomPanel, MoraleCell } from './MoralePanels';
 import { FranchiseLineup } from './presentation/LineupBoard';
 import { plural } from '../lib/humanize';
@@ -93,153 +94,23 @@ export function TeamRosterPage({
         {team && <button type="button" aria-pressed={showDetails} onClick={() => setShowDetails(v => !v)}>Stats and controls</button>}
       </div>
 
-      {team && <details className="franchise-disclosure roster-tools">
-        <summary>Team management</summary>
-        {onRunDevelopmentPass && <button onClick={onRunDevelopmentPass} title="Ages every player in the league by one season">
-          Run Offseason Development Pass (all teams)
-        </button>}
-      {team && <TeamIdentityPanel key={`identity-${team.teamId}`} team={team} history={franchiseHistory} currentChampion={currentChampion} currentSeason={currentSeason}
-        onChange={onIdentityChange && canEditIdentity?.(team.teamId) ? identity => onIdentityChange(team.teamId, identity) : undefined} />}
-      {team && <FranchiseLineup key={`lineup-${team.teamId}`} team={team} injuries={injuries} onOpenPlayer={openPlayer} />}
-      {team && (
-        <div className="roster-team-summary">
-          {(() => {
-            const record = standings?.find((r) => r.teamId === team.teamId);
-            const games = record ? record.wins + record.losses : 0;
-            const rating = Math.round(team.seasons.reduce((s, p) => s + calculateOverall(p), 0) / Math.max(1, team.seasons.length));
-            const avgAge = team.seasons.reduce((s, p) => s + p.age, 0) / Math.max(1, team.seasons.length);
-            const payroll = contracts ? Object.values(contracts).filter((c) => c.teamId === team.teamId).reduce((s, c) => s + c.annualSalary, 0) : 0;
-            const mov = record && games > 0 ? record.pointDiff / games : 0;
-            return (
-              <>
-                <span><strong>Record:</strong> {record ? `${record.wins}-${record.losses}` : '0-0'}</span>
-                <span><strong>MOV:</strong> {mov >= 0 ? '+' : ''}{mov.toFixed(1)}</span>
-                <span><strong>Team OVR</strong> {displayRating(rating)}</span>
-                <span><strong>Avg age:</strong> {avgAge.toFixed(1)}</span>
-                <span><strong>Open spots:</strong> {Math.max(0, 15 - team.seasons.length)}</span>
-                {contracts && <span><strong>Payroll:</strong> ${(payroll / 1_000_000).toFixed(1)}M</span>}
-                {capSettings && <span><strong>Cap:</strong> ${(capSettings.salaryCap / 1_000_000).toFixed(1)}M</span>}
-              </>
-            );
-          })()}
-        </div>
-      )}
-
-      {team && (
-        <div className="retired-jerseys-panel">
-          <h5 className="stats-subheading">Retired Numbers</h5>
-          <div className="retired-jerseys-list">
-            {(team.retiredJerseys ?? []).length === 0 ? (
-              <span className="hint-text">No retired numbers yet.</span>
-            ) : (team.retiredJerseys ?? []).map((j) => (
-              <div key={j.number} className="retired-jersey-banner">
-                <span className="retired-jersey-number">{j.number}</span>
-                <span className="award-team-player" onClick={() => openPlayer?.(j.playerId)}>
-                  <PlayerNameTag playerId={j.playerId} teamId={team.teamId} jerseyNumber={j.number} size={20} />
-                </span>
-                <span className="hint-text">{formatSeasonYear(j.season)}</span>
-                {canManage && onUnretireJersey && <button onClick={() => onUnretireJersey(team.teamId, j.number)}>Undo</button>}
-              </div>
-            ))}
-          </div>
-          {canManage && onRetireJersey && (
-            <details className="retire-form"><summary>Retire a number</summary><div className="identity-grid">
-              <label>
-                Player
-                <select value={retirePlayerId} onChange={(e) => {
-                  const id = e.target.value;
-                  setRetirePlayerId(id);
-                  // Fill in the number he wore, when the save knows it.
-                  const worn = team.seasons.find(x => x.playerId === id)?.jerseyNumber;
-                  if (worn != null) setRetireNumber(String(worn));
-                }}>
-                  <option value="">— choose —</option>
-                  {team.seasons.map((s) => <option key={s.playerId} value={s.playerId}>{s.playerId} (current)</option>)}
-                  {(retiredPlayers ?? []).filter((r) => r.finalTeamId === team.teamId).map((r) => (
-                    <option key={r.playerId} value={r.playerId}>{r.playerId} (retired)</option>
-                  ))}
-                </select>
-              </label>
-              <label>Number<input type="number" min={0} max={99} value={retireNumber} onChange={(e) => setRetireNumber(e.target.value)} /></label>
-              <button
-                className="primary"
-                disabled={!retirePlayerId || retireNumber === ''}
-                onClick={() => { onRetireJersey(team.teamId, Number(retireNumber), retirePlayerId); setRetireNumber(''); setRetirePlayerId(''); }}
-              >
-                Retire Number
-              </button>
-            </div></details>
-          )}
-        </div>
-      )}
-
-      {team && (
-        <div className="coach-panel">
-          {coach ? (
-            <>
-              <div className="coach-panel-main">
-                <span className="coach-card-name">Head Coach: {coach.coachId}</span>
-                <span className="hint-text">
-                  Rating {coach.rating} · Age {coach.age} · Career {coach.careerWins}-{coach.careerLosses}
-                  {coach.championships > 0 && ` · ${coach.championships}x champion`} ·{' '}
-                  ${(coach.contract.annualSalary / 1_000_000).toFixed(1)}M/yr, {plural(coach.contract.yearsRemaining, 'year')} left ·{' '}
-                  Hired {formatSeasonYear(coach.hiredSeason)}
-                </span>
-                <div className="coach-tags">
-                  {coachStrengths(coach).map((k) => (
-                    <span key={k} className="coach-tag coach-tag-strength">+ {COACH_TRAIT_LABELS[k]}</span>
-                  ))}
-                  {coachWeaknesses(coach).map((k) => (
-                    <span key={k} className="coach-tag coach-tag-weakness">− {COACH_TRAIT_LABELS[k]}</span>
-                  ))}
-                  {coachStrengths(coach).length === 0 && coachWeaknesses(coach).length === 0 && (
-                    <span className="hint-text">A well-rounded coach with no standout strengths or weaknesses.</span>
-                  )}
-                </div>
-              </div>
-              <div className="coach-traits">
-                {(Object.keys(coach.traits) as CoachTraitKey[]).map((k) => (
-                  <div key={k} className="coach-trait-row">
-                    <span className="coach-trait-label">{COACH_TRAIT_LABELS[k]}</span>
-                    <span className="coach-trait-bar">
-                      <span className="coach-trait-fill" style={{ width: `${coach.traits[k]}%` }} />
-                    </span>
-                    <span className="coach-trait-value">{coach.traits[k]}</span>
-                  </div>
-                ))}
-              </div>
-            </>
-          ) : (
-            <span className="hint-text">No head coach on file for this team.</span>
-          )}
-          <div className="coach-panel-actions">
-            {canManage && onOpenCoachMarket && <button onClick={() => onOpenCoachMarket(team.teamId)}>{coach ? 'Fire & Hire New Coach' : 'Hire Coach'}</button>}
-          </div>
-        </div>
-      )}
-
-      {canManage && coachCandidates && coachCandidates.length > 0 && team && (
-        <div className="coach-market">
-          <h5 className="stats-subheading">Available Coaches</h5>
-          <div className="coach-market-grid">
-            {coachCandidates.map((cand) => (
-              <div key={cand.coachId} className="coach-candidate-card">
-                <span className="coach-card-name">{cand.coachId}</span>
-                <span className="hint-text">Rating {cand.rating} · Age {cand.age} · ${(cand.contract.annualSalary / 1_000_000).toFixed(1)}M/yr</span>
-                <div className="coach-tags">
-                  {coachStrengths(cand).map((k) => <span key={k} className="coach-tag coach-tag-strength">+ {COACH_TRAIT_LABELS[k]}</span>)}
-                  {coachWeaknesses(cand).map((k) => <span key={k} className="coach-tag coach-tag-weakness">− {COACH_TRAIT_LABELS[k]}</span>)}
-                </div>
-                <button className="primary" disabled={!canManage} onClick={() => onHireCoach?.(team.teamId, cand)}>Hire</button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {team && <LockerRoomPanel team={team} />}
-      <ChemistryWeb team={team} onSelectPlayer={openPlayer} />
-      </details>}
+      {team && (() => {
+        const record = standings?.find((r) => r.teamId === team.teamId);
+        const games = record ? record.wins + record.losses : 0;
+        const rating = Math.round(team.seasons.reduce((s, p) => s + calculateOverall(p), 0) / Math.max(1, team.seasons.length));
+        const avgAge = team.seasons.reduce((s, p) => s + p.age, 0) / Math.max(1, team.seasons.length);
+        const payroll = contracts ? Object.values(contracts).filter((c) => c.teamId === team.teamId).reduce((s, c) => s + c.annualSalary, 0) : 0;
+        const mov = record && games > 0 ? record.pointDiff / games : 0;
+        return <>
+          <dl className="page-chips">
+            <div><dt>Record</dt><dd>{record ? `${record.wins}-${record.losses}` : '0-0'}</dd></div>
+            <div><dt>Team overall</dt><dd>{displayRating(rating)}</dd></div>
+            <div><dt>Open spots</dt><dd>{Math.max(0, 15 - team.seasons.length)}</dd></div>
+            {contracts && <div><dt>Payroll</dt><dd>${(payroll / 1_000_000).toFixed(1)}M</dd></div>}
+          </dl>
+          <p className="page-small">{[`Margin ${mov >= 0 ? '+' : ''}${mov.toFixed(1)} a game`, `average age ${avgAge.toFixed(1)}`, capSettings && `salary cap $${(capSettings.salaryCap / 1_000_000).toFixed(1)}M`].filter(Boolean).join(' · ')}</p>
+        </>;
+      })()}
 
       {showDetails && team && canPlan && <div className={`roster-plan-note ${setMinutes > teamMinutes ? 'over' : ''}`} role="status">
         <b>Game plan</b>
@@ -328,6 +199,129 @@ export function TeamRosterPage({
           </tbody>
         </table></div>
       )}
+      {team && <FoldList label="More about the team">
+        <Fold title="On the court" icon="lineup" note="The lineup as it plays"><FranchiseLineup key={`lineup-${team.teamId}`} team={team} injuries={injuries} onOpenPlayer={openPlayer} /></Fold>
+        <Fold title="Coach" icon="whistle" note={coach ? `${coach.coachId} · rating ${coach.rating}` : 'No head coach'}>
+      {team && (
+        <div className="coach-panel">
+          {coach ? (
+            <>
+              <div className="coach-panel-main">
+                <span className="coach-card-name">Head Coach: {coach.coachId}</span>
+                <span className="hint-text">
+                  Rating {coach.rating} · Age {coach.age} · Career {coach.careerWins}-{coach.careerLosses}
+                  {coach.championships > 0 && ` · ${coach.championships}x champion`} ·{' '}
+                  ${(coach.contract.annualSalary / 1_000_000).toFixed(1)}M/yr, {plural(coach.contract.yearsRemaining, 'year')} left ·{' '}
+                  Hired {formatSeasonYear(coach.hiredSeason)}
+                </span>
+                <div className="coach-tags">
+                  {coachStrengths(coach).map((k) => (
+                    <span key={k} className="coach-tag coach-tag-strength">+ {COACH_TRAIT_LABELS[k]}</span>
+                  ))}
+                  {coachWeaknesses(coach).map((k) => (
+                    <span key={k} className="coach-tag coach-tag-weakness">− {COACH_TRAIT_LABELS[k]}</span>
+                  ))}
+                  {coachStrengths(coach).length === 0 && coachWeaknesses(coach).length === 0 && (
+                    <span className="hint-text">A well-rounded coach with no standout strengths or weaknesses.</span>
+                  )}
+                </div>
+              </div>
+              <div className="coach-traits">
+                {(Object.keys(coach.traits) as CoachTraitKey[]).map((k) => (
+                  <div key={k} className="coach-trait-row">
+                    <span className="coach-trait-label">{COACH_TRAIT_LABELS[k]}</span>
+                    <span className="coach-trait-bar">
+                      <span className="coach-trait-fill" style={{ width: `${coach.traits[k]}%` }} />
+                    </span>
+                    <span className="coach-trait-value">{coach.traits[k]}</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : (
+            <span className="hint-text">No head coach on file for this team.</span>
+          )}
+          <div className="coach-panel-actions">
+            {canManage && onOpenCoachMarket && <button onClick={() => onOpenCoachMarket(team.teamId)}>{coach ? 'Fire & Hire New Coach' : 'Hire Coach'}</button>}
+          </div>
+        </div>
+      )}
+
+      {canManage && coachCandidates && coachCandidates.length > 0 && team && (
+        <div className="coach-market">
+          <h5 className="stats-subheading">Available Coaches</h5>
+          <div className="coach-market-grid">
+            {coachCandidates.map((cand) => (
+              <div key={cand.coachId} className="coach-candidate-card">
+                <span className="coach-card-name">{cand.coachId}</span>
+                <span className="hint-text">Rating {cand.rating} · Age {cand.age} · ${(cand.contract.annualSalary / 1_000_000).toFixed(1)}M/yr</span>
+                <div className="coach-tags">
+                  {coachStrengths(cand).map((k) => <span key={k} className="coach-tag coach-tag-strength">+ {COACH_TRAIT_LABELS[k]}</span>)}
+                  {coachWeaknesses(cand).map((k) => <span key={k} className="coach-tag coach-tag-weakness">− {COACH_TRAIT_LABELS[k]}</span>)}
+                </div>
+                <button className="primary" disabled={!canManage} onClick={() => onHireCoach?.(team.teamId, cand)}>Hire</button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+        </Fold>
+        <Fold title="Locker room" icon="dream" note="Mood and chemistry"><LockerRoomPanel team={team} /><ChemistryWeb team={team} onSelectPlayer={openPlayer} /></Fold>
+        <Fold title="Team identity and banners" icon="jersey" note="Colors, court and what hangs in the rafters"><TeamIdentityPanel key={`identity-${team.teamId}`} team={team} history={franchiseHistory} currentChampion={currentChampion} currentSeason={currentSeason}
+        onChange={onIdentityChange && canEditIdentity?.(team.teamId) ? identity => onIdentityChange(team.teamId, identity) : undefined} /></Fold>
+        <Fold title="Retired numbers" icon="shelf" note={(team.retiredJerseys ?? []).length ? `${team.retiredJerseys!.length} in the rafters` : 'None yet'}>
+      {team && (
+        <div className="retired-jerseys-panel">
+          
+          <div className="retired-jerseys-list">
+            {(team.retiredJerseys ?? []).length === 0 ? (
+              <span className="hint-text">No retired numbers yet.</span>
+            ) : (team.retiredJerseys ?? []).map((j) => (
+              <div key={j.number} className="retired-jersey-banner">
+                <span className="retired-jersey-number">{j.number}</span>
+                <span className="award-team-player" onClick={() => openPlayer?.(j.playerId)}>
+                  <PlayerNameTag playerId={j.playerId} teamId={team.teamId} jerseyNumber={j.number} size={20} />
+                </span>
+                <span className="hint-text">{formatSeasonYear(j.season)}</span>
+                {canManage && onUnretireJersey && <button onClick={() => onUnretireJersey(team.teamId, j.number)}>Undo</button>}
+              </div>
+            ))}
+          </div>
+          {canManage && onRetireJersey && (
+            <details className="retire-form"><summary>Retire a number</summary><div className="identity-grid">
+              <label>
+                Player
+                <select value={retirePlayerId} onChange={(e) => {
+                  const id = e.target.value;
+                  setRetirePlayerId(id);
+                  // Fill in the number he wore, when the save knows it.
+                  const worn = team.seasons.find(x => x.playerId === id)?.jerseyNumber;
+                  if (worn != null) setRetireNumber(String(worn));
+                }}>
+                  <option value="">— choose —</option>
+                  {team.seasons.map((s) => <option key={s.playerId} value={s.playerId}>{s.playerId} (current)</option>)}
+                  {(retiredPlayers ?? []).filter((r) => r.finalTeamId === team.teamId).map((r) => (
+                    <option key={r.playerId} value={r.playerId}>{r.playerId} (retired)</option>
+                  ))}
+                </select>
+              </label>
+              <label>Number<input type="number" min={0} max={99} value={retireNumber} onChange={(e) => setRetireNumber(e.target.value)} /></label>
+              <button
+                className="primary"
+                disabled={!retirePlayerId || retireNumber === ''}
+                onClick={() => { onRetireJersey(team.teamId, Number(retireNumber), retirePlayerId); setRetireNumber(''); setRetirePlayerId(''); }}
+              >
+                Retire Number
+              </button>
+            </div></details>
+          )}
+        </div>
+      )}
+        </Fold>
+      </FoldList>}
+      {onRunDevelopmentPass && <button onClick={onRunDevelopmentPass} title="Ages every player in the league by one season">
+          Run Offseason Development Pass (all teams)
+        </button>}
     </div>
   );
 }

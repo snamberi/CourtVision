@@ -88,3 +88,40 @@
   .page-banner::before { background: linear-gradient(90deg, var(--menu-surface) 50%, transparent 92%); }
   .page-banner-figure { right: 12px; height: 66%; }
 }
+
+/* A franchise page under its banner: its own old heading goes, the controls beside it stay. */
+.tab-banner .page-banner { min-height: clamp(112px, 13vw, 156px); margin-bottom: 8px; }
+.tab-banner .page-banner-copy { padding-block: 14px; }
+:root .tab-banner .page-banner h1 { font-size: clamp(24px, 3.2vw, 36px); }
+.has-tab-banner :is(.roster-heading, .season-heading, .office-heading, .season-feature-header > div:first-child, .extensions-page > header > :is(.pixel-eyebrow, h2), .draft-night-header h1) { display: none; }
+:root .has-tab-banner .season-feature-header { margin: 0 0 10px; padding: 0; border: 0; background: none; box-shadow: none; }
+.has-tab-banner .season-feature-header:not(:has(> :nth-child(2))) { display: none; }
+.has-tab-banner h4 { color: var(--menu-text); font: 700 15px/1.3 var(--menu-font); letter-spacing: 0; text-transform: none; }
+
+/* Small facts in one row, and tables that show the few columns you need first */
+.page-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.page-chips div { display: grid; gap: 1px; padding: 7px 12px; border: 1px solid var(--menu-line); border-radius: 10px; background: var(--menu-surface); }
+.page-chips dt { color: var(--menu-muted); font: 550 11.5px/1.3 var(--menu-font); }
+.page-chips dd { margin: 0; color: var(--menu-text); font: 700 15px/1.3 var(--menu-font); letter-spacing: 0; text-transform: none; }
+.page-small { margin: -4px 0 12px; color: var(--menu-muted); font-size: 13px; }
+.page-table-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 14px 0 6px; }
+.page-table-head h4 { margin: 0; }
+/* Rotation: age, potential, trade value, rebounds, assists and efficiency wait for "All stats". */
+.page-few-stats .roster-table :is(th, td):is(:nth-child(4), :nth-child(6), :nth-child(7), :nth-child(9), :nth-child(10), :nth-child(12)) { display: none; }
+@media (max-width: 680px) { .trade-view .trade-roster { max-height: 336px; overflow-y: auto; overscroll-behavior: contain; } }
+
+.page-tip { cursor: default; }
+.page-tip > summary { list-style: none; cursor: pointer; }
+.page-tip > summary::-webkit-details-marker { display: none; }
+.page-tip > summary::after { content: ' More'; color: var(--menu-accent); font-weight: 650; }
+.page-tip[open] > summary::after { content: ' Less'; }
+
+:root .has-tab-banner :is(.page-old-title, .pixel-eyebrow:has(+ .page-old-title), .stats-section-header:has(> .page-old-title:only-child), header:has(> .page-old-title:last-child):not(:has(> :not(.pixel-eyebrow, .page-old-title)))) { display: none; }
+:root .has-tab-banner :is(h3, h4, h5, h6) { font-family: var(--menu-font); letter-spacing: 0; text-transform: none; text-shadow: none; }
+:root .has-tab-banner button { box-shadow: none; font-family: var(--menu-font); letter-spacing: 0; text-shadow: none; text-transform: none; }
+:root .has-tab-banner :is(button:not([class]), button.primary) { min-height: 38px; padding: 7px 14px; border-radius: 9px; font-size: 14px; font-weight: 650; }
+.has-tab-banner :is(.trade-columns > div, .sched-summary, .sched-next, .franchise-disclosure, .reset-preview) { border: 1px solid var(--menu-line); border-radius: 12px; background: var(--menu-surface); box-shadow: none; }
+/* Rotation: the table under the court already lists the bench. */
+.your-team-page :is(.lineup-board-head, .lineup-bench) { display: none; }
+.your-team-page .lineup-board-grid { display: block; }
+.your-team-page .lineup-board-grid > :first-child { max-width: 620px; margin-inline: auto; }

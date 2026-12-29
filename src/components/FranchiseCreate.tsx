@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { menuArt } from '../menu/art';
 import { readMenuDesign } from '../menu/design';
 import './franchiseDesk.css';
@@ -142,7 +143,7 @@ export function FranchiseCreate({ onBack, onStart, busy = null, initial = 'free'
             <span className="create-choice-blurb">{d.blurb}</span>
             <small className="create-world-rules">{gameLengthText(d.periods, d.minutes)} · {d.shotClock}-second clock · playoffs: {d.playoffs.teams} teams, {d.playoffs.gamesToWin === 1 ? 'one game a round' : `first to ${d.playoffs.gamesToWin}`}</small>
           </button>; })}</div>
-          <p className="hint-text">Real clubs start with generated rosters. To add real players, open CSV import in Franchise settings and paste their names, teams, heights, positions and per-game stats.</p>
+          <Tip>Real clubs start with generated rosters. To add real players, open CSV import in Franchise settings and paste their names, teams, heights, positions and per-game stats.</Tip>
         </div>}
       </section>
 
@@ -208,7 +209,7 @@ export function FranchiseCreate({ onBack, onStart, busy = null, initial = 'free'
       <div className="rb-scenarios" role="radiogroup" aria-label="Rebuild scenarios">{SCENARIOS.map(s => { const rec = records[s.id]; return <button key={s.id} role="radio" aria-checked={scenario === s.id} className={`rb-scenario ${scenario === s.id ? 'selected' : ''}`} onClick={() => setScenario(s.id)}>
         <small>{seasonName(s.startYear)} · {s.team} · {s.seasons} seasons · {s.difficulty}</small><b>{s.title}</b><span>{s.blurb}</span>
         <small>{rec ? `${'★'.repeat(rec.stars)}${'☆'.repeat(3 - rec.stars)} · best ${rec.best.toLocaleString()}${rec.titleIn ? ` · title in year ${rec.titleIn}` : ''}` : 'Not played yet'}</small></button>; })}</div>
-      <p className="hint-text">Real NBA history from that season: real rosters, real players on their real careers, real draft classes. A title scores 1,000 plus 250 for every season left; wins and playoff runs add up along the way. Settings are fixed so every score is fair.</p>
+      <Tip>Real NBA history from that season: real rosters, real players on their real careers, real draft classes. A title scores 1,000 plus 250 for every season left; wins and playoff runs add up along the way. Settings are fixed so every score is fair.</Tip>
     </section>}
 
     {challenge === 'worldgames' && <section className="create-step" aria-labelledby="create-step-wg">

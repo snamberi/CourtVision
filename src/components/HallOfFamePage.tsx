@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { formatSeasonYear } from '../simulation/calendar';
 import { TeamLink } from './TeamLink';
 import { useMemo, useState } from 'react';
@@ -30,7 +31,7 @@ export function HallOfFamePage({ league, onSelectPlayer }: Props) {
 
   return (
     <div className="hall-of-fame-page">
-      <h4>Hall of Fame</h4>
+      <h4 className="page-old-title">Hall of Fame</h4>
       <p className="hint-text">
         Every season a class is voted in. Retired players are eligible the season after they retire and stay on the ballot for up to ten years;
         {` ${pct(INDUCTION_SHARE)}`} of the vote gets a player in. Support follows the Hall of Fame case (career totals, per-game production,
@@ -54,7 +55,7 @@ export function HallOfFamePage({ league, onSelectPlayer }: Props) {
       </div>
 
       {view === 'almost' ? <section>
-        <p className="hint-text">Retired players with a Hall-caliber career and no recorded league championship. Older or imported saves may have incomplete title and roster records. Playoff runs show teams they appeared for during the season, not confirmed playoff appearances.</p>
+        <Tip>Retired players with a Hall-caliber career and no recorded league championship. Older or imported saves may have incomplete title and roster records. Playoff runs show teams they appeared for during the season, not confirmed playoff appearances.</Tip>
         {!almost.length ? <p className="empty-state">No qualifying careers are recorded yet.</p> : <div className="hof-grid">{almost.map(({ career, runs }) => <article className="hof-card" key={career.playerId}>
           <div className="hof-card-header"><button className="link-button hof-name" onClick={() => onSelectPlayer(career.playerId)}>{career.playerId}</button><span className="hof-score">{career.score}</span></div>
           <p className="hint-text">Retired {formatSeasonYear(career.finalSeason)} · No recorded championship</p>

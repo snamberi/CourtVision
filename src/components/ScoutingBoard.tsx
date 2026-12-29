@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { OfficeArt } from './OfficeDisplay';
 import { useScreenRecall } from '../navigation/screenRecall';
 import { Fragment, useMemo, useState } from 'react';
@@ -89,7 +90,7 @@ export function ScoutingBoard({ league, extras, controlledTeamId, myTurn, onDraf
       <p>{board.length} prospects on the board · {workouts.length} private workouts</p>
       <ul>{[...new Set(board.map(row => row.report.confidence))].map(confidence => <li key={confidence}>{confidence} · {board.filter(row => row.report.confidence === confidence).length} prospects</li>)}</ul>
     </details>
-    <p className="hint-text">Potential shows as your scouts' range. A bigger scouting budget narrows it and adds workout slots; a workout nearly removes the guesswork and reveals character. Other front offices draft from their own reads.</p>
+    <Tip>Potential shows as your scouts' range. A bigger scouting budget narrows it and adds workout slots; a workout nearly removes the guesswork and reveals character. Other front offices draft from their own reads.</Tip>
     <div className="stats-view-toggle" role="tablist" aria-label="Scouting views">
       {(['board', ...(team ? ['scouts' as View] : []), 'college', 'mock', 'rumors', 'combine', ...(team ? ['drills' as View] : []), 'workouts'] as View[]).map(v => <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'active' : ''} onClick={() => setView(v)}>{v === 'board' ? 'Big Board' : v === 'scouts' ? 'Scouts' : v === 'college' ? 'College Stats' : v === 'mock' ? 'Mock Draft' : v === 'rumors' ? 'Rumour Mill' : v === 'combine' ? 'Draft Combine' : v === 'drills' ? `Combine Drills (${Object.keys(drillsFor(extras, team)).length}/${COMBINE_TESTS})` : `Workouts (${workouts.length})`}</button>)}
     </div>
@@ -117,7 +118,7 @@ export function ScoutingBoard({ league, extras, controlledTeamId, myTurn, onDraf
           <span className="rumor-body"><small>{r.source.toUpperCase()}</small><span>{r.text}</span>
             <button className="prospect-name" onClick={() => onSelectPlayer(r.prospectId)}><PlayerNameTag playerId={r.prospectId} size={20} /></button></span>
         </li>)}</ul>
-        <p className="hint-text">Front-office sources are usually right; agents push their own players; rival scouts guess; and some teams leak smokescreens on purpose. The real draft is decided by each team's private board.</p>
+        <Tip>Front-office sources are usually right; agents push their own players; rival scouts guess; and some teams leak smokescreens on purpose. The real draft is decided by each team's private board.</Tip>
       </div>
       : view === 'mock' ? <div className="finances-table-wrap"><table className="db-table mock-draft-table">
         <thead><tr><th>Pick</th><th>Team</th><th>Player</th><th>Pos</th><th>School / club</th><th>Why</th><th>Slot salary</th></tr></thead>

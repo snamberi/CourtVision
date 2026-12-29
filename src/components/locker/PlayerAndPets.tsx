@@ -1,5 +1,6 @@
 import { shopOwned } from '../../relics/shopOwned';
 import { hasOwnerAccess } from '../../profile/ownerAccess';
+import { Tip } from '../page/Tip';
 import { displayRating } from '../../simulation/engine/overall';
 import { useEffect, useState } from 'react';
 import { PixelIcon } from '../PixelIcon';
@@ -58,7 +59,7 @@ export function MyRatingsPanel() {
       })}
     </ul>
     <button onClick={() => commit(baseRatings())} disabled={left === pointsEarned(level)}><PixelIcon name="shuffle" size={14} /> Reset and get every point back</button>
-    <h2>On-court attributes</h2><p className="hint-text">These are the actual derived ratings used by your player in Street and 1v1. Athleticism and IQ lift shooting and defense; Body also contributes to inside scoring and rebounding.</p>
+    <h2>On-court attributes</h2><Tip>These are the actual derived ratings used by your player in Street and 1v1. Athleticism and IQ lift shooting and defense; Body also contributes to inside scoring and rebounding.</Tip>
     <div className="attribute-groups">{([['Scoring', [['Inside scoring', game.inside], ['Mid-range', game.mid], ['Three-point', game.three]]], ['Control & defense', [['Ball handling', game.handle], ['Perimeter defense', game.perD], ['Interior defense', game.intD], ['Rebounding', game.reb]]]] as [string, [string, number][]][]).map(([name, rows]) => <section className="attribute-group" key={name}><h3>{name}</h3><dl>{rows.map(([label, value]) => <div key={label} style={{ display: 'contents' }}><dt>{label}<meter min={0} max={150} value={value} aria-label={label} /></dt><dd>{value.toFixed(1)}</dd></div>)}</dl></section>)}</div>
     <details><summary>What each skill category covers</summary><div className="attribute-groups">{CATEGORIES.filter(c => c.id !== 'size').map(c => <section className="attribute-group" key={c.id}><h3>{c.name}</h3><p>{c.blurb}</p><p className="hint-text">{c.fields.map(([, field]) => field.replace(/([A-Z])/g, ' $1')).join(' · ')}</p></section>)}</div></details>
     <PrototypeCard shape={r} />
@@ -82,7 +83,7 @@ export function PetsPanel() {
   };
   const pet = PETS.find(p => p.id === focus)!, look = lookOf(s, focus), open = petOpen(focus, level);
   return <section className="locker-bay pets-panel">
-    <p className="hint-text">Bring one pet along. Each pet has its own ability; new pets open as your level climbs. Abilities never count in Dailies, Weeklies or duels, so those stay fair.</p>
+    <Tip>Bring one pet along. Each pet has its own ability; new pets open as your level climbs. Abilities never count in Dailies, Weeklies or duels, so those stay fair.</Tip>
     <div className="pets-grid" role="radiogroup" aria-label="Pets">
       {PETS.map(p => { const o = petOpen(p.id, level); return <button key={p.id} role="radio" aria-checked={focus === p.id} className={`pet-pick ${focus === p.id ? 'selected' : ''} ${o ? '' : 'locked'} ${s.equipped === p.id ? 'equipped' : ''}`} onClick={() => setFocus(p.id)}>
         <PetSprite id={p.id} look={lookOf(s, p.id)} size={48} />

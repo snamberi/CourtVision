@@ -29,7 +29,7 @@ export function SummerCampPage({ league, controlledTeamId, onChange, onSelectPla
   };
 
   return <div className="summer-camp-page">
-    <header><span className="pixel-eyebrow">PLAYER DEVELOPMENT</span><h2><PixelIcon name="star" size={24} /> Summer Camp</h2></header>
+    <header><span className="pixel-eyebrow">PLAYER DEVELOPMENT</span><h2 className="page-old-title"><PixelIcon name="star" size={24} /> Summer Camp</h2></header>
     {report && <CampReportView report={report} onSelectPlayer={onSelectPlayer} onSeen={() => onChange({ ...league, campReport: { ...report, seen: true } })} />}
     <section>
       <h3>Plans for this summer</h3>

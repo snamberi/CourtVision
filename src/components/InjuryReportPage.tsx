@@ -34,7 +34,7 @@ export function InjuryReportPage({ league, controlledTeamId, onChange, onSelectP
     <div className="injury-report-page">
       <div className="yt-header">
         <div>
-          <h2>Injury Report</h2>
+          <h2 className="page-old-title">Injury Report</h2>
           <p className="hint-text">{allInjuries.length} player{allInjuries.length === 1 ? '' : 's'} currently sidelined league-wide.</p>
         </div>
         {controlledTeamId && (

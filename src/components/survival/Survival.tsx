@@ -1,3 +1,4 @@
+import { Tip } from '../page/Tip';
 import { displayRating } from '../../simulation/engine/overall';
 import { MenuHeading } from '../menu/MenuScreen';
 import { useConfirmation } from '../useConfirmation';
@@ -147,7 +148,7 @@ function DraftView({ h, run, onKeep }: { h: NbaHistory; run: SurvivalRun; onKeep
   return <section className="hunt-stage">
     <div className="hunt-next"><span className="pixel-eyebrow">THE DEAL · KEEP {ROSTER} OF {run.dealt.length}</span><h2>Your legends <LuckChip luck={run.luck} /></h2>
       <small>Team rating {survivalRating(h, keep)} · {keep.length}/{ROSTER} kept · {guards} guards · {bigs} centers</small></div>
-    <p className="hint-text">Every win costs you one of your best, so depth matters as much as stars. Positions matter too: a team with no center gets punished on the boards.</p>
+    <Tip>Every win costs you one of your best, so depth matters as much as stars. Positions matter too: a team with no center gets punished on the boards.</Tip>
     <div className="surv-grid surv-deal"><RevealSparks rarity="epic" />{run.dealt.map(id => <CardTile key={id} c={pool.byId.get(id)!} selected={keep.includes(id)} onClick={() => toggle(id)} />)}</div>
     <div className="contest-actions"><button className="primary hunt-play" disabled={keep.length !== ROSTER} onClick={() => onKeep(keep)}>Keep these {keep.length}</button></div>
   </section>;

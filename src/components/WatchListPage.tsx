@@ -32,7 +32,7 @@ export function WatchListPage({ teams, extras, onExtrasChange, onSelectPlayer }:
 
   return (
     <div className="watch-list-page">
-      <h4>Watch List</h4>
+      <h4 className="page-old-title">Watch List</h4>
       <p className="hint-text">
         Players you're tracking as trade targets, prospects to watch, or rivals — tap <PixelIcon name="star" /> Watch on any player's
         profile to add them here.

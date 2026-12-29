@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { formatSeasonYear } from '../simulation/calendar';
 import { SeasonHeading } from './SeasonHeading';
 import { PixelIcon } from './PixelIcon';
@@ -77,7 +78,7 @@ export function AllStarWeekendPage({ league, awardSettings, seed, onSelectPlayer
         <div><small>ROSTER SPOTS</small><strong>{Math.floor(awardSettings.allStarCount / 2) * 2}</strong></div>
         <div><small>BREAK ROUND</small><strong>{allStarBreakRound(league) == null ? '—' : allStarBreakRound(league)! + 1}</strong></div>
       </div>
-      <p className="hint-text">League votes are simulated from production, reputation, team success and games played. Your editable ballot adds one fan vote per pick. The weighted vote picks the starters — in a league with conferences, two backcourt and three frontcourt players from each — and coaches select the reserves. Voting closes at the break.</p>
+      <Tip>League votes are simulated from production, reputation, team success and games played. Your editable ballot adds one fan vote per pick. The weighted vote picks the starters — in a league with conferences, two backcourt and three frontcourt players from each — and coaches select the reserves. Voting closes at the break.</Tip>
       {atBreak && !locked && !disabled && <button className="primary" onClick={() => onChange(lockAllStarVoting(league, awardSettings.allStarCount))}>Announce All-Star Rosters</button>}
       {selected.length > 0 && <section><h3>The All-Stars</h3>
         {(byConference ? (['east', 'west'] as const) : [null]).map(conf => <div key={conf ?? 'all'} className="all-star-conference">
@@ -95,7 +96,7 @@ export function AllStarWeekendPage({ league, awardSettings, seed, onSelectPlayer
           <button role="radio" aria-checked={!captains} className={`difficulty-chip ${!captains ? 'selected' : ''}`} disabled={!!record.draft} onClick={() => update({ format: 'conference' })}>{byConference ? 'East vs West' : 'Balanced squads'}</button>
           <button role="radio" aria-checked={captains} className={`difficulty-chip ${captains ? 'selected' : ''}`} onClick={() => onChange(startCaptainsDraft(league, controlledTeamId))}>Captains draft</button>
         </div>
-        <p className="hint-text">Captains draft: the leading vote-getters captain the two teams and pick the rest of the All-Stars, starters first. You make the picks for one captain.</p>
+        <Tip>Captains draft: the leading vote-getters captain the two teams and pick the rest of the All-Stars, starters first. You make the picks for one captain.</Tip>
       </section>}
       {locked && captains && <CaptainsDraftPanel league={league} record={record} onChange={onChange} onSelectPlayer={onSelectPlayer} />}
       {locked && <section><h3>Weekend events</h3><div className="weekend-events">

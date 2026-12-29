@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { SeasonHeading } from './SeasonHeading';
 import { TeamLink } from './TeamLink';
 import { useMemo, useState } from 'react';
@@ -16,10 +17,7 @@ export function PowerRankingsPage({ league }: Props) {
   return (
     <div className="power-rankings-page">
       <SeasonHeading title="Power rankings" art="podium" />
-      <p className="hint-text">
-        Team rating is based only on the ratings of players on each team. Rating ranks show where each team
-        stands (1 = best in the league) in each category, averaged across the roster.
-      </p>
+      <Tip>Team rating is based only on the ratings of players on each team. Rating ranks show where each team stands (1 = best in the league) in each category, averaged across the roster.</Tip>
       <div className="fa-controls">
         <input className="db-search" type="text" placeholder="Search teams…" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>

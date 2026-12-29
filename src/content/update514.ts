@@ -17,7 +17,7 @@ export const UPDATE_51_4: Release = {
     '**This week’s looks.** The shop has 24 new looks for 300 to 2,500 coins: pet outfits, phone cases, card and picture frames, court floors and app themes. Four are on show each week, with new ones every Monday.',
     '**Statues.** Spend coins on a bronze, silver or gold statue of a player whose career is finished. They stand together in your profile, and other players see your three finest.',
     '**Title parades.** Win a title and you can spend coins on a parade: your character and the cup on an open-top bus, with a picture to keep. Statues and parades are only for show.',
-    '**Simpler pages.** Career, Franchise home and New franchise have pixel art scenes, clearer buttons and less to scroll past.',
+    '**Simpler pages.** Career, New franchise and the Franchise pages have pixel art banners, clearer buttons and less to scroll past. Rotation, Roster, Trade and Schedule show the main thing first, and the rest opens from a row.',
     '**Fixes.** The weekly mission “Finish an All-Time Draft” now counts your drafts. Opening the game in the moment an update goes live no longer leaves a blank page. Coins you spend on one device stay spent on your others.',
   ],
 };

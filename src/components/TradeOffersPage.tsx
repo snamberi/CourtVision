@@ -76,8 +76,7 @@ export function TradeOffersPage({ league, extras, controlledTeamId, onChange }: 
   return (
     <div>
       {deadlinePassed && <p className="calendar-banner">Trade deadline has passed for this season - offers can no longer be accepted.</p>}
-      <p className="hint-text">Other teams occasionally propose trades to you as the season moves forward — sometimes sweetened with a future draft pick to balance the value. Review them here.</p>
-      {offers.length === 0 && <p className="empty-state">No incoming trade offers right now.</p>}
+      {offers.length === 0 && <p className="empty-state">No trade offers right now. Teams call as the season goes on.</p>}
       {offers.map((offer, i) => {
         const youGiveUp = offer.teamAId === controlledTeamId ? offer.playersFromA : offer.playersFromB;
         const youReceive = offer.teamAId === controlledTeamId ? offer.playersFromB : offer.playersFromA;

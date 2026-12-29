@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { displayRating } from '../simulation/engine/overall';
 import { useEffect, useMemo, useState } from 'react';
 import { loadAlbum, loadSets, packsWaiting, openPack, albumStats, ALBUM_EVENT, VARIANT_LABEL, type TradingCard, type Rarity } from '../cards/cards';
@@ -37,10 +38,10 @@ export function CardAlbumPage() {
     .sort((a, b) => RARITIES.indexOf(a.rarity) - RARITIES.indexOf(b.rarity) || b.season.localeCompare(a.season) || b.ovr - a.ovr);
   const setRows = sets.map(s => ({ s, have: s.ids.filter(id => album[id]).length })).sort((a, b) => b.have / b.s.ids.length - a.have / a.s.ids.length || b.s.season.localeCompare(a.s.season));
   return <div className="card-album">
-    <div className="season-feature-header"><div><span className="pixel-eyebrow">COLLECTION</span><h2>Card Album</h2>
+    <div className="season-feature-header"><div><span className="pixel-eyebrow">COLLECTION</span><h2 className="page-old-title">Card Album</h2>
       <p>{stats.cards} cards · {stats.legendary} legendary · {stats.completeSets} of {stats.sets} team sets complete</p></div>
       <div className="card-packs"><b>{packs}</b><small>pack{packs === 1 ? '' : 's'} to open</small><button className="primary" disabled={packs <= 0} onClick={() => { const got = openPack(); if (got.length) setPulled(got); }}>Open a pack</button></div></div>
-    <p className="hint-text">Every season, your roster's cards come to you, plus a pack for every 10 wins and every playoff series won (at least one). Packs pull five cards from around the league, the last one at least rare. Variants: rookie card, All-Star foil, champion ring, MVP gold, and the legendary holo. Complete team sets and legendary cards unlock profile cosmetics.</p>
+    <Tip>Every season, your roster's cards come to you, plus a pack for every 10 wins and every playoff series won (at least one). Packs pull five cards from around the league, the last one at least rare. Variants: rookie card, All-Star foil, champion ring, MVP gold, and the legendary holo. Complete team sets and legendary cards unlock profile cosmetics.</Tip>
     {pulled && <div className="pack-open" role="dialog" aria-modal="true" aria-label="Pack opened">
       <div className="pack-row">{pulled.map((c, i) => <div key={`${c.id}-${i}`} style={{ animationDelay: `${i * 160}ms` }} className="pack-slot"><TradingCardView card={c} flip /></div>)}</div>
       <div className="contest-actions"><button className="primary" disabled={packsWaiting() <= 0} onClick={() => { const got = openPack(); setPulled(got.length ? got : null); }}>Open another ({packsWaiting()})</button><button onClick={() => setPulled(null)}>Done</button></div>

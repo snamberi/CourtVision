@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { useState } from 'react';
 import type { League } from '../simulation/league';
 import { GAME_LENGTH_PRESETS, MAX_PERIODS, MIN_PERIOD_MINUTES, MAX_PERIOD_MINUTES, cleanGameLength, gameLengthText, periodWord, withGameLength } from '../simulation/gameLength';
@@ -39,7 +40,7 @@ export function GameLengthCard({ league, onChange }: { league: League; onChange:
   const era = league.settings.era;
   return <section className="settings-card">
     <h4>Game length</h4>
-    <p className="hint-text">Applies from the next game played. Rotations and minutes targets stretch or shrink to fit; per-game stats follow the minutes, and per-48 numbers stay comparable.</p>
+    <Tip>Applies from the next game played. Rotations and minutes targets stretch or shrink to fit; per-game stats follow the minutes, and per-48 numbers stay comparable.</Tip>
     <GameLengthPicker id="league-length" periods={era.numberOfQuarters} minutes={era.quarterLengthMinutes}
       onChange={(periods, minutes) => onChange(l => ({ ...l, settings: { ...l.settings, era: withGameLength(l.settings.era, periods, minutes) } }))} />
   </section>;

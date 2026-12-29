@@ -1,3 +1,4 @@
+import { Tip } from '../page/Tip';
 import { branchCareer50 } from '../../career/storage';
 import { CareerDetailedStats } from '../qol/CareerDetailedStats';
 import { ResultCount, ResultCrest } from '../presentation/ResultPresentation';
@@ -531,7 +532,7 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
                   onChange={event => void persist({ ...active.meta, simulationDetail: event.target.value === 'full' ? 'full' : 'fast' }, active.world)}>
                   <option value="fast">Fast · detailed player games</option><option value="full">Full · detailed league games</option>
                 </select></label>
-                <p className="hint-text">Fast uses a box-score simulation for other teams in the regular season. Your team and the playoffs use the full engine.</p>
+                <Tip>Fast uses a box-score simulation for other teams in the regular season. Your team and the playoffs use the full engine.</Tip>
               </div>}
               <label>Autopilot pause <select value={pace} onChange={e => setPace(Number(e.target.value))}><option value={600}>Fast · 0.6 sec</option><option value={2500}>Balanced · 2.5 sec</option><option value={6000}>Relaxed · 6 sec</option></select></label>
               <label>Stop Autopilot at <select disabled={!!busy || active.meta.autopilot} value={active.meta.autopilotStop ?? ''} onChange={e => {
@@ -1051,7 +1052,7 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
             <button className="arena-secondary" disabled={busy} onClick={() => onWeek('film')}>Light film sessions</button>
             <button className="arena-secondary" disabled={busy} onClick={() => onWeek('recovery')}>Recovery week</button>
           </div>
-          <p className="hint-text">Hard sessions build skills with more workload. Film builds familiarity. Recovery clears fatigue.</p>
+          <Tip>Hard sessions build skills with more workload. Film builds familiarity. Recovery clears fatigue.</Tip>
         </section>}
       </Fold>
       <Fold title="Hall of Fame and records" icon="shelf" note={`Legacy ${legacy.toLocaleString()} · ${hallOfFameProgress(legacy).status === 'no' ? '45 gets you in' : 'on a Hall of Fame pace'}`}>
@@ -1208,7 +1209,7 @@ function Legacy({ h, meta, onNew }: { h: NbaHistory; meta: CareerMeta; onNew: ()
     <h3 className="hunt-subhead">All-time Top 100 {rank ? '' : <small>(he is outside it: it takes a Legacy Score above {Math.min(...list.map(e => e.score))})</small>}</h3>
     <ol className="cv-top">{shown.map(e => <li key={`${e.rank}-${e.name}`} className={e.me ? 'me' : ''}><span>#{e.me ? e.rank : e.rank + (rank && e.rank >= rank ? 1 : 0)}</span><b>{e.name}</b><small>{e.score}</small></li>)}</ol>
     <button className="link-button" onClick={() => setAll(!all)}>{all ? (rank ? 'Show the players around him' : 'Show the bottom of the list') : 'Show the whole Top 100'}</button>
-    {meta.summary ? <p className="hint-text">This is the record your account keeps. If you played this career on another device, that one still has every season.</p> : <>
+    {meta.summary ? <Tip>This is the record your account keeps. If you played this career on another device, that one still has every season.</Tip> : <>
       <OverallChart years={meta.years} />
       <Moments moments={careerMoments(meta)} title="Career moments" />
       <YearsTable years={meta.years} />

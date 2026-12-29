@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { PlayerNameTag } from './PlayerAvatar';
 import { useState } from 'react';
 import type { League } from '../simulation/league';
@@ -64,8 +65,8 @@ export function ThreeTeamTradePage({ league, extras, controlledTeamId, onChange 
   };
 
   return <div className="three-team-page">
-    <header><span className="pixel-eyebrow">FRONT OFFICE</span><h2>Three-team trade</h2>
-      <p className="hint-text">Send each player or pick to either partner. Every front office judges its own side of the deal; if one wants more, it will say what it needs from you.</p></header>
+    <header><span className="pixel-eyebrow">FRONT OFFICE</span><h2 className="page-old-title">Three-team trade</h2>
+      <Tip>Send each player or pick to either partner. Every front office judges its own side of the deal; if one wants more, it will say what it needs from you.</Tip></header>
     <div className="three-team-grid">{column(controlledTeamId)}{column(b, v => setB(v))}{column(c, v => setC(v))}</div>
     {new Set(ids).size !== 3 && <p className="hint-text" role="alert">Pick two different partners.</p>}
     <div className="trade-counter-actions"><button className="primary" disabled={!moves.length || new Set(ids).size !== 3} onClick={propose}>Propose deal</button><button onClick={reset}>Clear</button></div>

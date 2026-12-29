@@ -26,7 +26,7 @@ export function TransactionsPage({ league, extras, onSelectPlayer }: Props) {
 
   return (
     <div className="transactions-page">
-      <h4>Transactions</h4>
+      <h4 className="page-old-title">Transactions</h4>
       <div className="fa-controls">
         <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value as any)}>
           <option value="all">All types</option>

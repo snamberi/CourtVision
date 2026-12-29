@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { shortMoney } from '../lib/humanize';
 import type { Contract, SalaryCapSettings } from '../simulation/gm';
 
@@ -50,6 +51,6 @@ export function CapRoomChart({ contracts, cap }: { contracts: readonly CapContra
           <text x={x + bar * .3} y={r.room >= 0 ? mid - len - 3 : mid + len + 11} textAnchor="middle" className="cap-room-value">{r.room >= 0 ? '' : '−'}{shortMoney(Math.abs(r.room))}</text>
         </g>; })}
     </svg>
-    <p className="hint-text">At today's cap, with options picked up and only signed extensions counted. Room grows as deals expire.</p>
+    <Tip>At today's cap, with options picked up and only signed extensions counted. Room grows as deals expire.</Tip>
   </figure>;
 }

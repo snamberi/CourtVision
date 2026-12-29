@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { displayRating } from '../simulation/engine/overall';
 import { formatSeasonYear } from '../simulation/calendar';
 import { TeamLink } from './TeamLink';
@@ -95,12 +96,8 @@ export function AnalyticsPage({ league, onSelectPlayer }: Props) {
     <div className="analytics-page">
       <div className="yt-header">
         <div>
-          <h2>League Analytics</h2>
-          <p className="hint-text">
-            "Overall" here is a full-attribute composite — the plain average of every rated attribute a player has
-            (not shot tendencies, not the headline roster/trade Overall). Improve/decline needs at least one
-            season rollover (or manual development pass) to have something to compare against.
-          </p>
+          <h2 className="page-old-title">League Analytics</h2>
+          <Tip>"Overall" here is a full-attribute composite — the plain average of every rated attribute a player has (not shot tendencies, not the headline roster/trade Overall). Improve/decline needs at least one season rollover (or manual development pass) to have something to compare against.</Tip>
         </div>
         <label className="rating-row" style={{ maxWidth: 220 }}>
           <span className="rating-label">Top N</span>

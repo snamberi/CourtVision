@@ -1,3 +1,4 @@
+import { Tip } from '../page/Tip';
 import { MenuHeading } from '../menu/MenuScreen';
 import { SectionLinks } from '../menu/SectionLinks';
 import '../extrasRooms.css';
@@ -150,7 +151,7 @@ export function Ranked({ onUser, refreshKey, currentPlace }: { onUser: (u: strin
         <small>{t.next ? `${(t.next.min - mine).toLocaleString()} to ${t.next.name}` : 'Top tier'} · season ends in {days} day{days === 1 ? '' : 's'}</small></div>
     </div>}
     <ol className="tier-ladder">{TIERS.map(x => <li key={x.id} style={{ borderColor: x.color }} className={acct.status === 'signedIn' && x.id === t.tier.id ? 'current' : ''}><b style={{ color: x.color }}>{x.name}</b><small>{x.min.toLocaleString()}+</small></li>)}</ol>
-    <p className="hint-text">Earn rank points all month in Ranked Hunt (up to 120 per week), Daily Legend (a win is 40), Rebuild of the Week (25 per star, 25 more for a title), Career of the Week (half the Legacy Score), and daily goals (5 each). Each Clutch Calls win adds 5 points, with unlimited rounds. Reach Gold, Platinum, Diamond or Legend to unlock that GM title for good. A new season starts on the 1st.</p>
+    <Tip>Earn rank points all month in Ranked Hunt (up to 120 per week), Daily Legend (a win is 40), Rebuild of the Week (25 per star, 25 more for a title), Career of the Week (half the Legacy Score), and daily goals (5 each). Each Clutch Calls win adds 5 points, with unlimited rounds. Reach Gold, Platinum, Diamond or Legend to unlock that GM title for good. A new season starts on the 1st.</Tip>
 <div className="board-options"><label>Standings season <select value={selected} onChange={event => { setSelected(event.target.value); setNearby(false); }}>
       {[...new Set([season, prev, ...Object.keys(bySeason).sort().reverse()])].map(value => <option key={value} value={value}>{seasonLabel(value)}{value === season ? ' (current)' : ''}</option>)}
     </select></label>
@@ -175,7 +176,7 @@ function Friends({ onUser }: { onUser: (u: string) => void }) {
     <h3 className="hunt-subhead">You and the GMs you follow</h3>
     {acct.status === 'signedIn' ? <BoardTable spec={{ kind: 'friends' }} scoreLabel="Court Score" onUser={onUser} empty="Follow GMs from their profile to see them here." /> : <p className="hint-text">Log in to follow GMs.</p>}
     {acct.status === 'signedIn' && <button className="primary" onClick={() => { location.hash = '#/friends'; }}>Open your Friends page</button>}
-    <p className="hint-text">Challenge a friend: every league shows a league code on its dashboard. Send it; when you both finish the first season, the result shows on the code's board, side by side.</p>
+    <Tip>Challenge a friend: every league shows a league code on its dashboard. Send it; when you both finish the first season, the result shows on the code's board, side by side.</Tip>
   </section></>;
 }
 

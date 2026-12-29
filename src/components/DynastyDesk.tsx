@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { formatSeasonYear } from '../simulation/calendar';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
@@ -56,7 +57,7 @@ export function TradeOutcomeReview({ league, extras, teamId }: { league: League;
     <h3>Trade outcomes</h3>
     {record && <p className="trade-record" aria-label="Trade record"><strong>Your trade record</strong> · {record.won} won · {record.lost} lost · {record.even} even
       {record.early ? ` · ${record.early} too early to call` : ''}{all.length > trades.length ? ` · ${all.length} trades, latest 8 below` : ''}</p>}
-    <p className="hint-text">Each grade compares what both teams got: the players' Overall now plus awards won since the trade. Picks count once they become players.</p>
+    <Tip>Each grade compares what both teams got: the players' Overall now plus awards won since the trade. Picks count once they become players.</Tip>
     {trades.length ? <ul>{trades.map(trade => {
       const other = trade.teamA === teamId ? trade.teamB : trade.teamA;
       const grade = gradeTrade(league, extras, trade, teamId);

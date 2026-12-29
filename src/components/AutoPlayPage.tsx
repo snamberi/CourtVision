@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { SeasonHeading } from './SeasonHeading';
 import { TeamLink } from './TeamLink';
 import { useState } from 'react';
@@ -42,12 +43,7 @@ export function AutoPlayPage({
   return (
     <section>
       <SeasonHeading title="Simulate seasons" art="perfect" />
-      <p className="hint-text">
-        Plays through full seasons one at a time — regular season, All-Star Weekend, playoffs, draft, and free
-        agency — auto-drafting and auto-signing/waiving for your team along the way, exactly like the AI does for
-        everyone else. It's not instant: each season is simulated in full before moving to the next, so you'll see
-        the standings, roster, and awards update year by year.
-      </p>
+      <Tip>Plays through full seasons one at a time — regular season, All-Star Weekend, playoffs, draft, and free agency — auto-drafting and auto-signing/waiving for your team along the way, exactly like the AI does for everyone else. It's not instant: each season is simulated in full before moving to the next, so you'll see the standings, roster, and awards update year by year.</Tip>
       <label className="rating-row">
         <span className="rating-label">Years to play</span>
         <input
@@ -64,10 +60,7 @@ export function AutoPlayPage({
         <p className="hint-text">Another background simulation is running — wait for it to finish (or cancel it) before starting Auto Play.</p>
       )}
       {running && (
-        <p className="hint-text">
-          Auto Play keeps running if you switch tabs — progress shows in the banner at the top. Avoid making roster or
-          league changes until it finishes, since each simulated season is written over the live league.
-        </p>
+        <Tip>Auto Play keeps running if you switch tabs — progress shows in the banner at the top. Avoid making roster or league changes until it finishes, since each simulated season is written over the live league.</Tip>
       )}
       {progress && (
         <p className="hint-text">

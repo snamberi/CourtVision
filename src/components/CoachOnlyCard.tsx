@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import type { League } from '../simulation/league';
 import { changeFranchiseRole, franchiseRoleOf, FRANCHISE_ROLES, type FranchiseRole } from '../simulation/coachOnly';
 import '../improvements.css';
@@ -21,7 +22,7 @@ export function CoachOnlyNotice({ onOpenSettings }: { onOpenSettings: () => void
   return (
     <section className="reset-preview" role="status">
       <h4>Coach only</h4>
-      <p className="hint-text">This league is coach-only: the AI front office makes your trades, signings, draft picks and re-signings. You run the rotation and coach the games.</p>
+      <Tip>This league is coach-only: the AI front office makes your trades, signings, draft picks and re-signings. You run the rotation and coach the games.</Tip>
       <button onClick={onOpenSettings}>Change in League Settings</button>
     </section>
   );

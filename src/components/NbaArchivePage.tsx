@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { PixelIcon } from './PixelIcon';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { League } from '../simulation/league';
@@ -43,13 +44,13 @@ export function NbaArchivePage({ league, extras, onSelectPlayer, initialQuery = 
   const firstEnd = 1947, lastEnd = cutoff - 1;
   return (
     <div className="nba-archive">
-      <div className="season-feature-header"><div><span className="pixel-eyebrow">REAL NBA · {lastEnd >= firstEnd ? `${label(firstEnd)} TO ${label(lastEnd)}` : 'NO SEASONS BEFORE THE START'}</span><h2>NBA History</h2></div></div>
+      <div className="season-feature-header"><div><span className="pixel-eyebrow">REAL NBA · {lastEnd >= firstEnd ? `${label(firstEnd)} TO ${label(lastEnd)}` : 'NO SEASONS BEFORE THE START'}</span><h2 className="page-old-title">NBA History</h2></div></div>
       <p className="hint-text">Real NBA/BAA history up to this league's start ({formatSeasonYear(meta.startYear)}). From then on this league's own results are its history — see Almanac and History. Teams are listed by city.</p>
       <DataCredits />
       {onLoadRetirees && <div className="archive-load-all">
         {loaded > 0
           ? <p className="hint-text">{loaded.toLocaleString()} players who retired before the start are loaded in this league, with their profiles and careers.</p>
-          : <><p className="hint-text">Players who retired before this league began are only in the archive. Load them to give every one of them a profile, and a place in all-time records and the Hall of Fame.</p>
+          : <><Tip>Players who retired before this league began are only in the archive. Load them to give every one of them a profile, and a place in all-time records and the Hall of Fame.</Tip>
             <button disabled={loading} onClick={() => { setLoading(true); void onLoadRetirees().finally(() => setLoading(false)); }}>{loading ? 'Loading…' : 'Load every retired player'}</button></>}
       </div>}
       <div className="code-mode-actions" role="group" aria-label="Archive sections">
@@ -167,7 +168,7 @@ function ArchivePlayer({ h, p, cutoff }: { h: NbaHistory; p: HistPlayer; cutoff:
       </Fragment>)}</tbody>
     </table></div>
     {awards.length > 0 && <p className="hint-text">Honours: {awards.map(a => `${label(a.season)} ${a.text}`).join(' · ')}</p>}
-    <p className="hint-text">— = not recorded in that era. Regular season only; playoff statistics are not in the data.</p>
+    <Tip>— = not recorded in that era. Regular season only; playoff statistics are not in the data.</Tip>
   </div>;
 }
 
@@ -247,7 +248,7 @@ function AwardsView({ h, cutoff }: { h: NbaHistory; cutoff: number }) {
     {body.length === 0 ? <p className="empty-state">No recipients in this range{award === 'clutch' ? ' (Clutch Player of the Year starts in the 2023 season)' : award === 'fmvp' ? ' (Finals MVP starts in the 1969 season)' : ''}.</p>
       : <div className="stat-table-scroll"><table className="db-table stat-line-table"><thead><tr><th>Season</th>{head.map(x => <th key={x} className={x === 'Winner' || x === 'Player' || x === 'Coach' ? 'col-name' : undefined}>{x}</th>)}</tr></thead>
         <tbody>{body.map((r, i) => <tr key={i}><td>{label(r.season)}</td>{r.cells.map((c, j) => <td key={j} className={head[j] === 'Winner' || head[j] === 'Player' || head[j] === 'Coach' ? 'col-name' : undefined}>{c}</td>)}</tr>)}</tbody></table></div>}
-    <p className="hint-text">Co-winners are listed separately. Coach of the Year belongs to coach history and is never credited to a player.</p>
+    <Tip>Co-winners are listed separately. Coach of the Year belongs to coach history and is never credited to a player.</Tip>
   </section>;
 }
 

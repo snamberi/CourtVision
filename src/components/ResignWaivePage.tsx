@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras, Contract } from '../simulation/gm';
 import { useState } from 'react';
@@ -38,11 +39,7 @@ export function ResignWaivePage({ league, extras, controlledTeamId, summary, onC
     <div className="settings-page">
       <section>
         <h4>Re-sign Your Own Free Agents</h4>
-        <p className="hint-text">
-          Before the open market starts, you get an exclusive window to re-sign anyone who was on your own roster
-          last season (expired contracts or players you waived). Anyone you don't re-sign now heads into general
-          free agency, fair game for every team.
-        </p>
+        <Tip>Before the open market starts, you get an exclusive window to re-sign anyone who was on your own roster last season (expired contracts or players you waived). Anyone you don't re-sign now heads into general free agency, fair game for every team.</Tip>
         {summary && (
           <p className="hint-text">
             This offseason: {summary.retiredPlayerIds.length} retired, {summary.expiredToFreeAgencyIds.length} hit free

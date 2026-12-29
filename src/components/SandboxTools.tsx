@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { useMemo, useState } from 'react';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
@@ -47,7 +48,7 @@ export function ImportHistoryPanel({ league, extras, onChange, onToast }: Props)
 
   return <section className="sandbox-tool">
     <h3><PixelIcon name="search" /> Import a player from any era</h3>
-    <p className="hint-text">Bring any real NBA player into this league as he was in any season he played: his ratings from that season, his real number. From then on he develops, ages and moves in your league like anyone else.</p>
+    <Tip>Bring any real NBA player into this league as he was in any season he played: his ratings from that season, his real number. From then on he develops, ages and moves in your league like anyone else.</Tip>
     {!tools ? <><button onClick={open}>Load NBA history</button>{error && <p className="hint-text" role="alert">{error}</p>}</>
       : !picked ? <>
         <input className="year-input" placeholder="Search a player (e.g. Michael Jordan)" value={query} onChange={e => setQuery(e.target.value)} aria-label="Search NBA history" autoFocus />

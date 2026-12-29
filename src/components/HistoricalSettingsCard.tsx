@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { useState } from 'react';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
@@ -80,7 +81,7 @@ function TeamNamesEditor({ league, onChange }: { league: League; onChange: (upda
   return (
     <details className="team-names-editor">
       <summary>Team names</summary>
-      <p className="hint-text">Teams use city names; official team names are not included. You can type any names you like, such as the real team names or your own, and they are saved with this league only. Past seasons keep the names they had.</p>
+      <Tip>Teams use city names; official team names are not included. You can type any names you like, such as the real team names or your own, and they are saved with this league only. Past seasons keep the names they had.</Tip>
       <div className="stat-table-scroll"><table className="db-table">
         <thead><tr><th>Team</th><th className="col-name">City</th><th className="col-name">Name shown</th></tr></thead>
         <tbody>{league.teams.map(t => <tr key={t.teamId}>

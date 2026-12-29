@@ -1,3 +1,4 @@
+import { Tip } from '../page/Tip';
 import { displayRating } from '../../simulation/engine/overall';
 import { MenuHeading } from '../menu/MenuScreen';
 import { useConfirmation } from '../useConfirmation';
@@ -346,7 +347,7 @@ function CustomBuilder({ h, onPlay }: { h: NbaHistory; onPlay: (id: string) => v
     </div>
     <div className="p820-custom-load"><input className="year-input" value={code} onChange={e => setCode(e.target.value)} placeholder={`Paste a code (${CUSTOM_PREFIX}…)`} aria-label="Paste a category code" onKeyDown={e => { if (e.key === 'Enter') load(); }} /><button onClick={load}>Load</button></div>
     {note && <p className="hint-text" role="status">{note}</p>}
-    <p className="hint-text">Your starters come from your category; the bench rolls as usual. Finish the run to send a duel with the same category.</p>
+    <Tip>Your starters come from your category; the bench rolls as usual. Finish the run to send a duel with the same category.</Tip>
   </section>;
 }
 
@@ -611,7 +612,7 @@ function CategoryDraft({ h, run, setRun }: { h: NbaHistory; run: PerfectRun; set
         <button onClick={() => setRun(luckySpin(h, run))} disabled={!revealed || locked || luckyLeft(run) < 1} title="A new category from the S or A tier"><PixelIcon name="star" size={14} /> Lucky roll ({luckyLeft(run)})</button>
         <button onClick={toggleSound} aria-pressed={sound} title="Roll sounds">{sound ? 'Sound on' : 'Sound off'}</button>
       </div>
-      {locked && <p className="hint-text">This week's category is the same for everyone: your five starters come from it. Rerolls open up for the bench.</p>}
+      {locked && <Tip>This week's category is the same for everyone: your five starters come from it. Rerolls open up for the bench.</Tip>}
       {revealed && <>
         {clock && <div className={`p820-clock ${left < 3 ? 'low' : ''}`} role="timer" aria-label={`${Math.ceil(left)} seconds to pick`}><span style={{ width: `${(left / SHOT_CLOCK) * 100}%` }} /><b>{Math.ceil(left)}</b></div>}
         <p className="hint-text">{run.mode === 'slots' ? 'Take one player from this category.' : `Take any ${picksLeft} more from this category${starters ? ' for your starting five' : ' for your bench'}.`} No numbers here: pick on what you know.{run.catOpts?.tips ? ' Your scout adds a word on each player.' : ''}{starters && run.squad.length >= 3 && (!hasGuard || !hasBig) ? ` Your starters have no ${!hasGuard ? 'guard' : 'big man'} yet.` : ''}</p>

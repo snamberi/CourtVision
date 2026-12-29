@@ -55,7 +55,7 @@ export function CourtChatPage({ league, extras, controlledTeamId, onSelectPlayer
 
   return <div className="courtchat-page">
     <header className="cc-head">
-      <span className="pixel-eyebrow">THE LEAGUE'S GROUP CHAT</span><h2>CourtChat</h2>
+      <span className="pixel-eyebrow">THE LEAGUE'S GROUP CHAT</span><h2 className="page-old-title">CourtChat</h2>
       <p className="hint-text">Players post after games in their own voice: leaders lift the team, hotheads roast, star egos brag, mercenaries talk money. Fans and the Court Insider chime in. {variantCount().toLocaleString()} different posts.</p>
     </header>
     <div className="cc-layout">

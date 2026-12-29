@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { useEffect, useState } from 'react';
 import { callDailyClutch, dailyClutchBoard, type DailyClutch, type DailyClutchRow } from '../cloud/dailyClutch';
 
@@ -18,7 +19,7 @@ export function DailyClutchSet() {
   };
   return <section className="arena-panel daily-clutch" aria-label="Daily Clutch set">
     <h3>Daily Clutch set</h3>
-    <p className="hint-text">The same five calls for everyone today, in the same order. One try, no Ranked points, just the board.</p>
+    <Tip>The same five calls for everyone today, in the same order. One try, no Ranked points, just the board.</Tip>
     {error ? <p role="alert">{error}</p> : !state ? <p role="status">Loading…</p>
       : !state.started ? <button type="button" className="arena-gold" disabled={busy} onClick={() => void act('start')}>Play today's set</button>
       : state.step < 5 && state.question ? <fieldset disabled={busy} className="ranked-call-options">

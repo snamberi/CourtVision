@@ -1,3 +1,4 @@
+import { Tip } from '../page/Tip';
 import { useState } from 'react';
 import { PixelIcon } from '../PixelIcon';
 import { checkOnline, redirectHelp, type Step } from '../../cloud/onlineStatus';
@@ -10,7 +11,7 @@ export function OnlineStatus({ open = false }: { open?: boolean }) {
   const allOk = !!steps?.length && steps.every(s => s.state === 'ok');
   return <details className="online-status" open={open}>
     <summary>Online status (for the site owner)</summary>
-    <p className="hint-text">Sign-in, leaderboards and cloud saves need the site's Supabase settings. This check shows which one is missing. It never shows the keys themselves.</p>
+    <Tip>Sign-in, leaderboards and cloud saves need the site's Supabase settings. This check shows which one is missing. It never shows the keys themselves.</Tip>
     <button onClick={run} disabled={busy}>{busy ? 'Checking…' : steps ? 'Check again' : 'Run the check'}</button>
     {steps && <ol className="os-steps">{steps.map(s => <li key={s.id} className={`os-${s.state}`}>
       <b aria-hidden="true">{s.state === 'ok' ? <PixelIcon name="check" size={16} /> : s.state === 'fail' ? <PixelIcon name="cross" size={16} /> : '?'}</b>

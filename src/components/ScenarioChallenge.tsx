@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { useState } from 'react';
 import { canShareScenario, makeScenarioCode, scenarioProgress, SCENARIO_GOALS, type ScenarioGoal } from '../retention/scenarioCode';
 import type { GMLeagueExtras } from '../simulation/gm';
@@ -13,7 +14,7 @@ export function ScenarioCodeCreator({ league, extras, teamId }: { league: League
   return <details className="franchise-gm-career">
     <summary>Share a Scenario Challenge</summary>
     {!canShareScenario(league, teamId) ? <p className="hint-text">Create a challenge from a solo Franchise before the first game of the season.</p> : <>
-      <p className="hint-text">Friends start with your roster and league rules. They can paste the code in Saved leagues. Scenario results are private and unranked.</p>
+      <Tip>Friends start with your roster and league rules. They can paste the code in Saved leagues. Scenario results are private and unranked.</Tip>
       <form className="coach-row" onSubmit={e => {
         e.preventDefault();
         setMessage('');

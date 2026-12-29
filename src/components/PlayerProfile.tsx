@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { playerTags } from '../simulation/playerLabels';
 import { PlayerChatPosts } from './social/PlayerChatPosts';
 import { PersonalityPanel } from './MoralePanels';
@@ -553,7 +554,7 @@ function PlayerCard({ season, ratings, badgeNames, awardsHistory, league, family
         <h4>Awards</h4>
         {awardsHistory.length > 0 && <TrophyShelf entries={awardsHistory} />}
         {league?.historical || season.historicalAwards?.length ? <AwardsByOrigin player={season} league={league} awardsHistory={awardsHistory} /> : awardsHistory.length === 0 ? (
-          <p className="hint-text">No awards on record yet. Awards are archived automatically once you advance past a season's playoffs.</p>
+          <Tip>No awards on record yet. Awards are archived automatically once you advance past a season's playoffs.</Tip>
         ) : (
           <details className="trophy-list-details"><summary>Every honor, season by season</summary>
             <div className="badge-grid">
@@ -587,7 +588,7 @@ function CareerAdvancedTable({ rows }: { rows: CareerYearRow[] }) {
         <td>{f1(sp.adv?.ortg)}</td><td>{f1(sp.adv?.drtg)}</td><td>{f1(sp.adv?.ows)}</td><td>{f1(sp.adv?.dws)}</td><td>{f1(sp.adv?.ws)}</td><td>{fx(sp.adv?.ws48, 3)}</td></tr>)}</Fragment>)}
       <tr className="totals-row"><td className="col-name">Career</td><td /><td>{rows.reduce((n, r) => n + r.totals.gamesPlayed, 0)}</td><td colSpan={12} /><td>{sum('ows').toFixed(1)}</td><td>{sum('dws').toFixed(1)}</td><td><b>{sum('ws').toFixed(1)}</b></td><td>{minutes > 0 ? (sum('ws') * 48 / minutes).toFixed(3) : '—'}</td></tr>
     </tbody></table>
-    <p className="hint-text">— means the stat was not recorded that season (older eras), or the season was played before advanced stats were archived. Real NBA seasons show Basketball-Reference advanced stats; ORtg/DRtg are not in the imported data.</p></div>;
+    <Tip>— means the stat was not recorded that season (older eras), or the season was played before advanced stats were archived. Real NBA seasons show Basketball-Reference advanced stats; ORtg/DRtg are not in the imported data.</Tip></div>;
 }
 function CareerPlayoffTable({ rows }: { rows: CareerYearRow[] }) {
   const played = rows.filter(r => (r.playoffs?.gamesPlayed ?? 0) > 0);

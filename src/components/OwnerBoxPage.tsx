@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { useMemo, useState } from 'react';
 import { plural } from '../lib/humanize';
 import type { League } from '../simulation/league';
@@ -189,7 +190,7 @@ function LeagueOfficeTab({ league, onChange, onToast, onExpand }: Props) {
   return <div className="owner-grid">
     <section className="owner-panel">
       <h3>On the agenda</h3>
-      {!off && <p className="hint-text">The owners meet between seasons; the agenda is below. Votes open when this season ends and stay open until the next season's first game.</p>}
+      {!off && <Tip>The owners meet between seasons; the agenda is below. Votes open when this season ends and stay open until the next season's first game.</Tip>}
       {office?.proposals.length ? <ul className="owner-votes">{office.proposals.map(pid => { const p = PROPOSALS[pid]; return <li key={pid}><b>{p.title}</b><span>{p.blurb}</span>
         <div className="contest-actions"><button disabled={!off} onClick={() => { const v = castVote(league, pid, true); onChange(v.league); onToast(`${p.title}: ${v.result.passed ? 'passed' : 'failed'} ${v.result.yes}-${v.result.no}.`, v.result.passed ? 'success' : 'info'); }}>Vote yes</button>
           <button disabled={!off} onClick={() => { const v = castVote(league, pid, false); onChange(v.league); onToast(`${p.title}: ${v.result.passed ? 'passed anyway' : 'failed'} ${v.result.yes}-${v.result.no}.`, 'info'); }}>Vote no</button></div></li>; })}</ul>

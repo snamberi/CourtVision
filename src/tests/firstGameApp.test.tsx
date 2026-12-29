@@ -40,10 +40,13 @@ describe('the first game', () => {
     await waitFor(() => expect(asked).toContain('toDraft'), { timeout: 20_000 });
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Back' }));
+    expect(await screen.findByRole('button', { name: /Build your player/ })).toBeTruthy();
     // The first screen is a one-time choice: from here on it's the usual menu.
     fireEvent.click(await screen.findByRole('button', { name: 'Main Menu' }));
     expect(await screen.findByRole('heading', { name: 'Play' }, { timeout: 20_000 })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Choose how you play' })).toBeNull();
+    // The way back is a step in the browser's history, which lands a moment later.
+    await new Promise(done => setTimeout(done, 300));
   }, 120_000);
   it('goes from a tap on a team to that team’s opening game, then to the coach’s tour', async () => {
     render(<App />);
