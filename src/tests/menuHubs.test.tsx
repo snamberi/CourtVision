@@ -103,10 +103,10 @@ describe('CourtVision menu', () => {
     render(<WeeklyHub xp={0} busy={null} onRewards={rewards} onOpen={vi.fn()} onBoards={vi.fn()} onRebuild={vi.fn()} />);
     expect(await screen.findByText('TopGM')).toBeTruthy();
     expect(screen.getByText('816 pts')).toBeTruthy();
-    expect(loadBoard).toHaveBeenCalledWith({ kind: 'weekly', board: 'rebuild', week: weekKey() }, 3);
+    expect(loadBoard).toHaveBeenCalledWith({ kind: 'week', week: weekKey() }, 5);
     fireEvent.click(screen.getByRole('button', { name: /View rewards/ }));
     expect(rewards).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole('button', { name: /View weekly boards/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Full standings/ }));
     expect(screen.getByRole('dialog', { name: 'Weekly leaderboard' }).closest('.arena-panel')).toBeNull();
   });
 

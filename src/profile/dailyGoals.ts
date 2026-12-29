@@ -1,6 +1,8 @@
 import type { League } from '../simulation/league';
 import type { TeamBoxScore } from '../simulation/boxscore';
 import { localRead, type Read } from '../lib/kv';
+import { noteWeekPoints } from '../retention/weekLog';
+import { GOAL_POINTS } from '../retention/weekPoints';
 
 /*
  * Daily goals for the GM game: three small goals a day (the same three for everyone, new at 00:00 UTC), met by games
@@ -113,6 +115,8 @@ export function updateDailyGoals(saveId: string, league: League, teamId: string,
   const fresh = games.filter(g => !seen.has(g.key));
   if (!fresh.length) return [];
   const finished: GoalDef[] = [];
+  // Weekly standings: a point a win, and more for each goal below.
+  if (official) noteWeekPoints('franchise', fresh.filter(g => g.won).length);
   for (const g of fresh) {
     s.counted.push(`${baseKey}|${g.key}`);
     if (!official) continue; // Sandbox and God Mode leagues don't pay out
@@ -129,6 +133,7 @@ export function updateDailyGoals(saveId: string, league: League, teamId: string,
   }
   if (s.goals.every(g => g.done)) s.bonus = true;
   s.counted = s.counted.slice(-600);
+  noteWeekPoints('goals', finished.length * GOAL_POINTS);
   saveDaily(s);
   return finished;
 }

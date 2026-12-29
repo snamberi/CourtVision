@@ -1,0 +1,166 @@
+/* The relics pages: the spin stage, relic tiles and sheet, slots, and the shop. Page parts come from ../page/simplePage.css. */
+.relic-vault { --tile: 84px; }
+.vault-note { margin: 0 0 12px; color: var(--c-fg-55c878, #55c878); font-size: 14px; }
+
+/* ---- Spin ---- */
+.vault-spin { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.vault-stage { min-width: 0; overflow: hidden; margin-bottom: 14px; border: 1px solid var(--menu-line); border-radius: 14px; background: var(--menu-surface); }
+.vault-spin .vault-stage { margin-bottom: 0; }
+.vault-scene { position: relative; width: 100%; aspect-ratio: 2 / 1; overflow: hidden; }
+.vault-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center bottom; image-rendering: pixelated; }
+.vault-crate { position: absolute; left: 37.5%; bottom: 26.4%; width: 25%; image-rendering: pixelated; transform-origin: 50% 100%; animation: vault-wait 2.4s steps(6) infinite; }
+.vault-scene.rolling .vault-crate { animation: vault-shake 160ms steps(2) infinite; }
+@keyframes vault-wait { 0%, 78%, 100% { transform: none; } 84% { transform: rotate(-3deg); } 90% { transform: rotate(3deg); } 95% { transform: rotate(-1deg); } }
+@keyframes vault-shake { 50% { transform: translateX(3px); } }
+.vault-scene .relic-reel { position: absolute; left: 41%; bottom: 52%; width: 18%; }
+.vault-scene > .relic-art { position: absolute; left: 37%; bottom: 26.4%; animation: vault-land 420ms steps(6) both; }
+.vault-scene .relic-art { box-sizing: border-box; padding: 0; border: 0; background: none; box-shadow: none; overflow: visible; }
+.vault-scene > .relic-art { width: 26% !important; height: auto !important; aspect-ratio: 1; }
+.vault-scene .relic-reel .relic-art { width: 100% !important; height: auto !important; aspect-ratio: 1; }
+.vault-scene .relic-art::before, .vault-scene .relic-art::after { display: none; }
+@keyframes vault-land { from { transform: translateY(-40%) scale(.6); opacity: 0; } }
+.vault-glow { position: absolute; left: 25%; bottom: 12%; width: 50%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--rarity, var(--r-common)) 75%, transparent) 0, transparent 66%); }
+.vault-caption { display: grid; align-content: center; justify-items: center; gap: 2px; min-height: 84px; padding: 10px 16px 4px; text-align: center; }
+.vault-caption b { color: var(--menu-text); font-size: 18px; line-height: 1.25; }
+.vault-caption small { max-width: 46ch; color: var(--menu-muted); font-size: 13px; line-height: 1.4; }
+.vault-tag { color: var(--rarity, var(--menu-accent)); font-size: 12px; font-weight: 700; }
+.vault-actions { display: grid; justify-items: center; gap: 9px; padding: 6px 16px 15px; }
+:root .cv-arena .vault-main { width: min(100%, 340px); min-height: 56px; font-size: 26px; }
+.vault-main small { margin-left: 6px; font: 600 14px var(--menu-font); text-transform: none; opacity: .8; }
+.vault-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.vault-more:empty { display: none; }
+.vault-more .pg-icon { width: 18px; height: 18px; }
+.vault-promise { margin: 0; color: var(--menu-muted); font-size: 12px; text-align: center; }
+.vault-tray { padding: 14px 14px 4px; }
+.vault-tray > p { margin: 0 0 10px; color: var(--menu-text); text-align: center; }
+.vault-tray small { color: var(--menu-muted); }
+.vault-tray ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+
+.vault-side { display: grid; gap: 10px; min-width: 0; }
+.vault-side .pg-section-head { justify-content: space-between; margin-bottom: 8px; }
+:root .cv-arena .vault-side .arena-text-link { min-height: 28px; }
+.vault-mini { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.vault-mini > * { display: grid; place-items: center; min-height: 46px; border-radius: 7px; background: var(--menu-raised); border: 1px solid color-mix(in srgb, var(--rarity, var(--menu-line)) 60%, transparent); }
+.vault-mini > i { border: 1px dashed var(--menu-line); background: none; }
+.vault-mini .relic-art { padding: 0; border: 0; background: none; box-shadow: none; }
+.vault-mini .relic-art::before, .vault-mini .relic-art::after { display: none; }
+.vault-slots p { margin: 9px 0 0; color: var(--menu-muted); font-size: 13px; }
+.vault-slots p b { color: var(--menu-accent); font-size: 15px; }
+:root .cv-arena .vault-star { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 13px; border: 1px solid var(--menu-line); border-radius: var(--menu-card-radius); background: var(--menu-surface); color: var(--menu-text); text-align: left; box-shadow: none; font: inherit; opacity: 1; text-transform: none; }
+:root .cv-arena button.vault-star:not(:disabled):hover { background: var(--menu-raised); }
+.vault-star > span:last-child { display: grid; gap: 1px; min-width: 0; }
+.vault-star b { font-size: 15px; }
+.vault-star small { color: var(--menu-muted); font-size: 12px; line-height: 1.4; }
+
+/* ---- Rarity: one variable for every part that wears it ---- */
+.relic-vault .r-common { --rarity: var(--r-common); } .relic-vault .r-rare { --rarity: var(--r-rare); } .relic-vault .r-epic { --rarity: var(--r-epic); }
+.relic-vault .r-legendary { --rarity: var(--r-legendary); } .relic-vault .r-mythic { --rarity: var(--r-mythic); } .relic-vault .r-secret { --rarity: var(--r-secret); }
+
+/* ---- Tiles ---- */
+.relic-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tile), 1fr)); gap: 8px; }
+.relic-tiles.small { --tile: 84px; }
+:root .relic-vault .relic-tile { position: relative; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: 3px; min-width: 0; width: 100%; margin: 0; padding: 9px 5px 7px; border: 1px solid var(--menu-line); border-bottom: 3px solid var(--rarity, var(--menu-line)); border-radius: 9px; background: var(--menu-surface); color: var(--menu-text); text-align: center; text-transform: none; letter-spacing: 0; box-shadow: none; font: 500 12px/1.25 var(--menu-font); }
+:root .relic-vault button.relic-tile:hover { background: var(--menu-raised); }
+.relic-tile .relic-art { padding: 2px; border: 0; background: none; box-shadow: none; }
+.relic-tile .relic-art::before, .relic-tile .relic-art::after { display: none; }
+.relic-tile > b { align-self: center; font-size: 12px; font-weight: 650; line-height: 1.2; overflow-wrap: anywhere; }
+.relic-tile > small { color: var(--menu-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.relic-tile.missing { opacity: .62; }
+.relic-also { margin-top: 16px; }
+:root .relic-vault :is(.relic-tile, .relic-sheet, .relic-rows li).mastered { border-color: var(--c-border-e5bf61, #e5bf61); box-shadow: inset 0 0 0 1px var(--c-shadow-e5bf61, #e5bf61); }
+.relic-all { margin: 10px auto 0; }
+:root .cv-arena .relic-all { width: 100%; }
+.relic-filter { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+:root .cv-arena .relic-filter > :is(input, select), :root .cv-arena .relic-mode select { min-width: 0; min-height: 40px; margin: 0; padding: 6px 10px; border: 1px solid var(--menu-line); border-radius: var(--menu-control-radius); background: var(--menu-raised); color: var(--menu-text); font: 500 14px var(--menu-font); }
+.relic-filter > input { flex: 1 1 150px; }
+.relic-filter > select { flex: 0 1 150px; }
+.relic-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; color: var(--menu-muted); font-size: 13px; }
+.compact-inventory { --tile: 74px; }
+.compact-inventory .relic-tile .relic-art { width: 42px !important; height: 42px !important; }
+.compact-inventory *, .compact-inventory *::before, .compact-inventory *::after { animation: none !important; transition: none !important; }
+
+/* ---- Slots ---- */
+.relic-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 7px; }
+:root .relic-vault .relic-socket { display: grid; place-items: center; align-content: center; gap: 1px; min-height: 76px; margin: 0; padding: 5px 3px; border: 1px solid var(--menu-line); border-bottom: 3px solid var(--rarity, var(--menu-line)); border-radius: 9px; background: var(--menu-surface); color: var(--menu-text); box-shadow: none; font: 500 11px var(--menu-font); }
+:root .relic-vault button.relic-socket:hover { background: var(--menu-raised); }
+.relic-socket small { color: var(--menu-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+:root .relic-vault .relic-socket.empty { border: 1px dashed var(--menu-line); background: none; }
+:root .relic-vault .relic-socket.locked { border: 1px dashed var(--menu-line); background: none; }
+.relic-socket.locked .pg-icon { width: 30px; height: 30px; }
+.relic-socket .relic-art { padding: 1px; border: 0; background: transparent; box-shadow: none; }
+.relic-socket .relic-art::before, .relic-socket .relic-art::after { display: none; }
+
+/* ---- One relic ---- */
+.relic-sheet { display: grid; justify-items: center; gap: 6px; width: min(360px, 100%); margin: auto; text-align: center; }
+.relic-sheet > .relic-art { padding: 8px; }
+:root .cv-arena .relic-sheet h2 { margin: 0; color: var(--menu-text); font: 750 23px/1.2 var(--menu-font); letter-spacing: -.03em; text-transform: none; }
+.relic-sheet p { margin: 0; color: var(--menu-muted); font-size: 14px; }
+.relic-sheet p b { color: var(--menu-text); }
+.relic-sheet .relic-sheet-full { color: var(--menu-accent); }
+.relic-sheet-actions { display: grid; gap: 8px; width: 100%; margin-top: 8px; }
+:root .cv-arena .relic-sheet-actions button { width: 100%; min-height: 44px; }
+
+/* ---- Rows inside a fold ---- */
+.relic-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 0 22px; margin: 0; padding: 0; list-style: none; }
+.relic-rows li { display: flex; align-items: center; gap: 11px; min-width: 0; padding: 9px 4px; border-top: 1px solid var(--menu-line); }
+.relic-rows li > span:not(.relic-art) { display: grid; flex: 1; gap: 1px; min-width: 0; }
+.relic-rows b { color: var(--menu-text); font-size: 14px; }
+.relic-rows small { color: var(--menu-muted); font-size: 12px; line-height: 1.4; }
+.relic-rows .relic-secret-how { color: var(--menu-accent); }
+.relic-rows .missing > .relic-art { opacity: .6; }
+.relic-fused { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; padding: 8px 12px; border: 1px solid var(--menu-accent); border-radius: 9px; }
+.relic-fused .vault-caption { justify-items: start; min-height: 0; padding: 0; text-align: left; }
+.relic-sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 8px; }
+.relic-set { display: grid; gap: 4px; padding: 10px; border: 1px solid var(--menu-line); border-radius: 9px; }
+.relic-set.done { border-color: var(--c-border-ffd166, #ffd166); }
+.relic-set b em { color: var(--c-fg-ffd166, #ffd166); font-style: normal; }
+.relic-set small { color: var(--menu-muted); font-size: 12px; }
+.relic-set-art { display: flex; flex-wrap: wrap; gap: 4px; }
+.relic-set-art > span { display: flex; }
+.relic-set-bar { height: 4px; border-radius: 2px; background: var(--menu-raised); }
+.relic-set-bar i { display: block; height: 100%; border-radius: 2px; background: var(--c-bg-ffd166, #ffd166); }
+.relic-odds { width: 100%; max-width: 560px; margin: 0 0 12px; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.relic-odds :is(th, td) { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--menu-line); text-align: left; }
+.relic-odds thead th { color: var(--menu-muted); font-weight: 600; }
+.relic-odds tbody th { color: var(--rarity); font-weight: 700; }
+.relic-earn { display: grid; gap: 5px; margin: 0; padding-left: 18px; font-size: 14px; }
+.vault-compact { display: flex; align-items: center; gap: 8px; color: var(--menu-text); font-size: 14px; }
+.relic-ledger { display: grid; gap: 2px; max-width: 520px; margin: 0; padding: 0; list-style: none; }
+.relic-ledger li { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--menu-line); font-size: 13px; }
+.relic-ledger small { color: var(--menu-muted); }
+.relic-ledger b { min-width: 60px; text-align: right; font-variant-numeric: tabular-nums; }
+.relic-ledger b.in { color: var(--c-fg-55c878, #55c878); } .relic-ledger b.out { color: var(--c-fg-e85d5d, #e85d5d); }
+
+/* ---- Shop ---- */
+.shop-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.shop-item { display: flex; align-items: center; gap: 12px; padding: 11px 13px; border-left: 3px solid var(--rarity, var(--menu-line)); }
+.shop-item-copy { display: grid; flex: 1; gap: 1px; min-width: 0; }
+.shop-item-copy b { font-size: 15px; }
+.shop-item-copy small { color: var(--menu-muted); font-size: 12px; line-height: 1.35; }
+.shop-item-buy { display: grid; flex: none; gap: 6px; }
+:root .cv-arena .relic-vault :is(.shop-item-buy, .shop-tile, .relic-rows) button { min-height: 38px; gap: 5px; padding: 5px 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
+:root .cv-arena .shop-item-buy button { width: 100%; }
+.shop-item-buy .pg-icon, .shop-tile .pg-icon, .relic-rows button .pg-icon { width: 16px; height: 16px; }
+.shop-deals { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+:root .relic-vault .shop-tile { grid-template-rows: 58px 1fr auto auto; }
+:root .cv-arena .relic-vault .shop-tile button { width: 100%; margin-top: 4px; }
+.shop-cosmetic-art { display: grid; place-items: center; min-height: 56px; max-width: 100%; }
+.shop-cosmetic-art .road-reward small { display: none; }
+.shop-tile.owned { opacity: .65; }
+.shop-owned { padding: 6px 0; }
+.shop-gem-name { width: fit-content; background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.undo-short { display: grid; gap: 3px; color: var(--menu-accent); font-size: 11px; }
+
+@media (max-width: 860px) { .shop-deals { grid-template-columns: repeat(3, minmax(0, 1fr)); } .vault-spin { grid-template-columns: minmax(0, 1fr); } .vault-side { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 680px) {
+  .relic-vault { --tile: 78px; }
+  .relic-vault .section-links { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-inline: 0; }
+  .shop-items { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .relic-slots { grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 6px; }
+  .vault-caption { min-height: 76px; }
+  .vault-mini { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
+  .vault-mini > * { min-height: 32px; }
+  .vault-mini .relic-art { width: 28px !important; height: 28px !important; }
+}
+@media (max-width: 420px) { .vault-mini { grid-template-columns: repeat(5, minmax(0, 1fr)); } .vault-mini > * { min-height: 42px; } .vault-mini .relic-art { width: 36px !important; height: 36px !important; } }
+@media (prefers-reduced-motion: reduce) { .vault-crate, .vault-scene.rolling .vault-crate, .vault-scene > .relic-art { animation: none; } }

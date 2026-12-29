@@ -1,6 +1,8 @@
 import { count, type SupaEnv, type Fetch } from './supabase';
 import type { Derived } from './derive';
 import { weekKey } from '../src/retention/week';
+import { lastWeekKey } from '../src/retention/weekLog';
+import { pointsKey, type PublicWeek } from '../src/retention/weekPoints';
 import { seasonOf } from '../src/cloud/ranked';
 
 /*
@@ -34,6 +36,12 @@ export async function computeHonors(env: SupaEnv, userId: string, d: Derived, no
   for (const w of d.weekly.filter(x => x.week < thisWeek).slice(-6)) {
     const q = `lb_weekly?select=user_id&board=eq.${enc(w.board)}&week=eq.${enc(w.week)}&${others}`;
     if ((await count(env, q, f)) + 1 >= MIN_FIELD.weekly && (await count(env, `${q}&score=gt.${w.score}`, f)) === 0) honors.add('weekly-1');
+  }
+  // Last week's standings, where every mode counts.
+  const lastWeek = pointsKey(lastWeekKey(now)), points = (d.profile.stats.weekPts as Record<string, PublicWeek> | undefined)?.[lastWeek]?.p ?? 0;
+  if (points > 0) {
+    const at = `stats->weekPts->${lastWeek}->p`, field = (more: number) => `lb_gms?select=id&${at}=gt.${more}&id=neq.${userId}`;
+    if ((await count(env, field(0), f)) + 1 >= MIN_FIELD.weekly && (await count(env, field(points), f)) === 0) honors.add('weekly-1');
   }
   for (const day of d.daily.filter(x => x.day < today).slice(-7)) {
     const q = `lb_daily?select=user_id&day=eq.${enc(day.day)}&${others}`;

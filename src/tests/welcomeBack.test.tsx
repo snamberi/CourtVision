@@ -150,7 +150,7 @@ describe('the window', () => {
 describe('on the main menu', () => {
   const menu = () => {
     const nothing = () => {};
-    return render(<MainMenu section="play" onSection={nothing} onStart={nothing} busy={null} saves={[]} onOpenContinue={nothing} onResume={nothing} onOpenMode={nothing} onOpenHoliday={nothing} onCode={() => null}
+    return render(<MainMenu section="play" onSection={nothing} onStart={nothing} onFirstGame={nothing} onFirstCareer={nothing} busy={null} saves={[]} onOpenContinue={nothing} onResume={nothing} onOpenMode={nothing} onOpenHoliday={nothing} onCode={() => null}
       onCommunity={nothing} onProfile={nothing} onProfileTab={nothing} onLocker={nothing} onFriends={nothing} onFriendList={nothing} onCloset={nothing} onSettings={nothing} onRelics={nothing} onShop={nothing} onRoad={nothing} />);
   };
   beforeEach(() => {

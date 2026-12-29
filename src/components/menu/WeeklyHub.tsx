@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { cloudEnabled, useAccount } from '../../cloud/account';
-import { loadBoard, type BoardResult } from '../../cloud/boards';
+import { cloudEnabled } from '../../cloud/account';
 import { nextGmAwardTimes } from '../../cloud/gmAwards';
 import { shortClock } from '../../cloud/awardRaces';
 import { modeById, type ModeEntry } from '../../menu/modeCatalog';
@@ -12,39 +11,11 @@ import { readWeekLog } from '../../retention/weekLog';
 import { formatPlayTime } from '../../retention/playTime';
 import { noteSeason, SEASON_TIERS } from '../../retention/season';
 import { activeHoliday, daysLeft, eventCoins, loadHoliday } from '../../retention/holiday';
-import { WeeklyBoardDialog } from '../WeeklyBoard';
 import { WeeklyRecap } from '../WeeklyRecap';
-import { CodeAvatar } from '../AvatarFrame';
-import { NameTag } from '../ProfileIcon';
 import { PixelIcon } from '../PixelIcon';
 import { menuArt } from '../../menu/art';
 import type { MenuDesign } from '../../menu/design';
-
-function WeeklyLeaders({ week, onBoards }: { week: string; onBoards: () => void }) {
-  const { userId, status } = useAccount();
-  const key = [week, userId, status].join('/');
-  const [result, setResult] = useState<{ key: string; board: BoardResult | 'error' } | null>(null);
-  const board = result?.key === key ? result.board : null;
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    let current = true;
-    if (cloudEnabled) {
-      loadBoard({ kind: 'weekly', board: 'rebuild', week }, 3).then(
-        data => { if (current) setResult({ key, board: data }); }, () => { if (current) setResult({ key, board: 'error' }); });
-    }
-    return () => { current = false; };
-  }, [week, key]);
-  return <><article className="arena-panel arena-leaders">
-    <h2>Weekly leaderboard</h2>
-    <small>Rebuild of the Week · Top 3</small>
-    {board && board !== 'error' && board.rows.length ? <ol>{board.rows.map(row =>
-      <li key={row.userId}><b>{row.rank}</b><CodeAvatar code={row.avatar} size={24} /><NameTag name={row.username} accountId={row.userId} icon={null} /><strong>{row.score.toLocaleString()} pts</strong></li>)}</ol>
-      : <p role="status">{!cloudEnabled ? 'Online rankings are unavailable in this edition.' : board === 'error' ? 'The board is unavailable right now.' : !board ? 'Loading this week’s scores…' : 'The first finish this week takes the lead.'}</p>}
-    {cloudEnabled && <button className="arena-text-link" onClick={() => setOpen(true)}>View weekly boards</button>}
-  </article>
-    {open && <WeeklyBoardDialog onClose={() => setOpen(false)} onCommunity={onBoards} />}
-  </>;
-}
+import { WeekStandings } from './WeekStandings';
 
 export function WeeklyHub({ design = 'fieldhouse', onOpen, onRebuild, onRewards, onBoards, busy, xp }: {
   design?: MenuDesign;
@@ -73,6 +44,7 @@ export function WeeklyHub({ design = 'fieldhouse', onOpen, onRebuild, onRewards,
   ];
   return <>
     <div className="arena-heading"><h1>Weekly Competition</h1><div className="arena-clock"><PixelIcon name="clock" size={16} /><span>{Math.floor(left / 1440)}d {Math.floor(left / 60) % 24}h {left % 60}m left</span></div></div>
+    <WeekStandings week={week} onBoards={onBoards} />
     <div className="arena-week-grid">
       <article className="arena-panel arena-feature"><img src={menuArt('weekly', design)} alt="" /><div>
         <span className="arena-kicker">Mode of the week</span><h2>{FEATURED_NAME[feature]}</h2>
@@ -84,7 +56,6 @@ export function WeeklyHub({ design = 'fieldhouse', onOpen, onRebuild, onRewards,
       </article>
       <article className="arena-panel arena-rewards"><h2>Weekly rewards</h2>
         <p>Season Pass · Tier {pass.tier} / {SEASON_TIERS}</p><p>Boosts appear in eligible modes. Ranked Hunt uses the same rules for every player.</p><button className="arena-secondary" onClick={onRewards}>View rewards</button></article>
-      <WeeklyLeaders week={week} onBoards={onBoards} />
       {cloudEnabled && <article className="arena-panel arena-award-race"><h2>GM award races</h2>
         <p>{nextGmAwardTimes(now).map(n => <span key={n.at}><strong>{n.kinds[0] === 'week' ? 'GM of the Week' : n.kinds[0] === 'month' ? 'GM of the Month' : 'GM of the Year'}</strong> decided in {shortClock(n.at, now.getTime())}</span>)}</p>
         <button className="arena-text-link" onClick={() => { location.hash = '#/awards'; }}>See the races</button></article>}

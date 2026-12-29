@@ -76,6 +76,7 @@ import { SeasonRoadMap } from './components/tutorial/SeasonRoadMap';
 import { FirstSeasonChecklist } from './components/tutorial/FirstSeasonChecklist';
 import { UnlockNotice } from './components/tutorial/UnlockNotice';
 import { LessonsSettingsCard } from './components/tutorial/LessonsSettingsCard';
+import { FIRST_GAME_YEAR, FIRST_LEAGUE_NAME, leaveFirstGame, nextGameOf } from './tutorial/firstGame';
 import { createTutorial, markVisited, navModeOf, readPreferredNavMode, readTourSeen, rememberNavMode, rememberTourSeen, tutorialOf, updateTutorial, type NavMode, type TutorialState } from './tutorial/tutorialState';
 import { featureForTab, featureStatuses, lockedFeatures, newTabs as newFeatureTabs, pendingUnlockNotices, type Feature } from './tutorial/unlocks';
 import { lessonStatuses, LESSONS, type HintId, type Lesson } from './tutorial/lessons';
@@ -383,7 +384,9 @@ function App() {
   const [careerDecisionId, setCareerDecisionId] = useState<string | null>(null);
   /** A player from a finished 82-0 run, on his way into Career Mode. */
   const [careerStar, setCareerStar] = useState<SquadStar | null>(null);
-  useEffect(() => { if (screen !== 'career') setCareerStar(null); }, [screen]);
+  /** A newcomer's first career opens on building the player. */
+  const [firstCareer, setFirstCareer] = useState(false);
+  useEffect(() => { if (screen !== 'career') { setCareerStar(null); setFirstCareer(false); } }, [screen]);
   const openCareerDecision = useCallback((id: string) => { setCareerDecisionId(id); setCareerWeeklyEntry(false); setScreen('career'); }, []);
   const [profileReturn, setProfileReturn] = useState<{ saveId: string | null; tab: Tab } | null>(null);
   const [universeDraft, setUniverseDraft] = useState<CareerWorld | null>(null);
@@ -485,6 +488,8 @@ function App() {
   const [viewedGameId, setViewedGameId] = useState<string | null>(null);
   const [watchNextResult, setWatchNextResult] = useState(false);
   const [watchStart, setWatchStart] = useState<number | undefined>(undefined);
+  /** A newcomer's league just opened: its opening game comes up by itself. */
+  const [firstTip, setFirstTip] = useState(false);
   const [coachSession, setCoachSession] = useState<{ base: League; baseExtras: GMLeagueExtras; gameId: string; teamId: string; commands: LiveCoachingCommand[]; committed: League; openCoach?: boolean } | null>(null);
   const [communityUser, setCommunityUser] = useState<string | null>(null);
   const [awardView, setAwardView] = useState<AwardView>({ page: 'races', race: 'week' });
@@ -657,11 +662,18 @@ function App() {
 
   const [menuBusy, setMenuBusy] = useState<string | null>(null);
   /** Builds a league from its origin (a new game, the weekly challenge, or a league code) and opens it. */
-  const startFromOrigin = (origin: LeagueOrigin, o: { name: string; teamId?: string | null; intro?: string; weekly?: WeeklyRebuild | null; settings?: CreateSettings; dynasty?: boolean; decade?: boolean; gmCareer?: boolean }) => {
+  const startFromOrigin = (origin: LeagueOrigin, o: { name: string; teamId?: string | null; intro?: string; weekly?: WeeklyRebuild | null; settings?: CreateSettings; dynasty?: boolean; decade?: boolean; gmCareer?: boolean; firstGame?: boolean }) => {
     const openWithTeam = (built: League, builtExtras: GMLeagueExtras) => {
       // League settings picked on the New Franchise page; Dynasty Mode switches on the living world.
       const set = o.settings ? applyCreateSettings(built, builtExtras, o.settings, origin.kind === 'random' || origin.kind === 'world') : { league: built, extras: builtExtras };
       const extras = set.extras, dyn0 = o.dynasty ? startDynasty(set.league) : set.league, dyn = o.decade ? startDecade(dyn0) : dyn0, league = o.gmCareer ? startGmCareer(dyn) : dyn;
+      if (o.firstGame && o.teamId && league.teams.some(t => t.teamId === o.teamId)) {
+        // Straight to tip-off. The coach's tour has no step yet, so it waits for the first look at the dashboard.
+        leaveFirstGame('played');
+        enterApp({ ...league, tutorial: { ...createTutorial(league, { tourSeen: readTourSeen(), navMode: readPreferredNavMode() }), tourStep: undefined } }, extras, o.teamId, o.name);
+        setFirstTip(true);
+        return;
+      }
       if (o.teamId && league.teams.some(t => t.teamId === o.teamId)) { enterApp(league, extras, o.teamId, o.name); setTab('dashboard'); if (o.intro) pushToast(o.intro, 'info'); return; }
       setPendingLeague(league);
       setPendingExtras(extras);
@@ -772,6 +784,11 @@ function App() {
     else startGameMode('real', c.difficulty, c.year, c.name, { source: 'csv', realDevelopment: true });
   };
 
+  /** Someone new picked a team: today's league, with real rosters, and their opening game on screen. */
+  const startFirstGame = (teamId: string) => {
+    track('mode_start', { mode: 'real', variant: 'first-game' });
+    startFromOrigin({ kind: 'history', year: FIRST_GAME_YEAR, seed: Math.floor(Math.random() * 1_000_000), difficulty: 'normal', realDevelopment: true, forceRosters: true, allPlayers: true }, { name: FIRST_LEAGUE_NAME, teamId, firstGame: true });
+  };
   const startGameMode = (mode: GameMode, difficulty: TradeDifficulty, year: string, leagueName: string, real?: RealLeagueOptions, scenarioId?: string) => {
     if (mode !== 'rebuild') track('mode_start', { mode, variant: mode === 'real' ? real?.source ?? 'settings' : 'menu' });
     const seed = Math.floor(Math.random() * 1_000_000);
@@ -1093,6 +1110,20 @@ function App() {
     }
   }, [archivedSeasons, activeSaveId, screen]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Weekly standings: a season your team finished while you were here counts once (a league opened with seasons behind it
+  // brings none, and years played by Auto Play count as the last one).
+  const knownSeasons = useRef<{ saveId: string; count: number } | null>(null);
+  useEffect(() => {
+    if (screen !== 'app' || !activeSaveId) return;
+    const known = knownSeasons.current;
+    knownSeasons.current = { saveId: activeSaveId, count: archivedSeasons };
+    if (known?.saveId !== activeSaveId || archivedSeasons <= known.count || !controlledTeamId || !isOfficialLeague(league)) return;
+    const last = league.franchiseHistory?.at(-1), mine = last?.teamSeasons?.find(t => t.teamId === controlledTeamId);
+    if (!last || !mine) return;
+    const won = last.championTeamId === controlledTeamId;
+    noteWeekRun('franchise', { score: mine.wins, line: `${mine.teamName} ${mine.wins}-${mine.losses}${won ? ', champions' : ''}`, won }, `gm-${activeSaveId}-${last.season}`);
+  }, [archivedSeasons, activeSaveId, screen]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Reporters line up after big results, streaks, trade requests and playoff series.
   const pressWaiting = league.press?.pending.length ?? 0;
   // CourtChat's menu badge: your team's games since you last opened it (counted from the first visit on).
@@ -1271,10 +1302,17 @@ function App() {
     pushToast(deadlineRecap(r.league), 'success');
   };
 
-  const playNextGame = (watch = false, coach = false) => {
+  /** `mine`: plays the days before your team's next game first, so the game on screen is yours. */
+  const playNextGame = (watch = false, coach = false, mine = false) => {
     simTargetRef.current = null;
     const ready = prepareRegularSeason();
     if (!ready || !ready.league.schedule.some(g => !g.played)) return;
+    const next = mine && controlledTeamId ? nextGameOf(ready.league, controlledTeamId) : null;
+    while (next && ready.league.schedule.find(g => !g.played)!.round < next.round) {
+      const day = simulateFullRound(ready.league, seed);
+      if (day === ready.league) break;
+      ready.league = day;
+    }
     const targetRound = ready.league.schedule.find(g => !g.played)!.round;
     const myGame = ready.league.schedule.find(g => !g.played && g.round === targetRound && (g.homeTeamId === controlledTeamId || g.awayTeamId === controlledTeamId));
     const gameId = (myGame ?? ready.league.schedule.find(g => !g.played && g.round === targetRound))!.id;
@@ -1514,7 +1552,7 @@ function App() {
     const p = challengeProgress(league);
     if (p) {
       recordRebuild(p, activeSaveId);
-      noteWeekRun('rebuild', { score: p.score, line: `${p.scenario.title}, ${'★'.repeat(p.stars)}${'☆'.repeat(3 - p.stars)}` }, `rebuild-${activeSaveId}`);
+      noteWeekRun('rebuild', { score: p.score, line: `${p.scenario.title}, ${'★'.repeat(p.stars)}${'☆'.repeat(3 - p.stars)}`, won: p.status === 'won' }, `rebuild-${activeSaveId}`);
       if (p.config.weekly && p.official) recordWeekly('rebuild', p.config.weekly.week, { best: p.score, stars: p.stars, label: p.scenario.title, results: p.results.map(r => ({ wins: r.wins, losses: r.losses, finish: r.finish })) });
       noteHolidayFinish(p.status === 'won', `rebuild-${activeSaveId}`, new Date(), true);
       trackOnce(`rebuild-${activeSaveId}`, 'mode_finish', { mode: 'rebuild', result: p.status, stars: p.stars, weekly: !!p.config.weekly });
@@ -1823,6 +1861,8 @@ function App() {
     changeTutorial((t) => ({ tourStep: undefined, tourStatus: status === 'finished' || t.tourStatus === 'finished' ? 'finished' : 'skipped' }));
   };
   const startTour = () => { setHint(null); goToTourStep(0); };
+  // A first game puts the tour off: it begins with the first look at the dashboard.
+  const tourWaiting = tutorial?.origin === 'new' && tutorial.tourStatus === 'new' && tutorial.tourStep == null && !!controlledTeamId;
   const goToLesson = (lesson: Lesson) => {
     if ('tour' in lesson.go) { startTour(); return; }
     setTab(lesson.go.tab as Tab);
@@ -1831,6 +1871,13 @@ function App() {
   const checklistChip = tutorial?.origin === 'new' && controlledTeamId && tutorial.checklistHidden && lessons.length > 0 && lessonsDone < lessons.length
     ? <button type="button" className="checklist-chip" data-tour="checklist-toggle" onClick={() => changeTutorial({ checklistHidden: false })}>First-season checklist {lessonsDone}/{lessons.length}</button>
     : null;
+
+  useEffect(() => {
+    if (!firstTip || screen !== 'app') return;
+    setFirstTip(false);
+    playNextGame(true, false, true);
+  }, [firstTip, screen]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (screen === 'app' && tab === 'dashboard' && tourWaiting && !firstTip) startTour(); }, [screen, tab, tourWaiting, firstTip]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Google's own certified consent tool (opt-in via AD_CONFIG.googleCmp) needs its script present on every
   // page, not just where ads render, since it decides consent before any ad slot mounts.
@@ -1854,7 +1901,7 @@ function App() {
   const hubNavigation = <MenuNavigation onSection={section => { setMenuSection(section); setScreen('menu'); }} />;
 
   if (screen === 'draft') {
-    return <div className="cv-franchise franchise-entry"><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening the draft room…</main>}><AllTimeDraft onExit={() => setScreen('menu')} onStart={(l, e, teamId, name) => { enterApp(l, e, teamId, name); setTab('dashboard'); }} /></Suspense></div>;
+    return <div className="cv-franchise franchise-entry"><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening the draft room…</main>}><AllTimeDraft onExit={() => setScreen('menu')} onStart={(l, e, teamId, name) => { noteWeekRun('draft', { score: 0, line: name }, `draft-${Date.now()}`); enterApp(l, e, teamId, name); setTab('dashboard'); }} /></Suspense></div>;
   }
   if (screen === 'milestoneHunt') {
     return <>{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening Milestone Hunt…</main>}>
@@ -1915,7 +1962,7 @@ function App() {
     return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening Minigames…</main>}><Arcade tab={arcadeTab} onTab={setArcadeTab} onExit={() => { setMenuSection('minigames'); setScreen('menu'); }} /></Suspense></MenuScreen></>;
   }
   if (screen === 'career') {
-    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening Career Mode…</main>}><CareerMode weeklyFirst={careerWeeklyEntry} requestedCareerId={careerDecisionId} squadStar={careerStar} initialDraft={universeDraft} onExit={() => {
+    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening Career Mode…</main>}><CareerMode firstCareer={firstCareer} weeklyFirst={careerWeeklyEntry} requestedCareerId={careerDecisionId} squadStar={careerStar} initialDraft={universeDraft} onExit={() => {
       setUniverseDraft(null);
       setCareerDecisionId(null);
       setScreen(universeDraft || careerDecisionId ? 'app' : careerWeeklyEntry ? 'ranked' : 'menu');
@@ -1963,6 +2010,8 @@ function App() {
         <MainMenu
           section={menuSection} onSection={setMenuSection}
           onStart={startGameMode}
+          onFirstGame={startFirstGame}
+          onFirstCareer={() => { leaveFirstGame('played'); setFirstCareer(true); setScreen('career'); }}
           onLocker={() => setScreen('locker')}
           onRelics={() => setScreen('relics')}
           onShop={() => setScreen('shop')}
@@ -2621,6 +2670,10 @@ function App() {
           </div>;
         })()}
 
+        {tab === 'boxscore' && tourWaiting && <div className="tm-banner" role="note">
+          <span><b>Your first game</b> Watch it play out, or press Take over (Coach) and call the plays yourself.</span>
+          <button type="button" className="primary" onClick={() => setTab('dashboard')}>Go to your office</button>
+        </div>}
         {tab === 'boxscore' && (() => {
           const playedGames = league.schedule.filter((g) => g.played && g.result);
           const viewedIndex = playedGames.findIndex((g) => g.id === viewedGameId);

@@ -51,6 +51,8 @@ export const SYNC_KEYS = [
   'cv-your-career-parked',
   // The last few days you played, on any device (the welcome back after a week away).
   'cv-visits',
+  // Career Mode's daily goals, day by day (the Franchise ones are cv-daily-history).
+  'cv-career-daily',
 ] as const;
 export type SyncKey = typeof SYNC_KEYS[number];
 
@@ -143,7 +145,8 @@ function mergeWeekLog(a: Record<string, Obj>, b: Record<string, Obj>): Record<st
     const best: Obj = { ...((y.best as Obj) ?? {}) };
     for (const [m, v] of Object.entries((x.best as Obj) ?? {})) if (!best[m] || num((v as Obj).score) > num((best[m] as Obj).score)) best[m] = v;
     const ids = [...new Set([...((y.ids as string[]) ?? []), ...((x.ids as string[]) ?? [])])].slice(-200);
-    return [w, { seconds: Math.max(num(x.seconds), num(y.seconds)), runs: maxEach(x.runs as Obj, y.runs as Obj), best, records: Math.max(num(x.records), num(y.records)), ...(ids.length ? { ids } : {}) }];
+    const pts = maxEach(x.pts as Obj, y.pts as Obj);
+    return [w, { seconds: Math.max(num(x.seconds), num(y.seconds)), runs: maxEach(x.runs as Obj, y.runs as Obj), best, records: Math.max(num(x.records), num(y.records)), ...(ids.length ? { ids } : {}), ...(Object.keys(pts).length ? { pts } : {}) }];
   }));
 }
 function mergeOwners(a: Obj[], b: Obj[]): Obj[] {
@@ -193,6 +196,7 @@ export function mergeValue(key: SyncKey, local: string | null | undefined, cloud
     case 'cv-hunt-album': case 'cv-rebuild-records-done': case 'cv-pickem': return JSON.stringify([...new Set([...parse<string[]>(cloud, []), ...parse<string[]>(local, [])])]);
     case 'cv-rebuild-records': return JSON.stringify(mergeRebuild(parse(local, {}), parse(cloud, {})));
     case 'cv-weekly-records': return JSON.stringify(mergeWeekly(parse(local, {}), parse(cloud, {})));
+    case 'cv-career-daily': return JSON.stringify(maxEach(parse(local, {}), parse(cloud, {})));
     case 'cv-daily-history': return JSON.stringify(mergeDays(parse(local, {}), parse(cloud, {})));
     case 'cv-code-results': return JSON.stringify(mergeCodes(parse(local, {}), parse(cloud, {})));
     case 'cv-feats': return JSON.stringify(mergeFeats(readFeats(() => local), readFeats(() => cloud)));

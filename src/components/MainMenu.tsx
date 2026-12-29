@@ -12,6 +12,8 @@ import { claimAchievementSpins, paySeasonRewards } from '../relics/rewards';
 import { claimChallenge, today } from '../retention/dailyChallenge';
 import { notePass } from '../retention/pass';
 import { claimStreakBonus } from '../retention/season';
+import { noteWeekPoints } from '../retention/weekLog';
+import { DAILY_CHALLENGE_POINTS } from '../retention/weekPoints';
 import { noteVisit } from '../retention/streak';
 import { noteVisitDay } from '../retention/welcomeBack';
 import type { HolidayId } from '../retention/holiday';
@@ -36,7 +38,7 @@ import { MenuNavigation } from './MenuNavigation';
 import { MenuPhone } from './MenuPhone';
 import { Modal } from './Modal';
 import { PrivacyLink } from './PrivacyLink';
-import { ThemeWelcome, needsThemeChoice } from './ThemePicker';
+import { hasPlayed, isNewcomer, leaveFirstGame } from '../tutorial/firstGame';
 import { UpdateBanner } from './UpdateBanner';
 import { WhatsNew } from './WhatsNew';
 import { useWelcomeBack, WelcomeBack } from './WelcomeBack';
@@ -48,6 +50,7 @@ import './menuLearn.css';
 import './relics/relics.css';
 import './menu/arenaMenu.css';
 
+const FirstGame = lazy(() => import('./menu/FirstGame').then(m => ({ default: m.FirstGame })));
 const SeasonTierUp = lazy(() => import('./roads/SeasonTierUp').then(m => ({ default: m.SeasonTierUp })));
 
 export type GameMode = 'random' | 'real' | 'legends' | 'perfect' | 'category' | 'career' | 'rebuild' | 'draft' | 'survival' | 'story' | 'timeMachine' | 'yourCareer';
@@ -57,6 +60,10 @@ interface Props {
   section: MenuSection;
   onSection: (section: MenuSection) => void;
   onStart: (mode: GameMode, difficulty: TradeDifficulty, year: string, leagueName: string, real?: RealLeagueOptions, scenarioId?: string) => void;
+  /** A newcomer picked a team: build its league and tip off. */
+  onFirstGame: (teamId: string) => void;
+  /** A newcomer picked Career: straight to building the player. */
+  onFirstCareer: () => void;
   busy: string | null;
   saves: SaveSummary[];
   onOpenContinue: () => void;
@@ -77,9 +84,9 @@ interface Props {
   onRoad: (road: 'level' | 'trophy' | 'season') => void;
 }
 
-export function MainMenu({ section, onSection, onStart, saves, onOpenContinue, onResume, busy, onLocker, onCode, onCommunity, onProfile, onFriends, onFriendList, onCloset, onSettings, onRelics, onShop, onRoad, onProfileTab, onOpenMode, onOpenHoliday }: Props) {
+export function MainMenu({ section, onSection, onStart, onFirstGame, onFirstCareer, saves, onOpenContinue, onResume, busy, onLocker, onCode, onCommunity, onProfile, onFriends, onFriendList, onCloset, onSettings, onRelics, onShop, onRoad, onProfileTab, onOpenMode, onOpenHoliday }: Props) {
   const [design, setDesign] = useState(readMenuDesign);
-  const [pickLook, setPickLook] = useState(needsThemeChoice);
+  const [newcomer, setNewcomer] = useState(isNewcomer);
   const [visit] = useState<Visit>(() => { noteVisitDay(); return { v: noteVisit(), p: notePass(totalXp()) }; });
   const [seasonPay, setSeasonPay] = useState(() => {
     claimStreakBonus(visit.v.streak.current, totalXp());
@@ -92,7 +99,8 @@ export function MainMenu({ section, onSection, onStart, saves, onOpenContinue, o
   const account = useAccount();
   // A sign-in link from an email comes first: a new device's welcome windows wait until it is dealt with.
   const signInOpen = !!useAccountWindow() || !!waitingEmailLink();
-  const showSignIn = askSignIn && needsSignInWelcome(account.status, account.waiting);
+  // A free account is worth asking about once there is something to keep.
+  const showSignIn = askSignIn && (saves.length > 0 || hasPlayed()) && needsSignInWelcome(account.status, account.waiting);
   const back = useWelcomeBack();
   useEffect(() => {
     const refresh = () => setWallet(loadRelics());
@@ -102,7 +110,7 @@ export function MainMenu({ section, onSection, onStart, saves, onOpenContinue, o
     window.addEventListener(REWARD_XP_EVENT, refreshXp);
     window.addEventListener('courtvision:progress', refreshXp);
     // All four landing pages pay the existing daily rewards on arrival.
-    if (claimChallenge(today())) saveRelics(grantLuckySpins(loadRelics(), 1));
+    if (claimChallenge(today())) { saveRelics(grantLuckySpins(loadRelics(), 1)); noteWeekPoints('daily', DAILY_CHALLENGE_POINTS); }
     const before = loadRelics(), after = collectDailyCoins(before);
     if (after !== before) saveRelics(after);
     void claimAchievementSpins().catch(() => {});
@@ -118,6 +126,11 @@ export function MainMenu({ section, onSection, onStart, saves, onOpenContinue, o
   const achievements = () => onProfileTab('achievements');
   const openPhone = () => setPhone(true);
   const openMode = (entry: ModeEntry) => { if (!busy) onOpenMode(entry); };
+  if (newcomer && !saves.length && account.status !== 'signedIn' && !account.waiting) return <div className="cv-arena" data-menu-design={design}>
+    <Suspense fallback={<main role="status" className="navigation-loading">Loading…</main>}>
+      <FirstGame design={design} busy={busy} onCareer={onFirstCareer} onPick={onFirstGame} onSkip={() => { leaveFirstGame('skipped'); setNewcomer(false); }} /></Suspense>
+    <ConsentBanner />
+  </div>;
   return <>
     {isMenuArtPreview() && <div className="cv-art-preview" role="group" aria-label="Preview artwork">
       <span>Preview artwork</span>
@@ -132,7 +145,7 @@ export function MainMenu({ section, onSection, onStart, saves, onOpenContinue, o
       <main className={`arena-content arena-view-${section}`}>
         <MainMenuRewardBoosts />
         {(section === 'play' || section === 'weekly') && <CommunityEvents onPlay={board => { const quick = board === 'guess' || board === 'hilo' || board === 'bracket' ? modeById(board) : undefined; if (quick) openMode(quick); else onSection('weekly'); }} />}
-        {section === 'play' && <PlayHub design={design} onOpen={openMode} onContinue={onOpenContinue} onResume={onResume} saves={saves} busy={busy}
+        {section === 'play' && <PlayHub design={design} onOpen={openMode} onContinue={onOpenContinue} onResume={onResume} saves={saves} busy={busy} onWeek={() => onSection('weekly')}
           playerTools={<><HolidayMenu onOpen={onOpenHoliday} /><PlayerVoiceMenu /></>} />}
         {section === 'minigames' && <MinigamesHub onOpen={openMode} busy={busy} />}
         {section === 'weekly' && <WeeklyHub design={design} onOpen={openMode} onRebuild={() => onStart('rebuild', 'normal', '', '', undefined, 'weekly')}
@@ -154,7 +167,7 @@ export function MainMenu({ section, onSection, onStart, saves, onOpenContinue, o
     </Modal>}
     {seasonPay.cosmetics.length > 0 && <Suspense fallback={null}><SeasonTierUp cosmetics={seasonPay.cosmetics} spins={seasonPay.spins} onClose={() => setSeasonPay({ spins: 0, cosmetics: [] })} onOpenPass={() => onRoad('season')} /></Suspense>}
     <LevelUpNote onProfile={onProfile} /><StreakNote visit={visit} onProfile={onProfile} /><TrophyUnlock onProfile={onProfile} /><ConsentBanner />
-    {signInOpen ? null : pickLook ? <ThemeWelcome onDone={() => setPickLook(false)} /> : showSignIn ? <WelcomeSignIn onDone={() => setAskSignIn(false)} />
+    {signInOpen ? null : showSignIn ? <WelcomeSignIn onDone={() => setAskSignIn(false)} />
       : back.due === 'wait' ? null : back.due ? <WelcomeBack absence={back.due} saves={saves} onDone={back.done} onResume={onResume} onOpenMode={openMode} /> : <WhatsNew />}
   </div></>;
 }

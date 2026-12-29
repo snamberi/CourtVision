@@ -13,6 +13,8 @@ import { SCENARIOS, scoreResults, FINISH_POINTS, type ScoredSeason } from '../sr
 import { loadWeeklyRecords, weeklyRebuild } from '../src/retention/weekly';
 import { perfectWeeklyBoard, type PerfectWeeklyBoard } from '../src/perfect/rules';
 import { weekKey } from '../src/retention/week';
+import { lastWeekKey, readWeekLog } from '../src/retention/weekLog';
+import { pointsKey, weekTotal, type PublicWeek } from '../src/retention/weekPoints';
 import { decodeLeagueCode } from '../src/retention/leagueCode';
 import { codeScore } from '../src/retention/codeResults';
 import { SYNC_KEYS, type ProgressBlob, type CodeResult } from '../src/cloud/merge';
@@ -222,6 +224,7 @@ export function derive(blob: ProgressBlob, now = new Date(), boostedXp = 0, rank
     rebuildStars: rebuild.reduce((n, r) => n + r.stars, 0), rebuildTitles: rebuild.filter(r => r.title_in != null).length,
     careers: players.length, hallOfFame: hof, bestPlayer: best, ...playTime(read, now), xpParts: Object.fromEntries(parts.map(p => [p.id, p.xp])),
     summary: `${plural(gm.titles, 'title')} · ${plural(hof, 'Hall of Famer')} · ${plural(hunt.wins, 'hunt')} won`,
+    weekPts: weekPoints(read, now),
     relicShelf: relicShelf(read), showcase: showcase(read, levelFor(xp).level, hunt.wins),
     // Your Player (the Closet ratings), kept within the points this level has earned: others play 1v1 against it.
     myPlayer: (({ skills, height }) => ({ skills, height }))(loadMyRatings(levelFor(xp).level, read)),
@@ -232,6 +235,15 @@ export function derive(blob: ProgressBlob, now = new Date(), boostedXp = 0, rank
   const extras = publicExtras(read, levelFor(xp).level, Object.keys(legacy.achievements), earnedModes);
   return { profile: { level: levelFor(xp).level, xp, stats: { ...stats, ...extras, modeAchievements: modes.length } }, achievements: [...Object.keys(legacy.achievements).filter(a => /^[\w-]{1,40}$/.test(a)).slice(0, 200), ...modes],
     players, weekly, daily, rebuild, codes, ranked };
+}
+
+/** This week's and last week's points for the weekly standings, each mode held to its cap. */
+export function weekPoints(read: (k: string) => string | null, now: Date): Record<string, PublicWeek> {
+  const log = readWeekLog(read);
+  return Object.fromEntries([weekKey(now), lastWeekKey(now)].flatMap(week => {
+    const t = weekTotal(log[week]);
+    return t.top ? [[pointsKey(week), { p: t.total, n: t.modes, t: t.top }]] : [];
+  }));
 }
 
 /**

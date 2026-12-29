@@ -68,10 +68,6 @@
 .qol-glossary details { padding:10px 0; border-bottom:1px solid var(--look-line,var(--c-border-39424e, #39424e)); }
 .qol-next-rewards { display:flex; flex-wrap:wrap; gap:12px; padding:0; list-style:none; }
 .qol-next-rewards li { flex:1; min-width:140px; border:1px solid var(--look-line,var(--c-border-39424e, #39424e)); padding:12px; }
-.relic-vault.compact-inventory .relic-grid { grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); }
-.relic-vault.compact-inventory .relic-card { padding:8px; min-height:0; }
-.relic-vault.compact-inventory .relic-card svg { width:32px; height:32px; }
-.relic-vault.compact-inventory *, .relic-vault.compact-inventory *::before, .relic-vault.compact-inventory *::after { animation:none !important; transition:none !important; }
 .phone-pins { display:flex; gap:8px; overflow:auto; padding:8px; border-bottom:1px solid var(--c-border-ffffff33, #ffffff33); }
 .phone-pins > div { flex:0 0 60px; }
 .phone-pin-picker { max-height:120px; overflow:auto; display:flex; flex-wrap:wrap; gap:6px; }

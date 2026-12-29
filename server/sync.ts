@@ -130,7 +130,7 @@ export async function handleSync(req: Request, env: SupaEnv | null, now = new Da
     const d = bonus > 0 || hunt.length || confirmedRanked.length ? derive(blob, now, bonus, { accountId: id, confirmedRanked }) : base;
     const previous = Array.isArray(current?.stats?.honors) ? (current!.stats!.honors as unknown[]).filter((h): h is string => typeof h === 'string') : [];
     let honors = previous;
-    const results = hashText(JSON.stringify([d.weekly.map(w => [w.board, w.week, w.score]), d.daily.map(x => [x.day, x.score]), d.ranked.length]));
+    const results = hashText(JSON.stringify([d.weekly.map(w => [w.board, w.week, w.score]), d.daily.map(x => [x.day, x.score]), d.ranked.length, d.profile.stats.weekPts]));
     const checked = await cache?.get(`${id}/honors`) === results;
     if (!checked) try {
       // The owner is on no board, so it earns no board honors either.

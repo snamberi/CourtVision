@@ -11,7 +11,7 @@ import { FollowButton } from './friends/FollowButton';
 
 /** Boards that last long enough for rank changes to mean something (not a single day, week or league code). */
 const trackedBoard = (spec: BoardSpec): string | null =>
-  spec.kind === 'daily' || spec.kind === 'weekly' || spec.kind === 'code' || (spec.kind === 'players' && spec.week) ? null : JSON.stringify(spec);
+  spec.kind === 'daily' || spec.kind === 'week' || spec.kind === 'weekly' || spec.kind === 'code' || (spec.kind === 'players' && spec.week) ? null : JSON.stringify(spec);
 
 /** Keeps today's ranks for a board and returns the snapshot to compare against (last week's, or the oldest kept). */
 function trackRanks(spec: BoardSpec, d: BoardResult): { base: RankSnapshot | null; since?: string } {

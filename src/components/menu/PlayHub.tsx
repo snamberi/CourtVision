@@ -7,8 +7,11 @@ import { modeRecords } from '../../menu/modePresentation';
 import { modeOfWeek } from '../../retention/modeOfWeek';
 import { formatSeasonYear } from '../../simulation/calendar';
 import type { SaveSummary } from '../../storage/saves';
+import { hasPlayed } from '../../tutorial/firstGame';
 import { Modal } from '../Modal';
 import { PixelIcon } from '../PixelIcon';
+import { needsThemeChoice, ThemeWelcome } from '../ThemePicker';
+import { TodayGoals } from './TodayGoals';
 
 const primaryModes = ['franchise', 'career'].map(id => modeById(id)!);
 const otherModes = ['legends', 'perfect', 'milestoneHunt', 'survival', 'story', 'yourCareer'].map(id => modeById(id)!);
@@ -21,10 +24,13 @@ interface Props {
   saves: SaveSummary[];
   busy: string | null;
   playerTools?: ReactNode;
+  onWeek?: () => void;
 }
 
-export function PlayHub({ design = 'fieldhouse', onOpen, onContinue, onResume, saves, busy, playerTools }: Props) {
+export function PlayHub({ design = 'fieldhouse', onOpen, onContinue, onResume, saves, busy, playerTools, onWeek = () => {} }: Props) {
   const [options, setOptions] = useState<ModeEntry | null>(null);
+  // Nobody picks a look before their first game any more: it is offered here until they do.
+  const [look, setLook] = useState<'offer' | 'open' | null>(() => (needsThemeChoice() && hasPlayed() ? 'offer' : null));
   const [progress] = useState(localProgress);
   const [records] = useState(modeRecords);
   const [career, setCareer] = useState<string>();
@@ -56,12 +62,6 @@ export function PlayHub({ design = 'fieldhouse', onOpen, onContinue, onResume, s
       <span><strong id="resume-label">Resume league</strong><small id="resume-league">{[latest.name, latest.controlledTeamName, latest.season && formatSeasonYear(latest.season)].filter(Boolean).join(' · ')}</small></span>
       <span className="arena-chevron" aria-hidden="true">›</span>
     </button>}
-    <button className="arena-row" type="button" disabled={!!busy} onClick={() => onOpen(modeById('ranked')!)}>
-      <span className="arena-mode-icon"><PixelIcon name="podium" size={20} /></span>
-      <span className="arena-row-copy"><strong>Ranked</strong><small>Enter this week’s Ranked Hunt and climb the season standings.</small></span>
-      <span className="arena-chevron" aria-hidden="true">›</span>
-    </button>
-    {playerTools}
     <div className="arena-primary-modes">
       {primaryModes.map(entry => <button key={entry.id} className={`arena-primary-mode arena-primary-${entry.id}`} type="button"
         aria-labelledby={`play-${entry.id}`} aria-describedby={`play-${entry.id}-description`} disabled={!!busy} onClick={() => onOpen(entry)}>
@@ -74,6 +74,18 @@ export function PlayHub({ design = 'fieldhouse', onOpen, onContinue, onResume, s
         </span>
       </button>)}
     </div>
+    <TodayGoals busy={!!busy} onOpen={onOpen} onFranchise={latest ? () => onResume(latest.id) : undefined} onWeek={onWeek} />
+    <button className="arena-row" type="button" disabled={!!busy} onClick={() => onOpen(modeById('ranked')!)}>
+      <span className="arena-mode-icon"><PixelIcon name="podium" size={20} /></span>
+      <span className="arena-row-copy"><strong>Ranked</strong><small>Enter this week’s Ranked Hunt and climb the season standings.</small></span>
+      <span className="arena-chevron" aria-hidden="true">›</span>
+    </button>
+    {look && <button className="arena-row" type="button" onClick={() => setLook('open')}>
+      <span className="arena-mode-icon"><PixelIcon name="star" size={20} /></span>
+      <span className="arena-row-copy"><strong>Pick your look</strong><small>Change the colours and style of the whole game. You can switch any time.</small></span>
+      <span className="arena-chevron" aria-hidden="true">›</span>
+    </button>}
+    {playerTools}
     <section className="arena-section" aria-labelledby="other-modes">
       <h2 id="other-modes">More modes</h2>
       <div className="arena-mode-grid">
@@ -92,6 +104,7 @@ export function PlayHub({ design = 'fieldhouse', onOpen, onContinue, onResume, s
         </button>
       </div>
     </section>
+    {look === 'open' && <ThemeWelcome onDone={() => setLook(null)} />}
     {options && <Modal label={options.id === 'franchise' ? 'Franchise challenges' : options.title} onClose={() => setOptions(null)} className="arena-dialog">
       <div className="arena-dialog-head"><h2>{options.id === 'franchise' ? 'Franchise challenges' : options.title}</h2><button onClick={() => setOptions(null)}>Close</button></div>
       <div className="arena-option-list">{(options.id === 'franchise' ? subModesOf(options.id) : [options, ...subModesOf(options.id)]).map(entry =>

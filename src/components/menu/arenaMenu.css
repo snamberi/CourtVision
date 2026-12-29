@@ -233,6 +233,23 @@
 .arena-leaders li > strong { margin-left: auto; color: var(--menu-accent); white-space: nowrap; }
 .arena-leaders li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .arena-progress { grid-row: span 2; }
+.today-goals-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.today-goals-head small { color: var(--menu-muted); font-size: 12px; }
+.today-goals-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 6px; }
+.today-goals .daily-goals { display: flex; flex-direction: column; align-items: flex-start; margin: 0; }
+.today-goals .daily-goals > :is(header, ul) { width: 100%; }
+.today-goals .daily-goals > .arena-text-link { margin-top: auto; }
+:root .cv-arena :is(.today-goals, .week-standings) h3 { margin: 0; color: var(--menu-text); font: 700 15px/1.3 var(--menu-font); letter-spacing: 0; text-transform: none; }
+.week-standings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 36px; margin-bottom: 12px; }
+.week-standings small { color: var(--menu-muted); font-size: 12px; }
+.week-standings li.you { font-weight: 700; }
+.week-standings-mine > ul:not(.week-rules) { display: grid; gap: 7px; margin: 12px 0; padding: 0; list-style: none; font-size: 13px; }
+.week-standings-mine > ul:not(.week-rules) li { display: grid; grid-template-columns: minmax(96px, .8fr) minmax(0, 1fr) 34px; align-items: center; gap: 9px; }
+.week-standings-mine li i { height: 8px; border-radius: 4px; background: var(--menu-accent); }
+.week-standings-mine li > b { text-align: right; font-variant-numeric: tabular-nums; }
+.week-standings-mine details { margin-top: 10px; }
+.week-rules { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--menu-muted); }
+.week-rules b { color: var(--menu-text); }
 .arena-progress > strong { display: block; font-size: 13px; }
 .arena-progress progress { width: 100%; margin-top: 6px; accent-color: var(--menu-accent); }
 .arena-progress dl { display: grid; gap: 6px; margin-block: 15px 0; font-size: 13px; }
@@ -291,7 +308,7 @@
   .arena-nav-inner { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; padding-inline: 8px; }
   :root .arena-nav-inner button { flex-direction: column; gap: 3px; min-height: 54px; padding: 4px 0; font-size: 11px; }
   .arena-content { padding-block-start: 24px; }
-  .arena-primary-modes, .arena-mode-grid, .arena-week-grid, .arena-utility-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .arena-primary-modes, .arena-mode-grid, .arena-week-grid, .arena-utility-grid, .today-goals-grid, .week-standings { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   :root .cv-arena button.arena-primary-mode { min-height: 134px; padding: 15px; }
   .arena-primary-copy { gap: 5px; max-width: 70%; }
   .arena-primary-description { font-size: 12px; }

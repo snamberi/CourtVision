@@ -1,6 +1,7 @@
 import type { PerfectWeeklyBoard } from '../perfect/rules';
 import { supa, getAccount } from './account';
 import { AREA_LABEL, formatPlayTime, type PlayArea } from '../retention/playTime';
+import { POINT_RULES, pointsKey, readPointMode } from '../retention/weekPoints';
 import { requestCache } from './requestCache';
 import { follow, followingIds, onFollowsChanged } from './friends';
 
@@ -16,6 +17,8 @@ export type BoardSpec =
   | { kind: 'gms' }
   | { kind: 'trophies' | 'hunt' | 'perfect' }
   | { kind: 'players'; week?: string | null }
+  /** The weekly standings: every mode counts (retention/weekPoints.ts). */
+  | { kind: 'week'; week: string }
   | { kind: 'weekly'; board: 'rebuild' | 'career' | 'hunt' | PerfectWeeklyBoard | 'guess' | 'hilo' | 'bracket'; week: string }
   | { kind: 'daily'; day: string }
   | { kind: 'rebuild'; scenario: string }
@@ -25,7 +28,7 @@ export type BoardSpec =
   | { kind: 'code'; code: string }
   | { kind: 'friends' };
 
-interface Q { view: string; score: string; filters: [string, string | number][]; fields?: string; detail: (r: Record<string, unknown>) => string }
+interface Q { view: string; score: string; /** Where the score sits when it isn't a column of its own (inside the public stats). */ path?: string; filters: [string, string | number][]; fields?: string; detail: (r: Record<string, unknown>) => string }
 const plural = (n: unknown, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const playDetail = (s: { playSeconds?: number; playTop?: string } | null) => {
   const top = s?.playTop && s.playTop in AREA_LABEL ? AREA_LABEL[s.playTop as PlayArea] : null;
@@ -41,6 +44,11 @@ function query(spec: BoardSpec): Q {
     case 'friends': return { view: 'lb_gms', score: 'xp', filters: [], fields: 'level,summary:stats->>summary', detail: r => `LV ${r.level} · ${r.summary ?? ''}` };
     case 'players': return { view: 'lb_players', score: 'legacy', filters: spec.week ? [['weekly', spec.week]] : [], fields: 'name,seasons,ppg,rpg,apg,titles,mvps,hall_of_fame',
       detail: r => `${r.name} · ${plural(r.seasons, 'season')} · ${r.ppg}/${r.rpg}/${r.apg} · ${plural(r.titles, 'title')} · ${plural(r.mvps, 'MVP')}${r.hall_of_fame !== 'no' ? ' · HOF' : ''}` };
+    case 'week': {
+      const at = `stats->weekPts->${pointsKey(spec.week)}`;
+      return { view: 'lb_gms', score: 'points', path: `${at}->p`, filters: [], fields: `modes:${at}->n,top:${at}->>t`,
+        detail: r => { const top = readPointMode(r.top); return `${plural(Math.max(1, Number(r.modes) || 1), 'mode')}${top ? ` · most in ${POINT_RULES[top].name}` : ''}`; } };
+    }
     case 'weekly': return { view: 'lb_weekly', score: 'score', filters: [['board', spec.board], ['week', spec.week]], fields: 'detail', detail: r => String(r.detail ?? '') };
     case 'daily': return { view: 'lb_daily', score: 'score', filters: [['day', spec.day]], fields: 'won,wins,losses,stop', detail: r => (r.won ? `Won it · ${r.wins}-${r.losses} in games` : `Reached series ${Number(r.stop) + 1}`) };
     case 'rebuild': return { view: 'lb_rebuild', score: 'best', filters: [['scenario', spec.scenario]], fields: 'stars,title_in', detail: r => `${'★'.repeat(Number(r.stars))}${'☆'.repeat(3 - Number(r.stars))}${r.title_in ? ` · title in year ${r.title_in}` : ''}` };
@@ -59,19 +67,21 @@ export function loadBoard(spec: BoardSpec, limit = 100, offset = 0, refresh?: st
   const q = query(spec);
   const me = getAccount().userId;
   if (spec.kind === 'friends' && !me) return Promise.resolve({ rows: [], total: 0, you: null });
-  return boards.get(JSON.stringify([me, spec.kind, q.filters, limit, offset]), () => fetchBoard(q, me, spec.kind === 'friends', limit, offset), refresh);
+  return boards.get(JSON.stringify([me, spec.kind, q.path, q.filters, limit, offset]), () => fetchBoard(q, me, spec.kind === 'friends', limit, offset), refresh);
 }
 
 async function fetchBoard(q: Q, me: string | null, friends: boolean, limit: number, offset: number): Promise<BoardResult> {
   const client = await supa();
   const idCol = idColumn(q.view);
   const title = q.view === 'lb_players' ? [] : ['title'];
-  const columns = [idCol, q.score, 'username,icon,color,avatar', ...title, q.fields].filter(Boolean).join(',');
+  const at = q.path ?? q.score, score = q.path ? `${q.score}:${q.path}` : q.score;
+  const columns = [idCol, score, 'username,icon,color,avatar', ...title, q.fields].filter(Boolean).join(',');
   const friendIds = friends && me ? [me, ...await followingIds()] : undefined;
   let sel = client.from(q.view).select(columns, { count: 'exact' });
   for (const [col, v] of q.filters) sel = sel.eq(col, v);
+  if (q.path) sel = sel.gt(at, 0);
   if (friendIds) sel = sel.in(idCol, friendIds);
-  const { data, count, error } = await sel.order(q.score, { ascending: false }).order(idCol, { ascending: true }).range(offset, offset + limit - 1);
+  const { data, count, error } = await sel.order(at, { ascending: false }).order(idCol, { ascending: true }).range(offset, offset + limit - 1);
   if (error) throw new Error(error.message);
   const rows = ((data ?? []) as unknown as Record<string, unknown>[]).map((r, i) => ({
     rank: offset + i + 1, userId: String(r[idCol]), username: String(r.username ?? ''), title: r.title as string | undefined, icon: r.icon as string | undefined, color: r.color as string | undefined, avatar: r.avatar as string | undefined, score: Number(r[q.score]), detail: q.detail(r), you: r[idCol] === me,
@@ -81,16 +91,16 @@ async function fetchBoard(q: Q, me: string | null, friends: boolean, limit: numb
     const mine = rows.find(r => r.you);
     if (mine) you = { rank: mine.rank, score: mine.score };
     else {
-      let own = client.from(q.view).select(q.score);
+      let own = client.from(q.view).select(score);
       for (const [col, v] of q.filters) own = own.eq(col, v);
-      const { data: m } = await own.eq(idCol, me).order(q.score, { ascending: false }).limit(1);
-      const score = (m?.[0] as unknown as Record<string, number> | undefined)?.[q.score];
-      if (score != null) {
+      const { data: m } = await own.eq(idCol, me).order(at, { ascending: false }).limit(1);
+      const mineNow = (m?.[0] as unknown as Record<string, number> | undefined)?.[q.score];
+      if (mineNow != null) {
         let above = client.from(q.view).select(idCol, { count: 'exact', head: true });
         for (const [col, v] of q.filters) above = above.eq(col, v);
         if (friendIds) above = above.in(idCol, friendIds);
-        const { count: c } = await above.or(`${q.score}.gt.${score},and(${q.score}.eq.${score},${idCol}.lt.${me})`);
-        if (c !== null) you = { rank: c + 1, score };
+        const { count: c } = await above.or(`${at}.gt.${mineNow},and(${at}.eq.${mineNow},${idCol}.lt.${me})`);
+        if (c !== null) you = { rank: c + 1, score: mineNow };
       }
     }
   }

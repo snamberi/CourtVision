@@ -4437,6 +4437,81 @@ const FINISH_POINTS = {
 	Champion: 200
 };
 //#endregion
+//#region src/career/dailyGoals.ts
+const per = (y, n) => n / Math.max(1, y.stats.gamesPlayed);
+const seasons = (n) => ({
+	id: `seasons${n}`,
+	text: `Play ${n} seasons`,
+	target: n,
+	meets: () => true
+});
+const CAREER_GOALS = [
+	seasons(2),
+	seasons(3),
+	seasons(5),
+	{
+		id: "points20",
+		text: "Average 20+ points in a season",
+		target: 1,
+		meets: (y) => per(y, y.stats.points) >= 20
+	},
+	{
+		id: "allRound",
+		text: "Average 8+ rebounds or 6+ assists",
+		target: 1,
+		meets: (y) => per(y, y.stats.oreb + y.stats.dreb) >= 8 || per(y, y.stats.ast) >= 6
+	},
+	{
+		id: "defense",
+		text: "Average 2+ steals and blocks together",
+		target: 1,
+		meets: (y) => per(y, y.stats.stl + y.stats.blk) >= 2
+	},
+	{
+		id: "forty",
+		text: "Score 40+ in a game",
+		target: 1,
+		meets: (y) => (y.highs?.gameHighPoints ?? 0) >= 40
+	},
+	{
+		id: "doubles",
+		text: "Record 15 double-doubles in a season",
+		target: 1,
+		meets: (y) => (y.highs?.doubleDoubles ?? 0) >= 15
+	},
+	{
+		id: "healthy",
+		text: "Play 75+ games in a season",
+		target: 1,
+		meets: (y) => y.stats.gamesPlayed >= 75
+	},
+	{
+		id: "wins50",
+		text: "Win 50+ games with your team",
+		target: 1,
+		meets: (y) => (y.record?.w ?? 0) >= 50
+	},
+	{
+		id: "playoffs",
+		text: "Play in the playoffs",
+		target: 1,
+		meets: (y) => (y.playoffs?.gamesPlayed ?? 0) > 0
+	},
+	{
+		id: "better",
+		text: "Raise your player’s overall by 2+",
+		target: 1,
+		meets: (y, before) => !!before && y.overall - before.overall >= 2
+	},
+	{
+		id: "award",
+		text: "Win an award or make an All-Star team",
+		target: 1,
+		meets: (y) => y.awards.length > 0
+	}
+];
+new Map(CAREER_GOALS.map((g) => [g.id, g]));
+//#endregion
 //#region src/visuals/likeness.ts
 const hb = (hatColor = 6) => ({
 	hatStyle: "headband",

@@ -49,7 +49,7 @@ function DailyGrid({ h }: { h: NbaHistory }) {
       const s = gridScore(h, grid, next);
       noteHolidayFinish(s.filled === 9);
       track('mode_finish', { mode: 'grid', filled: s.filled });
-      noteWeekRun('grid', { score: s.score, line: `${s.filled}/9 squares` }, `grid-${today}`);
+      noteWeekRun('grid', { score: s.score, line: `${s.filled}/9 squares`, won: s.filled === 9 }, `grid-${today}`);
     }
   };
   const streak = gridStreak(rec, today);

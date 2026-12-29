@@ -37,5 +37,5 @@ export function RewardedSpin() {
       },adBreakDone:()=>{expired=true;finish(granted?undefined:'No completed video; no reward used.');}});
     } catch { expired=true;finish('The video provider is unavailable. Please try again later.'); }
   };
-  return <section className="relic-offer"><span><b>Video reward</b><small>Watch a complete video for one Lucky Spin. Up to three per rolling hour.</small></span>{show?<button onClick={()=>{const fn=show;setShow(null);fn();}}>Watch video for 1 Lucky Spin</button>:<button disabled={busy} onClick={request}>Check video availability</button>}<p role="status">{note}</p></section>;
+  return <section className="shop-item pg-card"><span className="shop-item-copy"><b>Video reward</b><small>Watch a complete video for one Lucky Spin. Up to three per rolling hour.</small></span>{show?<button onClick={()=>{const fn=show;setShow(null);fn();}}>Watch video for 1 Lucky Spin</button>:<button disabled={busy} onClick={request}>Check video availability</button>}<p role="status">{note}</p></section>;
 }

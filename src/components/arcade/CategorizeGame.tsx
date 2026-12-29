@@ -85,7 +85,7 @@ function Board({ puzzle, day, maxMistakes, onNext }: { puzzle: CategorizePuzzle;
       noteHolidayFinish(nowWon, `categorize-${day ?? puzzle.seed}`);
       track('mode_finish', { mode: 'categorize', won: nowWon, mistakes: p.mistakes, daily: !!day });
       uncoverSecret(`categorize-perfect:${day ?? puzzle.seed}`, categorizeSecret({ won: nowWon, mistakes: p.mistakes }));
-      noteWeekRun('categorize', { score: nowWon ? (maxMistakes - p.mistakes + 1) * 100 : p.solved.length * 50, line: nowWon ? `Solved with ${p.mistakes} mistake${p.mistakes === 1 ? '' : 's'}` : `${p.solved.length}/4 categories` }, `categorize-${day ?? puzzle.seed}`);
+      noteWeekRun('categorize', { score: nowWon ? (maxMistakes - p.mistakes + 1) * 100 : p.solved.length * 50, line: nowWon ? `Solved with ${p.mistakes} mistake${p.mistakes === 1 ? '' : 's'}` : `${p.solved.length}/4 categories`, won: nowWon }, `categorize-${day ?? puzzle.seed}`);
     }
   };
   const toggle = (id: string) => {
