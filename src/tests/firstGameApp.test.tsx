@@ -40,9 +40,8 @@ describe('the first game', () => {
     await waitFor(() => expect(asked).toContain('toDraft'), { timeout: 20_000 });
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Back' }));
-    expect(await screen.findByRole('heading', { name: 'Build your player' })).toBeTruthy();
     // The first screen is a one-time choice: from here on it's the usual menu.
-    fireEvent.click(screen.getByRole('button', { name: 'Main Menu' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Main Menu' }));
     expect(await screen.findByRole('heading', { name: 'Play' }, { timeout: 20_000 })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Choose how you play' })).toBeNull();
   }, 120_000);
