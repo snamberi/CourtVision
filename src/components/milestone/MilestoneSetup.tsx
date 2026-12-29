@@ -1,3 +1,4 @@
+import { Tip } from '../page/Tip';
 import { calculateOverall, displayRating } from '../../simulation/engine/overall';
 import { formatSeasonYear } from '../../simulation/calendar';
 import { useEffect, useEffectEvent, useMemo, useState } from 'react';
@@ -60,7 +61,7 @@ function UnrealisticSettings({ current, onApply, onClose }: {
       </label>
     </div>
     <label className="milestone-checkbox"><input type="checkbox" checked={tuning.ignoreFatigue === true} onChange={event => update({ ignoreFatigue: event.target.checked })} /> Ignore fatigue for this player</label>
-    <p className="hint-text">Minutes are regulation targets. Injuries, foul-outs, and overtime can change the final line.</p>
+    <Tip>Minutes are regulation targets. Injuries, foul-outs, and overtime can change the final line.</Tip>
     <div className="milestone-controls">
       <button type="button" className="arena-secondary" onClick={() => setTuning({})}>Reset</button>
       <button type="button" className="arena-gold"
@@ -126,7 +127,7 @@ function MilestoneBuilder({ item, index, count, seasonGames, change, remove }: {
         {item.unit === 'playoffGame' && <label className="milestone-checkbox"><input type="checkbox" checked={!!item.opponent?.homeCourtAdvantage}
           onChange={e => change({ ...item, opponent: { ...item.opponent, homeCourtAdvantage: e.target.checked } })} /> Opponent has home-court advantage</label>}
       </div>
-      <p className="hint-text">Streaks count consecutive appearances in one regular season or playoff run. A named opponent must play in the game.</p>
+      <Tip>Streaks count consecutive appearances in one regular season or playoff run. A named opponent must play in the game.</Tip>
     </details>}
     {item.groups.map((group, g) => <fieldset key={g} className="milestone-conditions">
       {item.groups.length > 1 && <legend>{g === 0 ? 'First group' : `OR group ${g + 1}`}</legend>}
@@ -246,7 +247,7 @@ export function MilestoneSetup({ history, config, change, onStart }: {
       </div>
       <details className="career-options">
         <summary>Same-seed comparison and challenge codes</summary>
-        <p className="hint-text">Pin one setup, then change the player or their settings. Both setups run the same attempt seeds with the same milestones.</p>
+        <Tip>Pin one setup, then change the player or their settings. Both setups run the same attempt seeds with the same milestones.</Tip>
         {config.comparison ? <div className="milestone-controls">
           <span>Comparison player · {config.comparison.careerPlayer?.name ?? history?.byId.get(config.comparison.player)?.displayName ?? config.comparison.player}</span>
           <button type="button" className="arena-secondary" onClick={() => changeConfig({ comparison: undefined })}>Remove comparison</button>
@@ -387,7 +388,7 @@ export function MilestoneSetup({ history, config, change, onStart }: {
         </select></label>
       </div>
       {invalidStart && <p role="status">Choose a starting team that played in this season.</p>}
-      {config.simulationDetail === 'fast' && <p className="hint-text">Your player’s team and the playoffs use the full engine. Other regular-season games use box-score simulation.</p>}
+      {config.simulationDetail === 'fast' && <Tip>Your player’s team and the playoffs use the full engine. Other regular-season games use box-score simulation.</Tip>}
       <p className="hint-text">{savedPlayer ? 'The hunt copies your build and starts with a fresh stat line.'
         : 'Milestone totals count simulated seasons. All-time rankings include eligible seasons from the player’s real career.'}</p>
     </section>

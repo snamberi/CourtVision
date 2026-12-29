@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { PixelBall } from './PixelIcon';
 import { memo, useMemo, useState } from 'react';
 import type { LiveTeam } from '../simulation/liveBox';
@@ -72,7 +73,7 @@ export function ShotSplitsPanel({ rows, home, away, regulation }: { rows: import
 export const LiveBoxPanel = memo(function LiveBoxPanel({ home, away, homeName, awayName, foulLimit = 6 }: { home: LiveTeam; away: LiveTeam; homeName: string; awayName: string; foulLimit?: number }) {
   return <div className="live-box" aria-label="Live box score">
     <TeamTable team={home} name={homeName} foulLimit={foulLimit} /><TeamTable team={away} name={awayName} foulLimit={foulLimit} />
-    <p className="hint-text">● on the floor now. Counts only what has been shown so far; the full box score has every stat.</p>
+    <Tip>● on the floor now. Counts only what has been shown so far; the full box score has every stat.</Tip>
   </div>;
 });
 

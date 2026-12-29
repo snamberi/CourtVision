@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { useState } from 'react';
 import { DEFAULT_LEAGUE_RULES, type LeagueRulesSettings } from '../simulation/leagueRules';
 
@@ -509,7 +510,7 @@ export function LeagueRulesPage({ rules, onChange, onSave }: Props) {
         <button onClick={reset}>Reset All Rules to Default</button>
       </div>
       <div className="rules-presets"><span className="pixel-eyebrow">QUICK TUNING</span><button onClick={() => preset('balanced')}>Balanced Basketball</button><button onClick={() => preset('showcase')}>High-Scoring Showcase</button><button onClick={() => preset('development')}>Development League</button><span>{changedCount} custom settings</span></div>
-      <p className="hint-text">Changes apply to future simulations immediately. Presets tune pace, rotations, coaching, development and All-Star voting. Save Settings keeps your current setup.</p>
+      <Tip>Changes apply to future simulations immediately. Presets tune pace, rotations, coaching, development and All-Star voting. Save Settings keeps your current setup.</Tip>
       <div className="feature-toolbar rules-filters"><label>Search settings<input type="search" value={query} placeholder="Minutes, voting, defense…" onChange={e => setQuery(e.target.value)} /></label><label className="feature-check"><input type="checkbox" checked={liveOnly} onChange={e => setLiveOnly(e.target.checked)} />Active rules only</label><label className="feature-check"><input type="checkbox" checked={changedOnly} onChange={e => setChangedOnly(e.target.checked)} />Changed settings only</label><span>{sections.reduce((n, s) => n + s.fields.length, 0)} settings</span></div>
       {!liveOnly && <p className="hint-text">Rules without a Live tag are stored but do not yet affect gameplay.</p>}
       {!sections.length && <p className="empty-state">No settings match your filters.</p>}

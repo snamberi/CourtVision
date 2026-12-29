@@ -1,3 +1,4 @@
+import { Tip } from '../page/Tip';
 import { displayRating } from '../../simulation/engine/overall';
 import { readLegendsRun, writeLegendsRun, readStreetBest, writeStreetBest, readTour, writeTour, type LegendsRun, type TourRun } from '../../arcade/streetRecords';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -178,7 +179,7 @@ export function GmTournament({ h }: { h: NbaHistory }) {
       <CourtLineup spots={THREE_SPOTS} players={assignToSpots(picked.map(onCourt), THREE_SPOTS)} active={picked.length < TOUR_PICKS ? assignToSpots(picked.map(onCourt), THREE_SPOTS).findIndex(p => !p) : undefined} label="Your three" />
       <ul className="street-pick">{pool.map(b => { const on = picked.some(p => p.id === b.id); return <li key={b.id}><button aria-pressed={on} disabled={!on && !canAfford(pool, picked, b)} onClick={() => setPicked(cur => on ? cur.filter(p => p.id !== b.id) : [...cur, b])}>{face(b, 40)}<b>{b.name}</b><small>{displayRating(b.ovr)} OVR · costs {tourCost(b)}</small></button></li>; })}</ul>
       <button className="primary" disabled={picked.length !== TOUR_PICKS} onClick={lockIn}>Lock in my three</button>
-      <p className="hint-text">Once you lock in, your team is set for the week. Stars cost more: you can't take three of the best.</p>
+      <Tip>Once you lock in, your team is set for the week. Stars cost more: you can't take three of the best.</Tip>
     </> : result && <>
       <div className="street-path">{TOUR_ROUNDS.map((n, i) => { const g = myGame(i); const shown = i < run.revealed; return <span key={n} className={shown && g ? (g.winner.you ? 'won' : 'lost') : i === next ? 'next' : ''}>{n}{i >= open ? ` · ${roundDay(i)}` : ''}</span>; })}</div>
       {live && <LiveScore game={live.a.you ? live.game : flipGame(live.game)} left={team(live.a.you ? live.a : live.b)} right={team(live.a.you ? live.b : live.a)} onDone={() => setRevealed(true)} />}

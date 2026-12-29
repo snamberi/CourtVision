@@ -34,7 +34,9 @@ describe('the first game', () => {
     await waitFor(() => expect((screen.getByRole('button', { name: /draft/i }) as HTMLButtonElement).disabled).toBe(false), { timeout: 60_000 });
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Back' }));
-    expect(await screen.findByRole('heading', { name: 'Build your player' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /Build your player/ })).toBeTruthy();
+    // The way back is a step in the browser's history, which lands a moment later.
+    await new Promise(done => setTimeout(done, 300));
   }, 120_000);
   it('goes from a tap on a team to that team’s opening game, then to the coach’s tour', async () => {
     render(<App />);

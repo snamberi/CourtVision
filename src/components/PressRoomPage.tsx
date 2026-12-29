@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { useMemo } from 'react';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
@@ -32,7 +33,7 @@ export function PressRoomPage({ league, extras, controlledTeamId, onChange }: Pr
 
     {!controlledTeamId ? <p className="empty-state">Press conferences follow the team you run.</p> : <section>
       <h3>Podium</h3>
-      {state.pending.length === 0 && <p className="hint-text">No reporters waiting. Big wins, bad losses, streaks, huge nights, trade requests and playoff series bring them out.</p>}
+      {state.pending.length === 0 && <Tip>No reporters waiting. Big wins, bad losses, streaks, huge nights, trade requests and playoff series bring them out.</Tip>}
       {state.pending.map(c => <article key={c.id} className={`press-card${c.kind === 'rivalry' ? ' press-card-rivalry' : ''}`}>
         {c.kind === 'rivalry' && <span className="pixel-eyebrow"><PixelIcon name="flame" size={12} /> RIVALRY WEEK</span>}
         <p className="press-question"><PixelIcon name="mic" size={14} /> “<TeamText text={c.question} />”</p>

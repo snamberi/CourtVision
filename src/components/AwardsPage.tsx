@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { SeasonHeading } from './SeasonHeading';
 import { AwardName, CustomAwardBoard } from './AwardStudio';
 import { TeamLink } from './TeamLink';
@@ -198,7 +199,7 @@ export function AwardsPage({ league, onSelectPlayer, awardSettings, finalsBracke
             {raceKey === 'dpoy' && <><td>{stat1(a.spg)}</td><td>{stat1(a.bpg)}</td></>}
             <td>{w.score.toFixed(1)}</td>
           </tr>; })}</tbody></table></div>}
-        <p className="hint-text">Ranked by the award formulas and updated every game day; the weekly ladder is saved each week for the trend arrows. At season's end each voter weighs the numbers, the standings and the story in his own way.</p>
+        <Tip>Ranked by the award formulas and updated every game day; the weekly ladder is saved each week for the trend arrows. At season's end each voter weighs the numbers, the standings and the story in his own way.</Tip>
       </section>}
 
       <section className="award-honors">

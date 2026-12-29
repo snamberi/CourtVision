@@ -21,7 +21,7 @@ export function FranchiseHistoryPage({ league, extras, controlledTeamId, onChang
 
   return (
     <div className="franchise-history-page">
-      <h2>Franchise History</h2>
+      <h2 className="page-old-title">Franchise History</h2>
       {league.universe && <UniverseArchive league={league} />}
       {extras && onChange && <LeagueStories50 league={league} extras={extras} controlledTeamId={controlledTeamId ?? null} onChange={onChange} onSelectPlayer={onSelectPlayer} />}
       <p className="hint-text">One entry is archived every time you advance past a season's playoffs into the draft.</p>

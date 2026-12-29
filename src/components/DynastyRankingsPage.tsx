@@ -30,7 +30,7 @@ export function DynastyRankingsPage({ league, userTeamId, onSelectTeam }: { leag
   const total = ranking.rows.length;
   return (
     <div className="dynasty-rank-page">
-      <div className="season-feature-header"><div><span className="pixel-eyebrow">ALL-TIME</span><h2>Dynasty Rankings</h2></div></div>
+      <div className="season-feature-header"><div><span className="pixel-eyebrow">ALL-TIME</span><h2 className="page-old-title">Dynasty Rankings</h2></div></div>
       <div className="rvy-score" role="status">
         <div className="grade-badge wide" aria-hidden>{lead ? `#${lead.rank}` : '—'}</div>
         {lead ? <div>

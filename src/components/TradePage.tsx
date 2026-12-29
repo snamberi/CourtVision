@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { RosterHeading } from './RosterHeading';
 import { TeamLink, TeamText } from './TeamLink';
 import { shortMoney } from '../lib/humanize';
@@ -250,7 +251,6 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
   return (
     <div className="trade-view">
       <RosterHeading title="Trade builder" art="franchise" />
-      <label className="trade-value-toggle"><input type="checkbox" checked={showValues} onChange={e => onChange(league, { ...extras, tradeSettings: { ...extras.tradeSettings, showValues: e.target.checked } })} /> Show trade values across the league</label>
       {deadlinePassed && <p className="calendar-banner">Trade deadline has passed for this season - trades are locked.</p>}
       {!canManageA && <p className="calendar-banner">You can only build trades starting from your own team.</p>}
       <div className="trade-columns" data-tour="trade">
@@ -279,6 +279,7 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
         tolerance={tradeTolerance(extras)} empty={!fromA.length && !fromB.length && !picksFromA.length && !picksFromB.length} />
       <details className="franchise-disclosure">
         <summary>Trade breakdown</summary>
+        <label className="trade-value-toggle"><input type="checkbox" checked={showValues} onChange={e => onChange(league, { ...extras, tradeSettings: { ...extras.tradeSettings, showValues: e.target.checked } })} /> Show trade values across the league</label>
         <button disabled={!fromA.length && !fromB.length && !picksFromA.length && !picksFromB.length}
           type="button" onClick={() => setPinned({ names: [teamAId, teamBId], rows: packageRows() })}>Save this package for comparison</button>
         {pinned?.names.join('/') === [teamAId, teamBId].join('/') && <div className="finances-table-wrap">
@@ -287,7 +288,7 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
               {[pinned.rows[index], row].map((option, i) => <td key={i}>Room {shortMoney(option.room)} · Payroll change {shortMoney(option.delta)}<br />{option.depth}<br />{option.picks}</td>)}
             </tr>)}</tbody></table>
         </div>}
-        <p className="hint-text">A pick in its protected draft range stays with the original team. You can protect your own unresolved picks.</p>
+        <Tip>A pick in its protected draft range stays with the original team. You can protect your own unresolved picks.</Tip>
       <div className="trade-comparison">
         <div><strong><TeamLink name={teamA.name} /> sends:</strong> {shortMoney(salaryA)} <small className="hint-text">· {directionLabel(sides.a.direction)}{showValues && <> · their view: give {sides.a.give.toFixed(0)} / get {sides.a.receive.toFixed(0)}</>}</small></div>
         <div><strong><TeamLink name={teamB.name} /> sends:</strong> {shortMoney(salaryB)} <small className="hint-text">· {directionLabel(sides.b.direction)}{showValues && <> · their view: give {sides.b.give.toFixed(0)} / get {sides.b.receive.toFixed(0)}</>}</small></div>

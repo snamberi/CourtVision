@@ -1,3 +1,4 @@
+import { Tip } from '../page/Tip';
 import { useEffect, useState } from 'react';
 import { totalXp, PROFILE_EVENT } from '../../profile/profile';
 import { notePass, readPass, passMonth, PASS_REWARDS, PASS_TIERS, PASS_TIER_XP } from '../../retention/pass';
@@ -30,7 +31,7 @@ export function SeasonPass() {
           <div className="hunt-cap-bar"><i style={{ width: `${Math.min(100, into / PASS_TIER_XP * 100)}%` }} /></div>
           <small>{pass.xp.toLocaleString()} XP this month · free for everyone · resets in {days} day{days === 1 ? '' : 's'}</small></div>
       </div>
-      <p className="hint-text">Every XP you earn this month, in any mode, fills the pass. Each tier pays trophies for the Trophy Road; tiers 10, 20 and 30 also unlock titles for good. A new pass starts on the 1st.</p>
+      <Tip>Every XP you earn this month, in any mode, fills the pass. Each tier pays trophies for the Trophy Road; tiers 10, 20 and 30 also unlock titles for good. A new pass starts on the 1st.</Tip>
       <ol className="pass-track">{PASS_REWARDS.map(r => <li key={r.tier} className={`${r.tier <= pass.tier ? 'got' : ''} ${r.title ? 'big' : ''} ${r.tier === pass.tier + 1 ? 'next' : ''}`}>
         <small>{r.tier}</small><b>{r.title ?? `+${r.trophies.toLocaleString()}`}</b><span>{r.title ? `title · +${r.trophies.toLocaleString()}` : 'trophies'}</span></li>)}</ol>
       {past.length > 0 && <p className="hint-text">Past passes: {past.map(([m, v]) => `${monthLabel(m)} tier ${v.tier}`).join(' · ')}</p>}

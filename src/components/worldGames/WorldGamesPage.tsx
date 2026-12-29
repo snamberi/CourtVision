@@ -1,3 +1,4 @@
+import { Tip } from '../page/Tip';
 import { useCallback, useMemo, useState } from 'react';
 import { ordinal } from '../../lib/humanize';
 import type { League } from '../../simulation/league';
@@ -70,7 +71,7 @@ export function WorldGamesPage({ league, freeAgents, controlledTeamId, seed, onC
     {!pending && latest && <details className="wg-card"><summary>Every group game</summary><GameList games={latest.games.filter(g => g.stage === 'group')} highlight={latest.coached} /></details>}
 
     {!pending && !latest && <section className="wg-card">
-      <div className="wg-head"><h2>World Games</h2></div>
+      <div className="wg-head"><h2 className="page-old-title">World Games</h2></div>
       <p>Every four summers the best players in your league go home to play for their countries: twelve national teams, three groups, then the quarterfinals, semifinals and the medal games, under FIBA rules (40-minute games). Medals stay on the players for good.</p>
     </section>}
 
@@ -83,7 +84,7 @@ export function WorldGamesPage({ league, freeAgents, controlledTeamId, seed, onC
           {COUNTRIES.map(c => <option key={c.name} value={c.name}>I coach {c.name}</option>)}
         </select></label>
       </div>
-      <p className="hint-text">The AI picks each country's best twelve and plays it out right after the draft. Coach a country to pick its twelve and play it round by round yourself.</p>
+      <Tip>The AI picks each country's best twelve and plays it out right after the draft. Coach a country to pick its twelve and play it round by round yourself.</Tip>
     </section>
 
     {mine.length > 0 && <section className="wg-card"><h3 className="hunt-subhead">Your players' medals</h3>

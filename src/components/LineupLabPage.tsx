@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { OfficeArt } from './OfficeDisplay';
 import { LineupTest50 } from './LineupTest50';
 import './leagueStories50.css';
@@ -50,7 +51,7 @@ export function LineupLabPage({ league, controlledTeamId, onSelectPlayer }: { le
   const names = (ids: string[]) => ids.map((id, i) => <span key={id}>{i ? ', ' : ''}<button className="link-button" onClick={() => onSelectPlayer(id)}>{id}</button></span>);
   return (
     <div className="lineup-lab">
-      <div className="season-feature-header roster-heading"><OfficeArt name="franchise" /><div><span className="pixel-eyebrow">THIS SEASON</span><h2>Lineup Lab</h2></div></div>
+      <div className="season-feature-header roster-heading"><OfficeArt name="franchise" /><div><span className="pixel-eyebrow">THIS SEASON</span><h2 className="page-old-title">Lineup Lab</h2></div></div>
       <div className="fa-controls">
         <select aria-label="Lineup team" value={teamId} onChange={e => { setTeamId(e.target.value); setPlayerId(''); }}>{league.teams.map(t => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}</select>
         <label>Min. possessions <select value={minPoss} onChange={e => setMinPoss(Number(e.target.value))}>{[10, 20, 40, 80, 150].map(n => <option key={n} value={n}>{n}</option>)}</select></label>
@@ -80,7 +81,7 @@ export function LineupLabPage({ league, controlledTeamId, onSelectPlayer }: { le
           <tbody>{ZONES.map(z => <tr key={z.id}><td className="col-name">{z.label}</td><td className="num">{chart[z.id].fgm}/{chart[z.id].fga}</td>
             <td className="num">{chart[z.id].fga ? `${(zonePct(chart[z.id]) * 100).toFixed(1)}%` : '—'}</td><td className="num">{(zonePct(leagueChart[z.id]) * 100).toFixed(1)}%</td></tr>)}</tbody></table>
       </div>
-      <p className="hint-text">Green zones beat the league average by 3 points or more, red ones trail it. Built from every possession of this season's games.</p>
+      <Tip>Green zones beat the league average by 3 points or more, red ones trail it. Built from every possession of this season's games.</Tip>
     </div>
   );
 }

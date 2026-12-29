@@ -1,3 +1,4 @@
+import { Tip } from '../page/Tip';
 import { displayRating } from '../../simulation/engine/overall';
 import { useEffect, useMemo, useState } from 'react';
 import type { NbaHistory } from '../../history/nbaHistoryData';
@@ -102,6 +103,6 @@ export function OneOnOne({ h }: { h: NbaHistory }) {
       {revealed && game && <p className="hint-text">{game.winner === 0 ? `You beat ${opp.label} ${game.score[0]}-${game.score[1]}.` : `${opp.label} wins ${game.score[1]}-${game.score[0]}.`}{vsRec ? ` You're ${vsRec.w}-${vsRec.l} against ${opp.label}.` : ''}</p>}
       {(!game || revealed) && <button className="primary" onClick={play}>{game ? 'Run it back' : `Play ${opp.label} to 11`}</button>}
     </>}
-    <p className="hint-text">Raise your ratings in the Closet (Ratings tab) with the points your level earns. 1v1 games are just for fun: nothing here is ranked.</p>
+    <Tip>Raise your ratings in the Closet (Ratings tab) with the points your level earns. 1v1 games are just for fun: nothing here is ranked.</Tip>
   </section>;
 }

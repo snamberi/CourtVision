@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { useMemo, useState } from 'react';
 import type { LeagueTeam } from '../simulation/league';
 import { bondList, bondLevel, strongDuos, DUO_BOND, DUO_BOOST } from '../simulation/chemistryWeb';
@@ -53,7 +54,7 @@ export function ChemistryWeb({ team, onSelectPlayer }: { team: LeagueTeam; onSel
             <li><i style={{ background: LINE.Duo }} /> Duo: +{DUO_BOOST} decision-making and help defense for both when they both dress, and their own callout on the court.</li>
             <li><i style={{ background: LINE.Strong }} /> Strong <i style={{ background: LINE.Growing }} /> Growing <i style={{ background: LINE.New }} /> New</li>
           </ul>
-          <p className="hint-text">Bonds grow every game two players both log real minutes; the more minutes, the faster. One buried on the bench while the other plays weakens it, and a trade breaks it.</p>
+          <Tip>Bonds grow every game two players both log real minutes; the more minutes, the faster. One buried on the bench while the other plays weakens it, and a trade breaks it.</Tip>
         </>}
       </div>
     </div>

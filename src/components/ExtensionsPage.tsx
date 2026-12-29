@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { CapPlanner } from './CapPlanner';
 import { useState } from 'react';
 import { plural } from '../lib/humanize';
@@ -46,8 +47,8 @@ export function ExtensionsPage({ league, extras, controlledTeamId, onChange, onS
   };
 
   return <div className="extensions-page">
-    <header><span className="pixel-eyebrow">FRONT OFFICE</span><h2>Contract extensions</h2>
-      <p className="hint-text">Players in the last two years of their deals can be extended during the season. The new deal starts when the current one ends. A player in his final year without an extension is in a contract year: he plays a little harder, and he'll hit free agency in the summer.</p></header>
+    <header><span className="pixel-eyebrow">FRONT OFFICE</span><h2 className="page-old-title">Contract extensions</h2>
+      <Tip>Players in the last two years of their deals can be extended during the season. The new deal starts when the current one ends. A player in his final year without an extension is in a contract year: he plays a little harder, and he'll hit free agency in the summer.</Tip></header>
     <div className="finances-table-wrap"><table className="db-table extensions-table"><thead><tr><th className="col-name">Player</th><th>OVR</th><th>Age</th><th>Contract</th><th>Status</th><th /></tr></thead><tbody>
       {eligible.map(p => { const c = extras.contracts[p.playerId]; const s = extensionStance(league, extras, p); const t = extras.extensionTalks?.[p.playerId]; const walked = !!t && t.season === league.season && t.status === 'walked';
         return <tr key={p.playerId}>

@@ -1,3 +1,4 @@
+import { Fold } from './page/Fold';
 import { SeasonHeading } from './SeasonHeading';
 import { useMemo, useState } from 'react';
 import { TeamLink } from './TeamLink';
@@ -95,8 +96,8 @@ export function SchedulePage({ league, controlledTeamId, onViewGame }: Props) {
         <p className="hint-text">{next.home ? 'Home game' : 'On the road'}{next.game.cupGroupId ? ' · counts for the In-Season Cup' : ''}{next.game.ringNight ? ' · Ring Night: the champions raise their banner' : ''}</p>
       </section>}
 
-      {[...months].map(([month, list]) => <section key={month} className="sched-month">
-        <h5>{fmt(`${month}-01`, { month: 'long', year: 'numeric' })}<small>{list.filter(g => g.outcome === 'W').length}-{list.filter(g => g.outcome === 'L').length}</small></h5>
+      {[...months].map(([month, list]) => <Fold key={month} title={fmt(`${month}-01`, { month: 'long', year: 'numeric' })} icon="calendar" open={next ? list.includes(next) : undefined} className="sched-month"
+        note={list.some(g => g.outcome) ? `${list.filter(g => g.outcome === 'W').length}-${list.filter(g => g.outcome === 'L').length}` : `${list.length} games`}>
         <div className="sched-grid">{list.map(g => {
           const opp = byId.get(g.opponent), isNext = g === next;
           return <button key={g.game.id} className={`sched-tile ${g.outcome ? `result-${g.outcome.toLowerCase()}` : 'upcoming'}${isNext ? ' next' : ''}`}
@@ -108,7 +109,7 @@ export function SchedulePage({ league, controlledTeamId, onViewGame }: Props) {
             <span className="sched-result">{g.outcome ? <><i>{g.outcome}</i>{g.us}-{g.them}</> : isNext ? 'NEXT' : '—'}</span>
           </button>;
         })}</div>
-      </section>)}
+      </Fold>)}
     </>}
 
     {view === 'league' && <>

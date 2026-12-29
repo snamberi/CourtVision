@@ -1,3 +1,4 @@
+import { Tip } from '../page/Tip';
 import { useEffect, useRef, useState } from 'react';
 import { loadNbaHistory, type NbaHistory } from '../../history/nbaHistoryData';
 import { CURRENT_HISTORICAL_ATTRIBUTES } from '../../history/datasetInfo';
@@ -43,7 +44,7 @@ function ResultBoard({ entry }: { entry: HuntState }) {
   const [note, setNote] = useState('');
   return <details className="milestone-result-board">
     <summary>Challenge board · {list.length} result{list.length === 1 ? '' : 's'}</summary>
-    <p className="hint-text">Friends who ran this hunt's challenge code can send you their result code. Paste it here to compare.</p>
+    <Tip>Friends who ran this hunt's challenge code can send you their result code. Paste it here to compare.</Tip>
     <ol>{list.map(r => <li key={`${r.name}:${r.day}`}><b>{r.name}</b> · {r.completed}/{r.goals} goals · {r.first != null ? `first success on attempt ${r.first.toLocaleString()}` : 'no success'} · {r.attempts.toLocaleString()} attempts</li>)}</ol>
     <button type="button" className="arena-secondary" onClick={() => { void navigator.clipboard?.writeText(makeResultCode(mine)).then(() => setNote('Your result code is copied.'), () => setNote('This browser could not copy the code.')); }}>Copy my result code</button>
     <label>Friend's result code <input value={code} onChange={e => setCode(e.target.value)} /></label>
@@ -127,7 +128,7 @@ function HuntResults({ hunt, running, data, onInspect, inFlight }: {
         {result.paired && <p>Same-seed results across {n(result.paired.attempts)} pairs · Current setup {n(result.paired.primary + result.paired.both)} hits
           · Comparison {n(result.paired.comparison + result.paired.both)} hits · Both {n(result.paired.both)} hits</p>}
         {!!result.conditions && <details className="career-options"><summary>Miss breakdown</summary>
-          <p className="hint-text">One closest eligible result per attempt. A sole miss means every other condition in that group passed.</p>
+          <Tip>One closest eligible result per attempt. A sole miss means every other condition in that group passed.</Tip>
           <ul>{m.groups.flatMap((group, g) => group.map((condition, i) => {
             const row = result.conditions?.[g]?.[i];
             return row && <li key={`${g}-${i}`}>{m.groups.length > 1 && `Group ${g + 1} · `}{METRICS[m.unit].find(metric => metric.id === condition.metric)?.label}

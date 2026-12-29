@@ -1,3 +1,4 @@
+import { Tip } from '../page/Tip';
 import { displayRating } from '../../simulation/engine/overall';
 import { ModeIcon } from '../ModeIcon';
 import { RecordBookPanel } from './RunStats';
@@ -106,7 +107,7 @@ function Weekly({ records, onStart }: { records: HuntRecords; onStart: (seed: nu
     <div className="hunt-over-stats"><div><small>THIS WEEK</small><b>{week}</b></div><div><small>DECK</small><b>{DECKS[w.deck].name}</b></div><div><small>DIFFICULTY</small><b>{DIFFICULTIES[w.difficulty].name}</b></div><div><small>ENDS IN</small><b>{days} day{days === 1 ? '' : 's'}</b></div></div>
     {best && <p className="hunt-note">Your best this week: {best.won ? 'beat the boss' : `reached series ${best.stop + 1} of ${SERIES_COUNT}`} ({best.wins}-{best.losses}){best.tries ? ` · ${best.tries} attempt${best.tries === 1 ? '' : 's'}` : ''}.</p>}
     <button className="primary hunt-start" onClick={() => onStart(w.seed, { deck: w.deck, difficulty: w.difficulty, weekly: week })}>{best ? 'Try the Weekly Hunt again' : "Play this week's hunt"}</button>
-    <p className="hint-text">The board is in Community → Leaderboards → Weekly Hunt. A new hunt arrives every Monday (UTC).</p>
+    <Tip>The board is in Community → Leaderboards → Weekly Hunt. A new hunt arrives every Monday (UTC).</Tip>
     {past.length > 0 && <><h3 className="hunt-subhead">Your past weeks</h3>
       <ol className="hunt-log">{past.map(([k, r]) => <li key={k} className={r.won ? 'won' : 'lost'}>{k} · {r.won ? 'Beat the boss' : `Series ${r.stop + 1}`} · {r.wins}-{r.losses}</li>)}</ol></>}
   </div>;

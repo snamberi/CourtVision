@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { useEffect, useMemo, useState } from 'react';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
@@ -28,7 +29,7 @@ export function RealVsYoursPage({ league, extras, onSelectPlayer }: { league: Le
     : <span className="rvy-mark diff" title="Different from real history">changed</span>);
   return (
     <div className="rvy-page">
-      <div className="season-feature-header"><div><span className="pixel-eyebrow">SINCE {formatSeasonYear(league.historical.startYear).toUpperCase()}</span><h2>Real vs Yours</h2></div></div>
+      <div className="season-feature-header"><div><span className="pixel-eyebrow">SINCE {formatSeasonYear(league.historical.startYear).toUpperCase()}</span><h2 className="page-old-title">Real vs Yours</h2></div></div>
       <div className="rvy-score" role="status">
         <div className="rvy-meter" aria-hidden><span style={{ width: `${report.drift}%` }} /></div>
         <div><b>{report.compared ? `${report.drift}% rewritten` : '0% rewritten'}</b><span>{driftLabel(report.drift, report.compared)}</span>
@@ -45,7 +46,7 @@ export function RealVsYoursPage({ league, extras, onSelectPlayer }: { league: Le
           </tr>)}</tbody>
         </table></div>
       )}
-      <p className="hint-text">Only seasons the NBA data covers are compared. Your #1 pick is the first pick of the draft held at the end of that season.</p>
+      <Tip>Only seasons the NBA data covers are compared. Your #1 pick is the first pick of the draft held at the end of that season.</Tip>
     </div>
   );
 }

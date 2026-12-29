@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { RELEASE_TITLES, releaseTitleProgress } from '../profile/releaseTitles';
 import { syncNow } from '../cloud/sync';
 import { MemberPanel } from './cloud/MemberPanel';
@@ -218,7 +219,7 @@ export function ProgressPanel() {
       <div className="hunt-cap-bar"><i style={{ width: `${p.need ? p.into / p.need * 100 : 100}%` }} /></div>
       {earned.length > 0 && <><h3 className="hunt-subhead">Where your XP comes from</h3>{table(earned)}</>}
       {none.length > 0 && <details className="profile-xp-none" open={!earned.length}><summary>{earned.length ? `${none.length} more way${none.length === 1 ? '' : 's'} to earn XP` : 'Ways to earn XP'}</summary>{table(none)}</details>}
-      <p className="hint-text">XP comes from everything you finish: GM seasons, wins, titles and achievements (official leagues), careers, hunts, rebuilds, weekly challenges and daily goals. Icons, colours and titles are earned only by playing: levels, ranked seasons, achievements and leaderboard finishes (leaderboard titles arrive when you sync).</p>
+      <Tip>XP comes from everything you finish: GM seasons, wins, titles and achievements (official leagues), careers, hunts, rebuilds, weekly challenges and daily goals. Icons, colours and titles are earned only by playing: levels, ranked seasons, achievements and leaderboard finishes (leaderboard titles arrive when you sync).</Tip>
     </section>
     {cloudEnabled && <GmAwardsBoard />}
     {time.total >= 60 && <section className="locker-bay">

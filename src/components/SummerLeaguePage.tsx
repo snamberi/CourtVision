@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { useState } from 'react';
 import type { League } from '../simulation/league';
 import { formatSeasonYear } from '../simulation/calendar';
@@ -23,14 +24,14 @@ export function SummerLeaguePage({ league, controlledTeamId, canPlay, busy, onPl
   const [openGame, setOpenGame] = useState<string | null>(null);
   const name = (id: string | null) => league.teams.find(t => t.teamId === id)?.name ?? id ?? '—';
   const current = sl && sl.season === league.season;
-  const header = <div className="stats-section-header"><h4>Summer League</h4></div>;
+  const header = <div className="stats-section-header"><h4 className="page-old-title">Summer League</h4></div>;
 
   if (!sl || (!current && canPlay)) {
     return <div className="summer-league">
       {header}
       <section className="dashboard-panel summer-intro">
         <p>After the draft, every team sends its rookies and young players to Summer League. Teams short of players invite undrafted free agents looking for a contract.</p>
-        <p className="hint-text">Four 40-minute games each, then the two best records play for the title. It's a showcase: results don't change ratings, season stats or contracts.</p>
+        <Tip>Four 40-minute games each, then the two best records play for the title. It's a showcase: results don't change ratings, season stats or contracts.</Tip>
         {canPlay ? <button className="primary" disabled={busy} onClick={onPlay}>{busy ? 'Playing…' : `Play the ${formatSeasonYear(league.season)} Summer League`}</button>
           : <p className="hint-text">Summer League opens when the draft is complete.</p>}
       </section>

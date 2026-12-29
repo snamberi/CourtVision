@@ -58,7 +58,7 @@ export function InboxPage({ league, extras, saveId, teamId, onNavigate, onSelect
 
   return (
     <div className="inbox-page office-page">
-      <div className="season-feature-header office-heading"><OfficeArt name="gifts" /><div><span className="pixel-eyebrow">{formatSeasonYear(league.season).toUpperCase()}</span><h2>Inbox</h2></div></div>
+      <div className="season-feature-header office-heading"><OfficeArt name="gifts" /><div><span className="pixel-eyebrow">{formatSeasonYear(league.season).toUpperCase()}</span><h2 className="page-old-title">Inbox</h2></div></div>
       <section className="reset-preview" aria-label="Needs your attention">
         <h4>Needs your attention <b className="office-count">{needs.length + careerDecisions.length}</b></h4>
         {needs.length || careerDecisions.length ? <ul>{careerDecisions.map(career => <li key={career.id}><button className="link-button" onClick={() => onOpenCareer?.(career.id)}>{career.name} has a Career decision waiting</button></li>)}{needs.map((n, i) => <li key={i}>{n.tab ? <button className="link-button" onClick={() => onNavigate(n.tab!)}>{n.text}</button>

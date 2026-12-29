@@ -32,7 +32,7 @@ export function FranchiseOffice({ league, extras, teamId, onChange, onExtras, on
     { tab: 'development', label: 'Player training', icon: 'up' },
   ];
   return <section className="dashboard-panel franchise-office">
-    <h2>Franchise Front Office</h2>
+    <h2 className="page-old-title">Franchise Front Office</h2>
     <UniverseSearch league={league} extras={extras} onPlayer={onPlayer} onTeam={onTeam} />
     {team && <>
       <CoachOnlyCard league={league} onChange={onChange} />

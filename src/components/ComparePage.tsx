@@ -1,3 +1,4 @@
+import { Tip } from './page/Tip';
 import { useMemo, useState } from 'react';
 import type { League, LeagueTeam } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
@@ -145,7 +146,7 @@ export function ComparePage({ teams, league, extras, onSelectPlayer }: Props) {
           <div key={p.playerId}>
             <h4>{p.playerId} plays like…</h4>
             {list.length ? <ul>{list.map(c => <li key={c.playerId}>{link(c.playerId)}: {c.thenOverall} at age {c.atAge}, peaked at {c.peakOverall} (age {c.peakAge}).</li>)}</ul>
-              : <p className="hint-text">No close career match yet. Comps come from players with careers on record at his age and beyond.</p>}
+              : <Tip>No close career match yet. Comps come from players with careers on record at his age and beyond.</Tip>}
           </div>); })}
       </div>}
     </div>
