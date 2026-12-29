@@ -239,6 +239,66 @@
   --look-veil: #0e0718eb;
   --look-page-wash: #0e0718b8;
 }
+:root[data-cv-theme="rosegold"], [data-theme-preview="rosegold"] {
+  --look-page: #170c12;
+  --look-panel: #26141d;
+  --look-raised: #432535;
+  --look-line: #613a4c;
+  --look-edge: #ffc9b8;
+  --look-text: #fff4f0;
+  --look-muted: #ecd0d3;
+  --look-accent: #f0a08a;
+  --look-on-accent: #170c12;
+  --look-secondary: #ffd98a;
+  --look-shadow: 0 3px 0 #170c12;
+  --look-radius: 0px;
+  --look-border: 1px;
+  --look-pixel: 'Press Start 2P', monospace;
+  --look-body: 'Inter', sans-serif;
+  --look-scene: url('../assets/looks/scenes/rosegold.svg');
+  --look-veil: #170c12eb;
+  --look-page-wash: #170c12b8;
+}
+:root[data-cv-theme="deepsea"], [data-theme-preview="deepsea"] {
+  --look-page: #04121a;
+  --look-panel: #0a212d;
+  --look-raised: #153b4d;
+  --look-line: #20566d;
+  --look-edge: #8be4f2;
+  --look-text: #f0fbfd;
+  --look-muted: #c3e2ea;
+  --look-accent: #ff8a6b;
+  --look-on-accent: #04121a;
+  --look-secondary: #ffd98a;
+  --look-shadow: 0 3px 0 #04121a;
+  --look-radius: 0px;
+  --look-border: 1px;
+  --look-pixel: 'Press Start 2P', monospace;
+  --look-body: 'Inter', sans-serif;
+  --look-scene: url('../assets/looks/scenes/deepsea.svg');
+  --look-veil: #04121aeb;
+  --look-page-wash: #04121ab8;
+}
+:root[data-cv-theme="claycourt"], [data-theme-preview="claycourt"] {
+  --look-page: #150d08;
+  --look-panel: #261811;
+  --look-raised: #442d20;
+  --look-line: #684532;
+  --look-edge: #ffd0a3;
+  --look-text: #fff6ec;
+  --look-muted: #ecd6c2;
+  --look-accent: #f08548;
+  --look-on-accent: #150d08;
+  --look-secondary: #ffd98a;
+  --look-shadow: 0 3px 0 #150d08;
+  --look-radius: 0px;
+  --look-border: 1px;
+  --look-pixel: 'Press Start 2P', monospace;
+  --look-body: 'Inter', sans-serif;
+  --look-scene: url('../assets/looks/scenes/claycourt.svg');
+  --look-veil: #150d08eb;
+  --look-page-wash: #150d08b8;
+}
 :root[data-cv-theme="winterland"], [data-theme-preview="winterland"] {
   --look-page: #06150f;
   --look-panel: #0c241b;
@@ -822,6 +882,132 @@
  --look-scene: url('../assets/looks/scenes/haunted-dark.svg');
  --look-veil: #0e0718eb;
  --look-page-wash: #0e0718b8;
+}
+:root[data-cv-theme="rosegold"][data-cv-mode="light"], [data-theme-preview="rosegold"][data-preview-mode="light"] {
+ color-scheme: light;
+ --look-page: #fff9ed;
+ --look-panel: #fffefb;
+ --look-raised: #fffbf3;
+ --look-line: #ffeabf;
+ --look-edge: #8c774c;
+ --look-text: #10080d;
+ --look-muted: #594c30;
+ --look-accent: #714b41;
+ --look-on-accent: #ffffff;
+ --look-secondary: #786641;
+ --look-shadow: 0 3px 0 #ffeeca;
+ --look-radius: 0px;
+ --look-border: 1px;
+ --look-pixel: 'Press Start 2P', monospace;
+ --look-body: 'Inter', sans-serif;
+ --look-scene: url('../assets/looks/scenes/rosegold-light.svg');
+ --look-veil: #fff9edeb;
+ --look-page-wash: #fff9edb8;
+}
+:root[data-cv-theme="rosegold"][data-cv-mode="dark"], [data-theme-preview="rosegold"][data-preview-mode="dark"] {
+ color-scheme: dark;
+ --look-page: #170c12;
+ --look-panel: #26141d;
+ --look-raised: #432535;
+ --look-line: #613a4c;
+ --look-edge: #ffc9b8;
+ --look-text: #fff4f0;
+ --look-muted: #ecd0d3;
+ --look-accent: #f0a08a;
+ --look-on-accent: #170c12;
+ --look-secondary: #ffd98a;
+ --look-shadow: 0 3px 0 #170c12;
+ --look-radius: 0px;
+ --look-border: 1px;
+ --look-pixel: 'Press Start 2P', monospace;
+ --look-body: 'Inter', sans-serif;
+ --look-scene: url('../assets/looks/scenes/rosegold-dark.svg');
+ --look-veil: #170c12eb;
+ --look-page-wash: #170c12b8;
+}
+:root[data-cv-theme="deepsea"][data-cv-mode="light"], [data-theme-preview="deepsea"][data-preview-mode="light"] {
+ color-scheme: light;
+ --look-page: #fff9ed;
+ --look-panel: #fffefb;
+ --look-raised: #fffbf3;
+ --look-line: #ffeabf;
+ --look-edge: #8c774c;
+ --look-text: #030d12;
+ --look-muted: #594c30;
+ --look-accent: #784132;
+ --look-on-accent: #ffffff;
+ --look-secondary: #786641;
+ --look-shadow: 0 3px 0 #ffeeca;
+ --look-radius: 0px;
+ --look-border: 1px;
+ --look-pixel: 'Press Start 2P', monospace;
+ --look-body: 'Inter', sans-serif;
+ --look-scene: url('../assets/looks/scenes/deepsea-light.svg');
+ --look-veil: #fff9edeb;
+ --look-page-wash: #fff9edb8;
+}
+:root[data-cv-theme="deepsea"][data-cv-mode="dark"], [data-theme-preview="deepsea"][data-preview-mode="dark"] {
+ color-scheme: dark;
+ --look-page: #04121a;
+ --look-panel: #0a212d;
+ --look-raised: #153b4d;
+ --look-line: #20566d;
+ --look-edge: #8be4f2;
+ --look-text: #f0fbfd;
+ --look-muted: #c3e2ea;
+ --look-accent: #ff8a6b;
+ --look-on-accent: #04121a;
+ --look-secondary: #ffd98a;
+ --look-shadow: 0 3px 0 #04121a;
+ --look-radius: 0px;
+ --look-border: 1px;
+ --look-pixel: 'Press Start 2P', monospace;
+ --look-body: 'Inter', sans-serif;
+ --look-scene: url('../assets/looks/scenes/deepsea-dark.svg');
+ --look-veil: #04121aeb;
+ --look-page-wash: #04121ab8;
+}
+:root[data-cv-theme="claycourt"][data-cv-mode="light"], [data-theme-preview="claycourt"][data-preview-mode="light"] {
+ color-scheme: light;
+ --look-page: #fff9ed;
+ --look-panel: #fffefb;
+ --look-raised: #fffbf3;
+ --look-line: #ffeabf;
+ --look-edge: #8c774c;
+ --look-text: #0f0906;
+ --look-muted: #594c30;
+ --look-accent: #713f22;
+ --look-on-accent: #ffffff;
+ --look-secondary: #786641;
+ --look-shadow: 0 3px 0 #ffeeca;
+ --look-radius: 0px;
+ --look-border: 1px;
+ --look-pixel: 'Press Start 2P', monospace;
+ --look-body: 'Inter', sans-serif;
+ --look-scene: url('../assets/looks/scenes/claycourt-light.svg');
+ --look-veil: #fff9edeb;
+ --look-page-wash: #fff9edb8;
+}
+:root[data-cv-theme="claycourt"][data-cv-mode="dark"], [data-theme-preview="claycourt"][data-preview-mode="dark"] {
+ color-scheme: dark;
+ --look-page: #150d08;
+ --look-panel: #261811;
+ --look-raised: #442d20;
+ --look-line: #684532;
+ --look-edge: #ffd0a3;
+ --look-text: #fff6ec;
+ --look-muted: #ecd6c2;
+ --look-accent: #f08548;
+ --look-on-accent: #150d08;
+ --look-secondary: #ffd98a;
+ --look-shadow: 0 3px 0 #150d08;
+ --look-radius: 0px;
+ --look-border: 1px;
+ --look-pixel: 'Press Start 2P', monospace;
+ --look-body: 'Inter', sans-serif;
+ --look-scene: url('../assets/looks/scenes/claycourt-dark.svg');
+ --look-veil: #150d08eb;
+ --look-page-wash: #150d08b8;
 }
 :root[data-cv-theme="winterland"][data-cv-mode="light"], [data-theme-preview="winterland"][data-preview-mode="light"] {
  color-scheme: light;

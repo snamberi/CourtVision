@@ -53,7 +53,7 @@ export function ThemePicker({ value, onPick, level, trophies = totalTrophies(), 
   const developerThemes = themes.filter(t => t.staff);
   const renderCards = (list: ThemeSpec[]) => <div className="theme-picker">{list.map(t => {
     const need = themeLevel(t.id), cups = themeTrophies(t.id), locked = !themeOpen(t.id, level, trophies), on = value === t.id;
-    const requirement = t.season ? `Season tier ${t.season.tier}` : t.shop ? 'Event shop' : cups ? `${cups / 1000}K trophies` : `LV ${need}`;
+    const requirement = t.season ? `Season tier ${t.season.tier}` : t.shop?.startsWith('look-') ? 'Relic Shop' : t.shop ? 'Event shop' : cups ? `${cups / 1000}K trophies` : `LV ${need}`;
     return <button key={t.id} type="button" role="radio" aria-checked={on} disabled={locked} title={t.blurb}
       className={`theme-card ${on ? 'selected' : ''} ${locked ? 'locked' : ''}`} onClick={() => onPick(t.id)}>
       <span className={`theme-preview-wrap ${on || locked ? 'tagged' : ''}`}><Preview t={t} mode={mode ?? nativeLookMode(t.id)} />

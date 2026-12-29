@@ -10,6 +10,8 @@ import { UndoPurchase } from '../qol/UndoPurchase';
 import { RelicArt } from './RelicArt';
 import { RewardedSpin } from './RewardedSpin';
 import { AllShopLooks, TodaysLooks } from './ShopCosmetics';
+import { WEEKLY_LOOKS } from '../../relics/weeklyLooks';
+import { AllWeeklyLooks, WeeklyLooks } from './WeeklyLooks';
 import { Price, ShopItem, type ShopProps } from './shopParts';
 import { lookOffers, pct, shopChangesAt, shownLuck } from './relicText';
 
@@ -40,6 +42,8 @@ export function RelicShop({ state, commit, busy, discount, onSpin }: ShopProps &
       </div>
     </Section>
 
+    <Section title="This week's looks" note="New ones every Monday"><WeeklyLooks state={state} commit={commit} busy={busy} /></Section>
+
     <Section title="Today's deals" note={`New ones at ${shopChangesAt()}`}>
       <div className="relic-tiles shop-deals">
         {offers.map(id => {
@@ -55,6 +59,7 @@ export function RelicShop({ state, commit, busy, discount, onSpin }: ShopProps &
     </Section>
 
     <Folds label="More in the shop">
+      <Fold art="icon-hanger" title="All weekly looks" note={`${WEEKLY_LOOKS.filter(l => owned.includes(l.key)).length} of ${WEEKLY_LOOKS.length} owned · from 300 coins`}><AllWeeklyLooks state={state} /></Fold>
       <Fold art="icon-hanger" title="All shop cosmetics" note={`${SHOP_COSMETICS.filter(c => owned.includes(c.key)).length} of ${SHOP_COSMETICS.length} owned · star the ones you want`}><AllShopLooks state={state} commit={commit} /></Fold>
       <Fold art="gem" title="Gem name colours" note={`${GEM_COSMETICS.filter(c => owned.includes(c.key)).length} of ${GEM_COSMETICS.length} owned`}>
         <ul className="relic-rows">{GEM_COSMETICS.map(c => <li key={c.key}>

@@ -190,6 +190,21 @@ export function frameArtwork(id: AvatarFrameId): { under?: ReactNode; over: Reac
       <path d="M50 4L38 -2L40 12ZM50 4L62 -2L60 12Z" fill="#e8323c" stroke={INK} strokeWidth="1.2" /><path d="M50 12L46 22H49L50 18L51 22H54Z" fill="#c8102e" stroke={INK} strokeWidth=".8" /><circle cx="50" cy="8" r="3.2" fill="#ff5a64" stroke={INK} strokeWidth="1" />
       {[[22,84],[78,84]].map(([x,y])=><g key={x}><path d={`M${x} ${y}l-7 -3l3 -2l-3 -3l6 1z M${x} ${y}l7 -3l-3 -2l3 -3l-6 1z`} fill="#1f8a3a" stroke={INK} strokeWidth=".8" /><circle cx={x-1} cy={y+1} r="1.6" fill="#e8323c" /><circle cx={x+1.5} cy={y+2} r="1.6" fill="#e8323c" /></g>)}
     </> };
+    case 'laurel': return { under:<circle cx="50" cy="50" r="38" fill="#14301f" stroke={INK} strokeWidth="1.5" />, over:<>
+      <circle cx="50" cy="50" r="34.5" fill="none" stroke="#865624" strokeWidth="3" /><circle cx="50" cy="50" r="34" fill="none" stroke="#edbd49" strokeWidth="1.2" />
+      {Array.from({ length: 9 }, (_, i) => 24 + i * 16).flatMap(a => [a, -a]).map(a => <g key={a} transform={`rotate(${a} 50 50) rotate(${a > 0 ? -38 : 38} 50 11)`}><path d="M50 2Q56 9 50 18Q44 9 50 2Z" fill="#edbd49" stroke="#5c3a10" strokeWidth="1" /><path d="M50 4V16" stroke="#fff3b5" strokeWidth=".9" /></g>)}
+      <path d="M50 86L38 97L43 88ZM50 86L62 97L57 88Z" fill="#a8182c" stroke={INK} strokeWidth=".8" /><path d="M42 82h16v7h-16z" fill="#e8323c" stroke={INK} strokeWidth="1" /><path d="M44 84h12" stroke="#ff8f95" strokeWidth="1" />
+    </> };
+    case 'hoopnet': return { under:<>{Array.from({ length: 24 }, (_, i) => <path key={i} transform={`rotate(${i * 15} 50 50)`} d="M46.4 12L50 4.500L53.600 12M50 4.500V1.500" fill="none" stroke="#f6f3ea" strokeWidth="1.500" />)}{Array.from({ length: 24 }, (_, i) => <circle key={`k${i}`} transform={`rotate(${i * 15} 50 50)`} cx="50" cy="4.500" r="1.200" fill="#c9c4b4" />)}</>, over:<>
+      <circle cx="50" cy="50" r="36" fill="none" stroke={INK} strokeWidth="8" /><circle cx="50" cy="50" r="36" fill="none" stroke="#e8552a" strokeWidth="5.500" /><path d="M20 38A32 32 0 0 1 50 14" transform="translate(0 0)" fill="none" stroke="#ffb27d" strokeWidth="1.600" /><circle cx="50" cy="50" r="33.600" fill="none" stroke="#8f2a10" strokeWidth="1" />
+      {[45, 135, 225, 315].map(a => <path key={a} transform={`rotate(${a} 50 50)`} d="M47 10.500h6v7h-6z" fill="#b8c1cf" stroke={INK} strokeWidth=".9" />)}
+    </> };
+    case 'stitched': return { under:<circle cx="50" cy="50" r="45" fill="#8f3f16" stroke={INK} strokeWidth="1.500" />, over:<>
+      <circle cx="50" cy="50" r="39" fill="none" stroke="#c4622a" strokeWidth="11" /><circle cx="50" cy="50" r="39" fill="none" stroke="#e08a4b" strokeWidth="11" strokeDasharray=".8 2.700" opacity=".55" />
+      <circle cx="50" cy="50" r="45" fill="none" stroke={INK} strokeWidth="1.500" /><circle cx="50" cy="50" r="33" fill="none" stroke="#1b100b" strokeWidth="2" />
+      {[0, 90, 180, 270].map(a => <g key={a} transform={`rotate(${a} 50 50)`}><path d="M50 4.500V17M38 6Q43 12 41 19M62 6Q57 12 59 19" fill="none" stroke="#1b100b" strokeWidth="1.600" /></g>)}
+      <circle cx="50" cy="50" r="35.500" fill="none" stroke="#fff6e4" strokeWidth="1.100" strokeDasharray="3 2.200" /><circle cx="50" cy="50" r="42.800" fill="none" stroke="#fff6e4" strokeWidth="1.100" strokeDasharray="3 2.200" />
+    </> };
     case 'clock10': return clockFrame('10H', copper);
     case 'clock50': return clockFrame('50H', silver);
     case 'clock100': return clockFrame('100H', gold, true);
@@ -250,4 +265,4 @@ function clockFrame(text: string, metal: Metal, gems = false, crown = false): { 
   };
 }
 
-export const frameAccent = (id: string): CSSProperties => ({ '--frame-accent': PASS_FRAMES.find(frame => frame.id === id)?.accent ?? ({ rookie:'#e79857', courtside:'#dabb83', neon:'#6fe3ee', blaze:'#ff935c', dragon:'#7ae0ae', celestial:'#b8a0f4', bronzeCrest:'#d7a277', silverWings:'#c0deef', goldCrown:'#f7d278', undefeated:'#b8d4e5', perfectGold:'#f7d278', founding:'#efb57e', sovereign:'#79c9ff', cobweb:'#a87ef0', giftWrap:'#e8323c', clock10:'#d48643', clock50:'#b2cddd', clock100:'#edbd49', clock500:'#4b9eff' } as Record<string,string>)[id] ?? '#8797ac' } as CSSProperties);
+export const frameAccent = (id: string): CSSProperties => ({ '--frame-accent': PASS_FRAMES.find(frame => frame.id === id)?.accent ?? ({ rookie:'#e79857', courtside:'#dabb83', neon:'#6fe3ee', blaze:'#ff935c', dragon:'#7ae0ae', celestial:'#b8a0f4', bronzeCrest:'#d7a277', silverWings:'#c0deef', goldCrown:'#f7d278', undefeated:'#b8d4e5', perfectGold:'#f7d278', founding:'#efb57e', sovereign:'#79c9ff', cobweb:'#a87ef0', giftWrap:'#e8323c', laurel:'#edbd49', hoopnet:'#e8552a', stitched:'#c4622a', clock10:'#d48643', clock50:'#b2cddd', clock100:'#edbd49', clock500:'#4b9eff' } as Record<string,string>)[id] ?? '#8797ac' } as CSSProperties);

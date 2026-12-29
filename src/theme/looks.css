@@ -638,3 +638,10 @@ a.menu-phone-app { text-decoration: none; }
 :root .activity-feed { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
 :root .activity-feed li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 13px; padding-bottom: 6px; border-bottom: 1px solid var(--look-line); }
 :root .activity-feed small { margin-left: auto; color: var(--look-muted); font-size: 11px; }
+
+/* The Relic Shop's weekly phone cases. */
+.phone-skin-bubblegum { --phone-body: linear-gradient(160deg, #ffb3d1, #ff7fb0 60%, #ffc4db); --phone-edge: #d94f88; --phone-inner: #fff0f6; --phone-text: #5a1235; --phone-muted: #8a3159; --phone-tile: #ffe1ed; --phone-tile-edge: #ff8fbb; --phone-accent: #d13a78; --phone-on-accent: #fff; }
+.phone-skin-scoreboard { --phone-body: radial-gradient(circle, #ffb22e 0 1px, transparent 1.6px) 0 0 / 7px 7px, #14110c; --phone-edge: #4a3a18; --phone-inner: #1c1710; --phone-text: #ffd98a; --phone-muted: #d9a24a; --phone-tile: #241d12; --phone-tile-edge: #ffb22e; --phone-accent: #ffb22e; --phone-on-accent: #14110c; }
+.phone-skin-denim { --phone-body: repeating-linear-gradient(45deg, #35588a 0 2px, #2d4c79 2px 4px); --phone-edge: #f0a24a; --phone-inner: #1e3354; --phone-text: #f2f6fc; --phone-muted: #b9cbe6; --phone-tile: #28446d; --phone-tile-edge: #f0a24a; --phone-accent: #f0a24a; --phone-on-accent: #14233c; }
+.phone-skin-mint { --phone-body: linear-gradient(170deg, #c9f5e2, #8fdcc0 60%, #dcfaee); --phone-edge: #3f9d7c; --phone-inner: #fffdf4; --phone-text: #0f3b2c; --phone-muted: #2f6b55; --phone-tile: #ecfaf3; --phone-tile-edge: #79cdae; --phone-accent: #1f7f5f; --phone-on-accent: #fff; }
+.phone-skin-sunset { --phone-body: linear-gradient(180deg, #4a2a7a, #c94b7f 55%, #ff9a4d); --phone-edge: #ffd08a; --phone-inner: #2a1540; --phone-text: #fff1e2; --phone-muted: #f2bfae; --phone-tile: #3a1d52; --phone-tile-edge: #ff8a5c; --phone-accent: #ff8a5c; --phone-on-accent: #2a1540; }

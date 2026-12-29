@@ -122,3 +122,13 @@
 .gift-inbox { border-color: var(--c-border-ffd166, #ffd166); }
 .pass-owned { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .pass-owned li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 2px solid var(--c-border-55c878, #55c878); font-size: 13px; }
+
+/* The Relic Shop's weekly looks. */
+.road-frame.frame-chalk { border-color: var(--c-border-a9743f, #a9743f); background: var(--c-bg-1f3a30, #1f3a30); box-shadow: inset 0 0 0 2px var(--c-shadow-dfe9e2, #dfe9e2); }
+.road-frame.frame-ticket { border: 3px dotted var(--c-border-c8102e, #c8102e); background: var(--c-bg-f3e6c8, #f3e6c8); }
+.road-frame.frame-varsity { border-color: var(--c-border-14264a, #14264a); box-shadow: inset 0 0 0 2px var(--c-shadow-f4ecd8, #f4ecd8), inset 0 0 0 4px var(--c-shadow-c8102e, #c8102e); }
+.road-frame.frame-mosaic { border: 4px solid; border-image: repeating-linear-gradient(45deg, var(--c-border-2fa7a0, #2fa7a0) 0 4px, var(--c-border-ffd166, #ffd166) 4px 8px, var(--c-border-e85d5d, #e85d5d) 8px 12px, var(--c-border-4b7bd8, #4b7bd8) 12px 16px) 4; }
+.road-floor.floor-clay { background: conic-gradient(var(--c-bg-c4704a, #c4704a) 0 25%, var(--c-bg-b9643f, #b9643f) 0 50%, var(--c-bg-cb7a54, #cb7a54) 0 75%, var(--c-bg-b9643f, #b9643f) 0) 0 0 / 14px 14px; }
+.road-floor.floor-bluewood { background: repeating-linear-gradient(90deg, var(--c-bg-2b5a8f, #2b5a8f) 0 6px, var(--c-bg-14304f, #14304f) 6px 7px); }
+.road-floor.floor-schoolgym { background: repeating-linear-gradient(90deg, var(--c-bg-d79a4a, #d79a4a) 0 6px, var(--c-bg-8a5620, #8a5620) 6px 7px); }
+.road-floor.floor-pastel { background: conic-gradient(var(--c-bg-f3b8c6, #f3b8c6) 0 25%, var(--c-bg-a9dcc8, #a9dcc8) 0 50%, var(--c-bg-a7cdea, #a7cdea) 0 75%, var(--c-bg-a9dcc8, #a9dcc8) 0) 0 0 / 14px 14px; }

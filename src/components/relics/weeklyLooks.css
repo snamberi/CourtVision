@@ -1,0 +1,5 @@
+.shop-cosmetic-art .floor-preview { border-radius: 4px; }
+.shop-cosmetic-art > small { display: none; }
+.shop-cosmetic-art > svg { border-radius: 4px; }
+.look-scene { position: relative; display: block; width: 92px; height: 52px; border: 2px solid var(--look-edge); border-radius: 4px; background: var(--look-page) var(--look-scene) center / cover; }
+.look-scene > i { position: absolute; right: 5px; bottom: 5px; width: 26px; height: 9px; border-radius: 2px; background: var(--look-accent); }

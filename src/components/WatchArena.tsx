@@ -93,7 +93,7 @@ function Floor({ id, home, identity, rivalry, awayTrim }: { id: string; home: Te
   const { city, nickname } = splitTeamName(home.name);
   const picked = equippedFloor();
   const style = picked === 'team' ? floorStyle(home.teamId) : picked;
-  const light = ['planks', 'parquet', 'blonde', 'sand', 'ice', 'gold', 'herringbone', 'frozen'].includes(style);
+  const light = ['planks', 'parquet', 'blonde', 'sand', 'ice', 'gold', 'herringbone', 'frozen', 'schoolgym', 'pastel'].includes(style);
   const line = light ? ink : white;
   const lane = lightColor(courtPaint) ? ink : white;
   return <g shapeRendering="crispEdges">

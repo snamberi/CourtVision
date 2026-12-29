@@ -77,7 +77,7 @@ describe('themes', () => {
 });
 
 describe('looks on the Level Road', () => {
-  it('keeps ten standard themes, five event themes and one developer theme', () => {
+  it('keeps ten standard themes, five event themes, three shop themes and one developer theme', () => {
     const road = LEVEL_ROAD.filter(([, k]) => k === 'look');
     expect(road.map(([l]) => l)).toEqual([50, 75, 150, 175, 250]);
     for (const [l, , id] of road) {
@@ -90,11 +90,11 @@ describe('looks on the Level Road', () => {
     expect(THEMES.filter(t => !t.staff && !t.season && !t.shop)).toHaveLength(10);
     expect(THEMES.filter(t => !t.staff && !t.season && !t.shop && themeLevel(t.id) === 1 && themeTrophies(t.id) === 0).map(t => t.id)).toEqual(STARTER_THEME_IDS);
     // Two more are holiday event looks, bought in their event shops.
-    expect(THEMES.filter(t => t.shop).map(t => t.id)).toEqual(['haunted', 'winterland']);
+    expect(THEMES.filter(t => t.shop).map(t => t.id)).toEqual(['rosegold', 'deepsea', 'claycourt', 'haunted', 'winterland']);
     expect(THEMES.filter(t => themeTrophies(t.id) > 0).map(t => t.id)).toEqual(['aurora', 'immortal']);
     expect(themeOpen('aurora', 250, 24_999)).toBe(false);
     expect(themeOpen('aurora', 1, 25_000)).toBe(true);
-    expect(THEMES).toHaveLength(16);
+    expect(THEMES).toHaveLength(19);
     expect(THEMES.filter(t => t.season).map(t => t.id)).toEqual(['glitch', 'frozen', 'inferno']);
     // The game owner's look: closed and hidden for everyone else.
     expect(THEMES.filter(t => t.staff).map(t => t.id)).toEqual(['sovereign']);
