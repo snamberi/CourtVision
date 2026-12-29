@@ -2186,7 +2186,7 @@ function App() {
       {!ownerVerdict && frontOffice?.status === 'unemployed' && frontOffice.offers.length > 0 &&
         <Suspense fallback={null}><JobOffersDialog league={league} onAccept={acceptOffer} onSpectate={spectate} /></Suspense>}
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
-      {celebration && <ChampionshipCelebration league={league} info={celebration} onClose={() => setCelebration(null)} onSelectPlayer={id => { setCelebration(null); selectPlayer(id); }} />}
+      {celebration && <ChampionshipCelebration league={league} info={celebration} yours={celebration.teamId === controlledTeamId} onClose={() => setCelebration(null)} onSelectPlayer={id => { setCelebration(null); selectPlayer(id); }} />}
       {tourActive && tourStep != null && (
         <CoachGuide
           key={`tour-${tourStep}`}
@@ -2496,7 +2496,7 @@ function App() {
         {tab === 'teamHistory' && <TeamHistoryPage key={viewedTeamId || controlledTeamId || 'team'} league={league} extras={extras} initialTeamId={viewedTeamId || controlledTeamId} onSelectPlayer={selectPlayer} onOpenArchive={league.historical ? () => setTab('nbaArchive') : undefined} />}
         {tab === 'records' && <RecordsPage league={league} extras={extras} onSelectPlayer={selectPlayer} />}
         {tab === 'historyBook' && <HistoryBookPage league={league} onSelectPlayer={selectPlayer} />}
-        {tab === 'almanac' && <AlmanacPage league={league} extras={extras} awardSettings={awardSettings} onSelectPlayer={selectPlayer} />}
+        {tab === 'almanac' && <AlmanacPage league={league} yourTeamId={controlledTeamId} extras={extras} awardSettings={awardSettings} onSelectPlayer={selectPlayer} />}
         {tab === 'realVsYours' && <RealVsYoursPage league={league} extras={extras} onSelectPlayer={selectPlayer} />}
         {tab === 'dynastyRankings' && <DynastyRankingsPage league={league} userTeamId={controlledTeamId} onSelectTeam={id => { setViewedTeamId(id); setTab('teamHistory'); }} />}
         {tab === 'nbaArchive' && <NbaArchivePage key={archiveQuery} league={league} extras={extras} onSelectPlayer={selectPlayer} initialQuery={archiveQuery} onLoadRetirees={loadRetirees} />}

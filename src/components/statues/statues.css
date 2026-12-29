@@ -1,0 +1,23 @@
+.statue { display: block; flex: none; }
+.statue-shine path { animation: statue-shine 3.6s steps(4) infinite; opacity: 0; }
+.statue-shine path:nth-child(2) { animation-delay: 1.2s; }
+.statue-shine path:nth-child(3) { animation-delay: 2.4s; }
+@keyframes statue-shine { 0%, 30%, 100% { opacity: 0; } 12% { opacity: 1; } }
+.reduce-motion .statue-shine path { animation: none; opacity: .8; }
+@media (prefers-reduced-motion: reduce) { .statue-shine path { animation: none; opacity: .8; } }
+.statue-panel { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: center; }
+.statue-panel > .statue { border-radius: 10px; }
+.statue-panel-copy { display: grid; gap: 11px; min-width: 0; }
+.statue-panel-copy :is(h3, p) { margin: 0; }
+.statue-picks { display: flex; flex-wrap: wrap; gap: 7px; }
+.statue-picks button { min-height: 40px; }
+.statue-picks button.active { border-color: var(--menu-accent); box-shadow: inset 0 0 0 1px var(--menu-accent); }
+.statue-metal { display: grid; gap: 1px; text-align: left; padding: 7px 13px 7px 11px; border-left-width: 5px; }
+.statue-metal small { font-size: .8rem; opacity: .8; }
+:root .statue-metal-b { border-left-color: var(--c-border-b8743b, #b8743b); }
+:root .statue-metal-s { border-left-color: var(--c-border-c8d2de, #c8d2de); }
+:root .statue-metal-g { border-left-color: var(--c-border-ebb731, #ebb731); }
+.statue-buy { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 13px; }
+.statue-buy small { color: var(--menu-muted); }
+.statue-garden { display: flex; overflow-x: auto; border-radius: 10px; background: linear-gradient(var(--c-bg-141b33, #141b33) 0 48%, var(--c-bg-1d4a37, #1d4a37) 60% 75%, var(--c-bg-4a4f63, #4a4f63) 76%); scrollbar-width: thin; }
+@media (max-width: 560px) { .statue-panel { grid-template-columns: minmax(0, 1fr); } .statue-panel > .statue { justify-self: center; } }

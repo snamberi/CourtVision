@@ -19,6 +19,8 @@ import { PixelIcon } from '../PixelIcon';
 import { PlayerAvatar } from '../PlayerAvatar';
 import { NameTag } from '../ProfileIcon';
 import { AboutDetails, ProfileRecord, aboutTags, countRow, huntRow, type RecordGroup } from '../ProfileParts';
+import type { PublicStatue } from '../../career/statues';
+import { PublicStatues } from '../statues/PublicStatues';
 import { RelicArt } from '../relics/RelicArt';
 import '../relics/relics.css';
 import { FlagArt } from './ClanFlag';
@@ -31,7 +33,7 @@ import { FeaturedTrophy, PlayTimeBar, ProfileBanner, RecentActivity, type Featur
 import { RankedBadge } from './RankedBadge';
 
 type Loaded = NonNullable<Awaited<ReturnType<typeof loadProfile>>>;
-type Stats = Record<string, unknown> & { bestPlayer?: { name: string; legacy: number } | null; ranked?: Record<string, number>; relicShelf?: { ids: string[]; secrets: number }; showcase?: string[] };
+type Stats = Record<string, unknown> & { bestPlayer?: { name: string; legacy: number } | null; ranked?: Record<string, number>; relicShelf?: { ids: string[]; secrets: number }; showcase?: string[]; statues?: PublicStatue[] };
 
 /** The leaderboard honors on a public profile (server-granted, in its stats). */
 const honorTitles = (s: Stats) => (Array.isArray(s.honors) ? s.honors : []).map(h => HONORS.find(x => x.id === h)?.title).filter((t): t is string => !!t);
@@ -152,6 +154,8 @@ export function PublicProfile({ username, onUser }: { username: string; onUser: 
       </div>}
       <GmCompare them={d.profile} />
     </section>}
+
+    <PublicStatues statues={s.statues} />
 
     {(featured?.name || picks.length > 0 || relics.length > 0) && <section className="locker-bay">
       <h2><PixelIcon name="trophy" size={18} /> Showcase</h2>

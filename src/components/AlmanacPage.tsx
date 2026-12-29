@@ -26,7 +26,7 @@ const fmt = (v: number, f: LeaderBoard['format']) => f === 'int' ? Math.round(v)
 const FINISH_SHORT: Record<string, string> = { Champion: 'Champion', Finals: 'Finals', 'Conference Finals': 'Conf. Finals', 'Second Round': '2nd Round', 'First Round': '1st Round', 'Play-In': 'Play-In', Playoffs: 'Playoffs', 'Missed Playoffs': '—' };
 
 /** One page per season: champion, awards with vote shares, playoff bracket, standings and stat leaders. */
-export function AlmanacPage({ league, extras, awardSettings, onSelectPlayer }: { league: League; extras?: GMLeagueExtras; awardSettings: AwardSettings; onSelectPlayer: (id: string) => void }) {
+export function AlmanacPage({ league, extras, awardSettings, onSelectPlayer, yourTeamId }: { league: League; extras?: GMLeagueExtras; yourTeamId?: string | null; awardSettings: AwardSettings; onSelectPlayer: (id: string) => void }) {
   const seasons = useMemo(() => almanacSeasons(league), [league]);
   const [season, setSeason] = useState<string | null>(null);
   const active = season && seasons.includes(season) ? season : seasons[0] ?? null;
@@ -116,7 +116,7 @@ export function AlmanacPage({ league, extras, awardSettings, onSelectPlayer }: {
         {!b.rows.length && <p className="hint-text">No qualifiers.</p>}</div>)}</div>
     </section>}
 
-    {celebrate && <ChampionshipCelebration league={league} info={celebrate} onClose={() => setCelebrate(null)} onSelectPlayer={id => { setCelebrate(null); onSelectPlayer(id); }} />}
+    {celebrate && <ChampionshipCelebration league={league} info={celebrate} yours={celebrate.teamId === yourTeamId} onClose={() => setCelebrate(null)} onSelectPlayer={id => { setCelebrate(null); onSelectPlayer(id); }} />}
     {night && entry.awards && <AwardsNight league={league} extras={extras} awards={entry.awards} season={entry.season} fmvp={fmvpInfo} onSelectPlayer={id => { setNight(false); onSelectPlayer(id); }} onClose={() => setNight(false)} />}
   </div>;
 }
