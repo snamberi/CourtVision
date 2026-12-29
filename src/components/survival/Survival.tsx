@@ -1,3 +1,4 @@
+import { Fold, FoldList } from '../page/Fold';
 import { Tip } from '../page/Tip';
 import { displayRating } from '../../simulation/engine/overall';
 import { MenuHeading } from '../menu/MenuScreen';
@@ -76,7 +77,7 @@ export function Survival({ onExit }: { onExit: () => void }) {
     setRun(newSurvivalRun(h, daily ? dailySeed(daily) : newSeed(), daily ? 'pro' : level, daily, relicRunOpts()));
   };
 
-  const header = <MenuHeading title="Survival" onBack={onExit}
+  const header = <MenuHeading art="tunnel" line={run ? undefined : 'Win, or the run is over.'} slim={!!run} title="Survival" onBack={onExit}
     status={run && run.stage !== 'over' ? `Round ${roundNo(run)} · ${SURVIVAL_LEVELS[run.level].name}${run.daily ? ' · Daily' : ''}` : undefined}
     actions={run && run.stage !== 'over' && <button className="arena-secondary" onClick={() => ask({
       title: 'Give up this run?', description: 'Your current run will end without posting a result.', confirmLabel: 'Give up', destructive: true, onConfirm: () => setRun(null),
@@ -112,31 +113,31 @@ function Hub({ records, onStart }: { records: SurvivalRecords; onStart: (level: 
   const [level, setLevel] = useState<SurvivalLevel>(defaultLevel);
   const today = todayUtc(), doneToday = records.daily[today];
   return <section className="hunt-stage surv-hub">
-    <div className="surv-pitch">
-      <span className="pixel-eyebrow">HOW LONG CAN YOU LAST?</span>
-      <h2>Start with legends. Every win costs you one.</h2>
-      <ol className="surv-rules">
-        <li><b>Draft:</b> fourteen all-time greats are dealt. Keep ten.</li>
-        <li><b>Franchise Player:</b> tag one. Nobody can ever take him.</li>
-        <li><b>Play:</b> one game against a real team from NBA history, under that era's rules. Opponents get tougher every round.</li>
-        <li><b>Pay the price:</b> win, and the team you beat claims one of your best. You sign one of theirs.</li>
-        <li><b>Bosses:</b> every {BOSS_EVERY}th round is a real champion. Beat it for a Shield, which blocks a claim (up to {MAX_SHIELDS}).</li>
-        <li><b>One loss and it's over.</b></li>
-      </ol>
-    </div>
     <div className="cv-panel">
-      <h3 className="hunt-subhead">Difficulty</h3>
+      <h2 className="page-part">Start with legends. Every win costs you one.</h2>
       <DifficultyCards value={level} onChange={setLevel} options={(Object.keys(SURVIVAL_LEVELS) as SurvivalLevel[]).map((l, i) => ({ id: l, name: SURVIVAL_LEVELS[l].name, blurb: SURVIVAL_LEVELS[l].blurb, level: i + 1 + (i === 2 ? 1 : 0), extra: `x${SURVIVAL_LEVELS[l].mult} score` }))} />
       <div className="contest-actions">
         <button className="primary hunt-play" onClick={() => onStart(level)}><ModeIcon mode="survival" size={36} /> Start a run</button>
         <button onClick={() => onStart('pro', today)} disabled={!!doneToday}><ModeIcon mode="survival-daily" size={36} />{doneToday ? `Daily Survival done: ${doneToday.wins} wins` : 'Daily Survival (same for everyone today)'}</button>
       </div>
     </div>
+    <FoldList label="More about Survival">
+      <Fold title="How it works" icon="news" note="Draft, tag one, win, lose one"><ol className="surv-rules">
+        <li><b>Draft:</b> fourteen all-time greats are dealt. Keep ten.</li>
+        <li><b>Franchise Player:</b> tag one. Nobody can ever take him.</li>
+        <li><b>Play:</b> one game against a real team from NBA history, under that era's rules. Opponents get tougher every round.</li>
+        <li><b>Pay the price:</b> win, and the team you beat claims one of your best. You sign one of theirs.</li>
+        <li><b>Bosses:</b> every {BOSS_EVERY}th round is a real champion. Beat it for a Shield, which blocks a claim (up to {MAX_SHIELDS}).</li>
+        <li><b>One loss and it's over.</b></li>
+      </ol></Fold>
+      <Fold title="Your best runs" icon="shelf" note={records.runs ? `${records.runs} runs · ${records.bossesBeaten} bosses beaten` : 'No run yet'}>
     <div className="hunt-over-stats surv-records">
       <div><small>RUNS</small><b>{records.runs}</b></div>
       {(Object.keys(SURVIVAL_LEVELS) as SurvivalLevel[]).map(l => <div key={l}><small>BEST {SURVIVAL_LEVELS[l].name.toUpperCase()}</small><b>{records.best[l]?.wins ?? 0}</b></div>)}
       <div><small>BOSSES BEATEN</small><b>{records.bossesBeaten}</b></div>
     </div>
+      </Fold>
+    </FoldList>
   </section>;
 }
 

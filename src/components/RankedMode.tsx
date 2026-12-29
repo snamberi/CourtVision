@@ -117,7 +117,7 @@ export function RankedMode({ inHunt, onBack, onHunt, onLeaveHunt, onDaily, onReb
         : <p role="status">Checking this week’s attempt…</p>;
 
   return <main className="ranked-mode">
-    <MenuHeading title="Ranked" onBack={inHunt ? onLeaveHunt : onBack} backLabel={inHunt ? 'Back to Ranked' : 'Main Menu'} />
+    <MenuHeading art="arena" line="Draft, play, climb the board." title="Ranked" onBack={inHunt ? onLeaveHunt : onBack} backLabel={inHunt ? 'Back to Ranked' : 'Main Menu'} />
     <nav className="ranked-tabs" aria-label="Ranked sections">
       <button type="button" className="arena-secondary" aria-pressed={tab === 'compete'} onClick={() => setTab('compete')}>Compete</button>
       <button type="button" className="arena-secondary" aria-pressed={tab === 'pass'} onClick={() => setTab('pass')}>Ranked Pass</button>

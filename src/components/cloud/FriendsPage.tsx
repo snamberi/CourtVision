@@ -39,7 +39,7 @@ export function FriendsPage({ onExit, onUser, onCommunity, onClubs, onOnline }: 
   const openUser = useCallback((username: string) => { returnTo = tab; onUser(username); }, [tab, onUser]);
   const play = <PlayTogether onCommunity={onCommunity} onClubs={onClubs} onOnline={onOnline} />;
   return <div className="hunt extras-room locker friends-page">
-    <MenuHeading title="Friends" onBack={onExit} />
+    <MenuHeading art="street" line="Your people, and what they are up to." title="Friends" onBack={onExit} />
     {signedIn && cloudEnabled && <SectionLinks label="Friends sections" current={tab} onSelect={setTab}
       options={[{ id: 'friends', label: 'Friends' }, { id: 'week', label: 'This week' }, { id: 'find', label: 'Find GMs' }, { id: 'play', label: 'Play together' }]} />}
     <PageJumps />

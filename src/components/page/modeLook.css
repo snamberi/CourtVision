@@ -1,0 +1,39 @@
+/*
+ * The modes' older boxes in the simple page's look: one surface, one line, one corner, one typeface. Only color, line,
+ * corner and type; layout and the meaning of a rarity color stay with each mode's own stylesheet.
+ */
+:root .cv-arena :is(.cv-panel, .hunt-stage, .hunt-builder, .hunt-hub-panel, .qol-panel, .story-chapter, .p820-options > div, .p820-catopts) {
+  border: 1px solid var(--menu-line); border-radius: 12px; background: var(--menu-surface); color: var(--menu-text); box-shadow: none;
+}
+:root .cv-arena .hunt-hub-panel:has(> .hunt-builder) { padding: 0; border: 0; background: none; }
+:root .cv-arena :is(.hunt-mode-tile, .p820-mode, .difficulty-card, .hunt-pill, .story-styles button, .story-paths button) {
+  border: 1px solid var(--menu-line); border-radius: 12px; background: var(--menu-raised); color: var(--menu-text); box-shadow: none; font-family: var(--menu-font); text-shadow: none; transform: none;
+}
+:root .cv-arena :is(.hunt-mode-tile, .p820-mode, .difficulty-card, .hunt-pill, .story-styles button, .story-paths button):hover:not(:disabled) { border-color: var(--menu-accent); }
+:root .cv-arena :is(.hunt-mode-tile.on, .p820-mode.on, .difficulty-card[aria-checked='true'], .hunt-pill.on, .story-styles button.active) {
+  border-color: var(--menu-accent); outline: 1px solid var(--menu-accent); background: var(--menu-raised); color: var(--menu-text); box-shadow: none;
+}
+:root .cv-arena :is(.hunt-mode-tile, .p820-mode, .difficulty-card) b { color: var(--menu-text); font: 700 15px/1.3 var(--menu-font); letter-spacing: 0; text-transform: none; }
+:root .cv-arena :is(.hunt-mode-tile, .p820-mode, .difficulty-card, .p820-records, .hunt-over-stats) small { color: var(--menu-muted); font-family: var(--menu-font); }
+:root .cv-arena .mode-suite :is(h2, h3, h4) { color: var(--menu-text); font-family: var(--menu-font); font-weight: 700; letter-spacing: -.01em; text-shadow: none; text-transform: none; }
+:root .cv-arena .hunt-builder-head h2 { font-size: 22px; }
+:root .cv-arena .mode-suite .hunt-subhead { font-size: 15px; }
+:root .cv-arena :is(.hunt-step-n, .hunt-mode-tile em, .p820-new-tag) { border-radius: 7px; background: var(--menu-accent); color: var(--menu-on-accent); box-shadow: none; font-family: var(--menu-font); }
+:root .cv-arena .p820-new-tag { padding: 3px 7px; font-size: 10px; font-weight: 700; }
+:root .cv-arena .p820-mode em { color: var(--menu-accent); }
+:root .cv-arena :is(.p820-records span, .hunt-over-stats > div) { border: 1px solid var(--menu-line); border-radius: 10px; background: var(--menu-raised); box-shadow: none; }
+:root .cv-arena :is(.p820-records b, .hunt-over-stats b) { color: var(--menu-text); font: 760 20px/1.2 var(--menu-font); }
+:root .cv-arena .mode-suite button.primary {
+  border: 1px solid var(--menu-accent); border-radius: 9px; background: var(--menu-accent); color: var(--menu-on-accent); box-shadow: none;
+  font: 700 15px/1.25 var(--menu-font); letter-spacing: 0; text-shadow: none; text-transform: none;
+}
+:root .cv-arena .mode-suite .contest-actions button:not(.primary) { border: 1px solid var(--menu-line); border-radius: 9px; background: var(--menu-surface); color: var(--menu-text); box-shadow: none; font: 650 14px/1.3 var(--menu-font); letter-spacing: 0; text-transform: none; }
+@media (max-width: 560px) { :root .page-banner-corner button { min-height: 32px; padding: 4px 9px; font-size: 12px; } }
+/* A box inside a box keeps only the outer one. */
+:root .cv-arena .hunt-stage > .cv-panel { padding: 0; border: 0; background: none; }
+:root .cv-arena .mode-suite .p820-quickstart { padding: 14px 16px; border: 1px solid var(--menu-accent); border-radius: 12px; background: var(--menu-surface); box-shadow: none; }
+:root .cv-arena .extras-room :is(.road-panel, .road-tier, .qol-panel, .road-summary) { border: 1px solid var(--menu-line); border-radius: 12px; background: var(--menu-surface); box-shadow: none; }
+:root .cv-arena .extras-room :is(h2, h3) { color: var(--menu-text); font-family: var(--menu-font); font-weight: 700; letter-spacing: -.01em; text-shadow: none; text-transform: none; }
+:root .cv-arena .extras-room button:not([class]) { border: 1px solid var(--menu-line); border-radius: 9px; background: var(--menu-surface); color: var(--menu-text); box-shadow: none; font: 650 14px/1.3 var(--menu-font); letter-spacing: 0; text-transform: none; }
+:root .cv-arena .p820-hub { grid-template-columns: minmax(0, 1fr); }
+:root .cv-arena .p820-mode strong { color: var(--menu-accent); }

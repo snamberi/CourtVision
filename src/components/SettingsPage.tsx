@@ -1,3 +1,4 @@
+import { PageBanner } from './page/PageBanner';
 import { AudioSettings } from '../audio/AudioSettings';
 import { Diagnostics } from './qol/Diagnostics';
 import { Glossary } from './qol/Glossary';
@@ -108,10 +109,8 @@ export function SettingsPage({ onExit, backup, recovery }: { onExit: () => void;
   const [active, setActive] = useState<(typeof SECTIONS)[number]['id']>('appearance');
   return <div className="cv-arena settings-shell">
     <main className="arena-content settings-workspace">
-      <header className="arena-heading settings-heading">
-        <h1>Settings</h1>
-        <button type="button" className="arena-secondary" onClick={onExit}><PixelIcon name="exit" size={16} /> Main Menu</button>
-      </header>
+      <PageBanner scene="office" title="Settings" note="Make the game look and play your way." className="menu-banner"
+        corner={<button type="button" className="arena-secondary" onClick={onExit}><PixelIcon name="exit" size={16} /> Main Menu</button>} />
       <AccountBar />
       <SettingsNavigation label="Settings categories" sections={SECTIONS} active={active} onSelect={setActive} />
 

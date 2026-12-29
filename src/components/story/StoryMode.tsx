@@ -154,7 +154,7 @@ export function StoryMode({ onExit }: { onExit: () => void }) {
   const eyebrow = !story || story.done ? 'STREET TO THE LEAGUE'
     : story.nba ? `NBA SEASON ${nbaYear(story.nba)} OF ${NBA_SEASONS} · ${STOP_LABEL[story.nba.stop].toUpperCase()}`
     : inLeague ? 'THE NBA' : `ACT ${chapterOf(story)?.act ?? 1} OF ${ACTS} · ${(chapterOf(story)?.title ?? '').toUpperCase()}`;
-  const header = <MenuHeading title="Story Mode" onBack={onExit} status={story ? eyebrow : undefined}
+  const header = <MenuHeading art="library" line={story ? undefined : 'A season where your choices count.'} slim={!!story} title="Story Mode" onBack={onExit} status={story ? eyebrow : undefined}
     actions={story && !story.done && <button className="arena-secondary" onClick={() => ask({
       title: 'Start over?', description: 'This deletes the current story and its league.', confirmLabel: 'Start over', destructive: true, onConfirm: startOver,
     })}>Start over</button>} />;
@@ -205,9 +205,8 @@ function Create({ endings, onStart }: { endings: StoryEndings; onStart: (name: s
   const [town, setTown] = useState(HOMETOWNS[0]);
   return <section className="hunt-stage story-create">
     <div className="story-pitch">
-      <span className="pixel-eyebrow">THE ROAD UP · FIFTEEN NBA SEASONS · YOUR CHOICES</span>
       <h2>From the park to the Hall of Fame</h2>
-      <p>You're sixteen, from {town}, and nobody knows your name. Win at the park, make varsity, run the summer circuit, choose your road (a blue blood, a mid-major, Europe, the G League or junior college) and hear your name on draft night. Then fifteen seasons in today's real NBA, every game played by the real engine: training camps, Christmas games, trade deadlines, All-Star Weekends, playoff runs, free agency. Your best friend Dre, Coach Ray, your little sister Maya and your rival Marcus "Ice" Vance are with you the whole way. Your choices, your games and the people you keep close decide which of nine endings you get.</p>
+      <details className="page-tip"><summary>You're sixteen, from {town}, and nobody knows your name.</summary>Win at the park, make varsity, run the summer circuit, choose your road (a blue blood, a mid-major, Europe, the G League or junior college) and hear your name on draft night. Then fifteen seasons in today's real NBA, every game played by the real engine: training camps, Christmas games, trade deadlines, All-Star Weekends, playoff runs, free agency. Your best friend Dre, Coach Ray, your little sister Maya and your rival Marcus "Ice" Vance are with you the whole way. Your choices, your games and the people you keep close decide which of nine endings you get.</details>
     </div>
     <div className="cv-panel">
       <label className="story-field"><span>Your name</span><input className="year-input" maxLength={24} value={name} placeholder="Jaylen Carter" onChange={e => setName(e.target.value)} /></label>

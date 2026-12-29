@@ -34,7 +34,7 @@ export function OnlineLeaguesPage({ onExit, onOpen }: { onExit: () => void; onOp
     try { await onOpen(l); } catch (e) { setError((e as Error).message); setBusy(null); }
   };
   return <div className="hunt extras-room locker online-page">
-    <MenuHeading title="Online Leagues" onBack={onExit} />
+    <MenuHeading art="street" line="Run a league with other GMs." title="Online Leagues" onBack={onExit} />
     {!cloudEnabled ? <p className="empty-state">Accounts and online leagues are not switched on for this site yet.</p> : !signedIn ? <section className="locker-bay">
       <h2><PixelIcon name="team" size={18} /> Run a league with your friends</h2>
       <p>Two to eight friends share one league, each running a team. Make your moves, press Ready, and the league moves forward when everyone is ready (or the deadline passes). Trades between friends need both of you to agree.</p>

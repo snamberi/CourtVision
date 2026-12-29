@@ -1,3 +1,4 @@
+import { Fold, FoldList } from '../page/Fold';
 import { Tip } from '../page/Tip';
 import { displayRating } from '../../simulation/engine/overall';
 import { ModeIcon } from '../ModeIcon';
@@ -56,27 +57,28 @@ function NewHunt({ records, onStart }: { records: HuntRecords; onStart: (opts: N
   const [view, setView] = useState(() => challengePrefs('hunt').view);
   const d = DECKS[deck], diff = DIFFICULTIES[difficulty];
   return <div className="hunt-builder">
-    <div className="hunt-builder-head"><span className="pixel-eyebrow">NEW HUNT</span><h2>Build your hunt</h2>
-      <p>Spin a {SQUAD_SIZE}-man squad and a coach from all of NBA history, then win ten best-of-seven series. Series 5 is a semi-boss, series 10 the boss.</p></div>
+    <div className="hunt-builder-head"><h2>Build your hunt</h2>
+      <p>Spin {SQUAD_SIZE} players and a coach, then win ten series.</p></div>
     <div className="hunt-step"><span className="hunt-step-n">1</span><h3>Starting deck</h3>
       <div className="hunt-pills" role="radiogroup" aria-label="Starting deck">{DECK_IDS.map(id => { const open = deckUnlocked(records, id); return <button key={id} role="radio" aria-checked={deck === id} className={`hunt-pill ${deck === id ? 'on' : ''}`} disabled={!open} title={open ? DECKS[id].blurb : `Locked: ${DECKS[id].unlock}`} onClick={() => setDeck(id)}>
         <ModeIcon mode={`deck-${id}`} size={32} />{!open && <PixelIcon name="lock" size={12} />} {DECKS[id].name}</button>; })}</div>
       <p className="hunt-step-note">{d.blurb}</p></div>
     <div className="hunt-step"><span className="hunt-step-n">2</span><h3>Difficulty</h3>
       <DifficultyCards value={difficulty} onChange={setDifficulty} options={DIFFICULTY_IDS.map((id, i) => ({ id, name: DIFFICULTIES[id].name, blurb: DIFFICULTIES[id].blurb, level: i + 1 + (i === 2 ? 1 : 0), extra: `${DIFFICULTIES[id].lives} lives`, locked: difficultyUnlocked(records, id) ? undefined : DIFFICULTIES[id].unlock }))} /></div>
-    <div className="hunt-step"><span className="hunt-step-n">3</span><h3>Challenge yourself</h3>
-      <ViewToggles value={view} onChange={v => { setView(v); saveChallengePrefs('hunt', { view: v }); }} note="Show ratings: see every player's number on the reels before you lock. Hide rarity colours: Stars and bench players look the same. The Daily Legend and the Weekly Hunt always use the standard view." /></div>
     <div className="hunt-summary"><span><b>{d.name}</b> deck</span><span><b>{diff.name}</b></span><span><b>{diff.lives}</b> lives</span><span>Boss rated <b>{diff.bossRating}</b></span></div>
     <button className="primary hunt-start hunt-start-big" onClick={() => onStart({ deck, difficulty, view })}><PixelIcon name="play" size={20} /> Start the hunt</button>
-    {records.runs > 0 && <div className="hunt-over-stats hunt-builder-stats"><div><small>HUNTS</small><b>{records.runs}</b></div><div><small>WON</small><b>{records.wins}</b></div><div><small>FURTHEST</small><b>{records.bestStop + 1}/{SERIES_COUNT}</b></div></div>}
-    <details className="hunt-how"><summary>How a hunt works</summary>
-      <ul className="hunt-rules">
+    <FoldList label="More about the hunt">
+      <Fold title="Challenge yourself" icon="dial" note="Show ratings, hide rarity colours"><ViewToggles value={view} onChange={v => { setView(v); saveChallengePrefs('hunt', { view: v }); }} note="Show ratings: see every player's number on the reels before you lock. Hide rarity colours: Stars and bench players look the same. The Daily Legend and the Weekly Hunt always use the standard view." /></Fold>
+      <Fold title="How a hunt works" icon="news" note="Cards, boosts, eras and the shop">
+      <div className="hunt-how"><p>Series 5 is a semi-boss, series 10 the boss.</p><ul className="hunt-rules">
         <li><b>The slot machine.</b> All seven slots (PG, SG, SF, PF, C, sixth man and coach) spin at once. Hit <b>STOP</b>, lock one, and the rest spin again, until everyone is locked. Ratings stay hidden until you lock.</li>
         <li><b>Cards are player-seasons.</b> 1996 Jordan and 2003 Jordan are different cards, ranked within their season so every era is fair.</li>
         <li><b>Team rating, 0-100.</b> 70 is about 40 wins, 90 a 55-62 win team, 100 a 68-win all-time great. Your players play +{SQUAD_EDGE} above their cards; every team you face plays {ENEMY_EDGE} above its rating.</li>
         <li><b>Boosts and the shop.</b> Pick a boost after a series win ({MAX_BOOSTS} per hunt). The shop sells players, coaches, training and shop boosts ({MAX_ITEMS} per hunt).</li>
         <li><b>Era rules and chemistry.</b> No three-point line before the 1980 season, hand-checking in the 90s. Real teammates and rivals play better together.</li>
-      </ul></details>
+      </ul></div></Fold>
+      {records.runs > 0 && <Fold title="Your hunts" icon="shelf" note={`${records.runs} played · ${records.wins} won`}><div className="hunt-over-stats hunt-builder-stats"><div><small>HUNTS</small><b>{records.runs}</b></div><div><small>WON</small><b>{records.wins}</b></div><div><small>FURTHEST</small><b>{records.bestStop + 1}/{SERIES_COUNT}</b></div></div></Fold>}
+    </FoldList>
   </div>;
 }
 

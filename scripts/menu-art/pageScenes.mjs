@@ -42,6 +42,77 @@ function backstop(g, x, y, scale = 2) { g.stamp([
 function shelf(g, x, y, w) { g.box(x, y, w, 2, 'w'); g.box(x, y + 2, w, 1, 'k'); }
 
 const scenes = {
+  /** The road to the title: hills, a winding road, a trophy at the end of it. */
+  road(g) {
+    g.box(0, 0, W, H, 'd');
+    for (const [x, y] of [[70, 6], [83, 14], [98, 5], [112, 11], [127, 4], [150, 8], [141, 15], [60, 17]]) g.dot(x, y, 'l');
+    g.box(146, 3, 7, 7, 'c'); g.box(145, 4, 9, 5, 'c'); g.box(145, 4, 4, 4, 'l');
+    for (let x = 0; x < W; x++) {
+      const far = 26 + Math.round(5 * Math.sin(x / 13) + 3 * Math.sin(x / 6)), near = 37 + Math.round(4 * Math.sin(x / 17 + 2));
+      g.box(x, far, 1, H - far, 'b'); g.dot(x, far, 's');
+      g.box(x, near, 1, H - near, 't'); g.dot(x, near, 'k');
+    }
+    for (let y = 36; y < H; y++) {
+      const t = (y - 36) / 24, x = Math.round(122 - 26 * Math.sin(t * 5.2) * (1 - t * 0.35)), w = 2 + Math.round(t * 15);
+      g.box(x - w, y, w * 2 + 1, 1, 'k'); g.box(x - w + 1, y, w * 2 - 1, 1, 'u');
+      if (Math.floor(t * 14) % 2 === 0) g.box(x, y, 1 + Math.round(t * 2), 1, 'c');
+    }
+    // The prize waits where the road ends.
+    g.box(116, 29, 13, 7, 'k'); g.box(117, 30, 11, 5, 'w');
+    g.stamp(['kkkkkkkkkkkkk', 'kkooooooookkk', 'k.kooolook..k', 'kk.koooook.kk', '.kkkooookkkk.', '....kook.....', '....kook.....', '...kooook....', '..kkkkkkkk...'], 116, 20);
+    pennant(g, 88, 28, 6, 9, 'r', 'c'); pennant(g, 146, 26, 6, 9, 'o', 'c');
+  },
+  /** The street court where everyone meets: fence, rim and the lights of the block. */
+  street(g) {
+    g.box(0, 0, W, H, 'd');
+    for (const [x, w, top] of [[0, 18, 18], [20, 14, 11], [36, 20, 21], [58, 16, 13], [76, 22, 7], [100, 14, 16], [116, 20, 9], [138, 22, 14]]) {
+      g.box(x, top, w, 32, 'k'); g.box(x + 1, top + 1, w - 2, 32, 'b');
+      for (let wx = x + 3; wx < x + w - 3; wx += 5) for (let wy = top + 4; wy < 36; wy += 6) g.box(wx, wy, 2, 3, (wx * 3 + wy) % 5 < 2 ? 'o' : 'd');
+    }
+    for (let x = 0; x < W; x += 5) for (let y = 24; y < 43; y += 5) { g.dot(x, y, 's'); g.dot(x + 1, y + 1, 's'); g.dot(x + 4, y + 1, 's'); g.dot(x + 2, y + 2, 's'); g.dot(x + 3, y + 2, 's'); }
+    g.box(0, 22, W, 1, 's'); for (let x = 10; x < W; x += 30) { g.box(x, 21, 2, 23, 'k'); g.box(x, 21, 1, 23, 's'); }
+    g.box(0, 43, W, 17, 'k'); g.box(0, 44, W, 16, 's'); g.box(0, 44, W, 1, 'l');
+    for (let x = 60; x < W; x += 7) g.dot(x, 47 + (x % 5) * 2, 'b');
+    g.line(96, 45, 80, H - 1, 'c'); g.line(140, 45, 156, H - 1, 'c'); g.box(92, 50, 53, 1, 'c');
+    g.box(134, 18, 3, 28, 'k'); g.box(135, 18, 1, 28, 's'); backstop(g, 118, 13, 1);
+    // Three friends waiting for a fourth.
+    for (const [x, shirt, hair] of [[92, 'r', 'u'], [104, 't', 'k'], [150, 'o', 'u']]) {
+      g.box(x, 34, 6, 5, 'k'); g.box(x + 1, 35, 4, 4, 'h'); g.box(x + 1, 34, 4, 2, hair);
+      g.box(x - 1, 39, 8, 8, 'k'); g.box(x, 40, 6, 6, shirt); g.box(x + 1, 46, 2, 6, 'd'); g.box(x + 4, 46, 2, 6, 'd'); g.box(x, 52, 3, 1, 'k'); g.box(x + 4, 52, 3, 1, 'k');
+    }
+    g.box(112, 49, 4, 4, 'k'); g.box(113, 49, 2, 4, 'o'); g.box(112, 50, 4, 2, 'o'); g.dot(113, 50, 'c');
+  },
+  /** The arcade: a row of cabinets glowing in the dark. */
+  arcade(g) {
+    g.box(0, 0, W, H, 'd');
+    for (let x = 0; x < W; x += 12) g.box(x, 0, 1, 46, 'k');
+    g.box(0, 46, W, 14, 'k'); for (let y = 47; y < H; y += 4) for (let x = (y % 8 === 3 ? 0 : 6); x < W; x += 12) g.box(x, y, 6, 4, 'b');
+    g.box(70, 3, 78, 9, 'k'); g.box(71, 4, 76, 7, 'r'); for (let x = 73; x < 146; x += 5) g.dot(x, 4 + (x % 2) * 6, 'c'); g.text('1VS1', 101, 5, 'c');
+    for (const [x, side, glow] of [[66, 'b', 't'], [88, 'r', 'o'], [110, 't', 'c'], [132, 'w', 'l']]) {
+      g.box(x, 15, 19, 40, 'k'); g.box(x + 1, 16, 17, 38, side); g.box(x + 2, 17, 15, 4, glow); g.box(x + 4, 18, 11, 1, 'k');
+      g.box(x + 2, 22, 15, 13, 'k'); g.box(x + 3, 23, 13, 11, 'd');
+      g.box(x + 3, 32, 13, 2, 'w'); g.box(x + 13, 25, 1, 7, 'c'); g.box(x + 10, 26, 3, 1, 'r'); g.box(x + 5, 27, 2, 2, 'o'); g.dot(x + 4, 24, glow); g.dot(x + 8, 24, glow);
+      g.box(x + 1, 36, 17, 4, 'k'); g.box(x + 2, 36, 15, 3, 's'); g.box(x + 4, 35, 1, 3, 'k'); g.dot(x + 4, 34, 'r'); g.dot(x + 10, 37, 'r'); g.dot(x + 12, 37, 'o'); g.dot(x + 14, 37, 't');
+      g.box(x + 6, 44, 7, 6, 'k'); g.box(x + 7, 45, 5, 4, 'd'); g.box(x + 9, 46, 1, 2, 'o');
+      g.box(x - 1, 55, 21, 1, glow);
+    }
+  },
+  /** A quiet desk with the story so far: books, a lamp, an open page. */
+  library(g) {
+    g.box(0, 0, W, H, 'd');
+    for (const y of [2, 21]) {
+      g.box(58, y, 102, 19, 'k'); g.box(60, y, 100, 17, 'u');
+      let x = 62; const inks = ['r', 'b', 'c', 't', 'o', 's', 'r', 'w', 'b'];
+      for (let n = 0; x < 157; n++) { const w = 3 + (n * 5) % 4, tall = 11 + (n * 7) % 5; if ((n + y) % 9 === 5) { x += 5; continue; } g.box(x, y + 17 - tall, w, tall, 'k'); g.box(x, y + 18 - tall, w - 1, tall - 1, inks[(n + y) % 9]); g.dot(x + 1, y + 20 - tall, 'l'); x += w; }
+      g.box(58, y + 17, 102, 2, 'w');
+    }
+    g.box(0, 41, W, 19, 'k'); g.box(0, 42, W, 18, 'w'); g.box(0, 42, W, 1, 'c'); for (let y = 47; y < H; y += 5) g.box(0, y, W, 1, 'u');
+    g.box(80, 40, 21, 3, 'k'); g.box(82, 26, 2, 15, 'o'); g.box(82, 39, 15, 2, 'o'); g.stamp(['..kkkkkkkk..', '.koooooookk.', 'koooooooooak', 'kkkkkkkkkkkk'].map(r => r.replace('a', 'o')), 77, 22);
+    for (let r = 0; r < 14; r++) for (let x = 78 - r; x < 88 + r; x++) if ((x + r) % 2 === 0 && x > 60) g.dot(x, 26 + r, 'c');
+    g.box(110, 44, 38, 11, 'k'); g.box(111, 44, 17, 9, 'c'); g.box(130, 44, 17, 9, 'c'); g.box(128, 44, 2, 10, 's');
+    for (let y = 46; y < 52; y += 2) { g.box(113, y, 12, 1, 's'); g.box(132, y, y === 50 ? 7 : 12, 1, 's'); }
+    g.line(141, 51, 152, 40, 'r'); g.line(142, 51, 153, 40, 'k');
+  },
   /** Tip-off night: a full house, the scoreboard over the lane. */
   arena(g) {
     g.box(0, 0, W, H, 'd');

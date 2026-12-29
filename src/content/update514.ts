@@ -20,7 +20,7 @@ export const UPDATE_51_4: Release = {
     '**Jerseys and courts.** Ten jersey patterns and eight painted courts for the team you run in Franchise. Buy one once and use it in every league.',
     '**Your own rooms.** Decorate your Franchise office and your career locker room with 44 pieces, from a 200-coin cactus to a penthouse. A piece you buy can stand in both rooms.',
     '**Arena nights.** Dress up a home game you watch with a light show, the whole crowd in your colour and a mascot costume: 100 coins for one game, or 800 for the season. The game itself plays the same.',
-    '**Simpler pages.** Career, New franchise and the Franchise pages have pixel art banners, clearer buttons and less to scroll past. Rotation, Roster, Trade and Schedule show the main thing first, and the rest opens from a row.',
+    '**Simpler pages.** Career, Franchise, 82-0, League Hunt, Survival, Story, Ranked, the community pages and Settings have pixel art banners, clearer buttons and less to scroll past. Rotation, Roster, Trade and Schedule show the main thing first, and the rest opens from a row.',
     '**Fixes.** The weekly mission “Finish an All-Time Draft” now counts your drafts. Opening the game in the moment an update goes live no longer leaves a blank page. Coins you spend on one device stay spent on your others.',
   ],
 };
