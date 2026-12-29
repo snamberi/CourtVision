@@ -50,5 +50,5 @@ export function whyNot(league: League, extras: GMLeagueExtras, side: TradeSideVi
   if (side.direction === 'rebuilding' && side.receive > side.give * 0.4 && old.length && old.length >= got.length - old.length) return "They're rebuilding, so older players don't do much for them. They want youth and picks";
   if (side.direction === 'contender' && picksIn && !got.some(p => displayOverall(p) >= 50)) return "They're chasing a title and want help now, not later";
   if (extra && side.receive > side.give * 0.6) return `They already have better players at ${extra.playerId}'s position`;
-  return side.receive < side.give * 0.5 ? "They'd get less than half of what they give up" : `They'd get about ${Math.round(side.receive / Math.max(1, side.give) * 10) * 10}% of what they give up`;
+  return side.receive < side.give * 0.5 ? "They'd get less than half of what they give up" : `They'd get about ${Math.floor(side.receive / Math.max(1, side.give) * 20) * 5}% of what they give up`;
 }

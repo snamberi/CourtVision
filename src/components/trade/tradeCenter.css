@@ -90,7 +90,9 @@
   :root .trade-center .trade-roster-money { font-size: 12px; }
 }
 .price-why { display: grid; gap: 6px; padding: 10px 13px; border-radius: 10px; background: var(--menu-raised); }
-.price-why b { display: flex; justify-content: space-between; gap: 12px; font-size: .92rem; }
+.trade-view > .price-why, .trade-view > .trade-say { margin: 10px 0; }
+.price-why b { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: .92rem; }
+.price-why b span { flex: none; padding: 3px 10px; border: 1px solid var(--menu-accent); border-radius: 999px; font-size: .8rem; }
 .price-why ul { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; }
 .price-why li { padding-left: 10px; border-left: 3px solid var(--theme-danger, var(--c-border-e06c5a, #e06c5a)); color: var(--menu-muted, var(--menu-text)); font-size: .86rem; line-height: 1.35; }
 .price-why li.up { border-left-color: var(--theme-success, var(--c-border-58b87a, #58b87a)); }

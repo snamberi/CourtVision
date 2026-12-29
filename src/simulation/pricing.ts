@@ -63,7 +63,7 @@ export function outlook(p: PlayerSeason, now = displayOverall(p)): { rating: num
 
 // ---- One player ----
 /** How much each of the next five seasons counts: a contender buys this spring, a rebuilding team the years after. */
-const SEASONS: Record<TeamDirection, number[]> = { contender: [1.25, 0.6, 0.36, 0.22, 0.13], middle: [1, 0.8, 0.62, 0.47, 0.35], rebuilding: [0.65, 0.8, 0.8, 0.7, 0.55] };
+const SEASONS: Record<TeamDirection, number[]> = { contender: [1.6, 0.6, 0.36, 0.22, 0.13], middle: [1, 0.8, 0.62, 0.47, 0.35], rebuilding: [0.65, 0.8, 0.8, 0.7, 0.55] };
 /** After his contract a team only has the first word with him, not the player. */
 const AFTER_CONTRACT = 0.55, USUAL_YEARS = 3;
 /** What a whole maximum salary saved (or wasted) for a season is worth. */
@@ -126,14 +126,11 @@ function remembered(league: League, extras: GMLeagueExtras, p: PlayerSeason, vie
 }
 
 /**
- * What the league as a whole would pay for him: the number shown as his trade value. A price is set by those who want
- * a player most, so it lies between an average team's view and the keenest one, closer to the keenest: contenders keep
- * an old star dear, rebuilding teams a teenager.
+ * What the league as a whole would pay for him: the number shown as his trade value. The keenest buyers set a price, as
+ * in any auction: contenders keep an old star dear, rebuilding teams a teenager.
  */
-export const marketPrice = (p: PlayerSeason, league: League, extras: GMLeagueExtras): number => remembered(league, extras, p, '', () => {
-  const middle = priceFor(p, league, extras, 'middle');
-  return middle * 0.35 + Math.max(middle, priceFor(p, league, extras, 'contender'), priceFor(p, league, extras, 'rebuilding')) * 0.65;
-});
+export const marketPrice = (p: PlayerSeason, league: League, extras: GMLeagueExtras): number => remembered(league, extras, p, '', () =>
+  Math.max(...(['middle', 'contender', 'rebuilding'] as const).map(dir => priceFor(p, league, extras, dir))));
 
 /** The player a team is built around costs this much more. */
 export const LEADER_PREMIUM = 1.3, PROSPECT_PREMIUM = 1.15;

@@ -342,21 +342,20 @@ export function findAITrade(league: League, extras: GMLeagueExtras, teamAId: str
       ? { teamAId: seller.teamId, teamBId: buyer.teamId, playersFromA: [sellerVet.playerId], playersFromB: fromBuyer }
       : { teamAId: buyer.teamId, teamBId: seller.teamId, playersFromA: fromBuyer, playersFromB: [sellerVet.playerId] };
 
-    // Close any shortfall with the pick (from the side that owes) whose value best matches it.
-    const sides = evaluateTradeSides(league, extras, proposal);
-    for (const side of [sides.a, sides.b]) {
-      const shortfall = side.give - side.receive;
-      if (shortfall <= side.give * 0.05 && (side.give > 0 || side.receive > 0)) continue;
-      const payer = side.teamId === proposal.teamAId ? proposal.teamBId : proposal.teamAId;
+    // Close any shortfall with a pick from the side that owes, the one whose value matches it best, and a second one if it takes that.
+    for (let round = 0; round < 2; round++) {
+      const sides = evaluateTradeSides(league, extras, proposal);
+      const side = [sides.a, sides.b].find(s => s.give - s.receive > s.give * 0.05 || (s.give <= 0 && s.receive <= 0));
+      if (!side) break;
+      const shortfall = side.give - side.receive, payerIsA = side.teamId !== proposal.teamAId, payer = payerIsA ? proposal.teamAId : proposal.teamBId;
+      const given = (payerIsA ? proposal.picksFromA : proposal.picksFromB) ?? [];
       // A seller may add a second-rounder to move a contract, never a first: those are what it is selling for.
-      const options = tradeableFuturePicks(extras, payer).filter(p => payer !== seller.teamId || p.round === 2).map(pick => ({ pick, value: futureAssetValue(league, extras, pick.id, side.teamId) }));
+      const options = tradeableFuturePicks(extras, payer).filter(p => !given.includes(p.id) && (payer !== seller.teamId || p.round === 2)).map(pick => ({ pick, value: futureAssetValue(league, extras, pick.id, side.teamId) }));
       if (!options.length) break;
       // Closest match that covers most of the gap; otherwise the best pick they have (validation decides if it's enough).
       const covering = options.filter(o => o.value >= shortfall * 0.6).sort((x, y) => Math.abs(x.value - shortfall) - Math.abs(y.value - shortfall));
       const choice = covering[0] ?? options.sort((x, y) => y.value - x.value)[0];
-      if (payer === proposal.teamAId) proposal.picksFromA = [...(proposal.picksFromA ?? []), choice.pick.id];
-      else proposal.picksFromB = [...(proposal.picksFromB ?? []), choice.pick.id];
-      break;
+      if (payerIsA) proposal.picksFromA = [...given, choice.pick.id]; else proposal.picksFromB = [...given, choice.pick.id];
     }
     if (!proposal.playersFromA.length && !proposal.picksFromA?.length) continue;
     if (!proposal.playersFromB.length && !proposal.picksFromB?.length) continue;
