@@ -1,3 +1,5 @@
+import { ArenaNightPanel, useArenaNight } from './ArenaNight';
+import type { NightKeys } from '../arena/arenaNight';
 import './seasonRooms.css';
 import { liveRecordChases50 } from '../simulation/replayStories50';
 import { OccasionBanner } from './OccasionBanner';
@@ -116,7 +118,7 @@ interface Props {
   /** Series reels: play this game's best few moments straight away, then hand back. */
   autoReel?: { maxPlays: number; label: string; onDone: () => void };
 }
-export interface CourtExtras { arena?: Partial<Record<'scoreboard'|'lights'|'crowd'|'mascot',number>>; rivalryWeek?: { hype: number } | null; duos?: Set<string>; coaches?: { home?: CoachLook; away?: CoachLook }; /** An owner's arena (Owner's Box): its name on the scorer's table, skyboxes up top. */ building?: { name: string; suites: number } }
+export interface CourtExtras { /** Your own home game: it can be dressed up (arena/arenaNight.ts). */ night?: NightKeys | null; arena?: Partial<Record<'scoreboard'|'lights'|'crowd'|'mascot',number>>; rivalryWeek?: { hype: number } | null; duos?: Set<string>; coaches?: { home?: CoachLook; away?: CoachLook }; /** An owner's arena (Owner's Box): its name on the scorer's table, skyboxes up top. */ building?: { name: string; suites: number } }
 const SOUND_KEY='cv-watch-sound';
 const readSound=()=>{try{return localStorage.getItem(SOUND_KEY)==='on';}catch{return false;}};
 const writeSound=(on:boolean)=>{try{localStorage.setItem(SOUND_KEY,on?'on':'off');}catch{/* private mode: keep the in-memory choice */}};
@@ -132,6 +134,7 @@ export function WatchGame({game,home,away,homeRoster=EMPTY_ROSTER,awayRoster=EMP
   const occasionBoost=occasion?({game7:.4,final:.32,cupFinal:.28,elimination:.25,playoff:.15,cup:.12} as const)[occasion.stakes]:0;
   const rivalryBoost=Math.min(.45,(rivalry?(rivalry.level==='Bitter rivals'?.3:rivalry.level==='Rivals'?.2:.12):0)+occasionBoost);
   const total=game.possessionLog.length;
+  const night=useArenaNight(court?.night);
   const [cursor,setCursor]=useState(()=>startAt!=null?Math.max(0,Math.min(total,startAt)):0);
   const [playing,setPlaying]=useState(()=>!(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('reduce-motion')));
   const [labels,setLabels]=useState(false);
@@ -442,7 +445,7 @@ export function WatchGame({game,home,away,homeRoster=EMPTY_ROSTER,awayRoster=EMP
       onGive={(speech,boost)=>{setHalftimeOpen(false);const err=coaching.onCommand({kind:'speech',atPossession:halfAt,teamId:coaching.teamId,speech,boost,margin:myMargin});if(!err)setPlaying(true);}}
       onSkip={()=>{setHalftimeOpen(false);setPlaying(true);}}/>}
 
-    {clip&&clipFrame&&<div ref={clipStage} className="clip-stage" aria-hidden="true" inert><WatchCourt numbers={numbers} sprites={sprites} frame={clipFrame} home={home} away={away} rosters={rosters} crowdFill={occasion?1:crowdFill} arena={court?.arena} building={court?.building} rivalry={!!court?.rivalryWeek} duos={court?.duos} coaches={court?.coaches} refs={crew.map(r=>r.number)} labels={false} camera="full" bug={{homeScore:clipScore!.home,awayScore:clipScore!.away,clock:clipClocks!.clock.replace(' · ',' '),shotClock:clipClocks!.shotClock}}/></div>}
+    {clip&&clipFrame&&<div ref={clipStage} className="clip-stage" aria-hidden="true" inert><WatchCourt numbers={numbers} sprites={sprites} frame={clipFrame} home={home} away={away} rosters={rosters} crowdFill={occasion?1:crowdFill} arena={court?.arena} night={night} building={court?.building} rivalry={!!court?.rivalryWeek} duos={court?.duos} coaches={court?.coaches} refs={crew.map(r=>r.number)} labels={false} camera="full" bug={{homeScore:clipScore!.home,awayScore:clipScore!.away,clock:clipClocks!.clock.replace(' · ',' '),shotClock:clipClocks!.shotClock}}/></div>}
     {clipOut&&<Modal label="Highlight clip" onClose={()=>setClipOut(null)}>
       <img src={clipOut.url} alt={clipOut.text} style={{ maxWidth:'100%', height:'auto' }}/>
       <div className="contest-actions">{typeof navigator.share==='function'&&<button className="primary" onClick={()=>void saveClip('share')}>Share</button>}<button className={typeof navigator.share==='function'?'':'primary'} onClick={()=>void saveClip('download')}>Download GIF</button><button className="link-button" onClick={()=>setClipOut(null)}>Close</button></div>
@@ -460,7 +463,7 @@ export function WatchGame({game,home,away,homeRoster=EMPTY_ROSTER,awayRoster=EMP
       </>}
       {bigmo&&<div className={`bigmo-tag ${bigmo.phase}`} role="status">{bigmo.phase==='hit'?<b>{BIG_CALL[bigmo.h.kind]??HIGHLIGHT_LABEL[bigmo.h.kind].toUpperCase()}</b>:<><b>REPLAY</b><small>slow motion · {bigmo.h.playerId}</small></>}</div>}
       {reelNow&&<div className="watch-reel-banner" role="status"><b>{autoReel?`${autoReel.label} · `:''}HIGHLIGHT {reel!.pos+1}/{reel!.plays.length}</b><span>{HIGHLIGHT_LABEL[reelNow.kind]} · {reelNow.text}</span><button onClick={()=>{setReel(null);setPlaying(false);if(recording.current)void stopRecording();}}>{isRecording?'Stop recording':'Exit reel'}</button></div>}
-      {frame?<WatchCourt quality={quality} fast={!isRecording} showFPS={showFPS && playing && !finished && bigmo?.phase!=='hit'} numbers={numbers} clean={clean} intensity={intensity} sprites={sprites} frame={frame} home={home} away={away} rosters={rosters} crowdFill={occasion?1:crowdFill} arena={court?.arena} building={court?.building} rivalry={!!court?.rivalryWeek} duos={court?.duos} coaches={court?.coaches} refs={crew.map(r=>r.number)} crew={crew} hotId={hot?.playerId} labels={labels} trail={trail} camera={camera} zoom={zoom} elapsed={elapsed} spotlight={spotlight} change={cutaway} ghosts={ghosts} shots={shots} bug={{homeScore:score.home,awayScore:score.away,clock:finished?'FINAL':clockLabel.replace(' · ',' '),shotClock}}/>:<p className="empty-state">This saved game has no possession log. Its final box score is still available.</p>}
+      {frame?<WatchCourt quality={quality} fast={!isRecording} showFPS={showFPS && playing && !finished && bigmo?.phase!=='hit'} numbers={numbers} clean={clean} intensity={intensity} sprites={sprites} frame={frame} home={home} away={away} rosters={rosters} crowdFill={occasion?1:crowdFill} arena={court?.arena} night={night} building={court?.building} rivalry={!!court?.rivalryWeek} duos={court?.duos} coaches={court?.coaches} refs={crew.map(r=>r.number)} crew={crew} hotId={hot?.playerId} labels={labels} trail={trail} camera={camera} zoom={zoom} elapsed={elapsed} spotlight={spotlight} change={cutaway} ghosts={ghosts} shots={shots} bug={{homeScore:score.home,awayScore:score.away,clock:finished?'FINAL':clockLabel.replace(' · ',' '),shotClock}}/>:<p className="empty-state">This saved game has no possession log. Its final box score is still available.</p>}
     </div>
     <div className="watch-transport"><div className="watch-controls"><button className="primary" disabled={finished} onClick={()=>setPlaying(p=>!p)}>{playing&&!finished?'Pause':'Play'}</button><button aria-pressed={camera==='follow'} onClick={()=>setCamera(camera==='follow'?'broadcast':'follow')}>{camera==='follow'?'Follow ball: On':'Follow ball: Off'}</button><button aria-pressed={camera==='broadcast'} onClick={()=>setCamera('broadcast')}>Broadcast</button><button aria-pressed={camera==='full'} onClick={()=>setCamera('full')}>Full court</button><label>Speed<select aria-label="Playback speed" value={speed} onChange={e=>{setBigmo(null);setSpeed(+e.target.value);}}>{[.5,1,2,4,8].map(v=><option key={v} value={v}>{v}×</option>)}</select></label><button aria-pressed={sound} className={sound?'sound-on':''} onClick={()=>void toggleSound()}>{sound?'Sound: On':'Sound: Off'}</button><button onClick={onBoxScore}>{finished?'View Box Score':'Skip to Box Score'}</button></div><div className="watch-controls watch-secondary-controls" role="group" aria-label="Replay navigation"><button disabled={cursor===0} onClick={()=>seek(Math.max(0,Math.floor(cursor)-1))}>Previous Possession</button><button disabled={finished} onClick={()=>seek(Math.floor(cursor)+1)}>Next Possession</button><button disabled={!nextHighlight} onClick={()=>nextHighlight&&jumpTo(nextHighlight)}>Next Highlight</button><button disabled={total===0} aria-pressed={slowAt!=null} onClick={()=>{if(slowAt!=null){setSlowAt(null);return;}const at=finished?total-1:(cursor-index<.15&&index>0?index-1:index);setBigmo(null);setReel(null);setCursor(at+.02);setSlowAt(at);setPlaying(true);}}>{slowAt!=null?'Stop slow-mo':'Slow-mo replay'}</button><button disabled={finished} onClick={()=>seek(total)}>Sim to End</button><button onClick={()=>{seek(0);setPlaying(true);}}>Restart Replay</button></div></div>
     {onBookmark && entry && <div className="coach-row">
@@ -490,6 +493,7 @@ export function WatchGame({game,home,away,homeRoster=EMPTY_ROSTER,awayRoster=EMP
       <button className="primary" disabled={!bookmark.title.trim()}>Save bookmark</button>
       <button type="button" onClick={() => setBookmark(null)}>Cancel</button>
     </form>}
+    {court?.night && <ArenaNightPanel keys={court.night} team={home.name}/>}
     <details className="watch-options"><summary>Camera & display</summary><div><label>Camera<select aria-label="Court camera" value={camera} onChange={e=>setCamera(e.target.value as CourtCamera)}><option value="follow">Close-up (follows the ball)</option><option value="broadcast">Broadcast (TV)</option><option value="full">Full court</option></select></label>
       <label>Zoom <input aria-label="Camera zoom" type="range" min="90" max={MAX_ZOOM*100} step="5" value={Math.round(zoom*100)} disabled={camera==='full'} onChange={e=>setZoom(+e.target.value/100)}/>
       <output>{camera==='full'?'Fixed':Math.round(zoom*100)+'%'}</output></label>

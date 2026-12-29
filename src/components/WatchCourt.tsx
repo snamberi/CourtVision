@@ -1,3 +1,5 @@
+import { LightShow } from './ArenaNight';
+import type { NightLook } from '../arena/arenaNight';
 import { memo, useEffect, useId, useMemo, useRef } from 'react';
 import type { PlayerSeason } from '../simulation/types';
 import type { CourtActor, CourtBall, CourtFrame, CourtShot } from '../simulation/courtMotion';
@@ -70,6 +72,8 @@ interface WatchCourtProps {
   labels?: boolean; hotId?: string; trail?: boolean; ghosts?: CourtBall[]; shots?: CourtShot[];
   bug?: CourtBug; spotlight?: Spotlight; change?: Cutaway;
   showFPS?: boolean; fast?: boolean; quality?: import('../visuals/watchQuality').WatchQuality; numbers?: boolean; clean?: boolean; intensity?: number;
+  /** What the building wears on an arena night. */
+  night?: NightLook | null;
   crowdFill?: number; arena?: Partial<Record<'scoreboard'|'lights'|'crowd'|'mascot', number>>;
   building?: { name: string; suites: number }; rivalry?: boolean; duos?: Set<string>;
   coaches?: { home?: CoachLook; away?: CoachLook }; refs?: number[]; crew?: RefCrewMember[];
@@ -111,7 +115,7 @@ function FrameMeter({cursor}:{cursor:number}) {
 export function WatchCourt({
   frame, home, away, rosters, hotId, sprites='native', labels=true, trail=false,
   camera='broadcast', zoom=1, elapsed, ghosts=[], shots=[], bug, spotlight, change,
-  crowdFill=1, arena, building, rivalry=false, duos, coaches, refs, crew, showFPS=false, fast=false, quality='normal', numbers=true, clean=false, intensity=.65,
+  crowdFill=1, night, arena, building, rivalry=false, duos, coaches, refs, crew, showFPS=false, fast=false, quality='normal', numbers=true, clean=false, intensity=.65,
 }: WatchCourtProps) {
   const hi = useIdentity(home), ai = useIdentity(away), id = useId().replace(/:/g,'');
   const homeKit = useMemo(() => lightKit(ai)
@@ -202,12 +206,13 @@ export function WatchCourt({
     <div className="watch-layers">
     <svg ref={svg} className={live.active?'watch-court watch-scenery':'watch-court'} viewBox={viewBox} style={portrait?{aspectRatio:'4 / 3'}:undefined} role="img" aria-label={`${home.name} home court. ${phase}.`}>
       <g transform={`scale(1,${DEPTH})`}>
-        <Arena home={home} identity={hi} awayKit={ai} id={id} hype={hype} beat={Math.floor((elapsed??0)/500)} fill={rivalry ? 1 : crowdFill} loud={arena?.crowd} rivalry={rivalry} building={building}/>
+        <Arena home={home} identity={hi} awayKit={ai} id={id} hype={hype} beat={Math.floor((elapsed??0)/500)} fill={rivalry ? 1 : crowdFill} loud={arena?.crowd} colorOut={!!night?.crowd} rivalry={rivalry} building={building}/>
+        {night?.lights && <LightShow identity={hi}/>}
         {!!arena?.lights && <ArenaLights level={arena.lights} identity={hi}/>}
         {shots.length>0 && <ShotChart shots={shots} home={home.teamId} homeColor={hi.primary} awayColor={ai.primary}/>}
       </g>
       {!!arena?.scoreboard && <g transform="translate(0 -55)"><VideoBoard level={arena.scoreboard} identity={hi} bug={bug} hype={hype}/></g>}
-      {!!arena?.mascot && <g transform="translate(0 -123)"><Mascot level={arena.mascot} identity={hi} hype={hype}/></g>}
+      {(!!arena?.mascot || (!!night && night.costume !== 'none')) && <g transform="translate(0 -123)"><Mascot level={arena?.mascot || 1} identity={hi} hype={hype} costume={night?.costume}/></g>}
       <Bench home={false} players={awayBench} kit={ai} teamId={away.teamId} reaction={benchBeat(away.teamId)} leaving={change?.leaving}/>
       <Bench home players={homeBench} kit={homeKit} teamId={home.teamId} reaction={benchBeat(home.teamId)} leaving={change?.leaving}/>
       <g data-testid="coach-away" transform={`translate(354,${timeout?68:49})`}><CoachFigure look={awayCoach} primary={ai.primary} secondary={ai.secondary} pose={coachPose(away.teamId)} scale={.8}/></g>

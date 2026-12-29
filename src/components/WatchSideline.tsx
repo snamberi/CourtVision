@@ -1,3 +1,4 @@
+import type { NightCostume } from '../arena/arenaNight';
 import { memo } from 'react';
 import { PlayerAvatar } from './PlayerAvatar';
 import { RefereeFigure } from './CoachFigure';
@@ -35,7 +36,7 @@ export function ArenaLights({level,identity}:{level:number;identity:TeamIdentity
  </g>;
 }
 /** The home mascot, bouncing on the sideline; a cape at level 2, a T-shirt cannon at level 3. */
-export function Mascot({level,identity,hype}:{level:number;identity:TeamIdentity;hype:number}){
+export function Mascot({level,identity,hype,costume='none'}:{level:number;identity:TeamIdentity;hype:number;/** Worn on an arena night. */costume?:NightCostume}){
  const fur=identity.primary,trim=identity.secondary,dark=shade(identity.primary,-.4);
  return <g data-testid="arena-mascot" data-level={level} transform="translate(650,556)"><g className={hype>0?'court-mascot court-mascot-hype':'court-mascot'} shapeRendering="crispEdges">
   {level>=2&&<path d="M-10 0H10L14 24H-14Z" fill={trim} stroke="#0b1018"/>}
@@ -46,8 +47,22 @@ export function Mascot({level,identity,hype}:{level:number;identity:TeamIdentity
   <rect x="-12" y="-24" width="7" height="8" fill={fur} stroke="#0b1018"/><rect x="5" y="-24" width="7" height="8" fill={fur} stroke="#0b1018"/>
   <rect x="-6" y="-11" width="4" height="5" fill="#fff"/><rect x="2" y="-11" width="4" height="5" fill="#fff"/><rect x="-5" y="-9" width="2" height="3" fill="#0b1018"/><rect x="3" y="-9" width="2" height="3" fill="#0b1018"/>
   <rect x="-4" y="-3" width="8" height="3" fill={trim}/>
+  {costume!=='none'&&<Costume id={costume} trim={trim}/>}
   {level>=3&&<><rect x="11" y="2" width="16" height="6" fill="#3a4b63" stroke="#0b1018"/><rect x="25" y="1" width="4" height="8" fill="#0b1018"/>{hype>0&&<rect className="court-tshirt" x="30" y="-8" width="7" height="6" fill={trim} stroke="#0b1018"/>}</>}
  </g></g>;
+}
+
+/** What the mascot wears on an arena night, over its own fur. */
+function Costume({id,trim}:{id:Exclude<NightCostume,'none'>;trim:string}){
+ const o='#0b1018';
+ if(id==='astronaut')return <g data-testid="mascot-astronaut"><path d="M-9 4H9V24H-9ZM-13 6H-9V16H-13ZM9 6H13V16H9ZM-6 22H-1V30H-6ZM1 22H6V30H1Z" fill="#eef2f7" stroke={o}/><path d="M-5 9H5V16H-5Z" fill="#9fb0c6"/><path d="M-3 11H-1V13H-3Z" fill="#e85d5d"/><path d="M1 11H3V13H1Z" fill="#6fdc93"/><path d="M-9 19H9V21H-9Z" fill={trim}/>
+  <path d="M-11 -27H11V-24H15V-1H11V4H-11V-1H-15V-24H-11Z" fill="#dff2ff" fillOpacity=".34" stroke={o} strokeWidth="2"/><path d="M-11 -24H-3V-21H-11ZM-13 -20H-11V-10H-13Z" fill="#ffffff" opacity=".85"/><path d="M-12 1H12V5H-12Z" fill="#c3cedd" stroke={o}/></g>;
+ if(id==='wizard')return <g data-testid="mascot-wizard"><path d="M-9 4H9L13 28H-13Z" fill="#3d2f8f" stroke={o}/><path d="M-2 4H2V28H-2Z" fill="#5b49c0"/><path d="M-8 14h2v2h-2ZM6 20h2v2h-2ZM-9 23h2v2h-2ZM6 11h2v2h-2Z" fill="#ffd166"/>
+  <path d="M-17 -20H17V-15H-17Z" fill="#3d2f8f" stroke={o}/><path d="M-11 -20L-5 -32L3 -45L6 -42L9 -20Z" fill="#4c3bab" stroke={o}/><path d="M-10 -23H9V-20H-10Z" fill="#ffd166"/><path d="M-1 -34h3v3h-3ZM-5 -28h2v2h-2Z" fill="#ffd166"/><path d="M15 -14H18V28H15Z" fill="#7a5230" stroke={o}/><path d="M12 -22H21V-13H12Z" fill="#7de3ff" stroke={o}/><path d="M14 -20H17V-17H14Z" fill="#ffffff"/></g>;
+ if(id==='cowboy')return <g data-testid="mascot-cowboy"><path d="M-9 4H-4V24H-9ZM4 4H9V24H4Z" fill="#8a5630" stroke={o}/><path d="M-9 20H9V23H-9Z" fill="#4a2c17"/><path d="M-2 19H3V24H-2Z" fill="#ffd166" stroke={o}/><path d="M-9 2H9L3 9H-3Z" fill="#d13438" stroke={o}/><path d="M5 9h2v2h-2Z" fill="#ffd166"/>
+  <path d="M-21 -23H-17V-20H17V-23H21V-16H-21Z" fill="#a86c3a" stroke={o}/><path d="M-10 -20V-33H-5V-31H5V-33H10V-20Z" fill="#b97a44" stroke={o}/><path d="M-10 -23H10V-20H-10Z" fill="#4a2c17"/></g>;
+ return <g data-testid="mascot-hero"><path d="M-10 2H10L17 28H-17Z" fill="#d13438" stroke={o}/><path d="M-9 4H9V24H-9Z" fill="#2b56b8" stroke={o}/><path d="M-9 19H9V22H-9Z" fill="#ffd166"/><path d="M0 7L6 10L4 16L0 18L-4 16L-6 10Z" fill="#ffd166" stroke={o}/><path d="M-1 9H2L0 12H2L-1 16L0 13H-2Z" fill="#d13438"/><path d="M-6 24H-1V32H-6ZM1 24H6V32H1Z" fill="#d13438" stroke={o}/>
+  <path d="M-12 -13H12V-4H-12Z" fill="#d13438"/><path d="M-6 -11H-2V-6H-6ZM2 -11H6V-6H2Z" fill="#ffffff"/><path d="M-5 -9H-3V-6H-5ZM3 -9H5V-6H3Z" fill={o}/></g>;
 }
 
 /** A referee in stripes who trails the play along the sideline. */

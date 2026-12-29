@@ -1,0 +1,12 @@
+.night-beam { animation: night-sweep 5s ease-in-out infinite alternate; transform-origin: 0 0; }
+.night-beam-1 { animation-duration: 6.4s; animation-direction: alternate-reverse; }
+.night-beam-2 { animation-duration: 4.3s; }
+@keyframes night-sweep { from { transform: rotate(-17deg); } to { transform: rotate(17deg); } }
+.night-phone { animation: night-twinkle 2.4s steps(2) infinite; }
+.night-phone-1 { animation-delay: .6s; }
+.night-phone-2 { animation-delay: 1.2s; }
+.night-phone-3 { animation-delay: 1.8s; }
+@keyframes night-twinkle { 0% { opacity: .15; } 50% { opacity: .9; } }
+.reduce-motion :is(.night-beam, .night-phone) { animation: none; }
+@media (prefers-reduced-motion: reduce) { .night-beam, .night-phone { animation: none; } }
+.arena-night p { margin: 0; }
