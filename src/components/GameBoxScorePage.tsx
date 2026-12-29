@@ -1,3 +1,4 @@
+import { Fold } from './page/Fold';
 import { turningPoints50 } from '../simulation/replayStories50';
 import './leagueStories50.css';
 import type { Occasion } from '../simulation/bigGames';
@@ -258,13 +259,6 @@ export function GameBoxScorePage({
   return (
     <div className="game-box-score">
       {occasion && <OccasionBanner occasion={occasion} />}
-      <div className="gbs-watch-action"><button className="primary" onClick={() => setWatching(true)} disabled={!game.possessionLog.length}><PixelIcon name="play" /> Watch Game</button><span className="hint-text">{game.simulationDetail === 'background' ? 'Fast Career box score' : game.possessionLog.length ? 'Replay the action on the pixel court.' : 'This box score has no saved play-by-play to replay.'}</span></div>
-      {homeRoster && awayRoster && !!game.possessionLog.length && <TakeTheCourt game={game} home={home} away={away} homeRoster={homeRoster} awayRoster={awayRoster} settings={settings} rules={rules} />}
-      {onBookmark && !!game.possessionLog.length && <button type="button" onClick={() => {
-        onBookmark({ wholeGame: true, title: `${away.name} ${game.awayScore} at ${home.name} ${game.homeScore}`, index: 0, clock: 'Full game', teamId: myTeamId ?? home.teamId, playerId: '', kind: 'Full replay' });
-        setSavedReplay(true);
-      }}>{savedReplay ? 'Replay saved to Film Room' : 'Save full replay'}</button>}
-      {!!turns.length && <section><h3>Turning points</h3><div className="turning50">{turns.map(t => <button key={t.start} onClick={() => { setTurnStart(t.start); setWatching(true); }}><b>{t.teamId === home.teamId ? home.name : away.name}: {t.points}–{t.opponent} stretch</b><small>Q{t.quarter} · {Math.floor(t.clock / 60)}:{String(t.clock % 60).padStart(2, '0')} · {t.turnovers} opponent turnovers · {t.secondChances} second chances</small><small>Opening lineup: {t.lineup.join(', ')}</small><small>Watch this stretch →</small></button>)}</div></section>}
       <div className="gbs-scoreboard">
         <div className={`gbs-team ${homeWon ? 'winner' : ''}`}>
           <TeamBadge teamId={home.teamId} name={home.name} />
@@ -319,7 +313,12 @@ export function GameBoxScorePage({
           <TeamBadge teamId={away.teamId} name={away.name} />
         </div>
       </div>
-
+      <div className="gbs-watch-action"><button className="primary" onClick={() => setWatching(true)} disabled={!game.possessionLog.length}><PixelIcon name="play" /> Watch Game</button><span className="hint-text">{game.simulationDetail === 'background' ? 'Fast Career box score' : game.possessionLog.length ? 'Replay the action on the pixel court.' : 'This box score has no saved play-by-play to replay.'}</span>
+      {onBookmark && !!game.possessionLog.length && <button type="button" onClick={() => {
+        onBookmark({ wholeGame: true, title: `${away.name} ${game.awayScore} at ${home.name} ${game.homeScore}`, index: 0, clock: 'Full game', teamId: myTeamId ?? home.teamId, playerId: '', kind: 'Full replay' });
+        setSavedReplay(true);
+      }}>{savedReplay ? 'Replay saved to Film Room' : 'Save full replay'}</button>}
+      </div>
       {(homeLeaders || awayLeaders) && (
         <div className="gbs-leaders">
           {awayLeaders && (
@@ -355,6 +354,8 @@ export function GameBoxScorePage({
         <PlayerRows box={game.homeBox} roster={homeRoster} onSelectPlayer={onSelectPlayer} pm={pm} />
       </div>
 
+      {!!turns.length && <Fold title="Turning points" icon="target" note={`${turns.length} moments that decided it`}><div className="turning50">{turns.map(t => <button key={t.start} onClick={() => { setTurnStart(t.start); setWatching(true); }}><b>{t.teamId === home.teamId ? home.name : away.name}: {t.points}–{t.opponent} stretch</b><small>Q{t.quarter} · {Math.floor(t.clock / 60)}:{String(t.clock % 60).padStart(2, '0')} · {t.turnovers} opponent turnovers · {t.secondChances} second chances</small><small>Opening lineup: {t.lineup.join(', ')}</small><small>Watch this stretch →</small></button>)}</div></Fold>}
+      {homeRoster && awayRoster && !!game.possessionLog.length && <TakeTheCourt game={game} home={home} away={away} homeRoster={homeRoster} awayRoster={awayRoster} settings={settings} rules={rules} />}
       <div className="gbs-pbp-toggle">
         <button onClick={() => setShowPbp((v) => !v)}>{showPbp ? 'Hide' : 'Show'} Play-by-Play</button>
       </div>

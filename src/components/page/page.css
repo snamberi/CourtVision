@@ -148,3 +148,21 @@
 :is(.team-history-page, .timeline-page) > :is(.team-history-select, .timeline-actions) { margin: 10px 0 14px; }
 :root .coaching-page :is(.coaching-systems, .coaching-dials) label { color: var(--menu-muted); }
 :root .coaching-page :is(.coaching-systems, .coaching-dials) label strong { color: var(--menu-text); }
+/* Box score: the score, then the one button that matters. */
+:root .game-box-score .gbs-watch-action { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 12px 0 16px; }
+.game-box-score .gbs-watch-action .hint-text { flex: 1 1 100%; margin: 0; }
+@media (max-width: 760px) {
+  /* Each team is a row with its score at the end, then the quarters, then the way to the next game. */
+  :root .game-box-score .gbs-scoreboard { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px; text-align: left; }
+  :root .game-box-score :is(.gbs-team, .gbs-linescore, .gbs-controls) { grid-column: 1; min-width: 0; }
+  :root .game-box-score .gbs-team { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; grid-auto-flow: dense; align-items: center; gap: 10px; }
+  :root .game-box-score .gbs-team > .gbs-team-info { grid-column: 2; grid-row: 1; }
+  :root .game-box-score .gbs-team > .gbs-score { grid-column: 3; grid-row: 1; }
+  :root .game-box-score .gbs-team > :not(.gbs-team-info, .gbs-score) { grid-column: 1; grid-row: 1; }
+  .game-box-score .gbs-team:first-child { order: 1; }
+  .game-box-score .gbs-team:last-child { order: 2; }
+  .game-box-score .gbs-linescore { order: 3; overflow-x: auto; }
+  :root .game-box-score .gbs-linescore table { width: 100%; font-size: 12px; }
+  :root .game-box-score .gbs-controls { order: 4; margin: 0; }
+  :root:root .game-box-score .gbs-nav button { min-height: 40px; white-space: nowrap; font: 650 14px/1.2 var(--menu-font); }
+}
