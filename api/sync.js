@@ -2942,6 +2942,539 @@ function realJerseyNumber(realId, teamAbbr, endYear) {
 	return (r.find((x) => x.team && x.team === teamAbbr && (x.from != null || x.to != null) && inRange(x)) ?? r.find((x) => x.team && x.team === teamAbbr && x.from == null && x.to == null) ?? r.find((x) => !x.team))?.number;
 }
 Object.keys(TABLE$1);
+[
+	[
+		"Atlanta, Georgia",
+		"ATL",
+		3
+	],
+	["Savannah, Georgia", "ATL"],
+	["Birmingham, Alabama", "ATL"],
+	[
+		"Boston, Massachusetts",
+		"BOS",
+		2
+	],
+	["Hartford, Connecticut", "BOS"],
+	["Portland, Maine", "BOS"],
+	[
+		"Brooklyn, New York",
+		"BRK",
+		3
+	],
+	[
+		"Newark, New Jersey",
+		"BRK",
+		2
+	],
+	[
+		"Charlotte, North Carolina",
+		"CHO",
+		2
+	],
+	[
+		"Raleigh, North Carolina",
+		"CHO",
+		2
+	],
+	["Columbia, South Carolina", "CHO"],
+	[
+		"Chicago, Illinois",
+		"CHI",
+		4
+	],
+	["Peoria, Illinois", "CHI"],
+	[
+		"Cleveland, Ohio",
+		"CLE",
+		2
+	],
+	["Akron, Ohio", "CLE"],
+	["Columbus, Ohio", "CLE"],
+	[
+		"Dallas, Texas",
+		"DAL",
+		3
+	],
+	["Fort Worth, Texas", "DAL"],
+	["Denver, Colorado", "DEN"],
+	["Colorado Springs, Colorado", "DEN"],
+	[
+		"Detroit, Michigan",
+		"DET",
+		3
+	],
+	[
+		"Flint, Michigan",
+		"DET",
+		2
+	],
+	[
+		"Oakland, California",
+		"GSW",
+		3
+	],
+	["San Francisco, California", "GSW"],
+	[
+		"Houston, Texas",
+		"HOU",
+		4
+	],
+	["Beaumont, Texas", "HOU"],
+	[
+		"Indianapolis, Indiana",
+		"IND",
+		3
+	],
+	["Fort Wayne, Indiana", "IND"],
+	["Louisville, Kentucky", "IND"],
+	[
+		"Compton, California",
+		"LAC",
+		2
+	],
+	[
+		"Long Beach, California",
+		"LAC",
+		2
+	],
+	[
+		"Los Angeles, California",
+		"LAL",
+		3
+	],
+	[
+		"Inglewood, California",
+		"LAL",
+		2
+	],
+	[
+		"Memphis, Tennessee",
+		"MEM",
+		3
+	],
+	["Little Rock, Arkansas", "MEM"],
+	["Jackson, Mississippi", "MEM"],
+	[
+		"Miami, Florida",
+		"MIA",
+		3
+	],
+	["Fort Lauderdale, Florida", "MIA"],
+	[
+		"Milwaukee, Wisconsin",
+		"MIL",
+		2
+	],
+	["Madison, Wisconsin", "MIL"],
+	[
+		"Minneapolis, Minnesota",
+		"MIN",
+		2
+	],
+	["Rochester, Minnesota", "MIN"],
+	[
+		"New Orleans, Louisiana",
+		"NOP",
+		2
+	],
+	[
+		"Baton Rouge, Louisiana",
+		"NOP",
+		2
+	],
+	[
+		"New York, New York",
+		"NYK",
+		3
+	],
+	[
+		"The Bronx, New York",
+		"NYK",
+		2
+	],
+	["Oklahoma City, Oklahoma", "OKC"],
+	["Tulsa, Oklahoma", "OKC"],
+	[
+		"Orlando, Florida",
+		"ORL",
+		2
+	],
+	["Tampa, Florida", "ORL"],
+	[
+		"Philadelphia, Pennsylvania",
+		"PHI",
+		3
+	],
+	["Camden, New Jersey", "PHI"],
+	[
+		"Phoenix, Arizona",
+		"PHO",
+		2
+	],
+	["Tucson, Arizona", "PHO"],
+	[
+		"Portland, Oregon",
+		"POR",
+		2
+	],
+	[
+		"Sacramento, California",
+		"SAC",
+		2
+	],
+	["Stockton, California", "SAC"],
+	[
+		"San Antonio, Texas",
+		"SAS",
+		2
+	],
+	["Austin, Texas", "SAS"],
+	["Salt Lake City, Utah", "UTA"],
+	[
+		"Washington, D.C.",
+		"WAS",
+		3
+	],
+	[
+		"Baltimore, Maryland",
+		"WAS",
+		3
+	],
+	["Richmond, Virginia", "WAS"],
+	[
+		"Seattle, Washington",
+		null,
+		2
+	],
+	[
+		"St. Louis, Missouri",
+		null,
+		2
+	],
+	["Kansas City, Missouri", null],
+	["Pittsburgh, Pennsylvania", null],
+	["Las Vegas, Nevada", null],
+	["Omaha, Nebraska", null],
+	["Honolulu, Hawaii", null],
+	[
+		"Cincinnati, Ohio",
+		null,
+		2
+	]
+].flatMap((t) => Array.from({ length: t[2] ?? 1 }, () => t));
+Object.fromEntries([
+	[
+		"Akron, Ohio",
+		"CLE",
+		"LeBron James"
+	],
+	[
+		"Charlotte, North Carolina",
+		"CHO",
+		"Stephen Curry|Seth Curry"
+	],
+	[
+		"Chicago, Illinois",
+		"CHI",
+		"Derrick Rose|Anthony Davis|Dwyane Wade|Isiah Thomas|Patrick Beverley|Tim Hardaway|Mark Aguirre"
+	],
+	[
+		"Prince George's County, Maryland",
+		"WAS",
+		"Kevin Durant"
+	],
+	[
+		"Baltimore, Maryland",
+		"WAS",
+		"Carmelo Anthony|Rudy Gay"
+	],
+	[
+		"Los Angeles, California",
+		"LAL",
+		"James Harden|Jrue Holiday|Russell Westbrook|Paul Pierce"
+	],
+	[
+		"Compton, California",
+		"LAL",
+		"DeMar DeRozan"
+	],
+	[
+		"Moreno Valley, California",
+		"LAC",
+		"Kawhi Leonard"
+	],
+	[
+		"Palmdale, California",
+		"LAC",
+		"Paul George"
+	],
+	[
+		"Chino Hills, California",
+		"LAL",
+		"LaMelo Ball|Lonzo Ball"
+	],
+	[
+		"Riverside, California",
+		"LAL",
+		"Reggie Miller"
+	],
+	[
+		"Oakland, California",
+		"GSW",
+		"Damian Lillard|Gary Payton|Bill Russell|Jason Kidd"
+	],
+	[
+		"San Jose, California",
+		"GSW",
+		"Aaron Gordon"
+	],
+	[
+		"Tomball, Texas",
+		"HOU",
+		"Jimmy Butler"
+	],
+	[
+		"Houston, Texas",
+		"HOU",
+		"Clyde Drexler|De'Aaron Fox"
+	],
+	[
+		"Dallas, Texas",
+		"DAL",
+		"Tyrese Maxey|Julius Randle|Marcus Smart|Myles Turner|Chris Bosh"
+	],
+	[
+		"Arlington, Texas",
+		"DAL",
+		"Cade Cunningham"
+	],
+	[
+		"Austin, Texas",
+		"SAS",
+		"Jarrett Allen"
+	],
+	[
+		"San Antonio, Texas",
+		"SAS",
+		"Shaquille O'Neal"
+	],
+	[
+		"Winston-Salem, North Carolina",
+		"CHO",
+		"Chris Paul"
+	],
+	[
+		"Wilmington, North Carolina",
+		"CHO",
+		"Michael Jordan"
+	],
+	[
+		"Kinston, North Carolina",
+		"CHO",
+		"Brandon Ingram|Jerry Stackhouse"
+	],
+	[
+		"Raleigh, North Carolina",
+		"CHO",
+		"John Wall"
+	],
+	[
+		"Spartanburg, South Carolina",
+		"CHO",
+		"Zion Williamson"
+	],
+	[
+		"Dalzell, South Carolina",
+		"CHO",
+		"Ja Morant|Ray Allen"
+	],
+	[
+		"Charleston, South Carolina",
+		"CHO",
+		"Khris Middleton"
+	],
+	[
+		"Mauldin, South Carolina",
+		"CHO",
+		"Kevin Garnett"
+	],
+	[
+		"Atlanta, Georgia",
+		"ATL",
+		"Anthony Edwards|Dwight Howard|Malcolm Brogdon"
+	],
+	[
+		"Marietta, Georgia",
+		"ATL",
+		"Jaylen Brown"
+	],
+	[
+		"Leeds, Alabama",
+		"ATL",
+		"Charles Barkley"
+	],
+	[
+		"Richmond, Indiana",
+		"IND",
+		"Desmond Bane"
+	],
+	[
+		"French Lick, Indiana",
+		"IND",
+		"Larry Bird"
+	],
+	[
+		"Milwaukee, Wisconsin",
+		"MIL",
+		"Tyler Herro|Jordan Poole"
+	],
+	[
+		"Minneapolis, Minnesota",
+		"MIN",
+		"Chet Holmgren"
+	],
+	[
+		"Saint Paul, Minnesota",
+		"MIN",
+		"Jalen Suggs"
+	],
+	[
+		"Apple Valley, Minnesota",
+		"MIN",
+		"Tyus Jones|Tre Jones"
+	],
+	[
+		"Toronto, Ontario",
+		"TOR",
+		"Andrew Wiggins|Cory Joseph"
+	],
+	[
+		"Hamilton, Ontario",
+		"TOR",
+		"Shai Gilgeous-Alexander"
+	],
+	[
+		"Kitchener, Ontario",
+		"TOR",
+		"Jamal Murray"
+	],
+	[
+		"Mississauga, Ontario",
+		"TOR",
+		"RJ Barrett|Dillon Brooks"
+	],
+	[
+		"Brampton, Ontario",
+		"TOR",
+		"Tristan Thompson"
+	],
+	[
+		"Norman, Oklahoma",
+		"OKC",
+		"Trae Young"
+	],
+	[
+		"Oklahoma City, Oklahoma",
+		"OKC",
+		"Blake Griffin"
+	],
+	[
+		"Saginaw, Michigan",
+		"DET",
+		"Draymond Green"
+	],
+	[
+		"Flint, Michigan",
+		"DET",
+		"Kyle Kuzma|Miles Bridges"
+	],
+	[
+		"Lansing, Michigan",
+		"DET",
+		"Magic Johnson"
+	],
+	[
+		"Detroit, Michigan",
+		"DET",
+		"George Gervin|Chris Webber|Jalen Rose|Dave Bing"
+	],
+	[
+		"Philadelphia, Pennsylvania",
+		"PHI",
+		"Wilt Chamberlain|Kyle Lowry|Rasheed Wallace|Earl Monroe"
+	],
+	[
+		"Lower Merion, Pennsylvania",
+		"PHI",
+		"Kobe Bryant"
+	],
+	[
+		"New York, New York",
+		"NYK",
+		"Kareem Abdul-Jabbar|Kemba Walker"
+	],
+	[
+		"Brooklyn, New York",
+		"BRK",
+		"Bernard King|Chris Mullin|Stephon Marbury|Lenny Wilkens"
+	],
+	[
+		"West Orange, New Jersey",
+		"BRK",
+		"Kyrie Irving"
+	],
+	[
+		"Denver, Colorado",
+		"DEN",
+		"Chauncey Billups"
+	],
+	[
+		"Parker, Colorado",
+		"DEN",
+		"Derrick White"
+	],
+	[
+		"Lake Oswego, Oregon",
+		"POR",
+		"Kevin Love"
+	],
+	[
+		"West Linn, Oregon",
+		"POR",
+		"Payton Pritchard"
+	],
+	[
+		"Daytona Beach, Florida",
+		"ORL",
+		"Vince Carter"
+	],
+	[
+		"Auburndale, Florida",
+		"ORL",
+		"Tracy McGrady"
+	],
+	[
+		"West Palm Beach, Florida",
+		"MIA",
+		"Scottie Barnes"
+	],
+	[
+		"Seattle, Washington",
+		null,
+		"Dejounte Murray|Paolo Banchero|Jamal Crawford|Brandon Roy|Isaiah Thomas"
+	],
+	[
+		"St. Louis, Missouri",
+		null,
+		"Jayson Tatum|Bradley Beal|David Lee"
+	],
+	[
+		"Newport, Maine",
+		"BOS",
+		"Cooper Flagg"
+	]
+].flatMap(([place, team, names]) => names.split("|").map((n) => [n, [place, team]])));
 //#endregion
 //#region src/worldGames/data.ts
 const COUNTRIES = [
@@ -5107,6 +5640,58 @@ function mergeActivity(a, b) {
 	for (const x of [...b, ...a]) if (!byId.has(x.id) || byId.get(x.id).at < x.at) byId.set(x.id, x);
 	return [...byId.values()].sort((x, y) => y.at - x.at).slice(0, 20);
 }
+/** The most bonus XP one week can give. */
+const WEEKLY_BONUS_CAP = 3e3;
+function readBonusLog(read = localRead) {
+	try {
+		const v = JSON.parse(read("cv-bonus-xp") ?? "{}");
+		return v && typeof v === "object" ? v : {};
+	} catch {
+		return {};
+	}
+}
+/** Bonus XP earned, after the weekly cap. */
+function bonusXp(log) {
+	const byWeek = /* @__PURE__ */ new Map();
+	let runs = 0;
+	for (const e of Object.values(log)) {
+		if (!e || typeof e.xp !== "number" || e.xp <= 0 || typeof e.week !== "string") continue;
+		byWeek.set(e.week, (byWeek.get(e.week) ?? 0) + Math.round(e.xp));
+		runs++;
+	}
+	return {
+		xp: [...byWeek.values()].reduce((n, v) => n + Math.min(WEEKLY_BONUS_CAP, v), 0),
+		runs
+	};
+}
+const mergeBonusLog = (a, b) => ({
+	...b,
+	...a
+});
+const whole = (v) => typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.min(5e7, Math.round(v)) : 0;
+const clean = (t) => Object.fromEntries(Object.entries(t && typeof t === "object" ? t : {}).flatMap(([k, v]) => /^[a-z]{2,10}$/.test(k) && whole(v) ? [[k, whole(v)]] : []));
+function readXpPay(read = localRead) {
+	try {
+		const r = JSON.parse(read("cv-xp-pay") ?? "null");
+		return {
+			p: Object.fromEntries(Object.entries(r?.p ?? {}).filter(([k]) => /^[a-z0-9]{1,12}$/.test(k)).slice(0, 40).map(([k, t]) => [k, clean(t)])),
+			o: clean(r?.o)
+		};
+	} catch {
+		return {
+			p: {},
+			o: {}
+		};
+	}
+}
+const most = (a = {}, b = {}) => Object.fromEntries([.../* @__PURE__ */ new Set([...Object.keys(a), ...Object.keys(b)])].map((k) => [k, Math.max(a[k] ?? 0, b[k] ?? 0)]));
+const mergeXpPay = (a, b) => ({
+	p: Object.fromEntries([.../* @__PURE__ */ new Set([...Object.keys(a.p), ...Object.keys(b.p)])].map((d) => [d, most(a.p[d], b.p[d])])),
+	o: most(a.o, b.o)
+});
+const paidXp = (pay, mode) => Object.values(pay.p).reduce((n, t) => n + (t[mode] ?? 0), 0);
+/** A mode's XP: what its records are worth, less what the clock paid for instead, plus the clock. */
+const modeXp = (pay, mode, records = 0) => Math.max(0, records - (pay.o[mode] ?? 0)) + paidXp(pay, mode);
 //#endregion
 //#region src/storage/gmLegacy.ts
 const KEY$2 = "courtvision:gmLegacy";
@@ -5475,34 +6060,6 @@ Object.keys(DECKS);
 Object.keys(DIFFICULTIES);
 /** How a Daily Legend or Weekly Hunt result ranks: winning beats everything, then how far you got. */
 const huntScore = (d) => d.won ? 1e3 + (d.wins - d.losses) * 10 : d.stop * 100 + d.wins * 2;
-/** The most bonus XP one week can give. */
-const WEEKLY_BONUS_CAP = 3e3;
-function readBonusLog(read = localRead) {
-	try {
-		const v = JSON.parse(read("cv-bonus-xp") ?? "{}");
-		return v && typeof v === "object" ? v : {};
-	} catch {
-		return {};
-	}
-}
-/** Bonus XP earned, after the weekly cap. */
-function bonusXp(log) {
-	const byWeek = /* @__PURE__ */ new Map();
-	let runs = 0;
-	for (const e of Object.values(log)) {
-		if (!e || typeof e.xp !== "number" || e.xp <= 0 || typeof e.week !== "string") continue;
-		byWeek.set(e.week, (byWeek.get(e.week) ?? 0) + Math.round(e.xp));
-		runs++;
-	}
-	return {
-		xp: [...byWeek.values()].reduce((n, v) => n + Math.min(WEEKLY_BONUS_CAP, v), 0),
-		runs
-	};
-}
-const mergeBonusLog = (a, b) => ({
-	...b,
-	...a
-});
 //#endregion
 //#region src/simulation/rebuildScenarios.ts
 const SCENARIOS = [
@@ -11780,13 +12337,17 @@ const avatarFrameDef = (id) => AVATAR_FRAMES.find((f) => f.id === id) ?? AVATAR_
 //#endregion
 //#region src/profile/profile.ts
 const CAREER_KEY = "cv-profile-careers";
+/** What finished careers' records are worth for the seasons the clock paid for: that part isn't counted again. */
+const careerOldXp = (all) => Math.round(all.reduce((n, m) => n + (m.retired && m.paid ? (XP.careerRetired + Math.max(0, m.retired.legacy) + (m.retired.hallOfFame !== "no" ? XP.careerHof : 0)) * Math.min(1, m.paid.n / Math.max(1, m.years?.length ?? 1)) : 0), 0));
 /** The career summary behind XP and the Career achievements (the server builds the same one from synced careers). */
 function careerCacheOf(all) {
+	const old = careerOldXp(all.filter((m) => countsForCareerRewards(m)));
 	const metas = all.filter(countsForCareerRewards);
 	const retired = metas.filter((m) => m.retired);
 	const awards = (m, key) => (m.years ?? []).reduce((n, y) => n + (y.awards ?? []).filter((a) => a.key === key).length, 0);
 	const points = (m) => (m.years ?? []).reduce((n, y) => n + (y.stats?.points ?? 0), 0);
 	return {
+		...old ? { old } : {},
 		careers: metas.length,
 		retired: retired.length,
 		legacy: retired.reduce((n, m) => n + Math.max(0, m.retired.legacy), 0),
@@ -11851,6 +12412,15 @@ function xpParts(read = localRead, boosted = read === localRead ? rewardBonusXp(
 	const missions = readMissions(read), done = missionsClaimed(missions);
 	const quests = readQuests(read);
 	const pickem = readPickemWins(read).length;
+	const pay = readXpPay(read), more = (id, label, detail) => {
+		const xp = modeXp(pay, id);
+		return xp > 0 ? [{
+			id,
+			label,
+			xp,
+			detail
+		}] : [];
+	};
 	const drafts = Object.values(readDailyDraftWith(read));
 	return [
 		{
@@ -11862,33 +12432,39 @@ function xpParts(read = localRead, boosted = read === localRead ? rewardBonusXp(
 		{
 			id: "gm",
 			label: "GM leagues",
-			xp: gm.seasons * XP.gmSeason + gm.wins * XP.gmWin + gm.titles * XP.gmTitle + gm.achievements * XP.achievement,
+			xp: modeXp(pay, "gm", gm.seasons * XP.gmSeason + gm.wins * XP.gmWin + gm.titles * XP.gmTitle) + gm.achievements * XP.achievement,
 			detail: `${gm.seasons} season${gm.seasons === 1 ? "" : "s"} · ${gm.wins} wins · ${gm.titles} title${gm.titles === 1 ? "" : "s"} · ${gm.achievements} achievement${gm.achievements === 1 ? "" : "s"}`
 		},
 		{
 			id: "career",
 			label: "Career Mode",
-			xp: c.retired * XP.careerRetired + c.legacy + c.hallOfFame * XP.careerHof,
+			xp: modeXp(pay, "career", Math.max(0, c.retired * XP.careerRetired + c.legacy + c.hallOfFame * XP.careerHof - (c.old ?? 0))),
 			detail: `${c.retired} retired · ${c.hallOfFame} Hall of Famer${c.hallOfFame === 1 ? "" : "s"} · Legacy ${c.legacy} in all`
 		},
 		{
 			id: "hunt",
 			label: "League Hunt",
-			xp: hunt.runs * XP.huntRun + hunt.wins * XP.huntWin + daily * XP.huntDaily,
+			xp: modeXp(pay, "hunt", hunt.runs * XP.huntRun + hunt.wins * XP.huntWin) + daily * XP.huntDaily,
 			detail: `${hunt.runs} run${hunt.runs === 1 ? "" : "s"} · ${hunt.wins} won · ${daily} Daily Legend${daily === 1 ? "" : "s"}`
 		},
 		{
 			id: "perfect",
 			label: "82-0 Challenge",
-			xp: p820.runs * XP.perfectRun + p820Days * XP.perfectDaily + p820.titles * XP.perfectTitle + p820.perfectSeasons * XP.perfectSeason + p820.perfect98 * XP.perfect98,
+			xp: modeXp(pay, "perfect", p820.runs * XP.perfectRun + p820.titles * XP.perfectTitle) + p820Days * XP.perfectDaily + p820.perfectSeasons * XP.perfectSeason + p820.perfect98 * XP.perfect98,
 			detail: `${p820.runs} run${p820.runs === 1 ? "" : "s"} · ${p820.titles} title${p820.titles === 1 ? "" : "s"} · ${p820.perfectSeasons} perfect season${p820.perfectSeasons === 1 ? "" : "s"}`
 		},
 		{
 			id: "rebuild",
 			label: "Rebuild Challenge",
-			xp: rbAttempts * XP.rebuildAttempt + rbStars * XP.rebuildStar + rbTitles * XP.rebuildTitle,
+			xp: modeXp(pay, "rebuild", rbAttempts * XP.rebuildAttempt + rbStars * XP.rebuildStar + rbTitles * XP.rebuildTitle),
 			detail: `${rbAttempts} finished · ${rbStars} star${rbStars === 1 ? "" : "s"} · ${rbTitles} rebuilt to a title`
 		},
+		...more("survival", "Survival", "For the time you played"),
+		...more("story", "Story Mode", "For the time you played"),
+		...more("mycareer", "Your Career", "For the time you played"),
+		...more("world", "World Games", "For the time you played"),
+		...more("milestone", "Milestone Hunt", "For the time you played"),
+		...more("quick", "Quick games, played", "For the time you played"),
 		{
 			id: "weekly",
 			label: "Weekly challenges",
@@ -11905,7 +12481,7 @@ function xpParts(read = localRead, boosted = read === localRead ? rewardBonusXp(
 			id: "bonus",
 			label: "Mode of the Week",
 			xp: bonus.xp,
-			detail: `Double XP on ${bonus.runs} run${bonus.runs === 1 ? "" : "s"}`
+			detail: "Double XP in the featured mode"
 		},
 		...boosted > 0 ? [{
 			id: "developerBoost",
@@ -13377,7 +13953,8 @@ const SYNC_KEYS = [
 	"cv-your-career-records",
 	"cv-your-career-parked",
 	"cv-visits",
-	"cv-career-daily"
+	"cv-career-daily",
+	"cv-xp-pay"
 ];
 const parse$1 = (raw, fallback) => {
 	if (!raw) return fallback;
@@ -13633,6 +14210,7 @@ function mergeValue(key, local, cloud) {
 		case "cv-quests": return JSON.stringify(mergeQuests(readQuests(() => local), readQuests(() => cloud)));
 		case "cv-missions": return JSON.stringify(mergeMissions(readMissions(() => local), readMissions(() => cloud)));
 		case "cv-bonus-xp": return JSON.stringify(mergeBonusLog(readBonusLog(() => local), readBonusLog(() => cloud)));
+		case "cv-xp-pay": return JSON.stringify(mergeXpPay(readXpPay(() => local), readXpPay(() => cloud)));
 		case "cv-perfect-records": return JSON.stringify(mergePerfectRecords(loadPerfectRecords(() => local), loadPerfectRecords(() => cloud)));
 		case "cv-record-book": return JSON.stringify(mergeRecordBook(readRecordBook(() => local), readRecordBook(() => cloud)));
 		case "cv-your-career": return furtherRun(local, cloud);
@@ -13907,7 +14485,8 @@ function careerSummary(career) {
 		"draftYear",
 		"difficulty",
 		"setup",
-		"cloudOwner"
+		"cloudOwner",
+		"paid"
 	].flatMap((k) => c[k] === void 0 ? [] : [[k, c[k]]]));
 	return {
 		version: 1,
@@ -14241,7 +14820,7 @@ function derive(blob, now = /* @__PURE__ */ new Date(), boostedXp = 0, rank) {
 	const today = now.toISOString().slice(0, 10), thisWeek = weekKey(now);
 	const players = [];
 	let legacySum = 0, hof = 0, best = null;
-	const counted = [];
+	const counted = [], scored = [];
 	for (const m of blob.careers) {
 		const r = m.retired, name = cleanName(m.playerId);
 		if (m.status !== "retired" || !r || !name || !int(Math.round(r.legacy), 0, 400) || !Array.isArray(m.years) || !int(m.years.length, 1, 25)) continue;
@@ -14274,6 +14853,7 @@ function derive(blob, now = /* @__PURE__ */ new Date(), boostedXp = 0, rank) {
 		legacySum += legacy;
 		if (hall !== "no") hof++;
 		counted.push(m);
+		scored.push(m);
 		if (!best || legacy > best.legacy) best = {
 			name,
 			legacy
@@ -14284,7 +14864,8 @@ function derive(blob, now = /* @__PURE__ */ new Date(), boostedXp = 0, rank) {
 		careers: blob.careers.filter((c) => c && countsForCareerRewards(c)).length,
 		retired: players.length,
 		legacy: legacySum,
-		hallOfFame: hof
+		hallOfFame: hof,
+		old: careerOldXp(scored)
 	};
 	const readWithCareers = (k) => k === "cv-profile-careers" ? JSON.stringify(careerCache) : read(k);
 	const weekly = [], ranked = [];

@@ -1,3 +1,4 @@
+import { replaceXp } from '../profile/xpPay';
 import { weeklySeed } from '../retention/week';
 import { localRead, type Read } from '../lib/kv';
 import { noteFeat } from '../profile/feats';
@@ -87,6 +88,7 @@ export function recordRun(run: HuntRun, accountId?: string): HuntRecords {
     const better = !old || huntScore(res) > huntScore(old);
     next.weekly = { ...(r.weekly ?? {}), [run.weekly]: { ...(better ? res : old), tries: (old?.tries ?? 0) + 1 } };
   }
+  replaceXp('hunt', 40 + (run.stage === 'won' ? 300 : 0)); // the clock pays for the run (xpPay.ts)
   try { localStorage.setItem(RECORDS_KEY, JSON.stringify(next)); } catch { /* storage blocked */ }
   if (run.stage === 'won' && run.difficulty === 'legend') noteFeat('huntLegendWins', 1);
   return next;

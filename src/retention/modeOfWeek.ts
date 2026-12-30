@@ -3,8 +3,7 @@ import { weekKey, weekEndsAt } from './week';
 
 /*
  * Mode of the Week: one mode each week earns double XP. Profile XP is read from each mode's records, so the doubling
- * is kept as a bonus log: every run finished in the featured mode that week adds its XP again (once per run, capped
- * per week). The log follows the account like the records do.
+ * is kept as a bonus log: whatever the featured mode pays that week is added again (capped per week). The log follows the account like the records do.
  */
 
 export type FeaturedMode = 'perfect' | 'legends' | 'career' | 'rebuild';
@@ -41,13 +40,12 @@ export function bonusXp(log: BonusLog): { xp: number; runs: number } {
   return { xp: [...byWeek.values()].reduce((n, v) => n + Math.min(WEEKLY_BONUS_CAP, v), 0), runs };
 }
 
-/** A finished run in `mode` earned `xp`: logs the same again when `mode` is this week's featured mode. Returns the bonus. */
-export function noteFeaturedXp(mode: FeaturedMode, key: string, xp: number, now = new Date()): number {
+/** `mode` just paid `xp`: the same again when it is this week's featured mode, in one entry per device and week. Returns the bonus. */
+export function addFeaturedXp(mode: FeaturedMode, device: string, xp: number, now = new Date()): number {
   const week = weekKey(now);
   if (modeOfWeek(week) !== mode || xp <= 0) return 0;
-  const log = readBonusLog();
-  if (log[key]) return 0;
-  try { localStorage.setItem(BONUS_XP_KEY, JSON.stringify({ ...log, [key]: { xp: Math.round(xp), week, mode } })); } catch { return 0; }
+  const log = readBonusLog(), key = `${week}-${device}`;
+  try { localStorage.setItem(BONUS_XP_KEY, JSON.stringify({ ...log, [key]: { xp: (log[key]?.xp ?? 0) + Math.round(xp), week, mode } })); } catch { return 0; }
   return Math.round(xp);
 }
 

@@ -7,7 +7,7 @@ import { noteHolidayFinish } from '../../retention/holiday';
 import type { BigMoment } from '../../career/bigMoments';
 import { plural } from '../../lib/humanize';
 import { CATEGORY_BY_ID } from '../../career/categories';
-import { noteFeaturedXp } from '../../retention/modeOfWeek';
+import { payXp, dropUnpaid } from '../../profile/xpPay';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { readFavorites } from '../../profile/favorites';
 import type { NbaHistory } from '../../history/nbaHistoryData';
@@ -164,7 +164,9 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
       saveCareer(meta).then(() => dropWorld(meta.id)).then(refresh); return;
     }
     if (meta.status === 'retired') {
-      const xpBefore = totalXp();
+      // The end screen counts everything the career earned.
+      const xpBefore = totalXp() - (meta.paid?.xp ?? 0);
+      payXp('career', meta.difficulty);
       if (meta.weekly && meta.retired && !careerRankReason(meta)) recordWeekly('career', meta.weekly, { best: meta.retired.legacy, label: meta.playerId });
       if (meta.retired) rewardRun(careerRewardKey(meta), careerSpins(meta.retired.hallOfFame), { secret: careerSecret(meta.retired.hallOfFame), why: 'Career Mode' });
       if (meta.retired) noteWeekRun('career', { score: meta.retired.legacy, line: `${meta.playerId}, Legacy ${meta.retired.legacy.toFixed(1)}`, won: meta.retired.hallOfFame !== 'no' }, `career-${meta.id}`);
@@ -325,7 +327,10 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
       if (ticket !== operation.current) return;
       if (r.type !== 'atDraft') return;
       trackOperation('career', 'completed', world.league.teams.length, performance.now() - started);
-      const landed = landSeason(meta, r.league, r.extras, r.partial.season, r.headToHead);
+      let landed = landSeason(meta, r.league, r.extras, r.partial.season, r.headToHead);
+      // XP for the time this season took you (xpPay.ts). Careers that earn nothing give the time up.
+      if (!countsForCareerRewards(meta)) dropUnpaid('career');
+      else if (landed.year) landed = { ...landed, meta: { ...landed.meta, paid: { n: (meta.paid?.n ?? 0) + 1, xp: (meta.paid?.xp ?? 0) + payXp('career', meta.difficulty) } } };
       const pause = autopilotEnabled.current ? careerStopReason(landed.meta, landed.league, landed.extras) : undefined;
       if (pause) autopilotEnabled.current = false;
       setTradeAsked(null);
@@ -640,7 +645,6 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
               const f = findPlayer(w.league, w.extras, active.meta.playerId);
               const years = saveCompetitionHistory(active.meta.years, w.league.franchiseHistory, active.meta.playerId);
               const done = retire({ ...active.meta, years }, h, w.league.season ?? '', f?.player.age ?? active.meta.years.at(-1)?.age ?? 0, f?.player);
-              if (done.retired && countsForCareerRewards(done)) noteFeaturedXp('career', `career-${done.id}`, 150 + done.retired.legacy + (done.retired.hallOfFame !== 'no' ? 150 : 0));
               persist(done, isUniverseCareer(done) ? recordUniverseRetirement(w, done) : null);
             }}
             onNew={() => setView({ k: 'hub' })} />

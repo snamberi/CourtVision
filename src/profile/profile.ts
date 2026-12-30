@@ -13,6 +13,7 @@ import { loadRebuildRecords } from '../simulation/rebuildChallenge';
 import { loadWeeklyRecords } from '../retention/weekly';
 import { loadPerfectRecords, perfectDailyDays } from '../perfect/storage';
 import { readBonusLog, bonusXp } from '../retention/modeOfWeek';
+import { readXpPay, modeXp, type PayMode } from './xpPay';
 import { dailyGoalXp } from './dailyGoals';
 import { readArcade, arcadeXp } from '../arcade/storage';
 import { readMissions, missionsXp, missionsClaimed } from '../retention/missions';
@@ -36,18 +37,22 @@ export interface XpPart { id: string; label: string; xp: number; detail: string 
 export interface CareerXpCache {
   careers: number; retired: number; legacy: number; hallOfFame: number;
   /** For the Career achievements: first-ballot Hall of Famers, all-time Top 10 finishes, careers with an MVP, and one career's most titles and points. */
+  /** Career XP in the totals above that the clock already paid for (xpPay.ts). */ old?: number;
   firstBallot?: number; top10?: number; mvpCareers?: number; mostTitles?: number; mostPoints?: number;
 }
 const CAREER_KEY = 'cv-profile-careers';
-type CareerLike = { mode?: string; retired?: { legacy: number; hallOfFame: string; rank?: number | null }; years?: { stats?: { points?: number }; awards?: { key: string }[] }[] };
+type CareerLike = { mode?: string; paid?: { n: number; xp: number }; retired?: { legacy: number; hallOfFame: string; rank?: number | null }; years?: { stats?: { points?: number }; awards?: { key: string }[] }[] };
+/** What finished careers' records are worth for the seasons the clock paid for: that part isn't counted again. */
+export const careerOldXp = (all: CareerLike[]) => Math.round(all.reduce((n, m) => n + (m.retired && m.paid ? (XP.careerRetired + Math.max(0, m.retired.legacy) + (m.retired.hallOfFame !== 'no' ? XP.careerHof : 0)) * Math.min(1, m.paid.n / Math.max(1, m.years?.length ?? 1)) : 0), 0));
 /** The career summary behind XP and the Career achievements (the server builds the same one from synced careers). */
 export function careerCacheOf(all: CareerLike[]): CareerXpCache {
+  const old = careerOldXp(all.filter(m => countsForCareerRewards(m)));
   const metas = all.filter(countsForCareerRewards);
   const retired = metas.filter(m => m.retired);
   const awards = (m: CareerLike, key: string) => (m.years ?? []).reduce((n, y) => n + (y.awards ?? []).filter(a => a.key === key).length, 0);
   const points = (m: CareerLike) => (m.years ?? []).reduce((n, y) => n + (y.stats?.points ?? 0), 0);
   return {
-    careers: metas.length, retired: retired.length, legacy: retired.reduce((n, m) => n + Math.max(0, m.retired!.legacy), 0), hallOfFame: retired.filter(m => m.retired!.hallOfFame !== 'no').length,
+    ...(old ? { old } : {}), careers: metas.length, retired: retired.length, legacy: retired.reduce((n, m) => n + Math.max(0, m.retired!.legacy), 0), hallOfFame: retired.filter(m => m.retired!.hallOfFame !== 'no').length,
     firstBallot: retired.filter(m => m.retired!.hallOfFame === 'first-ballot').length, top10: retired.filter(m => m.retired!.rank != null && m.retired!.rank <= 10).length,
     mvpCareers: retired.filter(m => awards(m, 'mvp') > 0).length, mostTitles: Math.max(0, ...retired.map(m => awards(m, 'champion'))), mostPoints: Math.max(0, ...retired.map(points)),
   };
@@ -92,17 +97,20 @@ export function xpParts(read: Read = localRead, boosted = read === localRead ? r
   const missions = readMissions(read), done = missionsClaimed(missions);
   const quests = readQuests(read);
   const pickem = readPickemWins(read).length;
+  const pay = readXpPay(read), more = (id: PayMode, label: string, detail: string) => { const xp = modeXp(pay, id); return xp > 0 ? [{ id, label, xp, detail }] : []; };
   const drafts = Object.values(readDailyDraftWith(read));
   return [
     { id: 'activity', label: 'Active competition', xp: activityScore(readActivityScore(read)), detail: '20 Court Score per completed run, up to five per UTC day; earned since Update 50' },
-    { id: 'gm', label: 'GM leagues', xp: gm.seasons * XP.gmSeason + gm.wins * XP.gmWin + gm.titles * XP.gmTitle + gm.achievements * XP.achievement, detail: `${gm.seasons} season${gm.seasons === 1 ? '' : 's'} · ${gm.wins} wins · ${gm.titles} title${gm.titles === 1 ? '' : 's'} · ${gm.achievements} achievement${gm.achievements === 1 ? '' : 's'}` },
-    { id: 'career', label: 'Career Mode', xp: c.retired * XP.careerRetired + c.legacy + c.hallOfFame * XP.careerHof, detail: `${c.retired} retired · ${c.hallOfFame} Hall of Famer${c.hallOfFame === 1 ? '' : 's'} · Legacy ${c.legacy} in all` },
-    { id: 'hunt', label: 'League Hunt', xp: hunt.runs * XP.huntRun + hunt.wins * XP.huntWin + daily * XP.huntDaily, detail: `${hunt.runs} run${hunt.runs === 1 ? '' : 's'} · ${hunt.wins} won · ${daily} Daily Legend${daily === 1 ? '' : 's'}` },
-    { id: 'perfect', label: '82-0 Challenge', xp: p820.runs * XP.perfectRun + p820Days * XP.perfectDaily + p820.titles * XP.perfectTitle + p820.perfectSeasons * XP.perfectSeason + p820.perfect98 * XP.perfect98, detail: `${p820.runs} run${p820.runs === 1 ? '' : 's'} · ${p820.titles} title${p820.titles === 1 ? '' : 's'} · ${p820.perfectSeasons} perfect season${p820.perfectSeasons === 1 ? '' : 's'}` },
-    { id: 'rebuild', label: 'Rebuild Challenge', xp: rbAttempts * XP.rebuildAttempt + rbStars * XP.rebuildStar + rbTitles * XP.rebuildTitle, detail: `${rbAttempts} finished · ${rbStars} star${rbStars === 1 ? '' : 's'} · ${rbTitles} rebuilt to a title` },
+    { id: 'gm', label: 'GM leagues', xp: modeXp(pay, 'gm', gm.seasons * XP.gmSeason + gm.wins * XP.gmWin + gm.titles * XP.gmTitle) + gm.achievements * XP.achievement, detail: `${gm.seasons} season${gm.seasons === 1 ? '' : 's'} · ${gm.wins} wins · ${gm.titles} title${gm.titles === 1 ? '' : 's'} · ${gm.achievements} achievement${gm.achievements === 1 ? '' : 's'}` },
+    { id: 'career', label: 'Career Mode', xp: modeXp(pay, 'career', Math.max(0, c.retired * XP.careerRetired + c.legacy + c.hallOfFame * XP.careerHof - (c.old ?? 0))), detail: `${c.retired} retired · ${c.hallOfFame} Hall of Famer${c.hallOfFame === 1 ? '' : 's'} · Legacy ${c.legacy} in all` },
+    { id: 'hunt', label: 'League Hunt', xp: modeXp(pay, 'hunt', hunt.runs * XP.huntRun + hunt.wins * XP.huntWin) + daily * XP.huntDaily, detail: `${hunt.runs} run${hunt.runs === 1 ? '' : 's'} · ${hunt.wins} won · ${daily} Daily Legend${daily === 1 ? '' : 's'}` },
+    { id: 'perfect', label: '82-0 Challenge', xp: modeXp(pay, 'perfect', p820.runs * XP.perfectRun + p820.titles * XP.perfectTitle) + p820Days * XP.perfectDaily + p820.perfectSeasons * XP.perfectSeason + p820.perfect98 * XP.perfect98, detail: `${p820.runs} run${p820.runs === 1 ? '' : 's'} · ${p820.titles} title${p820.titles === 1 ? '' : 's'} · ${p820.perfectSeasons} perfect season${p820.perfectSeasons === 1 ? '' : 's'}` },
+    { id: 'rebuild', label: 'Rebuild Challenge', xp: modeXp(pay, 'rebuild', rbAttempts * XP.rebuildAttempt + rbStars * XP.rebuildStar + rbTitles * XP.rebuildTitle), detail: `${rbAttempts} finished · ${rbStars} star${rbStars === 1 ? '' : 's'} · ${rbTitles} rebuilt to a title` },
+    ...more('survival', 'Survival', 'For the time you played'), ...more('story', 'Story Mode', 'For the time you played'), ...more('mycareer', 'Your Career', 'For the time you played'),
+    ...more('world', 'World Games', 'For the time you played'), ...more('milestone', 'Milestone Hunt', 'For the time you played'), ...more('quick', 'Quick games, played', 'For the time you played'),
     { id: 'weekly', label: 'Weekly challenges', xp: weeks * XP.weekly, detail: `${weeks} weekly result${weeks === 1 ? '' : 's'}` },
     { id: 'daily', label: 'Daily goals', xp: goals.xp, detail: `${goals.done} goal${goals.done === 1 ? '' : 's'} done` },
-    { id: 'bonus', label: 'Mode of the Week', xp: bonus.xp, detail: `Double XP on ${bonus.runs} run${bonus.runs === 1 ? '' : 's'}` },
+    { id: 'bonus', label: 'Mode of the Week', xp: bonus.xp, detail: 'Double XP in the featured mode' },
     ...(boosted > 0 ? [{ id: 'developerBoost', label: 'XP boosts', xp: boosted, detail: 'Bonus XP earned during developer boosts' }] : []),
     { id: 'quests', label: 'Tutorial quests', xp: questsXp(quests), detail: `${quests.length} first-season lesson${quests.length === 1 ? '' : 's'} done` },
     { id: 'missions', label: 'Weekly missions', xp: missionsXp(missions), detail: `${done} mission${done === 1 ? '' : 's'} done` },

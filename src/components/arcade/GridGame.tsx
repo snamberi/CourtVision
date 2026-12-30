@@ -1,5 +1,6 @@
 import { ModeIcon } from '../ModeIcon';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { payXp } from '../../profile/xpPay';
 import { noteHolidayFinish } from '../../retention/holiday';
 import type { NbaHistory } from '../../history/nbaHistoryData';
 import { PixelIcon } from '../PixelIcon';
@@ -48,7 +49,7 @@ function DailyGrid({ h }: { h: NbaHistory }) {
     if (isGridDone(next) && !isGridDone(play)) {
       const s = gridScore(h, grid, next);
       noteHolidayFinish(s.filled === 9);
-      track('mode_finish', { mode: 'grid', filled: s.filled });
+      payXp('quick'); track('mode_finish', { mode: 'grid', filled: s.filled });
       noteWeekRun('grid', { score: s.score, line: `${s.filled}/9 squares`, won: s.filled === 9 }, `grid-${today}`);
     }
   };

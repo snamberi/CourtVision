@@ -8,6 +8,7 @@ import {
   archetypeOf, careerTotals, choose, draftProjection, loadCareer, loadParked, saveParked, swapParked, loadRecords, nationOf, newCareer, ordinal, overall, playSeason, recordCareer, saveCareer, startingRatings,
   type Answers, type Background, type Choice, type Decision, type Pos, type Ratings, type SeasonRow, type YcState,
 } from '../../yourCareer/yourCareer';
+import { payXp } from '../../profile/xpPay';
 import { noteWeekRun } from '../../retention/weekLog';
 import { PlayerAvatar } from '../PlayerAvatar';
 import { PixelIcon } from '../PixelIcon';
@@ -176,7 +177,7 @@ function Board({ s, onChange, onNew }: { s: YcState; onChange: (s: YcState) => v
   const step = roadStep(s);
   const trophies = Object.entries(s.seasons.flatMap(x => x.trophies).reduce<Record<string, number>>((m, t) => ({ ...m, [t]: (m[t] ?? 0) + 1 }), {}));
   const pick = (c: Choice) => { const r = choose(s, c.id); setFlash(r.message); onChange(r.state); };
-  const play = () => { setFlash(null); onChange(playSeason(s)); };
+  const play = () => { setFlash(null); onChange(playSeason(s)); payXp('mycareer'); };
   // The finished career is recorded once.
   useEffect(() => {
     if (!s.done || s.legacy == null || loadRecords().some(r => r.name === s.name && r.seasons === s.seasons.length && r.legacy === s.legacy)) return;

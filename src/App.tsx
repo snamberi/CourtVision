@@ -197,6 +197,7 @@ import { autoRunAllStarWeekend, autoFinishSeason } from './simulation/autoPlay';
 import { autoHandleDesk, hasDeskWork } from './simulation/handsOff';
 import { tickOwnerDemand, demandProgress } from './simulation/ownerDemand';
 import { hasSecret } from './relics/relics';
+import { payXp, unpaidSeconds, type PayMode } from './profile/xpPay';
 import { rewardRun, FRANCHISE_TITLE_SPINS } from './relics/rewards';
 import { teamGamesPlayed as chatTeamGames } from './social/gmPosts';
 import { readChatSeen, markChatSeen } from './social/prefs';
@@ -430,7 +431,6 @@ function App() {
   const [league, setLeague] = useState<League>(buildInitialLeague);
   const [extras, setExtras] = useState<GMLeagueExtras>(() => buildInitialExtras(league));
   const [pendingLeague, setPendingLeague] = useState<League | null>(null);
-  usePlayClock(screen === 'app' ? (league.rebuildChallenge ? 'rebuild' : 'gm') : screen === 'hunt' || screen === 'perfect' || screen === 'career' || screen === 'draft' ? screen : screen === 'yourCareer' ? 'career' : screen === 'arcade' ? 'arcade' : 'menu');
   const [pendingExtras, setPendingExtras] = useState<GMLeagueExtras | null>(null);
   const [controlledTeamId, setControlledTeamId] = useState<string | null>(null);
   const sandboxMode = league.settings.sandboxMode === true;
@@ -1800,6 +1800,20 @@ function App() {
   const unplayedCount = gamesRemainingForTeam(league, controlledTeamId);
   const leagueUnplayedCount = league.schedule.filter((g) => !g.played).length;
   const teamUnplayedCount = controlledTeamId ? league.schedule.filter((g) => !g.played && (g.homeTeamId === controlledTeamId || g.awayTeamId === controlledTeamId)).length : null;
+  // Which mode owes XP for the time played here (profile/xpPay.ts). A league pays while it is official and yours.
+  const leaguePays = screen === 'app' && !!league.frontOffice && !!controlledTeamId && isOfficialLeague(league);
+  const xpMode: PayMode | null = screen === 'app' ? (leaguePays ? (league.rebuildChallenge ? 'rebuild' : 'gm') : null)
+    : screen === 'draft' ? 'gm' : screen === 'hunt' || screen === 'perfect' || screen === 'career' || screen === 'survival' || screen === 'story' ? screen : screen === 'ranked' && rankedRun ? 'hunt'
+    : screen === 'yourCareer' ? 'mycareer' : screen === 'arcade' ? 'quick' : screen === 'worldGamesMode' ? 'world' : screen === 'milestoneHunt' ? 'milestone' : null;
+  usePlayClock(screen === 'app' ? (league.rebuildChallenge ? 'rebuild' : 'gm') : screen === 'hunt' || screen === 'perfect' || screen === 'career' || screen === 'draft' ? screen : screen === 'yourCareer' ? 'career' : screen === 'arcade' ? 'arcade' : 'menu', xpMode);
+  // A league's XP is paid as it moves on: a game of yours, a playoff game, the next step of the summer.
+  const xpStep = useRef<string | null>(null), xpAt = `${activeSaveId}|${league.season}|${league.seasonPhase}|${teamUnplayedCount}|${playoffBracket?.rounds.flat().reduce((n, r) => n + r.games.length, 0) ?? 0}`;
+  useEffect(() => {
+    const was = xpStep.current;
+    xpStep.current = leaguePays ? xpAt : null;
+    if (!leaguePays || !was || was === xpAt || !was.startsWith(`${activeSaveId}|`) || !xpMode || (unpaidSeconds(xpMode) < 60 && was.split('|')[1] === league.season)) return;
+    payXp(xpMode, league.rebuildChallenge ? scenarioById(league.rebuildChallenge.id)?.difficulty : extras.tradeSettings.difficulty);
+  }, [xpAt, leaguePays]); // eslint-disable-line react-hooks/exhaustive-deps
   const tradeDeadlinePassed = isTradeDeadlinePassed(league);
   const seasonComplete = league.schedule.length > 0 && league.schedule.every((g) => g.played);
   // Your roster outside 10-18 is only a note now (games still play); AI teams fix theirs (coachRosters.ts).

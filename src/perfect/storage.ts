@@ -1,3 +1,4 @@
+import { replaceXp } from '../profile/xpPay';
 import { localRead, type Read } from '../lib/kv';
 import { perfectDayWeek, perfectHardWeek } from './rules';
 import { summary, isFreeMode, type PerfectMode, type PerfectRun, type WhatIf } from './run';
@@ -107,6 +108,7 @@ export function recordPerfect(run: PerfectRun): PerfectRecords {
   };
   if (run.weekly) storeBest(run.harderOpponents === true ? 'harderWeekCat' : 'weekCat', run.weekly);
   if (run.daily) storeBest(run.harderOpponents === true ? 'harderDaily' : 'daily', run.daily);
+  replaceXp('perfect', 40 + (s.champion ? 250 : 0)); // the clock pays for the run (xpPay.ts)
   try { localStorage.setItem(PERFECT_RECORDS_KEY, JSON.stringify(next)); } catch { /* storage blocked */ }
   return next;
 }

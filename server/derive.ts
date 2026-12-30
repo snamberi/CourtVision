@@ -1,7 +1,7 @@
 import { readFavorites, favoritePlayers, REAL_FRANCHISES } from '../src/profile/favorites';
 import { objectRead } from '../src/lib/kv';
 import { cleanName } from '../src/lib/names';
-import { xpParts, totalXp, levelFor, careerCacheOf, type CareerXpCache } from '../src/profile/profile';
+import { xpParts, totalXp, levelFor, careerCacheOf, careerOldXp, type CareerXpCache } from '../src/profile/profile';
 import { earnedModeAchievements } from '../src/profile/modeAchievements';
 import { TIERS } from '../src/cloud/ranked';
 import { readLegacy, legacyTotals } from '../src/storage/gmLegacy';
@@ -85,7 +85,7 @@ export function derive(blob: ProgressBlob, now = new Date(), boostedXp = 0, rank
   // Retired careers: the created-player board and the Career part of XP.
   const players: Derived['players'] = [];
   let legacySum = 0, hof = 0, best: { name: string; legacy: number } | null = null;
-  const counted: CareerMeta[] = [];
+  const counted: CareerMeta[] = [], scored: CareerMeta[] = [];
   for (const m of blob.careers as CareerMeta[]) {
     const r = m.retired, name = cleanName(m.playerId);
     if (m.status !== 'retired' || !r || !name || !int(Math.round(r.legacy), 0, 400) || !Array.isArray(m.years) || !int(m.years.length, 1, 25)) continue;
@@ -101,10 +101,10 @@ export function derive(blob: ProgressBlob, now = new Date(), boostedXp = 0, rank
       hall_of_fame: hall, draft_year: int(m.draftYear, 1946, 2100) ? m.draftYear : null, weekly: typeof m.weekly === 'string' && /^\d{4}-W\d{2}$/.test(m.weekly) ? m.weekly : null,
       ppg: +(res.pts / g).toFixed(1), rpg: +(res.reb / g).toFixed(1), apg: +(res.ast / g).toFixed(1), points: res.pts, retired_at: new Date(m.updatedAt || now).toISOString() });
     legacySum += legacy; if (hall !== 'no') hof++;
-    counted.push(m);
+    counted.push(m); scored.push(m);
     if (!best || legacy > best.legacy) best = { name, legacy };
   }
-  const careerCache: CareerXpCache = { ...careerCacheOf(counted), careers: (blob.careers as CareerMeta[]).filter(c => c && countsForCareerRewards(c)).length, retired: players.length, legacy: legacySum, hallOfFame: hof };
+  const careerCache: CareerXpCache = { ...careerCacheOf(counted), careers: (blob.careers as CareerMeta[]).filter(c => c && countsForCareerRewards(c)).length, retired: players.length, legacy: legacySum, hallOfFame: hof, old: careerOldXp(scored) };
   const readWithCareers = (k: string) => (k === 'cv-profile-careers' ? JSON.stringify(careerCache) : read(k));
 
   // Weekly results.

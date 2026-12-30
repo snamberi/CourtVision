@@ -3,6 +3,7 @@ import { franchiseSecrets } from '../relics/franchiseSecrets';
 import type { League } from '../simulation/league';
 import { isOfficialLeague, ACHIEVEMENT_BY_ID } from '../simulation/frontOffice';
 import { noteActivity } from '../retention/activity';
+import { replaceXp } from '../profile/xpPay';
 import { localRead, type Read } from '../lib/kv';
 
 /* Your GM legacy across every league played in this browser: achievements earned anywhere and career totals per
@@ -68,6 +69,9 @@ export function recordLeagueLegacy(saveId: string, name: string, league: League)
   const before = readLegacy();
   const after = mergeLeague(before, saveId, name, league);
   const strip = (l: GmLegacy) => JSON.stringify({ a: Object.fromEntries(Object.entries(l.achievements).map(([k, v]) => [k, v.saveIds])), l: Object.fromEntries(Object.entries(l.leagues).map(([k, v]) => [k, { ...v, updatedAt: 0 }])) });
+  // A season that just ended was paid by the clock (xpPay.ts), so what its record adds isn't paid again.
+  const was = before.leagues[saveId], is = after.leagues[saveId];
+  if (is && is.seasons === (was?.seasons ?? 0) + 1) replaceXp('gm', 60 + is.wins - (was?.wins ?? 0) + 300 * (is.titles - (was?.titles ?? 0)));
   if (strip(before) !== strip(after)) write(after);
   noteLegacyActivity(before, after, saveId, league);
   const secrets = franchiseSecrets(league);

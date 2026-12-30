@@ -27,6 +27,7 @@ import { track, trackOnce } from '../../analytics/track';
 import { noteWeekRun } from '../../retention/weekLog';
 import '../hunt/hunt.css';
 import { relicRunOpts } from '../../relics/apply';
+import { payXp } from '../../profile/xpPay';
 import { rewardRun, storySpins, storySecret, storyRewardKey } from '../../relics/rewards';
 import { loadRelics, saveRelics, grantReward } from '../../relics/relics';
 import { RelicReward } from '../relics/RelicReward';
@@ -69,6 +70,7 @@ export function StoryMode({ onExit }: { onExit: () => void }) {
     }
     if (s && s.done && prev && !prev.done) {
       const xpBefore = totalXp();
+      payXp('story');
       const e = storyEnding(s);
       setEndings(recordEnding(e.tier, e.id));
       rewardRun(storyRewardKey(s), storySpins(e.tier), { secret: storySecret(e.tier), why: 'Story Mode' });

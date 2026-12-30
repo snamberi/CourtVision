@@ -7,6 +7,7 @@ import { ballerOf, playStreet, ratingsBaller, myBaller, type Baller, type Street
 import { loadOne, saveOne, noteOne, eventTag, ONE_EVENT, type OneRecord } from '../../arcade/oneOnOne';
 import { cleanRatings } from '../../profile/myRatings';
 import { feetInches } from '../../career/categories';
+import { payXp } from '../../profile/xpPay';
 import { noteHolidayFinish } from '../../retention/holiday';
 import { celebrate } from '../../fx/effects';
 import { PlayerAvatar } from '../PlayerAvatar';
@@ -67,7 +68,7 @@ export function OneOnOne({ h }: { h: NbaHistory }) {
     if (!opp) return;
     const g = playStreet([mine], [opp.b], 11, Math.floor(Math.random() * 1e9), opp.kind === 'nba' ? 1 : undefined);
     const won = g.winner === 0;
-    noteHolidayFinish(won, eventTag(rec));
+    payXp('quick'); noteHolidayFinish(won, eventTag(rec));
     const next = noteOne(rec, { kind: opp.kind, id: opp.id }, won);
     saveOne(next); setRec(next);
     setGame(g); setRevealed(false);

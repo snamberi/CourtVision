@@ -61,8 +61,8 @@ import { ShareCardButton } from '../ShareCardButton';
 import { FramedAvatar } from '../AvatarFrame';
 import { useAvatar } from '../UserAvatar';
 import '../hunt/hunt.css';
-import { noteFeaturedXp } from '../../retention/modeOfWeek';
-import { perfectRunXp, totalXp } from '../../profile/profile';
+import { payXp } from '../../profile/xpPay';
+import { totalXp } from '../../profile/profile';
 import './perfect.css';
 import { DraftBattle, BattleSetup } from './DraftBattle';
 import { NextStep, type NextRun } from './NextStep';
@@ -98,21 +98,20 @@ export function PerfectChallenge({ onExit, onCareer }: { onExit: () => void; /**
     setRunState(r);
     savePerfectRun(r);
     if (r && r.stage === 'done' && prev?.stage !== 'done' && isFreeMode(r.mode)) {
-      // What If and Fun: just for fun. Their own best-season book, nothing else.
-      setRecords(recordPerfect(r));
+      // What If and Fun: just for fun. Their own best-season book, and XP for the time at the easiest rate.
+      setRecords(recordPerfect(r)); payXp('perfect', 0);
       const s = summary(r);
       noteHolidayFinish(s.champion, `p820-${r.seed}-${r.mode}`);
       trackOnce(`p820-${r.seed}-${r.mode}`, 'mode_finish', { mode: 'perfect', variant: r.whatIf?.kind ?? r.mode, wins: s.w, champion: s.champion });
     } else if (r && r.stage === 'done' && prev?.stage !== 'done') {
       const xpBefore = totalXp();
-      setRecords(recordPerfect(r));
+      setRecords(recordPerfect(r)); payXp('perfect', r.level);
       const s = summary(r);
       rewardRun(perfectRewardKey(r), perfectSpins(s), { secret: perfectSecret(s), why: '82-0 Challenge' });
       noteWeekRecords(noteRunHighs('perfect', r.highs).length);
       noteWeekRun('perfect', { score: s.score, line: `${s.w}-${s.l}${s.champion ? ', champions' : ''}`, won: s.champion }, `p820-${r.seed}-${r.mode}`);
       const fmvp = s.champion ? runMvp(r.finalsLines) : null;
       if (fmvp) noteFinalsMvp({ name: fmvp.name, record: `${s.w}-${s.l}`, pts: fmvp.pts, g: fmvp.g });
-      noteFeaturedXp('perfect', `p820-${r.seed}-${r.mode}`, perfectRunXp({ champion: s.champion, perfectSeason: s.perfectSeason, perfect98: s.perfectSeason && s.perfectPlayoffs, daily: !!r.daily }));
       window.dispatchEvent(new Event(FEATS_EVENT));
       noteHolidayFinish(s.champion, `p820-${r.seed}-${r.mode}`);
       trackOnce(`p820-${r.seed}-${r.mode}`, 'mode_finish', { mode: 'perfect', variant: r.mode, daily: !!r.daily, wins: s.w, champion: s.champion });
@@ -123,7 +122,7 @@ export function PerfectChallenge({ onExit, onCareer }: { onExit: () => void; /**
   const [battle, setBattleState] = useState<Battle | null>(loadBattle);
   const [battleSetup, setBattleSetup] = useState(false);
   const setBattle = (b: Battle | null) => {
-    if (b && b.stage === 'done' && battle?.stage !== 'done') { recordBattle(b); noteHolidayFinish(battleWinner(b) === 0, `battle-${b.seed}`); track('mode_finish', { mode: 'perfect', variant: 'battle', rival: b.rival }); }
+    if (b && b.stage === 'done' && battle?.stage !== 'done') { recordBattle(b); payXp('perfect'); noteHolidayFinish(battleWinner(b) === 0, `battle-${b.seed}`); track('mode_finish', { mode: 'perfect', variant: 'battle', rival: b.rival }); }
     setBattleState(b); saveBattle(b);
   };
   // A duel link: start the challenger's exact run (asking first if a run is going).

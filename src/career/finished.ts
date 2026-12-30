@@ -17,7 +17,7 @@ const COUNTED = ['gamesPlayed', 'points', 'oreb', 'dreb', 'ast', 'stl', 'blk'] a
 export function careerSummary<T>(career: T): T {
   const c = career as unknown as CareerMeta;
   if (c?.status !== 'retired' || c.summary || !Array.isArray(c.years)) return career;
-  const optional = Object.fromEntries((['mode', 'weekly', 'draftYear', 'difficulty', 'setup', 'cloudOwner'] as const).flatMap(k => (c[k] === undefined ? [] : [[k, c[k]]])));
+  const optional = Object.fromEntries((['mode', 'weekly', 'draftYear', 'difficulty', 'setup', 'cloudOwner', 'paid'] as const).flatMap(k => (c[k] === undefined ? [] : [[k, c[k]]])));
   return {
     version: 1, id: c.id, createdAt: c.createdAt, updatedAt: c.updatedAt, status: c.status, playerId: c.playerId, identity: c.identity, retired: c.retired, ...optional,
     // Empty, so that an older version of the game can still open it.

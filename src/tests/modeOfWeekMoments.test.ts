@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, beforeEach } from 'vitest';
-import { modeOfWeek, noteFeaturedXp, readBonusLog, bonusXp, mergeBonusLog, FEATURED_ROTATION, WEEKLY_BONUS_CAP, BONUS_XP_KEY } from '../retention/modeOfWeek';
+import { modeOfWeek, addFeaturedXp, readBonusLog, bonusXp, mergeBonusLog, FEATURED_ROTATION, WEEKLY_BONUS_CAP, BONUS_XP_KEY } from '../retention/modeOfWeek';
 import { weekKey } from '../retention/week';
 import { xpParts } from '../profile/profile';
 import { mergeValue } from '../cloud/merge';
@@ -22,15 +22,16 @@ describe('Mode of the Week', () => {
     expect(weeks[0]).not.toBe(weeks[1]);
   });
 
-  it('doubles a finished run only in the featured mode, once per run, capped per week', () => {
+  it('doubles what the featured mode pays, in one entry per device and week, capped per week', () => {
     const now = new Date();
     const featured = modeOfWeek(weekKey(now));
     const other = FEATURED_ROTATION.find(m => m !== featured)!;
-    expect(noteFeaturedXp(other, 'x-1', 500, now)).toBe(0);
-    expect(noteFeaturedXp(featured, 'run-1', 500, now)).toBe(500);
-    expect(noteFeaturedXp(featured, 'run-1', 500, now)).toBe(0);
-    for (let i = 2; i < 12; i++) noteFeaturedXp(featured, `run-${i}`, 500, now);
-    expect(bonusXp(readBonusLog())).toEqual({ xp: WEEKLY_BONUS_CAP, runs: 11 });
+    expect(addFeaturedXp(other, 'pc', 500, now)).toBe(0);
+    expect(addFeaturedXp(featured, 'pc', 500, now)).toBe(500);
+    expect(addFeaturedXp(featured, 'pc', 250, now)).toBe(250);
+    expect(bonusXp(readBonusLog())).toEqual({ xp: 750, runs: 1 });
+    for (let i = 2; i < 12; i++) addFeaturedXp(featured, 'phone', 500, now);
+    expect(bonusXp(readBonusLog())).toEqual({ xp: WEEKLY_BONUS_CAP, runs: 2 });
     expect(xpParts().find(p => p.id === 'bonus')?.xp).toBe(WEEKLY_BONUS_CAP);
     const merged = mergeBonusLog(readBonusLog(), { other: { xp: 10, week: '2026-W01', mode: 'career' } });
     expect(Object.keys(merged)).toContain('other');
