@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { League } from '../simulation/league';
 import type { PlayerSeason } from '../simulation/types';
 import { calculateOverall } from '../simulation/engine/overall';
@@ -7,7 +7,8 @@ import { resolveTeamIdentity } from '../simulation/teamIdentity';
 import { PlayerAvatar } from './PlayerAvatar';
 import { PixelTrophy } from './PixelTrophy';
 import { TeamLogo } from './TeamLogo';
-import { celebrate } from '../fx/effects';
+import { celebrate, shake } from '../fx/effects';
+import { audioCue } from '../audio/gameAudio';
 import { TitleParade } from './parade/TitleParade';
 import { paradeId } from '../relics/parades';
 
@@ -34,6 +35,8 @@ export function ChampionshipCelebration({ league, info, onClose, onSelectPlayer,
   const team = league.teams.find(t => t.teamId === info.teamId);
   const identity = team ? resolveTeamIdentity(team) : null;
   const dialog = useRef<HTMLDivElement>(null);
+  // Your title: the trophy waits on its stand until you have your star lift it.
+  const [lifted, setLifted] = useState(false);
   useEffect(() => { dialog.current?.focus(); }, []);
   // Confetti cannons in the champions' colors as the curtain rises (skipped for reduced motion).
   const primary = identity?.primary, secondary = identity?.secondary;
@@ -96,12 +99,13 @@ export function ChampionshipCelebration({ league, info, onClose, onSelectPlayer,
           <div className="cc-row cc-front">
             <div className="cc-side">{front.left.map((id, i) => person(id, 70, i + 1, i % 2 === 0))}</div>
             {center && <div className="cc-fmvp">
-              {!info.fmvpOtherTeam && <span className="cc-fmvp-trophy"><PixelTrophy award="fmvp" size={44} title="Finals MVP trophy" /></span>}
+              {lifted ? <span className="cc-fmvp-trophy cc-hoist"><PixelTrophy award="champion" size={64} title="Championship trophy" /></span>
+                : !info.fmvpOtherTeam && <span className="cc-fmvp-trophy"><PixelTrophy award="fmvp" size={44} title="Finals MVP trophy" /></span>}
               {person(center, 90, 0, true)}
             </div>}
             <div className="cc-side">{front.right.map((id, i) => person(id, 70, i + 2, i % 2 === 1))}</div>
           </div>
-          <div className="cc-trophy-stand"><PixelTrophy award="champion" size={64} title="Championship trophy" className="cc-cup" /><span className="cc-riser" /></div>
+          <div className="cc-trophy-stand">{lifted ? !info.fmvpOtherTeam && <PixelTrophy award="fmvp" size={44} title="Finals MVP trophy" /> : <PixelTrophy award="champion" size={64} title="Championship trophy" className="cc-cup" />}<span className="cc-riser" /></div>
         </div>
         <div className="cc-floor" aria-hidden="true" />
         <div className="cc-confetti" aria-hidden="true">{confetti.map((c, i) => <i key={i} style={{ left: `${c.left}%`, width: c.size, height: c.size, background: c.color, animationDelay: `${c.delay}s`, animationDuration: `${c.dur}s` }} />)}</div>
@@ -110,7 +114,8 @@ export function ChampionshipCelebration({ league, info, onClose, onSelectPlayer,
         {info.seriesLine && <p>{info.seriesLine}</p>}
         {fmvp && <p className="cc-fmvp-line"><PixelTrophy award="fmvp" size={16} /> Finals MVP: <button className="link-button" onClick={() => onSelectPlayer?.(fmvp)}>{fmvp}</button>{info.fmvpOtherTeam ? ` of the ${info.fmvpOtherTeam.name}, in defeat` : ''}{info.fmvpLine ? ` · ${info.fmvpLine}` : ''}</p>}
         {yours && <TitleParade title={{ id: paradeId(league.origin?.seed, team.teamId, info.season), team: team.name, year: formatSeasonYear(info.season), primary: identity.primary, secondary: identity.secondary }} />}
-        <button className="primary" onClick={onClose}>Continue</button>
+        {yours && !lifted && <button className="primary" onClick={() => { setLifted(true); audioCue('reward'); shake(dialog.current, 'big'); celebrate([identity.primary, identity.secondary, '#ffd166', '#f4f0e6']); }}>Lift the trophy</button>}
+        <button className={yours && !lifted ? '' : 'primary'} onClick={onClose}>Continue</button>
       </div>
     </div>
   </div>;

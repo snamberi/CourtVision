@@ -8,15 +8,17 @@ export interface FranchiseOptions {
   winChance: boolean;
   /** How many of this season's games the list goes back. */
   stripGames: number;
+  /** The result and its big moments after your games. */
+  gameNights: boolean;
 }
-const DEFAULTS: FranchiseOptions = { gamesStrip: true, winChance: true, stripGames: 20 };
+const DEFAULTS: FranchiseOptions = { gamesStrip: true, winChance: true, stripGames: 20, gameNights: true };
 const KEY = 'cv-franchise-options';
 const listeners = new Set<() => void>();
 
 function read(): FranchiseOptions {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<FranchiseOptions>;
-    return { gamesStrip: saved.gamesStrip !== false, winChance: saved.winChance !== false, stripGames: [10, 20, 82].includes(saved.stripGames ?? 0) ? saved.stripGames! : DEFAULTS.stripGames };
+    return { gamesStrip: saved.gamesStrip !== false, winChance: saved.winChance !== false, gameNights: saved.gameNights !== false, stripGames: [10, 20, 82].includes(saved.stripGames ?? 0) ? saved.stripGames! : DEFAULTS.stripGames };
   } catch { return DEFAULTS; }
 }
 let current: FranchiseOptions | null = null;

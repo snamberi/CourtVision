@@ -171,6 +171,11 @@
 .cc-fmvp { position: relative; top: -18px; margin: 0 8px; animation: cc-lift 1.2s steps(4) infinite; }
 .cc-fmvp .cc-player { animation: none; }
 .cc-fmvp-trophy { position: absolute; left: 50%; top: -39px; z-index: 3; transform: translateX(-50%); filter: drop-shadow(0 0 8px var(--c-shadow-ffd166cc, rgba(255, 209, 102, .8))); }
+/* Your star takes the trophy off its stand and holds it overhead. */
+.cc-fmvp-trophy.cc-hoist { top: -60px; animation: cc-hoist .9s steps(9) both; }
+@keyframes cc-hoist { from { transform: translate(-50%, 150px) scale(.8); } 70% { transform: translate(-50%, -12px) scale(1.12); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .cc-fmvp-trophy.cc-hoist { animation: none; } }
+:root.reduce-motion .cc-fmvp-trophy.cc-hoist { animation: none; }
 .cc-trophy-stand { position: relative; z-index: 4; display: flex; flex-direction: column; align-items: center; margin-top: -40px; }
 .cc-cup { filter: drop-shadow(0 0 14px var(--c-shadow-ffd166bf, rgba(255, 209, 102, .75))); animation: an-glint 1.8s steps(4) infinite; }
 .cc-riser { display: block; width: 96px; height: 12px; margin-top: -2px; background: var(--c-bg-2a3546, #2a3546); border-top: 4px solid var(--c-border-405b79, #405b79); box-shadow: 3px 3px 0 var(--c-shadow-000000, #000); }

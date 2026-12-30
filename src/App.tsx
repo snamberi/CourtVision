@@ -88,6 +88,7 @@ import { lessonStatuses, LESSONS, type HintId, type Lesson } from './tutorial/le
 import { hintStep, tourSteps } from './tutorial/guide';
 import { PHASE_NAMES, seasonRoadMap } from './tutorial/roadmap';
 import { FranchiseContext } from './components/FranchiseContext';
+import { nextPostseasonGame, playToTeamGame } from './simulation/bigGames';
 import { GamesStrip } from './components/GamesStrip';
 import { CapOptions, DisplayOptions, SeasonOptions } from './components/LeagueOptions';
 import { BoxScoreEditor, GodPlayerActions, GodTeamActions } from './components/GodTools';
@@ -291,6 +292,7 @@ const LegendsPage = lazy(() => import('./components/LegendsPage').then(m => ({ d
 const CodeMode = lazy(() => import('./components/CodeMode').then(m => ({ default: m.CodeMode })));
 const ImportPage = lazy(() => import('./components/ImportPage').then(m => ({ default: m.ImportPage })));
 const TeamRosterPage = lazy(() => import('./components/TeamRosterPage').then(m => ({ default: m.TeamRosterPage })));
+const GameNights = lazy(() => import('./components/nights/GameNights').then(m => ({ default: m.GameNights })));
 const PlayoffsPage = lazy(() => import('./components/PlayoffsPage').then(m => ({ default: m.PlayoffsPage })));
 const YourTeamPage = lazy(() => import('./components/YourTeamPage').then(m => ({ default: m.YourTeamPage })));
 const FastEditPage = lazy(() => import('./components/FastEditPage').then(m => ({ default: m.FastEditPage })));
@@ -488,12 +490,17 @@ function App() {
       seriesLine: finals && loser ? `Won the Finals ${wins}–${losses} over the ${name(loser)}` : undefined };
   }, []);
   // The moment a champion is crowned, raise the trophy (once per bracket; replayable from Awards and Playoffs).
+  // The last game's result comes first, when it's on screen.
+  const nightOpen = useRef(false), quietNight = useRef(false);
+  const [nightsClosed, setNightsClosed] = useState(0);
+  const [playoffReplay, setPlayoffReplay] = useState<{ n: number; game: GameResult; start?: number } | null>(null);
   useEffect(() => {
+    if (nightOpen.current) return;
     if (screen !== 'app' || !playoffBracket?.championTeamId || playoffBracket.celebrated) return;
     const info = celebrationFor(playoffBracket, league);
     setLeague(l => l.playoffBracket ? { ...l, playoffBracket: { ...l.playoffBracket, celebrated: true } } : l);
     if (info) setCelebration(info);
-  }, [screen, playoffBracket, league, celebrationFor]);
+  }, [screen, playoffBracket, league, celebrationFor, nightsClosed]);
   const replayCelebration = playoffBracket?.championTeamId ? () => setCelebration(celebrationFor(playoffBracket, league)) : undefined;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importMessage, setImportMessage] = useState<string | null>(null);
@@ -1336,6 +1343,8 @@ function App() {
       setTab('allStarWeekend');
       return;
     }
+    // A game you're about to watch keeps its score to itself.
+    if (watch) quietNight.current = true;
     const committed = applyLeagueAIPass(played, ready.extras);
     // Watching your own team's game always lets you take over coaching; "Coach" just opens on the clipboard.
     // A game god mode has already decided can't be coached: another call would change how it ends.
@@ -1406,6 +1415,14 @@ function App() {
     const result = simulateFullPlayoffs(bracket, league, seed);
     setLeague({ ...result.league, playoffBracket: result.bracket });
   };
+
+  /** Your next postseason game, with every other series playing along. */
+  const playMyPlayoffGame = () => {
+    if (!controlledTeamId) return;
+    const result = playToTeamGame(playoffBracket ?? autoGeneratePlayoffBracket(league), league, controlledTeamId, 1000);
+    setLeague({ ...result.league, playoffBracket: result.bracket });
+  };
+  const myPostseason = controlledTeamId && league.seasonPhase === 'playoffs' && playoffBracket ? nextPostseasonGame(playoffBracket, controlledTeamId) : null;
 
   // One playoff game day: every series still going plays its next game.
   const playPlayoffGameDayAndUpdate = () => {
@@ -2190,6 +2207,7 @@ function App() {
         onBeginPlayoffs={beginPlayoffsPhase}
         playoffBracket={playoffBracket}
         onSimulateEntirePlayoffs={simulateEntirePlayoffsAndUpdate}
+        onPlayMyPlayoffGame={myPostseason ? { label: myPostseason, go: playMyPlayoffGame } : undefined}
         onPlayPlayoffGameDay={playPlayoffGameDayAndUpdate}
         onViewSeasonRecap={beginAwardsRecap}
         onContinueToDraft={beginDraftPhase}
@@ -2229,6 +2247,13 @@ function App() {
       {!ownerVerdict && frontOffice?.status === 'unemployed' && frontOffice.offers.length > 0 &&
         <Suspense fallback={null}><JobOffersDialog league={league} onAccept={acceptOffer} onSpectate={spectate} /></Suspense>}
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
+      {controlledTeamId && league.teams.some(t => t.teamId === controlledTeamId) && <Suspense fallback={null}><GameNights league={league} bracket={playoffBracket} saveId={activeSaveId} teamId={controlledTeamId}
+        busy={jobs.seasonSim.running || jobs.autoPlay.running} quiet={quietNight} open={nightOpen}
+        next={online || jobs.seasonSim.running || jobs.autoPlay.running ? undefined : myPostseason ? { label: myPostseason, go: playMyPlayoffGame }
+          : seasonPhase === 'regular_season' && !isDeadlineDayOpen(league) && (teamUnplayedCount ?? 0) > 0 ? { label: 'Next game', go: () => simulateGamesCount(1) } : undefined}
+        onBox={night => { if (night.gameId) { setViewedGameId(night.gameId); setBoxscoreSource('league'); setWatchNextResult(false); setTab('boxscore'); } else { setPlayoffReplay(p => ({ n: (p?.n ?? 0) + 1, game: night.result })); setTab('playoffs'); } }}
+        onWatch={(night, start) => { if (night.gameId) { setCoachSession(null); setViewedGameId(night.gameId); setBoxscoreSource('league'); setWatchStart(start); setWatchNextResult(true); setTab('boxscore'); } else { setPlayoffReplay(p => ({ n: (p?.n ?? 0) + 1, game: night.result, start })); setTab('playoffs'); } }}
+        onSelectPlayer={selectPlayer} onClosed={() => setNightsClosed(n => n + 1)} /></Suspense>}
       {celebration && <ChampionshipCelebration league={league} info={celebration} yours={celebration.teamId === controlledTeamId} onClose={() => setCelebration(null)} onSelectPlayer={id => { setCelebration(null); selectPlayer(id); }} />}
       {tourActive && tourStep != null && (
         <CoachGuide
@@ -2402,7 +2427,7 @@ function App() {
         {tab === 'playoffs' && (
           league.teams.length < 4
             ? <p className="empty-state">Need at least four teams for a playoff bracket.</p>
-            : <><PickemCard league={league} bracket={playoffBracket} saveId={activeSaveId} onChange={setLeague} onToast={m => pushToast(m, 'success')} /><PlayoffsPage league={league} onChange={setLeague} bracket={playoffBracket} onBracketChange={setPlayoffBracket} onCelebrate={replayCelebration} controlledTeamId={controlledTeamId} /></>
+            : <><PickemCard league={league} bracket={playoffBracket} saveId={activeSaveId} onChange={setLeague} onToast={m => pushToast(m, 'success')} /><PlayoffsPage key={playoffReplay?.n ?? 0} open={playoffReplay} onWatching={() => { quietNight.current = true; }} league={league} onChange={setLeague} bracket={playoffBracket} onBracketChange={setPlayoffBracket} onCelebrate={replayCelebration} controlledTeamId={controlledTeamId} /></>
         )}
 
         {tab === 'finances' && (

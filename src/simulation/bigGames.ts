@@ -1,6 +1,6 @@
 import type { GameResult } from './boxscore';
 import type { PlayoffBracket, PlayoffSeries } from './playoffs';
-import { simulateNextPlayoffGame } from './playoffs';
+import { simulatePlayoffGameDay } from './playoffs';
 import type { League } from './league';
 
 /*
@@ -63,8 +63,8 @@ export function playoffOccasion(bracket: PlayoffBracket, game: GameResult, name:
 }
 
 /**
- * Plays the bracket forward until your team's next game has been played (other series' games in between are
- * simulated as they come). Returns that game, or null if your team is out or the bracket is done.
+ * Plays the bracket forward until your team's next game has been played, a game day at a time: every other series
+ * plays along, so nobody else's is over before yours begins. Returns that game, or null if your team is out or the bracket is done.
  */
 export function playToTeamGame(bracket: PlayoffBracket, league: League, teamId: string, seedBase = 1000): { bracket: PlayoffBracket; league: League; game: GameResult | null } {
   let b = bracket, l = league;
@@ -79,7 +79,7 @@ export function playToTeamGame(bracket: PlayoffBracket, league: League, teamId: 
     if (eliminated || (!alive && !waiting)) return { bracket: b, league: l, game: null };
     const before = new Map(b.rounds.flat().map(s => [s.id, s.games.length]));
     const beforePlayIn = new Set((b.playIn ?? []).filter(g => g.result).map(g => g.id));
-    const step = simulateNextPlayoffGame(b, l, seedBase);
+    const step = simulatePlayoffGameDay(b, l, seedBase);
     if (step.bracket === b) return { bracket: b, league: l, game: null };
     b = step.bracket; l = step.league;
     const series = b.rounds.flat().find(s => s.games.length > (before.get(s.id) ?? 0) && (s.teamAId === teamId || s.teamBId === teamId));
@@ -88,4 +88,16 @@ export function playToTeamGame(bracket: PlayoffBracket, league: League, teamId: 
     if (playIn?.result) return { bracket: b, league: l, game: playIn.result };
   }
   return { bracket: b, league: l, game: null };
+}
+
+/** What your next postseason game is called ("Play Game 5"), or null when your team has none left. */
+export function nextPostseasonGame(bracket: PlayoffBracket, teamId: string): string | null {
+  if (bracket.championTeamId) return null;
+  const mine = (x: { teamAId: string | null; teamBId: string | null }) => x.teamAId === teamId || x.teamBId === teamId;
+  const playIns = (bracket.playIn ?? []).filter(mine), all = bracket.rounds.flat().filter(mine);
+  if (playIns.some(g => !g.winnerTeamId)) return 'Play your play-in game';
+  const open = all.find(s => !s.winnerTeamId);
+  if (open) return `Play Game ${open.games.length + 1}`;
+  if (all.length ? all.some(s => s.winnerTeamId !== teamId) : !playIns.length || playIns.some(g => g.loserTeamId === teamId && g.kind !== '7v8')) return null;
+  return 'Play on to your next game';
 }

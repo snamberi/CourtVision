@@ -11,7 +11,8 @@ import { autoGeneratePlayoffBracket, simulateNextPlayoffGame, simulateFullPlayof
 import { PlayoffBracketView } from './PlayoffBracketView';
 import { StarIcon } from './Icons';
 import { SeriesPreview } from './SeriesPreview';
-import { playToTeamGame, playoffOccasion, roundName } from '../simulation/bigGames';
+import { SeriesStage } from './nights/SeriesStage';
+import { nextPostseasonGame, playToTeamGame, playoffOccasion, roundName } from '../simulation/bigGames';
 
 interface Props {
   league: League;
@@ -22,10 +23,14 @@ interface Props {
   onCelebrate?: () => void;
   /** The team you run: its series gets a panel and "watch your next game live". */
   controlledTeamId?: string | null;
+  /** A finished game to open on the court right away, from the night's result. */
+  open?: { game: GameResult; start?: number } | null;
+  /** The next game played is one to watch: keep its score to yourself. */
+  onWatching?: () => void;
 }
 
-export function PlayoffsPage({ league, onChange, bracket, onBracketChange, onCelebrate, controlledTeamId = null }: Props) {
-  const [watched, setWatched] = useState<GameResult | null>(null);
+export function PlayoffsPage({ league, onChange, bracket, onBracketChange, onCelebrate, controlledTeamId = null, open = null, onWatching }: Props) {
+  const [watched, setWatched] = useState<GameResult | null>(open?.game ?? null);
   const [selected, setSelected] = useState<string | null>(null);
   // The series reel: the best moments of every game of one series, back to back.
   const [seriesReel, setSeriesReel] = useState<{ series: PlayoffSeries; game: number } | null>(null);
@@ -42,6 +47,7 @@ export function PlayoffsPage({ league, onChange, bracket, onBracketChange, onCel
   const simOne = (watch = false) => {
     if (!bracket) return;
     const step = simulateNextPlayoffGame(bracket, league, 1000);
+    if (watch) onWatching?.();
     onBracketChange(step.bracket);
     onChange({ ...step.league, playoffBracket: step.bracket });
     if (watch) {
@@ -59,12 +65,13 @@ export function PlayoffsPage({ league, onChange, bracket, onBracketChange, onCel
     onChange({ ...step.league, playoffBracket: step.bracket });
   };
   // Plays other series' games as they come until your team's next game is done, then opens it on the court.
-  const watchMine = () => {
+  const playMine = (watch: boolean) => {
     if (!bracket || !controlledTeamId) return;
     const step = playToTeamGame(bracket, league, controlledTeamId, 1000);
+    if (watch) onWatching?.();
     onBracketChange(step.bracket);
     onChange({ ...step.league, playoffBracket: step.bracket });
-    if (step.game) setWatched(step.game);
+    if (watch && step.game) setWatched(step.game);
   };
   const mySeries = bracket && controlledTeamId ? [...bracket.rounds.flat()].reverse().find(s => s.teamAId === controlledTeamId || s.teamBId === controlledTeamId) ?? null : null;
   const myAlive = !!mySeries && (!mySeries.winnerTeamId || (mySeries.winnerTeamId === controlledTeamId && !bracket?.championTeamId));
@@ -130,33 +137,23 @@ export function PlayoffsPage({ league, onChange, bracket, onBracketChange, onCel
         home={{ teamId: g.homeTeamId, name: teamName(g.homeTeamId) }} away={{ teamId: g.awayTeamId, name: teamName(g.awayTeamId) }}
         homeRoster={league.teams.find(t => t.teamId === g.homeTeamId)?.seasons} awayRoster={league.teams.find(t => t.teamId === g.awayTeamId)?.seasons} /></div>;
   }
-  if (watched) return <div className="playoffs-page"><button onClick={() => setWatched(null)}>Back to Playoffs</button><GameBoxScorePage key={`${watched.homeTeamId}-${watched.awayTeamId}-${watched.seed}`} initialWatch game={watched} occasion={bracket ? playoffOccasion(bracket, watched, teamName) : null} home={{teamId:watched.homeTeamId,name:teamName(watched.homeTeamId)}} away={{teamId:watched.awayTeamId,name:teamName(watched.awayTeamId)}} homeRoster={league.teams.find(t=>t.teamId===watched.homeTeamId)?.seasons} awayRoster={league.teams.find(t=>t.teamId===watched.awayTeamId)?.seasons} rivalry={rivalryBadge(league,watched.homeTeamId,watched.awayTeamId)}/></div>;
+  if (watched) return <div className="playoffs-page"><button onClick={() => setWatched(null)}>Back to Playoffs</button><GameBoxScorePage key={`${watched.homeTeamId}-${watched.awayTeamId}-${watched.seed}`} initialWatch={!open || open.game !== watched || open.start != null} watchStart={open?.game === watched ? open.start : undefined} game={watched} occasion={bracket ? playoffOccasion(bracket, watched, teamName) : null} home={{teamId:watched.homeTeamId,name:teamName(watched.homeTeamId)}} away={{teamId:watched.awayTeamId,name:teamName(watched.awayTeamId)}} homeRoster={league.teams.find(t=>t.teamId===watched.homeTeamId)?.seasons} awayRoster={league.teams.find(t=>t.teamId===watched.awayTeamId)?.seasons} rivalry={rivalryBadge(league,watched.homeTeamId,watched.awayTeamId)}/></div>;
   return (
     <div className="playoffs-page">
       <SeasonHeading title="Playoffs" art="legends" />
       {myAlive && controlledTeamId && opponentId && franchiseRoleOf(league) !== 'gm' && <PlayoffGamePlan league={league} teamId={controlledTeamId} opponentId={opponentId} onChange={onChange} />}
-      {mySeries && <section className={`my-series${mySeries.winnerTeamId && mySeries.winnerTeamId !== controlledTeamId ? ' out' : ''}`} aria-label="Your series">
-        <span className="pixel-eyebrow">YOUR SERIES · {roundName(bracket!, mySeries.round).toUpperCase()}</span>
-        <div className="my-series-score">
-          <span><TeamLink name={teamName(mySeries.teamAId)} /> <b>{mySeries.teamAWins}</b></span><i>–</i><span><b>{mySeries.teamBWins}</b> <TeamLink name={teamName(mySeries.teamBId)} /></span>
-        </div>
-        <div className="my-series-games">{Array.from({ length: mySeries.gamesToWin * 2 - 1 }, (_, i) => {
-          const g = mySeries.games[i];
-          const won = g && (g.homeScore > g.awayScore ? g.homeTeamId : g.awayTeamId) === controlledTeamId;
-          return <button key={i} className={`series-chip${g ? (won ? ' won' : ' lost') : ''}${i === 6 ? ' game7' : ''}`} disabled={!g} onClick={() => g && setWatched(g)} title={g ? `Game ${i + 1}: ${teamName(g.homeTeamId)} ${g.homeScore}–${g.awayScore} ${teamName(g.awayTeamId)}` : `Game ${i + 1}`}>
-            <small>G{i + 1}</small>{g ? `${won ? 'W' : 'L'} ${Math.max(g.homeScore, g.awayScore)}-${Math.min(g.homeScore, g.awayScore)}` : '—'}
-          </button>;
-        })}</div>
-        {myAlive && !bracket?.championTeamId && <button className="primary" onClick={watchMine}>▶ Watch your next game live</button>}
-      </section>}
+      {mySeries && controlledTeamId && <SeriesStage league={league} bracket={bracket!} series={mySeries} teamId={controlledTeamId} onOpenGame={setWatched}
+        onPlay={myAlive ? () => playMine(false) : undefined} onWatchLive={myAlive ? () => playMine(true) : undefined} />}
+      {mySeries && mySeries.winnerTeamId === controlledTeamId && !bracket?.championTeamId && <p className="hint-text">Next: {roundName(bracket!, mySeries.round + 1)}. <button className="link-button" onClick={() => playMine(false)}>Play on to your next game</button></p>}
       {mySeries && mySeries.games.length === 0 && !mySeries.winnerTeamId && <SeriesPreview league={league} series={mySeries} round={roundName(bracket!, mySeries.round)} />}
 
       {bracket && !bracket.championTeamId && (
         <div className="league-controls">
-          <button className="primary" onClick={() => simOne(true)}>Watch Next Game</button>
+          {!mySeries && controlledTeamId && nextPostseasonGame(bracket, controlledTeamId) && <button className="primary" onClick={() => playMine(false)}>{nextPostseasonGame(bracket, controlledTeamId)}</button>}
+          <button onClick={() => simOne(true)}>Watch Next Game</button>
           <button onClick={simDay} title="Every series still going plays its next game">{pendingPlayIn ? 'Play Next Play-In Games' : 'Play 1 Game (every series)'}</button>
           <button onClick={simRound}>{pendingPlayIn ? 'Simulate Play-In' : 'Simulate Current Round'}</button>
-          <button className="primary" onClick={simAll}>Simulate Entire Playoffs</button>
+          <button className={myAlive ? '' : 'primary'} onClick={simAll}>Simulate Entire Playoffs</button>
         </div>
       )}
 

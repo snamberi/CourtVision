@@ -195,6 +195,11 @@ export function DisplayOptions({ flow }: { flow: FlowToggle[] }) {
         <Check on={options.winChance} set={winChance => setFranchiseOptions({ winChance })}>Show both teams' chance</Check>
       </Option>
     </div></section>
+    <section className="settings-card"><h2>After your games</h2><div className="lo-grid">
+      <Option name="Results and big moments" note={options.gameNights ? 'The score, your star, streaks, a clinched spot, records. One summary after a week or a month.' : 'Games end without a word.'}>
+        <Check on={options.gameNights} set={gameNights => setFranchiseOptions({ gameNights })}>Show them</Check>
+      </Option>
+    </div></section>
     <section className="settings-card"><h2>What plays itself</h2><div className="lo-grid">
       {flow.map(f => <Option key={f.id} name={f.label} note={f.note}><Check on={f.on} set={f.set}>{f.on ? 'On' : 'Off'}</Check></Option>)}
     </div></section>

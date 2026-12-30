@@ -2,7 +2,10 @@ import { useMemo } from 'react';
 import { computeConferenceStandings, computeStandings, hasConferenceStructure, type League, type LeagueTeam } from '../simulation/league';
 import { seasonMoment } from '../simulation/seasonMoment';
 import { ordinal } from '../lib/humanize';
+import { currentRun, heatOf } from '../simulation/gameNights';
+import { PixelIcon } from './PixelIcon';
 import { TeamLogo } from './TeamLogo';
+import './nights/gameNights.css';
 
 /** In the header on every Franchise page: your team, its record this season and where it stands, then the season, the
  * stage of the year and the date. It is the one place that says what year it is. */
@@ -17,10 +20,11 @@ export function FranchiseContext({ league, team, saveName }: { league: League; t
     const { wins, losses } = table[at];
     return { wins, losses, place: wins + losses ? `${ordinal(at + 1)}${split ? ` in the ${team.conferenceId === 'west' ? 'West' : 'East'}` : ''}` : '' };
   }, [league, team]);
+  const run = useMemo(() => team ? currentRun(league, team.teamId) : 0, [league, team]), heat = heatOf(run);
   return <div className="franchise-context">
     {team && <TeamLogo team={team} size={34} />}
     <div>
-      <p className="fc-team"><b>{team?.name ?? saveName}</b>{row && <strong aria-label={`${row.wins} wins, ${row.losses} losses this season`}>{row.wins}-{row.losses}</strong>}{row?.place && <span>{row.place}</span>}</p>
+      <p className="fc-team"><b>{team?.name ?? saveName}</b>{row && <strong aria-label={`${row.wins} wins, ${row.losses} losses this season`}>{row.wins}-{row.losses}</strong>}{heat > 0 && <em className={`fc-heat h${heat}`} title={`${run} wins in a row`} aria-label={`${run} wins in a row`}><PixelIcon name="flame" size={14} />{run}</em>}{row?.place && <span>{row.place}</span>}</p>
       <p className="fc-when"><b>{now.season}</b><span>{now.stage}</span>{now.date && <time dateTime={league.calendarDate}>{now.date.replace(/, \d{4}$/, '')}<span className="fc-year">{now.date.match(/, \d{4}$/)?.[0]}</span></time>}</p>
     </div>
   </div>;

@@ -54,6 +54,8 @@ export interface PlayButtonProps {
   onBeginPlayoffs: () => void;
   playoffBracket: PlayoffBracket | null;
   onSimulateEntirePlayoffs: () => void;
+  /** Your own next postseason game, while you're still in it. */
+  onPlayMyPlayoffGame?: { label: string; go: () => void };
   /** Plays one game in every series still going. */
   onPlayPlayoffGameDay?: () => void;
   onViewSeasonRecap: () => void;
@@ -256,9 +258,9 @@ export function PlayButton(props: PlayButtonProps) {
                 <button className="primary" onClick={() => doAndClose(onViewSeasonRecap)}>View Season Recap</button>
               ) : (
                 <>
-                  <p className="hint-text">Full round-by-round control is on the Playoffs page — this is the fast path.</p>
+                  {props.onPlayMyPlayoffGame && <button className="primary" onClick={() => doAndClose(props.onPlayMyPlayoffGame!.go)}>{props.onPlayMyPlayoffGame.label}</button>}
                   {props.onPlayPlayoffGameDay && <button onClick={() => doAndClose(props.onPlayPlayoffGameDay!)}>Play 1 Game (every series)</button>}
-                  <button className="primary" onClick={() => doAndClose(onSimulateEntirePlayoffs)}>Simulate Entire Playoffs</button>
+                  <button className={props.onPlayMyPlayoffGame ? '' : 'primary'} onClick={() => doAndClose(onSimulateEntirePlayoffs)}>Simulate Entire Playoffs</button>
                 </>
               )}
             </div>
