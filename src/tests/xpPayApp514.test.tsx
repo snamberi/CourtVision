@@ -57,7 +57,9 @@ describe('XP by the hour, in the real game', () => {
     expect(paidXp(readXpPay(), 'gm')).toBe(0);
     addUnpaid('gm', 240);
     await play();
-    await waitFor(() => expect(paidXp(readXpPay(), 'gm')).toBe(300), wait);
+    // 240 seconds are worth 300 XP; a slow machine adds the seconds the game itself took.
+    await waitFor(() => expect(paidXp(readXpPay(), 'gm')).toBeGreaterThanOrEqual(300), wait);
+    expect(paidXp(readXpPay(), 'gm')).toBeLessThan(450);
     expect(unpaidSeconds('gm')).toBe(0);
   }, 120_000);
 });

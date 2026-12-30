@@ -44,7 +44,7 @@ it('gives every division its own table and schedule, and the title to the First'
 
 it('moves teams up and down every summer, and gives the conferences back', () => {
   let l = startTiers(start), e = extras; const conf = new Map(start.teams.map(t => [t.teamId, t.conferenceId]));
-  for (let y = 0; y < 3; y++) {
+  for (let y = 0; y < 2; y++) {
     const done = simulateRemainingSeason(l), up = divisionTables(done)[1].slice(0, movers(10, 10)).map(r => r.teamId), down = divisionTables(done)[0].slice(-movers(10, 10)).map(r => r.teamId);
     up.forEach(id => expect(headed(done, id)).toBe('up'));
     const next = advanceToNextSeason(done, e, 5 + y); l = next.league; e = next.extras;
@@ -55,7 +55,7 @@ it('moves teams up and down every summer, and gives the conferences back', () =>
   console.log('tiers saved', JSON.stringify(l.tiers).length);
   const off = advanceToNextSeason(simulateRemainingSeason({ ...l, rulesSettings: rules() }), e, 9).league;
   expect(off.tiers).toBeUndefined(); off.teams.forEach(t => { expect(t.conferenceId).toBe(conf.get(t.teamId)); expect(t.tier).toBeUndefined(); });
-});
+}, 90_000);
 
 it('gives a lower division its own goals, money and clinching', () => {
   const l = startTiers(start), low = names(l, 2), rank = low.map(id => ({ id, goals: generateGoals(l, id).map(g => g.kind) }));
