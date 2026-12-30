@@ -115,7 +115,7 @@ export function GameNight({ league, teamId, span, next, onBox, onWatch, onSelect
       </button>}
       {shot && <p className="night-shot"><PixelIcon name="hoop" size={18} /><span>{shot.text}.</span><button type="button" className="page-side" onClick={() => onWatch(night, shot.possession)}>Watch the shot</button></p>}
       {one && isNewScore(league, one.result) && <p className="night-shot"><PixelIcon name="star" size={18} /><span>The first {Math.max(one.us, one.them)}-{Math.min(one.us, one.them)} in your league's history.</span></p>}
-      {one && <WhyResult result={one.result} team={team} onFix={onFix} />}
+      {one && <WhyResult result={one.result} team={team} rival={other?.name} onFix={onFix} />}
       {rest.length > 0 && <ul className="night-moments">{rest.map(m => <li key={m.kind + m.title} className={m.kind}><PixelIcon name={ICON[m.kind]} size={20} /><span><b>{m.title}</b> {m.detail}</span></li>)}</ul>}
       <div className="night-actions">
         {next && <button type="button" className="page-main" data-dialog-focus onClick={next.go}>{next.label}</button>}

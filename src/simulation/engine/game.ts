@@ -1,6 +1,7 @@
+import { benchOf, commandsFor, readEdge, readsFor, rivalRead, type RivalMove } from './rivalCoach';
 import { playbackFromPossession } from '../gamePlayback';
 import { recordsTendencies } from '../../history/datasetInfo';
-import { withScoringOptions } from '../scoringOptions';
+import { setScoringOption, withScoringOptions } from '../scoringOptions';
 import { topPlaysFor } from '../highlights';
 import type { GameSettings, PlayerId, PlayerSeason, Badge } from '../types';
 import type { CoachTendencies } from '../league';
@@ -60,6 +61,8 @@ export interface SimulateGameOptions {
   /** Watch-and-coach decisions. Each applies from `atPossession` onward, so every earlier possession
    * (same seed, same inputs) replays bit-for-bit identically and the live replay never jumps. */
   liveCoaching?: LiveCoachingCommand[];
+  /** The team whose coach reads the game and adjusts to what is hurting it (rivalCoach.ts). */
+  rivalCoach?: string;
 }
 
 export type LivePace = 'slow' | 'normal' | 'fast';
@@ -258,6 +261,11 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
   // Live coaching overrides (none unless a person is coaching this game while watching it).
   const commands = [...(opts.liveCoaching ?? [])].sort((a, b) => a.atPossession - b.atPossession);
   const applied = new Set<LiveCoachingCommand>();
+  // The coach on the other bench (none unless you play this one).
+  const rivalIsHome = opts.rivalCoach === home.teamId, rival = rivalIsHome ? home : opts.rivalCoach === away.teamId ? away : undefined;
+  const rivalSkill = rival?.coachIdentity?.profile?.attributes.adjustments ?? 50, reads = rival ? readsFor(rivalSkill) : [], rivalMoves: RivalMove[] = [];
+  let edge: { closeout: number; rim: number } | null = null;
+  let bench = benchOf((rivalIsHome ? homeCoach : awayCoach).defensiveScheme, rival?.doubleTargetId), sinceRead: { yours: number; star: number } | null = null;
   const livePace: Record<string, LivePace> = {};
   let homeDefenseCoach = homeCoach, awayDefenseCoach = awayCoach;
   const livePlay: Record<string, PlayCall | undefined> = {};
@@ -370,6 +378,21 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
     let previousAway: string[] = [];
     while (clock > 0) {
       const timeoutEvents: string[] = [];
+      if (rival && reads.length && !secondChance && elapsed / totalSeconds >= reads[0] && humanFrom[rival.teamId] == null) {
+        while (reads.length && elapsed / totalSeconds >= reads[0]) reads.shift();
+        const his = rivalIsHome ? homeBox : awayBox, yours = rivalIsHome ? awayBox : homeBox;
+        const read = rivalRead(bench, his, yours, Math.max(.1, Math.min(1, elapsed / totalSeconds)), sinceRead);
+        for (const m of read.moves) rivalMoves.push({ ...m, q: q + 1, at: loggedPossessions });
+        commands.push(...commandsFor(rival.teamId, loggedPossessions, bench, read.next));
+        if (read.next.hot !== bench.hot) {
+          // He becomes the first option from here on.
+          const first = withScoringOptions(rival.seasons, setScoringOption(rival.scoringOptions, read.next.hot!, 1));
+          for (const s of first) { (rivalIsHome ? homeBySeasonId : awayBySeasonId).set(s.playerId, s); playerCache.delete(s.playerId); }
+          homeIds = awayIds = undefined;
+        }
+        edge = readEdge(read.next, rivalSkill);
+        bench = read.next; sinceRead = { yours: yours.points, star: read.star };
+      }
       for (const cmd of commands) {
         if (applied.has(cmd) || cmd.atPossession > loggedPossessions) continue;
         applied.add(cmd);
@@ -477,6 +500,7 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
       // A team on a run plays with a little extra confidence.
       let possessionMods = offenseIsHome ? hMods : aMods;
       if (run.teamId === offenseTeamId && run.points >= MOMENTUM_RUN) possessionMods = { ...possessionMods, shot: { ...possessionMods.shot, offensiveEfficiency: possessionMods.shot.offensiveEfficiency * (1 + Math.min(0.03, (run.points - 6) * 0.004)) } };
+      if (edge && defenseTeamId === rival?.teamId) possessionMods = { ...possessionMods, shot: { ...possessionMods.shot, closeoutEffectiveness: possessionMods.shot.closeoutEffectiveness * edge.closeout, interiorDefenseImpact: possessionMods.shot.interiorDefenseImpact * edge.rim } };
       // Big leads shrink: the trailing team plays with urgency and the leader eases off (fewer 30-point blowouts).
       const lead = offenseBox.points - (offenseIsHome ? awayBox.points : homeBox.points);
       const leadEdge = recordedRates ? scoreEffect(lead)
@@ -651,6 +675,7 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
     possessionLog,
     seed: settings.seed ?? -1,
     injuries,
+    ...(rivalMoves.length ? { rivalMoves } : {}),
   };
   if (detailed) result.topPlays = topPlaysFor(result);
   return result;

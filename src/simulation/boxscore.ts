@@ -134,6 +134,8 @@ export interface GameResult {
   /** Up to three standout plays, found when the game is simulated; feeds the news wire without unpacking logs. */
   topPlays?: TopPlay[];
   seed: number;
+  /** What the coach on the other bench changed during your game (engine/rivalCoach.ts). */
+  rivalMoves?: import('./engine/rivalCoach').RivalMove[];
   injuries: { playerId: PlayerId; severity: string; quarter: number; recoveryGamesEstimate: number }[];
 }
 

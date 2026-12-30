@@ -60,6 +60,9 @@ export function SeasonOptions({ league, extras, onLeague, onExtras }: { league: 
       <Option name="Injury-prone players" note={rules.injuryProneImpact === 0 ? 'A fragile player gets hurt no more than anyone.' : 'How much more often a fragile player gets hurt.'}>
         <Choice name="Injury-prone players" value={rules.injuryProneImpact} disabled={!s.injuriesEnabled} options={[{ id: 0, label: 'No effect' }, { id: 50, label: 'Normal' }, { id: 100, label: 'Double' }]} onPick={n => rule({ injuryProneImpact: n })} />
       </Option>
+      <Option name="Rival coaches adjust" note={rules.rivalCoaches === false ? 'The other bench sticks to its plan.' : 'The other bench reacts during your games to what is hurting it.'}>
+        <Check on={rules.rivalCoaches !== false} set={on => rule({ rivalCoaches: on ? undefined : false })}>They react to what is hurting them</Check>
+      </Option>
       <Option name="Home-court edge" note={s.homeCourtAdvantage === 0 ? 'None: both teams start even.' : `${Math.round(s.homeCourtAdvantage * 100)}%. The NBA is about 3%.`}>
         <input type="range" aria-label="Home-court edge" min={0} max={0.1} step={0.01} value={s.homeCourtAdvantage} onChange={e => set({ homeCourtAdvantage: Number(e.target.value) })} />
       </Option>

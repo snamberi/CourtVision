@@ -10,6 +10,8 @@ export interface LeagueRulesSettings {
   personalFoulLimit?: number;
   coachingImpact?: number;
   allStarEnabled?: boolean;
+  /** Off: the coach on the other bench never changes anything during your games (engine/rivalCoach.ts). */
+  rivalCoaches?: boolean;
   allStarBreakPercent?: number;
   allStarFanWeight?: number;
   allStarPlayerWeight?: number;

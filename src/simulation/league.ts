@@ -750,6 +750,13 @@ export function gameBoost(league: League, team: LeagueTeam, dressedIds: string[]
   return Object.keys(boost).length ? { boost } : {};
 }
 
+/** The other team in a game of yours, whose coach adjusts to you as it goes (engine/rivalCoach.ts). Never in a career or an online league. */
+export function rivalCoachId(league: League, homeId: string, awayId: string): string | undefined {
+  if (league.soloPlayerId || league.rulesSettings?.rivalCoaches === false) return;
+  const mine = soloLeagueTeamId(league, homeId, awayId);
+  return mine === homeId ? awayId : mine === awayId ? homeId : undefined;
+}
+
 /** Practice up to game day, then pick who is available (`injuries` decides who is out). */
 function prepareGame(league: League, idx: number, seedBase: number, injuries: Record<string, InjuryRecord>, liveCoaching?: LiveCoachingCommand[], gamesPlayed?: ReadonlyMap<string, number>, headless = false): { league: League; prepared: PreparedGame } {
   league = planExplosions(league);
@@ -777,7 +784,7 @@ function prepareGame(league: League, idx: number, seedBase: number, injuries: Re
   awayAvailable = explosionRoster(awayAvailable, explosion, delegatesTeamCoaching(league, away.teamId) ? undefined : away.scoringOptions?.[1]);
   const input: PreparedGame['input'] = {
     ...(headless ? { capture: 'development' as const } : {}),
-    soloTeamId: soloLeagueTeamId(league, home.teamId, away.teamId),
+    soloTeamId: soloLeagueTeamId(league, home.teamId, away.teamId), rivalCoach: rivalCoachId(league, home.teamId, away.teamId),
     home: { teamId: home.teamId, ...gameRotationInput(league, home, homeAvailable), chemistry: home.chemistry, coachIdentity: gameStaffCoach(home), ...gameBoost(league, home, homeAvailable.map(s => s.playerId), true, g.id) },
     away: { teamId: away.teamId, ...gameRotationInput(league, away, awayAvailable), chemistry: away.chemistry, coachIdentity: gameStaffCoach(away), ...gameBoost(league, away, awayAvailable.map(s => s.playerId), false, g.id) },
     settings: { ...league.settings, seed: seedBase + idx },
