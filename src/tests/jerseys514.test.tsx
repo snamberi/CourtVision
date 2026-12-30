@@ -70,6 +70,16 @@ describe('every jersey a player wore', () => {
     expect(out[1].jerseyNumber).not.toBe(23);
   });
 
+  it('a new season takes nobody\'s number away: whoever is there keeps his, newcomers keep what they picked', () => {
+    const real = (id: string) => ({ id } as PlayerSeason['real']);
+    const bench = player([year('2029', A.teamId, { no: 34 })], { playerId: 'Bench', real: real('nobody01'), jerseyNumber: 34, minutes: { mode: 'AI', target: 6 } });
+    const star = player([year('2029', B.teamId, { no: 34 })], { playerId: 'Star', real: real('antetgi01'), jerseyNumber: 35, minutes: { mode: 'AI', target: 36 } });
+    const guard = player([], { playerId: 'Guard', real: real('nobody02'), jerseyNumber: 8, minutes: { mode: 'AI', target: 30 } });
+    expect(assignRosterNumbers([star, guard, bench], A.teamId, 2031, { teamId: A.teamId }, true).map(p => p.jerseyNumber)).toEqual([35, 8, 34]);
+    // Once the number is free, he gets his real one back.
+    expect(assignRosterNumbers([star, guard], A.teamId, 2032, { teamId: A.teamId }, true).map(p => p.jerseyNumber)).toEqual([34, 8]);
+  });
+
   it('two greats can share a retired number, and one coming down leaves the other', () => {
     const both = retireJerseyNumber(retireJerseyNumber(retireJerseyNumber(A, 3, 'One', '2029'), 3, 'Two', '2030'), 3, 'Two', '2031');
     expect(both.retiredJerseys).toHaveLength(2);

@@ -133,7 +133,7 @@ export function TeamHistoryPage({ league, extras, initialTeamId, onSelectPlayer,
       <ol>{hall.greats.map((g, i) => { const up = g.number != null && isRetired(team, g.number, g.player.playerId);
         return <li key={g.player.playerId}><button type="button" className="hall-great" onClick={() => onSelectPlayer(g.player.playerId)}>
           <em>{i + 1}</em>{g.number != null && <PixelJersey team={team} teamId={team.teamId} number={g.number} retired={up} size={54} />}
-          <span><b>{g.player.playerId}</b><small>{g.from === g.to ? formatSeason(g.from) : `${formatSeason(g.from)} to ${formatSeason(g.to)}`}</small><small>{Math.round(g.points).toLocaleString('en-US')} points · {g.games.toLocaleString('en-US')} games</small></span></button>
+          <span><b>{g.player.playerId}</b><small>{g.from === g.to ? formatSeason(g.from) : `${formatSeason(g.from)} to ${formatSeason(g.to)}`}</small><small>{Math.round(g.points).toLocaleString('en-US')} points</small></span></button>
           {mine && g.number != null && <button type="button" className="page-side" aria-pressed={up} aria-label={`${up ? 'Take down' : 'Retire'} number ${g.number}, ${g.player.playerId}`} onClick={() => onToggleJersey!(team.teamId, g.number!, g.player.playerId, !up)}>{up ? 'Take down' : `Retire #${g.number}`}</button>}
         </li>; })}</ol>
     </section>}

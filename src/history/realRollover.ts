@@ -84,7 +84,7 @@ export function applyHistoricalRosters(league: League, extras: GMLeagueExtras, c
     // Any historical league: real numbers where known, stable ones otherwise, no clashes (also fixes older saves).
     // Your own team keeps whatever numbers you gave it.
     if (!meta) return { league, extras, moved: 0 };
-    return { league: { ...league, teams: league.teams.map(t => t.teamId === userTeamId ? t : ({ ...t, seasons: assignRosterNumbers(t.seasons, t.teamId, endYear, t) })) }, extras, moved: 0 };
+    return { league: { ...league, teams: league.teams.map(t => t.teamId === userTeamId ? t : ({ ...t, seasons: assignRosterNumbers(t.seasons, t.teamId, endYear, t, true) })) }, extras, moved: 0 };
   }
   const target = new Map<string, string>();
   for (const [teamId, row] of Object.entries(plan)) if (teamId !== userTeamId && league.teams.some(t => t.teamId === teamId)) for (const id of row.ids) target.set(id, teamId);
