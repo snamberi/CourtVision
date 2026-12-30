@@ -1,0 +1,49 @@
+{
+  "title": "Court Vision: a free basketball GM and simulation game",
+  "lead": "Run a real NBA franchise from any season since 1946-47, live one player's whole career, or try to go 82-0 with the best ten players in history. Every game is played one possession at a time, in your browser. No download, no account, no cost.",
+  "sections": [
+    {
+      "title": "Ways to play",
+      "links": [
+        { "path": "guides/career-mode.html", "name": "Career Mode", "text": "Create one player and play his whole career, from draft night to the Hall of Fame. A career takes 5 to 15 minutes." },
+        { "path": "guides/real-nba-history.html", "name": "Franchise", "text": "Take over a real team in any season, or a made-up league. Trade, draft, sign, coach, and keep going for as many seasons as you like." },
+        { "path": "guides/82-0-challenge.html", "name": "82-0 Challenge", "text": "Spin a ten-man team from all of history and play 82 games against real teams, the 72-10 Bulls among them." },
+        { "path": "guides/league-hunt.html", "name": "League Hunt", "text": "Six players and a coach against ten great teams, each series under the rules of its own decade." },
+        { "path": "guides/rebuild-challenge.html", "name": "Rebuild Challenge", "text": "Take a real team at its lowest point and win a title before time runs out." },
+        { "path": "guides/all-time-draft.html", "name": "All-Time Draft", "text": "Thirty teams draft every player in history, each at his best season. Then you play the league." },
+        { "path": "guides/survival.html", "name": "Survival", "text": "Ten greats, and every win costs you one of them." },
+        { "path": "guides/story-mode.html", "name": "Story Mode", "text": "From the park to the pros, with choices that change the ending." },
+        { "path": "guides/your-career.html", "name": "Your Career", "text": "Start at 13 and choose the school, the training and the contracts." }
+      ]
+    },
+    {
+      "title": "What makes the games real",
+      "paragraphs": [
+        "Nothing in a box score is made up at the end. Someone brings the ball up, picks a play, gets guarded, and shoots, passes or loses it. Points, rebounds and assists are counted from what happened, and you can watch any of it on a pixel-art court or call the plays from the bench.",
+        "Players are rated from what they did in each real season, so the 1996 and 2003 versions of Michael Jordan are two different players. The rules change with the decade too: there is no three-point line before 1979-80."
+      ],
+      "links": [
+        { "path": "guides/how-the-simulation-works.html", "name": "How the simulation works", "text": "One possession, step by step, with the shot types, fouls and fatigue behind it." },
+        { "path": "guides/ratings-explained.html", "name": "Ratings explained", "text": "Where every number on a player comes from." },
+        { "path": "guides/coaching-and-development.html", "name": "Coaching and development", "text": "How players grow, and what you can do about it." },
+        { "path": "guides/badges-explained.html", "name": "Badges explained", "text": "What each badge changes on the court." }
+      ]
+    },
+    {
+      "title": "From the Simulation Lab",
+      "paragraphs": ["We use the same engine to settle arguments, by playing them out thousands of times. Each study shows its full tables and says what it cannot know."],
+      "links": [
+        { "path": "lab/1996-bulls-vs-2017-warriors.html", "name": "1996 Bulls vs 2017 Warriors", "text": "4,800 series under six decades of rules. The three-point line is not what decides it." },
+        { "path": "lab/replaying-the-nba-finals.html", "name": "Every Finals since 1980, replayed", "text": "The real champion wins 62% of the time. In 1984 it was 7%." },
+        { "path": "lab/greatest-nba-teams-simulated.html", "name": "The greatest teams, ranked", "text": "All 22 teams with 65 wins or more in one league. Third place never made the Finals." },
+        { "path": "lab/can-an-nba-team-go-82-0.html", "name": "Can a team go 82-0?", "text": "660 replayed seasons. The best finished 78-4, and it was not the Bulls." },
+        { "path": "lab/worst-nba-teams-ever.html", "name": "The worst teams ever", "text": "The 9-73 Sixers were unlucky. Another team was worse." }
+      ]
+    }
+  ],
+  "about": "Court Vision is made by NinefoldVision, a solo developer, and is updated several times a month. It is an independent fan project, not affiliated with or endorsed by the NBA, its teams or its players. Ads pay for it, and there is nothing to buy.",
+  "more": [
+    { "path": "how-to-play.html", "name": "How to play" }, { "path": "guides/", "name": "All guides" }, { "path": "lab/", "name": "Simulation Lab" }, { "path": "faq.html", "name": "FAQ" }, { "path": "changelog.html", "name": "Changelog" },
+    { "path": "about.html", "name": "About" }, { "path": "contact.html", "name": "Contact" }, { "path": "terms.html", "name": "Terms of Use" }, { "path": "privacy.html", "name": "Privacy Policy" }
+  ]
+}

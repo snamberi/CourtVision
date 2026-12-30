@@ -8,7 +8,7 @@
       "title": "About Court Vision: a free basketball GM and simulation game",
       "description": "Court Vision is a free, browser-based pixel-art basketball management game with real NBA history, a full simulation engine, and seven game modes, from franchise GM to the 82-0 Challenge.",
       "h1": "About Court Vision",
-      "lead": "CourtVision is a free browser basketball management and simulation game developed by NineFoldVision. Its focus is letting you explore basketball decisions: build a roster, change a rotation, replay a historical matchup or follow a player’s career, then see how those choices play out possession by possession.",
+      "lead": "Court Vision is a free browser basketball management and simulation game developed by NinefoldVision. Its focus is letting you explore basketball decisions: build a roster, change a rotation, replay a historical matchup or follow a player’s career, then see how those choices play out possession by possession.",
       "sections": [
         {
           "h2": "What you can do",
@@ -57,6 +57,37 @@
           ]
         },
         {
+          "h2": "Who makes it",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Court Vision is made by NinefoldVision, a solo developer. There is no publisher behind it, and the person who builds the game also answers the support inbox, so a bug report from a player can turn into a fix in the next update."
+            },
+            {
+              "type": "p",
+              "text": "It is updated several times a month. Every release is written up in the [changelog](changelog.html), including the parts that had to be repaired. Balance changes are measured by simulating whole seasons before and after, and compared with real league averages."
+            }
+          ]
+        },
+        {
+          "h2": "Beyond the game",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "The same engine runs the [Simulation Lab](lab/), a set of studies that play out basketball arguments thousands of times: [the 1996 Bulls against the 2017 Warriors](lab/1996-bulls-vs-2017-warriors.html), [every Finals since 1980](lab/replaying-the-nba-finals.html), and whether [any real team could go 82-0](lab/can-an-nba-team-go-82-0.html). Each one shows its tables and says what it cannot know."
+            }
+          ]
+        },
+        {
+          "h2": "How it is paid for",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "The game is free and has nothing to buy. The web version shows ads from Google: one under each guide and study, and one at the foot of some reading pages inside a league, such as Standings and Records. There are none on the main menu, during a game, or on pages where you make decisions. The offline Windows edition has none at all. The [Privacy Policy](privacy.html) explains what that means for your data and how to opt out."
+            }
+          ]
+        },
+        {
           "h2": "Data and credits",
           "blocks": [
             {
@@ -78,7 +109,8 @@
             }
           ]
         }
-      ]
+      ],
+      "updated": "2026-12-30"
     },
     {
       "path": "how-to-play.html",
@@ -1901,18 +1933,18 @@
     {
       "path": "faq.html",
       "nav": "FAQ",
-      "title": "CourtVision FAQ: game modes, saves, accounts and troubleshooting",
-      "description": "Learn how to play CourtVision, choose between seven basketball simulation modes, understand ratings and relics, back up saves, and manage accounts and privacy.",
+      "title": "Court Vision FAQ: game modes, saves, accounts and troubleshooting",
+      "description": "Learn how to play Court Vision, choose between seven basketball simulation modes, understand ratings and relics, back up saves, and manage accounts and privacy.",
       "h1": "Frequently asked questions",
       "lead": "Choose a topic or search for a question. These answers explain the game available now, from your first franchise to protecting a long-running save. For a step-by-step franchise walkthrough, read [How to Play](how-to-play.html).",
       "sections": [
         {
           "category": "Getting started",
-          "h2": "What is CourtVision?",
+          "h2": "What is Court Vision?",
           "blocks": [
             {
               "type": "p",
-              "text": "CourtVision is a basketball management and simulation game by NineFoldVision. You make roster, training and coaching decisions, then the simulation plays out possessions and produces results. You can run a franchise, build historical teams for short challenges, or follow one player through a career. Pixel-art games let you watch the action as well as read the statistics."
+              "text": "Court Vision is a basketball management and simulation game by NinefoldVision. You make roster, training and coaching decisions, then the simulation plays out possessions and produces results. You can run a franchise, build historical teams for short challenges, or follow one player through a career. Pixel-art games let you watch the action as well as read the statistics."
             }
           ]
         },
@@ -1960,7 +1992,7 @@
             },
             {
               "type": "p",
-              "text": "If Google sign-in fails inside Instagram or another in-app browser, open CourtVision in your normal browser and start sign-in there."
+              "text": "If Google sign-in fails inside Instagram or another in-app browser, open Court Vision in your normal browser and start sign-in there."
             }
           ]
         },
@@ -2113,7 +2145,7 @@
             },
             {
               "type": "p",
-              "text": "Historical statistics supply inputs, but CourtVision’s ratings and simulated outcomes are its own model. A replay is not a promise to reproduce real standings or careers. Read [Real NBA history](guides/real-nba-history.html)."
+              "text": "Historical statistics supply inputs, but Court Vision’s ratings and simulated outcomes are its own model. A replay is not a promise to reproduce real standings or careers. Read [Real NBA history](guides/real-nba-history.html)."
             }
           ]
         },
@@ -2255,7 +2287,7 @@
           "blocks": [
             {
               "type": "p",
-              "text": "Download **Backup everything** on the original device. Open CourtVision on the destination device and choose **Restore from a file**. Read the confirmation before restoring: matching records can be replaced, while other records remain. Back up the destination device first if it has progress you want to preserve."
+              "text": "Download **Backup everything** on the original device. Open Court Vision on the destination device and choose **Restore from a file**. Read the confirmation before restoring: matching records can be replaced, while other records remain. Back up the destination device first if it has progress you want to preserve."
             },
             {
               "type": "p",
@@ -2269,7 +2301,7 @@
           "blocks": [
             {
               "type": "p",
-              "text": "First reopen CourtVision in the same browser and profile, then check your saved games. Do not clear site data as a first troubleshooting step: that can delete the local save you are trying to recover. A crash before a save completes may lose recent actions."
+              "text": "First reopen Court Vision in the same browser and profile, then check your saved games. Do not clear site data as a first troubleshooting step: that can delete the local save you are trying to recover. A crash before a save completes may lose recent actions."
             },
             {
               "type": "p",
@@ -2325,7 +2357,7 @@
           "blocks": [
             {
               "type": "p",
-              "text": "The web game supports optional accounts through Supabase Auth. Create one with Google or a link sent to your email, then choose a GM name and a password. After that you can log in on any device with your GM name or email and that password. Make up a new password for CourtVision: don’t use the one from your email. A session is kept in your browser so you can stay logged in. Your email, GM name, password and last sync are all under **Account**, on your Profile and in Settings."
+              "text": "The web game supports optional accounts through Supabase Auth. Create one with Google or a link sent to your email, then choose a GM name and a password. After that you can log in on any device with your GM name or email and that password. Make up a new password for Court Vision: don’t use the one from your email. A session is kept in your browser so you can stay logged in. Your email, GM name, password and last sync are all under **Account**, on your Profile and in Settings."
             },
             {
               "type": "p",
@@ -2391,11 +2423,11 @@
         },
         {
           "category": "Accounts and privacy",
-          "h2": "Does CourtVision display advertisements?",
+          "h2": "Does Court Vision display advertisements?",
           "blocks": [
             {
               "type": "p",
-              "text": "The web version is configured for Google AdSense banner placements. Whether an ad appears depends on consent handling, ad availability, connection and blockers. Advertising does not need to load for local gameplay to work. The offline Windows build excludes network ads."
+              "text": "Yes, on the web version. Google ads can appear under the guides and [Simulation Lab](lab/) studies, and at the foot of some reading pages inside a league. There are none on the main menu or while a game is played. Whether an ad shows depends on your consent choices, your connection and any blocker, and the game works the same without them. The offline Windows edition has no ads."
             },
             {
               "type": "p",
@@ -2412,7 +2444,7 @@
           "blocks": [
             {
               "type": "p",
-              "text": "No. CourtVision is an independent game by NineFoldVision, not an official NBA product and not endorsed by the NBA, its teams or players. The [About page](about.html) identifies the historical data sources and distinguishes those statistics from the game’s own ratings and simulation."
+              "text": "No. Court Vision is an independent game by NinefoldVision, not an official NBA product and not endorsed by the NBA, its teams or players. The [About page](about.html) identifies the historical data sources and distinguishes those statistics from the game’s own ratings and simulation."
             }
           ]
         },
@@ -2436,7 +2468,8 @@
             }
           ]
         }
-      ]
+      ],
+      "updated": "2026-12-30"
     },
     {
       "path": "changelog.html",
@@ -2581,10 +2614,10 @@
     {
       "path": "contact.html",
       "nav": "Contact",
-      "title": "Contact CourtVision: support, bug reports and privacy help",
-      "description": "Contact CourtVision support by email or through the NineFoldVision Discord community. Learn what to include in a bug report and how to find save recovery and account deletion controls.",
+      "title": "Contact Court Vision: support, bug reports and privacy help",
+      "description": "Contact Court Vision support by email or through the NinefoldVision Discord community. Learn what to include in a bug report and how to find save recovery and account deletion controls.",
       "h1": "Contact and support",
-      "lead": "CourtVision is developed by NineFoldVision. Email [papashvilisaba4@gmail.com](mailto:papashvilisaba4@gmail.com) for support, privacy requests and anything you would rather not post publicly. The [Discord community](https://discord.gg/5uGK5HDS8e) is the place to report problems in the open and discuss the game; Discord is an external service and requires its own account.",
+      "lead": "Court Vision is developed by NinefoldVision. Email [papashvilisaba4@gmail.com](mailto:papashvilisaba4@gmail.com) for support, privacy requests and anything you would rather not post publicly. The [Discord community](https://discord.gg/5uGK5HDS8e) is the place to report problems in the open and discuss the game; Discord is an external service and requires its own account.",
       "sections": [
         {
           "h2": "Report a bug",
@@ -2634,7 +2667,8 @@
             }
           ]
         }
-      ]
+      ],
+      "updated": "2026-12-30"
     },
     {
       "path": "terms.html",
@@ -2642,7 +2676,7 @@
       "title": "Court Vision Terms of Use",
       "description": "The terms for playing Court Vision: who can create an account (13 and older), fair play on leaderboards, GM names and clubs, in-game items, advertising, and how the free game is provided.",
       "h1": "Terms of Use",
-      "lead": "Last updated November 12, 2026. These terms apply when you play Court Vision, the free basketball management and simulation game by NineFoldVision, on courtvisiongame.com, as an installed app, or as the offline Windows edition. By playing you agree to them. If you do not agree, please do not use the game.",
+      "lead": "Last updated December 30, 2026. These terms apply when you play Court Vision, the free basketball management and simulation game by NinefoldVision, on courtvisiongame.com, as an installed app, or as the offline Windows edition. By playing you agree to them. If you do not agree, please do not use the game.",
       "sections": [
         {
           "h2": "1. Who can play",
@@ -2689,7 +2723,7 @@
           "blocks": [
             {
               "type": "p",
-              "text": "Some things you create are shown to other players: your GM name and profile, club and clan names, tags, mottos and descriptions, and the teams and trades in an Online League you share with friends. You keep ownership of what you create. You allow us to store and display it in the game for as long as it is part of the game."
+              "text": "Some things you create are shown to other players: your GM name and profile, club and clan names, tags, mottos and descriptions, chat messages, notes sent with gifts, and the teams and trades in an Online League you share with friends. You keep ownership of what you create. You allow us to store and display it in the game for as long as it is part of the game."
             },
             {
               "type": "p",
@@ -2706,7 +2740,7 @@
             },
             {
               "type": "p",
-              "text": "Players can report names. We may rename or remove anything that breaks these rules, without notice."
+              "text": "Players can report names. We may rename or remove anything, chat messages included, that breaks these rules, without notice."
             }
           ]
         },
@@ -2741,11 +2775,11 @@
           "blocks": [
             {
               "type": "p",
-              "text": "Court Vision is an independent fan project. It is **not** affiliated with or endorsed by the NBA, its teams or its players. Real names and historical statistics are used to describe real basketball history; statistics come from Basketball-Reference.com, and every rating in the game is Court Vision's own estimate. Team crests and artwork are drawn for the game and are not official logos."
+              "text": "Court Vision is an independent fan project. It is **not** affiliated with or endorsed by the NBA, its teams or its players. Real names and historical statistics are used to describe real basketball history; statistics come from Basketball-Reference.com, and every rating in the game is Court Vision's own estimate. Team names and player names belong to their owners. Team crests and artwork are drawn for the game and are not official logos. If you hold rights in something shown in the game and believe it should not be there, write to the address below and we will look at it."
             },
             {
               "type": "p",
-              "text": "The game's code, artwork, text, sounds and design belong to NineFoldVision. You may share screenshots, clips and share cards of your games. Do not copy, resell or republish the game or its artwork as your own."
+              "text": "The game's code, artwork, text, sounds and design belong to NinefoldVision. You may share screenshots, clips and share cards of your games. Do not copy, resell or republish the game or its artwork as your own."
             }
           ]
         },
@@ -2771,7 +2805,7 @@
             },
             {
               "type": "p",
-              "text": "As far as the law allows, NineFoldVision is not liable for indirect or consequential losses, or for lost data, saves or in-game items, arising from your use of the game. Nothing in these terms limits any rights you have under the consumer protection laws where you live that cannot be limited by agreement."
+              "text": "As far as the law allows, NinefoldVision is not liable for indirect or consequential losses, or for lost data, saves or in-game items, arising from your use of the game. Nothing in these terms limits any rights you have under the consumer protection laws where you live that cannot be limited by agreement."
             }
           ]
         },
@@ -2780,7 +2814,7 @@
           "blocks": [
             {
               "type": "p",
-              "text": "The game links to other services, such as Discord, and shows ads served by Google. Those services and advertisers are run by others under their own terms and privacy policies. We are not responsible for their content."
+              "text": "The game links to other services, such as Discord, and shows ads served by Google. Ads are always labeled, and we do not choose or endorse what each one says. Do not click ads to support the game, or use tools that do: Google treats that as invalid activity. Those services and advertisers are run by others under their own terms and privacy policies. We are not responsible for their content."
             }
           ]
         },
@@ -2802,7 +2836,8 @@
             }
           ]
         }
-      ]
+      ],
+      "updated": "2026-12-30"
     }
   ],
   "url": "https://courtvisiongame.com"

@@ -77,6 +77,7 @@ const html = `<!doctype html>
 </head>
 <body>
 <main>
+<p class="back"><a href="./">Play</a> &middot; <a href="about.html">About</a> &middot; <a href="guides/">Guides</a> &middot; <a href="lab/">Simulation Lab</a> &middot; <a href="faq.html">FAQ</a> &middot; <a href="terms.html">Terms of Use</a> &middot; <a href="contact.html">Contact</a></p>
 <a class="back" href="./">&larr; Back to ${esc(policy.product)}</a>
 <h1>${esc(policy.title)}</h1>
 <p class="meta">${esc(policy.product)} &middot; Last updated: ${esc(policy.lastUpdated)}</p>

@@ -96,7 +96,7 @@ export function ConsentBanner() {
 
 /** Footer link that reopens the cookie preferences panel (also works after Google's own CMP has taken over, by falling back to it). */
 export function CookieSettingsLink({ className }: { className?: string }) {
-  const onClick = () => (AD_CONFIG.googleCmp ? showGoogleConsentChoices() : openPreferences());
+  const onClick = () => (AD_CONFIG.googleCmp ? showGoogleConsentChoices(() => { location.hash = PRIVACY_HASH; }) : openPreferences());
   if (IS_DESKTOP_BUILD || !AD_CONFIG.enabled) return null;
   return <button className={className ?? 'legal-link legal-link-button'} onClick={onClick}>Cookie Settings</button>;
 }

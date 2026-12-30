@@ -24,12 +24,14 @@ export function advertisingPermitted(
  * In-game screens that may carry an ad. AdSense allows ads only next to substantial publisher content, and not on
  * screens used for navigation, alerts, settings or actions where a misplaced tap is likely. So: read-only pages full
  * of stats, reports and history, never the main menu, editors, settings, loading states, trades, the draft, free
- * agency or simulation controls.
+ * agency or simulation controls. The dashboard (Play buttons), the roster (minutes and line-ups), the playoffs (one game
+ * at a time), the box score (the live court and coaching), press questions and the medical room are for doing things, so
+ * they carry none. The written guides and Simulation Lab pages carry one each, under the article (public/site-ads.js).
  */
 export const AD_CONTENT_TABS: ReadonlySet<string> = new Set([
-  'dashboard', 'standings', 'schedule', 'playoffs', 'boxscore', 'powerRankings', 'transactions', 'news',
-  'playerStats', 'teamStats', 'teamProfile', 'roster', 'history', 'teamHistory', 'records', 'almanac', 'nbaArchive',
+  'standings', 'schedule', 'powerRankings', 'transactions', 'news',
+  'playerStats', 'teamStats', 'teamProfile', 'history', 'teamHistory', 'records', 'almanac', 'nbaArchive',
   'hallOfFame', 'awards', 'legends', 'yearInReview', 'seasonPreview', 'dynastyRankings', 'decades', 'scorigami', 'jerseyNumbers', 'historyBook', 'timeline',
-  'storylines', 'press', 'analytics', 'injuries', 'database', 'compare',
+  'storylines', 'analytics', 'database', 'compare',
 ]);
 export const adsAllowedOnTab = (tab: string): boolean => AD_CONTENT_TABS.has(tab);

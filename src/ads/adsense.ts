@@ -76,9 +76,22 @@ export function loadGoogleConsentTool(adsenseClient: string): void {
   }
 }
 
-/** Re-opens Google's consent choices (the "Privacy & cookie settings" entry point). */
-export function showGoogleConsentChoices(): void {
-  window.googlefc = window.googlefc || {};
-  window.googlefc.callbackQueue = window.googlefc.callbackQueue || [];
-  window.googlefc.callbackQueue.push(() => window.googlefc?.showRevocationMessage?.());
+type TcfApi = (command: string, version: number, callback: (data: { gdprApplies?: boolean; listenerId?: number }, ok: boolean) => void, id?: number) => void;
+
+/** Re-opens Google's consent choices (the "Cookie Settings" links). Google's message exists only where the law asks for
+ *  consent (EEA, UK, Switzerland), and an ad blocker can stop its script: then `elsewhere` runs, so the link always does
+ *  something. Keep in step with public/site-ads.js. */
+export function showGoogleConsentChoices(elsewhere: () => void): void {
+  const tool = window.googlefc, tcf = (window as Window & { __tcfapi?: TcfApi }).__tcfapi;
+  if (!tool?.showRevocationMessage || typeof tcf !== 'function') { elsewhere(); return; }
+  let done = false;
+  const leave = () => { if (!done) { done = true; elsewhere(); } };
+  window.setTimeout(leave, 1500);
+  tcf('addEventListener', 2, (data, ok) => {
+    if (ok && data.listenerId != null) tcf('removeEventListener', 2, () => {}, data.listenerId);
+    if (done) return;
+    if (!ok || !data.gdprApplies) { leave(); return; }
+    done = true;
+    tool.showRevocationMessage!();
+  });
 }

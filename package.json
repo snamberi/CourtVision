@@ -21,6 +21,7 @@
     "bench:accuracy": "rolldown scripts/bench/accuracy.ts --platform node --file node_modules/.cache/bench/accuracy.mjs --log-level silent && node node_modules/.cache/bench/accuracy.mjs",
     "bench:seasons": "rolldown scripts/bench/seasons.ts --platform node --file node_modules/.cache/bench/seasons.mjs --log-level silent && node node_modules/.cache/bench/seasons.mjs",
     "bench:ai": "rolldown scripts/bench/aiAudit.ts --platform node --file node_modules/.cache/bench/ai.mjs --log-level silent && node node_modules/.cache/bench/ai.mjs",
+    "lab": "rolldown scripts/lab/run.ts --platform node --file node_modules/.cache/lab/run.mjs --log-level silent && (for i in 1 2 3 4; do node node_modules/.cache/lab/run.mjs $i/4 & done; wait) && node node_modules/.cache/lab/run.mjs join",
     "test:sql": "python3 scripts/build-update50-sql.py && node scripts/test-update50-sql.mjs"
   },
   "dependencies": {

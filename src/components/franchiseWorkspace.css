@@ -201,7 +201,8 @@
 .cv-franchise .roster-table-detailed { min-width: max-content; }
 .cv-franchise .roster-list { margin-top: 14px; border: 1px solid var(--menu-line); border-radius: var(--menu-control-radius); }
 .cv-franchise .roster-controls select { min-height: 38px; }
-.franchise-content-ad { margin: clamp(46px, 8vw, 116px) auto 0; max-width: var(--menu-width); }
+/* Google asks for at least 150 pixels between a game and an ad. */
+.franchise-content-ad { margin: 150px auto 0; max-width: var(--menu-width); }
 .franchise-content-ad:empty { display: none; }
 
 .franchise-team-entry { width: min(740px, 100%); margin-inline: auto; padding: clamp(22px, 5vw, 58px) var(--menu-gutter); box-sizing: border-box; }

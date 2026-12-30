@@ -39,13 +39,21 @@
 - [Story Mode](https://courtvisiongame.com/guides/story-mode.html): How Story Mode works in Court Vision: five chapters from a city park to draft night, then fifteen NBA seasons. Four playing styles, real games on the court, and choices about friends, family and rivals that change your ending.
 - [Coaching & development](https://courtvisiongame.com/guides/coaching-and-development.html): How coaching and player development work in Court Vision franchise leagues: hiring staff, offensive systems and defensive schemes, rotation styles, practice calendars, development plans, mentors, badges and morale.
 
+## Simulation Lab: original studies played by the game's engine
+
+- [1996 Bulls vs 2017 Warriors](https://courtvisiongame.com/lab/1996-bulls-vs-2017-warriors.html): We played the 72-10 Bulls against the 2016-17 and 2015-16 Warriors in 4,800 best-of-seven series, under the rules of six decades. The three-point line is not what decides it.
+- [The greatest teams, ranked](https://courtvisiongame.com/lab/greatest-nba-teams-simulated.html): All 22 teams that won 65 or more games, in one round robin of 38,808 simulated games under the rules of seven decades. A team that never reached the Finals is third.
+- [Every Finals since 1980, replayed](https://courtvisiongame.com/lab/replaying-the-nba-finals.html): 47 Finals, 14,100 simulated series. The real champion wins 62% of the time, 14 champions come out as underdogs, and the biggest upset of all is a series people still call a classic.
+- [Can a team go 82-0?](https://courtvisiongame.com/lab/can-an-nba-team-go-82-0.html): We gave the 22 best regular-season teams 30 more tries each at their own season. Nobody went 82-0. The best finished 78-4, and it was not the Bulls or the Warriors.
+- [The worst teams ever](https://courtvisiongame.com/lab/worst-nba-teams-ever.html): The 9-73 Sixers have the worst full-season record, but the simulation picks a different team. Eight teams with 13 wins or fewer, replayed in their own leagues and against each other.
+
 ## About and help
 
 - [About](https://courtvisiongame.com/about.html): Court Vision is a free, browser-based pixel-art basketball management game with real NBA history, a full simulation engine, and seven game modes, from franchise GM to the 82-0 Challenge.
 - [How to Play](https://courtvisiongame.com/how-to-play.html): Start your first Court Vision league: choosing a team, setting a rotation, the season calendar, trades, the draft, free agency and the offseason.
-- [FAQ](https://courtvisiongame.com/faq.html): Learn how to play CourtVision, choose between seven basketball simulation modes, understand ratings and relics, back up saves, and manage accounts and privacy.
+- [FAQ](https://courtvisiongame.com/faq.html): Learn how to play Court Vision, choose between seven basketball simulation modes, understand ratings and relics, back up saves, and manage accounts and privacy.
 - [Changelog](https://courtvisiongame.com/changelog.html): What's new in Court Vision: the 82-0 Challenge, Mode of the Week, Career Mode big moments, the All-Time Draft, League Hunt and more.
-- [Contact](https://courtvisiongame.com/contact.html): Contact CourtVision support by email or through the NineFoldVision Discord community. Learn what to include in a bug report and how to find save recovery and account deletion controls.
+- [Contact](https://courtvisiongame.com/contact.html): Contact Court Vision support by email or through the NinefoldVision Discord community. Learn what to include in a bug report and how to find save recovery and account deletion controls.
 - [Terms](https://courtvisiongame.com/terms.html): The terms for playing Court Vision: who can create an account (13 and older), fair play on leaderboards, GM names and clubs, in-game items, advertising, and how the free game is provided.
 
 ## Full text
