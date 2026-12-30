@@ -7,6 +7,9 @@ import type { PlayerSeason } from './types';
 import type { League, LeagueTeam } from './league';
 import { signingDecision, strengthRanking } from './freeAgentDecision';
 import { isProtectedCornerstone } from './tradeValue';
+import { isHome } from './hometown';
+import { friendsThere } from './offCourt';
+import { asksForUntouchable, isUntouchable, keepUntouchables } from './untouchables';
 import { playerPrice } from './pricing';
 import { computeStandings } from './league';
 import type { PositionSuitability } from './types';
@@ -234,7 +237,7 @@ export function runStarChaseAI(league: League, extras: GMLeagueExtras, controlle
       const winPct = standings.get(teamId) ?? 0.5;
       const need = weakestPositions(team).includes(primaryPosition(fa)) ? NEED_BONUS : 0;
       // The player chooses: the money first, then a winner and a role (he doesn't just join the best team every time).
-      bids.push({ teamId, salary, years, cut: full ? cut!.p.playerId : undefined, score: salary / 1_000_000 + winPct * 12 + need * 0.5 + (value - worst) * 0.5 + rng.next() * 4 });
+      bids.push({ teamId, salary, years, cut: full ? cut!.p.playerId : undefined, score: salary / 1_000_000 + winPct * 12 + need * 0.5 + (value - worst) * 0.5 + (isHome(fa, teamId, current.league.teams) ? (current.league.rulesSettings?.homeTeamPreference ?? 50) / 10 : 0) + (friendsThere(fa, team).length ? 3 : 0) + rng.next() * 4 });
     }
     const best = bids.sort((a, b) => b.score - a.score)[0];
     if (!best) continue;
@@ -315,7 +318,7 @@ export function findAITrade(league: League, extras: GMLeagueExtras, teamAId: str
   // A named target (a Deadline Day rumor, your trade block) is shopped whatever his age; otherwise the seller moves veterans.
   const named = targetPlayerId ? seller.seasons.find((s) => s.playerId === targetPlayerId) : undefined;
   const vets = named ? [named] : [...seller.seasons]
-    .filter((s) => s.age >= 28 && calculateOverall(s) >= rotationLine + 3 && !isProtectedCornerstone(s, league, seller.teamId))
+    .filter((s) => s.age >= 28 && calculateOverall(s) >= rotationLine + 3 && !isUntouchable(extras, s.playerId) && !isProtectedCornerstone(s, league, seller.teamId))
     .sort((a, b) => playerPrice(b, league, extras, buyer.teamId) * needBoost(b, buyerNeed) - playerPrice(a, league, extras, buyer.teamId) * needBoost(a, buyerNeed))
     .slice(0, 3);
   const top8 = (team: LeagueTeam, out: string[], inc: PlayerSeason[]) => [...team.seasons.filter(p => !out.includes(p.playerId)), ...inc]
@@ -327,7 +330,7 @@ export function findAITrade(league: League, extras: GMLeagueExtras, teamAId: str
     const vetToSeller = playerPrice(sellerVet, league, extras, seller.teamId);
     const gapPosition = primaryPosition(sellerVet);
     const buyerYoung = [...buyer.seasons]
-      .filter((s) => s.age <= 25 && !buyerCore.has(s.playerId))
+      .filter((s) => s.age <= 25 && !buyerCore.has(s.playerId) && !isUntouchable(extras, s.playerId))
       .sort((a, b) => {
         const distA = Math.abs(playerPrice(a, league, extras, seller.teamId) - vetToSeller) * (primaryPosition(a) === gapPosition ? 0.8 : 1);
         const distB = Math.abs(playerPrice(b, league, extras, seller.teamId) - vetToSeller) * (primaryPosition(b) === gapPosition ? 0.8 : 1);
@@ -335,7 +338,7 @@ export function findAITrade(league: League, extras: GMLeagueExtras, teamAId: str
       })[0];
     const fromBuyer = buyerYoung ? [buyerYoung.playerId] : [];
     // Taking on a real salary means sending one back: the cheapest bench contract (or two) that makes the money work.
-    const match = matchingSalary(extras, buyer, seller, [sellerVet.playerId], fromBuyer, buyer.seasons.filter(p => !buyerCore.has(p.playerId) && !fromBuyer.includes(p.playerId) && !p.stick)
+    const match = matchingSalary(extras, buyer, seller, [sellerVet.playerId], fromBuyer, buyer.seasons.filter(p => !buyerCore.has(p.playerId) && !fromBuyer.includes(p.playerId) && !p.stick && !isUntouchable(extras, p.playerId))
       .map(p => ({ id: p.playerId, value: playerPrice(p, league, extras, buyer.teamId) })));
     fromBuyer.push(...match ?? []);
     const proposal: TradeProposal = seller.teamId === teamAId
@@ -479,7 +482,7 @@ export function generateTradeOfferForControlledTeam(
   const partners = aiTeamIds(league, controlledTeamId);
   const shuffled = [...partners].sort(() => rng.next() - 0.5);
   const declined = new Set(extras.declinedOffers ?? []);
-  const fresh = (p: TradeProposal | null): p is TradeProposal => !!p && !declined.has(offerKey(league, p)) && validateTrade(league, extras, p).valid && validateTrade(league, extras, p, controlledTeamId).valid;
+  const fresh = (p: TradeProposal | null): p is TradeProposal => !!p && !asksForUntouchable(extras, p) && !declined.has(offerKey(league, p)) && validateTrade(league, extras, p).valid && validateTrade(league, extras, p, controlledTeamId).valid;
   // Players you put on the block get calls first: a team that wants him makes you an offer for him.
   const mine = league.teams.find(t => t.teamId === controlledTeamId);
   const onBlock = extras.tradeBlock.filter(id => mine?.seasons.some(p => p.playerId === id && !p.stick));
@@ -645,7 +648,7 @@ export function runLeagueAIPass(
   const trade = runTradeMarketAI(fa.league, fa.extras, controlledTeamId, seed + 1);
 
   // An offer whose players or picks have since moved (another trade, a release) is withdrawn.
-  let finalExtras = { ...trade.extras, pendingTradeOffers: trade.extras.pendingTradeOffers.filter(o => validateTradeAssets(trade.league, trade.extras, o).valid) };
+  let finalExtras = keepUntouchables(trade.league, { ...trade.extras, pendingTradeOffers: trade.extras.pendingTradeOffers.filter(o => validateTradeAssets(trade.league, trade.extras, o).valid && !asksForUntouchable(trade.extras, o)) }, controlledTeamId);
   let newOfferGenerated = false;
   if (controlledTeamId && finalExtras.pendingTradeOffers.length === 0) {
     const offer = generateTradeOfferForControlledTeam(trade.league, finalExtras, controlledTeamId, seed + 2);

@@ -7,6 +7,9 @@ import { computeAskingSalary } from './gm';
 import type { PlayerMorale, PlayerSeason } from './types';
 import { calculateOverall } from './engine/overall';
 import { appendHistoryEvent } from './playerHistory';
+import { homePull } from './hometown';
+import { currentGoal, friendsThere, goalFit } from './offCourt';
+import { brandPull } from './brands';
 
 /* Player personalities and morale.
  * Traits are derived from the player (stable hash + mental ratings), so old saves need no migration.
@@ -127,6 +130,10 @@ export function playerMorale(p: PlayerSeason, team: LeagueTeam, league: League, 
     const other = l.a === p.playerId ? l.b : l.a;
     add(`${l.kind === 'clash' ? 'Clashes with' : 'Gets along with'} ${other}`, l.kind === 'clash' ? -6 : 4);
   }
+  const friends = friendsThere(p, team);
+  if (friends.length) add(friends.length === 1 ? `Has a friend here: ${friends[0]}` : `Has friends here: ${friends.slice(0, 2).join(' and ')}`, friends.length === 1 ? 2 : 3);
+  // What he still wants from his career, for players with a say in the league.
+  if (rank < 9) { const fit = goalFit(currentGoal(p, league), p, team, ctx.winPct); if (fit.sign) add(fit.text, fit.sign * 3); }
   // The room's roles: a leader lifts everyone else, a bad apple drags them down, and a sixth man with minutes is proud.
   const { leader, badApple, sixthMan } = ctx.roles ?? teamRoles(team);
   if (leader && leader !== p.playerId) add(`Locker-room leader: ${leader}`, 3);
@@ -198,15 +205,21 @@ export function withGrudge(p: PlayerSeason, fromTeamId: string, season: string |
 }
 
 /** How a player's history and personality change what a team must pay him. Positive = more expensive. */
-export function moraleContractAdjustment(p: PlayerSeason, teamId: string, isPriorTeam: boolean): { premium: number; refuses?: string; notes: string[] } {
+export function moraleContractAdjustment(p: PlayerSeason, teamId: string, isPriorTeam: boolean, league?: League): { premium: number; refuses?: string; notes: string[] } {
   const per = personalityOf(p), m = p.morale, notes: string[] = [];
   let premium = (per.greed - 50) / 500;
+  // Close to home, next to a friend, or where his sponsors want him, he asks for less.
+  const pull = homePull(p, teamId, per.loyalty, league?.rulesSettings?.homeTeamPreference ?? 50, league?.teams);
+  if (pull) { premium -= pull; notes.push('close to home'); }
+  const team = league?.teams.find(t => t.teamId === teamId);
+  if (team && !isPriorTeam) { const friends = friendsThere(p, team); if (friends.length) { premium -= Math.min(0.08, friends.length * 0.04); notes.push(`wants to play with ${friends[0]}`); } }
+  if (team) { const brands = brandPull(p, team); if (Math.abs(brands) >= 0.01) { premium -= brands; notes.push(brands > 0 ? 'his sponsors like this market' : 'his sponsors want a bigger market'); } }
   if (per.greed >= 80) notes.push('mercenary');
   if (isPriorTeam && p.promiseTeam50 === teamId && p.promiseTrust50) { premium -= p.promiseTrust50 * .04; notes.push(p.promiseTrust50 > 0 ? 'front office kept its promises' : 'front office broke its promises'); }
   if (isPriorTeam && m) {
     if (m.tradeRequest || m.score < REQUEST_BELOW) return { premium, refuses: `${p.playerId} won't re-sign. He wants out after an unhappy season.`, notes };
     if (m.score < 50) { premium += 0.2; notes.push('unhappy season'); }
-    else if (m.score >= 75 && per.loyalty >= 55) { premium -= 0.12; notes.push('hometown discount'); }
+    else if (m.score >= 75 && per.loyalty >= 55) { premium -= 0.12; notes.push('happy here'); }
   }
   if (m?.grudges?.includes(teamId)) {
     if (per.temper >= 70) return { premium, refuses: `${p.playerId} hasn't forgiven this front office for moving him.`, notes };

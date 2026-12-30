@@ -2,7 +2,7 @@ import { Fold } from './page/Fold';
 import { Tip } from './page/Tip';
 import { playerTags } from '../simulation/playerLabels';
 import { PlayerChatPosts } from './social/PlayerChatPosts';
-import { PersonalityPanel } from './MoralePanels';
+import { OffCourtPanel, PersonalityPanel } from './MoralePanels';
 import { familyTies, relationLabel } from '../simulation/family';
 import { scoutingReport } from '../simulation/scouting';
 import { PlayerDevelopmentPanel } from './PlayerDevelopmentPanel';
@@ -39,6 +39,7 @@ import { formatDraftYear, formatSeason } from '../simulation/calendar';
 
 import type { GMLeagueExtras } from '../simulation/gm';
 import { toggleWatchList } from '../simulation/gm';
+import { isUntouchable, toggleUntouchable } from '../simulation/untouchables';
 
 interface Props {
   controlledTeamId?: string | null;
@@ -119,6 +120,9 @@ export function PlayerProfile({ season, teamName, onChange, sandboxMode, onLookC
               <PixelIcon name="star" /> {(extras.watchList ?? []).includes(season.playerId) ? 'Watching' : 'Watch'}
             </button>
           )}
+          {league && extras && onLeagueExtrasChange && !!controlledTeamId && !!league.teams.find(t => t.teamId === controlledTeamId)?.seasons.some(p => p.playerId === season.playerId) && (
+            <button aria-pressed={isUntouchable(extras, season.playerId)} className={isUntouchable(extras, season.playerId) ? 'active' : ''} title="No team may ask for an untouchable player" onClick={() => onLeagueExtrasChange(league, toggleUntouchable(extras, season.playerId))}>Untouchable</button>
+          )}
           {onLookChange && !editMode && <button aria-pressed={lookMode} className={lookMode ? 'active' : ''} onClick={() => setLookMode(v => !v)}>{lookMode ? 'Done' : 'Edit look'}</button>}
           {sandboxMode && <button className="primary edit-toggle" onClick={() => setEditMode((v) => !v)}>
             {editMode ? 'Done Editing' : 'Edit Player'}
@@ -138,6 +142,7 @@ export function PlayerProfile({ season, teamName, onChange, sandboxMode, onLookC
           canRetire={id => !!onLeagueExtrasChange && canEditTeam(sandboxMode, controlledTeamId, id)}
           onToggle={extras && onLeagueExtrasChange ? (id, number, who, raise) => onLeagueExtrasChange({ ...league, teams: league.teams.map(t => t.teamId !== id ? t : raise ? retireJerseyNumber(t, number, who, league.season ?? '2026') : unretireJerseyNumber(t, number, who)) }, extras) : undefined} />}
         {league && extras && !prospect && <PersonalityPanel p={season} league={league} extras={extras} />}
+        {league && extras && !prospect && <OffCourtPanel p={season} league={league} extras={extras} />}
         {league && <PlayerChatPosts league={league} playerId={season.playerId} controlledTeamId={controlledTeamId} />}
         <PlayerCard season={season} ratings={ratings} badgeNames={badgeNames} awardsHistory={awardsHistory} league={league} family={family} /></>
       )}

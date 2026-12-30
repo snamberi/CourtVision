@@ -1,3 +1,4 @@
+import { wornYears } from '../simulation/jerseys';
 import { PageBanner } from './page/PageBanner';
 import { Tip } from './page/Tip';
 import { displayRating } from '../simulation/engine/overall';
@@ -120,7 +121,7 @@ export function TeamHistoryPage({ league, extras, initialTeamId, onSelectPlayer,
         {titles.length === 0 && <span className="hall-ghost banner">{mine ? 'Your first title banner hangs here' : 'No titles yet'}</span>}
       </div>
       <ul className="hall-jerseys" aria-label="Retired jerseys">
-        {retired.map(j => <li key={`${j.number}-${j.playerId}`}><button type="button" onClick={() => onSelectPlayer(j.playerId)} aria-label={`Retired number ${j.number}, ${j.playerId}`}><PixelJersey team={team} teamId={team.teamId} number={j.number} retired size={78} /><b>{j.playerId}</b><small>{seasonName(j)}</small></button></li>)}
+        {retired.map(j => <li key={`${j.number}-${j.playerId}`}><button type="button" onClick={() => onSelectPlayer(j.playerId)} aria-label={`Retired number ${j.number}, ${j.playerId}`}><PixelJersey team={team} teamId={team.teamId} number={j.number} retired size={78} /><b>{j.playerId}</b><small>{wornYears(league, extras?.freeAgents ?? [], team.teamId, j.playerId, j.number)}</small></button></li>)}
         {retired.length === 0 && <li><span className="hall-ghost">No retired jerseys yet</span></li>}
       </ul>
       {top && top.stars.length > 0 && <div className="hall-floor">

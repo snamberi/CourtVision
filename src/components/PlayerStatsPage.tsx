@@ -1,4 +1,7 @@
 import { Tip } from './page/Tip';
+import { Fold } from './page/Fold';
+import { isWholeSeason, stretchTotals, type Stretch } from '../simulation/stretch';
+import { addDays, DAYS_PER_ROUND, seasonStartDate } from '../simulation/calendar';
 import { TeamLink } from './TeamLink';
 import { useMemo, useState } from 'react';
 import type { League, LeagueTeam } from '../simulation/league';
@@ -111,6 +114,27 @@ const VIEWS: { id: ViewMode; label: string; sort: string }[] = [
   { id: 'milestones', label: 'Milestones', sort: 'dd' }, { id: 'feats', label: 'Feats', sort: 'g20' }, { id: 'zones', label: 'By Distance', sort: 'z0' },
 ];
 
+const STRETCH_VIEWS: ViewMode[] = ['perGame', 'totals', 'shooting'];
+
+/** Which games count: the last few, between two dates, home or away, wins or losses, one opponent, the playoffs. */
+function StretchPicker({ league, value, whole, onPick, onClear }: { league: League; value: Stretch; whole: boolean; onPick: (next: Partial<Stretch>) => void; onClear: () => void }) {
+  const last = league.schedule.reduce((n, g) => g.played ? Math.max(n, g.round) : n, 0), start = seasonStartDate(league.season);
+  const dateOf = (round: number) => addDays(start, round * DAYS_PER_ROUND), roundOf = (date: string) => Math.round((Date.parse(date) - Date.parse(start)) / 86_400_000 / DAYS_PER_ROUND);
+  const day = (key: 'from' | 'to', at: number) => <input type="date" aria-label={key === 'from' ? 'From' : 'To'} min={dateOf(0)} max={dateOf(last)} disabled={value.playoffs} value={dateOf(value[key] ?? at)}
+    onChange={e => { if (!e.target.value) return; const n = Math.max(0, Math.min(last, roundOf(e.target.value))); onPick({ [key]: n === at ? undefined : n }); }} />;
+  return <Fold title="Any stretch of games" icon="calendar" open={!whole} note={whole ? 'The last ten, a month, only wins, only at home' : 'Only the games you picked count below'}>
+    <div className="db-controls stretch-picker">
+      <select aria-label="How many games" value={value.last ?? 0} onChange={e => onPick({ last: Number(e.target.value) || undefined })}><option value={0}>Every game</option>{[3, 5, 10, 15, 20, 30].map(n => <option key={n} value={n}>Last {n} games</option>)}</select>
+      <label>From {day('from', 0)}</label><label>to {day('to', last)}</label>
+      <select aria-label="Where" value={value.where ?? ''} onChange={e => onPick({ where: (e.target.value || undefined) as Stretch['where'] })}><option value="">Home and away</option><option value="home">At home</option><option value="away">Away</option></select>
+      <select aria-label="Results" value={value.result ?? ''} onChange={e => onPick({ result: (e.target.value || undefined) as Stretch['result'] })}><option value="">Wins and losses</option><option value="won">Only wins</option><option value="lost">Only losses</option></select>
+      <select aria-label="Against" value={value.against ?? ''} onChange={e => onPick({ against: e.target.value || undefined })}><option value="">Against anyone</option>{league.teams.map(t => <option key={t.teamId} value={t.teamId}>Against {t.name}</option>)}</select>
+      {league.playoffBracket && <label><input type="checkbox" checked={!!value.playoffs} onChange={e => onPick({ playoffs: e.target.checked || undefined })} /> Playoff games</label>}
+      {!whole && <button type="button" onClick={onClear}>Whole season</button>}
+    </div>
+  </Fold>;
+}
+
 export function PlayerStatsPage({ teams, league, onSelect }: Props) {
   const [query, setQuery] = useState('');
   const [teamFilter, setTeamFilter] = useState('ALL');
@@ -118,6 +142,10 @@ export function PlayerStatsPage({ teams, league, onSelect }: Props) {
   const [sortKey, setSortKey] = useState('ppg');
   const [minGames, setMinGames] = useState(1);
   const advanced = useMemo(() => league ? currentSeasonAdvanced(league) : new Map<string, PlayerAdvanced>(), [league]);
+  const [stretch, setStretch] = useState<Stretch>({}), whole = !league || isWholeSeason(stretch), pick = (next: Partial<Stretch>) => setStretch(s => ({ ...s, ...next }));
+  const over = useMemo(() => whole ? null : stretchTotals(league!, stretch), [league, stretch, whole]);
+  // Only box-score views can be cut to a stretch of games.
+  if (!whole && !STRETCH_VIEWS.includes(view)) { setView('perGame'); setSortKey('ppg'); }
   const cols = COLS[view];
   const sortCol = cols.find(c => c.key === sortKey) ?? cols[0];
 
@@ -125,14 +153,14 @@ export function PlayerStatsPage({ teams, league, onSelect }: Props) {
     const all: Row[] = [];
     for (const t of teams) {
       if (teamFilter !== 'ALL' && t.teamId !== teamFilter) continue;
-      for (const s of t.seasons) all.push({ season: s, teamName: t.name, s: s.seasonStats ?? emptySeasonStatTotals(), p: s.playoffStats ?? emptySeasonStatTotals(), adv: advanced.get(s.playerId) });
+      for (const s of t.seasons) all.push({ season: s, teamName: t.name, s: (over ? over.get(s.playerId) : s.seasonStats) ?? emptySeasonStatTotals(), p: s.playoffStats ?? emptySeasonStatTotals(), adv: advanced.get(s.playerId) });
     }
     const games = (r: Row) => view === 'playoffs' ? r.p.gamesPlayed : r.s.gamesPlayed;
     return all
       .filter(r => games(r) >= minGames)
       .filter(r => !query || r.season.playerId.toLowerCase().includes(query.toLowerCase()))
       .sort((a, b) => sortCol.lowerIsBetter ? sortCol.value(a) - sortCol.value(b) : sortCol.value(b) - sortCol.value(a));
-  }, [teams, teamFilter, query, sortCol, minGames, advanced, view]);
+  }, [teams, teamFilter, query, sortCol, minGames, advanced, view, over]);
 
   return (
     <div className="player-database">
@@ -146,8 +174,9 @@ export function PlayerStatsPage({ teams, league, onSelect }: Props) {
           <option value={1}>Any GP</option><option value={5}>5+ GP</option><option value={10}>10+ GP</option><option value={20}>20+ GP</option><option value={40}>40+ GP</option>
         </select>
       </div>
+      {league && <StretchPicker league={league} value={stretch} whole={whole} onPick={pick} onClear={() => setStretch({})} />}
       <div className="stats-view-toggle player-stats-view-toggle">
-        {VIEWS.map(v => <button key={v.id} className={view === v.id ? 'active' : ''} onClick={() => { setView(v.id); setSortKey(v.sort); }}>{v.label}</button>)}
+        {VIEWS.filter(v => whole || STRETCH_VIEWS.includes(v.id)).map(v => <button key={v.id} className={view === v.id ? 'active' : ''} onClick={() => { setView(v.id); setSortKey(v.sort); }}>{v.label}</button>)}
       </div>
       {(view === 'advanced' || view === 'winShares') && <Tip>Regular season only. PER is scaled so the league average is 15; win shares estimate how many team wins a player produced on offense (OWS) and defense (DWS).</Tip>}
       {rows.length === 0 ? (

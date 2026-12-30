@@ -68,7 +68,8 @@ export function playerTraits(playerId: string, own?: Appearance) {
     seed,
     // Original palette sizes are intentional: new options must not reroll existing identities.
     skin: SKIN_TONES[seed % 5],
-    hair: HAIR_COLORS[Math.floor(seed / 7) % 5],
+    // The fifth colour is grey: it stays dark until he is old enough for it (agedLook.ts).
+    hair: HAIR_COLORS[Math.floor(seed / 7) % 5 === 4 ? Math.floor(seed / 41) % 2 : Math.floor(seed / 7) % 5],
     hairStyle: HAIR_STYLES[Math.floor(seed / 13) % 25] as HairStyle,
     beardStyle: (seed % 100 < 40 ? 'none' : BEARD_STYLES[1 + (Math.floor(seed / 17) % (BEARD_STYLES.length - 1))]) as BeardStyle,
     hatStyle: (Math.floor(seed / 100) % 100 < 78 ? null : HAT_STYLES[Math.floor(seed / 19) % HAT_STYLES.length]) as HatStyle | null,

@@ -1,3 +1,4 @@
+import { agedLook } from '../visuals/agedLook';
 import { useMemo, useState } from 'react';
 import type { PlayerSeason } from '../simulation/types';
 import { HAIR_STYLES, BEARD_STYLES, HAT_STYLES, SKIN_TONES, HAIR_COLORS, HAT_COLORS, EYE_COLORS, EYE_STYLES, EXPRESSIONS, playerTraits, type Appearance } from '../visuals/playerSprite';
@@ -25,7 +26,8 @@ function Swatches({ colors, value, onPick, name }: { colors: readonly string[]; 
 export function AppearancePanel({ season, onChange }: { season: PlayerSeason; onChange: (next: PlayerSeason) => void }) {
   const displayStyle = useSpriteDisplay();
   const look = season.appearance ?? {};
-  const t = playerTraits(season.playerId, look);
+  const years = agedLook(season.playerId, season.age, (season.careerHistory ?? []).filter(c => !c.imported).length);
+  const t = playerTraits(season.playerId, season.careerPlayer ? look : { ...years, ...look });
   const identity = useTeamIdentity(season.teamId);
   const kit = identity ?? teamColors(season.teamId);
   const [tab, setTab] = useState<Tab>('hair');
@@ -41,7 +43,7 @@ export function AppearancePanel({ season, onChange }: { season: PlayerSeason; on
   const lookKey = JSON.stringify(look);
   const frame = useMemo(() => actionSprite('LOOK', POSES.JUMPER[3], { playerId: season.playerId, primary: kit.primary, secondary: kit.secondary, jerseyStyle: identity?.jerseyStyle, jerseyNumber: season.jerseyNumber, age: season.age, appearance: JSON.parse(lookKey) }), [season.playerId, season.jerseyNumber, season.age, kit.primary, kit.secondary, identity?.jerseyStyle, lookKey]);
   const randomize = () => replace({ skin: Math.floor(Math.random() * SKIN_TONES.length), hairColor: Math.floor(Math.random() * 9), hairStyle: choose(HAIR_STYLES), beardStyle: choose(BEARD_STYLES), hatStyle: Math.random() < .65 ? 'none' : choose(HAT_STYLES), hatColor: Math.floor(Math.random() * HAT_COLORS.length), eyeColor: Math.floor(Math.random() * EYE_COLORS.length), eyeStyle: choose(EYE_STYLES), expression: choose(EXPRESSIONS) }, 'New player look applied.');
-  const avatar = (appearance: Appearance) => <PlayerAvatar snap playerId={season.playerId} teamId={season.teamId} jerseyNumber={season.jerseyNumber} age={season.age} appearance={appearance} mode="portrait" size={54} />;
+  const avatar = (appearance: Appearance) => <PlayerAvatar snap playerId={season.playerId} teamId={season.teamId} jerseyNumber={season.jerseyNumber} age={season.age} appearance={season.careerPlayer ? appearance : { ...years, ...appearance }} mode="portrait" size={54} />;
   const tiles = (items: readonly string[], key: 'hairStyle' | 'beardStyle' | 'hatStyle' | 'eyeStyle' | 'expression', selected: string) => items.filter(i => label(i).toLowerCase().includes(query.trim().toLowerCase())).map(i => {
     const patch = { [key]: i } as Appearance;
     return <button type="button" key={i} className={`studio-tile${selected === i ? ' selected' : ''}`} aria-pressed={selected === i} onClick={() => set(patch, `${label(i)} selected.`)} aria-label={i === 'none' ? 'None' : label(i)}>
@@ -59,7 +61,7 @@ export function AppearancePanel({ season, onChange }: { season: PlayerSeason; on
           <div className={`studio-character studio-character--${view}`}>
             {view === 'court'
               ? <svg className="pixel-frame" style={spriteFrameStyle(SPRITE_W, SPRITE_W)} width={SPRITE_W} height={SPRITE_H} viewBox={`0 0 ${SPRITE_W} ${SPRITE_H}`} shapeRendering="crispEdges" role="img" aria-label="On the court">{frame.map(p => <path key={p.fill} fill={p.fill} d={p.d} />)}</svg>
-              : <PlayerAvatar snap playerId={season.playerId} teamId={season.teamId} jerseyNumber={season.jerseyNumber} age={season.age} appearance={look} mode={view} size={view === 'full' ? 192 : 162} title={season.playerId} />}
+              : <PlayerAvatar snap playerId={season.playerId} teamId={season.teamId} jerseyNumber={season.jerseyNumber} age={season.age} appearance={season.careerPlayer ? look : { ...years, ...look }} mode={view} size={view === 'full' ? 192 : 162} title={season.playerId} />}
           </div>
           <div className="studio-stage-caption"><small>YOUR PLAYER</small><strong>{season.playerId}</strong></div>
         </div>

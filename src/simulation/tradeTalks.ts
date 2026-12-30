@@ -1,5 +1,6 @@
 import type { League } from './league';
 import { rivalRefuses } from './gmRivals';
+import { isUntouchable } from './untouchables';
 import type { GMLeagueExtras, TradeProposal } from './gm';
 import { SWAP, futureAssetLabel, futureAssetValue, swappablePicks, tradeableFuturePicks, validateTrade } from './gm';
 import { playerPrice } from './pricing';
@@ -80,7 +81,7 @@ export function counterOffer(league: League, extras: GMLeagueExtras, proposal: T
   const pickOptions = [...tradeableFuturePicks(extras, userTeamId).map(p => p.id), ...swappablePicks(extras, userTeamId, aiId).map(p => SWAP + p.id)].filter(id => !userPicks.includes(id))
     .map(id => ({ id, value: futureAssetValue(league, extras, id, aiId, aiId) }))
     .sort((a, b) => a.value - b.value);
-  const playerOptions = user.seasons.filter(p => !userGives.includes(p.playerId) && !p.stick)
+  const playerOptions = user.seasons.filter(p => !userGives.includes(p.playerId) && !p.stick && !isUntouchable(extras, p.playerId))
     .map(p => ({ id: p.playerId, value: playerPrice(p, league, extras, aiId) })).sort((a, b) => a.value - b.value);
   const adds: Counter[] = [];
   for (const pk of pickOptions) { const p = setUser(userGives, [...userPicks, pk.id]); if (valid(p)) { adds.push({ kind: 'add', proposal: p, text: `We'd do it if you add ${pickText(extras, pk.id)}.` }); break; } }

@@ -23,7 +23,7 @@ import { superFactor, athleticismOf, starLift, STAR_DEFENSE_SHARE, pureScorerSha
 import { gameOverall } from './overall';
 import { applyCoachingPlan } from './coachingPlan';
 import { freshFatigue, nextFatigueLevel, type FatigueState } from './fatigue';
-import { rollInjury } from './injuries';
+import { bodyFor, rollInjury } from './injuries';
 import { emptyStatLine, type GameResult, type PlayerStatLine, type PossessionLogEntry, type TeamBoxScore } from '../boxscore';
 import { coachPerformanceModifiers, type CoachIdentity } from '../coaching';
 import type { ShotType } from './shot';
@@ -552,7 +552,7 @@ export function simulateGame(opts: SimulateGameOptions): GameResult {
 
         if (settings.injuriesEnabled && onCourtPlayer && !injuredPlayers.has(s.playerId)) {
           const outcome = rollInjury(
-            current.level, s.attributes.physical.durability, s.development.injuryRisk,
+            current.level, ...bodyFor(opts.rules, s),
             // Athleticism past 99: the extra minutes don't come with extra injuries.
             settings.injuryFrequencyMultiplier * (1 - 0.6 * Math.min(1, athleticism)), onCourtPlayer.flags, rng,
           );

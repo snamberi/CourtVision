@@ -1,3 +1,4 @@
+import { lookNow } from '../visuals/agedLook';
 import type { CourtActor, CourtBall } from '../simulation/courtMotion';
 import type { TeamIdentity } from '../simulation/teamIdentity';
 import type { PlayerSeason } from '../simulation/types';
@@ -25,7 +26,7 @@ export function athleteArt({ actor, player, identity, visual, sprites = 'native'
   const look = {
     playerId: actor.id, primary: identity.primary, secondary: identity.secondary,
     jerseyNumber: numbers ? player?.jerseyNumber : undefined, age: player?.age,
-    jerseyStyle: identity.jerseyStyle, appearance: player?.appearance,
+    jerseyStyle: identity.jerseyStyle, appearance: player && lookNow(player),
   };
   const ratio = CHIBI_RATIO;
   const scale = v2 ? visual.scale * ratio : visual.scale;

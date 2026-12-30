@@ -1,3 +1,4 @@
+import { isUntouchable, toggleUntouchable } from '../simulation/untouchables';
 import { PlayerStatSummary } from './qol/PlayerStatSummary';
 import { relicRunOpts } from '../relics/apply';
 import { TeamLink } from './TeamLink';
@@ -145,6 +146,11 @@ export function TradeBlockPage({ league, extras, controlledTeamId, onChange, onS
       ))}
 
       </Fold>
+      {myTeam && <Fold title="Your untouchables" icon="shield" note={(extras.untouchables ?? []).length ? (extras.untouchables ?? []).filter(id => myTeam.seasons.some(p => p.playerId === id)).join(', ') || 'None yet' : 'Players no team may ask for'}>
+        <p className="hint-text">Offers, counters and suggested deals leave these players out. You can still trade one yourself.</p>
+        <div className="badge-grid">{myTeam.seasons.map(s => { const on = isUntouchable(extras, s.playerId); return <button key={s.playerId} className="fa-card" aria-pressed={on} onClick={() => onChange(league, toggleUntouchable(extras, s.playerId))}>
+          <PlayerNameTag season={s} playerId={s.playerId} teamId={s.teamId} jerseyNumber={s.jerseyNumber} size={20} />{on && <b className="untouchable-tag">Untouchable</b>}</button>; })}</div>
+      </Fold>}
       <Fold title="Add your draft picks" icon="ticket" note="Tap a pick to list it">
       {league.teams.filter((t) => manages(t.teamId)).map((t) => {
         const available = tradeableFuturePicks(extras, t.teamId).filter((p) => !picksOnBlock.includes(p.id));

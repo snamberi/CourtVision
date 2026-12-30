@@ -3,7 +3,7 @@ import { applyEraRules } from '../eraRules';
 import { defaultCoachTendencies } from '../league';
 import type { GameEvidence } from '../playerDevelopment';
 import { buildStaticOnCourt, possessionsPerQuarter, scoreEffect, teamWithHistoricalRotation, type SimulateGameOptions, type TeamInput } from './game';
-import { rollInjury } from './injuries';
+import { bodyFor, rollInjury } from './injuries';
 import { LiveRotation } from './liveRotation';
 import { createMilestonePerformance, recordMilestoneShot } from './milestonePerformance';
 import { RNG } from './rng';
@@ -388,9 +388,8 @@ export function simulateBackgroundGame(input: SimulateGameOptions, compact = fal
     records.defense[line.playerId] = Math.round(trips * fraction);
     records.shots[line.playerId] = p.shots;
     if (!settings.injuriesEnabled) continue;
-    const physical = player.attributes.physical;
     const risk = settings.injuryFrequencyMultiplier * (1 - .6 * Math.min(1, Math.max(0, (athleticismOf(season.attributes) - 99) / 11)));
-    const injury = rollInjury(.22, physical.durability, season.development.injuryRisk, risk, player.flags, rng, Math.max(1, Math.round(trips * 2 * fraction)));
+    const injury = rollInjury(.22, ...bodyFor(input.rules, season), risk, player.flags, rng, Math.max(1, Math.round(trips * 2 * fraction)));
     if (injury.occurred) injuries.push({ playerId: line.playerId, severity: injury.severity!, recoveryGamesEstimate: injury.recoveryGamesEstimate!, quarter: 1 + rng.nextInt(numberOfQuarters + overtime) });
   }
   const box = (team: Profile) => ({ teamId: team.teamId, points: team.points, players: Object.fromEntries(team.players.map(p => [p.line.playerId, p.line])) });

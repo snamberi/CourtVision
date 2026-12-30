@@ -1,3 +1,4 @@
+import { lookNow } from '../visuals/agedLook';
 import type { NightCostume } from '../arena/arenaNight';
 import { memo } from 'react';
 import { PlayerAvatar } from './PlayerAvatar';
@@ -93,13 +94,13 @@ export const Bench = memo(function Bench({ home, players, kit, teamId, reaction,
       const active = p && t > 0 && t < .98;
       const checkOut = p && leaving?.includes(p.playerId);
       const f = active ? pickFrame({pose:'idle', anim:{kind:i%4===0?'celebrate':'clap',t}, carrier:false, moving:false, ballZ:0}) : null;
-      const sprite = p && f && actionSprite(f.id, f.pose, {playerId:p.playerId,primary:kit.primary,secondary:kit.secondary,jerseyNumber:p.jerseyNumber,age:p.age,jerseyStyle:kit.jerseyStyle,appearance:p.appearance});
+      const sprite = p && f && actionSprite(f.id, f.pose, {playerId:p.playerId,primary:kit.primary,secondary:kit.secondary,jerseyNumber:p.jerseyNumber,age:p.age,jerseyStyle:kit.jerseyStyle,appearance:lookNow(p)});
       return <g key={i} transform={`translate(${Math.round(i * gap) * side},0)`}>
         <path d="M-10 -23H10V-4H-10Z" stroke="#0a0913" strokeWidth="2" fill="#33303e"/>
         <path d="M-9 -3V2M9 -3V2" stroke="#6f6573" strokeWidth="3"/>
         <path d="M-10 -21H10V-19H-10ZM-10 -8H10V-6H-10Z" fill={kit.secondary}/>
         {p && <g className={active?'bench-rest bench-rest-hidden':'bench-rest'} transform="translate(-18,-32)">
-          <PlayerAvatar playerId={p.playerId} teamId={teamId} size={36} jerseyNumber={p.jerseyNumber} age={p.age} primaryColor={kit.primary} secondaryColor={kit.secondary} jerseyStyle={kit.jerseyStyle} appearance={p.appearance}/>
+          <PlayerAvatar playerId={p.playerId} teamId={teamId} size={36} jerseyNumber={p.jerseyNumber} age={p.age} primaryColor={kit.primary} secondaryColor={kit.secondary} jerseyStyle={kit.jerseyStyle} appearance={lookNow(p)}/>
         </g>}
         {checkOut && <path d="M-10 -6H10V-1H-10Z" fill="#e2dcd3"/>}
         {sprite && <g className="bench-reaction" transform={`translate(0,${3-Math.round(Math.sin(t*Math.PI)*6)}) scale(${.66/PLAYER_PIXEL_SCALE}) translate(${-ORIGIN_X},${-ORIGIN_Y})`}>

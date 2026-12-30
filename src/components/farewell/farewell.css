@@ -1,0 +1,18 @@
+:root .cv-modal.farewell-modal > .cv-modal-panel.farewell { width: min(560px, 100%); padding: 0; overflow: auto; border-radius: 14px; }
+.farewell-stage { position: relative; display: flex; align-items: flex-end; justify-content: center; height: 270px; overflow: hidden; background-color: var(--c-bg-0a0d15, #0a0d15); background-image: linear-gradient(180deg, var(--c-bg-4a3220, #4a3220) 0 9px, transparent 9px); }
+.farewell-beam { position: absolute; top: 9px; bottom: 34px; left: 50%; width: 230px; transform: translateX(-50%); background: linear-gradient(180deg, var(--c-bg-ffe9a34d, rgba(255, 233, 163, .3)), var(--c-bg-ffe9a30f, rgba(255, 233, 163, .06))); clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%); }
+.farewell-floor { position: absolute; right: 0; bottom: 0; left: 0; height: 40px; border-top: 5px solid var(--c-border-5c3b22, #5c3b22); background-color: var(--c-bg-a8713f, #a8713f); background-image: repeating-linear-gradient(90deg, var(--c-bg-3c220e4d, rgba(60, 34, 14, .3)) 0 2px, transparent 2px 38px); }
+:root .farewell-man { position: relative; z-index: 1; min-width: 0; margin-bottom: 12px; padding: 0; border: 0; background: none; box-shadow: none; }
+.farewell-jersey { position: absolute; z-index: 1; top: 74px; left: calc(50% - 170px); transition: top 1.8s steps(14); }
+.farewell-stage.up .farewell-jersey { top: 12px; }
+.farewell-words { display: grid; gap: 8px; padding: 16px 20px 20px; color: var(--menu-text); font: 400 14px/1.5 var(--menu-font); text-align: center; }
+.farewell-words h2 { margin: 0; font: 800 26px/1.15 var(--menu-font); letter-spacing: 0; text-transform: none; }
+.farewell-words p { margin: 0; }
+.farewell-words small { color: var(--menu-muted); font-size: 12px; }
+.farewell-honors { font-weight: 700; }
+.farewell-years, .farewell-shirts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 12px; margin: 4px 0 0; padding: 0; list-style: none; }
+.farewell-years li { display: grid; justify-items: center; }
+.farewell-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+@media (prefers-reduced-motion: reduce) { .farewell-jersey { transition: none; } }
+:root.reduce-motion .farewell-jersey { transition: none; }
+@media (max-width: 460px) { .farewell-jersey { left: 12px; } }

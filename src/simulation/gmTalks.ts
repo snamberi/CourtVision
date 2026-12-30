@@ -4,6 +4,7 @@ import { evaluateTradeSides, teamPayroll, tradeTolerance } from './gm';
 import { gmNameOf, relationLabel, rivalOf } from './gmRivals';
 import { isProtectedCornerstone, isUntouchableProspect, teamDirection, type TeamDirection } from './tradeValue';
 import { playerPrice } from './pricing';
+import { isUntouchable } from './untouchables';
 import { weakestPositions, type GMPersonality } from './aiGM';
 import { primaryPosition } from './teamStatus';
 
@@ -85,7 +86,7 @@ export function gmProfile(league: League, extras: GMLeagueExtras, teamId: string
   if (team && !extras.capSettings.noCap && teamPayroll(extras.contracts, team) > extras.capSettings.luxuryTaxLine) wants.push('To get under the luxury tax');
   else if (direction !== 'rebuilding') wants.push(style === 'conservative' ? 'Picks over names' : style === 'aggressive' ? 'Names over picks' : 'A fair price');
   const offLimits = (team?.seasons ?? []).filter(p => isProtectedCornerstone(p, league, teamId) || isUntouchableProspect(p, league, teamId)).map(p => p.playerId);
-  const mine = league.teams.find(t => t.teamId === userTeamId)?.seasons.filter(p => !p.stick && userTeamId && !isProtectedCornerstone(p, league, userTeamId)) ?? [];
+  const mine = league.teams.find(t => t.teamId === userTeamId)?.seasons.filter(p => !p.stick && userTeamId && !isUntouchable(extras, p.playerId) && !isProtectedCornerstone(p, league, userTeamId)) ?? [];
   const fits = direction === 'rebuilding' ? mine.filter(p => p.age <= 24) : mine.filter(p => need.includes(primaryPosition(p)));
   const eyes = [...(fits.length ? fits : mine)].sort((a, b) => playerPrice(b, league, extras, teamId) - playerPrice(a, league, extras, teamId))[0]?.playerId;
   return { name: rivalOf(league, teamId)?.name ?? gmNameOf(teamId), style, direction, trust, trustText: trustLabel(league, teamId, trust), wants, offLimits, eyes };

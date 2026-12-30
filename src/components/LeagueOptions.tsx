@@ -57,6 +57,9 @@ export function SeasonOptions({ league, extras, onLeague, onExtras }: { league: 
       <Option name="Recovery time" note="How long an injured player is out.">
         <Choice name="Recovery time" value={rules.recoveryTimeMultiplier} disabled={!s.injuriesEnabled} options={[{ id: 50, label: 'Half' }, { id: 100, label: 'Normal' }, { id: 150, label: 'Longer' }, { id: 200, label: 'Double' }]} onPick={n => rule({ recoveryTimeMultiplier: n })} />
       </Option>
+      <Option name="Injury-prone players" note={rules.injuryProneImpact === 0 ? 'A fragile player gets hurt no more than anyone.' : 'How much more often a fragile player gets hurt.'}>
+        <Choice name="Injury-prone players" value={rules.injuryProneImpact} disabled={!s.injuriesEnabled} options={[{ id: 0, label: 'No effect' }, { id: 50, label: 'Normal' }, { id: 100, label: 'Double' }]} onPick={n => rule({ injuryProneImpact: n })} />
+      </Option>
       <Option name="Home-court edge" note={s.homeCourtAdvantage === 0 ? 'None: both teams start even.' : `${Math.round(s.homeCourtAdvantage * 100)}%. The NBA is about 3%.`}>
         <input type="range" aria-label="Home-court edge" min={0} max={0.1} step={0.01} value={s.homeCourtAdvantage} onChange={e => set({ homeCourtAdvantage: Number(e.target.value) })} />
       </Option>
@@ -82,6 +85,9 @@ export function SeasonOptions({ league, extras, onLeague, onExtras }: { league: 
       </Option>}
       <Option name="Free agency" note="How many days the summer market stays open.">
         <Choice name="Free agency" value={s.freeAgencyDurationDays ?? 30} options={[7, 14, 30, 45].map(n => ({ id: n, label: `${n} days` }))} onPick={n => set({ freeAgencyDurationDays: n })} />
+      </Option>
+      <Option name="Hometown pull" note={rules.homeTeamPreference === 0 ? 'Players sign anywhere just the same.' : 'Free agents ask for less near where they grew up.'}>
+        <Choice name="Hometown pull" value={rules.homeTeamPreference} options={[{ id: 0, label: 'Off' }, { id: 50, label: 'Normal' }, { id: 100, label: 'Strong' }]} onPick={n => rule({ homeTeamPreference: n })} />
       </Option>
       <Option name="Draft lottery" note="Who picks first.">
         <select aria-label="Draft lottery" value={s.draftLottery ?? 'auto'} onChange={e => set({ draftLottery: e.target.value as GameSettings['draftLottery'] })}>{LOTTERY_CHOICES.map(l => <option key={l.id} value={l.id}>{l.label}</option>)}</select>

@@ -1,3 +1,4 @@
+import { allDecadeTeams, decadeOf, startYear } from './decades';
 import { formatSeason } from './calendar';
 import type { League } from './league';
 import type { GMLeagueExtras } from './gm';
@@ -282,6 +283,13 @@ export function generateNewsFeed(league: League, extras: GMLeagueExtras, maxItem
   }
   // GM rivals: what they said after trading with you (see gmRivals.ts).
   for (const r of rivalNews(league)) add({ id: r.id, season: r.season, category: 'Teams', teamId: r.teamId, teamName: name(r.teamId), headline: r.headline, detail: r.detail, order: 295_000 });
+  // A decade is over: its All-Decade team (see decades.ts).
+  const ended = league.franchiseHistory?.at(-1);
+  if (ended && !ended.imported && startYear(ended.season) % 10 === 9) {
+    const d = allDecadeTeams(league, extras.freeAgents).find(x => x.start === decadeOf(ended.season));
+    if (d?.best) add({ id: `decade:${d.start}`, season: ended.season, category: 'Awards', teamId: null, teamName: null, playerId: d.best.player.playerId, order: 299_000,
+      headline: `${d.best.player.playerId} is the Player of the ${d.start}s.`, detail: `The All-Decade team: ${d.teams[0].map(s => s.player.playerId).join(', ')}.` });
+  }
   // Family: a retired player's son in the draft class (see family.ts).
   for (const p of extras.draftClass ?? []) for (const f of p.trueSeason.family ?? []) if (f.relation === 'father') {
     add({ id: `family:${p.playerId}`, category: 'Draft', teamId: null, teamName: null, playerId: p.playerId, order: 290_000,

@@ -293,12 +293,16 @@ const CodeMode = lazy(() => import('./components/CodeMode').then(m => ({ default
 const ImportPage = lazy(() => import('./components/ImportPage').then(m => ({ default: m.ImportPage })));
 const TeamRosterPage = lazy(() => import('./components/TeamRosterPage').then(m => ({ default: m.TeamRosterPage })));
 const GameNights = lazy(() => import('./components/nights/GameNights').then(m => ({ default: m.GameNights })));
+const Farewells = lazy(() => import('./components/farewell/Farewells').then(m => ({ default: m.Farewells })));
 const PlayoffsPage = lazy(() => import('./components/PlayoffsPage').then(m => ({ default: m.PlayoffsPage })));
 const YourTeamPage = lazy(() => import('./components/YourTeamPage').then(m => ({ default: m.YourTeamPage })));
 const FastEditPage = lazy(() => import('./components/FastEditPage').then(m => ({ default: m.FastEditPage })));
 const ComparePage = lazy(() => import('./components/ComparePage').then(m => ({ default: m.ComparePage })));
 const AwardsPage = lazy(() => import('./components/AwardsPage').then(m => ({ default: m.AwardsPage })));
 const InjuryReportPage = lazy(() => import('./components/InjuryReportPage').then(m => ({ default: m.InjuryReportPage })));
+const JerseyNumbersPage = lazy(() => import('./components/annals/AnnalsPages').then(m => ({ default: m.JerseyNumbersPage })));
+const DecadesPage = lazy(() => import('./components/annals/AnnalsPages').then(m => ({ default: m.DecadesPage })));
+const ScorigamiPage = lazy(() => import('./components/annals/AnnalsPages').then(m => ({ default: m.ScorigamiPage })));
 const LeagueRulesPage = lazy(() => import('./components/LeagueRulesPage').then(m => ({ default: m.LeagueRulesPage })));
 const AnalyticsPage = lazy(() => import('./components/AnalyticsPage').then(m => ({ default: m.AnalyticsPage })));
 const FranchiseHistoryPage = lazy(() => import('./components/FranchiseHistoryPage').then(m => ({ default: m.FranchiseHistoryPage })));
@@ -364,7 +368,7 @@ function buildInitialExtras(league: League): GMLeagueExtras {
   };
 }
 
-const extrasTabs = new Set(['history', 'historyBook', 'almanac', 'records', 'hallOfFame', 'nbaArchive', 'dynastyRankings', 'teamHistory', 'timeline', 'legends', 'sandbox', 'fastEdit', 'bulk', 'imports', 'code', 'settings', 'leagueSettings', 'cards', 'courtChat', 'rewind']);
+const extrasTabs = new Set(['history', 'historyBook', 'almanac', 'records', 'hallOfFame', 'nbaArchive', 'dynastyRankings', 'decades', 'scorigami', 'jerseyNumbers', 'teamHistory', 'timeline', 'legends', 'sandbox', 'fastEdit', 'bulk', 'imports', 'code', 'settings', 'leagueSettings', 'cards', 'courtChat', 'rewind']);
 const FRANCHISE_SETTINGS_SECTIONS = [
   { id: 'saves', label: 'Saves' },
   { id: 'display', label: 'Header & flow' },
@@ -2255,7 +2259,8 @@ function App() {
           : seasonPhase === 'regular_season' && !isDeadlineDayOpen(league) && (teamUnplayedCount ?? 0) > 0 ? { label: 'Next game', go: () => simulateGamesCount(1) } : undefined}
         onBox={night => { if (night.gameId) { setViewedGameId(night.gameId); setBoxscoreSource('league'); setWatchNextResult(false); setTab('boxscore'); } else { setPlayoffReplay(p => ({ n: (p?.n ?? 0) + 1, game: night.result })); setTab('playoffs'); } }}
         onWatch={(night, start) => { if (night.gameId) { setCoachSession(null); setViewedGameId(night.gameId); setBoxscoreSource('league'); setWatchStart(start); setWatchNextResult(true); setTab('boxscore'); } else { setPlayoffReplay(p => ({ n: (p?.n ?? 0) + 1, game: night.result, start })); setTab('playoffs'); } }}
-        onSelectPlayer={selectPlayer} onClosed={() => setNightsClosed(n => n + 1)} /></Suspense>}
+        onSelectPlayer={selectPlayer} onFix={setTab} onClosed={() => setNightsClosed(n => n + 1)} /></Suspense>}
+      {!ownerVerdict && !celebration && <Suspense fallback={null}><Farewells league={league} saveId={activeSaveId} teamId={controlledTeamId} busy={jobs.seasonSim.running || jobs.autoPlay.running} onLeague={setLeague} onSelectPlayer={selectPlayer} /></Suspense>}
       {celebration && <ChampionshipCelebration league={league} info={celebration} yours={celebration.teamId === controlledTeamId} onClose={() => setCelebration(null)} onSelectPlayer={id => { setCelebration(null); selectPlayer(id); }} />}
       {tourActive && tourStep != null && (
         <CoachGuide
@@ -2907,6 +2912,9 @@ function App() {
 
         {tab === 'news' && <NewsFeedPage league={league} extras={extras} onSelectPlayer={selectPlayer} onGame={id => { setViewedGameId(id); setBoxscoreSource('league'); setWatchNextResult(false); setTab('boxscore'); }} onWatchHighlight={(id, possession) => { setViewedGameId(id); setBoxscoreSource('league'); setWatchStart(possession); setWatchNextResult(true); setTab('boxscore'); }} onPlayoffs={() => setTab('playoffs')} />}
 
+        {tab === 'jerseyNumbers' && <JerseyNumbersPage league={league} extras={extras} controlledTeamId={controlledTeamId} onSelectPlayer={selectPlayer} />}
+        {tab === 'decades' && <DecadesPage league={league} extras={extras} onSelectPlayer={selectPlayer} />}
+        {tab === 'scorigami' && <ScorigamiPage league={league} />}
         {tab === 'hallOfFame' && <HallOfFamePage league={league} onSelectPlayer={selectPlayer} />}
 
         {adsAllowedOnTab(tab) && <div className="franchise-content-ad"><AdBanner slot="top" refreshKey={tab} /></div>}

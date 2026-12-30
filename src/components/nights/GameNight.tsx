@@ -11,6 +11,8 @@ import { Modal } from '../Modal';
 import { PixelIcon } from '../PixelIcon';
 import { PlayerAvatar } from '../PlayerAvatar';
 import { TeamLogo } from '../TeamLogo';
+import { WhyResult } from './WhyResult';
+import { isNewScore } from '../../simulation/scorigami';
 import './gameNights.css';
 
 const ICON: Record<Moment['kind'], string> = { title: 'trophy', series: 'medal', clinch: 'star', record: 'crown', fifty: 'boss', streak: 'flame', comeback: 'heart' };
@@ -55,10 +57,12 @@ interface Props {
   onBox: (night: Night) => void;
   onWatch: (night: Night, possession: number) => void;
   onSelectPlayer: (id: string) => void;
+  /** Opens the page where you can fix what went wrong. */
+  onFix?: (tab: 'coaching' | 'yourTeam' | 'medical' | 'trade') => void;
   onClose: () => void;
 }
 
-export function GameNight({ league, teamId, span, next, onBox, onWatch, onSelectPlayer, onClose }: Props) {
+export function GameNight({ league, teamId, span, next, onBox, onWatch, onSelectPlayer, onFix, onClose }: Props) {
   const team = league.teams.find(t => t.teamId === teamId)!, identity = resolveTeamIdentity(team);
   const one = span.nights.length === 1 ? span.nights[0] : null, night = span.nights.at(-1)!;
   const rows = useMemo(() => one ? periodScores(one.result) : [], [one]);
@@ -110,6 +114,8 @@ export function GameNight({ league, teamId, span, next, onBox, onWatch, onSelect
         <span><small>{one ? 'Star of the game' : `Best night, ${star.night.home ? 'vs' : 'at'} ${short(star.night.opponentId)}`}</small><b>{star.playerId}</b><span>{star.summary}</span></span>
       </button>}
       {shot && <p className="night-shot"><PixelIcon name="hoop" size={18} /><span>{shot.text}.</span><button type="button" className="page-side" onClick={() => onWatch(night, shot.possession)}>Watch the shot</button></p>}
+      {one && isNewScore(league, one.result) && <p className="night-shot"><PixelIcon name="star" size={18} /><span>The first {Math.max(one.us, one.them)}-{Math.min(one.us, one.them)} in your league's history.</span></p>}
+      {one && <WhyResult result={one.result} team={team} onFix={onFix} />}
       {rest.length > 0 && <ul className="night-moments">{rest.map(m => <li key={m.kind + m.title} className={m.kind}><PixelIcon name={ICON[m.kind]} size={20} /><span><b>{m.title}</b> {m.detail}</span></li>)}</ul>}
       <div className="night-actions">
         {next && <button type="button" className="page-main" data-dialog-focus onClick={next.go}>{next.label}</button>}

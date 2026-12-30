@@ -250,6 +250,8 @@ export interface League {
   staffMarket?: CoachIdentity[];
   coachingSettings?: import('./coachingModel').CoachingSettings;
   newsArchive?: import('./news').NewsItem[];
+  /** Every final score of past seasons, folded small (scorigami.ts). */
+  scorigami?: import('./scorigami').ScoreLog;
   /** CourtChat: what you posted as the GM (the players' posts are derived from the league; see social/courtChat.ts). */
   courtChat?: import('../social/gmPosts').CourtChatState;
   scoringShowcases?: { season?: string; games: string[] };

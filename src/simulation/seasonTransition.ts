@@ -1,3 +1,4 @@
+import { foldScores } from './scorigami';
 import { generateNewsFeed } from './news';
 import { archiveDuos50 } from './leagueStories50';
 import { syncAwardRecord } from './awardStudio';
@@ -448,6 +449,7 @@ export function beginNewSeasonRoster(
     teams: legendLeague.teams.map(rollBusinessSeason), // one payment made on every arena upgrade
     season: newSeason,
     seasonPhase: 'draft',
+    scorigami: foldScores(league),
     playoffBracket: undefined,
     awardRace: undefined, // its honors are in this season's fullAwards now
     cup: undefined, // archived with the season's history record

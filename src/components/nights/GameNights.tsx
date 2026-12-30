@@ -14,11 +14,11 @@ interface Props {
   /** True while a result is on screen, so the title celebration waits its turn. */
   open: RefObject<boolean>;
   next?: { label: string; go: () => void };
-  onBox: (night: Night) => void; onWatch: (night: Night, possession: number) => void; onSelectPlayer: (id: string) => void; onClosed: () => void;
+  onBox: (night: Night) => void; onWatch: (night: Night, possession: number) => void; onSelectPlayer: (id: string) => void; onFix?: (tab: 'coaching' | 'yourTeam' | 'medical' | 'trade') => void; onClosed: () => void;
 }
 
 /** Watches the league and shows what your newest games came to: one game's night, or one summary for a whole stretch. */
-export function GameNights({ league, bracket, saveId, teamId, busy, quiet, open, next, onBox, onWatch, onSelectPlayer, onClosed }: Props) {
+export function GameNights({ league, bracket, saveId, teamId, busy, quiet, open, next, onBox, onWatch, onSelectPlayer, onFix, onClosed }: Props) {
   const { gameNights } = useFranchiseOptions();
   const seen = useRef<{ league: League; bracket: PlayoffBracket | null; saveId: string | null; teamId: string; keys: Set<string> } | null>(null);
   const [shown, setShown] = useState<{ id: string; span: Span } | null>(null);
@@ -41,5 +41,5 @@ export function GameNights({ league, bracket, saveId, teamId, busy, quiet, open,
   if (!shown) return null;
   const close = () => { open.current = false; setShown(null); onClosed(); };
   return <GameNight key={shown.id} league={league} teamId={teamId} span={shown.span} next={next && { ...next, go: () => { close(); next.go(); } }}
-    onBox={n => { close(); onBox(n); }} onWatch={(n, p) => { close(); onWatch(n, p); }} onSelectPlayer={id => { close(); onSelectPlayer(id); }} onClose={close} />;
+    onBox={n => { close(); onBox(n); }} onWatch={(n, p) => { close(); onWatch(n, p); }} onSelectPlayer={id => { close(); onSelectPlayer(id); }} onFix={onFix && (tab => { close(); onFix(tab); })} onClose={close} />;
 }

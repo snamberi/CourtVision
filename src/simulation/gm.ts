@@ -160,6 +160,8 @@ export interface GMLeagueExtras {
   draftQueue?: Record<TeamId, { season: string; ids: PlayerId[]; useOnSim: boolean }>;
   draftMoveBudget?: Record<TeamId, number>;
   draftScoutNeeds?: Record<TeamId, { need: 'rim' | 'shooting' | 'passing' | 'rebounding'; fromPick: number }>;
+  /** Your players no team may ask for (untouchables.ts). */
+  untouchables?: PlayerId[];
   watchList?: PlayerId[]; // players the user is tracking (trade targets, prospects, rivals), independent of roster
   futurePicks?: FutureDraftPick[]; // tradeable draft-pick futures ledger (this year + several years out), see below
   picksOnBlock?: string[]; // FutureDraftPick ids any team has marked as available for trade discussion
@@ -705,6 +707,7 @@ export function renamePlayer(
     contracts,
     tradeBlock: extras.tradeBlock.map(swap),
     watchList: extras.watchList?.map(swap),
+    ...(extras.untouchables ? { untouchables: extras.untouchables.map(swap) } : {}),
     draftPicksMade: extras.draftPicksMade?.map((p) => ({ ...p, playerId: swap(p.playerId) })),
   };
 

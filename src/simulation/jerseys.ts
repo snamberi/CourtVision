@@ -1,7 +1,7 @@
 import type { League, LeagueTeam } from './league';
 import type { PlayerSeason, SeasonStatTotals } from './types';
 import { plausibleJerseyNumber, realJerseyNumber } from '../history/jerseyNumbers';
-import { formatSeasonYear } from './calendar';
+import { formatSeason, formatSeasonYear } from './calendar';
 
 /*
  * Every jersey a player has worn: one for each team and number. A past season keeps its number only when it differs
@@ -80,6 +80,14 @@ export function jerseysWorn(p: PlayerSeason, now?: { teamId: string | null; reti
   return [...out.values()];
 }
 
+/** When he wore a number for a team, first season to last. Null when the league doesn't know. */
+export function wornYears(league: League, freeAgents: PlayerSeason[], teamId: string, playerId: string, number: number): string | null {
+  const here = league.teams.find(t => t.seasons.some(p => p.playerId === playerId)), gone = league.retiredPlayers?.find(r => r.playerId === playerId)?.finalSeasonData;
+  const p = here?.seasons.find(s => s.playerId === playerId) ?? freeAgents.find(s => s.playerId === playerId) ?? gone;
+  const seasons = p && jerseysWorn(p, { teamId: here?.teamId ?? null, retired: !here && p === gone }).filter(j => j.teamId === teamId && j.number === number && !j.guess).flatMap(j => j.seasons).sort();
+  return seasons?.length ? seasons[0] === seasons.at(-1) ? formatSeason(seasons[0]) : `${formatSeason(seasons[0])} to ${formatSeason(seasons.at(-1)!)}` : null;
+}
+
 /** The number he is remembered by with a team: the one he wore there the longest. */
 export function numberWith(p: PlayerSeason, teamId: string): number | undefined {
   return jerseysWorn(p, { teamId: null, retired: true }).filter(j => j.teamId === teamId).sort((a, b) => b.games - a.games || b.seasons.length - a.seasons.length)[0]?.number;
@@ -126,6 +134,32 @@ export function numberNewcomers(before: League, after: League): League {
     return team;
   });
   return changed ? { ...after, teams } : after;
+}
+
+export interface NumberWearer { player: PlayerSeason; status: 'active' | 'free' | 'retired'; jerseys: WornJersey[]; games: number; points: number; hangs: string[] }
+/** Everyone who wore each number, for any team, greatest first. Real history whose number isn't on record is left out. */
+const lineages = new WeakMap<League['teams'], Map<number, NumberWearer[]>>();
+export function numberLineage(league: League, freeAgents: PlayerSeason[], number: number): NumberWearer[] {
+  let index = lineages.get(league.teams);
+  if (!index) {
+    index = new Map();
+    const hung = new Set(league.teams.flatMap(t => (t.retiredJerseys ?? []).map(j => `${t.teamId}|${j.number}|${j.playerId}`))), seen = new Set<string>();
+    const add = (player: PlayerSeason, status: NumberWearer['status'], now: string | null) => {
+      if (seen.has(player.playerId)) return;
+      seen.add(player.playerId);
+      const by = new Map<number, WornJersey[]>();
+      for (const j of jerseysWorn(player, { teamId: now, retired: status === 'retired' })) if (!j.guess) by.set(j.number, [...(by.get(j.number) ?? []), j]);
+      const points = new Map([...(player.careerHistory ?? []), ...(player.seasonStats ? [{ season: player.season, stats: player.seasonStats }] : [])].map(c => [c.season, c.stats.points] as const));
+      for (const [n, jerseys] of by) index!.set(n, [...(index!.get(n) ?? []), { player, status, jerseys, games: jerseys.reduce((a, j) => a + j.games, 0),
+        points: Math.round([...new Set(jerseys.flatMap(j => j.seasons))].reduce((a, s) => a + (Number.isFinite(points.get(s)) ? points.get(s)! : 0), 0)), hangs: jerseys.filter(j => hung.has(`${j.teamId}|${n}|${player.playerId}`)).map(j => j.teamId) }]);
+    };
+    for (const t of league.teams) for (const p of t.seasons) add(p, 'active', t.teamId);
+    for (const p of freeAgents) add(p, 'free', null);
+    for (const r of league.retiredPlayers ?? []) if (r.finalSeasonData) add(r.finalSeasonData, 'retired', null);
+    for (const rows of index.values()) rows.sort((a, b) => b.points - a.points || b.games - a.games);
+    lineages.set(league.teams, index);
+  }
+  return index.get(number) ?? [];
 }
 
 /** Everyone who ever wore this team's jersey, with those jerseys: today's players, free agents, other teams' and the retired. */

@@ -1,0 +1,47 @@
+/* Jersey numbers, All-Decade teams and scorigami: three quiet history pages in the menu's own colours. */
+.annals-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; color: var(--menu-text); font: 400 14px/1.4 var(--menu-font); }
+.annals-page h3 { margin: 0 0 10px; font: 750 19px/1.3 var(--menu-font); letter-spacing: 0; text-transform: none; }
+.annals-page ol, .annals-page ul { margin: 0; padding: 0; list-style: none; }
+.annals-page small { color: var(--menu-muted); font-size: 12px; }
+.number-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 5px; }
+:root .number-wall button { min-width: 0; min-height: 38px; padding: 0; border: 1px solid var(--menu-line); border-radius: 7px; background: var(--menu-surface); color: var(--menu-text); box-shadow: none; font: 700 14px/1 var(--menu-font); font-variant-numeric: tabular-nums; }
+:root .number-wall button[aria-pressed="true"] { border-color: var(--menu-accent); background: var(--menu-accent); color: var(--menu-on-accent); }
+.number-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.number-head h3 { margin: 0; }
+.number-line { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 8px; }
+.number-line .greatest { grid-column: 1 / -1; }
+:root .number-line button { display: flex; align-items: center; gap: 12px; width: 100%; height: 100%; min-width: 0; padding: 8px 14px; border: 1px solid var(--menu-line); border-radius: 11px; background: var(--menu-surface); color: inherit; box-shadow: none; font: inherit; letter-spacing: 0; text-align: left; text-transform: none; white-space: normal; }
+.number-shirts { display: flex; flex: none; }
+.number-shirts > * + * { margin-left: -14px; }
+.number-line button > span:last-child { display: grid; min-width: 0; }
+.number-line b { font-size: 15px; }
+.number-line .greatest b { font-size: 20px; }
+.decade-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+:root .decade-tabs button { min-width: 0; padding: 7px 14px; border: 1px solid var(--menu-line); border-radius: 99px; background: var(--menu-surface); color: var(--menu-text); box-shadow: none; font: 650 14px/1.2 var(--menu-font); }
+:root .decade-tabs button[aria-pressed="true"] { border-color: var(--menu-accent); background: var(--menu-accent); color: var(--menu-on-accent); }
+:root .decade-best { display: flex; align-items: center; gap: 20px; padding: 14px 22px; border: 1px solid var(--menu-line); border-radius: 14px; background: var(--c-bg-131722, #131722); color: var(--c-fg-f4f0e6, #f4f0e6); box-shadow: none; font: inherit; letter-spacing: 0; text-align: left; text-transform: none; white-space: normal; }
+.decade-best > span { display: grid; gap: 2px; min-width: 0; }
+.decade-best small { color: var(--c-fg-ffd166, #ffd166); font-size: 13px; }
+.decade-best b { font-size: 26px; line-height: 1.15; }
+.decade-five { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+:root .decade-five button { display: grid; align-content: start; justify-items: center; gap: 2px; width: 100%; height: 100%; min-width: 0; padding: 12px 6px; border: 1px solid var(--menu-line); border-radius: 11px; background: var(--menu-surface); color: inherit; box-shadow: none; font: 400 12px/1.35 var(--menu-font); letter-spacing: 0; text-align: center; text-transform: none; white-space: normal; }
+.decade-five b { font-size: 14px; }
+.score-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.score-facts > div { display: grid; align-content: start; padding: 10px 14px; border: 1px solid var(--menu-line); border-radius: 11px; background: var(--menu-surface); }
+.score-facts b { font: 780 24px/1.2 var(--menu-font); font-variant-numeric: tabular-nums; }
+.score-map { overflow-x: auto; padding: 10px; border: 1px solid var(--menu-line); border-radius: 14px; background: var(--c-bg-131722, #131722); }
+.score-map svg { display: block; width: 100%; min-width: 560px; height: auto; }
+.score-map text { fill: var(--c-bg-b9c2cf, #b9c2cf); font: 600 3px var(--menu-font); text-anchor: middle; }
+.score-map text.end { text-anchor: end; }
+.score-floor { fill: var(--c-bg-0c0f17, #0c0f17); }
+.score-grid { fill: var(--c-bg-232a38, #232a38); }
+.score-dot { cursor: pointer; }
+.score-dot.once { fill: var(--c-bg-35557f, #35557f); } .score-dot.some { fill: var(--c-bg-5b8bc9, #5b8bc9); } .score-dot.often { fill: var(--c-bg-a9cdf6, #a9cdf6); } .score-dot.fresh, .score-key .fresh { fill: var(--c-bg-ffd166, #ffd166); background: var(--c-bg-ffd166, #ffd166); }
+.score-key { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; margin: 0; color: var(--menu-muted); }
+.score-key b { color: var(--menu-text); }
+.score-key i { display: inline-block; width: 11px; height: 11px; margin-right: 4px; vertical-align: -1px; }
+.score-new { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 6px; }
+.score-new li { display: flex; align-items: baseline; gap: 10px; padding: 8px 12px; border: 1px solid var(--menu-line); border-radius: 9px; background: var(--menu-surface); }
+.score-new b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.stretch-picker label { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 720px) { .decade-five { grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); } :root .decade-best { gap: 12px; padding: 12px; } .decade-best b { font-size: 21px; } }

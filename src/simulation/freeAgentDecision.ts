@@ -56,7 +56,7 @@ export function freeAgentVerdict(league: League, extras: GMLeagueExtras, player:
   let premium = 0;
   const notes: string[] = [];
   // Personality and history: unhappy players won't re-sign, and players remember teams that moved them.
-  const history = moraleContractAdjustment(player, teamId, priorTeamId(player) === teamId);
+  const history = moraleContractAdjustment(player, teamId, priorTeamId(player) === teamId, league);
   if (history.refuses) return { accepted: false, required: 0, interest: 0, refuses: true, reason: history.refuses };
   premium += history.premium; notes.push(...history.notes);
   const teams = Math.max(1, ranking.length);
@@ -111,7 +111,7 @@ export interface SigningDecision extends FreeAgentVerdict { path: SigningPath }
  * contender. Without the league (older callers) neither applies.
  */
 export function resignVerdict(extras: GMLeagueExtras, player: PlayerSeason, teamId: string, league?: League): FreeAgentVerdict {
-  const adj = moraleContractAdjustment(player, teamId, true);
+  const adj = moraleContractAdjustment(player, teamId, true, league);
   if (adj.refuses) return { accepted: false, required: 0, interest: 0, refuses: true, reason: adj.refuses };
   const cap = extras.capSettings, notes = [...adj.notes];
   const team = league?.teams.find(t => t.teamId === teamId);

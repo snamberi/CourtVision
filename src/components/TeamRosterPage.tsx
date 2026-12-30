@@ -277,7 +277,7 @@ export function TeamRosterPage({
             : <ul className="jersey-rafters">{team.retiredJerseys!.map(j => <li key={`${j.number}-${j.playerId}`}>
               <PixelJersey team={team} teamId={team.teamId} number={j.number} retired size={84} />
               <button className="link-button" onClick={() => openPlayer?.(j.playerId)}>{j.playerId}</button>
-              <small>{formatSeason(j.season)}</small>
+              <small>{(() => { const worn = canManage ? jerseyPeople?.(team.teamId).find(w => w.player.playerId === j.playerId)?.jerseys.find(x => x.number === j.number && !x.guess) : undefined; return worn && (worn.seasons.length > 1 ? `${formatSeason(worn.seasons[0])} to ${formatSeason(worn.seasons.at(-1)!)}` : formatSeason(worn.seasons[0])); })()}</small>
               {canManage && onUnretireJersey && <button className="page-side" aria-label={`Take down number ${j.number}, ${j.playerId}`} onClick={() => onUnretireJersey(team.teamId, j.number, j.playerId)}>Take down</button>}
             </li>)}</ul>}
           {canManage && onRetireJersey && onUnretireJersey && jerseyPeople && <RetireAJersey key={team.teamId} people={() => jerseyPeople(team.teamId)} league={{ teams }} teamId={team.teamId}

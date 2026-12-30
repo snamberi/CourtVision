@@ -3,6 +3,7 @@ import type { GMLeagueExtras, TradeProposal } from './gm';
 import { futureAssetValue, moneyProblem, teamPayroll, tradeableFuturePicks, validateTrade } from './gm';
 import { playerPrice, playersTooMany, weigh } from './pricing';
 import { isStuck } from './sticky';
+import { isUntouchable } from './untouchables';
 
 /*
  * Every package one team could put together for one player: up to three players and three picks. Find me a trade
@@ -12,7 +13,7 @@ export interface Piece { kind: 'player' | 'pick'; id: string; giver: number; tak
 export interface Package { players: string[]; picks: string[]; /** The piece it is built around: its biggest contract, or its best pick. */ head: string; /** Its worth to the team giving it up, and to the one receiving it. */ giver: number; taker: number }
 
 export function piecesOf(league: League, extras: GMLeagueExtras, team: LeagueTeam, takerId: string, limit = 13): Piece[] {
-  const players = team.seasons.filter(p => !isStuck(p)).map((p): Piece => ({ kind: 'player', id: p.playerId, salary: extras.contracts[p.playerId]?.annualSalary ?? 0,
+  const players = team.seasons.filter(p => !isStuck(p) && !isUntouchable(extras, p.playerId)).map((p): Piece => ({ kind: 'player', id: p.playerId, salary: extras.contracts[p.playerId]?.annualSalary ?? 0,
     giver: playerPrice(p, league, extras, team.teamId), taker: playerPrice(p, league, extras, takerId) })).sort((a, b) => b.taker - a.taker).slice(0, limit);
   const picks = tradeableFuturePicks(extras, team.teamId).map((p): Piece => ({ kind: 'pick', id: p.id, salary: 0,
     giver: futureAssetValue(league, extras, p.id, team.teamId), taker: futureAssetValue(league, extras, p.id, takerId) })).sort((a, b) => b.taker - a.taker).slice(0, 6);

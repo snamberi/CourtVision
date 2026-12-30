@@ -53,6 +53,7 @@ export const FRANCHISE_HUBS: NavGroup[] = [
     { label: 'Finances', tab: 'finances' },
     { label: 'Franchise hall', tab: 'teamHistory', partLabel: 'The hall', aliases: ['Team history', 'Rafters', 'Banners', 'Retired numbers', 'Trophy case'] },
     { label: 'Franchise timeline', tab: 'timeline', partOf: 'teamHistory', partLabel: 'Timeline' },
+    { label: 'Jersey numbers', tab: 'jerseyNumbers', partOf: 'teamHistory', partLabel: 'Jersey numbers', aliases: ['Who wore number', 'Jersey lineage'] },
   ] },
   { id: 'frontOffice', label: 'Front Office', icon: 'trade', items: [
     { label: 'Trade Center', tab: 'trade', partLabel: 'Build a deal', aliases: ['Trade', 'Build a trade', 'Force trade'] },
@@ -102,6 +103,8 @@ export const FRANCHISE_HUBS: NavGroup[] = [
     { label: 'History Book', tab: 'historyBook', section: 'History' },
     { label: 'Records', tab: 'records', section: 'History' },
     { label: 'Hall of Fame', tab: 'hallOfFame', section: 'History' },
+    { label: 'All-Decade teams', tab: 'decades', aliases: ['Player of the decade'], section: 'History' },
+    { label: 'Scorigami', tab: 'scorigami', aliases: ['Every final score'], section: 'History' },
     { label: 'NBA History', tab: 'nbaArchive', requiresHistorical: true, section: 'History' },
     { label: 'Real vs Yours', tab: 'realVsYours', requiresHistorical: true, section: 'History' },
     { label: 'Dynasty Rankings', tab: 'dynastyRankings', section: 'History' },
@@ -133,6 +136,7 @@ export function visibleNavItems(group: NavGroup, context: NavContext) {
 
 const MANAGEMENT_SECTIONS = [
   { label: 'Team management', hub: 'myTeam', tabs: ['roster', 'yourTeam', 'coaching', 'development', 'staff', 'finances'] },
+  { label: 'Franchise history', hub: 'myTeam', tabs: ['teamHistory', 'timeline', 'jerseyNumbers'] },
   { label: 'Trades', hub: 'frontOffice', tabs: ['trade', 'tradeFind', 'tradeOffers', 'tradeBlock', 'tradeRumors', 'deadline'] },
   { label: 'Draft and contracts', hub: 'frontOffice', tabs: ['draft', 'summerLeague', 'freeAgency', 'extensions', 'resignWaive'] },
 ];
@@ -168,7 +172,7 @@ export const NAV_ICONS: Record<string, string> = {
   dailySchedule: 'calendar', finances: 'chart', history: 'list', powerRankings: 'chart',
   transactions: 'trade', news: 'list', yourTeam: 'team', roster: 'team', freeAgency: 'team',
   tradeFind: 'search', tradeRumors: 'phone', trade: 'trade', tradeBlock: 'trade', tradeOffers: 'trade', draft: 'team', compare: 'chart',
-  watchList: 'search', hallOfFame: 'trophy', teamHistory: 'trophy', records: 'trophy', almanac: 'trophy', historyBook: 'list', nbaArchive: 'search', realVsYours: 'chart', dynastyRankings: 'trophy', lineupLab: 'chart', seasonPreview: 'star', inbox: 'list', rewind: 'clock', legends: 'trophy', analytics: 'chart',
+  watchList: 'search', hallOfFame: 'trophy', decades: 'star', scorigami: 'chart', jerseyNumbers: 'team', teamHistory: 'trophy', records: 'trophy', almanac: 'trophy', historyBook: 'list', nbaArchive: 'search', realVsYours: 'chart', dynastyRankings: 'trophy', lineupLab: 'chart', seasonPreview: 'star', inbox: 'list', rewind: 'clock', legends: 'trophy', analytics: 'chart',
   playerStats: 'chart', database: 'search', teamStats: 'chart', injuries: 'list', awards: 'trophy',
   bulk: 'settings', settings: 'settings', autoPlay: 'play', fastEdit: 'settings', code: 'list',
   staff: 'team', development: 'chart', sandbox: 'settings', imports: 'list', lab: 'chart', leagueSettings: 'settings', mainMenu: 'court',

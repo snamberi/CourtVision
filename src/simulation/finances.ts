@@ -1,3 +1,4 @@
+import { teamPull } from './brands';
 import { staffSalary } from './staffManagement';
 import type { LeagueTeam } from './league';
 import type { Contract, SalaryCapSettings } from './gm';
@@ -38,7 +39,8 @@ export function computeTeamFinances(
   const ticketW = (rules?.ticketRevenueWeight ?? 40) / 100;
   const merchW = (rules?.merchandiseRevenueWeight ?? 20) / 100;
   const tvW = (rules?.tvRevenueWeight ?? 30) / 100;
-  const sponsorW = (rules?.sponsorshipRevenueWeight ?? 10) / 100;
+  // Famous players bring their sponsors along.
+  const sponsorW = (rules?.sponsorshipRevenueWeight ?? 10) / 100 * (1 + teamPull(team));
 
   const localFactor = marketFactor * performanceFactor;
   // National TV money is shared far more evenly across the league than local revenue streams.

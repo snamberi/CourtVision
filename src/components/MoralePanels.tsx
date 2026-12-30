@@ -2,6 +2,10 @@ import { useMemo } from 'react';
 import type { League, LeagueTeam } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
 import type { PlayerSeason } from '../simulation/types';
+import { friendsOf, goalsOf, interestsOf } from '../simulation/offCourt';
+import { homeOf } from '../simulation/hometown';
+import { brandDeals, brandMoney, fameOf, fameWord } from '../simulation/brands';
+import './offCourt.css';
 import { lockerRoom, moraleLabel, personalityOf, playerMorale, teamRoles, ROLE_LABEL, PERSONALITY_BLURB } from '../simulation/personality';
 
 /** Compact mood cell for roster tables: stored morale snapshot, personality type and any trade request. */
@@ -52,5 +56,23 @@ export function PersonalityPanel({ p, league, extras }: { p: PlayerSeason; leagu
       <ul>{view.factors.slice(0, 5).map(f => <li key={f.label} className={f.delta >= 0 ? 'delta-up' : 'delta-down'}>{f.delta > 0 ? '+' : ''}{f.delta} {f.label}</li>)}</ul>
     </div>}
     {!!p.morale?.grudges?.length && <p className="hint-text">Holds a grudge against: {p.morale.grudges.map(id => league.teams.find(t => t.teamId === id)?.name ?? id).join(', ')}.</p>}
+  </section>;
+}
+
+/** Away from the ball: where he's from, who his friends are, what he's into, what he still wants, and who pays him to wear it. */
+export function OffCourtPanel({ p, league, extras, onSelectPlayer }: { p: PlayerSeason; league: League; extras: GMLeagueExtras; onSelectPlayer?: (id: string) => void }) {
+  const view = useMemo(() => {
+    const now = league.teams.find(t => t.seasons.some(s => s.playerId === p.playerId)), me = now ? { ...p, teamId: now.teamId } : p, fame = fameOf(me, league);
+    return { home: homeOf(p, league.teams), friends: friendsOf(me, league, extras.freeAgents), goals: goalsOf(me, league), fame, deals: now ? brandDeals(me, fame) : [] };
+  }, [p, league, extras.freeAgents]);
+  const name = (id: string) => league.teams.find(t => t.teamId === id)?.name, near = view.home?.teamId ? name(view.home.teamId) : undefined;
+  return <section className="off-court" aria-label="Off the court"><h3>Off the court</h3>
+    <dl>
+      {view.home && <div><dt>From</dt><dd>{view.home.place}{near && <small>Closest team: {near}</small>}</dd></div>}
+      <div><dt>Into</dt><dd>{interestsOf(p).join(' and ')}{p.real && <small>Made up for the game</small>}</dd></div>
+      <div className="wide"><dt>Wants to</dt><dd><ul>{view.goals.map(g => <li key={g.id} className={g.done ? 'done' : ''}><b>{g.text}</b><small>{g.note}</small></li>)}</ul></dd></div>
+      <div><dt>Friends</dt><dd>{view.friends.length ? <ul>{view.friends.map(f => <li key={f.playerId}>{onSelectPlayer ? <button type="button" className="link-button" onClick={() => onSelectPlayer(f.playerId)}>{f.playerId}</button> : <b>{f.playerId}</b>}<small>{f.teamId ? name(f.teamId) : 'Free agent'} · {f.why}</small></li>)}</ul> : 'Nobody close in the league yet'}</dd></div>
+      <div><dt>Brand deals</dt><dd>{view.deals.length ? <><ul>{view.deals.map(d => <li key={d.brand}><b>{d.brand}</b><small>{d.kind} · ${(d.yearly / 1e6).toFixed(1)}M a year</small></li>)}</ul><small>{fameWord(view.fame)} · ${(brandMoney(view.deals) / 1e6).toFixed(1)}M a year in all</small></> : <>None yet<small>{fameWord(view.fame)}</small></>}</dd></div>
+    </dl>
   </section>;
 }

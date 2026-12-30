@@ -1,4 +1,5 @@
 import type { League } from './league';
+import { isUntouchable } from './untouchables';
 import type { GMLeagueExtras } from './gm';
 import { futureAssetValue, isTradeDeadlinePassed, tradeCapProblem, tradeTolerance, tradeableFuturePicks, type TradeSideView } from './gm';
 import { teamDirection } from './tradeValue';
@@ -101,7 +102,7 @@ export function threeTeamCounter(league: League, extras: GMLeagueExtras, trade: 
     const used = new Set(current.moves.map(m => `${m.kind}:${m.id}`));
     const options: AssetMove[] = [
       ...tradeableFuturePicks(extras, userTeamId).filter(p => !used.has(`pick:${p.id}`)).map(p => ({ kind: 'pick' as const, id: p.id, from: userTeamId, to: unhappy.teamId })),
-      ...me.seasons.filter((p: PlayerSeason) => !used.has(`player:${p.playerId}`) && !p.stick).map(p => ({ kind: 'player' as const, id: p.playerId, from: userTeamId, to: unhappy.teamId })),
+      ...me.seasons.filter((p: PlayerSeason) => !used.has(`player:${p.playerId}`) && !p.stick && !isUntouchable(extras, p.playerId)).map(p => ({ kind: 'player' as const, id: p.playerId, from: userTeamId, to: unhappy.teamId })),
     ].sort((a, b) => assetValue(league, extras, a, unhappy.teamId) - assetValue(league, extras, b, unhappy.teamId));
     if (!options.length) return null;
     const satisfies = options.find(o => threeTeamSides(league, extras, { ...current, moves: [...current.moves, o] }, userTeamId).find(s => s.teamId === unhappy.teamId)!.ok);
