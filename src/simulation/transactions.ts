@@ -16,6 +16,7 @@ export function collectLeagueTransactions(league: League, extras: GMLeagueExtras
 
   const pushAll = (playerId: string, history: PlayerHistoryEvent[] | undefined) => {
     for (const e of history ?? []) {
+      if (e.type === 'gleague') continue; // a season's stat line, not a move
       entries.push({ ...e, playerId, teamName: e.teamId ? teamNameById.get(e.teamId) ?? e.teamId : null });
     }
   };
@@ -38,4 +39,5 @@ export const TRANSACTION_TYPE_LABELS: Record<PlayerHistoryEventType, string> = {
   renamed: 'Renamed',
   moved: 'Moved',
   trade_request: 'Trade request',
+  gleague: 'G League',
 };

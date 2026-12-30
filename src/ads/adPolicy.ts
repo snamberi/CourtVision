@@ -29,7 +29,7 @@ export function advertisingPermitted(
 export const AD_CONTENT_TABS: ReadonlySet<string> = new Set([
   'dashboard', 'standings', 'schedule', 'playoffs', 'boxscore', 'powerRankings', 'transactions', 'news',
   'playerStats', 'teamStats', 'teamProfile', 'roster', 'history', 'teamHistory', 'records', 'almanac', 'nbaArchive',
-  'hallOfFame', 'awards', 'legends', 'yearInReview', 'seasonPreview', 'dynastyRankings', 'decades', 'scorigami', 'jerseyNumbers', 'historyBook', 'timeline',
+  'hallOfFame', 'awards', 'legends', 'yearInReview', 'seasonPreview', 'dynastyRankings', 'decades', 'gLeague', 'scorigami', 'jerseyNumbers', 'historyBook', 'timeline',
   'storylines', 'press', 'analytics', 'injuries', 'database', 'compare',
 ]);
 export const adsAllowedOnTab = (tab: string): boolean => AD_CONTENT_TABS.has(tab);

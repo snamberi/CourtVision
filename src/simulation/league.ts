@@ -324,6 +324,8 @@ export interface League {
   coachingCarousel?: import('./coachingCarousel').CoachingCarouselState;
   /** The latest offseason's Summer League (see draftSeason.ts); replaced each year. */
   summerLeague?: import('./draftSeason').SummerLeagueRecord;
+  /** Your G League team's season: scores, and a line for each of your prospects (gLeague.ts). */
+  gLeague?: import('./gLeague').GLeagueSeason;
 }
 
 /** This season's All-Star Weekend results, once played - checked against `league.season` so a fresh season always requires a fresh weekend. */
@@ -764,7 +766,7 @@ function prepareGame(league: League, idx: number, seedBase: number, injuries: Re
   // Also out: a contract holdout, and two-way players who were not called up (they play in the G League).
   const gameNo = { [home.teamId]: gameNumber(home.teamId), [away.teamId]: gameNumber(away.teamId) };
   const isOut = (s: PlayerSeason, teamId: string) => (injuries[s.playerId]?.gamesRemaining ?? 0) > 0 || restsTonight(league.medical, s.playerId, gameNo[teamId], league.seasonPhase)
-    || isHoldingOut(league, s.playerId, teamId, gameNo[teamId]) || (!!s.twoWay && !s.calledUp);
+    || isHoldingOut(league, s.playerId, teamId, gameNo[teamId]) || (!!s.twoWay && !s.calledUp) || (league.gLeague?.teamId === teamId && league.gLeague.season === league.season && !!league.gLeague.down?.includes(s.playerId));
   let homeAvailable = home.seasons.filter((s) => !isOut(s, home.teamId)).map(s => withContractYear(withMedicalRisk(league.medical, s)));
   let awayAvailable = away.seasons.filter((s) => !isOut(s, away.teamId)).map(s => withContractYear(withMedicalRisk(league.medical, s)));
   homeAvailable = ensureMinimumAvailable(home.seasons, homeAvailable, injuries);
