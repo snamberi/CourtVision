@@ -291,6 +291,13 @@ export function generateNewsFeed(league: League, extras: GMLeagueExtras, maxItem
     if (d?.best) add({ id: `decade:${d.start}`, season: ended.season, category: 'Awards', teamId: null, teamName: null, playerId: d.best.player.playerId, order: 299_000,
       headline: `${d.best.player.playerId} is the Player of the ${d.start}s.`, detail: `The All-Decade team: ${d.teams[0].map(s => s.player.playerId).join(', ')}.` });
   }
+  // Promotion and relegation, in the first weeks of the new season.
+  const moved = league.tiers?.log.at(-1);
+  if (moved && moved.up.length && Number.parseInt(moved.season, 10) + 1 === Number.parseInt(league.season ?? '0', 10) && league.schedule.filter(g => g.played).length < league.teams.length * 5) {
+    const list = (ids: string[]) => ids.map(name).join(', ').replace(/, ([^,]*)$/, ' and $1');
+    add({ id: `tiers:${moved.season}`, season: league.season ?? moved.season, category: 'Teams', teamId: moved.up[0], teamName: name(moved.up[0]), order: 260_000,
+      headline: `Going up: ${list(moved.up)}.`, detail: `Going down: ${list(moved.down)}. Every division has its new teams.` });
+  }
   // Your prospects in the G League: a big night, and someone who has outgrown it.
   const down = league.gLeague?.season === league.season ? league.gLeague : undefined;
   if (down) {

@@ -68,6 +68,8 @@ function drawGroups(league: League, teamIds: string[], count: number, conference
 
 /** Draws this season's groups and marks their group games in the schedule. Once per season, before the window passes. */
 export function setupCup(league: League): League {
+  // Divisions don't meet during the season, so there are no groups to draw.
+  if (league.tiers) return league;
   if (!league.season || league.cup?.season === league.season || league.teams.length < MIN_TEAMS || !league.schedule.length) return league;
   if ((league.seasonPhase ?? 'regular_season') !== 'regular_season') return league;
   const rounds = league.schedule.map(g => g.round);

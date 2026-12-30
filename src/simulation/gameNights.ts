@@ -1,6 +1,7 @@
+import { divisionTables, movers, tableFor, titleField } from './tiers';
 import type { GameResult, PlayerStatLine } from './boxscore';
 import { roundName } from './bigGames';
-import { computeConferenceStandings, computeStandings, hasConferenceStructure, type League } from './league';
+import { computeConferenceStandings, hasConferenceStructure, type League } from './league';
 import { gameLog } from './logPacking';
 import { gameScore } from './playerOfGame';
 import { pickPlayoffBracketSize, type PlayoffBracket, type PlayoffSeries } from './playoffs';
@@ -86,17 +87,22 @@ export function currentRun(league: League, teamId: string, dropLast = 0): number
 /** How hot a winning run is: 0 below three wins, then a step at 3, 5, 8 and 12. */
 export const heatOf = (run: number) => run >= 12 ? 4 : run >= 8 ? 3 : run >= 5 ? 2 : run >= 3 ? 1 : 0;
 
-export type Clinched = 'top' | 'playoffs' | 'playin';
+export type Clinched = 'top' | 'playoffs' | 'playin' | 'promotion';
 /** What nobody can take away any more, with every other team winning out. A tie counts as a threat. */
 export function clinched(league: League, teamId: string): Clinched | null {
   const left = new Map<string, number>();
   for (const g of league.schedule) if (!g.played) for (const id of [g.homeTeamId, g.awayTeamId]) left.set(id, (left.get(id) ?? 0) + 1);
   const world = worldDefOf(league), conference = !world && hasConferenceStructure(league) ? league.teams.find(t => t.teamId === teamId)?.conferenceId : undefined;
   const both = conference ? computeConferenceStandings(league) : null, seeded = !!both && both.east.length >= 8 && both.west.length >= 8;
-  const rows = seeded ? both![conference!] : computeStandings(league), me = rows.find(r => r.teamId === teamId);
+  const rows = seeded ? both![conference!] : tableFor(league, teamId), me = rows.find(r => r.teamId === teamId);
   if (!me || !me.wins) return null;
   const threats = rows.filter(r => r.teamId !== teamId && r.wins + (left.get(r.teamId) ?? 0) >= me.wins).length;
   const playIn = seeded && league.rulesSettings?.playInEnabled !== false && both!.east.length >= 10 && both!.west.length >= 10;
+  if (league.tiers) {
+    const tables = divisionTables(league), at = tables.findIndex(t => t.some(r => r.teamId === teamId));
+    if (at > 0) return threats < movers(tables[at - 1].length, rows.length) ? 'promotion' : null;
+    return threats < 1 ? 'top' : threats < titleField(league).size ? 'playoffs' : null;
+  }
   const spots = seeded ? playIn ? 6 : 8 : Math.min(world?.playoffs.teams ?? 16, pickPlayoffBracketSize(league.teams.length));
   return threats < 1 ? 'top' : threats < spots ? 'playoffs' : playIn && threats < 10 ? 'playin' : null;
 }
@@ -139,10 +145,11 @@ export function spanBetween(before: { league: League; bracket: PlayoffBracket | 
   // A spot nobody can take away.
   const regular = nights.filter(n => n.gameId);
   if (regular.length) {
-    const now = clinched(after.league, teamId), was = clinched(before.league, teamId), rank = { playin: 1, playoffs: 2, top: 3 };
+    const now = clinched(after.league, teamId), was = clinched(before.league, teamId), rank = { playin: 1, promotion: 3, playoffs: 2, top: 3 };
     if (now && rank[now] > (was ? rank[was] : 0)) {
       const conference = after.league.teams.find(t => t.teamId === teamId)?.conferenceId;
       moments.push(now === 'top' ? { kind: 'clinch', title: 'The No. 1 seed is yours', detail: conference ? `Nobody in the ${conference === 'east' ? 'East' : 'West'} can catch ${name}.` : `Nobody can catch ${name}.` }
+        : now === 'promotion' ? { kind: 'clinch', title: 'You are going up', detail: `Nobody can keep ${name} from promotion now.` }
         : now === 'playoffs' ? { kind: 'clinch', title: 'Playoffs clinched', detail: `${name} are in, whatever happens from here.` } : { kind: 'clinch', title: 'Play-in clinched', detail: `At worst, ${name} play for a spot.` });
     }
   }

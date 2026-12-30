@@ -1,3 +1,4 @@
+import { tierMoney } from './tiers';
 import { teamPull } from './brands';
 import { staffSalary } from './staffManagement';
 import type { LeagueTeam } from './league';
@@ -49,7 +50,7 @@ export function computeTeamFinances(
   const biz = team.business ? businessRevenue(team, winPct, fans) : null;
   // A league that changed its cap earns in step with it, so a bigger cap isn't a loss for everyone.
   const money = capSettings.baseCap ? capSettings.salaryCap / capSettings.baseCap : 1;
-  const revenue = money * (biz
+  const revenue = tierMoney(team) * money * (biz
     ? biz.tickets * (ticketW / 0.4) + biz.merch * (merchW / 0.2) + BASE_REVENUE_AT_MARKET_50 * (tvW * tvFactor + sponsorW * localFactor)
     : BASE_REVENUE_AT_MARKET_50 * (ticketW * localFactor + merchW * localFactor + tvW * tvFactor + sponsorW * localFactor));
 

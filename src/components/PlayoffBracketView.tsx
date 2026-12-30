@@ -1,3 +1,4 @@
+import { titleField } from '../simulation/tiers';
 import { useMemo } from 'react';
 import type { League } from '../simulation/league';
 import { computeConferenceStandings } from '../simulation/league';
@@ -23,6 +24,7 @@ interface Slot { bSeed?: number; a: string | null; b: string | null; aWins?: num
 export function PlayoffBracketView({ league, bracket, selectedId, onSelect, seeds: archivedSeeds, season }: { league: League; bracket: PlayoffBracket; selectedId?: string | null; onSelect: (id: string) => void; seeds?: Record<string, number> | null; season?: string }) {
   const seeds = useMemo(() => {
     if (archivedSeeds) return new Map(Object.entries(archivedSeeds));
+    if (league.tiers) return new Map(titleField(league).rows.map((r, i) => [r.teamId, i + 1] as const));
     const { east, west } = computeConferenceStandings(league);
     return new Map([...east.map((r, i) => [r.teamId, i + 1] as const), ...west.map((r, i) => [r.teamId, i + 1] as const)]);
   }, [league, archivedSeeds]);

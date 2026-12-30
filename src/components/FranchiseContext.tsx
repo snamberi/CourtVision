@@ -1,5 +1,6 @@
+import { TIER_NAMES, tableFor, tierOf } from '../simulation/tiers';
 import { useMemo } from 'react';
-import { computeConferenceStandings, computeStandings, hasConferenceStructure, type League, type LeagueTeam } from '../simulation/league';
+import { computeConferenceStandings, hasConferenceStructure, type League, type LeagueTeam } from '../simulation/league';
 import { seasonMoment } from '../simulation/seasonMoment';
 import { ordinal } from '../lib/humanize';
 import { currentRun, heatOf } from '../simulation/gameNights';
@@ -14,11 +15,11 @@ export function FranchiseContext({ league, team, saveName }: { league: League; t
   const row = useMemo(() => {
     if (!team) return null;
     const conferences = hasConferenceStructure(league), split = conferences ? computeConferenceStandings(league) : null;
-    const table = split ? split[team.conferenceId === 'west' ? 'west' : 'east'] : computeStandings(league);
+    const table = split ? split[team.conferenceId === 'west' ? 'west' : 'east'] : tableFor(league, team.teamId);
     const at = table.findIndex(r => r.teamId === team.teamId);
     if (at < 0) return null;
     const { wins, losses } = table[at];
-    return { wins, losses, place: wins + losses ? `${ordinal(at + 1)}${split ? ` in the ${team.conferenceId === 'west' ? 'West' : 'East'}` : ''}` : '' };
+    return { wins, losses, place: wins + losses ? `${ordinal(at + 1)}${split ? ` in the ${team.conferenceId === 'west' ? 'West' : 'East'}` : league.tiers ? ` in the ${TIER_NAMES[tierOf(team) - 1]}` : ''}` : '' };
   }, [league, team]);
   const run = useMemo(() => team ? currentRun(league, team.teamId) : 0, [league, team]), heat = heatOf(run);
   return <div className="franchise-context">

@@ -1,3 +1,4 @@
+import { tableFor } from '../simulation/tiers';
 import { OfficeDecor } from './rooms/OfficeDecor';
 import { seasonMoment } from '../simulation/seasonMoment';
 import { ordinal } from '../lib/humanize';
@@ -82,7 +83,7 @@ export function DashboardPage({ league, extras, controlledTeamId, seasonPhase, o
 
   const conferenceRows = hasConferenceStructure(league) && team?.conferenceId
     ? computeConferenceStandings(league)[team.conferenceId]
-    : standings;
+    : tableFor(league, team?.teamId, standings);
   const confRank = conferenceRows.findIndex((r) => r.teamId === team?.teamId) + 1;
 
   const allPlayers = league.teams.flatMap((t) => t.seasons);

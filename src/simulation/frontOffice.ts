@@ -1,3 +1,4 @@
+import { headed, tableFor, tierOf, TIER_NAMES } from './tiers';
 import type { League, LeagueTeam, PlayoffFinish, TeamSeasonSummary } from './league';
 import { cupGroupTable } from './cup';
 import { computeConferenceStandings, computeStandings } from './league';
@@ -18,7 +19,7 @@ import type { TrophyKey } from './trophies';
 export type OwnerStyle = 'win_now' | 'patient' | 'money';
 export interface OwnerProfile { name: string; style: OwnerStyle }
 
-export type GoalKind = 'wins' | 'improve' | 'playoffs' | 'series' | 'finals' | 'title' | 'develop' | 'profit' | 'under_tax' | 'cup';
+export type GoalKind = 'wins' | 'improve' | 'playoffs' | 'series' | 'finals' | 'title' | 'develop' | 'profit' | 'under_tax' | 'cup' | 'promotion' | 'stay_up';
 export interface OwnerGoal {
   id: string; kind: GoalKind; label: string;
   /** Wins for wins/improve, young players for develop; unused otherwise. */
@@ -114,7 +115,8 @@ export function rotationStrength(team: LeagueTeam): number {
 }
 /** 1 = the strongest roster in the league. */
 export function strengthRank(league: League, teamId: string): number {
-  const sorted = league.teams.map(t => ({ id: t.teamId, s: rotationStrength(t) })).sort((a, b) => b.s - a.s);
+  const mine = tierOf(league.teams.find(t => t.teamId === teamId)); // with divisions, against its own
+  const sorted = league.teams.filter(t => !league.tiers || tierOf(t) === mine).map(t => ({ id: t.teamId, s: rotationStrength(t) })).sort((a, b) => b.s - a.s);
   return sorted.findIndex(t => t.id === teamId) + 1;
 }
 function gamesPerTeam(league: League): number {
@@ -171,7 +173,7 @@ function youngCount(team: LeagueTeam | undefined, threshold: number): number {
 
 /** Two or three goals from the roster's strength and the owner's personality. Deterministic per season. */
 export function generateGoals(league: League, teamId: string, extras?: GMLeagueExtras): OwnerGoal[] {
-  const n = Math.max(1, league.teams.length);
+  const table = tableFor(league, teamId), n = Math.max(1, table.length), level = tierOf(league.teams.find(t => t.teamId === teamId));
   const rank = strengthRank(league, teamId);
   const owner = league.frontOffice?.owners[teamId] ?? makeOwner(teamId);
   const games = gamesPerTeam(league);
@@ -180,7 +182,13 @@ export function generateGoals(league: League, teamId: string, extras?: GMLeagueE
   const last = lastSeasonRow(league, teamId);
   const goals: OwnerGoal[] = [];
   const add = (g: Omit<OwnerGoal, 'id'>) => goals.push({ ...g, id: `${league.season}:${g.kind}` });
-  if (tier === 'contender') {
+  if (league.tiers && (level > 1 || rank > n - 4)) {
+    // Below the First Division there is one prize; at the bottom of any division, one danger.
+    if (level > 1 && rank <= Math.ceil(n * 0.6)) add({ kind: 'promotion', label: `Win promotion to the ${TIER_NAMES[level - 2]}`, target: 0, weight: 3 });
+    else if (level < league.tiers.n) add({ kind: 'stay_up', label: `Stay in the ${TIER_NAMES[level - 1]}`, target: 0, weight: 3 });
+    const w = winsAt(Math.max(0.33, 0.62 - (rank - 1) / n * 0.32));
+    add({ kind: 'wins', label: `Win ${w} games`, target: w, weight: 2 });
+  } else if (tier === 'contender') {
     add(owner.style === 'win_now' ? { kind: 'title', label: 'Win the championship', target: 0, weight: 3 } : { kind: 'finals', label: 'Reach the Finals', target: 0, weight: 3 });
     add({ kind: 'wins', label: `Win ${winsAt(0.63)} games`, target: winsAt(0.63), weight: 2 });
   } else if (tier === 'playoff') {
@@ -267,6 +275,10 @@ export function goalProgress(league: League, extras: GMLeagueExtras, teamId: str
       const status: GoalStatus = wins >= goal.target ? 'met' : wins + remaining < goal.target ? 'missed' : !played ? 'on_track' : pace >= goal.target ? 'on_track' : pace >= goal.target - 4 ? 'at_risk' : 'off_track';
       return { status, ratio: Math.min(1, wins / Math.max(1, goal.target)), text: `${wins} wins${played && played < games ? ` · on pace for ${pace}` : ''}` };
     }
+    case 'promotion': case 'stay_up': {
+      const go = headed(league, teamId), safe = goal.kind === 'promotion' ? go === 'up' : go !== 'down', over = played >= games, spot = tableFor(league, teamId).findIndex(r => r.teamId === teamId) + 1;
+      return { status: over ? safe ? 'met' : 'missed' : !played || safe ? 'on_track' : 'at_risk', ratio: safe ? 0.9 : 0.4, text: played ? `${ordinalOf(spot)} in the ${TIER_NAMES[tierOf(team) - 1]}` : 'The season hasn’t started' };
+    }
     case 'develop': {
       const count = youngCount(team, goal.threshold ?? 68);
       return { status: count >= goal.target ? 'met' : 'at_risk', ratio: Math.min(1, count / Math.max(1, goal.target)), text: `${count} of ${goal.target} so far` };
@@ -344,10 +356,19 @@ export interface ReviewContext {
 
 const FINISH_BONUS: Record<PlayoffFinish, number> = { Champion: 20, Finals: 10, 'Conference Finals': 6, 'Second Round': 3, 'First Round': 1, Playoffs: 1, 'Play-In': -3, 'Missed Playoffs': -6 };
 
+/** With divisions, a lower one has no playoffs to miss: going up is worth a deep run, and going down costs. */
+function finishBonus(league: League, row: TeamSeasonSummary): number {
+  if (!league.tiers) return FINISH_BONUS[row.playoffFinish];
+  const go = headed(league, row.teamId), low = tierOf(league.teams.find(t => t.teamId === row.teamId)) > 1;
+  return (low ? 0 : Math.max(-3, FINISH_BONUS[row.playoffFinish])) + (go === 'up' ? 10 : go === 'down' ? -6 : 0);
+}
+const ordinalOf = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+
 function goalMet(goal: OwnerGoal, row: TeamSeasonSummary, ctx: ReviewContext, teamId: string): GoalOutcome {
   const team = ctx.league.teams.find(t => t.teamId === teamId);
   switch (goal.kind) {
     case 'wins': case 'improve': return { ...goal, met: row.wins >= goal.target, value: `${row.wins} wins` };
+    case 'promotion': case 'stay_up': { const go = headed(ctx.league, teamId); return { ...goal, met: goal.kind === 'promotion' ? go === 'up' : go !== 'down', value: go === 'up' ? 'Promoted' : go === 'down' ? 'Relegated' : 'Stayed put' }; }
     case 'develop': { const c = youngCount(team, goal.threshold ?? 68); return { ...goal, met: c >= goal.target, value: `${c} of ${goal.target}` }; }
     case 'profit': case 'under_tax': {
       if (!team) return { ...goal, met: false, value: '—' };
@@ -380,9 +401,9 @@ export function reviewSeason(ctx: ReviewContext): ReviewResult | null {
   for (const row of ctx.teamSeasons) {
     if (row.teamId === state.teamId) continue;
     const expected = strengthRank(ctx.league, row.teamId);
-    const actual = byWins.indexOf(row.teamId) + 1;
+    const actual = (ctx.league.tiers ? tableFor(ctx.league, row.teamId).map(r => r.teamId) : byWins).indexOf(row.teamId) + 1;
     const before = aiSecurity[row.teamId] ?? START_SECURITY;
-    const after = clamp(before + (expected - actual) * 1.5 + FINISH_BONUS[row.playoffFinish] + (START_SECURITY - before) * 0.1);
+    const after = clamp(before + (expected - actual) * 1.5 + finishBonus(ctx.league, row) + (START_SECURITY - before) * 0.1);
     aiSecurity[row.teamId] = Math.round(after);
     if (after < 28 && row.playoffFinish !== 'Champion' && openings.length < 3) {
       openings.push(row.teamId);
@@ -401,7 +422,7 @@ export function reviewSeason(ctx: ReviewContext): ReviewResult | null {
     const goals = (state.goalsSeason === ctx.season && state.goals.length ? state.goals : generateGoals(ctx.league, state.teamId, ctx.extras)).map(g => goalMet(g, row, ctx, state.teamId!));
     const totalWeight = goals.reduce((s, g) => s + g.weight, 0) || 1;
     const goalScore = goals.reduce((s, g) => s + (g.met ? g.weight : -g.weight), 0) / totalWeight;
-    let results = FINISH_BONUS[row.playoffFinish];
+    let results = finishBonus(ctx.league, row);
     const team = ctx.league.teams.find(t => t.teamId === state.teamId);
     const fin = team ? computeTeamFinances(team, ctx.extras.contracts, ctx.extras.capSettings, ctx.league.rulesSettings, row.wins / Math.max(1, row.wins + row.losses)) : null;
     let money = fin ? ({ Thriving: 3, Stable: 0, Strained: -3, Crisis: -8 } as const)[fin.financialHealth] : 0;

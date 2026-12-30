@@ -105,6 +105,8 @@ export function firstRoundOrder(league: League, worstFirst: string[], format: Ex
 
 /** The whole first round for a league's draft this year. */
 export function lotteryFirstRound(league: League, draftYear: number, seed: number): string[] {
-  const worstFirst = [...computeStandings(league)].sort((a, b) => a.winPct - b.winPct).map(r => r.teamId);
+  // With divisions, the lowest one picks first.
+  const lower = new Map(league.teams.map(t => [t.teamId, t.tier ?? 1]));
+  const worstFirst = [...computeStandings(league)].sort((a, b) => lower.get(b.teamId)! - lower.get(a.teamId)! || a.winPct - b.winPct).map(r => r.teamId);
   return firstRoundOrder(league, worstFirst, activeLotteryFormat(league, draftYear), seed);
 }

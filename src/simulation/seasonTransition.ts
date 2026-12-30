@@ -1,3 +1,4 @@
+import { settleTiers, tierSchedule } from './tiers';
 import { yearOff } from './tradeMoney';
 import { foldScores } from './scorigami';
 import { generateNewsFeed } from './news';
@@ -36,7 +37,7 @@ import type { CareerSeasonRecord, PlayerSeason, SeasonStatTotals, SeasonStint } 
 import { emptySeasonStatTotals, emptySeasonMilestones } from './types';
 import { newCapYear } from './capConfig';
 import type { League, LeagueTeam, RetiredPlayerRecord, FranchiseHistoryRecord } from './league';
-import { generateSeasonSchedule, totalGamesForTeam } from './league';
+import { totalGamesForTeam } from './league';
 import { seasonStartDate } from './calendar';
 import { driftChemistryForRosterContinuity } from './engine/chemistryEvolution';
 import { RNG } from './engine/rng';
@@ -539,10 +540,10 @@ export function withYearAccurateSeason(league: League): League {
  * ends - it's what actually starts the new regular season.
  */
 export function finalizeNewSeasonSchedule(input: League): League {
-  const league = withYearAccurateSeason(input);
+  const league = settleTiers(withYearAccurateSeason(input));
   const gamesPerTeam = league.settings.gamesPerSeason
     ?? (league.teams[0] ? totalGamesForTeam(league, league.teams[0].teamId) || 82 : 82);
-  const schedule = withRingNight(generateSeasonSchedule(league.teams.map((t) => t.teamId), gamesPerTeam), league.franchiseHistory);
+  const schedule = withRingNight(tierSchedule(league, gamesPerTeam), league.franchiseHistory);
   const teams = league.teams.map((t) => {
     t = { ...t, seasons: t.seasons.map(finishDevelopment) };
     const before = t.offseasonStartRosterIds;

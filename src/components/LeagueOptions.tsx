@@ -1,3 +1,4 @@
+import { maxTiers, startTiers, tiersStartNow } from '../simulation/tiers';
 import { teamPayroll } from '../simulation/gm';
 import { useId, useState, type ReactNode } from 'react';
 import type { League } from '../simulation/league';
@@ -86,6 +87,10 @@ export function SeasonOptions({ league, extras, onLeague, onExtras }: { league: 
       </Option>}
       {!world && <Option name="Play-in" note={rules.playInEnabled === false ? 'The top 8 go straight in.' : 'Seeds 7 to 10 play for the last two spots.'}>
         <Check on={rules.playInEnabled !== false} set={on => rule({ playInEnabled: on })}>Play the play-in</Check>
+      </Option>}
+      {maxTiers(league) > 1 && <Option name="Promotion and relegation" note={(rules.divisions ?? 1) > 1 ? `The best teams of each lower division go up, the worst go down. Only the First Division plays for the title.${(league.tiers?.n ?? 1) === rules.divisions ? '' : ' Starts next season.'}` : `One league, as always.${league.tiers ? ' Conferences are back next season.' : ''}`}>
+        <Choice name="Promotion and relegation" value={rules.divisions ?? 1} options={[{ id: 1, label: 'Off' }, { id: 2, label: '2 divisions' }, ...(maxTiers(league) > 2 ? [{ id: 3, label: '3 divisions' }] : [])]}
+          onPick={n => onLeague(l => { const next = { ...l, rulesSettings: { ...DEFAULT_LEAGUE_RULES, ...l.rulesSettings, divisions: n > 1 ? n : undefined } }; return tiersStartNow(next) ? startTiers(next) : next; })} />
       </Option>}
       <Option name="Free agency" note="How many days the summer market stays open.">
         <Choice name="Free agency" value={s.freeAgencyDurationDays ?? 30} options={[7, 14, 30, 45].map(n => ({ id: n, label: `${n} days` }))} onPick={n => set({ freeAgencyDurationDays: n })} />

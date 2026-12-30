@@ -1,3 +1,4 @@
+import { DivisionTables } from './DivisionTables';
 import { SeasonHeading } from './SeasonHeading';
 import { TeamLink } from './TeamLink';
 import { TeamLogo } from './TeamLogo';
@@ -54,7 +55,8 @@ export function StandingsPage({ league }: Props) {
         )}
       </div>
 
-      {view === 'league' && standingsTable(standings, false)}
+      {league.tiers && <DivisionTables league={league} />}
+      {view === 'league' && !league.tiers && standingsTable(standings, false)}
 
       {view === 'conference' && conferenceStructured && (() => {
         const { east, west } = computeConferenceStandings(league);

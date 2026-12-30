@@ -1,3 +1,4 @@
+import { titleField } from './tiers';
 import { playoffGamePlan } from './playoffPlans';
 import { recordTargets50 } from './replayStories50';
 import { prepareCoachingForGame, finishCoachingGame } from './playerDevelopment';
@@ -55,7 +56,7 @@ export function pickPlayoffBracketSize(teamCount: number): 4 | 8 | 16 {
 }
 
 export function generatePlayoffBracket(league: League, size: 4 | 8 | 16 = 8, gamesToWin = 4): PlayoffBracket {
-  const standings = computeStandings(league);
+  const standings = league.tiers ? titleField(league).rows : computeStandings(league);
   const seeds = standings.slice(0, size).map((r) => r.teamId);
 
   const firstRound: PlayoffSeries[] = [];
@@ -95,6 +96,7 @@ export function generatePlayoffBracket(league: League, size: 4 | 8 | 16 = 8, gam
  * league doesn't have conference data yet (e.g. an older save, or a small sandbox league).
  */
 export function generateConferencePlayoffBracket(league: League, gamesToWin = 4): PlayoffBracket {
+  if (league.tiers) return generatePlayoffBracket(league, titleField(league).size, gamesToWin);
   if (!hasConferenceStructure(league)) return generatePlayoffBracket(league, pickPlayoffBracketSize(league.teams.length), gamesToWin);
 
   const { east, west } = computeConferenceStandings(league);

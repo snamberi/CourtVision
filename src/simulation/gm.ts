@@ -834,7 +834,8 @@ export function pickDraftClassSize(teamCount: number, rng: RNG): number {
 /** Draft order: worst record picks first (standard lottery-less ordering; a real lottery can be layered on top later). */
 export function draftOrderFromStandings(league: League): TeamId[] {
   const standings = computeStandings(league);
-  return [...standings].sort((a, b) => a.winPct - b.winPct).map((r) => r.teamId);
+  const lower = new Map(league.teams.map(t => [t.teamId, t.tier ?? 1]));
+  return [...standings].sort((a, b) => lower.get(b.teamId)! - lower.get(a.teamId)! || a.winPct - b.winPct).map((r) => r.teamId);
 }
 
 /**

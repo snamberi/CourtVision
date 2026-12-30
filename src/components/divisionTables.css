@@ -1,0 +1,8 @@
+.division-tables { display: grid; gap: 20px; }
+.division-tables h3 { margin: 0 0 8px; }
+.division-moves { margin: 0; padding: 10px 12px; border-left: 3px solid var(--cv-gold, var(--c-border-e0b04a, #e0b04a)); background: var(--cv-surface, var(--c-bg-121926, #121926)); }
+.division-moves b { display: block; }
+.division-tables .going-up td:first-child { box-shadow: inset 3px 0 var(--cv-green, var(--c-border-55c878, #55c878)); }
+.division-tables .going-down td:first-child { box-shadow: inset 3px 0 var(--cv-red, var(--c-border-e5484d, #e5484d)); }
+.division-tables .going-up td:last-child { color: var(--cv-green, var(--c-fg-55c878, #55c878)); }
+.division-tables .going-down td:last-child { color: var(--cv-red, var(--c-fg-e5484d, #e5484d)); }

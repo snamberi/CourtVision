@@ -12,6 +12,8 @@ export interface LeagueRulesSettings {
   allStarEnabled?: boolean;
   /** Off: the coach on the other bench never changes anything during your games (engine/rivalCoach.ts). */
   rivalCoaches?: boolean;
+  /** Promotion and relegation: 2 or 3 divisions; left out for one league (tiers.ts). */
+  divisions?: number;
   allStarBreakPercent?: number;
   allStarFanWeight?: number;
   allStarPlayerWeight?: number;
