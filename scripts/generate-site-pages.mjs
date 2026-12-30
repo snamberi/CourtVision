@@ -58,7 +58,7 @@ function labBlock(name, caption) {
     for (const [k, v] of pick('great/')) { const [a, b] = k.split('/'); for (const [e, [x, y]] of Object.entries(v)) { w[a][e] = (w[a][e] ?? 0) + x; w[b][e] = (w[b][e] ?? 0) + y; } } return w; };
   const total = (o) => Object.values(o).reduce((a, b) => a + b, 0);
   switch (name) {
-    case 'match': return bars(caption, ['70s', '80s', '90s', '00s', '10s', '20s'].flatMap((e) => ['GSW@2017', 'GSW@2016'].map((w, i) => { const v = R[`match/CHI@1996/${w}/${e}`]; return [`${ERA_NAMES[e]} rules, ${seasonOf(w)} Warriors`, Math.round(v.b / (v.a + v.b) * 100), i ? 'alt' : '']; })));
+    case 'match': return bars(caption, ['70s', '80s', '90s', '00s', '10s', '20s'].flatMap((e) => ['GSW@2017', 'GSW@2016'].map((w, i) => { const v = R[`match/CHI@1996/${w}/${e}`]; return [`${e === '20s' ? "Today's" : ERA_NAMES[e]} rules, ${seasonOf(w)} Warriors`, Math.round(v.b / (v.a + v.b) * 100), i ? 'alt' : '']; })));
     case 'box': return grid(caption, ['Player', 'Team', 'Points', 'Rebounds', 'Assists'], R['box/CHI@1996/GSW@2017/90s'].map(([t, n, p, r, a]) => [n, nick(t), p.toFixed(1), r.toFixed(1), a.toFixed(1)]));
     case 'great': { const w = greatWins(), games = (labResults.great.length - 1) * 168; return bars(caption, labResults.great.map((t) => [t, total(w[t]) / games * 100]).sort((a, b) => b[1] - a[1]).map(([t, v], i) => [`${i + 1}. ${teamName(t)} (${labResults.names[t].record})${labResults.names[t].champion ? ' ★' : ''}`, Math.round(v * 10) / 10, labResults.names[t].champion ? '' : 'alt'])); }
     case 'greatEras': { const w = greatWins(), eras = Object.keys(ERA_NAMES), place = Object.fromEntries(eras.map((e) => [e, [...labResults.great].sort((a, b) => w[b][e] - w[a][e])]));
@@ -239,7 +239,7 @@ ${categories.map(cat => `<section class="faq-category" aria-labelledby="topic-${
 <script src="faq.js" defer></script>`;
   } else {
     const toc = page.sections.length >= 4 ? `<nav class="toc" aria-label="On this page"><strong>On this page</strong><ol>${page.sections.map((s) => `<li><a href="#${slug(s.h2)}">${esc(s.h2)}</a></li>`).join('')}</ol></nav>\n` : '';
-    const byline = isStudy(page) ? `<p class="byline">By NinefoldVision, who make Court Vision · ${new Date(`${dateOf(page)}T12:00:00Z`).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })} · <a href="${prefix}lab/">Simulation Lab</a></p>\n` : '';
+    const byline = isStudy(page) ? `<p class="byline">By NinefoldVision, maker of Court Vision · ${new Date(`${dateOf(page)}T12:00:00Z`).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })} · <a href="${prefix}lab/">Simulation Lab</a></p>\n` : '';
     const list = page.path === 'lab/index.html' ? `<ul class="guides">${lab.pages.map((g) => `<li><a href="../${g.path}">${esc(g.nav)}</a><br><span>${esc(g.description)}</span></li>`).join('')}</ul>\n` : '';
     const more = isStudy(page) ? `\n<h2 id="more-from-the-lab">More from the lab</h2>\n<ul>${lab.pages.filter((g) => g !== page).map((g) => `<li><a href="${prefix}${g.path}">${esc(g.nav)}</a></li>`).join('')}</ul>` : '';
     body = `<h1>${esc(page.h1)}</h1>\n${byline}<p class="lead">${inline(page.lead, prefix)}</p>\n${list}${toc}${page.sections.map((s) => `<h2 id="${slug(s.h2)}">${esc(s.h2)}</h2>\n${s.blocks.map((b) => block(b, prefix, page.path)).join('\n')}`).join('\n')}${more}`;
