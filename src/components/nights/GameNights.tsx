@@ -32,7 +32,7 @@ export function GameNights({ league, bracket, saveId, teamId, busy, quiet, open,
     if (same && !news) return;
     const span = news && !quiet.current && gameNights ? spanBetween(was, { league, bracket }, teamId, was.keys) : null;
     seen.current = { league, bracket, saveId, teamId, keys };
-    if (news) quiet.current = false;
+    if (news || !same) quiet.current = false; // a first look has nothing to keep quiet about any more
     if (!span) return;
     open.current = true;
     setShown({ id: span.nights.at(-1)!.key, span });

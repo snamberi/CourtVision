@@ -118,7 +118,7 @@ export function winnerOf(night: Night): Winner | null {
   return p ? { playerId: p.playerId, text: p.text, possession: p.possession } : null;
 }
 
-/** Marks high enough to be worth a moment, even in a league with an empty record book. */
+/** Marks high enough to be worth a moment. A new league's young record book (an old mark far below these) doesn't count yet. */
 const FLOOR = { pts: 45, tpm: 9, ast: 17, reb: 22, stl: 7, blk: 8 } as const;
 const WORD = { pts: 'points', tpm: 'threes', ast: 'assists', reb: 'rebounds', stl: 'steals', blk: 'blocks' } as const;
 const amount = (l: PlayerStatLine, stat: keyof typeof FLOOR) => stat === 'reb' ? l.oreb + l.dreb : stat === 'pts' ? l.points : l[stat];
@@ -149,7 +149,7 @@ export function spanBetween(before: { league: League; bracket: PlayoffBracket | 
   // Records and 50-point games, the best one of each player.
   const targets = [...recordTargets50(before.league, [teamId]), ...recordTargets50(before.league, [teamId], true).map(t => ({ ...t, playoffs: true }))];
   for (const night of nights) for (const line of Object.values((night.home ? night.result.homeBox : night.result.awayBox).players)) {
-    const broken = targets.filter(t => ('playoffs' in t) === !night.gameId && amount(line, t.stat) > t.value && amount(line, t.stat) >= FLOOR[t.stat]).sort((a, b) => Number(b.scope === 'league') - Number(a.scope === 'league') || amount(line, b.stat) / FLOOR[b.stat] - amount(line, a.stat) / FLOOR[a.stat])[0];
+    const broken = targets.filter(t => ('playoffs' in t) === !night.gameId && amount(line, t.stat) > t.value && amount(line, t.stat) >= FLOOR[t.stat] && t.value >= FLOOR[t.stat] * .75).sort((a, b) => Number(b.scope === 'league') - Number(a.scope === 'league') || amount(line, b.stat) / FLOOR[b.stat] - amount(line, a.stat) / FLOOR[a.stat])[0];
     if (broken) {
       const n = amount(line, broken.stat), who = broken.scope === 'league' ? 'anyone' : name;
       moments.push({ kind: 'record', playerId: line.playerId, title: `${n} ${WORD[broken.stat]}, a new record`, detail: `The most in a ${night.gameId ? '' : 'playoff '}game by ${who} in this league. ${broken.holder ? `${broken.holder} had ${broken.value}.` : `The old mark was ${broken.value}.`}` });

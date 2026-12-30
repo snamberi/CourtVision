@@ -127,6 +127,14 @@ describe('the result on screen', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('a first game watched before this was ready does not silence the next one', () => {
+    const p = props(), one = play(fresh);
+    p.quiet.current = true;
+    const { rerender } = render(<GameNights {...p} league={one} />);
+    rerender(<GameNights {...p} league={play(one)} />);
+    expect(screen.getByRole('dialog', { name: /^(Win|Loss): / })).toBeTruthy();
+  });
+
   it('your title: the trophy waits for you to lift it', () => {
     render(<ChampionshipCelebration yours league={fresh} info={{ teamId: me, season: '2026', fmvpId: fresh.teams.find(t => t.teamId === me)!.seasons[0].playerId }} onClose={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: 'Lift the trophy' }));
