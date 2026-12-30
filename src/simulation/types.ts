@@ -366,7 +366,7 @@ export interface PlayerSeason {
   history?: PlayerHistoryEvent[];
 }
 
-export type PlayerHistoryEventType = 'drafted' | 'signed' | 'traded' | 'waived' | 'resigned' | 'injury' | 'created' | 'renamed' | 'moved' | 'trade_request';
+export type PlayerHistoryEventType = 'drafted' | 'signed' | 'traded' | 'waived' | 'resigned' | 'injury' | 'created' | 'renamed' | 'moved' | 'trade_request' | 'gleague';
 
 /** Morale snapshot. Personality traits themselves are derived (stable per player), so only outcomes are stored. */
 export interface PlayerMorale {

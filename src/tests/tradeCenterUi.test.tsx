@@ -45,7 +45,7 @@ describe('the Trade Center', () => {
     expect(screen.getByRole('list', { name: "This week's rumors" })).toBeTruthy();
     fireEvent.click(screen.getByText('go trade'));
     expect((box(id) as HTMLInputElement).checked).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Three teams' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Three or four teams' }));
     expect(screen.getByRole('button', { name: 'Propose deal' })).toBeTruthy();
   });
   it('shows who is on the phone, and a lowball costs trust', () => {
@@ -107,7 +107,7 @@ describe('the Trade Center', () => {
     expect((screen.getByRole('button', { name: 'Propose Trade' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Force trade' }));
     expect(last!.league.teams.find(t => t.teamId === owner.teamId)!.seasons.some(p => p.playerId === star)).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Three teams' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Three or four teams' }));
     const [b, c] = last!.league.teams.filter(t => t.teamId !== owner.teamId), theirs = ranked(b)[1].playerId, mine = ranked(last!.league.teams.find(t => t.teamId === owner.teamId)!).at(-1)!.playerId;
     fireEvent.change(screen.getByRole('combobox', { name: `Send ${theirs}` }), { target: { value: owner.teamId } });
     fireEvent.change(screen.getByRole('combobox', { name: `Send ${mine}` }), { target: { value: c.teamId } });

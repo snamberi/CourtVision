@@ -219,7 +219,7 @@ export function ProgressPanel() {
       <div className="hunt-cap-bar"><i style={{ width: `${p.need ? p.into / p.need * 100 : 100}%` }} /></div>
       {earned.length > 0 && <><h3 className="hunt-subhead">Where your XP comes from</h3>{table(earned)}</>}
       {none.length > 0 && <details className="profile-xp-none" open={!earned.length}><summary>{earned.length ? `${none.length} more way${none.length === 1 ? '' : 's'} to earn XP` : 'Ways to earn XP'}</summary>{table(none)}</details>}
-      <Tip>XP comes from everything you finish: GM seasons, wins, titles and achievements (official leagues), careers, hunts, rebuilds, weekly challenges and daily goals. Icons, colours and titles are earned only by playing: levels, ranked seasons, achievements and leaderboard finishes (leaderboard titles arrive when you sync).</Tip>
+      <Tip>Every mode pays for the time you play: 4,000 XP an hour on its easiest setting, 5,000 on its hardest, whenever you finish a game, a season or a run. Achievements, daily goals and weekly challenges come on top. Sandbox leagues earn none. Icons, colours and titles are earned only by playing: levels, ranked seasons, achievements and leaderboard finishes (leaderboard titles arrive when you sync).</Tip>
     </section>
     {cloudEnabled && <GmAwardsBoard />}
     {time.total >= 60 && <section className="locker-bay">

@@ -1,3 +1,4 @@
+import { rivalText } from '../simulation/engine/rivalCoach';
 import { Tip } from './page/Tip';
 import { ArenaNightPanel, useArenaNight } from './ArenaNight';
 import type { NightKeys } from '../arena/arenaNight';
@@ -252,6 +253,8 @@ export function WatchGame({game,home,away,homeRoster=EMPTY_ROSTER,awayRoster=EMP
   const foul=frame?.phase==='Whistle' || !!frame?.shotAttempt || field && entry?.result==='AND1';
   const live=useMemo(()=>finished||!entry ? base : boxAtEvent(base,entry,play,{field,points,attempts,makes,rebound,turnover,foul}),
     [base,entry,play,finished,field,points,attempts,makes,rebound,turnover,foul]);
+  // What the other bench just changed, for a dozen possessions (engine/rivalCoach.ts).
+  const mineId=coaching?.teamId??myTeamId,rivalName=mineId?(mineId===home.teamId?away.name:home.name):'They',rivalNow=[...game.rivalMoves??[]].reverse().find(m=>m.at<=completed&&completed-m.at<12);
   const recordChases=useMemo(()=>liveRecordChases50([live.home,live.away],game.recordTargets50??[]),[live,game]);
   const {crunch,deciding,intensity}=arenaMoment(entry,regulation,score.home-score.away,points,home.teamId);
   const clockLabel=finished?'FINAL':clock;
@@ -514,6 +517,7 @@ export function WatchGame({game,home,away,homeRoster=EMPTY_ROSTER,awayRoster=EMP
     <div className="watch-call" aria-live="polite" aria-atomic="true"><span className="pixel-eyebrow">COURTSIDE CALL</span><p><TeamText text={commentary ?? ''} /></p>{run&&<strong className="watch-run">{run.home?home.name:away.name} · {run.points}–0 RUN</strong>}{hot&&<strong className="hot-hand">ON FIRE · {hot.playerId} — {hot.threes} straight made threes</strong>}{finished&&!reel&&reelPlays.length>0&&<button className="primary watch-final-reel" onClick={startReel}><PixelIcon name="play" size={14}/> Watch the {reelPlays.length}-play highlight reel</button>}</div>
 
     {recordChases.length>0&&<aside className="watch-record-chases" aria-label="Record watch">{recordChases.map(r=><p key={r.key}><b>{r.broken?'RECORD BROKEN':'RECORD WATCH'}</b> · {r.text}</p>)}</aside>}
+    {!finished&&rivalNow&&<aside className="watch-record-chases" aria-label="The other bench"><p><b>THEY ADJUST</b> · {rivalText(rivalNow,rivalName)}.</p></aside>}
     {total>0&&<><GameFlow log={game.possessionLog} completed={completed} total={total} homeName={home.name} awayName={away.name} onSeek={seek} markers={markers}/>
       <div className="coach-row" role="group" aria-label="Jump to period">{periods.map(({period,index}) =>
         <button type="button" key={period} onClick={()=>seek(index)}>{period<=regulation ? `${regulation===2?'Half':'Quarter'} ${period}` : `OT ${period-regulation}`}</button>)}</div>

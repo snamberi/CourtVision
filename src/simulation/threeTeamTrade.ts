@@ -1,4 +1,5 @@
 import type { League } from './league';
+import { cashProblem, cashText, isCash, moveCash } from './tradeMoney';
 import { isUntouchable } from './untouchables';
 import type { GMLeagueExtras } from './gm';
 import { futureAssetValue, isTradeDeadlinePassed, tradeCapProblem, tradeTolerance, tradeableFuturePicks, type TradeSideView } from './gm';
@@ -14,14 +15,15 @@ import { enforceSticky, stickyTradeProblems } from './sticky';
 import type { PlayerSeason } from './types';
 
 /*
- * Three-team trades. Every asset (a player or a future pick) moves from one team to another; each front office
+ * Three- and four-team trades. Every asset (a player, a future pick or cash) moves from one team to another; each front office
  * judges only its own side: what it gives up against what it gets back, from its own situation, with the same
  * tolerance as two-team deals. A deal that one AI team won't sign off on gets a counter: the smallest addition
  * from your side that satisfies it.
  */
 
 export interface AssetMove { kind: 'player' | 'pick'; id: string; from: string; to: string }
-export interface ThreeTeamTrade { teams: [string, string, string]; moves: AssetMove[] }
+/** Three teams, or four. */
+export interface ThreeTeamTrade { teams: string[]; moves: AssetMove[] }
 export interface SideView extends TradeSideView { ok: boolean }
 
 const playerOf = (league: League, m: AssetMove) => m.kind === 'player' ? league.teams.find(t => t.teamId === m.from)?.seasons.find(s => s.playerId === m.id) : undefined;
@@ -43,11 +45,12 @@ export function threeTeamSides(league: League, extras: GMLeagueExtras, trade: Th
   });
 }
 
+const DIFFERENT = 'Choose different teams.';
 /** What makes a deal impossible whoever agrees: a missing player, an asset sent twice, a team left out. Even a forced trade can't get past these. */
 export function threeTeamAssetProblems(league: League, extras: GMLeagueExtras, trade: ThreeTeamTrade): string[] {
   const reasons: string[] = [];
   const name = (id: string) => league.teams.find(t => t.teamId === id)?.name ?? id;
-  if (new Set(trade.teams).size !== 3 || trade.teams.some(id => !league.teams.some(t => t.teamId === id))) return ['Choose three different teams.'];
+  if (trade.teams.length < 3 || trade.teams.length > 4 || new Set(trade.teams).size !== trade.teams.length || trade.teams.some(id => !league.teams.some(t => t.teamId === id))) return [DIFFERENT];
   for (const id of trade.teams) {
     const out = trade.moves.filter(m => m.from === id), inc = trade.moves.filter(m => m.to === id);
     if (!out.length && !inc.length) reasons.push(`${name(id)} isn't part of the deal yet.`);
@@ -58,7 +61,8 @@ export function threeTeamAssetProblems(league: League, extras: GMLeagueExtras, t
     seen.add(`${m.kind}:${m.id}`);
     if (m.from === m.to || !trade.teams.includes(m.from) || !trade.teams.includes(m.to)) reasons.push('Every asset has to go to one of the other teams.');
     if (m.kind === 'player' && !league.teams.find(t => t.teamId === m.from)?.seasons.some(p => p.playerId === m.id)) reasons.push(`${name(m.from)} no longer has ${m.id}.`);
-    if (m.kind === 'pick' && !tradeableFuturePicks(extras, m.from).some(p => p.id === m.id)) reasons.push(`${name(m.from)} doesn't own that pick.`);
+    if (m.kind === 'pick' && isCash(m.id)) { const no = cashProblem(league, m.id, m.from, m.to); if (no) reasons.push(no); }
+    else if (m.kind === 'pick' && !tradeableFuturePicks(extras, m.from).some(p => p.id === m.id)) reasons.push(`${name(m.from)} doesn't own that pick.`);
   }
   return [...new Set(reasons)];
 }
@@ -66,7 +70,7 @@ export function threeTeamAssetProblems(league: League, extras: GMLeagueExtras, t
 /** Everything that stops the deal, from any team's side. `userTeamId`'s own value is that person's call, not a blocker. */
 export function validateThreeTeam(league: League, extras: GMLeagueExtras, trade: ThreeTeamTrade, userTeamId?: string | null): string[] {
   const reasons = threeTeamAssetProblems(league, extras, trade);
-  if (reasons[0] === 'Choose three different teams.') return reasons;
+  if (reasons[0] === DIFFERENT) return reasons;
   const name = (id: string) => league.teams.find(t => t.teamId === id)?.name ?? id;
   if (isTradeDeadlinePassed(league)) reasons.push('The trade deadline has passed for this season.');
   reasons.push(...stickyTradeProblems(league, trade.moves.filter(m => m.kind === 'player').map(m => m.id), []));
@@ -111,7 +115,7 @@ export function threeTeamCounter(league: League, extras: GMLeagueExtras, trade: 
     added.push(pick);
   }
   if (!added.length || validateThreeTeam(league, extras, current, userTeamId).length) return null;
-  const label = (m: AssetMove) => m.kind === 'pick' ? (() => { const pk = (extras.futurePicks ?? []).find(p => p.id === m.id); return pk ? `your ${pk.year} ${pk.round === 1 ? 'first' : 'second'}-round pick` : 'a pick'; })() : m.id;
+  const label = (m: AssetMove) => isCash(m.id) ? cashText(m.id) : m.kind === 'pick' ? (() => { const pk = (extras.futurePicks ?? []).find(p => p.id === m.id); return pk ? `your ${pk.year} ${pk.round === 1 ? 'first' : 'second'}-round pick` : 'a pick'; })() : m.id;
   const name = (id: string) => league.teams.find(t => t.teamId === id)?.name ?? id;
   return { trade: current, text: `To get everyone on board: ${added.map(m => `${label(m)} to ${name(m.to)}`).join(', ')}.` };
 }
@@ -125,7 +129,7 @@ export function executeThreeTeam(league: League, extras: GMLeagueExtras, trade: 
     if (!trade.teams.includes(t.teamId)) return t;
     const incoming = players.filter(m => m.to === t.teamId).map(m => {
       const p = league.teams.find(x => x.teamId === m.from)!.seasons.find(s => s.playerId === m.id)!;
-      return appendHistoryEvent(withGrudge({ ...closeStint(p, m.from), teamId: t.teamId }, m.from, league.season), 'traded', `Traded from ${name(m.from)} to ${name(t.teamId)} (three-team deal)`, t.teamId);
+      return appendHistoryEvent(withGrudge({ ...closeStint(p, m.from), teamId: t.teamId }, m.from, league.season), 'traded', `Traded from ${name(m.from)} to ${name(t.teamId)} (${trade.teams.length === 4 ? 'four' : 'three'}-team deal)`, t.teamId);
     });
     return { ...t, seasons: [...t.seasons.filter(p => !moving.has(p.playerId)), ...incoming] };
   });
@@ -133,6 +137,6 @@ export function executeThreeTeam(league: League, extras: GMLeagueExtras, trade: 
   for (const m of players) if (contracts[m.id]) contracts[m.id] = { ...contracts[m.id], teamId: m.to };
   const pickTo = new Map(trade.moves.filter(m => m.kind === 'pick').map(m => [m.id, m.to]));
   const futurePicks = (extras.futurePicks ?? []).map(p => pickTo.has(p.id) ? { ...p, currentOwnerTeamId: pickTo.get(p.id)! } : p);
-  const settled = enforceSticky(numberNewcomers(league, { ...league, teams }), { ...extras, contracts, futurePicks, tradeBlock: extras.tradeBlock.filter(id => !moving.has(id)), picksOnBlock: (extras.picksOnBlock ?? []).filter(id => !pickTo.has(id)) });
+  const settled = enforceSticky(numberNewcomers(league, { ...league, teams: moveCash(league, teams, trade.moves) }), { ...extras, contracts, futurePicks, tradeBlock: extras.tradeBlock.filter(id => !moving.has(id)), picksOnBlock: (extras.picksOnBlock ?? []).filter(id => !pickTo.has(id)) });
   return { league: settled.league, extras: settled.extras };
 }

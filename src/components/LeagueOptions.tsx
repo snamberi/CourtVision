@@ -1,3 +1,4 @@
+import { teamPayroll } from '../simulation/gm';
 import { useId, useState, type ReactNode } from 'react';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras, TradeDifficulty } from '../simulation/gm';
@@ -59,6 +60,9 @@ export function SeasonOptions({ league, extras, onLeague, onExtras }: { league: 
       </Option>
       <Option name="Injury-prone players" note={rules.injuryProneImpact === 0 ? 'A fragile player gets hurt no more than anyone.' : 'How much more often a fragile player gets hurt.'}>
         <Choice name="Injury-prone players" value={rules.injuryProneImpact} disabled={!s.injuriesEnabled} options={[{ id: 0, label: 'No effect' }, { id: 50, label: 'Normal' }, { id: 100, label: 'Double' }]} onPick={n => rule({ injuryProneImpact: n })} />
+      </Option>
+      <Option name="Rival coaches adjust" note={rules.rivalCoaches === false ? 'The other bench sticks to its plan.' : 'The other bench reacts during your games to what is hurting it.'}>
+        <Check on={rules.rivalCoaches !== false} set={on => rule({ rivalCoaches: on ? undefined : false })}>They react to what is hurting them</Check>
       </Option>
       <Option name="Home-court edge" note={s.homeCourtAdvantage === 0 ? 'None: both teams start even.' : `${Math.round(s.homeCourtAdvantage * 100)}%. The NBA is about 3%.`}>
         <input type="range" aria-label="Home-court edge" min={0} max={0.1} step={0.01} value={s.homeCourtAdvantage} onChange={e => set({ homeCourtAdvantage: Number(e.target.value) })} />
@@ -142,7 +146,7 @@ export function CapOptions({ league, extras, teamId, onExtras, onToast }: { leag
   const set = (patch: Partial<CapConfig>) => setDraft(d => ({ ...d, ...patch }));
   const changed = !sameCap(choice, filed ?? current);
   const team = league.teams.find(t => t.teamId === teamId);
-  const payroll = team ? team.seasons.reduce((n, p) => n + (extras.contracts[p.playerId]?.annualSalary ?? 0), 0) : 0;
+  const payroll = team ? teamPayroll(extras.contracts, team) : 0;
   const after = choice.scaleContracts ? payroll * choice.salaryCap / Math.max(1, current.salaryCap) : payroll;
   const nextSeason = formatSeason(Number.parseInt(league.season ?? '2025', 10) + 1);
   const use = () => {
@@ -156,13 +160,16 @@ export function CapOptions({ league, extras, teamId, onExtras, onToast }: { leag
       <h2>Salary cap</h2>
       <p>{now ? god ? 'God mode: a change starts right away.' : 'No games played yet, so a change starts right away.' : `A change starts with the ${nextSeason} season, for every team at once.`}</p>
       {locked ? <p className="hint-text">This league is a challenge, so its cap stays as it started.</p> : <>
-        <div className="lo-presets" role="radiogroup" aria-label="Cap set-ups">{CAP_PRESETS.map(p => <button key={p.id} type="button" role="radio" aria-checked={preset?.id === p.id} disabled={p.godMode && !god} onClick={() => setDraft({ ...p.config, scaleContracts: draft.scaleContracts })}>
+        <div className="lo-presets" role="radiogroup" aria-label="Cap set-ups">{CAP_PRESETS.map(p => <button key={p.id} type="button" role="radio" aria-checked={preset?.id === p.id} disabled={p.godMode && !god} onClick={() => setDraft({ ...p.config, deadMoney: !p.config.noCap && draft.deadMoney, scaleContracts: draft.scaleContracts })}>
           <b>{p.name}</b><span>{p.line}</span>{p.godMode && !god && <em>Needs god mode</em>}</button>)}</div>
         <Fold title="Every number" icon="settings" note={preset ? `${preset.name} set-up` : 'Your own mix'} open={!preset}>
           <div className="lo-grid">
             <Option name="Hard cap" note={choice.noCap ? 'There is no cap.' : choice.hardCap ? 'No team may go over, even for its own players.' : 'Teams may go over to keep their own players.'}>
               <Check on={choice.hardCap} disabled={choice.noCap} set={on => set({ hardCap: on })}>Nobody goes over the cap</Check>
               {god && <Check on={choice.noCap} set={on => set({ noCap: on })}>No cap at all</Check>}
+            </Option>
+            <Option name="Players you let go" note={choice.deadMoney ? 'Their salary stays on your books. Stretch it, or agree on a buyout.' : 'Their salary comes off your books right away.'}>
+              <Check on={choice.deadMoney} set={on => set({ deadMoney: on })}>Waived salary still counts</Check>
             </Option>
             {FIELDS.map(f => { const [low, high] = CAP_LIMITS[f.key][god ? 'god' : 'counts']; return <Option key={f.key} name={f.name} note={f.say(choice)}>
               <input type="range" aria-label={f.name} aria-describedby={`${id}-${f.key}`} min={low} max={high} step={CAP_LIMITS[f.key].step} value={choice[f.key]} onChange={e => set({ [f.key]: Number(e.target.value) })} />

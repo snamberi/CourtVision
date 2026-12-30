@@ -31,6 +31,7 @@ import { ShareCardButton } from '../ShareCardButton';
 import { track, trackOnce } from '../../analytics/track';
 import { noteWeekRun } from '../../retention/weekLog';
 import { relicRunOpts } from '../../relics/apply';
+import { payXp } from '../../profile/xpPay';
 import { rewardRun, survivalSpins, survivalSecret, survivalRewardKey } from '../../relics/rewards';
 import { RelicReward, LuckChip } from '../relics/RelicReward';
 import { totalXp } from '../../profile/profile';
@@ -62,7 +63,7 @@ export function Survival({ onExit }: { onExit: () => void }) {
     saveSurvivalRun(r);
     if (r && r.stage === 'over' && prev?.stage !== 'over') {
       const xpBefore = totalXp();
-      setRecords(recordSurvival(r));
+      setRecords(recordSurvival(r)); payXp('survival', r.level);
       rewardRun(survivalRewardKey(r), survivalSpins(wins(r)), { secret: survivalSecret(wins(r)), why: 'Survival' });
       const w = wins(r);
       noteWeekRun('survival', { score: survivalScore(r), line: `${w} win${w === 1 ? '' : 's'}`, won: w >= 10 }, `surv-${r.seed}-${r.level}`);

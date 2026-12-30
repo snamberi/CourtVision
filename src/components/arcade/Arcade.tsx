@@ -5,6 +5,7 @@ import { MenuHeading } from '../menu/MenuScreen';
 import { ARCADE_GROUPS } from '../../menu/arcadeGroups';
 import type { ArcadeTabId } from '../../menu/modeCatalog';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { payXp } from '../../profile/xpPay';
 import { noteHolidayFinish } from '../../retention/holiday';
 import type { NbaHistory } from '../../history/nbaHistoryData';
 import { PixelIcon } from '../PixelIcon';
@@ -158,7 +159,7 @@ function DailyGuess({ h, onNext, onEndless }: { h: NbaHistory; onNext: () => voi
     updateArcade(r => ({ ...r, guess: { ...r.guess, [today]: { guesses, won } } }));
     if (won || guesses.length >= GUESS_TRIES) {
       noteHolidayFinish(won, `guess-${today}`);
-      track('mode_finish', { mode: 'guess', won, tries: guesses.length });
+      payXp('quick'); track('mode_finish', { mode: 'guess', won, tries: guesses.length });
       noteWeekRun('guess', { score: guessPoints({ guesses, won }), line: won ? `solved in ${guesses.length}` : 'missed', won }, `guess-${today}`);
     }
   };
@@ -206,7 +207,7 @@ function EndlessGuess({ h }: { h: NbaHistory }) {
     if (w || g.length >= GUESS_TRIES) {
       updateArcade(r => { const x = endlessOf(r); const streak = w ? x.guess.streak + 1 : 0; return { ...r, endless: { ...x, guess: { played: x.guess.played + 1, won: x.guess.won + (w ? 1 : 0), streak, best: Math.max(x.guess.best, streak) } } }; });
       noteHolidayFinish(w);
-      track('mode_finish', { mode: 'guess-endless', won: w, tries: g.length });
+      payXp('quick'); track('mode_finish', { mode: 'guess-endless', won: w, tries: g.length });
     }
   };
   // Enter on the result starts the next player.
@@ -278,7 +279,7 @@ function HiloGame({ h }: { h: NbaHistory }) {
         setOver(true);
         updateArcade(r => ({ ...r, hilo: { best: Math.max(r.hilo.best, streak), runs: r.hilo.runs + 1, weeks: { ...r.hilo.weeks, [week]: Math.max(r.hilo.weeks[week] ?? 0, streak) } } }));
         noteHolidayFinish(streak >= 10);
-        track('mode_finish', { mode: 'hilo', streak });
+        payXp('quick'); track('mode_finish', { mode: 'hilo', streak });
         noteWeekRun('hilo', { score: streak, line: `streak of ${streak}`, won: streak >= 5 }, `hilo-${Date.now()}`);
       }
     }, 1100);
@@ -414,7 +415,7 @@ function BracketBoard({ h, keyId, era, weekly, onNew }: { h: NbaHistory; keyId: 
       updateArcade(r => { const x = endlessOf(r); return { ...r, endless: { ...x, bracket: { played: x.bracket.played + 1, best: Math.max(x.bracket.best, score) } } }; });
     }
     noteHolidayFinish(false);
-    track('mode_finish', { mode: weekly ? 'bracket' : 'bracket-random', score });
+    payXp('quick'); track('mode_finish', { mode: weekly ? 'bracket' : 'bracket-random', score });
     setRunning(false);
   };
   const resultBySlot = new Map(results.map(r => [r.slot, r]));
@@ -495,7 +496,7 @@ function QuizGame({ h }: { h: NbaHistory }) {
     if (n >= round.length) {
       updateArcade(r => { const x = endlessOf(r); return { ...r, endless: { ...x, quiz: { played: x.quiz.played + 1, best: Math.max(x.quiz.best, points), right: x.quiz.right + right, answered: x.quiz.answered + round.length } } }; });
       noteHolidayFinish(right >= Math.ceil(round.length * 0.7));
-      track('mode_finish', { mode: 'quiz', era, score: points, right });
+      payXp('quick'); track('mode_finish', { mode: 'quiz', era, score: points, right });
       noteWeekRun('quiz', { score: points, line: `${right}/${round.length} right`, won: right === round.length }, `quiz-${Date.now()}`);
     }
   };

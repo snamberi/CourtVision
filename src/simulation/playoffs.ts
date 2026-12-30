@@ -4,7 +4,7 @@ import { prepareCoachingForGame, finishCoachingGame } from './playerDevelopment'
 import { gameStaffCoach } from './staffManagement';
 import { recordCoachResult, driftRelationships } from './coaching';
 import type { League, InjuryRecord, PreparedGame } from './league';
-import { computeStandings, computeConferenceStandings, hasConferenceStructure, tickInjuriesForTeam, gameBoost, delegatesTeamCoaching, gameRotationInput, soloLeagueTeamId } from './league';
+import { computeStandings, computeConferenceStandings, hasConferenceStructure, tickInjuriesForTeam, gameBoost, delegatesTeamCoaching, gameRotationInput, soloLeagueTeamId, rivalCoachId } from './league';
 import { applyGameBonds } from './chemistryWeb';
 import { compactGameResult, type GameResult } from './boxscore';
 import { simulateGame } from './engine/game';
@@ -187,7 +187,7 @@ function postseasonGame(league: League, teamAId: string, teamBId: string, teamAH
     return { teamId: team.teamId, ...rotation, ...plan, chemistry: team.chemistry, coachIdentity: gameStaffCoach(team), ...gameBoost(league, team, seasons.map(s => s.playerId), home) };
   };
   const input: PreparedGame['input'] = {
-    soloTeamId: soloLeagueTeamId(league, teamAId, teamBId),
+    soloTeamId: soloLeagueTeamId(league, teamAId, teamBId), rivalCoach: rivalCoachId(league, teamAId, teamBId),
     home: teamAHosts ? side(teamA, seasonsA, true) : side(teamB, seasonsB, true),
     away: teamAHosts ? side(teamB, seasonsB, false) : side(teamA, seasonsA, false),
     settings: { ...league.settings, seed },

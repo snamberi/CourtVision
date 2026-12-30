@@ -1,6 +1,7 @@
 import type { League } from './league';
 import type { GMLeagueExtras, TradeProposal } from './gm';
 import { SWAP, executeTrade, futureAssetLabel, tradePackageValue, validateTrade } from './gm';
+import { isCash } from './tradeMoney';
 import { marketPrice, together } from './pricing';
 import { changeTrust, gmProfile, noteBargain, theirRatio, toleranceFor } from './gmTalks';
 import { rivalOf } from './gmRivals';
@@ -40,7 +41,7 @@ export function completeTrade(league: League, extras: GMLeagueExtras, proposal: 
     state = { ...state, extras: noteBargain(state.league, state.extras, isA ? b : a, isA ? a : b) };
   }
   if (opts.quiet) return state;
-  const real = (ids: string[] = []) => ids.filter(id => !id.startsWith(SWAP)).length;
+  const real = (ids: string[] = []) => ids.filter(id => !id.startsWith(SWAP) && !isCash(id)).length;
   state = reactToTrade(league, state.league, state.extras, userTeamId, name(league, partner), real(isA ? proposal.picksFromB : proposal.picksFromA), real(isA ? proposal.picksFromA : proposal.picksFromB));
   return { league: state.league, extras: settleBidding(state.extras, state.league, userTeamId) };
 }
@@ -54,7 +55,7 @@ export function completeThreeTeam(league: League, extras: GMLeagueExtras, trade:
     const worth = (side: 'from' | 'to') => together(trade.moves.filter(m => m[side] === userTeamId).map(m => { const p = m.kind === 'player' && league.teams.find(t => t.teamId === m.from)?.seasons.find(s => s.playerId === m.id); return p ? marketPrice(p, league, extras) : futureAssetValue(league, extras, m.id, ''); }));
     state = { ...state, extras: noteBargain(state.league, state.extras, worth('to'), worth('from')) };
   }
-  const picks = (side: 'from' | 'to') => trade.moves.filter(m => m.kind === 'pick' && m[side] === userTeamId).length;
+  const picks = (side: 'from' | 'to') => trade.moves.filter(m => m.kind === 'pick' && !isCash(m.id) && m[side] === userTeamId).length;
   state = reactToTrade(league, state.league, state.extras, userTeamId, trade.teams.filter(id => id !== userTeamId).map(id => name(league, id)).join(' and '), picks('to'), picks('from'));
   return { league: state.league, extras: settleBidding(state.extras, state.league, userTeamId) };
 }

@@ -109,6 +109,9 @@ export interface LeagueTeam {
   marketSize?: number; // 0-100, how big/lucrative this team's market is — drives revenue and ownership spending willingness, independent of the league-wide salary cap
   expenseLevels?: TeamExpenseLevels; // budget dials the owner funds each season; each costs money and buys a real effect
   coachIdentity?: CoachIdentity; // the actual named head coach — separate from the `coach` style-tendency dials above, which the engine reads directly regardless of who's holding the clipboard
+  /** Cash sent and taken in trades this season, in millions; and waived players still on the books (tradeMoney.ts). */
+  cash?: { season: string; sent: number; got: number };
+  deadMoney?: import('./tradeMoney').DeadMoney[];
   retiredJerseys?: RetiredJersey[];
 }
 
@@ -324,6 +327,8 @@ export interface League {
   coachingCarousel?: import('./coachingCarousel').CoachingCarouselState;
   /** The latest offseason's Summer League (see draftSeason.ts); replaced each year. */
   summerLeague?: import('./draftSeason').SummerLeagueRecord;
+  /** Your G League team's season: scores, and a line for each of your prospects (gLeague.ts). */
+  gLeague?: import('./gLeague').GLeagueSeason;
 }
 
 /** This season's All-Star Weekend results, once played - checked against `league.season` so a fresh season always requires a fresh weekend. */
@@ -748,6 +753,13 @@ export function gameBoost(league: League, team: LeagueTeam, dressedIds: string[]
   return Object.keys(boost).length ? { boost } : {};
 }
 
+/** The other team in a game of yours, whose coach adjusts to you as it goes (engine/rivalCoach.ts). Never in a career or an online league. */
+export function rivalCoachId(league: League, homeId: string, awayId: string): string | undefined {
+  if (league.soloPlayerId || league.rulesSettings?.rivalCoaches === false) return;
+  const mine = soloLeagueTeamId(league, homeId, awayId);
+  return mine === homeId ? awayId : mine === awayId ? homeId : undefined;
+}
+
 /** Practice up to game day, then pick who is available (`injuries` decides who is out). */
 function prepareGame(league: League, idx: number, seedBase: number, injuries: Record<string, InjuryRecord>, liveCoaching?: LiveCoachingCommand[], gamesPlayed?: ReadonlyMap<string, number>, headless = false): { league: League; prepared: PreparedGame } {
   league = planExplosions(league);
@@ -764,7 +776,7 @@ function prepareGame(league: League, idx: number, seedBase: number, injuries: Re
   // Also out: a contract holdout, and two-way players who were not called up (they play in the G League).
   const gameNo = { [home.teamId]: gameNumber(home.teamId), [away.teamId]: gameNumber(away.teamId) };
   const isOut = (s: PlayerSeason, teamId: string) => (injuries[s.playerId]?.gamesRemaining ?? 0) > 0 || restsTonight(league.medical, s.playerId, gameNo[teamId], league.seasonPhase)
-    || isHoldingOut(league, s.playerId, teamId, gameNo[teamId]) || (!!s.twoWay && !s.calledUp);
+    || isHoldingOut(league, s.playerId, teamId, gameNo[teamId]) || (!!s.twoWay && !s.calledUp) || (league.gLeague?.teamId === teamId && league.gLeague.season === league.season && !!league.gLeague.down?.includes(s.playerId));
   let homeAvailable = home.seasons.filter((s) => !isOut(s, home.teamId)).map(s => withContractYear(withMedicalRisk(league.medical, s)));
   let awayAvailable = away.seasons.filter((s) => !isOut(s, away.teamId)).map(s => withContractYear(withMedicalRisk(league.medical, s)));
   homeAvailable = ensureMinimumAvailable(home.seasons, homeAvailable, injuries);
@@ -775,7 +787,7 @@ function prepareGame(league: League, idx: number, seedBase: number, injuries: Re
   awayAvailable = explosionRoster(awayAvailable, explosion, delegatesTeamCoaching(league, away.teamId) ? undefined : away.scoringOptions?.[1]);
   const input: PreparedGame['input'] = {
     ...(headless ? { capture: 'development' as const } : {}),
-    soloTeamId: soloLeagueTeamId(league, home.teamId, away.teamId),
+    soloTeamId: soloLeagueTeamId(league, home.teamId, away.teamId), rivalCoach: rivalCoachId(league, home.teamId, away.teamId),
     home: { teamId: home.teamId, ...gameRotationInput(league, home, homeAvailable), chemistry: home.chemistry, coachIdentity: gameStaffCoach(home), ...gameBoost(league, home, homeAvailable.map(s => s.playerId), true, g.id) },
     away: { teamId: away.teamId, ...gameRotationInput(league, away, awayAvailable), chemistry: away.chemistry, coachIdentity: gameStaffCoach(away), ...gameBoost(league, away, awayAvailable.map(s => s.playerId), false, g.id) },
     settings: { ...league.settings, seed: seedBase + idx },

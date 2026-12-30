@@ -1,0 +1,16 @@
+.gl-head { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid var(--menu-line); border-left: 6px solid var(--gl-team, var(--menu-accent)); border-radius: 11px; background: var(--menu-surface); }
+.gl-head h3 { margin: 0; }
+.gl-head p { margin: 0; color: var(--menu-muted); }
+.gl-results { display: flex; gap: 6px; overflow-x: auto; }
+.gl-results li { display: grid; flex: none; justify-items: center; min-width: 78px; padding: 7px 8px; border: 1px solid var(--menu-line); border-radius: 9px; background: var(--menu-surface); font-variant-numeric: tabular-nums; }
+.gl-results li.won { border-color: color-mix(in srgb, var(--fgm, var(--c-border-55c878, #55c878)), transparent 45%); }
+.gl-men { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 10px; }
+.gl-men > li { display: grid; gap: 10px; align-content: start; padding: 12px 14px; border: 1px solid var(--menu-line); border-radius: 11px; background: var(--menu-surface); }
+:root .gl-man { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0; border: 0; background: none; color: var(--menu-text); box-shadow: none; font: 400 14px/1.4 var(--menu-font); letter-spacing: 0; text-align: left; text-transform: none; }
+.gl-man > span { display: grid; min-width: 0; }
+.gl-man b { font-size: 16px; }
+.gl-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(48px, 1fr)); gap: 6px; }
+.gl-stats span { display: grid; justify-items: center; font-variant-numeric: tabular-nums; }
+.gl-stats b { font-size: 16px; }
+.gl-acts, .gl-picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.gl-past { display: grid; gap: 6px; padding: 8px 0; }

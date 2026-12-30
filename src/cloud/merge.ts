@@ -22,6 +22,7 @@ import { readStreak, mergeStreak } from '../retention/streak';
 import { readVisits, mergeVisits } from '../retention/welcomeBack';
 import { readPass, mergePass } from '../retention/pass';
 import { loadPerfectRecords, mergePerfectRecords } from '../perfect/storage';
+import { readXpPay, mergeXpPay } from '../profile/xpPay';
 import { readBonusLog, mergeBonusLog } from '../retention/modeOfWeek';
 import { readMissions, mergeMissions } from '../retention/missions';
 import { readQuests, mergeQuests } from '../tutorial/quests';
@@ -53,6 +54,8 @@ export const SYNC_KEYS = [
   'cv-visits',
   // Career Mode's daily goals, day by day (the Franchise ones are cv-daily-history).
   'cv-career-daily',
+  // XP by the hour: what each device was paid (see profile/xpPay.ts).
+  'cv-xp-pay',
 ] as const;
 export type SyncKey = typeof SYNC_KEYS[number];
 
@@ -211,6 +214,7 @@ export function mergeValue(key: SyncKey, local: string | null | undefined, cloud
     case 'cv-quests': return JSON.stringify(mergeQuests(readQuests(() => local), readQuests(() => cloud)));
     case 'cv-missions': return JSON.stringify(mergeMissions(readMissions(() => local), readMissions(() => cloud)));
     case 'cv-bonus-xp': return JSON.stringify(mergeBonusLog(readBonusLog(() => local), readBonusLog(() => cloud)));
+    case 'cv-xp-pay': return JSON.stringify(mergeXpPay(readXpPay(() => local), readXpPay(() => cloud)));
     case 'cv-perfect-records': return JSON.stringify(mergePerfectRecords(loadPerfectRecords(() => local), loadPerfectRecords(() => cloud)));
     case 'cv-record-book': return JSON.stringify(mergeRecordBook(readRecordBook(() => local), readRecordBook(() => cloud)));
     case 'cv-your-career': return furtherRun(local, cloud);

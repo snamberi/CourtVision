@@ -1,3 +1,5 @@
+import { DeadMoneyList } from './LetGo';
+import { deadDeals } from '../simulation/tradeMoney';
 import { Fold } from './page/Fold';
 import { formatSeason } from '../simulation/calendar';
 import { OfficeArt, OfficeFigures } from './OfficeDisplay';
@@ -34,7 +36,8 @@ export function FinancesPage({ league, extras, controlledTeamId, onChange, sandb
         ['Cap space', capSpaceRemaining(extras.contracts, myTeam, extras.capSettings)],
       ]} />}
       {sandboxMode && <label>Manage finances for<select value={selectedTeamId} onChange={e => setSelectedTeamId(e.target.value)}>{league.teams.map(t => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}</select></label>}
-      {myTeam && <CapPlanner contracts={Object.values(extras.contracts).filter(deal => deal.teamId === myTeam.teamId)} cap={extras.capSettings} />}
+      {myTeam && <DeadMoneyList team={myTeam} />}
+      {myTeam && <CapPlanner contracts={Object.values(extras.contracts).filter(deal => deal.teamId === myTeam.teamId).concat(deadDeals(myTeam))} cap={extras.capSettings} />}
       {myTeam && <BusinessPanel key={myTeam.teamId} league={league} team={myTeam} onChange={team => onChange({ ...league, teams: league.teams.map(t => t.teamId === team.teamId ? team : t) }, extras)} />}
       {myTeam && (
         <ExpenseLevelsPanel

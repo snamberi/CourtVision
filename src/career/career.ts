@@ -105,6 +105,8 @@ export interface CareerMeta {
   summary?: { peak: number };
   /** Rookie grows faster and ages slower; Legend the other way (absent = Pro). Rookie careers stay off the online boards. */
   difficulty?: Level;
+  /** Seasons the XP clock paid for, and what it paid (profile/xpPay.ts). */
+  paid?: { n: number; xp: number };
   /** Create Anything: ratings locked at the value they were built with ("group.field" → value); no growth, no aging. */
   locks?: Record<string, number>;
   /** Create Anything: the higher rating cap was unlocked when this career was built. */

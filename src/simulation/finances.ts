@@ -59,7 +59,8 @@ export function computeTeamFinances(
   const levels = team.expenseLevels ?? defaultExpenseLevels();
   const expenseSpend = expenseAnnualCost(levels.scouting) + expenseAnnualCost(levels.coaching)
     + expenseAnnualCost(levels.health) + expenseAnnualCost(levels.facilities) + (biz?.loans ?? 0);
-  const operatingIncome = revenue - payroll - luxuryTaxOwed - coachSalary - expenseSpend;
+  // Cash sent and taken in this season's trades (tradeMoney.ts) is real money too.
+  const operatingIncome = revenue - payroll - luxuryTaxOwed - coachSalary - expenseSpend + ((team.cash?.got ?? 0) - (team.cash?.sent ?? 0)) * 1_000_000;
 
   const profitabilityImpact = (rules?.teamProfitabilityImpact ?? 30) / 100;
   const baseWillingness = marketSize * 0.7 + performanceFactor * 15;

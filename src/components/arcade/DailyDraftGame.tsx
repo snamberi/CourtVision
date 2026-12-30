@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { NbaHistory } from '../../history/nbaHistoryData';
 import { todayUtc } from '../../hunt/storage';
 import { track } from '../../analytics/track';
+import { payXp } from '../../profile/xpPay';
 import { noteWeekRun } from '../../retention/weekLog';
 import { dailyDraft, runDraft, scoreDraft, readDailyDraft, saveDailyDraft, draftStreak, PICKS } from '../../arcade/dailyDraft';
 import '../../improvements.css';
@@ -32,7 +33,7 @@ export function DailyDraftGame({ h }: { h: NbaHistory }) {
       saveDailyDraft(day, { picks: next, score: s.score, realScore: s.realScore, grade: s.grade });
       setRecords(readDailyDraft());
       noteWeekRun('dailyDraft', { score: Math.round(s.score), line: `grade ${s.grade}`, won: s.score >= s.realScore }, `daily-draft-${day}`);
-      track('mode_finish', { mode: 'dailyDraft', variant: s.grade });
+      payXp('quick'); track('mode_finish', { mode: 'dailyDraft', variant: s.grade });
     }
   };
   const takenBy = (p: number) => state.taken.get(p);

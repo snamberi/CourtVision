@@ -1,3 +1,5 @@
+import { CashPick } from './trade/CashPick';
+import { isCash } from '../simulation/tradeMoney';
 import { Tip } from './page/Tip';
 import { TeamLink, TeamText } from './TeamLink';
 import { shortMoney } from '../lib/humanize';
@@ -7,7 +9,7 @@ import type { League, LeagueTeam } from '../simulation/league';
 import type { GMLeagueExtras, FutureDraftPick, TradeProposal } from '../simulation/gm';
 import {
   validateTrade, validateTradeAssets, evaluateTradeSides, tradeTolerance, canManageTeam, isTradeDeadlinePassed,
-  tradeableFuturePicks, futureAssetValue, canProtectPick, futureAssetLabel, setPickProtection, swappablePicks, SWAP, PICK_PROTECTION_OPTIONS,
+  tradeableFuturePicks, futureAssetValue, canProtectPick, futureAssetLabel, setPickProtection, swappablePicks, SWAP, teamPayroll, PICK_PROTECTION_OPTIONS,
 } from '../simulation/gm';
 import { computeTeamOverallAverage, primaryPosition } from '../simulation/teamStatus';
 import { displayOverall, displayRating } from '../simulation/engine/overall';
@@ -93,7 +95,7 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
   function packageRows() {
     return [{ team: teamA, outgoing: fromA, incoming: incomingForA, picks: picksFromB, outSalary: salaryA, inSalary: salaryB },
       { team: teamB, outgoing: fromB, incoming: incomingForB, picks: picksFromA, outSalary: salaryB, inSalary: salaryA }].map(row => {
-        const payroll = row.team.seasons.reduce((sum, player) => sum + (extras.contracts[player.playerId]?.annualSalary ?? 0), 0);
+        const payroll = teamPayroll(extras.contracts, row.team);
         const next = projectedRoster(row.team, row.outgoing, row.incoming);
         const depth = ['PG', 'SG', 'SF', 'PF', 'C'].map(position => `${position} ${next.seasons.filter(p => primaryPosition(p) === position).length}`).join(' · ');
         const protections = row.picks.map(id => futureAssetLabel(extras, id)).join(', ');
@@ -259,6 +261,9 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
     )
   );
 
+  const renderCash = (team: LeagueTeam, selected: string[], setSelected: (v: string[]) => void) => !friendTrade && <CashPick league={league} from={team.teamId} name={team.name} picked={selected.find(isCash)}
+    onPick={id => setSelected([...selected.filter(x => !isCash(x)), ...(id ? [id] : [])])} />;
+
   /** One aligned row per player, best first: pick box, player, position, overall, then salary (and value). */
   const renderRoster = (team: LeagueTeam, selected: string[], setSelected: (ids: string[]) => void) => (
     <div className="trade-roster" role="group" aria-label={`${team.name} players`}>
@@ -291,8 +296,9 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
             {league.teams.map((t) => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}
           </select> : <h3><TeamLink name={teamA.name} /></h3>}
           {renderRoster(teamA, fromA, setFromA)}
-          <details className="franchise-disclosure"><summary>Draft picks{picksFromA.length > 0 && ` · ${picksFromA.length} selected`}</summary>
+          <details className="franchise-disclosure"><summary>Draft picks and cash{picksFromA.length > 0 && ` · ${picksFromA.length} selected`}</summary>
             {renderPickList(teamAPicks, picksFromA, setPicksFromA, swappablePicks(extras, teamAId, teamBId))}
+            {renderCash(teamA, picksFromA, setPicksFromA)}
           </details>
         </div>
         <div>
@@ -302,8 +308,9 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
           </select>
           {respondingTeam && respondingTeam === teamB && !friendTrade && <GmCard league={league} extras={extras} teamId={teamBId} userTeamId={controlledTeamId!} />}
           {renderRoster(teamB, fromB, setFromB)}
-          <details className="franchise-disclosure"><summary>Draft picks{picksFromB.length > 0 && ` · ${picksFromB.length} selected`}</summary>
+          <details className="franchise-disclosure"><summary>Draft picks and cash{picksFromB.length > 0 && ` · ${picksFromB.length} selected`}</summary>
             {renderPickList(teamBPicks, picksFromB, setPicksFromB, swappablePicks(extras, teamBId, teamAId))}
+            {renderCash(teamB, picksFromB, setPicksFromB)}
           </details>
         </div>
       </div>

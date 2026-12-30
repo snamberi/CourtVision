@@ -49,10 +49,9 @@ import { getAccount } from '../../cloud/account';
 import { weekKey } from '../../retention/week';
 import { coachLook } from '../../visuals/coachLook';
 import { ShareCardButton } from '../ShareCardButton';
-import { noteFeaturedXp } from '../../retention/modeOfWeek';
+import { payXp } from '../../profile/xpPay';
 import { newPerfectFromHunt } from '../../perfect/run';
 import { savePerfectRun } from '../../perfect/storage';
-import { XP } from '../../profile/profile';
 import { relicRunOpts } from '../../relics/apply';
 import { rewardRun, huntSpins, huntSecret, huntRewardKey } from '../../relics/rewards';
 import { RelicReward, LuckChip } from '../relics/RelicReward';
@@ -91,6 +90,7 @@ export function LeagueHunt({ onExit, ranked, openDaily }: { onExit: () => void; 
     if (r && (r.stage === 'won' || r.stage === 'lost') && run?.stage !== r.stage) {
       const xpBefore = totalXp();
       setRecords(recordRun(r, ranked?.accountId));
+      payXp('hunt', r.difficulty);
       if (r.ranked) {
         noteWeekRun('ranked', { score: r.stage === 'won' ? 10 : r.seriesIndex, line: r.stage === 'won' ? 'won it' : `series ${r.seriesIndex + 1}`, won: r.stage === 'won' }, `ranked-${r.weekly}`);
         trackOnce(`ranked-hunt-finish-${r.weekly}`, 'mode_finish', { mode: 'ranked', result: r.stage });
@@ -102,7 +102,6 @@ export function LeagueHunt({ onExit, ranked, openDaily }: { onExit: () => void; 
       noteWeekRecords(noteRunHighs('hunt', r.highs).length);
       { const gw = r.results.reduce((n, x) => n + x.games.filter(g => g.won).length, 0), gp = r.results.reduce((n, x) => n + x.games.length, 0);
         noteWeekRun('hunt', { score: huntScore({ won: r.stage === 'won', stop: r.seriesIndex, wins: gw, losses: gp - gw }), line: r.stage === 'won' ? `beat the boss, ${gw}-${gp - gw}` : `series ${r.seriesIndex + 1}`, won: r.stage === 'won' }, `hunt-${r.seed}`); }
-      noteFeaturedXp('legends', `hunt-${r.seed}`, XP.huntRun + (r.stage === 'won' ? XP.huntWin : 0) + (r.daily ? XP.huntDaily : 0));
       // The finished squad becomes your League Hunt PvP team (published when you are signed in).
       const ghost = ghostFromRun(r);
       if (ghost) { saveLocalGhost(ghost); void publishGhost(ghost).catch(() => {}); }

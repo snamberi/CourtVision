@@ -1,9 +1,11 @@
+import { yearOff } from './tradeMoney';
 import { foldScores } from './scorigami';
 import { generateNewsFeed } from './news';
 import { archiveDuos50 } from './leagueStories50';
 import { syncAwardRecord } from './awardStudio';
 import { deferDevelopment, finishDevelopment } from './developmentCheckpoint';
 import { gLeagueGrowth } from './twoWay';
+import { catchUpGLeague, gLeagueBonus, gLeagueOf, gLeagueSummer, gLineText } from './gLeague';
 import { withRingNight } from './ringNight';
 import { seasonEraSettings } from './eraRules';
 import { ownerSeasonEnd } from './ownerBox';
@@ -265,6 +267,9 @@ export function beginNewSeasonRoster(
   const contracts = { ...extras.contracts };
   // Coach-only leagues: the AI front office re-signs your players like any other team's.
   const userTeamId = league.settings.coachOnly ? null : league.frontOffice?.teamId ?? league.coachingUserTeamId ?? null;
+  // The G League season ends with yours: its last games are played, and what your prospects did there decides their growth.
+  league = catchUpGLeague(league, userTeamId, true);
+  const affiliate = gLeagueOf(league, userTeamId);
   const resignedIds: string[] = [];
   const camp = userTeamId && league.summerCamp?.teamId === userTeamId && league.summerCamp.season === previousSeason ? league.summerCamp : null;
   const campRows: CampReportRow[] = [];
@@ -297,7 +302,9 @@ export function beginNewSeasonRoster(
       let developed = realStep ?? developOffseasonPlayer(season, rng, league.rulesSettings, developmentMultiplier * (1 + (teachingQuality(team, season.training?.plan.coachId) - 1) * (league.rulesSettings?.coachingImpact ?? 100) / 100), team.coach?.trainingFocus, league.settings.sandboxMode && breaksLimits(season) ? 200 : 100, gameMinutes(league.settings.era));
       if (!realStep && followsRealDevelopment(season, league)) developed = markRealFallback(developed, newSeason);
       // Two-way players log real minutes in the G League: young ones grow a little faster than bench riders.
-      if (season.twoWay && !realStep && !ratingsHeld(season, league)) developed = gLeagueGrowth(season, developed);
+      const down = team.teamId === userTeamId ? affiliate?.lines[season.playerId] : undefined;
+      if (!realStep && !ratingsHeld(season, league)) developed = down ? gLeagueSummer(season, developed, gLeagueBonus(down, season.age)) : season.twoWay ? gLeagueGrowth(season, developed) : developed;
+      if (down) developed = appendHistoryEvent(developed, 'gleague', `Averaged ${gLineText(down)}`, team.teamId);
       if (team.teamId === userTeamId) {
         // Your summer camp, on top of normal development (real players on Real Player Development follow their real careers).
         const plan = camp?.plans[season.playerId];
@@ -383,7 +390,7 @@ export function beginNewSeasonRoster(
     const items = keptSeasons.map(p => `${p.playerId}: OVR ${p.previousOverall?.toFixed(1)} → ${staffOverall(p).toFixed(1)}. ${p.training?.plan.targetRole ?? 'balanced'} role recommended; ${p.training?.project?.status ?? 'no project'}.`);
     const control = { ...team.coachingControl!, lastPracticeDate: undefined, reportBaseline: Object.fromEntries(keptSeasons.map(p=>[p.playerId,staffOverall(p)])), reports: [{date:league.calendarDate??previousSeason,season:previousSeason,kind:'offseason' as const,summary:'Permanent offseason changes. Player development histories retain the full attribute breakdown.',items},...(team.coachingControl?.reports??[])].slice(0,104) };
     const coachIdentity = team.coachIdentity?.profile ? {...team.coachIdentity,profile:{...team.coachIdentity.profile,developmentHistory:[...team.coachIdentity.profile.developmentHistory,...keptSeasons.map(p=>({playerId:p.playerId,season:previousSeason,before:p.previousOverall??staffOverall(p),after:staffOverall(p)}))]}} : team.coachIdentity;
-    return { ...team, coachIdentity, coachingControl:control, seasons: keptSeasons, previousOverallAverage, offseasonStartRosterIds: keptSeasons.map((s) => s.playerId) };
+    return { ...yearOff(team), coachIdentity, coachingControl:control, seasons: keptSeasons, previousOverallAverage, offseasonStartRosterIds: keptSeasons.map((s) => s.playerId) };
   });
 
   // Unsigned free agents live through the offseason too (they used to stay frozen in last season's age and stats).
@@ -544,10 +551,12 @@ export function finalizeNewSeasonSchedule(input: League): League {
     return { ...t, chemistry, offseasonStartRosterIds: undefined };
   });
   // The In-Season Cup draw happens with the new schedule; owners set goals knowing the season ahead.
-  return ensureSeasonGoals(setupCup({
+  const ready = ensureSeasonGoals(setupCup({
     ...settleStaffOffers(league), teams, schedule, seasonPhase: 'regular_season', injuries: {}, playoffBracket: undefined,
     calendarDate: seasonStartDate(league.season), calendarRound: -1,
   }));
+  // Your G League team's season opens too, if you have anyone for it.
+  return catchUpGLeague(ready, ready.settings.coachOnly ? null : ready.frontOffice?.teamId ?? ready.coachingUserTeamId);
 }
 
 /**

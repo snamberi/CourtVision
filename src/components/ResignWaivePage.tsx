@@ -1,3 +1,4 @@
+import { DeadMoneyList, LetGo } from './LetGo';
 import { Tip } from './page/Tip';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras, Contract } from '../simulation/gm';
@@ -71,21 +72,18 @@ export function ResignWaivePage({ league, extras, controlledTeamId, summary, onC
       {team && (
         <section>
           <h4>Waive a Current Player</h4>
-          <p className="hint-text">Waived players go straight into the general free-agent pool for any team, including yours, to sign later.</p>
+          <p className="hint-text">Waived players go straight into the general free-agent pool for any team, including yours, to sign later.{extras.capSettings.deadMoney && ' What you still owe them stays on your books.'}</p>
           <div className="badge-grid">
             {team.seasons.map((s) => (
-              <button
-                key={s.playerId}
-                className="fa-card"
-                onClick={() => {
-                  const { league: l, extras: e } = waiveToFreeAgency(league, extras, s.playerId, team.teamId, controlledTeamId);
+              <div key={s.playerId} className="fa-card">
+                <LetGo player={s} contract={extras.contracts[s.playerId]} cap={extras.capSettings} label={`Waive ${s.playerId}`} onPick={way => {
+                  const { league: l, extras: e } = waiveToFreeAgency(league, extras, s.playerId, team.teamId, controlledTeamId, way);
                   onChange(l, e);
-                }}
-              >
-                Waive {s.playerId}
-              </button>
+                }} />
+              </div>
             ))}
           </div>
+          <DeadMoneyList team={team} />
         </section>
       )}
 

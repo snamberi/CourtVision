@@ -1,4 +1,4 @@
-import { noteFeaturedXp } from '../retention/modeOfWeek';
+import { replaceXp } from '../profile/xpPay';
 import type { League, PlayoffFinish } from './league';
 import { isOfficialLeague } from './frontOffice';
 import { localRead, type Read } from '../lib/kv';
@@ -67,8 +67,8 @@ export function recordRebuild(p: ChallengeProgress, saveId: string): Record<stri
   const next: RebuildRecord = { best: Math.max(prev?.best ?? 0, p.score), stars: Math.max(prev?.stars ?? 0, p.stars), attempts: (prev?.attempts ?? 0) + 1, completedAt: Date.now(),
     titleIn: p.titleIn != null && (prev?.titleIn == null || p.titleIn < prev.titleIn) ? p.titleIn : prev?.titleIn ?? null };
   const out = { ...all, [p.scenario.id]: next };
+  // The clock pays for the run (xpPay.ts), so what this record adds isn't paid again.
+  replaceXp('rebuild', 100 + (next.stars - (prev?.stars ?? 0)) * 75 + (next.titleIn != null && prev?.titleIn == null ? 250 : 0));
   try { localStorage.setItem(KEY, JSON.stringify(out)); localStorage.setItem(doneKey, JSON.stringify([...done, saveId])); } catch { /* storage blocked */ }
-  // Mode of the Week: a finished rebuild in its week counts double (attempt, stars and a title, as profile XP counts them).
-  noteFeaturedXp('rebuild', `rb-${saveId}`, 100 + p.stars * 75 + (p.titleIn != null ? 250 : 0));
   return out;
 }

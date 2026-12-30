@@ -1,3 +1,4 @@
+import { gLineText, perGame } from './gLeague';
 import { allDecadeTeams, decadeOf, startYear } from './decades';
 import { formatSeason } from './calendar';
 import type { League } from './league';
@@ -289,6 +290,14 @@ export function generateNewsFeed(league: League, extras: GMLeagueExtras, maxItem
     const d = allDecadeTeams(league, extras.freeAgents).find(x => x.start === decadeOf(ended.season));
     if (d?.best) add({ id: `decade:${d.start}`, season: ended.season, category: 'Awards', teamId: null, teamName: null, playerId: d.best.player.playerId, order: 299_000,
       headline: `${d.best.player.playerId} is the Player of the ${d.start}s.`, detail: `The All-Decade team: ${d.teams[0].map(s => s.player.playerId).join(', ')}.` });
+  }
+  // Your prospects in the G League: a big night, and someone who has outgrown it.
+  const down = league.gLeague?.season === league.season ? league.gLeague : undefined;
+  if (down) {
+    if (down.high && down.high[1] >= 38) add({ id: `gl-high:${down.season}:${down.high[0]}:${down.high[1]}`, season: down.season, category: 'Teams', teamId: down.teamId, teamName: name(down.teamId), playerId: down.high[0], order: 180_000 + down.high[2],
+      headline: `${down.high[0]} scored ${down.high[1]} in the G League.`, detail: `The best night there this season for a player of the ${name(down.teamId)}.` });
+    for (const [id, line] of Object.entries(down.lines)) { const s = perGame(line); if (s.gp >= 10 && s.form >= 17) add({ id: `gl-hot:${down.season}:${id}`, season: down.season, category: 'Teams', teamId: down.teamId, teamName: name(down.teamId), playerId: id, order: 181_000,
+      headline: `${id} is too good for the G League.`, detail: `${gLineText(line)}. A call-up looks deserved.` }); }
   }
   // Family: a retired player's son in the draft class (see family.ts).
   for (const p of extras.draftClass ?? []) for (const f of p.trueSeason.family ?? []) if (f.relation === 'father') {

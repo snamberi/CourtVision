@@ -197,6 +197,8 @@ import { autoRunAllStarWeekend, autoFinishSeason } from './simulation/autoPlay';
 import { autoHandleDesk, hasDeskWork } from './simulation/handsOff';
 import { tickOwnerDemand, demandProgress } from './simulation/ownerDemand';
 import { hasSecret } from './relics/relics';
+import { catchUpGLeague } from './simulation/gLeague';
+import { payXp, unpaidSeconds, type PayMode } from './profile/xpPay';
 import { rewardRun, FRANCHISE_TITLE_SPINS } from './relics/rewards';
 import { teamGamesPlayed as chatTeamGames } from './social/gmPosts';
 import { readChatSeen, markChatSeen } from './social/prefs';
@@ -293,6 +295,7 @@ const CodeMode = lazy(() => import('./components/CodeMode').then(m => ({ default
 const ImportPage = lazy(() => import('./components/ImportPage').then(m => ({ default: m.ImportPage })));
 const TeamRosterPage = lazy(() => import('./components/TeamRosterPage').then(m => ({ default: m.TeamRosterPage })));
 const GameNights = lazy(() => import('./components/nights/GameNights').then(m => ({ default: m.GameNights })));
+const GLeaguePage = lazy(() => import('./components/gleague/GLeaguePage').then(m => ({ default: m.GLeaguePage })));
 const Farewells = lazy(() => import('./components/farewell/Farewells').then(m => ({ default: m.Farewells })));
 const PlayoffsPage = lazy(() => import('./components/PlayoffsPage').then(m => ({ default: m.PlayoffsPage })));
 const YourTeamPage = lazy(() => import('./components/YourTeamPage').then(m => ({ default: m.YourTeamPage })));
@@ -384,7 +387,7 @@ const LEAGUE_SETTINGS_SECTIONS = [
   { id: 'awards', label: 'Award formulas' },
 ] as const;
 type FranchiseSettingsSection = (typeof FRANCHISE_SETTINGS_SECTIONS)[number]['id'];
-const rosterTabs = new Set(['roster', 'yourTeam', 'database', 'editor', 'playerDevelopment', 'compare', 'lineupLab', 'development', 'coaching', 'watchList', 'medical', 'injuries', 'draft', 'trade', 'tradeFind', 'tradeRumors', 'tradeOffers', 'tradeBlock', 'threeTeam', 'deadline', 'freeAgency', 'extensions', 'resignWaive', 'summerCamp', 'summerLeague']);
+const rosterTabs = new Set(['roster', 'yourTeam', 'database', 'editor', 'playerDevelopment', 'compare', 'lineupLab', 'development', 'gLeague', 'coaching', 'watchList', 'medical', 'injuries', 'draft', 'trade', 'tradeFind', 'tradeRumors', 'tradeOffers', 'tradeBlock', 'threeTeam', 'deadline', 'freeAgency', 'extensions', 'resignWaive', 'summerCamp', 'summerLeague']);
 type Screen = 'continue' | 'menu' | 'chooseTeam' | 'app' | 'hunt' | 'perfect' | 'survival' | 'story' | 'relics' | 'shop' | 'levelRoad' | 'trophyRoad' | 'seasonPass' | 'career' | 'locker' | 'profile' | 'community' | 'draft' | 'settings' | 'arcade' | 'create' | 'worldGamesMode' | 'friends' | 'clubs' | 'online' | 'closet' | 'holiday' | 'updates' | 'yourCareer' | 'ranked' | 'milestoneHunt' | 'gmAwards';
 const ARCADE_HASH: Record<ArcadeTab, string> = { grid: '#/grid', guess: '#/guess', categorize: '#/categorize', guessTeam: '#/guess-the-team', hilo: '#/higher-lower', bracket: '#/bracket', quiz: '#/quiz', legends: '#/legends', street: '#/street', oneOnOne: '#/1v1', tour: '#/tournament', dailyDraft: '#/daily-draft' };
 const arcadeTabOf = (hash: string) => (Object.entries(ARCADE_HASH).find(([, h]) => h === hash)?.[0] as ArcadeTab | undefined);
@@ -430,7 +433,6 @@ function App() {
   const [league, setLeague] = useState<League>(buildInitialLeague);
   const [extras, setExtras] = useState<GMLeagueExtras>(() => buildInitialExtras(league));
   const [pendingLeague, setPendingLeague] = useState<League | null>(null);
-  usePlayClock(screen === 'app' ? (league.rebuildChallenge ? 'rebuild' : 'gm') : screen === 'hunt' || screen === 'perfect' || screen === 'career' || screen === 'draft' ? screen : screen === 'yourCareer' ? 'career' : screen === 'arcade' ? 'arcade' : 'menu');
   const [pendingExtras, setPendingExtras] = useState<GMLeagueExtras | null>(null);
   const [controlledTeamId, setControlledTeamId] = useState<string | null>(null);
   const sandboxMode = league.settings.sandboxMode === true;
@@ -1800,6 +1802,22 @@ function App() {
   const unplayedCount = gamesRemainingForTeam(league, controlledTeamId);
   const leagueUnplayedCount = league.schedule.filter((g) => !g.played).length;
   const teamUnplayedCount = controlledTeamId ? league.schedule.filter((g) => !g.played && (g.homeTeamId === controlledTeamId || g.awayTeamId === controlledTeamId)).length : null;
+  // Which mode owes XP for the time played here (profile/xpPay.ts). A league pays while it is official and yours.
+  const leaguePays = screen === 'app' && !!league.frontOffice && !!controlledTeamId && isOfficialLeague(league);
+  const xpMode: PayMode | null = screen === 'app' ? (leaguePays ? (league.rebuildChallenge ? 'rebuild' : 'gm') : null)
+    : screen === 'draft' ? 'gm' : screen === 'hunt' || screen === 'perfect' || screen === 'career' || screen === 'survival' || screen === 'story' ? screen : screen === 'ranked' && rankedRun ? 'hunt'
+    : screen === 'yourCareer' ? 'mycareer' : screen === 'arcade' ? 'quick' : screen === 'worldGamesMode' ? 'world' : screen === 'milestoneHunt' ? 'milestone' : null;
+  usePlayClock(screen === 'app' ? (league.rebuildChallenge ? 'rebuild' : 'gm') : screen === 'hunt' || screen === 'perfect' || screen === 'career' || screen === 'draft' ? screen : screen === 'yourCareer' ? 'career' : screen === 'arcade' ? 'arcade' : 'menu', xpMode);
+  // Your G League team plays alongside you (gLeague.ts).
+  useEffect(() => { if (screen === 'app' && controlledTeamId && !league.settings.coachOnly && !jobs.seasonSim.running && !jobs.autoPlay.running) setLeague(l => catchUpGLeague(l, controlledTeamId)); }, [screen, controlledTeamId, teamUnplayedCount, jobs.seasonSim.running, jobs.autoPlay.running]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A league's XP is paid as it moves on: a game of yours, a playoff game, the next step of the summer.
+  const xpStep = useRef<string | null>(null), xpAt = `${activeSaveId}|${league.season}|${league.seasonPhase}|${teamUnplayedCount}|${playoffBracket?.rounds.flat().reduce((n, r) => n + r.games.length, 0) ?? 0}`;
+  useEffect(() => {
+    const was = xpStep.current;
+    xpStep.current = leaguePays ? xpAt : null;
+    if (!leaguePays || !was || was === xpAt || !was.startsWith(`${activeSaveId}|`) || !xpMode || (unpaidSeconds(xpMode) < 60 && was.split('|')[1] === league.season)) return;
+    payXp(xpMode, league.rebuildChallenge ? scenarioById(league.rebuildChallenge.id)?.difficulty : extras.tradeSettings.difficulty);
+  }, [xpAt, leaguePays]); // eslint-disable-line react-hooks/exhaustive-deps
   const tradeDeadlinePassed = isTradeDeadlinePassed(league);
   const seasonComplete = league.schedule.length > 0 && league.schedule.every((g) => g.played);
   // Your roster outside 10-18 is only a note now (games still play); AI teams fix theirs (coachRosters.ts).
@@ -2349,7 +2367,7 @@ function App() {
 
         {tab === 'yourTeam' && !gmLocked && controlledTeamId && (
           <><YourTeamPage value={p => marketPrice(p, league, extras)} currentChampion={playoffBracket?.championTeamId} league={league} controlledTeamId={controlledTeamId} onSelectPlayer={selectPlayer} onChange={setLeague} />
-          <TwoWayCard league={league} teamId={controlledTeamId} onChange={setLeague} onSelectPlayer={selectPlayer} /></>
+          <TwoWayCard league={league} teamId={controlledTeamId} onChange={setLeague} onSelectPlayer={selectPlayer} onOpen={() => setTab('gLeague')} /></>
         )}
 
         {tab === 'roster' && (
@@ -2367,16 +2385,16 @@ function App() {
                 onIdentityChange={(teamId, identity) => canEditTeam(sandboxMode, controlledTeamId, teamId) && setLeague(l => ({ ...l, teams: l.teams.map(t => t.teamId === teamId ? { ...t, identity } : t) }))}
                 teams={league.teams} onRunDevelopmentPass={sandboxMode ? runDevelopmentPass : undefined} onSelectPlayer={selectPlayer} injuries={league.injuries}
                 contracts={extras.contracts} capSettings={extras.capSettings} standings={computeStandings(league)}
-                onRelease={(teamId, playerId) => {
+                onRelease={(teamId, playerId, way) => {
                   if (franchiseRole === 'coach' || !canEditTeam(sandboxMode, controlledTeamId, teamId)) return;
-                  const result = waiveToFreeAgency(league, extras, playerId, teamId, managerId);
+                  const result = waiveToFreeAgency(league, extras, playerId, teamId, managerId, way);
                   if (result.league === league && result.extras === extras) {
                     pushToast(`Can't release ${playerId} right now (a player stuck to the team can't be waived).`, 'error');
                     return;
                   }
                   setLeague(result.league);
                   setExtras(result.extras);
-                  pushToast(`Released ${playerId} to free agency.`, 'success');
+                  pushToast(`${way === 'buyout' ? 'Bought out' : 'Released'} ${playerId}. He's a free agent now.`, 'success');
                 }}
                 onTradeAway={(playerId) => {
                   if (!sandboxMode && !league.teams.find(t => t.teamId === controlledTeamId)?.seasons.some(p => p.playerId === playerId)) return;
@@ -2913,6 +2931,7 @@ function App() {
         {tab === 'news' && <NewsFeedPage league={league} extras={extras} onSelectPlayer={selectPlayer} onGame={id => { setViewedGameId(id); setBoxscoreSource('league'); setWatchNextResult(false); setTab('boxscore'); }} onWatchHighlight={(id, possession) => { setViewedGameId(id); setBoxscoreSource('league'); setWatchStart(possession); setWatchNextResult(true); setTab('boxscore'); }} onPlayoffs={() => setTab('playoffs')} />}
 
         {tab === 'jerseyNumbers' && <JerseyNumbersPage league={league} extras={extras} controlledTeamId={controlledTeamId} onSelectPlayer={selectPlayer} />}
+        {tab === 'gLeague' && controlledTeamId && <GLeaguePage league={league} teamId={controlledTeamId} onChange={setLeague} onSelectPlayer={selectPlayer} />}
         {tab === 'decades' && <DecadesPage league={league} extras={extras} onSelectPlayer={selectPlayer} />}
         {tab === 'scorigami' && <ScorigamiPage league={league} />}
         {tab === 'hallOfFame' && <HallOfFamePage league={league} onSelectPlayer={selectPlayer} />}
