@@ -48,6 +48,7 @@ export const UPDATE_51_4: Release = {
     '**Arena nights.** Dress up a home game you watch with a light show, the whole crowd in your colour and a mascot costume: 100 coins for one game, or 800 for the season. The game itself plays the same.',
     '**Fan fund.** From January, every GM can give coins to one shared pot a month. When it is full, everyone can pick up that month’s picture frame, whether they gave or not. Find it in the Relic Shop.',
     '**Simpler pages.** Career, Franchise, 82-0, League Hunt, Survival, Story, Ranked, the community pages and Settings have pixel art banners, clearer buttons and less to scroll past. Rotation, Roster, Trade and Schedule show the main thing first, and the rest opens from a row.',
+    '**The Simulation Lab.** Short studies made with the game’s own engine: the 1996 Bulls against the 2017 Warriors, the greatest and worst teams ever, going 82-0, and every Finals replayed. The home page also says plainly what the game is.',
     '**Fixes.** The weekly mission “Finish an All-Time Draft” now counts your drafts. Opening the game in the moment an update goes live no longer leaves a blank page. Coins you spend on one device stay spent on your others.',
   ],
 };

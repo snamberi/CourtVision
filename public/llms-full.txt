@@ -8,7 +8,7 @@ Source: https://courtvisiongame.com/ (updated 2026-11-12). Court Vision is a fre
 
 URL: https://courtvisiongame.com/about.html
 
-CourtVision is a free browser basketball management and simulation game developed by NineFoldVision. Its focus is letting you explore basketball decisions: build a roster, change a rotation, replay a historical matchup or follow a player’s career, then see how those choices play out possession by possession.
+Court Vision is a free browser basketball management and simulation game developed by NinefoldVision. Its focus is letting you explore basketball decisions: build a roster, change a rotation, replay a historical matchup or follow a player’s career, then see how those choices play out possession by possession.
 
 ## What you can do
 
@@ -34,6 +34,20 @@ You can watch any game on a pixel-art court, coach it live from the sideline (ti
 Local leagues and Career Mode worlds save in your browser. Settings also offers optional complete active Career cloud snapshots. An optional account syncs supported profile progress and retired Career Mode records; it is not a full league backup. Download a backup from the GM Locker or Backups before moving devices or clearing browser data. The [FAQ](https://courtvisiongame.com/faq.html) explains recovery, and the [Privacy Policy](https://courtvisiongame.com/privacy.html) describes storage and advertising.
 
 You can also install Court Vision as an app on your PC or phone: it gets its own icon and window and plays offline. Open [courtvisiongame.com/#/install](https://courtvisiongame.com/./#/install) for the steps.
+
+## Who makes it
+
+Court Vision is made by NinefoldVision, a solo developer. There is no publisher behind it, and the person who builds the game also answers the support inbox, so a bug report from a player can turn into a fix in the next update.
+
+It is updated several times a month. Every release is written up in the [changelog](https://courtvisiongame.com/changelog.html), including the parts that had to be repaired. Balance changes are measured by simulating whole seasons before and after, and compared with real league averages.
+
+## Beyond the game
+
+The same engine runs the [Simulation Lab](https://courtvisiongame.com/lab/), a set of studies that play out basketball arguments thousands of times: [the 1996 Bulls against the 2017 Warriors](https://courtvisiongame.com/lab/1996-bulls-vs-2017-warriors.html), [every Finals since 1980](https://courtvisiongame.com/lab/replaying-the-nba-finals.html), and whether [any real team could go 82-0](https://courtvisiongame.com/lab/can-an-nba-team-go-82-0.html). Each one shows its tables and says what it cannot know.
+
+## How it is paid for
+
+The game is free and has nothing to buy. The web version shows ads from Google: one under each guide and study, and one at the foot of some reading pages inside a league, such as Standings and Records. There are none on the main menu, during a game, or on pages where you make decisions. The offline Windows edition has none at all. The [Privacy Policy](https://courtvisiongame.com/privacy.html) explains what that means for your data and how to opt out.
 
 ## Data and credits
 
@@ -832,9 +846,9 @@ URL: https://courtvisiongame.com/faq.html
 
 Choose a topic or search for a question. These answers explain the game available now, from your first franchise to protecting a long-running save. For a step-by-step franchise walkthrough, read [How to Play](https://courtvisiongame.com/how-to-play.html).
 
-## What is CourtVision?
+## What is Court Vision?
 
-CourtVision is a basketball management and simulation game by NineFoldVision. You make roster, training and coaching decisions, then the simulation plays out possessions and produces results. You can run a franchise, build historical teams for short challenges, or follow one player through a career. Pixel-art games let you watch the action as well as read the statistics.
+Court Vision is a basketball management and simulation game by NinefoldVision. You make roster, training and coaching decisions, then the simulation plays out possessions and produces results. You can run a franchise, build historical teams for short challenges, or follow one player through a career. Pixel-art games let you watch the action as well as read the statistics.
 
 ## Is Court Vision free?
 
@@ -854,7 +868,7 @@ No account is required for local single-player play. An optional account enables
 
 The game includes mobile layouts and runs in modern phone browsers. Large roster tables may need horizontal scrolling, and longer simulations can take more time on a phone. Try a short challenge first, keep the tab open while it runs, and use a larger screen when you want more room for detailed management.
 
-If Google sign-in fails inside Instagram or another in-app browser, open CourtVision in your normal browser and start sign-in there.
+If Google sign-in fails inside Instagram or another in-app browser, open Court Vision in your normal browser and start sign-in there.
 
 ## Is downloading required?
 
@@ -918,7 +932,7 @@ Compare attributes relevant to your lineup: a shooter needs spacing and touches;
 
 Historical franchise setups start with teams and players from the selected season. Era settings and historical challenge matchups can change rules and styles, including three-point availability, pace and defensive conditions. A modern shooting lineup therefore does not play every historical matchup under today’s conditions.
 
-Historical statistics supply inputs, but CourtVision’s ratings and simulated outcomes are its own model. A replay is not a promise to reproduce real standings or careers. Read [Real NBA history](https://courtvisiongame.com/guides/real-nba-history.html).
+Historical statistics supply inputs, but Court Vision’s ratings and simulated outcomes are its own model. A replay is not a promise to reproduce real standings or careers. Read [Real NBA history](https://courtvisiongame.com/guides/real-nba-history.html).
 
 ## How do draft classes and scouting work?
 
@@ -978,13 +992,13 @@ Online Leagues are an explicit exception: they share league snapshots through th
 
 ## How do I move my progress to another device?
 
-Download **Backup everything** on the original device. Open CourtVision on the destination device and choose **Restore from a file**. Read the confirmation before restoring: matching records can be replaced, while other records remain. Back up the destination device first if it has progress you want to preserve.
+Download **Backup everything** on the original device. Open Court Vision on the destination device and choose **Restore from a file**. Read the confirmation before restoring: matching records can be replaced, while other records remain. Back up the destination device first if it has progress you want to preserve.
 
 Account sign-in can bring supported synced progress across devices, while active leagues require a backup. For an active Career, use Settings → Active Career cloud saves to upload and load its complete world, or keep a downloadable backup. Authentication sessions and account passes are not transferred as ordinary backup data.
 
 ## What should I do if the game crashes?
 
-First reopen CourtVision in the same browser and profile, then check your saved games. Do not clear site data as a first troubleshooting step: that can delete the local save you are trying to recover. A crash before a save completes may lose recent actions.
+First reopen Court Vision in the same browser and profile, then check your saved games. Do not clear site data as a first troubleshooting step: that can delete the local save you are trying to recover. A crash before a save completes may lose recent actions.
 
 For a franchise, check the save recovery controls for available restore points. **Restore as New League** opens a separate recovered save. A downloaded backup is another option. Recovery is only possible if a usable save, restore point or backup exists.
 
@@ -1008,7 +1022,7 @@ Do not post passwords, sign-in links or account tokens. Backup files contain you
 
 ## How do accounts work?
 
-The web game supports optional accounts through Supabase Auth. Create one with Google or a link sent to your email, then choose a GM name and a password. After that you can log in on any device with your GM name or email and that password. Make up a new password for CourtVision: don’t use the one from your email. A session is kept in your browser so you can stay logged in. Your email, GM name, password and last sync are all under **Account**, on your Profile and in Settings.
+The web game supports optional accounts through Supabase Auth. Create one with Google or a link sent to your email, then choose a GM name and a password. After that you can log in on any device with your GM name or email and that password. Make up a new password for Court Vision: don’t use the one from your email. A session is kept in your browser so you can stay logged in. Your email, GM name, password and last sync are all under **Account**, on your Profile and in Settings.
 
 Choose your GM name and check the account’s sync status when moving between devices. On a shared computer, take care which account is logged in: switching accounts can replace the local set of synced profile progress with the other account’s progress.
 
@@ -1036,15 +1050,15 @@ The game uses local storage and browser databases for saves, settings and accoun
 
 Open **Cookie Settings** in the game to revisit the configured advertising consent options. Existing third-party cookies may need to be removed using browser controls. Clearing all site data also removes local game progress, so download a backup first. See the [Privacy Policy](https://courtvisiongame.com/privacy.html).
 
-## Does CourtVision display advertisements?
+## Does Court Vision display advertisements?
 
-The web version is configured for Google AdSense banner placements. Whether an ad appears depends on consent handling, ad availability, connection and blockers. Advertising does not need to load for local gameplay to work. The offline Windows build excludes network ads.
+Yes, on the web version. Google ads can appear under the guides and [Simulation Lab](https://courtvisiongame.com/lab/) studies, and at the foot of some reading pages inside a league. There are none on the main menu or while a game is played. Whether an ad shows depends on your consent choices, your connection and any blocker, and the game works the same without them. The offline Windows edition has no ads.
 
 Google’s regional consent message is managed through the site’s advertising configuration. Read the [Privacy Policy](https://courtvisiongame.com/privacy.html) and use the game’s Cookie Settings for your available choices.
 
 ## Is Court Vision affiliated with the NBA?
 
-No. CourtVision is an independent game by NineFoldVision, not an official NBA product and not endorsed by the NBA, its teams or players. The [About page](https://courtvisiongame.com/about.html) identifies the historical data sources and distinguishes those statistics from the game’s own ratings and simulation.
+No. Court Vision is an independent game by NinefoldVision, not an official NBA product and not endorsed by the NBA, its teams or players. The [About page](https://courtvisiongame.com/about.html) identifies the historical data sources and distinguishes those statistics from the game’s own ratings and simulation.
 
 ## Can I play the same league as a friend?
 
@@ -1105,6 +1119,7 @@ The biggest recent additions to Court Vision, newest first.
 - **Arena nights.** Dress up a home game you watch with a light show, the whole crowd in your colour and a mascot costume: 100 coins for one game, or 800 for the season. The game itself plays the same.
 - **Fan fund.** From January, every GM can give coins to one shared pot a month. When it is full, everyone can pick up that month’s picture frame, whether they gave or not. Find it in the Relic Shop.
 - **Simpler pages.** Career, Franchise, 82-0, League Hunt, Survival, Story, Ranked, the community pages and Settings have pixel art banners, clearer buttons and less to scroll past. Rotation, Roster, Trade and Schedule show the main thing first, and the rest opens from a row.
+- **The Simulation Lab.** Short studies made with the game’s own engine: the 1996 Bulls against the 2017 Warriors, the greatest and worst teams ever, going 82-0, and every Finals replayed. The home page also says plainly what the game is.
 - **Fixes.** The weekly mission “Finish an All-Time Draft” now counts your drafts. Opening the game in the moment an update goes live no longer leaves a blank page. Coins you spend on one device stay spent on your others.
 
 ## Update 51.3 — Career Dreams
@@ -1302,7 +1317,7 @@ The biggest recent additions to Court Vision, newest first.
 
 URL: https://courtvisiongame.com/contact.html
 
-CourtVision is developed by NineFoldVision. Email [papashvilisaba4@gmail.com](mailto:papashvilisaba4@gmail.com) for support, privacy requests and anything you would rather not post publicly. The [Discord community](https://discord.gg/5uGK5HDS8e) is the place to report problems in the open and discuss the game; Discord is an external service and requires its own account.
+Court Vision is developed by NinefoldVision. Email [papashvilisaba4@gmail.com](mailto:papashvilisaba4@gmail.com) for support, privacy requests and anything you would rather not post publicly. The [Discord community](https://discord.gg/5uGK5HDS8e) is the place to report problems in the open and discuss the game; Discord is an external service and requires its own account.
 
 ## Report a bug
 
@@ -1332,7 +1347,7 @@ For a gameplay question, begin with the [FAQ](https://courtvisiongame.com/faq.ht
 
 URL: https://courtvisiongame.com/terms.html
 
-Last updated November 12, 2026. These terms apply when you play Court Vision, the free basketball management and simulation game by NineFoldVision, on courtvisiongame.com, as an installed app, or as the offline Windows edition. By playing you agree to them. If you do not agree, please do not use the game.
+Last updated December 30, 2026. These terms apply when you play Court Vision, the free basketball management and simulation game by NinefoldVision, on courtvisiongame.com, as an installed app, or as the offline Windows edition. By playing you agree to them. If you do not agree, please do not use the game.
 
 ## 1. Who can play
 
@@ -1355,7 +1370,7 @@ In-game items such as coins, Lucky Spins, relics, cosmetics, levels, trophies an
 
 ## 4. GM names, clubs and other things you create
 
-Some things you create are shown to other players: your GM name and profile, club and clan names, tags, mottos and descriptions, and the teams and trades in an Online League you share with friends. You keep ownership of what you create. You allow us to store and display it in the game for as long as it is part of the game.
+Some things you create are shown to other players: your GM name and profile, club and clan names, tags, mottos and descriptions, chat messages, notes sent with gifts, and the teams and trades in an Online League you share with friends. You keep ownership of what you create. You allow us to store and display it in the game for as long as it is part of the game.
 
 Names and text you create must not:
 
@@ -1364,7 +1379,7 @@ Names and text you create must not:
 - include personal information, such as a real full name, address, phone number or email address;
 - advertise, link to other services, or break the law or anyone else's rights.
 
-Players can report names. We may rename or remove anything that breaks these rules, without notice.
+Players can report names. We may rename or remove anything, chat messages included, that breaks these rules, without notice.
 
 ## 5. Fair play
 
@@ -1381,9 +1396,9 @@ We may remove results, rewards or leaderboard entries that break these rules, an
 
 ## 6. Basketball data and ownership
 
-Court Vision is an independent fan project. It is **not** affiliated with or endorsed by the NBA, its teams or its players. Real names and historical statistics are used to describe real basketball history; statistics come from Basketball-Reference.com, and every rating in the game is Court Vision's own estimate. Team crests and artwork are drawn for the game and are not official logos.
+Court Vision is an independent fan project. It is **not** affiliated with or endorsed by the NBA, its teams or its players. Real names and historical statistics are used to describe real basketball history; statistics come from Basketball-Reference.com, and every rating in the game is Court Vision's own estimate. Team names and player names belong to their owners. Team crests and artwork are drawn for the game and are not official logos. If you hold rights in something shown in the game and believe it should not be there, write to the address below and we will look at it.
 
-The game's code, artwork, text, sounds and design belong to NineFoldVision. You may share screenshots, clips and share cards of your games. Do not copy, resell or republish the game or its artwork as your own.
+The game's code, artwork, text, sounds and design belong to NinefoldVision. You may share screenshots, clips and share cards of your games. Do not copy, resell or republish the game or its artwork as your own.
 
 ## 7. Saves and availability
 
@@ -1395,11 +1410,11 @@ The game's code, artwork, text, sounds and design belong to NineFoldVision. You 
 
 Court Vision is provided free and "as is". As far as the law allows, we make no promise that it will always be available, error-free or suitable for a particular purpose, or that saves or progress will never be lost.
 
-As far as the law allows, NineFoldVision is not liable for indirect or consequential losses, or for lost data, saves or in-game items, arising from your use of the game. Nothing in these terms limits any rights you have under the consumer protection laws where you live that cannot be limited by agreement.
+As far as the law allows, NinefoldVision is not liable for indirect or consequential losses, or for lost data, saves or in-game items, arising from your use of the game. Nothing in these terms limits any rights you have under the consumer protection laws where you live that cannot be limited by agreement.
 
 ## 9. Links and advertising
 
-The game links to other services, such as Discord, and shows ads served by Google. Those services and advertisers are run by others under their own terms and privacy policies. We are not responsible for their content.
+The game links to other services, such as Discord, and shows ads served by Google. Ads are always labeled, and we do not choose or endorse what each one says. Do not click ads to support the game, or use tools that do: Google treats that as invalid activity. Those services and advertisers are run by others under their own terms and privacy policies. We are not responsible for their content.
 
 ## 10. Changes to these terms
 
@@ -1408,3 +1423,261 @@ We may update these terms as the game changes. When we do, we change the date at
 ## 11. Contact
 
 Questions about these terms, a report about a name or a player, or a request about your account: email [papashvilisaba4@gmail.com](mailto:papashvilisaba4@gmail.com), or see [Contact and support](https://courtvisiongame.com/contact.html).
+
+---
+
+# The Simulation Lab
+
+URL: https://courtvisiongame.com/lab/
+
+Court Vision plays basketball one possession at a time, with real rosters from every NBA season since 1946-47. That makes it good for more than playing. When an argument has no answer, we can play it out a few thousand times and see what happens.
+
+## How a study works
+
+1. **Real rosters.** Each team is the ten players who played the most minutes for it that season.
+2. **Ratings from statistics.** Every player is rated from his own numbers against the rest of the league that year. [Ratings explained](https://courtvisiongame.com/guides/ratings-explained.html) shows how. Nothing is adjusted by hand for a study, even when a result looks odd.
+3. **Rules of a decade.** A three-point line or none, hand-checking or not, and the pace of the time.
+4. **The game's own engine.** The studies use the same code as **Dream Matchup** in [League Hunt](https://courtvisiongame.com/guides/league-hunt.html). You can set up any of these games and watch it.
+5. **Fixed seeds.** Every game has a number that decides its luck, so the same version of the game gives the same table again.
+
+## How far to trust it
+
+We checked the engine against a real season. We took all 30 teams of 2015-16, played them against each other, and compared the wins with the real standings. The correlation is **0.84**, where 1 would be a perfect match and 0 would be no connection. So the simulation knows a good team from a bad one, but it does not reproduce a season exactly.
+
+The limits are the same in every study:
+
+- **It only knows the box score.** Leadership, fear, coaching genius and a bad ankle are invisible.
+- **Eras are compared by dominance.** A player is measured against his own season. The numbers cannot say whether the league as a whole was better in 1996 or 2016.
+- **Old records are thin.** Steals and blocks were not counted until 1973-74, so early teams are rated on less.
+- **Injuries are off,** and a star who missed the real playoffs is back in uniform.
+- **Samples have noise.** Where it matters, the study says how many points a figure can move by chance.
+
+## Where the data comes from
+
+The statistics come from Basketball-Reference.com through a public dataset, and champions and awards from NBA.com. Both are credited on the [About page](https://courtvisiongame.com/about.html). The ratings, the engine, the games and the conclusions are ours.
+
+Spotted a mistake, or have an argument you want settled? [Write to us](https://courtvisiongame.com/contact.html) or suggest it on [Discord](https://discord.gg/5uGK5HDS8e).
+
+---
+
+# 1996 Bulls vs 2017 Warriors, played 4,800 times
+
+URL: https://courtvisiongame.com/lab/1996-bulls-vs-2017-warriors.html
+
+Everyone has an answer to this one, and nobody can check it. We cannot either, but we can do the next best thing: put both real rosters into Court Vision and let them play. We ran 400 best-of-seven series under the rules of each of six decades, against two versions of the Warriors. That is 4,800 series in all.
+
+## The short answer
+
+The **2016-17 Warriors**, the team with Kevin Durant, beat the 1995-96 Bulls in about **73%** of series. The Bulls had home court every time.
+
+The **2015-16 Warriors**, the team that went 73-9 without Durant, did not. The Bulls won about **56%** of those series, again with home court. On neutral terms that one is close to a coin toss.
+
+(Table on the page: How often the Warriors win a best-of-seven against the 1995-96 Bulls, by the rules the series is played under. 400 series for each bar.)
+
+## It is not about the three-point line
+
+The usual argument says the Warriors would win today and the Bulls would win in the 1990s, when defenders could put a hand on a dribbler and few teams lived behind the arc. Our series do not back that up. Under 1990s rules the 2017 Warriors won 74% of the time. Under today's rules they won 70%.
+
+The most surprising bar is the first one. Under 1970s rules there is no three-point line at all, and the 2017 Warriors win **86%** of series, their best result anywhere. Take the line away from the 2016 team and it goes the other way: they drop to 35%.
+
+The difference is Durant. The 2016 team is built on Stephen Curry's shooting, and he is rated 96 that season, one point below Jordan's 97. Remove the three and you remove much of what makes him special. The 2017 team has Curry at 88, Durant at 92 and Draymond Green at 86, and Durant scores from every distance. With no arc to spread the floor, a 6-foot-11 scorer who hits long twos is worth more, not less.
+
+## What the box scores look like
+
+To see how the games are won, we also kept the player lines from 300 games under each set of rules, half of them on each home floor. These are averages under 1990s rules.
+
+(Table on the page: Points, rebounds and assists per game in 300 games between the 1995-96 Bulls and the 2016-17 Warriors, 1990s rules.)
+
+Jordan is the leading scorer on the floor, as you would expect. He gets 28.5 a night, and it is not enough, because Golden State answers with two scorers at about 25 each. Scottie Pippen gives the Bulls 16.6 points, 6.3 rebounds and 5.8 assists, close to his real season in shape.
+
+The gap is behind the stars. The Warriors' third-best player that year rates 86. Chicago's third-best, Toni Kukoč, rates 78, and both centers in the rotation, Luc Longley and Bill Wennington, rate below 50. Game by game it is still close: under 1990s rules the average score is 109 to 106.
+
+## Why a close game becomes a lopsided series
+
+A three-point average margin does not sound like 73%. That is what seven games do. A team that wins about six games in ten wins about seven series in ten, because luck has less room when you have to win four times.
+
+It also means the Bulls are never out of it. Even in their worst decade against the 2017 team they took 56 series of 400, and between 26% and 32% of them under the other rules.
+
+## What this cannot tell you
+
+- **Ratings come from the box score.** Court Vision rates each player from what he did that season against the rest of his league. It does not know that Dennis Rodman could unsettle an opponent, or that Steve Kerr is on both sides of this story: a Bulls guard in 1996 and the Warriors' coach in 2017.
+- **Each player is as good against his own era.** A 97 in 1996 and a 97 in 2016 both mean "this far ahead of his season". Whether the league itself got better is a question the numbers cannot settle.
+- **Nobody gets hurt.** Injuries and fatigue between games are off, and each roster is the ten players who played the most minutes that season.
+
+Those limits are the same for every study here. [How the lab works](https://courtvisiongame.com/lab/) has the full list.
+
+## Play it yourself
+
+This matchup is in the game. Open [League Hunt](https://courtvisiongame.com/guides/league-hunt.html), choose **Dream Matchup**, pick the two seasons and the decade whose rules you want, and watch it on the court. If you want the same question with your own ten players, the [82-0 Challenge](https://courtvisiongame.com/guides/82-0-challenge.html) puts the 72-10 Bulls and both Warriors teams on your schedule.
+
+---
+
+# The greatest NBA teams ever, settled on the court (sort of)
+
+URL: https://courtvisiongame.com/lab/greatest-nba-teams-simulated.html
+
+Only 22 NBA teams have won 65 games in a season. We put all of them in one league and had each play every other team 168 times: 24 games under the rules of each decade from the 1960s to today, half at home and half away. Here is the table after 38,808 games.
+
+## The table
+
+(Table on the page: Share of games won against the other 21 teams, all rules together. Each team played 3,528 games. A star marks a team that won the title that year.)
+
+## Three things we did not expect
+
+**Houston is third.** The 2017-18 Rockets won 65 games and lost the conference finals to Golden State in seven. They have no ring and rarely come up in this debate. The game likes them for a plain reason: James Harden at 94 and Chris Paul at 85 is one of the strongest pairs of guards in the whole group, and Clint Capela gives them a real center.
+
+**The 2024-25 Thunder are level with them, just behind the 2017 Warriors.** They have one superstar, Shai Gilgeous-Alexander at 95, and then nobody in the ten-man rotation below 58. Many teams on this list, both the Bulls and the Warriors among them, carry players in the 40s or lower. When the bench never loses a lead, you win a lot of ordinary games.
+
+**The 73-win Warriors are fifth.** The best regular season ever comes out behind the team that lost to them in the record book, the 72-10 Bulls. Their 57.9% is still a winning record against nothing but great teams.
+
+## Whose rules? It matters less than you think
+
+We ran the whole league seven times because rules change who a good player is. The 1960s and 1970s rules have no three-point line. Hand-checking is legal until the 2000s. The pace moves too.
+
+(Table on the page: Each team's place among the 22 under the rules of each decade.)
+
+The top three are the same three teams under all seven sets of rules, though they trade places. The bottom team never moves. In between, two groups stand out.
+
+- **Teams that need the arc.** The 2012-13 Heat are 15th without a three-point line and 5th once shooters are allowed to space the floor. The 2008-09 Cavaliers climb from 21st to as high as 12th.
+- **Teams that would rather not have it.** The 1970-71 Bucks win 51% of games under 1960s rules and about 41% under modern ones. The 1982-83 Sixers fall from 47% to 36%. Both were built around a great center, and a center is worth most when every shot is a two.
+
+## Why older teams finish low
+
+Five of the bottom eight teams played before 1984. Some of that may be real, but some of it is the data. The NBA did not count steals or blocks until 1973-74, and minutes and turnovers were recorded unevenly before that. A team built on defense, like the 1972-73 Celtics with Dave Cowens and Paul Silas, leaves much less behind in the box score, and the game can only rate what was written down.
+
+So read the table as "how strong does each team look from its statistics", not as the last word. If you think Bill Russell's Celtics are missing, they are: none of his teams won 65 games, in seasons that were often shorter.
+
+## How it was run
+
+Every pair of teams met 24 times under each of seven sets of rules, with home court split evenly. Rosters are the ten players with the most minutes that season, injuries are off, and both teams play their decade's style of basketball. See [how the lab works](https://courtvisiongame.com/lab/) for the method and its limits, and [ratings explained](https://courtvisiongame.com/guides/ratings-explained.html) for where the player numbers come from.
+
+---
+
+# We replayed every NBA Finals since 1980, 300 times each
+
+URL: https://courtvisiongame.com/lab/replaying-the-nba-finals.html
+
+A championship is decided once. We wanted to know how often it would go the same way again, so we took both rosters from every Finals since 1980, the year the three-point line arrived, and played each series 300 times under the rules of its decade. The team with the better record had home court.
+
+## Champions usually deserve it, but not by much
+
+Across all 47 Finals, the real champion won **62%** of the replays. In 33 of them the champion was the favorite. In the other 14, the team that lost in real life wins more often than not.
+
+That fits what a best-of-seven is for. It finds the better team more often than one game does, but a third of the time or more it can still go the other way.
+
+## The biggest upsets
+
+(Table on the page: The ten champions who win the fewest replays of their own Finals.)
+
+**1984 is the shock.** Boston beat the Lakers in seven games, Larry Bird was Finals MVP, and the game thinks the Celtics win that series only 7% of the time. A Lakers team with Magic Johnson, Kareem Abdul-Jabbar and James Worthy in it looks far stronger on paper. Boston won it on a stolen pass, two overtime games and plenty of elbows, and none of those are ratings.
+
+**2016 is the one people argue about.** Cleveland was down 3-1 to a 73-win team and came back. The replays give the Cavaliers 21%. The simulation does not know that Draymond Green was suspended for Game 5 or that Andrew Bogut was hurt in it.
+
+**2004** is the classic underdog story: a Detroit team without a superstar beating Shaquille O'Neal, Kobe Bryant, Karl Malone and Gary Payton in five. The game gives the Pistons 17%, which is about how it felt at the time.
+
+## When the box score misses the reason
+
+Several of the strangest results have the same explanation: somebody was hurt, or arrived late. Our rosters use the ten players with the most minutes in the regular season, so they put injured stars back on the floor.
+
+- **1983:** James Worthy broke his leg before the playoffs and the Lakers were swept. With a healthy Worthy, the replays make them favorites.
+- **1989:** Magic Johnson and Byron Scott both had hamstring injuries in the Finals, and Detroit swept. The Pistons win 36% here.
+- **2019:** Kevin Durant missed nearly all of the Finals and Klay Thompson was hurt in Game 6. With both available, Golden State is a slight favorite and Toronto wins 44%.
+- **1995:** Houston traded for Clyde Drexler in February and finished sixth in the West. A season's statistics see a 47-win team. The team that swept Orlando was a better one than that.
+- **1998:** Scottie Pippen missed the first 35 games, which lowers his season and the Bulls with it.
+
+We left these in rather than correcting them by hand. They show exactly where a model stops and the story of a season begins.
+
+## Every Finals, one by one
+
+(Table on the page: How often the real champion wins when its Finals is played 300 times.)
+
+## How sure are these numbers?
+
+With 300 series for each year, a figure near 50% can be off by about six points either way through luck alone. So 1993 (47%) and 2010 (51%) are both simply "even". Anything under 30% or over 70% is not luck in the sampling, though it can still be a limit of the ratings.
+
+Real Finals went to a seventh game 8 times in these 47 years, or 17%. Ours did 24% of the time. That suggests the game makes teams a little more even than real ones are. [How the lab works](https://courtvisiongame.com/lab/) covers the rest.
+
+---
+
+# Could a real NBA team ever go 82-0?
+
+URL: https://courtvisiongame.com/lab/can-an-nba-team-go-82-0.html
+
+Our 82-0 Challenge asks you to win every game with ten players from any decade. That made us wonder how close real teams get. We took all 22 teams that won 65 games or more, put each back into its own league, and gave it 30 new seasons of 82 games: 660 seasons and 54,120 games.
+
+## No, and it is not close
+
+None of the 660 seasons was perfect. The best was **78-4**, by the **1970-71 Bucks**. The 72-10 Bulls and the 73-9 Warriors both peaked at 74-8, one or two games better than they did in real life.
+
+(Table on the page: 30 replayed seasons for each team against its own league. The streak is the longest winning run in any of the 30.)
+
+## Why the Bucks, of all teams?
+
+Milwaukee had Kareem Abdul-Jabbar, who was still playing as Lew Alcindor, in his second year, and had just added Oscar Robertson. But the bigger reason is who they played. The league grew from 14 teams to 17 that season, with new clubs in Buffalo, Cleveland and Portland, and talent was thin. Put the same Bucks in a league of all-time greats and they win [only 44% of their games](https://courtvisiongame.com/lab/greatest-nba-teams-simulated.html).
+
+They also own the longest streak in the study, **47 in a row**. The real record is 33, set a year later by the 1971-72 Lakers.
+
+## The arithmetic is brutal
+
+An undefeated season needs 82 good nights in a row, and small chances of losing add up fast. If a team has the same chance to win every game, this is how often it goes 82-0:
+
+| Chance to win each game | Chance of 82-0 |
+| --- | --- |
+| 90% | about 1 in 5,700 |
+| 95% | 1.5% |
+| 98% | 19% |
+| 99% | 44% |
+
+To have an even chance at a perfect season you would need to win more than 99% of the time, home and away, every night. The 1970-71 Bucks, the most dominant team we found, win about 88% of games in their own league. That works out to one perfect season in roughly 48,000.
+
+## A 67-win team is usually a 62-win team
+
+Look at the averages in the table. The 22 teams won 67 games on average in real life. In the replays they average 62. That is not the game being harsh. To win 65 or more you have to be excellent, and most of the time you also have to be a bit lucky: close games fall your way and nobody important gets hurt. Play the season again and the excellence stays, but the luck does not.
+
+Four teams did better in the replays than in real life, led by the Bucks. The 2017-18 Rockets, 65-17 in reality, average nearly 70 wins. Chris Paul missed 24 games that year, and in our replays he misses none.
+
+## So how do you go 82-0?
+
+You cheat a little, the way the [82-0 Challenge](https://courtvisiongame.com/guides/82-0-challenge.html) lets you: take the best players from every decade and put them on one team. Even then your schedule has the 72-10 Bulls and the 73-9 Warriors on it, and one bad night ends it. If you manage it, you have done something none of the greatest real teams could do in 660 tries.
+
+## How it was run
+
+Each team played every opponent from its own season in turn, alternating home and away, under the rules of its decade. That is a more even schedule than the real one, and there are no injuries, no back-to-backs and no games where the coach rests his stars. All of those would make 82-0 harder, not easier. The full method is on the [lab page](https://courtvisiongame.com/lab/).
+
+---
+
+# Which was really the worst NBA team ever?
+
+URL: https://courtvisiongame.com/lab/worst-nba-teams-ever.html
+
+The record book says the 1972-73 Philadelphia 76ers, who went 9-73. But a record depends on luck and on the opponents. We took every team that played a full season and won 13 games or fewer. There are eight. We replayed each season, then made the eight play one another.
+
+## The verdict: Dallas, 1992-93
+
+The Mavericks went 11-71 in real life, two wins better than those Sixers. In the replays they are the worst team on both counts. They win about **10%** of games against their own league, a pace of 8 or 9 wins, and they finish last when the eight bad teams meet.
+
+(Table on the page: First two columns: the real record, and the wins over 82 games the replays point to. Last column: games won against the other seven teams on this list, 100 against each.)
+
+It is easy to see why. Derek Harper rates 60. Nobody else in the ten-man rotation gets past 46, and seven of them rate 40 or lower. Their best young player, Jim Jackson, did not sign until March and played 28 games.
+
+## The 9-73 Sixers were unlucky
+
+Philadelphia's replays come out at about 20 wins, more than double the real total. That is still a terrible team, but not a historic one. They lost 73 games in a season with a coaching change in the middle, and once a year like that gets going it tends to feed itself. The simulation starts every night fresh.
+
+Part of the difference is also the records of the time. Box scores from 1972-73 have no steals, blocks or turnovers, so the game has less evidence of how bad things were.
+
+## The best of the worst
+
+The 2009-10 New Jersey Nets started 0-18 and finished 12-70. The simulation shrugs at that. With Brook Lopez at 61 and Devin Harris at 60 they win about 31% of their replayed games, a pace of 25 or 26 wins, and they beat the other seven teams on this list 69% of the time.
+
+Second is the 2015-16 Sixers, who went 10-72 in the middle of "the Process". That plan accepted losing in exchange for draft picks, and the team still beats most of the genuinely hopeless ones.
+
+## Who is not here
+
+The 2011-12 Charlotte Bobcats have the worst winning percentage ever, .106, but they went 7-59 in a season cut short by a lockout, so they did not play enough games for this list. The 2023-24 Pistons lost 28 in a row and finished with 14 wins, one too many.
+
+Charlotte's summer of 2012 is a scenario in the [Rebuild Challenge](https://courtvisiongame.com/guides/rebuild-challenge.html). So are the 1993-94 Mavericks, the 2004-05 Hawks a year later and the Nets after their 12-70 season. You get six or seven years to win a title with them.
+
+## How it was run
+
+For the replays, each team played every opponent from its own season 20 times, half at home, under the rules of its decade. For the round robin, each pair met 100 times under 2010s rules. Rosters are the ten players with the most minutes. The [lab page](https://courtvisiongame.com/lab/) explains the method and where it falls short.

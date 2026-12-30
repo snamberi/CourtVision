@@ -14,6 +14,9 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const content = JSON.parse(readFileSync(join(root, 'src', 'content', 'sitePages.json'), 'utf8'));
+// The Simulation Lab: studies written by hand (labPages.json) around tables made by the game's engine (npm run lab).
+const lab = JSON.parse(readFileSync(join(root, 'src', 'content', 'labPages.json'), 'utf8'));
+const labResults = JSON.parse(readFileSync(join(root, 'src', 'content', 'labResults.json'), 'utf8'));
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
@@ -35,7 +38,37 @@ function block(b, prefix, from) {
     case 'table':
       return `<div class="table-wrap"><table>\n<thead><tr>${b.columns.map((c) => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead>\n<tbody>\n${
         b.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('\n')}\n</tbody></table></div>`;
+    case 'results': return labBlock(b.name, b.caption);
     default: throw new Error(`Unknown block type ${b.type} in ${from}`);
+  }
+}
+
+const NICKNAMES = { ATL: 'Hawks', BOS: 'Celtics', CHI: 'Bulls', CLE: 'Cavaliers', DAL: 'Mavericks', DEN: 'Nuggets', DET: 'Pistons', GSW: 'Warriors', HOU: 'Rockets', IND: 'Pacers', LAC: 'Clippers', LAL: 'Lakers', MIA: 'Heat', MIL: 'Bucks', NJN: 'Nets', NYK: 'Knicks', OKC: 'Thunder', ORL: 'Magic', PHI: '76ers', PHO: 'Suns', POR: 'Trail Blazers', SAS: 'Spurs', SEA: 'SuperSonics', TOR: 'Raptors', UTA: 'Jazz' };
+const nick = (id) => { const n = NICKNAMES[id.split('@')[0]]; if (!n) throw new Error(`No nickname for ${id}`); return n; };
+const seasonOf = (id) => { const y = Number(id.split('@')[1]); return `${y - 1}-${String(y % 100).padStart(2, '0')}`; };
+const teamName = (id) => `${seasonOf(id)} ${nick(id)}`;
+const ERA_NAMES = { '60s': '1960s', '70s': '1970s', '80s': '1980s', '90s': '1990s', '00s': '2000s', '10s': '2010s', '20s': 'Today' };
+const figure = (caption, body) => `<figure class="study">${body}<figcaption>${esc(caption)}</figcaption></figure>`;
+const grid = (caption, columns, rows) => figure(caption, `<div class="table-wrap"><table>\n<thead><tr>${columns.map((c) => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead>\n<tbody>\n${rows.map((r) => `<tr>${r.map((c, i) => i ? `<td>${esc(String(c))}</td>` : `<th scope="row">${esc(String(c))}</th>`).join('')}</tr>`).join('\n')}\n</tbody></table></div>`);
+/** Bars with their numbers written out, so they read the same with a screen reader or without styles. */
+const bars = (caption, rows) => figure(caption, `<ul class="bars">${rows.map(([label, value, tone]) => `<li><span>${esc(label)}</span><span class="track"><span class="bar${tone ? ` ${tone}` : ''}" style="width:${value}%"></span></span><b>${value.toFixed(value % 1 ? 1 : 0)}%</b></li>`).join('')}</ul>`);
+function labBlock(name, caption) {
+  const R = labResults.results, pick = (start) => Object.entries(R).filter(([k]) => k.startsWith(start)).map(([k, v]) => [k.slice(start.length), v]);
+  const greatWins = () => { const w = Object.fromEntries(labResults.great.map((t) => [t, {}]));
+    for (const [k, v] of pick('great/')) { const [a, b] = k.split('/'); for (const [e, [x, y]] of Object.entries(v)) { w[a][e] = (w[a][e] ?? 0) + x; w[b][e] = (w[b][e] ?? 0) + y; } } return w; };
+  const total = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+  switch (name) {
+    case 'match': return bars(caption, ['70s', '80s', '90s', '00s', '10s', '20s'].flatMap((e) => ['GSW@2017', 'GSW@2016'].map((w, i) => { const v = R[`match/CHI@1996/${w}/${e}`]; return [`${e === '20s' ? "Today's" : ERA_NAMES[e]} rules, ${seasonOf(w)} Warriors`, Math.round(v.b / (v.a + v.b) * 100), i ? 'alt' : '']; })));
+    case 'box': return grid(caption, ['Player', 'Team', 'Points', 'Rebounds', 'Assists'], R['box/CHI@1996/GSW@2017/90s'].map(([t, n, p, r, a]) => [n, nick(t), p.toFixed(1), r.toFixed(1), a.toFixed(1)]));
+    case 'great': { const w = greatWins(), games = (labResults.great.length - 1) * 168; return bars(caption, labResults.great.map((t) => [t, total(w[t]) / games * 100]).sort((a, b) => b[1] - a[1]).map(([t, v], i) => [`${i + 1}. ${teamName(t)} (${labResults.names[t].record})${labResults.names[t].champion ? ' ★' : ''}`, Math.round(v * 10) / 10, labResults.names[t].champion ? '' : 'alt'])); }
+    case 'greatEras': { const w = greatWins(), eras = Object.keys(ERA_NAMES), place = Object.fromEntries(eras.map((e) => [e, [...labResults.great].sort((a, b) => w[b][e] - w[a][e])]));
+      return grid(caption, ['Team', ...eras.map((e) => ERA_NAMES[e])], [...labResults.great].sort((a, b) => total(w[b]) - total(w[a])).map((t) => [teamName(t), ...eras.map((e) => place[e].indexOf(t) + 1)])); }
+    case 'upsets': return bars(caption, pick('finals/').sort((a, b) => a[1].championPct - b[1].championPct).slice(0, 10).map(([y, v]) => [`${y}: ${nick(v.champion)} over ${nick(v.runnerUp)}, ${v.result}`, Math.round(v.championPct)]));
+    case 'finals': return grid(caption, ['Finals', 'Champion', 'Runner-up', 'Real result', 'Champion wins replay'], pick('finals/').sort((a, b) => b[0] - a[0]).map(([y, v]) => [y, `${nick(v.champion)} (${v.cw})`, `${nick(v.runnerUp)} (${v.rw})`, v.result, `${Math.round(v.championPct)}%`]));
+    case 'seasons': return grid(caption, ['Team', 'Real record', 'Average wins', 'Best season', 'Worst season', 'Longest streak'], pick('season/').sort((a, b) => b[1].avg - a[1].avg).map(([t, v]) => [teamName(t), v.real, v.avg.toFixed(1), `${v.best}-${82 - v.best}`, `${v.worst}-${82 - v.worst}`, v.streak]));
+    case 'awful': { const w = Object.fromEntries(labResults.awful.map((t) => [t, 0])); for (const [k, [x, y]] of pick('awful/pair/')) { const [a, b] = k.split('/'); w[a] += x; w[b] += y; }
+      return grid(caption, ['Team', 'Real record', 'Wins per 82 replayed', 'Against the other seven'], pick('awful/season/').sort((a, b) => a[1].winPct - b[1].winPct).map(([t, v]) => [teamName(t), v.real, (v.winPct * 0.82).toFixed(1), `${Math.round(w[t] / ((labResults.awful.length - 1) * 100) * 100)}%`])); }
+    default: throw new Error(`Unknown study table ${name}`);
   }
 }
 
@@ -69,6 +102,19 @@ const STYLE = `
   .guides { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; padding: 0; list-style: none; }
   .guides li { margin: 0; padding: 12px 14px; background: #121926; border: 1px solid #2a3546; }
   .guides a { font-weight: 700; }
+  .guides span { font-size: .95rem; }
+  .byline { color: #94a0b2; font-size: .95rem; }
+  figure.study { margin: 22px 0; padding: 14px 16px; background: #121926; border: 1px solid #2a3546; }
+  figure.study figcaption { margin-top: 10px; color: #94a0b2; font-size: .9rem; }
+  figure.study table { font-size: .9rem; margin: 0; } figure.study td { font-variant-numeric: tabular-nums; }
+  .bars { list-style: none; margin: 0; padding: 0; }
+  .bars li { display: grid; grid-template-columns: minmax(150px, 38%) 1fr 56px; gap: 10px; align-items: center; margin: 7px 0; font-size: .92rem; line-height: 1.3; }
+  .bars .track { background: #192333; height: 14px; } .bars .bar { display: block; height: 100%; background: #f47b20; } .bars .bar.alt { background: #7fa7d6; }
+  .bars b { text-align: right; font-variant-numeric: tabular-nums; }
+  aside.site-ad { margin: 48px 0 0; } aside.site-ad .label { display: block; margin-bottom: 6px; color: #94a0b2; font-size: 12px; text-align: center; }
+  aside.site-ad[data-state="waiting"] { height: 0; margin: 0; overflow: hidden; }
+  .link-button { padding: 0; border: 0; background: none; color: #c9ced8; font: inherit; text-decoration: underline; cursor: pointer; }
+  @media (max-width: 560px) { .bars li { grid-template-columns: 1fr 52px; } .bars li > span:first-child { grid-column: 1 / -1; } }
   [hidden] { display: none !important; }
   :focus-visible { outline: 3px solid #ffd166; outline-offset: 4px; }
   .skip-link { position: absolute; left: 16px; top: -100px; padding: 12px; background: #121926; z-index: 10; }
@@ -96,8 +142,13 @@ if (changelog) {
     { h2: 'Update 50', blocks: [{ type: 'ul', items: UPDATE_50.items }] },
   );
 }
+pages.push(lab.index, ...lab.pages);
 const guides = pages.filter((p) => p.path.startsWith('guides/'));
-const top = pages.filter((p) => !p.path.startsWith('guides/'));
+const isStudy = (p) => p.path.startsWith('lab/') && p.path !== 'lab/index.html';
+/** Pages that carry one ad, under a full article. Never the policies, contact, help, lists of links or the 404 page. */
+const carriesAd = (p) => !!p.sections && ((p.path.startsWith('guides/') && p.path !== 'guides/index.html') || isStudy(p));
+const dateOf = (p) => p.updated ?? content.updated;
+const top = pages.filter((p) => !p.path.startsWith('guides/') && !p.path.startsWith('lab/'));
 
 const SITE = (content.url || 'https://courtvisiongame.com').replace(/\/$/, '');
 const abs = (path) => `${SITE}/${path.replace(/index\.html$/, '')}`;
@@ -112,21 +163,22 @@ function structuredData(page) {
   const graph = [];
   if (page.path === 'faq.html') {
     graph.push({ '@type': 'FAQPage', '@id': `${url}#faq`, url, mainEntity: page.sections.map((s) => ({ '@type': 'Question', name: s.h2, acceptedAnswer: { '@type': 'Answer', text: s.blocks.map(blockText).join(' ') } })) });
-  } else if (page.path.startsWith('guides/') && page.sections) {
-    graph.push({ '@type': 'Article', '@id': `${url}#article`, headline: page.h1, description: page.description, url, dateModified: content.updated, author: publisher, publisher, image: `${SITE}/og-image.png`, about: { '@type': 'VideoGame', name: 'Court Vision', url: `${SITE}/` } });
+  } else if (carriesAd(page)) {
+    graph.push({ '@type': 'Article', '@id': `${url}#article`, headline: page.h1, description: page.description, url, dateModified: dateOf(page), author: publisher, publisher, image: `${SITE}/og-image.png`, about: { '@type': 'VideoGame', name: 'Court Vision', url: `${SITE}/` } });
   } else {
-    graph.push({ '@type': 'WebPage', '@id': url, url, name: page.title, description: page.description, dateModified: content.updated, isPartOf: { '@type': 'WebSite', name: 'Court Vision', url: `${SITE}/` } });
+    graph.push({ '@type': 'WebPage', '@id': url, url, name: page.title, description: page.description, dateModified: dateOf(page), isPartOf: { '@type': 'WebSite', name: 'Court Vision', url: `${SITE}/` } });
   }
   const crumbs = [{ name: 'Court Vision', item: `${SITE}/` }];
   if (page.path.startsWith('guides/')) crumbs.push({ name: 'Guides', item: `${SITE}/guides/` });
+  if (isStudy(page)) crumbs.push({ name: 'Simulation Lab', item: `${SITE}/lab/` });
   if (page.path !== 'guides/index.html') crumbs.push({ name: page.nav ?? page.title, item: url });
   graph.push({ '@type': 'BreadcrumbList', itemListElement: crumbs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, ...c })) });
   return JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c');
 }
 
 function layout(page, prefix, body) {
-  const nav = [...top.slice(0, 2), { path: 'guides/', nav: 'Guides' }, ...top.slice(2)]
-    .map((p) => `<a href="${prefix}${p.path}"${p.path === page.path || (p.path === 'guides/' && page.path.startsWith('guides/')) ? ' aria-current="page"' : ''}>${esc(p.nav)}</a>`).join('');
+  const nav = [...top.slice(0, 2), { path: 'guides/', nav: 'Guides' }, { path: 'lab/', nav: 'Simulation Lab' }, ...top.slice(2)]
+    .map((p) => `<a href="${prefix}${p.path}"${p.path === page.path || (/\/$/.test(p.path) && page.path.startsWith(p.path)) ? ' aria-current="page"' : ''}>${esc(p.nav)}</a>`).join('');
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -158,14 +210,16 @@ function layout(page, prefix, body) {
 <a class="skip-link" href="#main-content">Skip to content</a>
 <header class="site"><div class="in"><a class="brand" href="${prefix || './'}">COURT VISION</a><nav aria-label="Site">${nav}</nav><a class="play" href="${prefix || './'}">Play free</a></div></header>
 <main id="main-content">
-${body}
+${body}${carriesAd(page) ? `
+<aside class="site-ad" aria-label="Advertisement" data-state="waiting"><span class="label">Advertisement</span></aside>` : ''}
 <div class="cta"><strong>Ready to play?</strong> Court Vision is free and runs in your browser. <a href="${prefix || './'}">Start a league</a>, or join the <a href="https://discord.gg/5uGK5HDS8e" target="_blank" rel="noopener noreferrer">Discord</a>.</div>
 </main>
 <footer class="site"><div class="in">
-<p><a href="${prefix}about.html">About</a> · <a href="${prefix}how-to-play.html">How to Play</a> · <a href="${prefix}guides/">Guides</a> · <a href="${prefix}faq.html">FAQ</a> · <a href="${prefix}changelog.html">Changelog</a> · <a href="${prefix}privacy.html">Privacy Policy</a> · <a href="${prefix}terms.html">Terms of Use</a> · <a href="${prefix}contact.html">Contact</a></p>
-<p>NBA history data: <a href="https://www.basketball-reference.com/" target="_blank" rel="noopener noreferrer">Basketball-Reference.com</a> via <a href="https://github.com/sumitrodatta/bball-reference-datasets" target="_blank" rel="noopener noreferrer">bball-reference-datasets</a> and <a href="https://www.nba.com/news/history-all-time-awards" target="_blank" rel="noopener noreferrer">NBA.com</a>. Court Vision is an independent fan project, not affiliated with or endorsed by the NBA, its teams or players. Last updated ${esc(content.updated)}.</p>
-<p class="studio">Court Vision is a NinefoldVision™ game. © ${esc(content.updated).slice(0, 4)} NinefoldVision™.</p>
-</div></footer>
+<p><a href="${prefix}about.html">About</a> · <a href="${prefix}how-to-play.html">How to Play</a> · <a href="${prefix}guides/">Guides</a> · <a href="${prefix}lab/">Simulation Lab</a> · <a href="${prefix}faq.html">FAQ</a> · <a href="${prefix}changelog.html">Changelog</a> · <a href="${prefix}privacy.html">Privacy Policy</a> · <a href="${prefix}terms.html">Terms of Use</a> · <a href="${prefix}contact.html">Contact</a>${carriesAd(page) ? ' · <button type="button" class="link-button" id="cookie-settings">Cookie Settings</button>' : ''}</p>
+<p>NBA history data: <a href="https://www.basketball-reference.com/" target="_blank" rel="noopener noreferrer">Basketball-Reference.com</a> via <a href="https://github.com/sumitrodatta/bball-reference-datasets" target="_blank" rel="noopener noreferrer">bball-reference-datasets</a> and <a href="https://www.nba.com/news/history-all-time-awards" target="_blank" rel="noopener noreferrer">NBA.com</a>. Court Vision is an independent fan project, not affiliated with or endorsed by the NBA, its teams or players. Last updated ${esc(dateOf(page))}.</p>
+<p class="studio">Court Vision is a NinefoldVision™ game. © ${esc(dateOf(page)).slice(0, 4)} NinefoldVision™.</p>
+</div></footer>${carriesAd(page) ? `
+<script src="${prefix}site-ads.js" defer></script>` : ''}
 </body>
 </html>
 `;
@@ -185,7 +239,10 @@ ${categories.map(cat => `<section class="faq-category" aria-labelledby="topic-${
 <script src="faq.js" defer></script>`;
   } else {
     const toc = page.sections.length >= 4 ? `<nav class="toc" aria-label="On this page"><strong>On this page</strong><ol>${page.sections.map((s) => `<li><a href="#${slug(s.h2)}">${esc(s.h2)}</a></li>`).join('')}</ol></nav>\n` : '';
-    body = `<h1>${esc(page.h1)}</h1>\n<p class="lead">${inline(page.lead, prefix)}</p>\n${toc}${page.sections.map((s) => `<h2 id="${slug(s.h2)}">${esc(s.h2)}</h2>\n${s.blocks.map((b) => block(b, prefix, page.path)).join('\n')}`).join('\n')}`;
+    const byline = isStudy(page) ? `<p class="byline">By NinefoldVision, maker of Court Vision · ${new Date(`${dateOf(page)}T12:00:00Z`).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })} · <a href="${prefix}lab/">Simulation Lab</a></p>\n` : '';
+    const list = page.path === 'lab/index.html' ? `<ul class="guides">${lab.pages.map((g) => `<li><a href="../${g.path}">${esc(g.nav)}</a><br><span>${esc(g.description)}</span></li>`).join('')}</ul>\n` : '';
+    const more = isStudy(page) ? `\n<h2 id="more-from-the-lab">More from the lab</h2>\n<ul>${lab.pages.filter((g) => g !== page).map((g) => `<li><a href="${prefix}${g.path}">${esc(g.nav)}</a></li>`).join('')}</ul>` : '';
+    body = `<h1>${esc(page.h1)}</h1>\n${byline}<p class="lead">${inline(page.lead, prefix)}</p>\n${list}${toc}${page.sections.map((s) => `<h2 id="${slug(s.h2)}">${esc(s.h2)}</h2>\n${s.blocks.map((b) => block(b, prefix, page.path)).join('\n')}`).join('\n')}${more}`;
   }
   const out = join(root, 'public', page.path);
   mkdirSync(dirname(out), { recursive: true });
@@ -246,6 +303,10 @@ const llms = `# Court Vision
 
 ${guides.map(pageLine).join('\n')}
 
+## Simulation Lab: original studies played by the game's engine
+
+${lab.pages.map(pageLine).join('\n')}
+
 ## About and help
 
 ${top.map(pageLine).join('\n')}
@@ -255,8 +316,9 @@ ${top.map(pageLine).join('\n')}
 - [llms-full.txt](${SITE}/llms-full.txt): every guide and help page as plain text.
 `;
 writeFileSync(join(root, 'public', 'llms.txt'), llms);
+const mdBlock = (b) => b.type === 'results' ? `(Table on the page: ${b.caption})` : null;
 const full = [`# Court Vision: full guide text\n\nSource: ${SITE}/ (updated ${content.updated}). Court Vision is a free browser basketball GM and simulation game.`,
-  ...pages.map((pg) => [`\n---\n\n# ${pg.h1}\n\nURL: ${abs(pg.path)}\n\n${md(pg.lead)}`, ...pg.sections.map((s) => `\n## ${s.h2}\n\n${s.blocks.map((b) => b.type === 'p' ? md(b.text) : b.type === 'table' ? [`| ${b.columns.join(' | ')} |`, `| ${b.columns.map(() => '---').join(' | ')} |`, ...b.rows.map((r) => `| ${r.join(' | ')} |`)].join('\n') : b.items.map((i, n) => `${b.type === 'ol' ? `${n + 1}.` : '-'} ${md(i)}`).join('\n')).join('\n\n')}`)].join('\n'))].join('\n');
+  ...pages.map((pg) => [`\n---\n\n# ${pg.h1}\n\nURL: ${abs(pg.path)}\n\n${md(pg.lead)}`, ...pg.sections.map((s) => `\n## ${s.h2}\n\n${s.blocks.map((b) => mdBlock(b) ?? (b.type === 'p' ? md(b.text) : b.type === 'table' ? [`| ${b.columns.join(' | ')} |`, `| ${b.columns.map(() => '---').join(' | ')} |`, ...b.rows.map((r) => `| ${r.join(' | ')} |`)].join('\n') : b.items.map((i, n) => `${b.type === 'ol' ? `${n + 1}.` : '-'} ${md(i)}`).join('\n'))).join('\n\n')}`)].join('\n'))].join('\n');
 writeFileSync(join(root, 'public', 'llms-full.txt'), `${full}\n`);
 written.push('llms.txt', 'llms-full.txt');
 console.log(`Wrote ${written.length} pages: ${written.join(', ')}`);

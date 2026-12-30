@@ -1,0 +1,534 @@
+{
+ "index": {
+  "path": "lab/index.html",
+  "nav": "Simulation Lab",
+  "title": "Simulation Lab: basketball arguments, played thousands of times",
+  "h1": "The Simulation Lab",
+  "description": "Original basketball studies run on Court Vision's own game engine: great teams across eras, every Finals replayed, 82-0 seasons and the worst teams ever. Method, limits and full tables included.",
+  "updated": "2026-12-30",
+  "lead": "Court Vision plays basketball one possession at a time, with real rosters from every NBA season since 1946-47. That makes it good for more than playing. When an argument has no answer, we can play it out a few thousand times and see what happens.",
+  "sections": [
+   {
+    "h2": "How a study works",
+    "blocks": [
+     {
+      "type": "ol",
+      "items": [
+       "**Real rosters.** Each team is the ten players who played the most minutes for it that season.",
+       "**Ratings from statistics.** Every player is rated from his own numbers against the rest of the league that year. [Ratings explained](guides/ratings-explained.html) shows how. Nothing is adjusted by hand for a study, even when a result looks odd.",
+       "**Rules of a decade.** A three-point line or none, hand-checking or not, and the pace of the time.",
+       "**The game's own engine.** The studies use the same code as **Dream Matchup** in [League Hunt](guides/league-hunt.html). You can set up any of these games and watch it.",
+       "**Fixed seeds.** Every game has a number that decides its luck, so the same version of the game gives the same table again."
+      ]
+     }
+    ]
+   },
+   {
+    "h2": "How far to trust it",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "We checked the engine against a real season. We took all 30 teams of 2015-16, played them against each other, and compared the wins with the real standings. The correlation is **0.84**, where 1 would be a perfect match and 0 would be no connection. So the simulation knows a good team from a bad one, but it does not reproduce a season exactly."
+     },
+     {
+      "type": "p",
+      "text": "The limits are the same in every study:"
+     },
+     {
+      "type": "ul",
+      "items": [
+       "**It only knows the box score.** Leadership, fear, coaching genius and a bad ankle are invisible.",
+       "**Eras are compared by dominance.** A player is measured against his own season. The numbers cannot say whether the league as a whole was better in 1996 or 2016.",
+       "**Old records are thin.** Steals and blocks were not counted until 1973-74, so early teams are rated on less.",
+       "**Injuries are off,** and a star who missed the real playoffs is back in uniform.",
+       "**Samples have noise.** Where it matters, the study says how many points a figure can move by chance."
+      ]
+     }
+    ]
+   },
+   {
+    "h2": "Where the data comes from",
+    "blocks": [
+     {
+      "type": "p",
+      "text": "The statistics come from Basketball-Reference.com through a public dataset, and champions and awards from NBA.com. Both are credited on the [About page](about.html). The ratings, the engine, the games and the conclusions are ours."
+     },
+     {
+      "type": "p",
+      "text": "Spotted a mistake, or have an argument you want settled? [Write to us](contact.html) or suggest it on [Discord](https://discord.gg/5uGK5HDS8e)."
+     }
+    ]
+   }
+  ]
+ },
+ "pages": [
+  {
+   "path": "lab/1996-bulls-vs-2017-warriors.html",
+   "nav": "1996 Bulls vs 2017 Warriors",
+   "title": "1996 Bulls vs 2017 Warriors: who wins 4,800 simulated series?",
+   "h1": "1996 Bulls vs 2017 Warriors, played 4,800 times",
+   "description": "We played the 72-10 Bulls against the 2016-17 and 2015-16 Warriors in 4,800 best-of-seven series, under the rules of six decades. The three-point line is not what decides it.",
+   "updated": "2026-12-30",
+   "lead": "Everyone has an answer to this one, and nobody can check it. We cannot either, but we can do the next best thing: put both real rosters into Court Vision and let them play. We ran 400 best-of-seven series under the rules of each of six decades, against two versions of the Warriors. That is 4,800 series in all.",
+   "sections": [
+    {
+     "h2": "The short answer",
+     "blocks": [
+      {
+       "type": "p",
+       "text": "The **2016-17 Warriors**, the team with Kevin Durant, beat the 1995-96 Bulls in about **73%** of series. The Bulls had home court every time."
+      },
+      {
+       "type": "p",
+       "text": "The **2015-16 Warriors**, the team that went 73-9 without Durant, did not. The Bulls won about **56%** of those series, again with home court. On neutral terms that one is close to a coin toss."
+      },
+      {
+       "type": "results",
+       "name": "match",
+       "caption": "How often the Warriors win a best-of-seven against the 1995-96 Bulls, by the rules the series is played under. 400 series for each bar."
+      }
+     ]
+    },
+    {
+     "h2": "It is not about the three-point line",
+     "blocks": [
+      {
+       "type": "p",
+       "text": "The usual argument says the Warriors would win today and the Bulls would win in the 1990s, when defenders could put a hand on a dribbler and few teams lived behind the arc. Our series do not back that up. Under 1990s rules the 2017 Warriors won 74% of the time. Under today's rules they won 70%."
+      },
+      {
+       "type": "p",
+       "text": "The most surprising bar is the first one. Under 1970s rules there is no three-point line at all, and the 2017 Warriors win **86%** of series, their best result anywhere. Take the line away from the 2016 team and it goes the other way: they drop to 35%."
+      },
+      {
+       "type": "p",
+       "text": "The difference is Durant. The 2016 team is built on Stephen Curry's shooting, and he is rated 96 that season, one point below Jordan's 97. Remove the three and you remove much of what makes him special. The 2017 team has Curry at 88, Durant at 92 and Draymond Green at 86, and Durant scores from every distance. With no arc to spread the floor, a 6-foot-11 scorer who hits long twos is worth more, not less."
+      }
+     ]
+    },
+    {
+     "h2": "What the box scores look like",
+     "blocks": [
+      {
+       "type": "p",
+       "text": "To see how the games are won, we also kept the player lines from 300 games under each set of rules, half of them on each home floor. These are averages under 1990s rules."
+      },
+      {
+       "type": "results",
+       "name": "box",
+       "caption": "Points, rebounds and assists per game in 300 games between the 1995-96 Bulls and the 2016-17 Warriors, 1990s rules."
+      },
+      {
+       "type": "p",
+       "text": "Jordan is the leading scorer on the floor, as you would expect. He gets 28.5 a night, and it is not enough, because Golden State answers with two scorers at about 25 each. Scottie Pippen gives the Bulls 16.6 points, 6.3 rebounds and 5.8 assists, close to his real season in shape."
+      },
+      {
+       "type": "p",
+       "text": "The gap is behind the stars. The Warriors' third-best player that year rates 86. Chicago's third-best, Toni Kukoč, rates 78, and both centers in the rotation, Luc Longley and Bill Wennington, rate below 50. Game by game it is still close: under 1990s rules the average score is 109 to 106."
+      }
+     ]
+    },
+    {
+     "h2": "Why a close game becomes a lopsided series",
+     "blocks": [
+      {
+       "type": "p",
+       "text": "A three-point average margin does not sound like 73%. That is what seven games do. A team that wins about six games in ten wins about seven series in ten, because luck has less room when you have to win four times."
+      },
+      {
+       "type": "p",
+       "text": "It also means the Bulls are never out of it. Even in their worst decade against the 2017 team they took 56 series of 400, and between 26% and 32% of them under the other rules."
+      }
+     ]
+    },
+    {
+     "h2": "What this cannot tell you",
+     "blocks": [
+      {
+       "type": "ul",
+       "items": [
+        "**Ratings come from the box score.** Court Vision rates each player from what he did that season against the rest of his league. It does not know that Dennis Rodman could unsettle an opponent, or that Steve Kerr is on both sides of this story: a Bulls guard in 1996 and the Warriors' coach in 2017.",
+        "**Each player is as good against his own era.** A 97 in 1996 and a 97 in 2016 both mean \"this far ahead of his season\". Whether the league itself got better is a question the numbers cannot settle.",
+        "**Nobody gets hurt.** Injuries and fatigue between games are off, and each roster is the ten players who played the most minutes that season."
+       ]
+      },
+      {
+       "type": "p",
+       "text": "Those limits are the same for every study here. [How the lab works](lab/) has the full list."
+      }
+     ]
+    },
+    {
+     "h2": "Play it yourself",
+     "blocks": [
+      {
+       "type": "p",
+       "text": "This matchup is in the game. Open [League Hunt](guides/league-hunt.html), choose **Dream Matchup**, pick the two seasons and the decade whose rules you want, and watch it on the court. If you want the same question with your own ten players, the [82-0 Challenge](guides/82-0-challenge.html) puts the 72-10 Bulls and both Warriors teams on your schedule."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "lab/greatest-nba-teams-simulated.html",
+   "nav": "The greatest teams, ranked",
+   "title": "The greatest NBA teams, ranked by 38,808 simulated games",
+   "h1": "The greatest NBA teams ever, settled on the court (sort of)",
+   "description": "All 22 teams that won 65 or more games, in one round robin of 38,808 simulated games under the rules of seven decades. A team that never reached the Finals is third.",
+   "updated": "2026-12-30",
+   "lead": "Only 22 NBA teams have won 65 games in a season. We put all of them in one league and had each play every other team 168 times: 24 games under the rules of each decade from the 1960s to today, half at home and half away. Here is the table after 38,808 games.",
+   "sections": [
+    {
+     "h2": "The table",
+     "blocks": [
+      {
+       "type": "results",
+       "name": "great",
+       "caption": "Share of games won against the other 21 teams, all rules together. Each team played 3,528 games. A star marks a team that won the title that year."
+      }
+     ]
+    },
+    {
+     "h2": "Three things we did not expect",
+     "blocks": [
+      {
+       "type": "p",
+       "text": "**Houston is third.** The 2017-18 Rockets won 65 games and lost the conference finals to Golden State in seven. They have no ring and rarely come up in this debate. The game likes them for a plain reason: James Harden at 94 and Chris Paul at 85 is one of the strongest pairs of guards in the whole group, and Clint Capela gives them a real center."
+      },
+      {
+       "type": "p",
+       "text": "**The 2024-25 Thunder are level with them, just behind the 2017 Warriors.** They have one superstar, Shai Gilgeous-Alexander at 95, and then nobody in the ten-man rotation below 58. Many teams on this list, both the Bulls and the Warriors among them, carry players in the 40s or lower. When the bench never loses a lead, you win a lot of ordinary games."
+      },
+      {
+       "type": "p",
+       "text": "**The 73-win Warriors are fifth.** The best regular season ever comes out behind the team that lost to them in the record book, the 72-10 Bulls. Their 57.9% is still a winning record against nothing but great teams."
+      }
+     ]
+    },
+    {
+     "h2": "Whose rules? It matters less than you think",
+     "blocks": [
+      {
+       "type": "p",
+       "text": "We ran the whole league seven times because rules change who a good player is. The 1960s and 1970s rules have no three-point line. Hand-checking is legal until the 2000s. The pace moves too."
+      },
+      {
+       "type": "results",
+       "name": "greatEras",
+       "caption": "Each team's place among the 22 under the rules of each decade."
+      },
+      {
+       "type": "p",
+       "text": "The top three are the same three teams under all seven sets of rules, though they trade places. The bottom team never moves. In between, two groups stand out."
+      },
+      {
+       "type": "ul",
+       "items": [
+        "**Teams that need the arc.** The 2012-13 Heat are 15th without a three-point line and 5th once shooters are allowed to space the floor. The 2008-09 Cavaliers climb from 21st to as high as 12th.",
+        "**Teams that would rather not have it.** The 1970-71 Bucks win 51% of games under 1960s rules and about 41% under modern ones. The 1982-83 Sixers fall from 47% to 36%. Both were built around a great center, and a center is worth most when every shot is a two."
+       ]
+      }
+     ]
+    },
+    {
+     "h2": "Why older teams finish low",
+     "blocks": [
+      {
+       "type": "p",
+       "text": "Five of the bottom eight teams played before 1984. Some of that may be real, but some of it is the data. The NBA did not count steals or blocks until 1973-74, and minutes and turnovers were recorded unevenly before that. A team built on defense, like the 1972-73 Celtics with Dave Cowens and Paul Silas, leaves much less behind in the box score, and the game can only rate what was written down."
+      },
+      {
+       "type": "p",
+       "text": "So read the table as \"how strong does each team look from its statistics\", not as the last word. If you think Bill Russell's Celtics are missing, they are: none of his teams won 65 games, in seasons that were often shorter."
+      }
+     ]
+    },
+    {
+     "h2": "How it was run",
+     "blocks": [
+      {
+       "type": "p",
+       "text": "Every pair of teams met 24 times under each of seven sets of rules, with home court split evenly. Rosters are the ten players with the most minutes that season, injuries are off, and both teams play their decade's style of basketball. See [how the lab works](lab/) for the method and its limits, and [ratings explained](guides/ratings-explained.html) for where the player numbers come from."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "lab/replaying-the-nba-finals.html",
+   "nav": "Every Finals since 1980, replayed",
+   "title": "What if you replayed every NBA Finals 300 times?",
+   "h1": "We replayed every NBA Finals since 1980, 300 times each",
+   "description": "47 Finals, 14,100 simulated series. The real champion wins 62% of the time, 14 champions come out as underdogs, and the biggest upset of all is a series people still call a classic.",
+   "updated": "2026-12-30",
+   "lead": "A championship is decided once. We wanted to know how often it would go the same way again, so we took both rosters from every Finals since 1980, the year the three-point line arrived, and played each series 300 times under the rules of its decade. The team with the better record had home court.",
+   "sections": [
+    {
+     "h2": "Champions usually deserve it, but not by much",
+     "blocks": [
+      {
+       "type": "p",
+       "text": "Across all 47 Finals, the real champion won **62%** of the replays. In 33 of them the champion was the favorite. In the other 14, the team that lost in real life wins more often than not."
+      },
+      {
+       "type": "p",
+       "text": "That fits what a best-of-seven is for. It finds the better team more often than one game does, but a third of the time or more it can still go the other way."
+      }
+     ]
+    },
+    {
+     "h2": "The biggest upsets",
+     "blocks": [
+      {
+       "type": "results",
+       "name": "upsets",
+       "caption": "The ten champions who win the fewest replays of their own Finals."
+      },
+      {
+       "type": "p",
+       "text": "**1984 is the shock.** Boston beat the Lakers in seven games, Larry Bird was Finals MVP, and the game thinks the Celtics win that series only 7% of the time. A Lakers team with Magic Johnson, Kareem Abdul-Jabbar and James Worthy in it looks far stronger on paper. Boston won it on a stolen pass, two overtime games and plenty of elbows, and none of those are ratings."
+      },
+      {
+       "type": "p",
+       "text": "**2016 is the one people argue about.** Cleveland was down 3-1 to a 73-win team and came back. The replays give the Cavaliers 21%. The simulation does not know that Draymond Green was suspended for Game 5 or that Andrew Bogut was hurt in it."
+      },
+      {
+       "type": "p",
+       "text": "**2004** is the classic underdog story: a Detroit team without a superstar beating Shaquille O'Neal, Kobe Bryant, Karl Malone and Gary Payton in five. The game gives the Pistons 17%, which is about how it felt at the time."
+      }
+     ]
+    },
+    {
+     "h2": "When the box score misses the reason",
+     "blocks": [
+      {
+       "type": "p",
+       "text": "Several of the strangest results have the same explanation: somebody was hurt, or arrived late. Our rosters use the ten players with the most minutes in the regular season, so they put injured stars back on the floor."
+      },
+      {
+       "type": "ul",
+       "items": [
+        "**1983:** James Worthy broke his leg before the playoffs and the Lakers were swept. With a healthy Worthy, the replays make them favorites.",
+        "**1989:** Magic Johnson and Byron Scott both had hamstring injuries in the Finals, and Detroit swept. The Pistons win 36% here.",
+        "**2019:** Kevin Durant missed nearly all of the Finals and Klay Thompson was hurt in Game 6. With both available, Golden State is a slight favorite and Toronto wins 44%.",
+        "**1995:** Houston traded for Clyde Drexler in February and finished sixth in the West. A season's statistics see a 47-win team. The team that swept Orlando was a better one than that.",
+        "**1998:** Scottie Pippen missed the first 35 games, which lowers his season and the Bulls with it."
+       ]
+      },
+      {
+       "type": "p",
+       "text": "We left these in rather than correcting them by hand. They show exactly where a model stops and the story of a season begins."
+      }
+     ]
+    },
+    {
+     "h2": "Every Finals, one by one",
+     "blocks": [
+      {
+       "type": "results",
+       "name": "finals",
+       "caption": "How often the real champion wins when its Finals is played 300 times."
+      }
+     ]
+    },
+    {
+     "h2": "How sure are these numbers?",
+     "blocks": [
+      {
+       "type": "p",
+       "text": "With 300 series for each year, a figure near 50% can be off by about six points either way through luck alone. So 1993 (47%) and 2010 (51%) are both simply \"even\". Anything under 30% or over 70% is not luck in the sampling, though it can still be a limit of the ratings."
+      },
+      {
+       "type": "p",
+       "text": "Real Finals went to a seventh game 8 times in these 47 years, or 17%. Ours did 24% of the time. That suggests the game makes teams a little more even than real ones are. [How the lab works](lab/) covers the rest."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "lab/can-an-nba-team-go-82-0.html",
+   "nav": "Can a team go 82-0?",
+   "title": "Can an NBA team go 82-0? 660 simulated seasons say how close they get",
+   "h1": "Could a real NBA team ever go 82-0?",
+   "description": "We gave the 22 best regular-season teams 30 more tries each at their own season. Nobody went 82-0. The best finished 78-4, and it was not the Bulls or the Warriors.",
+   "updated": "2026-12-30",
+   "lead": "Our 82-0 Challenge asks you to win every game with ten players from any decade. That made us wonder how close real teams get. We took all 22 teams that won 65 games or more, put each back into its own league, and gave it 30 new seasons of 82 games: 660 seasons and 54,120 games.",
+   "sections": [
+    {
+     "h2": "No, and it is not close",
+     "blocks": [
+      {
+       "type": "p",
+       "text": "None of the 660 seasons was perfect. The best was **78-4**, by the **1970-71 Bucks**. The 72-10 Bulls and the 73-9 Warriors both peaked at 74-8, one or two games better than they did in real life."
+      },
+      {
+       "type": "results",
+       "name": "seasons",
+       "caption": "30 replayed seasons for each team against its own league. The streak is the longest winning run in any of the 30."
+      }
+     ]
+    },
+    {
+     "h2": "Why the Bucks, of all teams?",
+     "blocks": [
+      {
+       "type": "p",
+       "text": "Milwaukee had Kareem Abdul-Jabbar, who was still playing as Lew Alcindor, in his second year, and had just added Oscar Robertson. But the bigger reason is who they played. The league grew from 14 teams to 17 that season, with new clubs in Buffalo, Cleveland and Portland, and talent was thin. Put the same Bucks in a league of all-time greats and they win [only 44% of their games](lab/greatest-nba-teams-simulated.html)."
+      },
+      {
+       "type": "p",
+       "text": "They also own the longest streak in the study, **47 in a row**. The real record is 33, set a year later by the 1971-72 Lakers."
+      }
+     ]
+    },
+    {
+     "h2": "The arithmetic is brutal",
+     "blocks": [
+      {
+       "type": "p",
+       "text": "An undefeated season needs 82 good nights in a row, and small chances of losing add up fast. If a team has the same chance to win every game, this is how often it goes 82-0:"
+      },
+      {
+       "type": "table",
+       "columns": [
+        "Chance to win each game",
+        "Chance of 82-0"
+       ],
+       "rows": [
+        [
+         "90%",
+         "about 1 in 5,700"
+        ],
+        [
+         "95%",
+         "1.5%"
+        ],
+        [
+         "98%",
+         "19%"
+        ],
+        [
+         "99%",
+         "44%"
+        ]
+       ]
+      },
+      {
+       "type": "p",
+       "text": "To have an even chance at a perfect season you would need to win more than 99% of the time, home and away, every night. The 1970-71 Bucks, the most dominant team we found, win about 88% of games in their own league. That works out to one perfect season in roughly 48,000."
+      }
+     ]
+    },
+    {
+     "h2": "A 67-win team is usually a 62-win team",
+     "blocks": [
+      {
+       "type": "p",
+       "text": "Look at the averages in the table. The 22 teams won 67 games on average in real life. In the replays they average 62. That is not the game being harsh. To win 65 or more you have to be excellent, and most of the time you also have to be a bit lucky: close games fall your way and nobody important gets hurt. Play the season again and the excellence stays, but the luck does not."
+      },
+      {
+       "type": "p",
+       "text": "Four teams did better in the replays than in real life, led by the Bucks. The 2017-18 Rockets, 65-17 in reality, average nearly 70 wins. Chris Paul missed 24 games that year, and in our replays he misses none."
+      }
+     ]
+    },
+    {
+     "h2": "So how do you go 82-0?",
+     "blocks": [
+      {
+       "type": "p",
+       "text": "You cheat a little, the way the [82-0 Challenge](guides/82-0-challenge.html) lets you: take the best players from every decade and put them on one team. Even then your schedule has the 72-10 Bulls and the 73-9 Warriors on it, and one bad night ends it. If you manage it, you have done something none of the greatest real teams could do in 660 tries."
+      }
+     ]
+    },
+    {
+     "h2": "How it was run",
+     "blocks": [
+      {
+       "type": "p",
+       "text": "Each team played every opponent from its own season in turn, alternating home and away, under the rules of its decade. That is a more even schedule than the real one, and there are no injuries, no back-to-backs and no games where the coach rests his stars. All of those would make 82-0 harder, not easier. The full method is on the [lab page](lab/)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "lab/worst-nba-teams-ever.html",
+   "nav": "The worst teams ever",
+   "title": "The worst NBA team ever? We made the eight worst play each other",
+   "h1": "Which was really the worst NBA team ever?",
+   "description": "The 9-73 Sixers have the worst full-season record, but the simulation picks a different team. Eight teams with 13 wins or fewer, replayed in their own leagues and against each other.",
+   "updated": "2026-12-30",
+   "lead": "The record book says the 1972-73 Philadelphia 76ers, who went 9-73. But a record depends on luck and on the opponents. We took every team that played a full season and won 13 games or fewer. There are eight. We replayed each season, then made the eight play one another.",
+   "sections": [
+    {
+     "h2": "The verdict: Dallas, 1992-93",
+     "blocks": [
+      {
+       "type": "p",
+       "text": "The Mavericks went 11-71 in real life, two wins better than those Sixers. In the replays they are the worst team on both counts. They win about **10%** of games against their own league, a pace of 8 or 9 wins, and they finish last when the eight bad teams meet."
+      },
+      {
+       "type": "results",
+       "name": "awful",
+       "caption": "First two columns: the real record, and the wins over 82 games the replays point to. Last column: games won against the other seven teams on this list, 100 against each."
+      },
+      {
+       "type": "p",
+       "text": "It is easy to see why. Derek Harper rates 60. Nobody else in the ten-man rotation gets past 46, and seven of them rate 40 or lower. Their best young player, Jim Jackson, did not sign until March and played 28 games."
+      }
+     ]
+    },
+    {
+     "h2": "The 9-73 Sixers were unlucky",
+     "blocks": [
+      {
+       "type": "p",
+       "text": "Philadelphia's replays come out at about 20 wins, more than double the real total. That is still a terrible team, but not a historic one. They lost 73 games in a season with a coaching change in the middle, and once a year like that gets going it tends to feed itself. The simulation starts every night fresh."
+      },
+      {
+       "type": "p",
+       "text": "Part of the difference is also the records of the time. Box scores from 1972-73 have no steals, blocks or turnovers, so the game has less evidence of how bad things were."
+      }
+     ]
+    },
+    {
+     "h2": "The best of the worst",
+     "blocks": [
+      {
+       "type": "p",
+       "text": "The 2009-10 New Jersey Nets started 0-18 and finished 12-70. The simulation shrugs at that. With Brook Lopez at 61 and Devin Harris at 60 they win about 31% of their replayed games, a pace of 25 or 26 wins, and they beat the other seven teams on this list 69% of the time."
+      },
+      {
+       "type": "p",
+       "text": "Second is the 2015-16 Sixers, who went 10-72 in the middle of \"the Process\". That plan accepted losing in exchange for draft picks, and the team still beats most of the genuinely hopeless ones."
+      }
+     ]
+    },
+    {
+     "h2": "Who is not here",
+     "blocks": [
+      {
+       "type": "p",
+       "text": "The 2011-12 Charlotte Bobcats have the worst winning percentage ever, .106, but they went 7-59 in a season cut short by a lockout, so they did not play enough games for this list. The 2023-24 Pistons lost 28 in a row and finished with 14 wins, one too many."
+      },
+      {
+       "type": "p",
+       "text": "Charlotte's summer of 2012 is a scenario in the [Rebuild Challenge](guides/rebuild-challenge.html). So are the 1993-94 Mavericks, the 2004-05 Hawks a year later and the Nets after their 12-70 season. You get six or seven years to win a title with them."
+      }
+     ]
+    },
+    {
+     "h2": "How it was run",
+     "blocks": [
+      {
+       "type": "p",
+       "text": "For the replays, each team played every opponent from its own season 20 times, half at home, under the rules of its decade. For the round robin, each pair met 100 times under 2010s rules. Rosters are the ten players with the most minutes. The [lab page](lab/) explains the method and where it falls short."
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

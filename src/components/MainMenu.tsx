@@ -131,6 +131,7 @@ export function MainMenu({ section, onSection, onStart, onFirstGame, onFirstCare
   if (newcomer && !saves.length && account.status !== 'signedIn' && !account.waiting) return <div className="cv-arena" data-menu-design={design}>
     <Suspense fallback={<main role="status" className="navigation-loading">Loading…</main>}>
       <FirstGame design={design} busy={busy} onCareer={onFirstCareer} onPick={onFirstGame} onSkip={() => { leaveFirstGame('skipped'); setNewcomer(false); }} /></Suspense>
+    {!IS_DESKTOP_BUILD && <footer className="arena-footer"><MenuLearn /><nav aria-label="Cookies"><CookieSettingsLink /></nav></footer>}
     <ConsentBanner />
   </div>;
   return <>
@@ -157,10 +158,10 @@ export function MainMenu({ section, onSection, onStart, onFirstGame, onFirstCare
           <details className="arena-code"><summary>Enter a league code</summary><CodeEntry busy={busy} onCode={onCode} />{onShared && <Suspense fallback={null}><SharedEntry onStart={onShared} /></Suspense>}</details></>}
       </main>
     <footer className="arena-footer">
-      <nav aria-label="Help and community">{!IS_DESKTOP_BUILD && <><a href="/how-to-play.html">How to play</a><a href="/guides/">Guides</a><a href="/faq.html">FAQ</a><a href="/about.html">About</a><a href="/contact.html">Contact</a><a href="/terms.html">Terms</a><a href="/changelog.html">Changelog</a></>}
+      <nav aria-label="Help and community">{!IS_DESKTOP_BUILD && <><a href="/how-to-play.html">How to play</a><a href="/guides/">Guides</a><a href="/lab/">Simulation Lab</a><a href="/faq.html">FAQ</a><a href="/about.html">About</a><a href="/contact.html">Contact</a><a href="/terms.html">Terms</a><a href="/changelog.html">Changelog</a></>}
         <PrivacyLink /><CookieSettingsLink /><a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Discord</a></nav>
       <small>NineFoldVision</small>
-      {!IS_DESKTOP_BUILD && <details><summary>Learn CourtVision</summary><MenuLearn /></details>}
+      {!IS_DESKTOP_BUILD && <MenuLearn />}
     </footer>
     {phone && <Modal label="Menu phone" onClose={() => setPhone(false)} className="arena-dialog arena-phone-dialog">
       <div className="arena-dialog-head"><h2>Menu phone</h2><button onClick={() => setPhone(false)}>Close</button></div>

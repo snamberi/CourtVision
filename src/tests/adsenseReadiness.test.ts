@@ -12,8 +12,8 @@ const pages = import.meta.glob('../../public/**/*.html', { query: '?raw', import
 describe('AdSense placement and site quality', () => {
   it('shows ads only on content screens, never on navigation, settings, editors or action screens', () => {
     for (const tab of AD_CONTENT_TABS) expect(TABS as readonly string[], tab).toContain(tab);
-    for (const tab of ['standings', 'boxscore', 'playerStats', 'news', 'records']) expect(adsAllowedOnTab(tab), tab).toBe(true);
-    for (const tab of ['settings', 'leagueSettings', 'editor', 'bulk', 'fastEdit', 'code', 'imports', 'sandbox', 'trade', 'draft', 'freeAgency', 'autoPlay', 'inbox'])
+    for (const tab of ['standings', 'playerStats', 'news', 'records']) expect(adsAllowedOnTab(tab), tab).toBe(true);
+    for (const tab of ['settings', 'leagueSettings', 'editor', 'bulk', 'fastEdit', 'code', 'imports', 'sandbox', 'trade', 'draft', 'freeAgency', 'autoPlay', 'inbox', 'dashboard', 'roster', 'playoffs', 'boxscore', 'press', 'injuries'])
       expect(adsAllowedOnTab(tab), tab).toBe(false);
   });
   it('has no ad on the main menu, and the menu links every guide', () => {

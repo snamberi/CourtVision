@@ -10,3 +10,4 @@
 .menu-learn-more { margin: 0; }
 .menu-learn-more a { color: var(--blue, var(--c-fg-82b9ef, #82b9ef)); }
 @media (max-width: 520px) { .menu-learn { margin: 20px 0 8px; padding: 14px; } .menu-learn ul { grid-template-columns: 1fr; } }
+.menu-learn h3 { margin: 22px 0 8px; font: 600 17px/1.4 var(--font-data, sans-serif); color: var(--text, var(--c-fg-e7edf4, #e7edf4)); }
