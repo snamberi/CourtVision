@@ -109,6 +109,9 @@ export interface LeagueTeam {
   marketSize?: number; // 0-100, how big/lucrative this team's market is — drives revenue and ownership spending willingness, independent of the league-wide salary cap
   expenseLevels?: TeamExpenseLevels; // budget dials the owner funds each season; each costs money and buys a real effect
   coachIdentity?: CoachIdentity; // the actual named head coach — separate from the `coach` style-tendency dials above, which the engine reads directly regardless of who's holding the clipboard
+  /** Cash sent and taken in trades this season, in millions; and waived players still on the books (tradeMoney.ts). */
+  cash?: { season: string; sent: number; got: number };
+  deadMoney?: import('./tradeMoney').DeadMoney[];
   retiredJerseys?: RetiredJersey[];
 }
 

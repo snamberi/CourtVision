@@ -33,7 +33,7 @@ export function TradeCenter({ part, onPart, league, extras, controlledTeamId, sa
   const noTeam = <p className="empty-state">Take a team to use this part of the Trade Center.</p>;
   return <div className="trade-center">
     {building && runs && <div className="deal-size" role="group" aria-label="How many teams">
-      <button type="button" aria-pressed={!three} onClick={() => onPart('trade')}>Two teams</button><button type="button" aria-pressed={three} onClick={() => onPart('threeTeam')}>Three teams</button></div>}
+      <button type="button" aria-pressed={!three} onClick={() => onPart('trade')}>Two teams</button><button type="button" aria-pressed={three} onClick={() => onPart('threeTeam')}>Three or four teams</button></div>}
     {two && <div hidden={part !== 'trade'}><TradePage key={desk.n} start={desk.start} partner={desk.partner} recallKey={desk.n ? undefined : recallKey} league={league} extras={extras} controlledTeamId={runs ?? (sandboxMode ? null : controlledTeamId)}
       sandboxMode={sandboxMode} onSelectPlayer={onSelectPlayer} onChange={onChange} onToast={onToast} onOnlineOffer={onOnlineOffer} /></div>}
     {threeOpen && <div hidden={!three}><ThreeTeamTradePage league={league} extras={extras} controlledTeamId={runs} sandboxMode={sandboxMode} onChange={onChange} /></div>}

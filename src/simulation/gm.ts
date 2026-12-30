@@ -1,3 +1,4 @@
+import { cashPrice, cashProblem, cashText, deadPayroll, isCash, leftOwing, moveCash, withDead, type WayOut } from './tradeMoney';
 import { recordTrade50, recordDraft50 } from './leagueStories50';
 import { enforceSticky, stickyTradeProblems, isStuck } from './sticky';
 import { lotteryFirstRound } from './draftLottery';
@@ -63,6 +64,8 @@ export interface SalaryCapSettings {
   floorPct?: number;
   /** Rookie pay against the usual scale, in percent. */
   rookiePct?: number;
+  /** Waived players you let go stay on your books until their contract is up (tradeMoney.ts). */
+  deadMoney?: boolean;
   /** The cap this league's income was set up for: revenue grows and shrinks with the cap from here. */
   baseCap?: number;
   /** A change waiting for the next season, for leagues that count on the boards. */
@@ -79,6 +82,7 @@ export const DEFAULT_CAP_SETTINGS: SalaryCapSettings = {
   maxSalaryPctOfCap: 0.30,
   minRosterSize: 10,
   maxRosterSize: 18,
+  deadMoney: true,
 };
 
 /** Whether this team is under the league's roster maximum (AI teams stop adding there; a person may go past it). */
@@ -239,6 +243,7 @@ export function swappablePicks(extras: GMLeagueExtras, giver: TeamId, taker: Tea
 const pickOf = (extras: GMLeagueExtras, id: string) => extras.futurePicks?.find(p => p.id === (id.startsWith(SWAP) ? id.slice(SWAP.length) : id));
 /** What a future pick, or the right to swap for one, is worth to a team. */
 export function futureAssetValue(league: League, extras: GMLeagueExtras, id: string, viewer: TeamId, taker?: TeamId): number {
+  if (isCash(id)) return cashPrice(id);
   const pick = pickOf(extras, id);
   if (!pick) return 0;
   if (!id.startsWith(SWAP)) return pickPrice(league, pick, viewer);
@@ -246,6 +251,7 @@ export function futureAssetValue(league: League, extras: GMLeagueExtras, id: str
 }
 /** "2028 first", "2027 second (Top-4 Protected)" or "2029 first swap". */
 export function futureAssetLabel(extras: GMLeagueExtras, id: string): string {
+  if (isCash(id)) return cashText(id);
   const p = pickOf(extras, id);
   if (!p) return 'a pick';
   return id.startsWith(SWAP) ? `${p.year} first-round swap` : `${p.year} ${p.round === 1 ? 'first' : 'second'}${p.protection ? ` (${p.protection.label})` : ''}`;
@@ -341,7 +347,7 @@ export function rollFutureDraftPicksForward(
 }
 
 export function teamPayroll(contracts: Record<PlayerId, Contract>, team: LeagueTeam): number {
-  return team.seasons.reduce((sum, s) => sum + (contracts[s.playerId]?.annualSalary ?? 0), 0);
+  return team.seasons.reduce((sum, s) => sum + (contracts[s.playerId]?.annualSalary ?? 0), 0) + deadPayroll(team);
 }
 
 export function capSpaceRemaining(contracts: Record<PlayerId, Contract>, team: LeagueTeam, cap: SalaryCapSettings): number {
@@ -425,7 +431,8 @@ export function validateTradeAssets(league: League, extras: GMLeagueExtras, prop
     if (swaps.some(id => !swappablePicks(extras, team.teamId, other.teamId).some(p => SWAP + p.id === id)
       || [...(proposal.picksFromA ?? []), ...(proposal.picksFromB ?? [])].some(x => x !== id && pickOf(extras, x)?.year === pickOf(extras, id)?.year && pickOf(extras, x)?.round === 1
         && [team.teamId, other.teamId].includes(pickOf(extras, x)!.originalTeamId)))) reasons.push(`${team.name} can't offer that pick swap.`);
-    if (futures.some(id => !id.startsWith(SWAP) && !tradeableFuturePicks(extras, team.teamId).some(p => p.id === id))) reasons.push(`${team.name} does not currently own an offered future pick.`);
+    for (const id of futures) if (isCash(id)) { const no = cashProblem(league, id, team.teamId, other.teamId); if (no) reasons.push(no); }
+    if (futures.some(id => !id.startsWith(SWAP) && !isCash(id) && !tradeableFuturePicks(extras, team.teamId).some(p => p.id === id))) reasons.push(`${team.name} does not currently own an offered future pick.`);
     if (slots.some(slot => !extras.draftDayOpen || !Number.isInteger(slot) || slot < extras.draftPickIndex || slot >= order.length || order[slot] !== team.teamId || extras.draftPicksMade?.some(p => p.pickNumber === slot))) reasons.push(`${team.name} cannot trade a used or unowned draft pick.`);
   }
   return { valid: reasons.length === 0, reasons };
@@ -555,7 +562,8 @@ export function executeTrade(league: League, extras: GMLeagueExtras, proposal: T
   const movedPlayers = new Set([...proposal.playersFromA, ...proposal.playersFromB]);
   const topOverall = Math.max(0, ...league.teams.flatMap(t => t.seasons.filter(s => movedPlayers.has(s.playerId)).map(calculateOverall)));
   const notable = topOverall >= 72;
-  const logged = logDeadlineTrade(numberNewcomers(league, { ...league, teams }), proposal, topOverall);
+  const paid = moveCash(league, teams, [...picksFromA.map(id => ({ id, to: proposal.teamBId })), ...picksFromB.map(id => ({ id, to: proposal.teamAId }))]);
+  const logged = logDeadlineTrade(numberNewcomers(league, { ...league, teams: paid }), proposal, topOverall);
   // Players stuck with a traded player go with him (Sandbox).
   const settled = enforceSticky(recordRivalryTrade(logged, proposal.teamAId, proposal.teamBId, notable), { ...extras, contracts, futurePicks, picksOnBlock,
     draftOrder: extras.draftDayOpen ? draftOrder : extras.draftOrder,
@@ -612,6 +620,7 @@ export function waiveToFreeAgency(
   playerId: PlayerId,
   teamId: TeamId,
   requestingTeamId?: string | null,
+  /** Waived, stretched or bought out (tradeMoney.ts). */ way: WayOut = 'waive',
 ): { league: League; extras: GMLeagueExtras } {
   if (requestingTeamId !== undefined && !canManageTeam(requestingTeamId, teamId)) return { league, extras };
   const team = league.teams.find((t) => t.teamId === teamId);
@@ -619,8 +628,10 @@ export function waiveToFreeAgency(
   if (!team || !player) return { league, extras };
   if (isStuck(player)) return { league, extras }; // stuck players can't be waived (Sandbox): unstick first
 
-  const teams = league.teams.map((t) => (t.teamId === teamId ? { ...t, seasons: t.seasons.filter((s) => s.playerId !== playerId) } : t));
-  const waived = appendHistoryEvent(withGrudge({ ...closeStint(player, team.teamId), teamId: null }, team.teamId, league.season), 'waived', `Waived by ${team.name}`, team.teamId);
+  // Your own team's books remember him, in leagues that count it. Computer teams cut players for free, as before.
+  const contract = extras.contracts[playerId], dead = requestingTeamId === teamId && !league.online ? leftOwing(extras.capSettings, player, contract, way) : null;
+  const teams = league.teams.map((t) => (t.teamId === teamId ? withDead({ ...t, seasons: t.seasons.filter((s) => s.playerId !== playerId) }, dead) : t));
+  const waived = appendHistoryEvent(withGrudge({ ...closeStint(player, team.teamId), teamId: null }, team.teamId, league.season), 'waived', `${dead && way === 'buyout' ? 'Bought out' : 'Waived'} by ${team.name}`, team.teamId);
   const freeAgents = [...extras.freeAgents, waived];
   const contracts = { ...extras.contracts };
   delete contracts[playerId];

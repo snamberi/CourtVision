@@ -62,7 +62,7 @@ export const FRANCHISE_HUBS: NavGroup[] = [
     { label: 'Trade offers', tab: 'tradeOffers', partOf: 'trade', partLabel: 'Offers' },
     { label: 'Trading block', tab: 'tradeBlock', partOf: 'trade', partLabel: 'Trading block', aliases: ['Bidding war', 'Seek trade'] },
     { label: 'Trade rumors', tab: 'tradeRumors', partOf: 'trade', partLabel: 'Rumors' },
-    { label: 'Three-team trade', tab: 'threeTeam', partOf: 'trade', requiresControlledTeam: true },
+    { label: 'Three and four-team trades', tab: 'threeTeam', partOf: 'trade', requiresControlledTeam: true },
     { label: 'Deadline Day', tab: 'deadline', requiresControlledTeam: true },
     { label: 'Free agents', tab: 'freeAgency' },
     { label: 'Extensions', tab: 'extensions', requiresControlledTeam: true },

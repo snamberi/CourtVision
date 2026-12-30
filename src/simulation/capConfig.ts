@@ -16,6 +16,8 @@ export interface CapConfig {
   apronPct: number;
   hardCap: boolean;
   noCap: boolean;
+  /** Players you let go stay on your books until their deal is up. */
+  deadMoney: boolean;
   tradeMatchPct: number;
   minSalary: number;
   maxPct: number;
@@ -27,7 +29,7 @@ export interface CapConfig {
   scaleContracts: boolean;
 }
 
-export type CapNumber = Exclude<keyof CapConfig, 'hardCap' | 'noCap' | 'scaleContracts'>;
+export type CapNumber = Exclude<keyof CapConfig, 'hardCap' | 'noCap' | 'deadMoney' | 'scaleContracts'>;
 
 /** What each number may be: `counts` in a league that counts on the boards, `god` in god mode. */
 export const CAP_LIMITS: Record<CapNumber, { counts: [number, number]; god: [number, number]; step: number }> = {
@@ -47,7 +49,7 @@ export const CAP_LIMITS: Record<CapNumber, { counts: [number, number]; god: [num
 export interface CapPreset { id: string; name: string; line: string; godMode?: boolean; config: CapConfig }
 
 const STANDARD: CapConfig = {
-  salaryCap: 140_000_000, taxPct: 120, taxRate: 1.5, apronPct: 0, hardCap: false, noCap: false, tradeMatchPct: 125, minSalary: 1_150_000,
+  salaryCap: 140_000_000, taxPct: 120, taxRate: 1.5, apronPct: 0, hardCap: false, noCap: false, deadMoney: true, tradeMatchPct: 125, minSalary: 1_150_000,
   maxPct: 30, supermaxPct: 35, rookiePct: 100, floorPct: 90, growthPct: 0, scaleContracts: true,
 };
 
@@ -57,7 +59,7 @@ export const CAP_PRESETS: CapPreset[] = [
   { id: 'hard', name: 'Hard cap', line: 'Nobody goes over $140M, for any reason. Depth beats stars.', config: { ...STANDARD, hardCap: true, maxPct: 28, supermaxPct: 32 } },
   { id: 'big', name: 'Big spenders', line: 'A $200M cap and a light tax: superteams can stay together.', config: { ...STANDARD, salaryCap: 200_000_000, taxPct: 140, taxRate: 1, maxPct: 32, supermaxPct: 38 } },
   { id: 'tight', name: 'Tight money', line: 'A $110M cap, a harsh tax, and even trades only for teams far over it.', config: { ...STANDARD, salaryCap: 110_000_000, taxPct: 110, taxRate: 4, apronPct: 120, tradeMatchPct: 110, maxPct: 28, supermaxPct: 32 } },
-  { id: 'none', name: 'No cap', line: 'Sign anyone and trade anyone. Salaries never get in the way.', godMode: true, config: { ...STANDARD, noCap: true, taxPct: 300, taxRate: 0, tradeMatchPct: 500, floorPct: 0 } },
+  { id: 'none', name: 'No cap', line: 'Sign anyone and trade anyone. Salaries never get in the way.', godMode: true, config: { ...STANDARD, noCap: true, deadMoney: false, taxPct: 300, taxRate: 0, tradeMatchPct: 500, floorPct: 0 } },
 ];
 
 const pct = (part: number, whole: number) => Math.round(part / Math.max(1, whole) * 100);
@@ -66,7 +68,7 @@ const pct = (part: number, whole: number) => Math.round(part / Math.max(1, whole
 export function capConfigOf(cap: SalaryCapSettings): CapConfig {
   return {
     salaryCap: cap.salaryCap, taxPct: pct(cap.luxuryTaxLine, cap.salaryCap), taxRate: cap.luxuryTaxMultiplier, apronPct: cap.apronLine ? pct(cap.apronLine, cap.salaryCap) : 0,
-    hardCap: cap.hardCapEnabled, noCap: !!cap.noCap, tradeMatchPct: cap.tradeMatchPct ?? 125, minSalary: cap.minSalary,
+    hardCap: cap.hardCapEnabled, noCap: !!cap.noCap, deadMoney: !!cap.deadMoney, tradeMatchPct: cap.tradeMatchPct ?? 125, minSalary: cap.minSalary,
     maxPct: Math.round(cap.maxSalaryPctOfCap * 100), supermaxPct: Math.round((cap.supermaxPctOfCap ?? 0.35) * 100), rookiePct: cap.rookiePct ?? 100,
     floorPct: cap.floorPct ?? 90, growthPct: cap.growthPct ?? 0, scaleContracts: true,
   };
@@ -74,8 +76,8 @@ export function capConfigOf(cap: SalaryCapSettings): CapConfig {
 
 /** Two set-ups that play the same. The tax line is stored in dollars, so a percent can round by one. */
 export const sameCap = (a: CapConfig, b: CapConfig) => (Object.keys(CAP_LIMITS) as CapNumber[]).every(k => Math.abs(a[k] - b[k]) <= (k === 'taxPct' || k === 'apronPct' ? 1.5 : 0))
-  && a.hardCap === b.hardCap && a.noCap === b.noCap;
-export const capPresetOf = (config: CapConfig) => CAP_PRESETS.find(p => sameCap(p.config, config));
+  && a.hardCap === b.hardCap && a.noCap === b.noCap && a.deadMoney === b.deadMoney;
+export const capPresetOf = (config: CapConfig) => CAP_PRESETS.find(p => sameCap({ ...p.config, deadMoney: config.deadMoney }, config));
 
 /** A set-up held inside what this league may use; anything odd from a file or an old save becomes its nearest limit. */
 export function allowedCap(config: CapConfig, godMode: boolean): CapConfig {
@@ -90,6 +92,7 @@ export function allowedCap(config: CapConfig, godMode: boolean): CapConfig {
   out.supermaxPct = Math.max(out.supermaxPct, out.maxPct);
   out.noCap = godMode && !!out.noCap;
   out.hardCap = !!out.hardCap && !out.noCap;
+  out.deadMoney = !!out.deadMoney;
   // Without god mode the contracts always move too: a raised cap can't hand out free room.
   out.scaleContracts = !godMode || out.scaleContracts !== false;
   return out;
@@ -104,12 +107,12 @@ function scaleDeal<T extends Contract>(deal: T, by: number, least: number): T {
 
 /** Puts a set-up in place now, for the whole league. */
 export function applyCap(extras: GMLeagueExtras, config: CapConfig): GMLeagueExtras {
-  const { next: _next, noCap: _noCap, apronLine: _apron, ...old } = extras.capSettings;
+  const { next: _next, noCap: _noCap, apronLine: _apron, deadMoney: _dead, ...old } = extras.capSettings;
   const capSettings: SalaryCapSettings = {
     ...old, salaryCap: config.salaryCap, luxuryTaxLine: Math.round(config.salaryCap * config.taxPct / 100), luxuryTaxMultiplier: config.taxRate,
     hardCapEnabled: config.hardCap, minSalary: config.minSalary, maxSalaryPctOfCap: config.maxPct / 100, supermaxPctOfCap: config.supermaxPct / 100,
     tradeMatchPct: config.tradeMatchPct, rookiePct: config.rookiePct, floorPct: config.floorPct, growthPct: config.growthPct, baseCap: old.baseCap ?? old.salaryCap,
-    ...(config.noCap ? { noCap: true } : {}), ...(config.apronPct ? { apronLine: Math.round(config.salaryCap * config.apronPct / 100) } : {}),
+    ...(config.noCap ? { noCap: true } : {}), ...(config.deadMoney ? { deadMoney: true } : {}), ...(config.apronPct ? { apronLine: Math.round(config.salaryCap * config.apronPct / 100) } : {}),
   };
   const by = config.salaryCap / Math.max(1, old.salaryCap);
   if (!config.scaleContracts || by === 1) return { ...extras, capSettings };

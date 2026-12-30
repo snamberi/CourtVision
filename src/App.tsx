@@ -2385,16 +2385,16 @@ function App() {
                 onIdentityChange={(teamId, identity) => canEditTeam(sandboxMode, controlledTeamId, teamId) && setLeague(l => ({ ...l, teams: l.teams.map(t => t.teamId === teamId ? { ...t, identity } : t) }))}
                 teams={league.teams} onRunDevelopmentPass={sandboxMode ? runDevelopmentPass : undefined} onSelectPlayer={selectPlayer} injuries={league.injuries}
                 contracts={extras.contracts} capSettings={extras.capSettings} standings={computeStandings(league)}
-                onRelease={(teamId, playerId) => {
+                onRelease={(teamId, playerId, way) => {
                   if (franchiseRole === 'coach' || !canEditTeam(sandboxMode, controlledTeamId, teamId)) return;
-                  const result = waiveToFreeAgency(league, extras, playerId, teamId, managerId);
+                  const result = waiveToFreeAgency(league, extras, playerId, teamId, managerId, way);
                   if (result.league === league && result.extras === extras) {
                     pushToast(`Can't release ${playerId} right now (a player stuck to the team can't be waived).`, 'error');
                     return;
                   }
                   setLeague(result.league);
                   setExtras(result.extras);
-                  pushToast(`Released ${playerId} to free agency.`, 'success');
+                  pushToast(`${way === 'buyout' ? 'Bought out' : 'Released'} ${playerId}. He's a free agent now.`, 'success');
                 }}
                 onTradeAway={(playerId) => {
                   if (!sandboxMode && !league.teams.find(t => t.teamId === controlledTeamId)?.seasons.some(p => p.playerId === playerId)) return;

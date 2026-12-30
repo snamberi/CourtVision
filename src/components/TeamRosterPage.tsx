@@ -1,3 +1,5 @@
+import { LetGo } from './LetGo';
+import type { WayOut } from '../simulation/tradeMoney';
 import { PixelJersey, RetireAJersey } from './jerseys/JerseyShelf';
 import type { woreTheJersey } from '../simulation/jerseys';
 import { useScreenRecall } from '../navigation/screenRecall';
@@ -42,7 +44,7 @@ interface Props {
   contracts?: Record<string, Contract>;
   capSettings?: SalaryCapSettings;
   standings?: StandingsRow[];
-  onRelease?: (teamId: string, playerId: string) => void;
+  onRelease?: (teamId: string, playerId: string, way?: WayOut) => void;
   onTradeAway?: (playerId: string) => void;
   /** The season's games, for the last-five-games form column. */
   schedule?: ScheduledGame[];
@@ -189,7 +191,7 @@ export function TeamRosterPage({
                     <MoraleCell p={s} fallback={relationshipLabel(relationshipWith(coach, s.playerId))} fallbackTitle={`Relationship with coach: ${Math.round(relationshipWith(coach, s.playerId))}/100`} />
                     {canManage && (onRelease || onTradeAway) && (
                       <td className="roster-actions">
-                        {canManage && onRelease && <button onClick={() => onRelease(team.teamId, s.playerId)}>Release</button>}
+                        {canManage && onRelease && <LetGo player={s} contract={contracts?.[s.playerId]} cap={capSettings} label="Release" onPick={way => onRelease(team.teamId, s.playerId, way)} />}
                         {canManage && onTradeAway && <button onClick={() => onTradeAway(s.playerId)}>Trade away</button>}
                       </td>
                     )}

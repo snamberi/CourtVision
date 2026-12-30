@@ -26,7 +26,7 @@ const TABS: Record<string, [scene: string, title: string, line: string]> = {
   leagueSettings: ['office', 'League settings', 'The rules of your league.'],
   settings: ['office', 'Settings', 'Saves, looks and how it plays.'],
   imports: ['office', 'Settings', 'Bring in your own players and leagues.'],
-  threeTeam: ['office', 'Three-team trade', 'Bring in a third team.'],
+  threeTeam: ['office', 'Three and four-team trades', 'Bring in one or two more teams.'],
   finances: ['office', 'Finances', 'Money in and money out.'],
   staff: ['office', 'Staff', 'Coaches, scouts and their contracts.'],
   gmOffice: ['office', 'Front Office', 'Your job, the owner and the big calls.'],

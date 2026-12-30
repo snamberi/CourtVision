@@ -1,3 +1,4 @@
+import { yearOff } from './tradeMoney';
 import { foldScores } from './scorigami';
 import { generateNewsFeed } from './news';
 import { archiveDuos50 } from './leagueStories50';
@@ -389,7 +390,7 @@ export function beginNewSeasonRoster(
     const items = keptSeasons.map(p => `${p.playerId}: OVR ${p.previousOverall?.toFixed(1)} → ${staffOverall(p).toFixed(1)}. ${p.training?.plan.targetRole ?? 'balanced'} role recommended; ${p.training?.project?.status ?? 'no project'}.`);
     const control = { ...team.coachingControl!, lastPracticeDate: undefined, reportBaseline: Object.fromEntries(keptSeasons.map(p=>[p.playerId,staffOverall(p)])), reports: [{date:league.calendarDate??previousSeason,season:previousSeason,kind:'offseason' as const,summary:'Permanent offseason changes. Player development histories retain the full attribute breakdown.',items},...(team.coachingControl?.reports??[])].slice(0,104) };
     const coachIdentity = team.coachIdentity?.profile ? {...team.coachIdentity,profile:{...team.coachIdentity.profile,developmentHistory:[...team.coachIdentity.profile.developmentHistory,...keptSeasons.map(p=>({playerId:p.playerId,season:previousSeason,before:p.previousOverall??staffOverall(p),after:staffOverall(p)}))]}} : team.coachIdentity;
-    return { ...team, coachIdentity, coachingControl:control, seasons: keptSeasons, previousOverallAverage, offseasonStartRosterIds: keptSeasons.map((s) => s.playerId) };
+    return { ...yearOff(team), coachIdentity, coachingControl:control, seasons: keptSeasons, previousOverallAverage, offseasonStartRosterIds: keptSeasons.map((s) => s.playerId) };
   });
 
   // Unsigned free agents live through the offseason too (they used to stay frozen in last season's age and stats).

@@ -2,6 +2,7 @@ import type { League } from './league';
 import { rivalRefuses } from './gmRivals';
 import { isUntouchable } from './untouchables';
 import type { GMLeagueExtras, TradeProposal } from './gm';
+import { isCash } from './tradeMoney';
 import { SWAP, futureAssetLabel, futureAssetValue, swappablePicks, tradeableFuturePicks, validateTrade } from './gm';
 import { playerPrice } from './pricing';
 import type { GMPersonality } from './aiGM';
@@ -51,7 +52,7 @@ export function recordTalkRound(league: League, extras: GMLeagueExtras, aiTeamId
 }
 
 const name = (league: League, id: string) => league.teams.find(t => t.teamId === id)?.name ?? id;
-const pickText = (extras: GMLeagueExtras, id: string) => id.startsWith(SWAP) ? `a ${futureAssetLabel(extras, id)}` : (() => { const p = extras.futurePicks?.find(x => x.id === id); return p ? `your ${p.year} ${p.round === 1 ? 'first' : 'second'}-round pick` : 'a pick'; })();
+const pickText = (extras: GMLeagueExtras, id: string) => isCash(id) ? futureAssetLabel(extras, id) : id.startsWith(SWAP) ? `a ${futureAssetLabel(extras, id)}` : (() => { const p = extras.futurePicks?.find(x => x.id === id); return p ? `your ${p.year} ${p.round === 1 ? 'first' : 'second'}-round pick` : 'a pick'; })();
 
 /** Would the AI side sign off? Everything must check out except whether it's a good deal for you (that's your call). */
 export function aiAccepts(league: League, extras: GMLeagueExtras, proposal: TradeProposal, userTeamId: string): boolean {
