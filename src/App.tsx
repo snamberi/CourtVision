@@ -1897,6 +1897,7 @@ function App() {
     const feature = featureForTab(next);
     if (feature && tutorial && !lockedTabSet.has(next) && !tutorial.opened.includes(feature.id)) acknowledgeUnlock(feature, true);
     setHint(null);
+    setHallSeason(null);
     setTab(next as Tab);
     // On a phone the menu slides over the page: close it once a page is picked.
     if (window.matchMedia('(max-width: 720px)').matches) setSidebarCollapsed(true);
