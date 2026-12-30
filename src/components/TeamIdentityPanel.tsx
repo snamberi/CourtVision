@@ -1,5 +1,4 @@
-import { JerseyBanner, TitleBanner } from './Banners';
-import { formatSeasonYear } from '../simulation/calendar';
+
 import { TeamLink } from './TeamLink';
 import { useState } from 'react';
 import type { FranchiseHistoryRecord, LeagueTeam } from '../simulation/league';
@@ -40,10 +39,6 @@ export function TeamIdentityPanel({ team, history = [], currentChampion, current
         <button className="primary" type="submit" disabled={unbought.length > 0} title={unbought.length ? `Buy ${unbought.map(d => d.name).join(' and ')} first, or pick a design you own` : undefined}>Save Team Identity</button><button type="button" onClick={() => setDraft(resolveTeamIdentity({ ...team, identity: undefined }))}>Use Original Design</button>
       </div>
     </form>}
-    <div className="franchise-rafters" aria-label="Franchise banners">
-      {years.map(year => <TitleBanner key={year} identity={identity} year={formatSeasonYear(year)} />)}
-      {(team.retiredJerseys ?? []).map(j => <JerseyBanner key={`jersey-${j.number}-${j.playerId}`} identity={identity} number={j.number} name={j.playerId} years={formatSeasonYear(j.season)} />)}
-      {!years.length && !team.retiredJerseys?.length && <p className="hint-text">The rafters are waiting. Championships and retired numbers will appear here.</p>}
-    </div>
+    <p className="hint-text">Banners and retired jerseys hang in the franchise hall.</p>
   </section>;
 }

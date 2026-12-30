@@ -36,10 +36,10 @@ describe('team identity', () => {
     expect(screen.getByTestId('roster-avatar').querySelector('[fill="#123456"]')).not.toBeNull();
     expect(parseUniverseFile(JSON.stringify(buildSnapshot(latest, extras))).league.teams[0].identity).toEqual(latest.teams[0].identity);
   });
-  it('shows only earned banners and exposes editing only when authorized', () => {
+  it('exposes editing only when authorized, and leaves the banners to the franchise hall', () => {
     const { league } = fixture(), team = { ...league.teams[0], retiredJerseys: [{ playerId: 'Legend', number: 30, season: '2025' }] };
     render(<TeamIdentityPanel team={team} currentChampion={team.teamId} currentSeason="2026" />);
-    expect(screen.getByRole('img', { name: 'Champions 2027' })).toBeTruthy(); expect(screen.getByRole('img', { name: 'Retired number 30, Legend' })).toBeTruthy();
+    expect(screen.getByText(/1 championship/)).toBeTruthy(); expect(screen.queryByRole('img', { name: /Champions|Retired number/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Edit Team Identity' })).toBeNull();
   });
 });

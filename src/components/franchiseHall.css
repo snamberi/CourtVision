@@ -1,0 +1,35 @@
+/* The franchise hall: a dark old gym with banners on the beam, jerseys under them and the best team on the floor. */
+.hall-page { display: grid; gap: 18px; }
+.hall-page > * { min-width: 0; margin: 0; }
+.hall-page h3 { margin: 0 0 10px; color: var(--menu-text); font: 750 19px/1.3 var(--menu-font); letter-spacing: 0; text-transform: none; }
+.hall-room { overflow: hidden; border: 1px solid var(--menu-line); border-radius: 14px; color: var(--c-fg-f4f0e6, #f4f0e6); font: 400 14px/1.4 var(--menu-font);
+  background-color: var(--c-bg-131722, #131722); background-image: repeating-linear-gradient(0deg, var(--c-bg-00000038, rgba(0, 0, 0, .22)) 0 2px, transparent 2px 22px), repeating-linear-gradient(90deg, var(--c-bg-ffffff05, rgba(255, 255, 255, .02)) 0 2px, transparent 2px 46px); }
+.hall-rafters { display: flex; justify-content: safe center; gap: 14px; padding: 12px 16px 18px; overflow-x: auto; border-top: 10px solid var(--c-border-4a3220, #4a3220); box-shadow: inset 0 4px 0 var(--c-shadow-2c1c10, #2c1c10); }
+.hall-rafters > * { flex: none; }
+.hall-jerseys { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 12px; margin: 0; padding: 14px 14px 18px; border-top: 4px solid var(--hall-team); list-style: none; }
+.hall-jerseys li { flex: 0 1 112px; }
+:root .hall-jerseys button { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 100%; min-width: 0; padding: 6px 2px; border: 0; background: none; color: inherit; box-shadow: none; font: inherit; letter-spacing: 0; text-align: center; text-transform: none; white-space: normal; }
+.hall-jerseys b { font-size: 13px; line-height: 1.25; }
+.hall-jerseys small { color: var(--c-fg-b9c2cf, #b9c2cf); font-size: 12px; }
+.hall-ghost { display: grid; place-items: center; min-height: 64px; padding: 10px 14px; border: 2px dashed var(--c-border-f4f0e647, rgba(244, 240, 230, .28)); color: var(--c-fg-b9c2cf, #b9c2cf); font-size: 13px; text-align: center; }
+.hall-ghost.banner { width: 96px; min-height: 124px; }
+.hall-floor { padding: 4px 12px 14px; border-top: 6px solid var(--c-border-5c3b22, #5c3b22); background-color: var(--c-bg-a8713f, #a8713f); background-image: repeating-linear-gradient(90deg, var(--c-bg-3c220e4d, rgba(60, 34, 14, .3)) 0 2px, transparent 2px 38px); }
+.hall-team { display: flex; align-items: flex-end; justify-content: center; margin-top: -34px; }
+:root .hall-team button { min-width: 0; padding: 0 2px; border: 0; background: none; box-shadow: none; }
+.hall-plaque { width: max-content; max-width: 100%; margin: 6px auto 0; padding: 7px 14px; border: 2px solid var(--c-border-c9862b, #c9862b); background: var(--c-bg-1b1508, #1b1508); color: var(--c-fg-f0dfb4, #f0dfb4); text-align: center; }
+.hall-plaque b { color: var(--c-fg-ffd166, #ffd166); }
+.hall-retire { justify-self: start; }
+.hall-greats ol, .hall-best ol { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.hall-greats ol { grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); }
+.hall-greats li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 12px 8px 4px; border: 1px solid var(--menu-line); border-radius: 11px; background: var(--menu-surface); }
+:root .hall-great { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; padding: 0 0 0 8px; border: 0; background: none; color: var(--menu-text); box-shadow: none; font: 400 14px/1.35 var(--menu-font); letter-spacing: 0; text-align: left; text-transform: none; white-space: normal; }
+.hall-great em { width: 18px; color: var(--menu-muted); font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
+.hall-great > span { display: grid; min-width: 0; }
+.hall-great b { font-size: 15px; }
+.hall-great small { color: var(--menu-muted); font-size: 12px; }
+.hall-best ol { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.hall-best li { display: grid; gap: 1px; padding: 12px 16px; border: 1px solid var(--menu-line); border-left: 4px solid var(--hall-team); border-radius: 11px; background: var(--menu-surface); color: var(--menu-text); font: 400 14px/1.4 var(--menu-font); }
+.hall-best li.champs { border-left-color: var(--c-border-ffd166, #ffd166); }
+.hall-best strong { font: 780 26px/1.1 var(--menu-font); font-variant-numeric: tabular-nums; }
+.hall-best small { color: var(--menu-muted); }
+@media (max-width: 560px) { .hall-rafters { justify-content: flex-start; } .hall-jerseys li { flex-basis: 96px; } .hall-team .player-avatar { width: 62px; } }

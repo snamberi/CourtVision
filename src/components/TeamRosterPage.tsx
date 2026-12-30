@@ -268,7 +268,7 @@ export function TeamRosterPage({
       )}
         </Fold>
         <Fold title="Locker room" icon="dream" note="Mood and chemistry"><LockerRoomPanel team={team} /><ChemistryWeb team={team} onSelectPlayer={openPlayer} /></Fold>
-        <Fold title="Team identity and banners" icon="jersey" note="Colors, court and what hangs in the rafters"><TeamIdentityPanel key={`identity-${team.teamId}`} team={team} history={franchiseHistory} currentChampion={currentChampion} currentSeason={currentSeason}
+        <Fold title="Team identity" icon="jersey" note="Colors, court and jersey design"><TeamIdentityPanel key={`identity-${team.teamId}`} team={team} history={franchiseHistory} currentChampion={currentChampion} currentSeason={currentSeason}
         onChange={onIdentityChange && canEditIdentity?.(team.teamId) ? identity => onIdentityChange(team.teamId, identity) : undefined} /></Fold>
         <Fold title="Retired numbers" icon="shelf" note={(team.retiredJerseys ?? []).length ? `${team.retiredJerseys!.length} in the rafters` : 'None yet'}>
       {team && (

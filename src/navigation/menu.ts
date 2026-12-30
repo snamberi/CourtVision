@@ -51,8 +51,8 @@ export const FRANCHISE_HUBS: NavGroup[] = [
     { label: 'Medical room', tab: 'medical', requiresControlledTeam: true },
     { label: 'Staff', tab: 'staff', aliases: ['Staff Market'] },
     { label: 'Finances', tab: 'finances' },
-    { label: 'Team history', tab: 'teamHistory' },
-    { label: 'Franchise timeline', tab: 'timeline' },
+    { label: 'Franchise hall', tab: 'teamHistory', partLabel: 'The hall', aliases: ['Team history', 'Rafters', 'Banners', 'Retired numbers', 'Trophy case'] },
+    { label: 'Franchise timeline', tab: 'timeline', partOf: 'teamHistory', partLabel: 'Timeline' },
   ] },
   { id: 'frontOffice', label: 'Front Office', icon: 'trade', items: [
     { label: 'Trade Center', tab: 'trade', partLabel: 'Build a deal', aliases: ['Trade', 'Build a trade', 'Force trade'] },

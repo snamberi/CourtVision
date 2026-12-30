@@ -2,7 +2,15 @@ import { PageBanner } from './page/PageBanner';
 import { Tip } from './page/Tip';
 import { displayRating } from '../simulation/engine/overall';
 import { PixelIcon } from './PixelIcon';
-import { CupBanner, DynastyBanner, JerseyBanner, TitleBanner } from './Banners';
+import { CupBanner, DynastyBanner, TitleBanner } from './Banners';
+import { Fold, FoldList } from './page/Fold';
+import { PixelJersey, RetireAJersey } from './jerseys/JerseyShelf';
+import { isRetired, type woreTheJersey } from '../simulation/jerseys';
+import { franchiseHall } from '../simulation/franchiseHall';
+import { franchiseTimeline } from '../simulation/timeline';
+import { EarnedTrophyRoom } from './presentation/EarnedTrophyRoom';
+import { PlayerAvatar } from './PlayerAvatar';
+import './franchiseHall.css';
 import { TeamLink } from './TeamLink';
 import { fx } from './statFormat';
 import { dynasties, teamRivals } from '../simulation/rivalry';
@@ -17,8 +25,6 @@ import { formatSeason, formatSeasonYear } from '../simulation/calendar';
 import { seasonAdvancedWithStints, regularSeasonContext } from '../simulation/advancedStats';
 import { buildTeamSeasonSummaries } from '../simulation/seasonTransition';
 import { primaryPosition } from '../simulation/teamStatus';
-import { teamTrophyEntries } from '../simulation/leagueAnalytics';
-import { TrophyShelf } from './TrophyShelf';
 
 interface SeasonLine {
   season: string; wins: number | null; losses: number | null; ortg?: number; drtg?: number; finish: PlayoffFinish | 'In progress' | null;
@@ -65,7 +71,11 @@ function franchiseSeasons(league: League, team: LeagueTeam, extras?: GMLeagueExt
 }
 
 /** A pixel pennant in the team's colors. */
-export function TeamHistoryPage({ league, extras, initialTeamId, onSelectPlayer, onOpenArchive }: { league: League; extras?: GMLeagueExtras; initialTeamId?: string | null; onSelectPlayer: (id: string) => void; onOpenArchive?: () => void }) {
+export function TeamHistoryPage({ league, extras, initialTeamId, onSelectPlayer, onOpenSeason, canRetire, onToggleJersey, jerseyPeople, onOpenArchive }: { league: League; extras?: GMLeagueExtras; initialTeamId?: string | null; onSelectPlayer: (id: string) => void;
+  /** Opens a season on the timeline. */
+  onOpenSeason?: (teamId: string, season: string) => void;
+  canRetire?: (teamId: string) => boolean; onToggleJersey?: (teamId: string, number: number, playerId: string, raise: boolean) => void; jerseyPeople?: (teamId: string) => ReturnType<typeof woreTheJersey>;
+  onOpenArchive?: () => void }) {
   const [teamId, setTeamId] = useState(initialTeamId && league.teams.some(t => t.teamId === initialTeamId) ? initialTeamId : league.teams[0]?.teamId ?? '');
   const [open, setOpen] = useState<string | null>(null);
   const team = league.teams.find(t => t.teamId === teamId);
@@ -84,6 +94,8 @@ export function TeamHistoryPage({ league, extras, initialTeamId, onSelectPlayer,
     ];
     return cats.map(([label, value, show]) => ({ label, top: [...totals].map(([id, t]) => ({ id, v: value(t) })).sort((a, b) => b.v - a.v).slice(0, 3).map(x => ({ ...x, text: show(x.v) })) }));
   }, [team, seasons]);
+  const hall = useMemo(() => franchiseHall(league, extras, teamId, seasons), [league, extras, teamId, seasons]);
+  const timeline = useMemo(() => extras ? franchiseTimeline(league, extras, teamId) : [], [league, extras, teamId]);
   if (!team) return <p className="empty-state">No teams yet.</p>;
   const identity = contextIdentity ?? resolveTeamIdentity(team);
   const titles = seasons.filter(s => s.finish === 'Champion');
@@ -95,24 +107,40 @@ export function TeamHistoryPage({ league, extras, initialTeamId, onSelectPlayer,
   const cups = (league.franchiseHistory ?? []).filter(r => r.cup?.championTeamId === team.teamId).map(r => r.season);
   const teamDynasties = dynasties(league.franchiseHistory ?? []).filter(d => d.teamId === team.teamId);
   const rivals = teamRivals(league, team.teamId, 6);
-  const trophies = teamTrophyEntries(league, team.teamId);
   const teamName = (id: string) => league.teams.find(t => t.teamId === id)?.name ?? id;
-  return <div className="team-history-page">
-    <PageBanner slim scene="hall" kicker="Franchise history" title={team.name} figure={<TeamLogo team={team} size={56} />} />
-        <label className="team-history-select">Team <select value={teamId} onChange={e => { setTeamId(e.target.value); setOpen(null); }}>{league.teams.map(t => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}</select></label>
-    <section className="history-rafters" aria-label="Banners">
-      <h4>The Rafters</h4>
-      {titles.length === 0 && retired.length === 0 && cups.length === 0 ? <p className="hint-text">No banners yet. Win a title or retire a legend's number to raise one.</p> : <div className="banner-row">
+  const mine = !!canRetire?.(team.teamId) && !!onToggleJersey, top = hall.best[0], seasonName = (x: { season: string }) => formatSeason(x.season);
+  return <div className="team-history-page hall-page" style={{ ['--hall-team' as string]: identity.primary, ['--hall-trim' as string]: identity.secondary }}>
+    <PageBanner slim scene="hall" kicker="Franchise hall" title={team.name} figure={<TeamLogo team={team} size={56} />} note={<>{titles.length} title{titles.length === 1 ? '' : 's'} · {retired.length} retired jersey{retired.length === 1 ? '' : 's'}</>} />
+    <label className="team-history-select">Team <select value={teamId} onChange={e => { setTeamId(e.target.value); setOpen(null); }}>{league.teams.map(t => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}</select></label>
+    <section className="hall-room" aria-label="The hall">
+      <div className="hall-rafters" role="group" aria-label="Banners">
         {teamDynasties.map(d => <DynastyBanner key={d.from} identity={identity} from={formatSeasonYear(d.from)} to={formatSeasonYear(d.to)} titles={d.titles.length} />)}
-        {titles.map(s => <TitleBanner key={s.season} identity={identity} year={formatSeasonYear(s.season)} />)}
+        {titles.map(s => <button key={s.season} className="banner-button" disabled={!onOpenSeason || s.imported} onClick={() => onOpenSeason?.(team.teamId, s.season)}><TitleBanner identity={identity} year={formatSeasonYear(s.season)} /></button>)}
         {cups.map(season => <CupBanner key={`cup-${season}`} identity={identity} year={formatSeason(season)} />)}
-        {retired.map(j => <button key={`${j.number}-${j.playerId}`} className="banner-button" onClick={() => onSelectPlayer(j.playerId)} title={`${j.playerId} — retired ${formatSeasonYear(j.season)}`}><JerseyBanner identity={identity} number={j.number} name={j.playerId} years={formatSeasonYear(j.season)} /></button>)}
+        {titles.length === 0 && <span className="hall-ghost banner">{mine ? 'Your first title banner hangs here' : 'No titles yet'}</span>}
+      </div>
+      <ul className="hall-jerseys" aria-label="Retired jerseys">
+        {retired.map(j => <li key={`${j.number}-${j.playerId}`}><button type="button" onClick={() => onSelectPlayer(j.playerId)} aria-label={`Retired number ${j.number}, ${j.playerId}`}><PixelJersey team={team} teamId={team.teamId} number={j.number} retired size={78} /><b>{j.playerId}</b><small>{seasonName(j)}</small></button></li>)}
+        {retired.length === 0 && <li><span className="hall-ghost">No retired jerseys yet</span></li>}
+      </ul>
+      {top && top.stars.length > 0 && <div className="hall-floor">
+        <div className="hall-team">{top.stars.map((p, i) => <button key={p.playerId} type="button" onClick={() => onSelectPlayer(p.playerId)} aria-label={p.playerId} style={{ order: [2, 1, 3, 0, 4][i] }}><PlayerAvatar playerId={p.playerId} primaryColor={identity.primary} secondaryColor={identity.secondary} jerseyNumber={p.number} mode="full" size={i ? 74 : 92} pose={i ? 'stand' : 'raise'} /></button>)}</div>
+        <p className="hall-plaque"><b>{seasonName(top)}</b> {top.wins}-{top.losses}{top.finish ? `, ${top.finish === 'Champion' ? 'champions' : top.finish}` : ''}. The best team this franchise has had.</p>
       </div>}
     </section>
-    <section className="history-trophy-case" aria-label="Trophy case">
-      <h4>Trophy Case</h4>
-      <TrophyShelf entries={trophies} size={44} empty="The case is empty. Titles, Coach and Executive of the Year, and your players' awards in this uniform will fill it." />
-    </section>
+    {mine && jerseyPeople && <div className="hall-retire"><RetireAJersey key={team.teamId} people={() => jerseyPeople(team.teamId)} league={league} teamId={team.teamId} onToggle={onToggleJersey!} /></div>}
+    {hall.greats.length > 0 && <section className="hall-greats" aria-label="Greatest players"><h3>Greatest players</h3>
+      <ol>{hall.greats.map((g, i) => { const up = g.number != null && isRetired(team, g.number, g.player.playerId);
+        return <li key={g.player.playerId}><button type="button" className="hall-great" onClick={() => onSelectPlayer(g.player.playerId)}>
+          <em>{i + 1}</em>{g.number != null && <PixelJersey team={team} teamId={team.teamId} number={g.number} retired={up} size={54} />}
+          <span><b>{g.player.playerId}</b><small>{g.from === g.to ? formatSeason(g.from) : `${formatSeason(g.from)} to ${formatSeason(g.to)}`}</small><small>{Math.round(g.points).toLocaleString('en-US')} points · {g.games.toLocaleString('en-US')} games</small></span></button>
+          {mine && g.number != null && <button type="button" className="page-side" aria-pressed={up} aria-label={`${up ? 'Take down' : 'Retire'} number ${g.number}, ${g.player.playerId}`} onClick={() => onToggleJersey!(team.teamId, g.number!, g.player.playerId, !up)}>{up ? 'Take down' : `Retire #${g.number}`}</button>}
+        </li>; })}</ol>
+    </section>}
+    {hall.best.length > 0 && <section className="hall-best" aria-label="Best teams"><h3>Best teams</h3>
+      <ol>{hall.best.map(t => <li key={t.season} className={t.finish === 'Champion' ? 'champs' : ''}><b>{seasonName(t)}</b><strong>{t.wins}-{t.losses}</strong><span>{t.finish === 'Champion' ? 'Champions' : t.finish ?? ''}</span>{t.stars.length > 0 && <small>{t.stars.slice(0, 3).map(x => x.playerId).join(', ')}</small>}</li>)}</ol>
+    </section>}
+    {timeline.length > 0 && <EarnedTrophyRoom rafters={false} seasons={timeline} teamId={teamId} identity={identity} onSeason={season => onOpenSeason?.(teamId, season)} />}
     <div className="history-summary">
       <div><small>SEASONS</small><b>{seasons.length}</b></div>
       <div><small>RECORD</small><b>{known.length ? `${wins}–${losses}` : '—'}</b></div>
@@ -120,7 +148,8 @@ export function TeamHistoryPage({ league, extras, initialTeamId, onSelectPlayer,
       <div><small>TITLES</small><b>{titles.length}</b></div>
       <div><small>BEST SEASON</small><b>{best ? `${best.wins}–${best.losses}` : '—'}</b>{best && <small>{formatSeason(best.season)}</small>}</div>
     </div>
-    <section className="history-rivals"><h4>Rivalries</h4>
+    <FoldList label="More about this franchise">
+    <Fold title="Rivalries" icon="versus" note={rivals.length ? `${teamName(rivals[0].a === team.teamId ? rivals[0].b : rivals[0].a)} first` : 'None yet'}><section className="history-rivals">
       {rivals.length === 0 ? <Tip>No rivalries yet. Playoff meetings, close games and trades between teams build them over time.</Tip>
         : <div className="stat-table-scroll"><table className="db-table history-rivals-table"><thead><tr><th className="col-name">Opponent</th><th>Level</th><th>Reg. season</th><th>Close games</th><th>Playoff series</th><th>Last playoff meeting</th><th>Heat</th></tr></thead>
           <tbody>{rivals.map(r => { const us = r.a === team.teamId, opp = us ? r.b : r.a, last = r.eliminations.at(-1);
@@ -130,8 +159,8 @@ export function TeamHistoryPage({ league, extras, initialTeamId, onSelectPlayer,
               <td>{r.series ? `${us ? r.seriesWinsA : r.seriesWinsB}–${us ? r.seriesWinsB : r.seriesWinsA}` : '—'}{r.gameSevens ? <small> · {r.gameSevens} Game 7{r.gameSevens > 1 ? 's' : ''}</small> : null}</td>
               <td>{last ? `${formatSeason(last.season)} · ${last.winner === team.teamId ? 'won' : 'lost'}` : '—'}</td>
               <td><span className="heat-bar" title={r.total.toFixed(1)}><span style={{ width: `${Math.min(100, r.total / 45 * 100)}%` }} /></span></td></tr>; })}</tbody></table></div>}
-    </section>
-    <section><h4>Season by season</h4>
+    </section></Fold>
+    <Fold title="Season by season" icon="calendar" note={`${seasons.length} seasons`} open><section>
       {seasons.some(s => s.imported) && <p className="hint-text">Seasons before {formatSeason(String(league.historical?.startYear ?? ''))} are real NBA results (records, ratings, playoff qualification and titles; playoff rounds and rosters are in the NBA History archive). Franchise leaders below count seasons played in this league.</p>}
       {seasons.length === 0 ? <p className="empty-state">No seasons yet.</p> : <div className="stat-table-scroll"><table className="db-table stat-line-table history-table">
         <thead><tr><th>Season</th><th>W</th><th>L</th><th>Win%</th><th>ORtg</th><th>DRtg</th><th>Playoffs</th><th className="col-name">Best player</th><th /></tr></thead>
@@ -152,12 +181,13 @@ export function TeamHistoryPage({ league, extras, initialTeamId, onSelectPlayer,
           </td></tr>}
         </Fragment>; })}</tbody>
       </table></div>}
-    </section>
-    <section><h4>Franchise leaders</h4>
+    </section></Fold>
+    <Fold title="Franchise leaders" icon="podium" note="Points, rebounds, assists and more"><section>
       <div className="franchise-leaders">{leaders.map(l => <div key={l.label} className="leader-card"><small>{l.label.toUpperCase()}</small>
         <ol>{l.top.map(x => <li key={x.id}><button className="link-button" onClick={() => onSelectPlayer(x.id)}>{x.id}</button><b>{x.text}</b></li>)}</ol></div>)}</div>
       <p className="hint-text">Regular-season totals with this franchise.</p>
-    </section>
+    </section></Fold>
+    </FoldList>
   </div>;
 }
 

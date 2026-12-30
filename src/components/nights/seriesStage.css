@@ -1,8 +1,8 @@
 /* Your playoff series: both sides, a slot for every game, and a darker house for the last one. */
 .series-stage { display: grid; gap: 14px; margin: 0 0 18px; padding: 18px clamp(12px, 3vw, 26px) 20px; border: 1px solid var(--menu-line); border-radius: 14px; overflow: hidden; color: var(--c-fg-f4f0e6, #f4f0e6); font: 400 14px/1.4 var(--menu-font);
-  background: linear-gradient(100deg, color-mix(in srgb, var(--us), transparent 62%), transparent 42%, transparent 58%, color-mix(in srgb, var(--them), transparent 62%)), var(--c-bg-0f1522, #0f1522); }
+  background-color: var(--c-bg-0f1522, #0f1522); background-image: linear-gradient(100deg, color-mix(in srgb, var(--us), transparent 62%), transparent 42%, transparent 58%, color-mix(in srgb, var(--them), transparent 62%)); }
 .series-stage.finals { border-color: var(--c-border-c9862b, #c9862b); }
-.series-stage.decider { background: radial-gradient(ellipse 46% 74% at 26% 40%, color-mix(in srgb, var(--us), transparent 48%), transparent), radial-gradient(ellipse 46% 74% at 74% 40%, color-mix(in srgb, var(--them), transparent 48%), transparent), var(--c-bg-05070c, #05070c); }
+.series-stage.decider { background-color: var(--c-bg-05070c, #05070c); background-image: radial-gradient(ellipse 46% 74% at 26% 40%, color-mix(in srgb, var(--us), transparent 48%), transparent), radial-gradient(ellipse 46% 74% at 74% 40%, color-mix(in srgb, var(--them), transparent 48%), transparent); }
 .series-stage.out { filter: saturate(.55); }
 .ss-round { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; color: var(--c-fg-e3d4b1, #e3d4b1); font-weight: 700; }
 :root .ss-seven { margin: 0; color: var(--c-fg-ffd166, #ffd166); font: 400 clamp(26px, 8vw, 46px)/1.15 var(--ff-pixel, 'Press Start 2P', monospace); letter-spacing: 0; text-align: center; text-transform: uppercase; text-shadow: 4px 4px 0 var(--c-shadow-1b1508, #1b1508); animation: ss-pulse 1.6s steps(4) infinite; }

@@ -493,6 +493,7 @@ function App() {
   // The last game's result comes first, when it's on screen.
   const nightOpen = useRef(false), quietNight = useRef(false);
   const [nightsClosed, setNightsClosed] = useState(0);
+  const [hallSeason, setHallSeason] = useState<{ teamId: string; season: string } | null>(null);
   const [playoffReplay, setPlayoffReplay] = useState<{ n: number; game: GameResult; start?: number } | null>(null);
   useEffect(() => {
     if (nightOpen.current) return;
@@ -2518,7 +2519,7 @@ function App() {
         {tab === 'ownerBox' && <OwnerBoxPage league={league} extras={extras} controlledTeamId={controlledTeamId} onToast={pushToast}
           onChange={(l, e) => { setLeague(l); if (e) setExtras(e); }}
           onExpand={(bid, voted) => { void import('./simulation/ownerBox').then(m => m.expandLeague(voted, extras, bid, seed + 4242)).then(r => { setLeague(r.league); setExtras(r.extras); pushToast(`Expansion draft done: the ${bid.city} ${bid.nickname} join the league.`, 'success'); }).catch(() => pushToast('The expansion draft could not run.', 'error')); }} />}
-        {tab === 'timeline' && <FranchiseTimelinePage league={league} extras={extras} controlledTeamId={controlledTeamId} onSelectPlayer={selectPlayer} />}
+        {tab === 'timeline' && <FranchiseTimelinePage key={hallSeason ? `${hallSeason.teamId}-${hallSeason.season}` : 'all'} open={hallSeason} league={league} extras={extras} controlledTeamId={controlledTeamId} onSelectPlayer={selectPlayer} />}
         {tab === 'travel' && <RoadTripsPage league={league} controlledTeamId={controlledTeamId} onChange={setLeague} />}
         {tab === 'yearInReview' && <YearInReviewPage league={league} extras={extras} controlledTeamId={controlledTeamId} awardOptions={awardOptions(awardSettings)}
           onOpenAwards={() => setTab('awards')} onSelectPlayer={selectPlayer}
@@ -2545,7 +2546,9 @@ function App() {
             setTab('boxscore');
           }} />
         )}
-        {tab === 'teamHistory' && <TeamHistoryPage key={viewedTeamId || controlledTeamId || 'team'} league={league} extras={extras} initialTeamId={viewedTeamId || controlledTeamId} onSelectPlayer={selectPlayer} onOpenArchive={league.historical ? () => setTab('nbaArchive') : undefined} />}
+        {tab === 'teamHistory' && <TeamHistoryPage key={viewedTeamId || controlledTeamId || 'team'} league={league} extras={extras} initialTeamId={viewedTeamId || controlledTeamId} onSelectPlayer={selectPlayer}
+          onOpenSeason={(teamId, season) => { setHallSeason({ teamId, season }); setTab('timeline'); }} canRetire={teamId => canEditTeam(sandboxMode, controlledTeamId, teamId)} jerseyPeople={teamId => woreTheJersey(league, extras.freeAgents, teamId)}
+          onToggleJersey={(teamId, number, playerId, raise) => { if (canEditTeam(sandboxMode, controlledTeamId, teamId)) setLeague(l => ({ ...l, teams: l.teams.map(t => t.teamId !== teamId ? t : raise ? retireJerseyNumber(t, number, playerId, l.season ?? '2026') : unretireJerseyNumber(t, number, playerId)) })); }} onOpenArchive={league.historical ? () => setTab('nbaArchive') : undefined} />}
         {tab === 'records' && <RecordsPage league={league} extras={extras} onSelectPlayer={selectPlayer} />}
         {tab === 'historyBook' && <HistoryBookPage league={league} onSelectPlayer={selectPlayer} />}
         {tab === 'almanac' && <AlmanacPage league={league} yourTeamId={controlledTeamId} extras={extras} awardSettings={awardSettings} onSelectPlayer={selectPlayer} />}

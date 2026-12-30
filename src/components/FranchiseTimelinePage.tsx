@@ -9,8 +9,6 @@ import { resolveTeamIdentity } from '../simulation/teamIdentity';
 import { formatSeason } from '../simulation/calendar';
 import { TeamLogo } from './TeamLogo';
 import { PlayerNameTag } from './PlayerAvatar';
-import { EarnedTrophyRoom } from './presentation/EarnedTrophyRoom';
-import { JerseyBanner } from './Banners';
 import { PixelIcon } from './PixelIcon';
 
 const TIMELINE_ICON = { title: 'trophy', finals: 'star', series: 'up', game7: 'flame', award: 'star', trade: 'trade', jersey: 'user', arena: 'court', draft: 'cards', owner: 'crown', move: 'globe' } as const;
@@ -48,20 +46,17 @@ async function timelineImage(teamName: string, primary: string, seasons: Timelin
 }
 
 /** A team's history as a scrollable pixel timeline: banners, big trades, retired jerseys, playoff runs, the arena. */
-export function FranchiseTimelinePage({ league, extras, controlledTeamId, onSelectPlayer }: { league: League; extras: GMLeagueExtras; controlledTeamId: string | null; onSelectPlayer: (id: string) => void }) {
-  const [teamId, setTeamId] = useState(controlledTeamId ?? league.teams[0]?.teamId ?? '');
+export function FranchiseTimelinePage({ league, extras, controlledTeamId, open = null, onSelectPlayer }: { league: League; extras: GMLeagueExtras; controlledTeamId: string | null;
+  /** A team's season to show first, from the hall. */ open?: { teamId: string; season: string } | null; onSelectPlayer: (id: string) => void }) {
+  const [teamId, setTeamId] = useState(open?.teamId ?? controlledTeamId ?? league.teams[0]?.teamId ?? '');
   const team = league.teams.find(t => t.teamId === teamId);
   const seasons = useMemo(() => franchiseTimeline(league, extras, teamId), [league, extras, teamId]);
-  const [sel, setSel] = useState<string | null>(null);
+  const [sel, setSel] = useState<string | null>(open?.season ?? null);
   const [status, setStatus] = useState<string | null>(null);
   const picked = seasons.find(s => s.season === sel) ?? seasons[seasons.length - 1];
   if (!team) return <p className="empty-state">No team to show.</p>;
   const id = resolveTeamIdentity(team);
   const titles = seasons.filter(s => s.champion);
-  const revisit = (season: string) => {
-    setSel(season);
-    window.requestAnimationFrame(() => document.getElementById('franchise-season-detail')?.scrollIntoView({ block: 'start', behavior: (window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('reduce-motion')) ? 'instant' : 'smooth' }));
-  };
   const share = async () => {
     const blob = await timelineImage(team.name, id.primary, seasons);
     if (!blob) { setStatus('Could not draw the image in this browser.'); return; }
@@ -73,8 +68,6 @@ export function FranchiseTimelinePage({ league, extras, controlledTeamId, onSele
     <PageBanner slim scene="hall" kicker="Franchise timeline" title={team.name} figure={<TeamLogo team={team} size={56} />} note={<>{seasons.length} season{seasons.length === 1 ? '' : 's'} · {titles.length} title{titles.length === 1 ? '' : 's'}{titles.length ? ` (${titles.map(t => formatSeason(t.season)).join(', ')})` : ''}</>} />
       <div className="timeline-actions"><label>Team<select value={teamId} onChange={e => { setTeamId(e.target.value); setSel(null); }}>{league.teams.map(t => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}</select></label>
         <button onClick={() => void share()}>Share as image</button>{status && <small role="status">{status}</small>}</div>
-    <EarnedTrophyRoom seasons={seasons} teamId={teamId} identity={id} selected={picked?.season} onSeason={revisit} />
-    {!!team.retiredJerseys?.length && <div className="timeline-rafters detailed-rafters" aria-label="Retired jerseys">{team.retiredJerseys.map(j => <button key={`${j.number}-${j.playerId}`} className="banner-select" onClick={() => onSelectPlayer(j.playerId)} aria-label={`View ${j.playerId}, retired number ${j.number}`}><JerseyBanner identity={id} number={j.number} name={j.playerId} years={formatSeason(j.season)} /></button>)}</div>}
     <ol className="timeline-rail">{seasons.map(s => <li key={s.season}><button className={`timeline-stop${s.champion ? ' champ' : ''}${s === picked ? ' active' : ''}${s.current ? ' current' : ''}`} onClick={() => setSel(s.season)} aria-pressed={s === picked}>
       <b>{formatSeason(s.season)}</b><span className="timeline-record">{s.wins}-{s.losses}</span><small>{s.champion ? 'CHAMPIONS' : s.finish}</small>
       <span className="timeline-icons">{s.events.slice(0, 5).map((e, i) => <i key={i} className={`tl-${e.kind}`} title={e.text}><PixelIcon name={TIMELINE_ICON[e.kind]} size={15} /></i>)}</span></button></li>)}</ol>
