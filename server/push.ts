@@ -53,7 +53,8 @@ export async function dispatchPush(env:SupaEnv|null,config:PushEnv|null,f:Fetch=
    for(const sub of subs){
     if(!validPushEndpoint(sub.endpoint))continue;
     try{
-     const res=await f(sub.endpoint,{method:'POST',redirect:'error',headers:{Authorization:await vapidAuthorization(sub.endpoint,config),TTL:'86400',Urgency:'normal','Content-Length':'0'},signal:AbortSignal.timeout(10000)});
+     // 'manual', not 'error': Cloudflare's runtime refuses 'error' before sending. A redirect is not followed and counts as a failed try.
+     const res=await f(sub.endpoint,{method:'POST',redirect:'manual',headers:{Authorization:await vapidAuthorization(sub.endpoint,config),TTL:'86400',Urgency:'normal','Content-Length':'0'},signal:AbortSignal.timeout(10000)});
      if(res.status===404||res.status===410)await rest(env,'DELETE',`push_subscriptions?user_id=eq.${job.user_id}&endpoint=eq.${encodeURIComponent(sub.endpoint)}`,undefined,'return=minimal',f);
      else if(!res.ok)retry=true;else sent++;
     }catch{retry=true;}
