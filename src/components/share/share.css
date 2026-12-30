@@ -1,0 +1,17 @@
+.share-page { display: grid; gap: 16px; }
+.share-page header p, .share-grid p { margin: 4px 0 0; color: var(--cv-text-muted, var(--c-fg-94a0b2, #94a0b2)); }
+.share-open { display: grid; gap: 6px; }
+.share-open label { font-weight: 700; }
+.share-open > div, .share-actions, .share-made > div { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.share-open input:not([hidden]) { flex: 1 1 220px; min-width: 0; min-height: 40px; }
+.share-error { margin: 0; color: var(--cv-red, var(--c-fg-e5484d, #e5484d)); }
+.share-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 14px; }
+.share-grid > section, .share-card { display: grid; gap: 10px; align-content: start; min-width: 0; padding: 16px; border: 1px solid var(--cv-border, var(--c-border-2a3546, #2a3546)); background: var(--cv-surface, var(--c-bg-121926, #121926)); }
+.share-card { border-color: var(--cv-gold, var(--c-border-e0b04a, #e0b04a)); }
+.share-grid h3, .share-card h3, .share-card p { margin: 0; }
+.share-grid label { display: grid; gap: 4px; }
+.share-grid input { min-height: 40px; min-width: 0; }
+.share-grid > section > button { justify-self: start; min-height: 40px; }
+.share-made { display: grid; gap: 8px; }
+.share-made code { overflow-wrap: anywhere; font-size: 12px; }
+.share-made p { margin: 0; }

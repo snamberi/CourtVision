@@ -63,6 +63,7 @@ const TABS: Record<string, [scene: string, title: string, line: string]> = {
   records: ['hall', 'Records', 'The best marks ever set.'],
   historyBook: ['hall', 'History Book', 'Your league, season by season.'],
   hallOfFame: ['hall', 'Hall of Fame', 'The greatest of your league.'],
+  share: ['office', 'Share', 'Send a league, a draft class or a player to a friend.'],
   gLeague: ['office', 'G League', 'Real games for your young players.'],
   decades: ['hall', 'All-Decade teams', 'The best of every ten years.'],
   scorigami: ['arena', 'Scorigami', 'Every final score your league has seen.'],

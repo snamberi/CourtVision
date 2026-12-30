@@ -50,6 +50,7 @@ import './menuLearn.css';
 import './relics/relics.css';
 import './menu/arenaMenu.css';
 
+const SharedEntry = lazy(() => import('./share/SharePage').then(m => ({ default: m.SharedEntry })));
 const FirstGame = lazy(() => import('./menu/FirstGame').then(m => ({ default: m.FirstGame })));
 const SeasonTierUp = lazy(() => import('./roads/SeasonTierUp').then(m => ({ default: m.SeasonTierUp })));
 
@@ -71,6 +72,7 @@ interface Props {
   onOpenMode: (entry: ModeEntry) => void;
   onOpenHoliday: (id: HolidayId) => void;
   onCode: (code: string) => string | null;
+  onShared?: (shared: import('../share/shareCode').Shared, teamId: string) => void;
   onCommunity: (tab?: 'boards' | 'friends') => void;
   onProfile: () => void;
   onProfileTab: (tab: 'achievements') => void;
@@ -84,7 +86,7 @@ interface Props {
   onRoad: (road: 'level' | 'trophy' | 'season') => void;
 }
 
-export function MainMenu({ section, onSection, onStart, onFirstGame, onFirstCareer, saves, onOpenContinue, onResume, busy, onLocker, onCode, onCommunity, onProfile, onFriends, onFriendList, onCloset, onSettings, onRelics, onShop, onRoad, onProfileTab, onOpenMode, onOpenHoliday }: Props) {
+export function MainMenu({ section, onSection, onStart, onFirstGame, onFirstCareer, saves, onOpenContinue, onResume, busy, onLocker, onCode, onShared, onCommunity, onProfile, onFriends, onFriendList, onCloset, onSettings, onRelics, onShop, onRoad, onProfileTab, onOpenMode, onOpenHoliday }: Props) {
   const [design, setDesign] = useState(readMenuDesign);
   const [newcomer, setNewcomer] = useState(isNewcomer);
   const [visit] = useState<Visit>(() => { noteVisitDay(); return { v: noteVisit(), p: notePass(totalXp()) }; });
@@ -152,7 +154,7 @@ export function MainMenu({ section, onSection, onStart, onFirstGame, onFirstCare
           onRewards={() => onRoad('season')} onBoards={boards} busy={busy} xp={xp} />}
         {section === 'others' && <><OthersHub saves={saves} wallet={wallet} onOpen={openMode} onProfile={onProfile} onBoards={boards} onRelics={onRelics} onShop={onShop}
           onCloset={onCloset} onLocker={onLocker} onFriendList={onFriendList} onRoad={onRoad} onAchievements={achievements} onSettings={onSettings} onPhone={openPhone} />
-          <details className="arena-code"><summary>Enter a league code</summary><CodeEntry busy={busy} onCode={onCode} /></details></>}
+          <details className="arena-code"><summary>Enter a league code</summary><CodeEntry busy={busy} onCode={onCode} />{onShared && <Suspense fallback={null}><SharedEntry onStart={onShared} /></Suspense>}</details></>}
       </main>
     <footer className="arena-footer">
       <nav aria-label="Help and community">{!IS_DESKTOP_BUILD && <><a href="/how-to-play.html">How to play</a><a href="/guides/">Guides</a><a href="/faq.html">FAQ</a><a href="/about.html">About</a><a href="/contact.html">Contact</a><a href="/terms.html">Terms</a><a href="/changelog.html">Changelog</a></>}

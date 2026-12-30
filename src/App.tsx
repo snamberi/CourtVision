@@ -1,3 +1,4 @@
+import type { Shared } from './share/shareCode';
 import { nightKeys } from './arena/arenaNight';
 import './components/extrasRooms.css';
 import './components/rosterWorkspace.css';
@@ -295,6 +296,7 @@ const CodeMode = lazy(() => import('./components/CodeMode').then(m => ({ default
 const ImportPage = lazy(() => import('./components/ImportPage').then(m => ({ default: m.ImportPage })));
 const TeamRosterPage = lazy(() => import('./components/TeamRosterPage').then(m => ({ default: m.TeamRosterPage })));
 const GameNights = lazy(() => import('./components/nights/GameNights').then(m => ({ default: m.GameNights })));
+const SharePage = lazy(() => import('./components/share/SharePage').then(m => ({ default: m.SharePage })));
 const GLeaguePage = lazy(() => import('./components/gleague/GLeaguePage').then(m => ({ default: m.GLeaguePage })));
 const Farewells = lazy(() => import('./components/farewell/Farewells').then(m => ({ default: m.Farewells })));
 const PlayoffsPage = lazy(() => import('./components/PlayoffsPage').then(m => ({ default: m.PlayoffsPage })));
@@ -750,6 +752,14 @@ function App() {
   };
 
   /** "Have a league code?": the same starting league a friend played. */
+  /** A friend's custom league (share/shareCode.ts): a save of its own. */
+  const startShared = (shared: Shared, teamId: string) => {
+    void import('./share/shareCode').then(({ openLeague }) => {
+      const made = openLeague(shared, teamId, Math.floor(Math.random() * 1e9));
+      enterApp(made.league, made.extras, teamId, shared.n);
+      setTab('dashboard');
+    });
+  };
   const startFromCode = (code: string): string | null => {
     try {
       const { origin, teamId } = decodeLeagueCode(code);
@@ -2106,6 +2116,7 @@ function App() {
           onFriendList={() => setScreen('friends')}
           onCloset={() => setScreen('closet')}
           onCode={startFromCode}
+          onShared={startShared}
           busy={menuBusy}
           saves={saveSummaries}
           onOpenContinue={() => setScreen('continue')}
@@ -2931,6 +2942,7 @@ function App() {
         {tab === 'news' && <NewsFeedPage league={league} extras={extras} onSelectPlayer={selectPlayer} onGame={id => { setViewedGameId(id); setBoxscoreSource('league'); setWatchNextResult(false); setTab('boxscore'); }} onWatchHighlight={(id, possession) => { setViewedGameId(id); setBoxscoreSource('league'); setWatchStart(possession); setWatchNextResult(true); setTab('boxscore'); }} onPlayoffs={() => setTab('playoffs')} />}
 
         {tab === 'jerseyNumbers' && <JerseyNumbersPage league={league} extras={extras} controlledTeamId={controlledTeamId} onSelectPlayer={selectPlayer} />}
+        {tab === 'share' && <SharePage league={league} extras={extras} teamId={controlledTeamId} onChange={(l, e) => { setLeague(l); setExtras(e); }} onStart={startShared} />}
         {tab === 'gLeague' && controlledTeamId && <GLeaguePage league={league} teamId={controlledTeamId} onChange={setLeague} onSelectPlayer={selectPlayer} />}
         {tab === 'decades' && <DecadesPage league={league} extras={extras} onSelectPlayer={selectPlayer} />}
         {tab === 'scorigami' && <ScorigamiPage league={league} />}
