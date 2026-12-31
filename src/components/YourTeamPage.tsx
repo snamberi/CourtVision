@@ -1,6 +1,6 @@
 import { FranchiseLineup } from './presentation/LineupBoard';
 import { TeamIdentityPanel } from './TeamIdentityPanel';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Fold } from './page/Fold';
 import type { League } from '../simulation/league';
 import { computeStandings } from '../simulation/league';
@@ -13,6 +13,8 @@ import { perGameAverages } from '../simulation/careerStats';
 import type { PlayerSeason } from '../simulation/types';
 import { StarIcon } from './Icons';
 import { stat1 } from './statFormat';
+import { usePhone } from '../phone/screen';
+import { PhoneRotation } from '../phone/PhoneRotation';
 
 interface Props {
   currentChampion?: string | null;
@@ -22,9 +24,12 @@ interface Props {
   onChange?: (league: League) => void;
   /** What the market would pay for a player (pricing.ts). */
   value?: (p: PlayerSeason) => number;
+  /** On a phone, what else belongs under the bench. */
+  extra?: ReactNode;
 }
 
-export function YourTeamPage({ value, league, controlledTeamId, onSelectPlayer, onChange, currentChampion }: Props) {
+export function YourTeamPage({ value, league, controlledTeamId, onSelectPlayer, onChange, currentChampion, extra }: Props) {
+  const phone = usePhone();
   const team = league.teams.find((t) => t.teamId === controlledTeamId);
   const [allStats, setAllStats] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
@@ -111,6 +116,13 @@ export function YourTeamPage({ value, league, controlledTeamId, onSelectPlayer, 
     </tr>
   );
 
+  const identity = (
+      <Fold title="Team identity and banners" icon="jersey" note="Colors, court and what hangs in the rafters">
+        <TeamIdentityPanel team={team} history={league.franchiseHistory} currentChampion={currentChampion} currentSeason={league.season} onChange={onChange ? identity => applyTeamUpdate({ ...team, identity }) : undefined} />
+      </Fold>
+  );
+  if (phone) return <PhoneRotation team={team} injuries={league.injuries} onSelectPlayer={onSelectPlayer} onTeam={onChange ? applyTeamUpdate : undefined} more={<>{extra}{identity}</>} />;
+
   return (
     <div className={`your-team-page ${allStats ? '' : 'page-few-stats'}`}>
       <dl className="page-chips">
@@ -131,9 +143,7 @@ export function YourTeamPage({ value, league, controlledTeamId, onSelectPlayer, 
         <thead>{headerRow}</thead>
         <tbody>{bench.map((s, i) => renderRow(s, i, bench.length))}</tbody>
       </table>
-      <Fold title="Team identity and banners" icon="jersey" note="Colors, court and what hangs in the rafters">
-        <TeamIdentityPanel team={team} history={league.franchiseHistory} currentChampion={currentChampion} currentSeason={league.season} onChange={onChange ? identity => applyTeamUpdate({ ...team, identity }) : undefined} />
-      </Fold>
+      {identity}
     </div>
   );
 }

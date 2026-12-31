@@ -1,5 +1,7 @@
 import { CashPick } from './trade/CashPick';
-import { isCash } from '../simulation/tradeMoney';
+import { usePhone } from '../phone/screen';
+import { PhoneTrade } from '../phone/PhoneTrade';
+import { cashOf, isCash } from '../simulation/tradeMoney';
 import { Tip } from './page/Tip';
 import { TeamLink, TeamText } from './TeamLink';
 import { shortMoney } from '../lib/humanize';
@@ -40,13 +42,16 @@ interface Props {
   /** A deal to start from (Find me a trade), or just whom to call (a rumor). */
   start?: TradeProposal;
   partner?: string;
+  /** On a phone, the way to a trade between three or four teams. */
+  onMoreTeams?: () => void;
 }
 
 function pickLabel(pick: FutureDraftPick): string {
   return `${pick.year} Round ${pick.round}${pick.protection ? ` (${pick.protection.label})` : ''}${pick.rolledFrom ? ` · rolled over from ${pick.rolledFrom}` : ''}`;
 }
 
-export function TradePage({ league, extras, controlledTeamId, onChange, onToast, onOnlineOffer, recallKey, onSelectPlayer, sandboxMode = false, start, partner }: Props) {
+export function TradePage({ league, extras, controlledTeamId, onChange, onToast, onOnlineOffer, recallKey, onSelectPlayer, sandboxMode = false, start, partner, onMoreTeams }: Props) {
+  const phone = usePhone();
   const deadlinePassed = isTradeDeadlinePassed(league);
   const showValues = extras.tradeSettings.showValues === true, price = showValues ? (p: PlayerSeason) => marketPrice(p, league, extras) : undefined;
   const tradingBlocked = deadlinePassed;
@@ -285,60 +290,17 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
     </div>
   );
 
-  return (
-    <div className="trade-view">
-      {deadlinePassed && <p className="calendar-banner">The trade deadline has passed for this season.{sandboxMode ? ' God mode can still force a trade.' : ' Trades open again in the summer.'}</p>}
-      {!canManageA && <p className="calendar-banner">You can only build trades starting from your own team.</p>}
-      <div className="trade-columns" data-tour="trade">
-        <div>
-          <h4 className="package-label">{teamAId === controlledTeamId ? 'You send' : 'First team sends'}</h4>
-          {sandboxMode ? <select aria-label="First team" value={teamAId} onChange={(e) => { setTeamAId(e.target.value); setFromA([]); setPicksFromA([]); }}>
-            {league.teams.map((t) => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}
-          </select> : <h3><TeamLink name={teamA.name} /></h3>}
-          {renderRoster(teamA, fromA, setFromA)}
-          <details className="franchise-disclosure"><summary>Draft picks and cash{picksFromA.length > 0 && ` · ${picksFromA.length} selected`}</summary>
-            {renderPickList(teamAPicks, picksFromA, setPicksFromA, swappablePicks(extras, teamAId, teamBId))}
-            {renderCash(teamA, picksFromA, setPicksFromA)}
-          </details>
-        </div>
-        <div>
-          <h4 className="package-label">{respondingTeam === teamB ? 'They send' : 'Trade partner sends'}</h4>
-          <select aria-label="Trade partner" value={teamBId} onChange={(e) => { setTeamBId(e.target.value); setFromB([]); setPicksFromB([]); }}>
-            {league.teams.map((t) => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}
-          </select>
-          {respondingTeam && respondingTeam === teamB && !friendTrade && <GmCard league={league} extras={extras} teamId={teamBId} userTeamId={controlledTeamId!} />}
-          {renderRoster(teamB, fromB, setFromB)}
-          <details className="franchise-disclosure"><summary>Draft picks and cash{picksFromB.length > 0 && ` · ${picksFromB.length} selected`}</summary>
-            {renderPickList(teamBPicks, picksFromB, setPicksFromB, swappablePicks(extras, teamBId, teamAId))}
-            {renderCash(teamB, picksFromB, setPicksFromB)}
-          </details>
-        </div>
-      </div>
+  const balance = (
       <TradeScale aName={teamA.name} bName={teamB.name} aiSide={teamAId === controlledTeamId ? 'b' : teamBId === controlledTeamId ? 'a' : 'b'} view={teamAId === controlledTeamId || teamBId !== controlledTeamId ? sides.b : sides.a}
         tolerance={respondingTeam && !friendTrade ? toleranceFor(league, extras, respondingTeam.teamId) : tradeTolerance(extras)} empty={!fromA.length && !fromB.length && !picksFromA.length && !picksFromB.length} />
+  );
+  const weighing = <>
+      {balance}
       {priceNo && <p className="trade-say">{priceNo}</p>}
       {asked && <PriceWhy player={asked} league={league} extras={extras} />}
       {overpaying && <p className="trade-say">You'd give up clearly more than you get back. If that's the plan, go ahead.</p>}
-      <div className="trade-actions">
-        <button type="button" disabled={!fromA.length && !fromB.length && !picksFromA.length && !picksFromB.length} onClick={() => { resetSelection(); setCounter(null); setMessage(''); }}>Clear package</button>
-        <button type="button" aria-expanded={review} onClick={() => setReview(open => !open)}>Check trade</button>
-        <button
-          className="primary"
-          disabled={tradingBlocked || (fromA.length === 0 && fromB.length === 0 && picksFromA.length === 0 && picksFromB.length === 0)}
-          title={tradingBlocked ? 'Trading is not allowed right now — see the banner above.' : undefined}
-          onClick={propose}
-        >
-          Propose Trade
-        </button>
-        {respondingTeam && !friendTrade && !counter && fromB.length + picksFromB.length > 0 && fromA.length + picksFromA.length > 0 && <button type="button" disabled={tradingBlocked || talksClosed(league, extras, respondingTeam.teamId)} onClick={sweeten}>Ask for a little more</button>}
-        {sandboxMode && <button type="button" className="trade-force"
-          disabled={(fromA.length === 0 && fromB.length === 0 && picksFromA.length === 0 && picksFromB.length === 0)}
-          title="God mode: make this trade as built, whatever the cap, the deadline or the other team says"
-          onClick={forceThrough}
-        >
-          Force trade
-        </button>}
-      </div>
+  </>;
+  const answers = <>
       {packageReview && <section className="trade-counter" aria-label="Trade checks">
         <p>{packageReview.valid ? friendTrade ? 'The package passes the asset checks. The other GM still has to accept it.' : 'This package passes the current trade checks.' : 'This package has issues to resolve.'}</p>
         {reasons.length > 0 && <ul>{reasons.map(reason => <li key={reason}><b>{reasonGroup(reason)}</b> · {reason}</li>)}</ul>}
@@ -357,8 +319,8 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
         <p className="hint-text">Their patience: {Math.max(0, patienceOf(league, extras, respondingTeam.teamId) - talkState(league, extras, respondingTeam.teamId).rounds)} more round(s) before they hang up.</p>
         <div className="trade-counter-actions"><button className="primary" onClick={acceptCounter}>Accept counter</button><button onClick={sweeten}>Ask for a little more</button><button onClick={editCounter}>Put it in the builder</button><button onClick={declineCounter}>Decline</button></div>
       </div>}
-      <details className="franchise-disclosure">
-        <summary>Trade breakdown</summary>
+  </>;
+  const breakdown = <>
         <label className="trade-value-toggle"><input type="checkbox" checked={showValues} onChange={e => onChange(league, { ...extras, tradeSettings: { ...extras.tradeSettings, showValues: e.target.checked } })} /> Show trade values across the league</label>
         <button disabled={!fromA.length && !fromB.length && !picksFromA.length && !picksFromB.length}
           type="button" onClick={() => setPinned({ names: [teamAId, teamBId], rows: packageRows() })}>Save this package for comparison</button>
@@ -392,6 +354,85 @@ export function TradePage({ league, extras, controlledTeamId, onChange, onToast,
         const next = [...current.filter(contract => !outgoing.includes(contract.playerId)), ...incoming.flatMap(id => extras.contracts[id] ? [extras.contracts[id]] : [])];
         return <section key={team.teamId}><h4>{team.name}</h4><CapPlanner contracts={current} proposed={next} cap={extras.capSettings} /></section>;
       })}
+  </>;
+
+  if (phone) {
+    const assets = (ids: string[]) => ids.map(id => ({ id, label: isCash(id) ? `$${cashOf(id)?.m ?? 0}M cash` : futureAssetLabel(extras, id) }));
+    const empty = !fromA.length && !fromB.length && !picksFromA.length && !picksFromB.length;
+    const others = league.teams.map(t => ({ id: t.teamId, name: t.name }));
+    return <PhoneTrade salary={id => shortMoney(extras.contracts[id]?.annualSalary ?? 0)} value={price} scale={<>{balance}{priceNo && <p className="trade-say">{priceNo}</p>}</>}
+      sides={[{ team: teamA, players: fromA, assets: assets(picksFromA), toggle: id => toggle(fromA, setFromA, id), dropAsset: id => setPicksFromA(list => list.filter(x => x !== id)),
+        picks: <>{renderPickList(teamAPicks, picksFromA, setPicksFromA, swappablePicks(extras, teamAId, teamBId))}{renderCash(teamA, picksFromA, setPicksFromA)}</>,
+        choose: sandboxMode ? { value: teamAId, label: 'First team', options: others, onChange: id => { setTeamAId(id); setFromA([]); setPicksFromA([]); } } : undefined },
+      { team: teamB, players: fromB, assets: assets(picksFromB), toggle: id => toggle(fromB, setFromB, id), dropAsset: id => setPicksFromB(list => list.filter(x => x !== id)),
+        picks: <>{renderPickList(teamBPicks, picksFromB, setPicksFromB, swappablePicks(extras, teamBId, teamAId))}{renderCash(teamB, picksFromB, setPicksFromB)}</>,
+        choose: { value: teamBId, label: 'Trade partner', options: others.filter(t => t.id !== teamAId), onChange: id => { setTeamBId(id); setFromB([]); setPicksFromB([]); } } }]}
+      notices={<>{deadlinePassed && <p className="calendar-banner">The trade deadline has passed for this season.</p>}{!canManageA && <p className="calendar-banner">You can only build trades starting from your own team.</p>}</>}
+      answer={packageReview || message || counter ? <div className="ph-answer">{answers}</div> : null} answerKey={`${review}|${message ?? ''}|${counter ? JSON.stringify(counter.proposal) : ''}`}
+      main={{ label: 'Propose trade', disabled: tradingBlocked || empty, onClick: propose }}
+      tools={[{ label: review ? 'Hide the trade check' : 'Check this trade', disabled: empty, onClick: () => setReview(open => !open) },
+        ...(respondingTeam && !friendTrade && !counter ? [{ label: 'Ask for a little more', disabled: tradingBlocked || !(fromB.length + picksFromB.length) || !(fromA.length + picksFromA.length) || talksClosed(league, extras, respondingTeam.teamId), onClick: sweeten }] : []),
+        ...(sandboxMode ? [{ label: 'Force this trade', disabled: empty, onClick: forceThrough }] : []),
+        ...(onMoreTeams ? [{ label: 'Trade with three or four teams', onClick: onMoreTeams }] : []),
+        { label: 'Clear everything', disabled: empty, onClick: () => { resetSelection(); setCounter(null); setMessage(''); } }]}
+      about={respondingTeam && respondingTeam === teamB && !friendTrade ? <GmCard league={league} extras={extras} teamId={teamBId} userTeamId={controlledTeamId!} /> : undefined}
+      details={<>{asked && <PriceWhy player={asked} league={league} extras={extras} />}{breakdown}</>} onPlayer={onSelectPlayer && (id => { recall.remember({ teamAId, teamBId, fromA, fromB, picksFromA, picksFromB }); onSelectPlayer(id); })} />;
+  }
+
+  return (
+    <div className="trade-view">
+      {deadlinePassed && <p className="calendar-banner">The trade deadline has passed for this season.{sandboxMode ? ' God mode can still force a trade.' : ' Trades open again in the summer.'}</p>}
+      {!canManageA && <p className="calendar-banner">You can only build trades starting from your own team.</p>}
+      <div className="trade-columns" data-tour="trade">
+        <div>
+          <h4 className="package-label">{teamAId === controlledTeamId ? 'You send' : 'First team sends'}</h4>
+          {sandboxMode ? <select aria-label="First team" value={teamAId} onChange={(e) => { setTeamAId(e.target.value); setFromA([]); setPicksFromA([]); }}>
+            {league.teams.map((t) => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}
+          </select> : <h3><TeamLink name={teamA.name} /></h3>}
+          {renderRoster(teamA, fromA, setFromA)}
+          <details className="franchise-disclosure"><summary>Draft picks and cash{picksFromA.length > 0 && ` · ${picksFromA.length} selected`}</summary>
+            {renderPickList(teamAPicks, picksFromA, setPicksFromA, swappablePicks(extras, teamAId, teamBId))}
+            {renderCash(teamA, picksFromA, setPicksFromA)}
+          </details>
+        </div>
+        <div>
+          <h4 className="package-label">{respondingTeam === teamB ? 'They send' : 'Trade partner sends'}</h4>
+          <select aria-label="Trade partner" value={teamBId} onChange={(e) => { setTeamBId(e.target.value); setFromB([]); setPicksFromB([]); }}>
+            {league.teams.map((t) => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}
+          </select>
+          {respondingTeam && respondingTeam === teamB && !friendTrade && <GmCard league={league} extras={extras} teamId={teamBId} userTeamId={controlledTeamId!} />}
+          {renderRoster(teamB, fromB, setFromB)}
+          <details className="franchise-disclosure"><summary>Draft picks and cash{picksFromB.length > 0 && ` · ${picksFromB.length} selected`}</summary>
+            {renderPickList(teamBPicks, picksFromB, setPicksFromB, swappablePicks(extras, teamBId, teamAId))}
+            {renderCash(teamB, picksFromB, setPicksFromB)}
+          </details>
+        </div>
+      </div>
+      {weighing}
+      <div className="trade-actions">
+        <button type="button" disabled={!fromA.length && !fromB.length && !picksFromA.length && !picksFromB.length} onClick={() => { resetSelection(); setCounter(null); setMessage(''); }}>Clear package</button>
+        <button type="button" aria-expanded={review} onClick={() => setReview(open => !open)}>Check trade</button>
+        <button
+          className="primary"
+          disabled={tradingBlocked || (fromA.length === 0 && fromB.length === 0 && picksFromA.length === 0 && picksFromB.length === 0)}
+          title={tradingBlocked ? 'Trading is not allowed right now — see the banner above.' : undefined}
+          onClick={propose}
+        >
+          Propose Trade
+        </button>
+        {respondingTeam && !friendTrade && !counter && fromB.length + picksFromB.length > 0 && fromA.length + picksFromA.length > 0 && <button type="button" disabled={tradingBlocked || talksClosed(league, extras, respondingTeam.teamId)} onClick={sweeten}>Ask for a little more</button>}
+        {sandboxMode && <button type="button" className="trade-force"
+          disabled={(fromA.length === 0 && fromB.length === 0 && picksFromA.length === 0 && picksFromB.length === 0)}
+          title="God mode: make this trade as built, whatever the cap, the deadline or the other team says"
+          onClick={forceThrough}
+        >
+          Force trade
+        </button>}
+      </div>
+      {answers}
+      <details className="franchise-disclosure">
+        <summary>Trade breakdown</summary>
+        {breakdown}
       </details>
     </div>
   );

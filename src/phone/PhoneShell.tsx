@@ -3,6 +3,9 @@ import { FRANCHISE_HUBS, NAV_ICONS, hubForTab, isTradePart, listedNavItems, mana
 import { SANDBOX_TABS } from '../navigation/permissions';
 import type { FeatureStatus } from '../tutorial/unlocks';
 import { DiscordLink } from '../components/DiscordLink';
+import { IS_DESKTOP_BUILD } from '../appMode';
+import { CookieSettingsLink } from '../consent/ConsentBanner';
+import { PrivacyLink } from '../components/PrivacyLink';
 import { PixelIcon } from '../components/PixelIcon';
 import { TeamLogo } from '../components/TeamLogo';
 import { useStanding } from '../components/FranchiseContext';
@@ -99,5 +102,6 @@ function AllPages({ hub, onHub, onClose, go, allowed, total, context, badges, ta
         <PixelIcon name={NAV_ICONS[i.tab] ?? 'list'} size={22} /><span>{i.label}</span>{!!badges[i.tab] && <em>{badges[i.tab]}</em>}</button>)}</div></div>)}
     {locked.length > 0 && <p className="ph-locked">Opens as you play: {locked.map(l => l.feature.label).join(', ')}. <button type="button" onClick={onUnlockAll}>Open everything now</button></p>}
     <footer><button type="button" onClick={() => { onClose(); onSearch(); }}><PixelIcon name="search" size={18} />Search</button><DiscordLink className="ph-discord" label="Discord" /><button type="button" onClick={() => { onClose(); onExit(); }}><PixelIcon name="exit" size={18} />Main menu</button></footer>
+    <p className="ph-legal"><PrivacyLink />{!IS_DESKTOP_BUILD && <a href="/terms.html">Terms</a>}<CookieSettingsLink /></p>
   </Sheet>;
 }

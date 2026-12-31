@@ -9,6 +9,7 @@ import { FindTrade } from './FindTrade';
 import { TradeRumors } from './TradeRumors';
 import { TradeReactions } from './TradeReactions';
 import { Fold } from '../page/Fold';
+import { usePhone } from '../../phone/screen';
 import type { TradePart } from '../../navigation/menu';
 import './tradeCenter.css';
 
@@ -24,6 +25,7 @@ export function TradeCenter({ part, onPart, league, extras, controlledTeamId, sa
   onToast?: (message: string, tone?: 'info' | 'success' | 'error') => void; onOnlineOffer?: (proposal: TradeProposal) => Promise<string>;
 }) {
   const [desk, setDesk] = useState<{ n: number; start?: TradeProposal; partner?: string }>({ n: 0 }), [target, setTarget] = useState<string | null>(null);
+  const phone = usePhone();
   const runs = controlledTeamId && league.teams.some(t => t.teamId === controlledTeamId) ? controlledTeamId : null;
   const three = part === 'threeTeam', building = part === 'trade' || three;
   const reaction = extras.lastReaction?.season === league.season ? extras.lastReaction : undefined;
@@ -32,15 +34,15 @@ export function TradeCenter({ part, onPart, league, extras, controlledTeamId, sa
   if (two !== opened.two || threeOpen !== opened.three) setOpened({ two, three: threeOpen });
   const noTeam = <p className="empty-state">Take a team to use this part of the Trade Center.</p>;
   return <div className="trade-center">
-    {building && runs && <div className="deal-size" role="group" aria-label="How many teams">
+    {building && runs && !(phone && !three) && <div className="deal-size" role="group" aria-label="How many teams">
       <button type="button" aria-pressed={!three} onClick={() => onPart('trade')}>Two teams</button><button type="button" aria-pressed={three} onClick={() => onPart('threeTeam')}>Three or four teams</button></div>}
     {two && <div hidden={part !== 'trade'}><TradePage key={desk.n} start={desk.start} partner={desk.partner} recallKey={desk.n ? undefined : recallKey} league={league} extras={extras} controlledTeamId={runs ?? (sandboxMode ? null : controlledTeamId)}
-      sandboxMode={sandboxMode} onSelectPlayer={onSelectPlayer} onChange={onChange} onToast={onToast} onOnlineOffer={onOnlineOffer} /></div>}
+      sandboxMode={sandboxMode} onSelectPlayer={onSelectPlayer} onChange={onChange} onToast={onToast} onOnlineOffer={onOnlineOffer} onMoreTeams={runs ? () => onPart('threeTeam') : undefined} /></div>}
     {threeOpen && <div hidden={!three}><ThreeTeamTradePage league={league} extras={extras} controlledTeamId={runs} sandboxMode={sandboxMode} onChange={onChange} /></div>}
     {part === 'tradeFind' && (runs ? <FindTrade league={league} extras={extras} me={runs} target={target} onTarget={setTarget} onChange={onChange} onSelectPlayer={onSelectPlayer} onBuild={p => { setDesk(d => ({ n: d.n + 1, start: p })); onPart('trade'); }} /> : noTeam)}
     {part === 'tradeOffers' && <TradeOffersPage league={league} extras={extras} controlledTeamId={runs} onChange={onChange} />}
     {part === 'tradeBlock' && <TradeBlockPage league={league} extras={extras} controlledTeamId={runs} manageAny={sandboxMode} onChange={onChange} onSelectPlayer={onSelectPlayer} />}
     {part === 'tradeRumors' && <TradeRumors league={league} extras={extras} me={runs} onFind={id => { setTarget(id); onPart('tradeFind'); }} onCall={team => { setDesk(d => ({ n: d.n + 1, partner: team })); onPart('trade'); }} />}
-    {reaction && part !== 'tradeRumors' && <Fold title="Your latest trade" icon="news" open note="What your fans, players and owner say"><TradeReactions reaction={reaction} /></Fold>}
+    {reaction && part !== 'tradeRumors' && !(phone && part === 'trade') && <Fold title="Your latest trade" icon="news" open note="What your fans, players and owner say"><TradeReactions reaction={reaction} /></Fold>}
   </div>;
 }

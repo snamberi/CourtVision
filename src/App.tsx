@@ -2383,8 +2383,9 @@ function App() {
         )}
 
         {tab === 'yourTeam' && !gmLocked && controlledTeamId && (
-          <><YourTeamPage value={p => marketPrice(p, league, extras)} currentChampion={playoffBracket?.championTeamId} league={league} controlledTeamId={controlledTeamId} onSelectPlayer={selectPlayer} onChange={setLeague} />
-          <TwoWayCard league={league} teamId={controlledTeamId} onChange={setLeague} onSelectPlayer={selectPlayer} onOpen={() => setTab('gLeague')} /></>
+          <><YourTeamPage value={p => marketPrice(p, league, extras)} currentChampion={playoffBracket?.championTeamId} league={league} controlledTeamId={controlledTeamId} onSelectPlayer={selectPlayer} onChange={setLeague}
+            extra={phone ? <TwoWayCard league={league} teamId={controlledTeamId} onChange={setLeague} onSelectPlayer={selectPlayer} onOpen={() => setTab('gLeague')} /> : undefined} />
+          {!phone && <TwoWayCard league={league} teamId={controlledTeamId} onChange={setLeague} onSelectPlayer={selectPlayer} onOpen={() => setTab('gLeague')} />}</>
         )}
 
         {tab === 'roster' && (
@@ -2959,7 +2960,7 @@ function App() {
         {tab === 'hallOfFame' && <HallOfFamePage league={league} onSelectPlayer={selectPlayer} />}
 
         {adsAllowedOnTab(tab) && <div className="franchise-content-ad"><AdBanner slot="top" refreshKey={tab} /></div>}
-        <footer className="legal-footer"><PrivacyLink /> · {!IS_DESKTOP_BUILD && <><a href="/terms.html">Terms</a> · </>}<CookieSettingsLink /><span className="studio-mark">A NinefoldVision™ game</span></footer>
+        {!phone && <footer className="legal-footer"><PrivacyLink /> · {!IS_DESKTOP_BUILD && <><a href="/terms.html">Terms</a> · </>}<CookieSettingsLink /><span className="studio-mark">A NinefoldVision™ game</span></footer>}
         </Suspense>
       </main>
       <ConsentBanner />

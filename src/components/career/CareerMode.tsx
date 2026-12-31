@@ -63,6 +63,8 @@ import { CareerCompetition } from './CareerCompetition';
 import { CareerHeadToHead } from './CareerHeadToHead';
 import { CareerDuoStart, CareerFitReport, CareerInvitation, CareerLegacyChoices, CareerMenteeChoice, CareerPlaystyleChoice, CareerRecordChase, type CareerChoice } from './CareerSeasonChoices';
 import { CAREER_OFFENSE } from '../../career/playstyle';
+import { usePhone } from '../../phone/screen';
+import { Segments } from '../../phone/Segments';
 import { PageBanner } from '../page/PageBanner';
 import { Fold, FoldList, RowArt } from '../page/Fold';
 import { answerCareerInvitation, careerInternationalResults, chooseCareerMentee, createCareerDuo, currentMentee } from '../../career/seasonChoices';
@@ -908,6 +910,8 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
   const [copyStatus, setCopyStatus] = useState('');
   const [agentPriority, setAgentPriority] = useState<CareerContractTerms['priority'] | ''>('');
   const [destination, setDestination] = useState('');
+  // On a phone the Office is two tabs: the decisions for this season, and everything else.
+  const phone = usePhone(), [officeMore, setOfficeMore] = useState(false);
   const planRef = useRef<HTMLElement>(null);
   if (meta.summary) return <Legacy h={h} meta={meta} onNew={onNew} />;
   if (meta.status === 'retired') return <>
@@ -957,6 +961,7 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
   const dreamNote = dreamsOpen(meta) ? (dreams.length ? `${dreams.length} picked, change them until your first season` : 'Pick up to 3 before your first season')
     : `${dreams.filter(dream => dream.hit).length} of ${dreams.length} done`;
   const current = tabList.some(t => t.id === tab) ? tab : tabList[0].id;
+  const more = phone && officeMore && current === 'plan';
   return <section className="career-dashboard">
     <PageBanner scene={offseason ? 'tunnel' : 'arena'} title={meta.playerId} tint={teamId ? teamColors(teamId).primary : undefined}
       kicker={`${team?.name ?? 'Free agent'} · ${seasonLabel} ${offseason ? 'offseason' : rookieYear ? 'rookie season' : 'season'}`}
@@ -976,9 +981,10 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
     {record && <p className="career-sim-message" role="status">{recordLeft > 0
       ? `${recordLeft.toLocaleString()} ${record.stat.toLowerCase()} to pass ${record.name}`
       : `Passed ${record.name} on the all-time ${record.stat.toLowerCase()} list.`}</p>}
-    <CareerNavigation label="Your career sections" items={tabList} current={current} onSelect={setTab} />
+    {phone ? <Segments label="Your career sections" items={[...tabList, { id: 'more' as const, label: 'More' }]} current={more ? 'more' : current} onPick={id => { setOfficeMore(id === 'more'); setTab(id === 'more' ? 'plan' : id); }} />
+      : <CareerNavigation label="Your career sections" items={tabList} current={current} onSelect={setTab} />}
     {current !== 'plan' && (pendingOffer || injury && !injury.treatment || offers.length > 0) && <button type="button" className="arena-secondary career-open-decision" onClick={() => {
-      setTab('plan');
+      setTab('plan'); setOfficeMore(false);
       requestAnimationFrame(() => planRef.current?.focus());
     }}>{nextDecision} <span aria-hidden="true">›</span></button>}
     {current === 'season' && last && <section className="cv-recap career-season-recap" aria-labelledby="career-recap-title">
@@ -999,7 +1005,7 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
       {last.playoffs && <p className="hint-text">Playoffs: {plural(last.playoffs.gamesPlayed, 'game')}, {per(last.playoffs.points, last.playoffs.gamesPlayed)} PTS · {per(last.playoffs.oreb + last.playoffs.dreb, last.playoffs.gamesPlayed)} REB · {per(last.playoffs.ast, last.playoffs.gamesPlayed)} AST</p>}
       <Moments moments={careerMoments(meta).filter(m => m.season === last.season)} />
     </section>}
-    {current === 'plan' && <section className="career-plan" ref={planRef} tabIndex={-1} aria-label="Career Office">
+    {current === 'plan' && !more && <section className="career-plan" ref={planRef} tabIndex={-1} aria-label="Career Office">
       {last && <button type="button" className="career-last-season career-plan-wide" onClick={() => setTab('season')}>
         <span><strong>{fy(last.season)}: {per(last.stats.points, last.stats.gamesPlayed)} PTS · {per(last.stats.oreb + last.stats.dreb, last.stats.gamesPlayed)} REB · {per(last.stats.ast, last.stats.gamesPlayed)} AST</strong>
           <small>{[last.record && `${last.record.w}–${last.record.l}`, last.finish, last.awards[0]?.label].filter(Boolean).join(' · ') || last.teamName}</small></span>
@@ -1032,7 +1038,7 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
         <GoalList title={offseason ? 'Next season’s goals' : 'Season goals'} goals={seasonGoals(last)} />
       </aside>
     </section>}
-    {current === 'plan' && <FoldList label="More for this career">
+    {current === 'plan' && (!phone || more) && <FoldList label="More for this career">
       <Fold title="Coach and playstyle" icon="whistle" note={role ? `Coach trust ${role.trust}${role.minutes > 0 ? ` · ${role.minutes.toFixed(1)} minutes a game` : ''}` : CAREER_OFFENSE[meta.playstyle?.offense ?? 'balanced']}>
         <CareerPlaystyleChoice meta={meta} busy={busy} onChoice={onChoice} />
         {role && <section><h4>Coach meeting</h4>

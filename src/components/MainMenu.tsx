@@ -46,6 +46,7 @@ import { PlayHub } from './menu/PlayHub';
 import { MinigamesHub } from './menu/MinigamesHub';
 import { WeeklyHub } from './menu/WeeklyHub';
 import { OthersHub } from './menu/OthersHub';
+import { usePhone } from '../phone/screen';
 import './menuLearn.css';
 import './relics/relics.css';
 import './menu/arenaMenu.css';
@@ -87,6 +88,9 @@ interface Props {
 }
 
 export function MainMenu({ section, onSection, onStart, onFirstGame, onFirstCareer, saves, onOpenContinue, onResume, busy, onLocker, onCode, onShared, onCommunity, onProfile, onFriends, onFriendList, onCloset, onSettings, onRelics, onShop, onRoad, onProfileTab, onOpenMode, onOpenHoliday }: Props) {
+  const phoneLayout = usePhone();
+  // On a phone the long text about the game waits behind its own row at the foot of the page.
+  const learn = phoneLayout ? <details className="page-fold ph-about"><summary><span><strong>About Court Vision</strong><small>Every mode, guides and the Simulation Lab</small></span></summary><MenuLearn /></details> : <MenuLearn />;
   const [design, setDesign] = useState(readMenuDesign);
   const [newcomer, setNewcomer] = useState(isNewcomer);
   const [visit] = useState<Visit>(() => { noteVisitDay(); return { v: noteVisit(), p: notePass(totalXp()) }; });
@@ -128,10 +132,11 @@ export function MainMenu({ section, onSection, onStart, onFirstGame, onFirstCare
   const achievements = () => onProfileTab('achievements');
   const openPhone = () => setPhone(true);
   const openMode = (entry: ModeEntry) => { if (!busy) onOpenMode(entry); };
+  const events = <CommunityEvents onPlay={board => { const quick = board === 'guess' || board === 'hilo' || board === 'bracket' ? modeById(board) : undefined; if (quick) openMode(quick); else onSection('weekly'); }} />;
   if (newcomer && !saves.length && account.status !== 'signedIn' && !account.waiting) return <div className="cv-arena" data-menu-design={design}>
     <Suspense fallback={<main role="status" className="navigation-loading">Loading…</main>}>
       <FirstGame design={design} busy={busy} onCareer={onFirstCareer} onPick={onFirstGame} onSkip={() => { leaveFirstGame('skipped'); setNewcomer(false); }} /></Suspense>
-    {!IS_DESKTOP_BUILD && <footer className="arena-footer"><MenuLearn /><nav aria-label="Cookies"><CookieSettingsLink /></nav></footer>}
+    {!IS_DESKTOP_BUILD && <footer className="arena-footer">{learn}<nav aria-label="Cookies"><CookieSettingsLink /></nav></footer>}
     <ConsentBanner />
   </div>;
   return <>
@@ -147,9 +152,9 @@ export function MainMenu({ section, onSection, onStart, onFirstGame, onFirstCare
     <SaveSafetyNudge /><MemberRewards onOpen={onRelics} /><RivalAlerts />
       <main className={`arena-content arena-view-${section}`}>
         <MainMenuRewardBoosts />
-        {(section === 'play' || section === 'weekly') && <CommunityEvents onPlay={board => { const quick = board === 'guess' || board === 'hilo' || board === 'bracket' ? modeById(board) : undefined; if (quick) openMode(quick); else onSection('weekly'); }} />}
+        {(section === 'weekly' || section === 'play' && !phoneLayout) && events}
         {section === 'play' && <PlayHub design={design} onOpen={openMode} onContinue={onOpenContinue} onResume={onResume} saves={saves} busy={busy} onWeek={() => onSection('weekly')} onSpins={onRelics}
-          playerTools={<><HolidayMenu onOpen={onOpenHoliday} /><PlayerVoiceMenu /></>} />}
+          playerTools={<>{phoneLayout && events}<HolidayMenu onOpen={onOpenHoliday} /><PlayerVoiceMenu /></>} />}
         {section === 'minigames' && <MinigamesHub onOpen={openMode} busy={busy} />}
         {section === 'weekly' && <WeeklyHub design={design} onOpen={openMode} onRebuild={() => onStart('rebuild', 'normal', '', '', undefined, 'weekly')}
           onRewards={() => onRoad('season')} onBoards={boards} busy={busy} xp={xp} />}
@@ -161,7 +166,7 @@ export function MainMenu({ section, onSection, onStart, onFirstGame, onFirstCare
       <nav aria-label="Help and community">{!IS_DESKTOP_BUILD && <><a href="/how-to-play.html">How to play</a><a href="/guides/">Guides</a><a href="/lab/">Simulation Lab</a><a href="/faq.html">FAQ</a><a href="/about.html">About</a><a href="/contact.html">Contact</a><a href="/terms.html">Terms</a><a href="/changelog.html">Changelog</a></>}
         <PrivacyLink /><CookieSettingsLink /><a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Discord</a></nav>
       <small>NineFoldVision</small>
-      {!IS_DESKTOP_BUILD && <MenuLearn />}
+      {!IS_DESKTOP_BUILD && learn}
     </footer>
     {phone && <Modal label="Menu phone" onClose={() => setPhone(false)} className="arena-dialog arena-phone-dialog">
       <div className="arena-dialog-head"><h2>Menu phone</h2><button onClick={() => setPhone(false)}>Close</button></div>

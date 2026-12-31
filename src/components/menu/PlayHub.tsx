@@ -13,6 +13,8 @@ import { PixelIcon } from '../PixelIcon';
 import { needsThemeChoice, ThemeWelcome } from '../ThemePicker';
 import { ChestAndSpins } from './ChestAndSpins';
 import { TodayGoals } from './TodayGoals';
+import { usePhone } from '../../phone/screen';
+import { PhonePlay } from '../../phone/PhonePlay';
 
 const primaryModes = ['franchise', 'career'].map(id => modeById(id)!);
 const otherModes = ['legends', 'perfect', 'milestoneHunt', 'survival', 'story', 'yourCareer'].map(id => modeById(id)!);
@@ -30,6 +32,7 @@ interface Props {
 }
 
 export function PlayHub({ design = 'fieldhouse', onOpen, onContinue, onResume, saves, busy, playerTools, onWeek = () => {}, onSpins = () => {} }: Props) {
+  const phone = usePhone();
   const [options, setOptions] = useState<ModeEntry | null>(null);
   // Nobody picks a look before their first game any more: it is offered here until they do.
   const [look, setLook] = useState<'offer' | 'open' | null>(() => (needsThemeChoice() && hasPlayed() ? 'offer' : null));
@@ -52,6 +55,39 @@ export function PlayHub({ design = 'fieldhouse', onOpen, onContinue, onResume, s
     const note = entry.id === 'career' ? career : modeInfo[entry.id];
     return [entry.id === featured ? '2× XP this week' : undefined, note].filter(Boolean).join(' · ');
   };
+
+  const goals = (
+    <TodayGoals busy={!!busy} onOpen={onOpen} onFranchise={latest ? () => onResume(latest.id) : undefined} onWeek={onWeek} />
+  );
+  const ranked = (
+    <button className="arena-row" type="button" disabled={!!busy} onClick={() => onOpen(modeById('ranked')!)}>
+      <span className="arena-mode-icon"><PixelIcon name="podium" size={20} /></span>
+      <span className="arena-row-copy"><strong>Ranked</strong><small>Enter this week’s Ranked Hunt and climb the season standings.</small></span>
+      <span className="arena-chevron" aria-hidden="true">›</span>
+    </button>
+  );
+  const lookRow = <>
+    {look && <button className="arena-row" type="button" onClick={() => setLook('open')}>
+      <span className="arena-mode-icon"><PixelIcon name="star" size={20} /></span>
+      <span className="arena-row-copy"><strong>Pick your look</strong><small>Change the colours and style of the whole game. You can switch any time.</small></span>
+      <span className="arena-chevron" aria-hidden="true">›</span>
+    </button>}
+  </>;
+  const windows = <>
+    {look === 'open' && <ThemeWelcome onDone={() => setLook(null)} />}
+    {options && <Modal label={options.id === 'franchise' ? 'Franchise challenges' : options.title} onClose={() => setOptions(null)} className="arena-dialog">
+      <div className="arena-dialog-head"><h2>{options.id === 'franchise' ? 'Franchise challenges' : options.title}</h2><button onClick={() => setOptions(null)}>Close</button></div>
+      <div className="arena-option-list">{(options.id === 'franchise' ? subModesOf(options.id) : [options, ...subModesOf(options.id)]).map(entry =>
+        <button className="arena-row" type="button" key={entry.id} disabled={!!busy} onClick={() => { setOptions(null); onOpen(entry); }}>
+          <span className="arena-mode-icon"><PixelIcon name={entry.icon} size={18} /></span>
+          <span className="arena-row-copy"><strong>{entry.title}</strong><small>{entry.desc}</small></span>
+          <span className="arena-chevron" aria-hidden="true">›</span>
+        </button>)}</div>
+    </Modal>}
+  </>;
+  const pick = (entry: ModeEntry) => { if (subModesOf(entry.id).length) setOptions(entry); else onOpen(entry); };
+  if (phone) return <><PhonePlay design={design} latest={latest} saves={saves.length} busy={!!busy} primary={primaryModes} others={[modeById('ranked')!, ...otherModes]} status={status} onOpen={onOpen} onPick={pick} onResume={onResume}
+    onContinue={onContinue} onChallenges={() => setOptions(primaryModes[0])} goals={goals} extras={<><ChestAndSpins design={design} onSpins={onSpins} />{lookRow}{playerTools}</>} />{windows}</>;
 
   return <>
     <div className="arena-heading"><h1>Play</h1>
@@ -76,18 +112,10 @@ export function PlayHub({ design = 'fieldhouse', onOpen, onContinue, onResume, s
         </span>
       </button>)}
     </div>
-    <TodayGoals busy={!!busy} onOpen={onOpen} onFranchise={latest ? () => onResume(latest.id) : undefined} onWeek={onWeek} />
+    {goals}
     <ChestAndSpins design={design} onSpins={onSpins} />
-    <button className="arena-row" type="button" disabled={!!busy} onClick={() => onOpen(modeById('ranked')!)}>
-      <span className="arena-mode-icon"><PixelIcon name="podium" size={20} /></span>
-      <span className="arena-row-copy"><strong>Ranked</strong><small>Enter this week’s Ranked Hunt and climb the season standings.</small></span>
-      <span className="arena-chevron" aria-hidden="true">›</span>
-    </button>
-    {look && <button className="arena-row" type="button" onClick={() => setLook('open')}>
-      <span className="arena-mode-icon"><PixelIcon name="star" size={20} /></span>
-      <span className="arena-row-copy"><strong>Pick your look</strong><small>Change the colours and style of the whole game. You can switch any time.</small></span>
-      <span className="arena-chevron" aria-hidden="true">›</span>
-    </button>}
+    {ranked}
+    {lookRow}
     {playerTools}
     <section className="arena-section" aria-labelledby="other-modes">
       <h2 id="other-modes">More modes</h2>
@@ -107,15 +135,6 @@ export function PlayHub({ design = 'fieldhouse', onOpen, onContinue, onResume, s
         </button>
       </div>
     </section>
-    {look === 'open' && <ThemeWelcome onDone={() => setLook(null)} />}
-    {options && <Modal label={options.id === 'franchise' ? 'Franchise challenges' : options.title} onClose={() => setOptions(null)} className="arena-dialog">
-      <div className="arena-dialog-head"><h2>{options.id === 'franchise' ? 'Franchise challenges' : options.title}</h2><button onClick={() => setOptions(null)}>Close</button></div>
-      <div className="arena-option-list">{(options.id === 'franchise' ? subModesOf(options.id) : [options, ...subModesOf(options.id)]).map(entry =>
-        <button className="arena-row" type="button" key={entry.id} disabled={!!busy} onClick={() => { setOptions(null); onOpen(entry); }}>
-          <span className="arena-mode-icon"><PixelIcon name={entry.icon} size={18} /></span>
-          <span className="arena-row-copy"><strong>{entry.title}</strong><small>{entry.desc}</small></span>
-          <span className="arena-chevron" aria-hidden="true">›</span>
-        </button>)}</div>
-    </Modal>}
+    {windows}
   </>;
 }
