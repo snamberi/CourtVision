@@ -80,7 +80,7 @@ export function CollegeCoach({ onExit, flush }: { onExit: () => void; /** Writes
     payXp('college', next.level); go(next);
   };
 
-  if (!run) return <MenuScreen><main className="arena-content mode-suite cc">
+  if (!run) return <MenuScreen><main className="arena-content mode-suite clg">
     <CollegeStart name={myName()} runs={runs} onStart={start} onOpen={r => { setTab('season'); setRun(r); }} onEnd={retire} onExit={onExit} />{confirmation}</main></MenuScreen>;
 
   const s = school(run.me), [w, l] = run.rec[run.me], next = nextGames(run, 1)[0], foe = cupOpponent(run), summer = !['season', 'tournament'].includes(run.stage);
@@ -98,19 +98,19 @@ export function CollegeCoach({ onExit, flush }: { onExit: () => void; /** Writes
     draft: ['See the director', () => judge(run)], review: [run.review?.fired ? 'Pick your next job below' : `Start ${seasonLabel(run.year + 1)}`, () => go(nextSeason(run))],
   };
   const [label, act] = main[run.stage];
-  if (signing && run.stage === 'signing') return <MenuScreen><main className="arena-content mode-suite cc"><SigningDay run={run} onDone={() => { setSigning(false); payXp('college', run.level); go(closeSigning(run)); }} /></main></MenuScreen>;
-  return <MenuScreen><main className="arena-content mode-suite cc">
+  if (signing && run.stage === 'signing') return <MenuScreen><main className="arena-content mode-suite clg"><SigningDay run={run} onDone={() => { setSigning(false); payXp('college', run.level); go(closeSigning(run)); }} /></main></MenuScreen>;
+  return <MenuScreen><main className="arena-content mode-suite clg">
     <div ref={top} />
-    <PageBanner scene={SCENE[run.stage]} slim tint={s.primary} className="menu-banner cc-top" title={title[run.stage][0]} note={title[run.stage][1]} kicker={run.stage === 'season' ? `${seasonLabel(run.year)}, week ${weekNumber(run)} of 15` : `${s.short}, ${seasonLabel(run.year)}`}
+    <PageBanner scene={SCENE[run.stage]} slim tint={s.primary} className="menu-banner clg-top" title={title[run.stage][0]} note={title[run.stage][1]} kicker={run.stage === 'season' ? `${seasonLabel(run.year)}, week ${weekNumber(run)} of 15` : `${s.short}, ${seasonLabel(run.year)}`}
       corner={<><button className="arena-secondary" onClick={leave}>My programs</button><button className="arena-secondary" onClick={onExit}><PixelIcon name="exit" size={16} /> Menu</button></>} />
-    <div className="cc-play">
+    <div className="clg-play">
       <button type="button" className="page-main" disabled={!!busy || !!run.review?.fired} onClick={act}>{busy ?? <><PixelIcon name="play" size={14} /> {label}</>}</button>
       {run.stage === 'season' && <><button type="button" className="page-side" disabled={!!busy} onClick={() => { const r = playRound(run); played(r, `Game ${r.run.games.length} of 30`); }}>Next game</button>
         <button type="button" className="page-side" disabled={!!busy} title="Your staff recruits in the weeks you skip." onClick={() => toCup(run)}>To the tournament</button></>}
     </div>
     <SectionLinks label="College Coach" options={tabs} current={tab} onSelect={setTab} />
-    {full && <p className="cc-note bad" role="alert">This browser’s storage is full or blocked, so this run isn’t being saved.</p>}
-    <div className="cc-page" aria-busy={!!busy}>
+    {full && <p className="clg-note bad" role="alert">This browser’s storage is full or blocked, so this run isn’t being saved.</p>}
+    <div className="clg-page" aria-busy={!!busy}>
       {tab === 'season' && (run.stage === 'leaving' ? <Talks run={run} onChange={keep} /> : run.stage === 'signing' ? <RecruitBoard run={run} onChange={keep} onStaff={() => keep(assistantWeek(run))} /> : run.stage === 'portal' ? <Portal run={run} onChange={keep} />
         : run.stage === 'draft' ? <DraftNight run={run} flush={flush} /> : run.stage === 'review' ? <Review run={run} onNext={to => go(nextSeason(run, to))} onRetire={() => retire(run)} />
           : <SeasonTab run={run} last={last} onChange={keep} onRecruit={() => setTab('recruits')} />)}

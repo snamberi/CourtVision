@@ -28,17 +28,17 @@ export function CollegeStart({ name, runs, onStart, onOpen, onEnd, onExit }: { n
       corner={<button className="arena-secondary" onClick={onExit}><PixelIcon name="exit" size={16} /> Main Menu</button>} />
     {runs.map(r => <div key={r.id} className="page-next"><SchoolBadge at={r.me} /><span><strong>{runLine(r)}</strong><small>Coach {r.coach}, season {r.season + 1}</small></span>
       <button className="page-main" onClick={() => onOpen(r)}>Continue</button>{full && <button className="page-side" onClick={() => onEnd(r)}>Retire</button>}</div>)}
-    {full ? <p className="cc-note">You are coaching two programs. Retire from one to take another job.</p> : <>
-      <div className="cc-go"><SchoolBadge at={me} size={48} />
+    {full ? <p className="clg-note">You are coaching two programs. Retire from one to take another job.</p> : <>
+      <div className="clg-go"><SchoolBadge at={me} size={48} />
         <span><strong>{s.name}</strong><small>{JOB(s.prestige)}. {goalText(goals[0])}, {goalText(goals[1]).replace(/^./, c => c.toLowerCase())}.</small></span>
         <button className="page-main" disabled={!coach.trim()} onClick={() => onStart(newRun({ seed, me, coach: coach.trim(), level }))}><PixelIcon name="play" size={14} /> Take the job</button></div>
       <h2 className="page-part">Pick a school</h2>
-      <div className="cc-schools" role="radiogroup" aria-label="School">{[...SCHOOLS].sort((a, b) => b.prestige - a.prestige).map(x => <button key={x.id} type="button" role="radio" aria-checked={x.id === me} className="cc-school" onClick={() => setMe(x.id)}>
+      <div className="clg-schools" role="radiogroup" aria-label="School">{[...SCHOOLS].sort((a, b) => b.prestige - a.prestige).map(x => <button key={x.id} type="button" role="radio" aria-checked={x.id === me} className="clg-school" onClick={() => setMe(x.id)}>
         <SchoolBadge at={x.id} size={38} /><span><strong>{x.short}</strong><Stars n={programStars(x.prestige)} of="star program" /><small>{JOB(x.prestige)}</small></span></button>)}</div>
       <h2 className="page-part">Difficulty</h2>
       <DifficultyCards options={LEVELS} value={level} onChange={setLevel} />
-      <label className="cc-name"><span>Your coach</span><input value={coach} maxLength={24} onChange={e => setCoach(e.target.value)} /></label>
+      <label className="clg-name"><span>Your coach</span><input value={coach} maxLength={24} onChange={e => setCoach(e.target.value)} /></label>
     </>}
-    {!runs.length && <div className="cc-intro"><img src={menuArt('college', readMenuDesign())} alt="" /><p>Thirty conference games, then a 16-team tournament. All year you recruit next year’s class, and in June your best players are drafted. You can send that class into your own Franchise.</p></div>}
+    {!runs.length && <div className="clg-intro"><img src={menuArt('college', readMenuDesign())} alt="" /><p>Thirty conference games, then a 16-team tournament. All year you recruit next year’s class, and in June your best players are drafted. You can send that class into your own Franchise.</p></div>}
   </>;
 }

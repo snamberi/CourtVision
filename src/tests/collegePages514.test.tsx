@@ -25,7 +25,7 @@ const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('butto
 const open = (run: CollegeRun) => { cleanup(); localStorage.clear(); saveRun(run); coach(); press('Continue'); };
 /** No emoji, no dashes as punctuation, on any page. */
 const plain = () => {
-  const page = document.body.cloneNode(true) as HTMLElement, text = (page.querySelectorAll('.cc-box').forEach(x => x.remove()), page.textContent ?? '');
+  const page = document.body.cloneNode(true) as HTMLElement, text = (page.querySelectorAll('.clg-box').forEach(x => x.remove()), page.textContent ?? '');
   expect(text).not.toMatch(/\p{Extended_Pictographic}/u); expect(text).not.toMatch(/\s[–—-]\s|—/); expect(document.querySelector('.ad-slot, ins.adsbygoogle')).toBeNull();
 };
 
@@ -51,7 +51,7 @@ describe('College Coach', () => {
     press('Next game');
     expect(screen.getByLabelText('Last game').textContent).toContain('Game 1 of 30');
     fireEvent.click(screen.getByText('Box score'));
-    expect(document.querySelectorAll('.cc-box .box-score').length).toBeGreaterThan(1);
+    expect(document.querySelectorAll('.clg-box .box-score').length).toBeGreaterThan(1);
     press(/Finish the week/); plain();
     expect(loadRuns()[0].round).toBe(2);
     expect(screen.getByRole('heading', { level: 1 }).parentElement!.textContent).toContain('week 2 of 15');
@@ -65,7 +65,7 @@ describe('College Coach', () => {
     expect(rows.length).toBe(8);
     fireEvent.click(within(rows[0]).getByRole('button', { name: /^Offer:/ }));
     expect(Object.values(loadRuns()[0].pitches).filter(p => p.offer)).toHaveLength(1);
-    fireEvent.click(document.querySelector('.cc-recruit-main')!);
+    fireEvent.click(document.querySelector('.clg-recruit-main')!);
     const sheet = screen.getByRole('dialog');
     expect(sheet.textContent).toContain('What he cares about');
     fireEvent.click(within(sheet).getByRole('button', { name: /^Call/ }));
@@ -73,12 +73,12 @@ describe('College Coach', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
     press('Let the staff do it');
     expect(loadRuns()[0].pts).toBe(0);
-    press('My offers'); expect(document.querySelectorAll('.cc-recruit').length).toBeGreaterThan(1); plain();
+    press('My offers'); expect(document.querySelectorAll('.clg-recruit').length).toBeGreaterThan(1); plain();
   });
   it('changes the five and the way you play', () => {
     open(first); press('Team');
-    const five = () => [...document.querySelectorAll('.cc-five strong')].map(x => x.textContent), before = five();
-    fireEvent.click(document.querySelector('.cc-five button')!); fireEvent.click(document.querySelector('.cc-rows button')!);
+    const five = () => [...document.querySelectorAll('.clg-five strong')].map(x => x.textContent), before = five();
+    fireEvent.click(document.querySelector('.clg-five button')!); fireEvent.click(document.querySelector('.clg-rows button')!);
     expect(five()).not.toEqual(before);
     press('Start the best five'); expect(five()).toEqual(before);
     fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Defense' })).getByRole('radio', { name: /Zone/ }));
@@ -86,11 +86,11 @@ describe('College Coach', () => {
   });
   it('goes from March to the next season', () => {
     open(cup); plain();
-    for (let i = 0; i < 6 && !/On to the summer/.test(document.querySelector('.cc-play')!.textContent!); i++) fireEvent.click(document.querySelector('.cc-play .page-main')!);
+    for (let i = 0; i < 6 && !/On to the summer/.test(document.querySelector('.clg-play')!.textContent!); i++) fireEvent.click(document.querySelector('.clg-play .page-main')!);
     press(/On to the summer/); plain();
     press(/See who stays/); plain();
     press(/Start signing day/);
-    for (let i = 0; i < 40 && !screen.queryByText('Signing day is over'); i++) fireEvent.click(document.querySelector('.cc-stage .page-main')!);
+    for (let i = 0; i < 40 && !screen.queryByText('Signing day is over'); i++) fireEvent.click(document.querySelector('.clg-stage .page-main')!);
     plain(); press('Open the transfer portal'); plain();
     press(/On to draft night/); plain();
     press(/See the director/); plain();
@@ -109,7 +109,7 @@ describe('College Coach', () => {
   it('takes the job elsewhere when the director is done with you', () => {
     const fired = review({ ...draft, cup: { ...draft.cup!, rounds: [] }, job: { ...draft.job, sec: 1 }, rec: draft.rec.map((x, at): [number, number, number] => (at === draft.me ? [0, 30, -600] : x)) });
     open(fired); plain();
-    expect((document.querySelector('.cc-play .page-main') as HTMLButtonElement).disabled).toBe(true);
+    expect((document.querySelector('.clg-play .page-main') as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getAllByRole('button', { name: 'Take the job' })[0]);
     expect(loadRuns()[0].me).toBe(fired.review!.offers[0]);
     expect(nextSeason(fired)).toBe(fired);

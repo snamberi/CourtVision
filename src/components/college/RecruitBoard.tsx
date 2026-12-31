@@ -38,11 +38,11 @@ export function RecruitBoard({ run, onChange, onStaff }: { run: CollegeRun; onCh
     {live && <div className="page-next"><span><strong>{run.stage === 'signing' ? 'Last calls before signing day' : run.pts ? `${run.pts} ${run.pts === 1 ? 'action' : 'actions'} to use this week` : 'This week’s work is done'}</strong>
       <small>{run.stage === 'season' && home ? `${school(home.at).short} comes to your gym this week. A campus visit counts more if you win.` : short.length ? `You need a ${GROUP_NAME[short[0]].toLowerCase()}${short[1] ? ` and a ${GROUP_NAME[short[1]].toLowerCase()}` : ''}.` : 'Your roster is balanced.'}</small></span>
       <button type="button" className="page-side" disabled={!run.pts && offersLeft(run) === 0} onClick={onStaff}>Let the staff do it</button></div>}
-    <div className="cc-tabs" role="group" aria-label="Show">{VIEWS.map(([id, name]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => { setView(id); setAll(false); }}>{name}</button>)}</div>
-    {list.length === 0 && <p className="cc-note">{view === 'mine' ? 'No offers out. Nobody comes without one.' : view === 'signed' ? 'Nobody has decided yet.' : 'Nobody left here.'}</p>}
-    <ul className="cc-board" aria-label="Recruits">{shown.map(i => <RecruitRow key={i} run={run} i={i} stars={stars[i]} onOpen={() => setOpen(i)} onMove={m => onChange(act(run, m, i))} live={live} />)}</ul>
-    {!all && list.length > FIRST && <button type="button" className="page-side cc-more" onClick={() => setAll(true)}>Show all {list.length}</button>}
-    <div className="page-folds"><Fold title="Class rankings" icon="chart" note={`You are ${ordinal(classRank(run))}`}><ol className="cc-list">{classRanking(run).map((c, n) => <li key={c.at} className={c.at === run.me ? 'me' : ''}><b>{n + 1}</b><SchoolBadge at={c.at} size={26} /><span>{school(c.at).short}</span><em>{c.stars.length ? `${c.stars.join(', ')} star${c.stars.length === 1 && c.stars[0] === 1 ? '' : 's'}` : 'Nobody yet'}</em></li>)}</ol></Fold>
+    <div className="clg-tabs" role="group" aria-label="Show">{VIEWS.map(([id, name]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => { setView(id); setAll(false); }}>{name}</button>)}</div>
+    {list.length === 0 && <p className="clg-note">{view === 'mine' ? 'No offers out. Nobody comes without one.' : view === 'signed' ? 'Nobody has decided yet.' : 'Nobody left here.'}</p>}
+    <ul className="clg-board" aria-label="Recruits">{shown.map(i => <RecruitRow key={i} run={run} i={i} stars={stars[i]} onOpen={() => setOpen(i)} onMove={m => onChange(act(run, m, i))} live={live} />)}</ul>
+    {!all && list.length > FIRST && <button type="button" className="page-side clg-more" onClick={() => setAll(true)}>Show all {list.length}</button>}
+    <div className="page-folds"><Fold title="Class rankings" icon="chart" note={`You are ${ordinal(classRank(run))}`}><ol className="clg-list">{classRanking(run).map((c, n) => <li key={c.at} className={c.at === run.me ? 'me' : ''}><b>{n + 1}</b><SchoolBadge at={c.at} size={26} /><span>{school(c.at).short}</span><em>{c.stars.length ? `${c.stars.join(', ')} star${c.stars.length === 1 && c.stars[0] === 1 ? '' : 's'}` : 'Nobody yet'}</em></li>)}</ol></Fold>
       <Fold title="How recruiting works" icon="whistle" note="Offers, visits and signing day"><p>You have thirteen scholarships. Seniors leave, so their places are free next season, and you may have two more offers out than places.</p><p>Find out what a player cares about, then work on the ones your program suits. Calls and assistants help a little every week. A home visit helps once, a campus visit helps most when you win at home.</p><p>Some players decide early, others wait for signing day. A promised starting job is strong, but break it and recruits stop believing you.</p></Fold></div>
     {open != null && <RecruitSheet run={run} i={open} stars={stars[open]} live={live} onMove={m => onChange(act(run, m, open))} onClose={() => setOpen(null)} />}
   </>;
@@ -50,35 +50,35 @@ export function RecruitBoard({ run, onChange, onStaff }: { run: CollegeRun; onCh
 
 function RecruitRow({ run, i, stars, live, onOpen, onMove }: { run: CollegeRun; i: number; stars: number; live: boolean; onOpen: () => void; onMove: (m: Move) => void }) {
   const who = personOf(run.board[i]), to = run.commits[i], seen = scouting(run, i), mine = interest(run, i, run.me), gap = lead(run, i), best = mine - gap, move = live && to < 0 ? nextMove(run, i) : null, rival = suitors(run, i, 16).find(s => s.at !== run.me);
-  return <li className={`cc-recruit ${to === run.me ? 'mine' : ''}`}>
-    <button type="button" className="cc-recruit-main" onClick={onOpen} aria-label={`${who.name}, ${stars}-star ${who.pos}`}>
+  return <li className={`clg-recruit ${to === run.me ? 'mine' : ''}`}>
+    <button type="button" className="clg-recruit-main" onClick={onOpen} aria-label={`${who.name}, ${stars}-star ${who.pos}`}>
       <Face s={who.seed} at={to} />
-      <span className="cc-row-who"><strong>{who.name}</strong><small><Stars n={stars} /> {who.pos}, {shortPlace(who.place)}</small>
+      <span className="clg-row-who"><strong>{who.name}</strong><small><Stars n={stars} /> {who.pos}, {shortPlace(who.place)}</small>
         <small>Now {displayRatingRange(seen.now[0], seen.now[1])}, ceiling {displayRatingRange(seen.top[0], seen.top[1])}</small></span>
     </button>
-    {to >= 0 ? <span className="cc-recruit-to"><SchoolBadge at={to} size={30} /><small>{to === run.me ? 'Yours' : school(to).short}</small></span> : <span className="cc-recruit-heat">
+    {to >= 0 ? <span className="clg-recruit-to"><SchoolBadge at={to} size={30} /><small>{to === run.me ? 'Yours' : school(to).short}</small></span> : <span className="clg-recruit-heat">
       <small className={heat(gap)}>{standing(gap)}{run.pitches[i]?.offer ? '' : ', no offer'}</small>
       <Bar value={mine} mark={best} tone={heat(gap)} label={`Interest in you ${Math.round(mine)} of 100${rival ? `, ${school(rival.at).short} ${Math.round(rival.interest)}` : ''}`} />
     </span>}
-    {move && <button type="button" className="page-side cc-quick" onClick={() => onMove(move)} aria-label={`${SHORT[move]}: ${who.name}`}>{SHORT[move]}{MOVES[move].cost > 1 && <em>{MOVES[move].cost}</em>}</button>}
+    {move && <button type="button" className="page-side clg-quick" onClick={() => onMove(move)} aria-label={`${SHORT[move]}: ${who.name}`}>{SHORT[move]}{MOVES[move].cost > 1 && <em>{MOVES[move].cost}</em>}</button>}
   </li>;
 }
 
 function RecruitSheet({ run, i, stars, live, onMove, onClose }: { run: CollegeRun; i: number; stars: number; live: boolean; onMove: (m: Move) => void; onClose: () => void }) {
   const who = personOf(run.board[i]), seen = scouting(run, i), to = run.commits[i], pitch = run.pitches[i], k = pitch?.k ?? 0, list = suitors(run, i, 5), mine = interest(run, i, run.me), gap = lead(run, i), tone = heat(gap);
-  return <Modal label={who.name} onClose={onClose} className="arena-dialog cc-sheet">
+  return <Modal label={who.name} onClose={onClose} className="arena-dialog clg-sheet">
     <div className="arena-dialog-head"><h2>{who.name}</h2><button type="button" onClick={onClose}>Close</button></div>
-    <div className="cc-sheet-top"><Face s={who.seed} at={to} size={78} full /><div>
+    <div className="clg-sheet-top"><Face s={who.seed} at={to} size={78} full /><div>
       <p><Stars n={stars} /> {who.pos}, {height(who.height)}, {who.buildName}</p><p>{shortPlace(who.place)}</p>
-      <dl className="cc-ranges"><div><dt>Now</dt><dd>{displayRatingRange(seen.now[0], seen.now[1])}</dd></div><div><dt>Ceiling</dt><dd>{displayRatingRange(seen.top[0], seen.top[1])}</dd></div><div><dt>Decides</dt><dd>{k >= 1 ? decidesText(run, i) : 'Call him to find out'}</dd></div></dl>
-      {to < 0 && <div className="cc-recruit-heat"><small className={tone}>{standing(gap)}</small><Bar value={mine} mark={mine - gap} tone={tone} label={`Interest in you ${Math.round(mine)} of 100`} /></div>}
+      <dl className="clg-ranges"><div><dt>Now</dt><dd>{displayRatingRange(seen.now[0], seen.now[1])}</dd></div><div><dt>Ceiling</dt><dd>{displayRatingRange(seen.top[0], seen.top[1])}</dd></div><div><dt>Decides</dt><dd>{k >= 1 ? decidesText(run, i) : 'Call him to find out'}</dd></div></dl>
+      {to < 0 && <div className="clg-recruit-heat"><small className={tone}>{standing(gap)}</small><Bar value={mine} mark={mine - gap} tone={tone} label={`Interest in you ${Math.round(mine)} of 100`} /></div>}
     </div></div>
     <h3>What he cares about</h3>
-    <ul className="cc-wants">{wantsOf(run, i).map((w, n) => <li key={w.want}>{w.known ? <><span>{WANT_NAME[w.want]}{w.want === 'style' && `: ${OFFENSES[likes(who)[0]].name.toLowerCase()}`}</span><b className={`cc-grade g${w.grade}`}>{w.grade}</b></> : <><span>{n === 1 ? 'Something else. Call or scout him.' : 'One more thing. Scout or visit him.'}</span><b className="cc-grade">?</b></>}</li>)}</ul>
+    <ul className="clg-wants">{wantsOf(run, i).map((w, n) => <li key={w.want}>{w.known ? <><span>{WANT_NAME[w.want]}{w.want === 'style' && `: ${OFFENSES[likes(who)[0]].name.toLowerCase()}`}</span><b className={`clg-grade g${w.grade}`}>{w.grade}</b></> : <><span>{n === 1 ? 'Something else. Call or scout him.' : 'One more thing. Scout or visit him.'}</span><b className="clg-grade">?</b></>}</li>)}</ul>
     {live && to < 0 && <><h3>Your move <small>{run.pts} {run.pts === 1 ? 'action' : 'actions'} left</small></h3>
-      <div className="cc-moves">{MOVE_ORDER.filter(m => m !== 'drop' || pitch?.offer).filter(m => !(m === 'offer' && pitch?.offer)).map(m => { const no = blocked(run, m, i); return <button key={m} type="button" className={m === 'offer' ? 'page-main' : 'page-side'} disabled={!!no} onClick={() => onMove(m)}><strong>{MOVES[m].name}</strong><small>{no ?? MOVES[m].blurb}</small>{MOVES[m].cost > 0 && <em aria-label={`Costs ${MOVES[m].cost}`}>{MOVES[m].cost}</em>}</button>; })}</div>
+      <div className="clg-moves">{MOVE_ORDER.filter(m => m !== 'drop' || pitch?.offer).filter(m => !(m === 'offer' && pitch?.offer)).map(m => { const no = blocked(run, m, i); return <button key={m} type="button" className={m === 'offer' ? 'page-main' : 'page-side'} disabled={!!no} onClick={() => onMove(m)}><strong>{MOVES[m].name}</strong><small>{no ?? MOVES[m].blurb}</small>{MOVES[m].cost > 0 && <em aria-label={`Costs ${MOVES[m].cost}`}>{MOVES[m].cost}</em>}</button>; })}</div>
       <Tip>{`Your work so far is worth ${Math.round(effect(run, pitch))} points of his interest. The first visits and calls count most.`}</Tip></>}
     <h3>{to >= 0 ? `He chose ${school(to).short}` : 'Who he likes'}</h3>
-    <ul className="cc-suitors">{list.map(s => <li key={s.at} className={s.at === run.me ? 'me' : ''}><SchoolBadge at={s.at} size={26} /><span>{school(s.at).short}<small>{s.offer ? 'Offer out' : s.at === run.me ? 'No offer yet' : 'Watching'}</small></span><Bar value={s.interest} label={`${Math.round(s.interest)} of 100`} tone={s.at === run.me ? 'mine' : ''} /><b>{Math.round(s.interest)}</b></li>)}</ul>
+    <ul className="clg-suitors">{list.map(s => <li key={s.at} className={s.at === run.me ? 'me' : ''}><SchoolBadge at={s.at} size={26} /><span>{school(s.at).short}<small>{s.offer ? 'Offer out' : s.at === run.me ? 'No offer yet' : 'Watching'}</small></span><Bar value={s.interest} label={`${Math.round(s.interest)} of 100`} tone={s.at === run.me ? 'mine' : ''} /><b>{Math.round(s.interest)}</b></li>)}</ul>
   </Modal>;
 }

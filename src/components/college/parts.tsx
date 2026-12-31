@@ -20,14 +20,14 @@ export const upside = (p: number) => (p >= 84 ? 'Pro star' : p >= 74 ? 'Pro star
 const light = (hex: string) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114) > 150; };
 
 /** A school's two colors and the ink that reads on the first. */
-export const schoolColors = (at: number) => { const s = school(at); return { '--cc-a': s.primary, '--cc-b': s.secondary, '--cc-ink': light(s.primary) ? '#10141b' : '#ffffff' } as CSSProperties; };
+export const schoolColors = (at: number) => { const s = school(at); return { '--clg-a': s.primary, '--clg-b': s.secondary, '--clg-ink': light(s.primary) ? '#10141b' : '#ffffff' } as CSSProperties; };
 /** A school's colors and letters. No logos. */
 export function SchoolBadge({ at, size = 34 }: { at: number; size?: number }) {
   const s = school(at);
-  return <span className="cc-badge" aria-hidden="true" style={{ ...schoolColors(at), width: size, height: size, fontSize: Math.round(size * (s.abbr.length > 3 ? 0.27 : 0.34)) } as CSSProperties}>{s.abbr}</span>;
+  return <span className="clg-badge" aria-hidden="true" style={{ ...schoolColors(at), width: size, height: size, fontSize: Math.round(size * (s.abbr.length > 3 ? 0.27 : 0.34)) } as CSSProperties}>{s.abbr}</span>;
 }
 export function Stars({ n, of = 'star recruit' }: { n: number; of?: string }) {
-  return <span className="cc-stars" role="img" aria-label={`${n}-${of}`}>{Array.from({ length: n }, (_, i) => <PixelIcon key={i} name="star" size={12} />)}</span>;
+  return <span className="clg-stars" role="img" aria-label={`${n}-${of}`}>{Array.from({ length: n }, (_, i) => <PixelIcon key={i} name="star" size={12} />)}</span>;
 }
 export const ProgramStars = ({ prestige }: { prestige: number }) => <Stars n={programStars(prestige / 10)} of="star program" />;
 
@@ -37,12 +37,12 @@ export function Face({ s, at, size = 44, full }: { s: number; at?: number; size?
   return <PlayerAvatar playerId={who.name} title="" primaryColor={c?.primary ?? '#4a5568'} secondaryColor={c?.secondary ?? '#a0aec0'} jerseyNumber={full ? who.number : undefined} heightInches={full ? who.height : undefined} mode={full ? 'full' : 'portrait'} size={size} />;
 }
 export function Bar({ value, mark, label, tone = '' }: { value: number; mark?: number; label: string; tone?: string }) {
-  return <span className={`cc-bar ${tone}`} role="img" aria-label={label}><i style={{ width: `${Math.max(2, Math.min(100, value))}%` }} />{mark != null && <b style={{ left: `${Math.max(0, Math.min(100, mark))}%` }} />}</span>;
+  return <span className={`clg-bar ${tone}`} role="img" aria-label={label}><i style={{ width: `${Math.max(2, Math.min(100, value))}%` }} />{mark != null && <b style={{ left: `${Math.max(0, Math.min(100, mark))}%` }} />}</span>;
 }
 /** A cap on the table on signing day. */
 export function Cap({ at, on }: { at: number; on?: boolean }) {
   const s = school(at);
-  return <span className={`cc-cap ${on ? 'on' : ''}`}>
+  return <span className={`clg-cap ${on ? 'on' : ''}`}>
     <svg viewBox="0 0 22 13" width={88} height={52} shapeRendering="crispEdges" aria-hidden="true">
       <path fill="#0b1018" d="M6 0H14V1H16V2H17V4H18V8H22V11H20V12H12V11H3V10H1V6H2V3H3V2H4V1H6Z" />
       <path fill={s.primary} d="M6 1H14V2H16V4H17V9H2V6H3V3H4V2H6Z" />
@@ -62,18 +62,18 @@ export function PlayerRow({ run, p, on, onClick, side, note }: { run: CollegeRun
   const who = personOf(p.s), mood = happiness(run, p), low = mood < 50;
   const body = <>
     <Face s={p.s} at={run.me} />
-    <span className="cc-row-who"><strong>{who.name}</strong><small>{who.pos}, {YEAR_SHORT[p.y]}, {upside(p.p)}</small><small>{note ?? <>{lineText(p)}{p.l?.[0] ? `, ${one(perGame(p.l).min)} min` : ''}</>}</small></span>
-    <span className="cc-row-side">{side ?? <><b className="cc-ovr">{rating(p.o)}</b><small className={low ? 'bad' : ''}>{moodWord(mood)}</small></>}</span>
+    <span className="clg-row-who"><strong>{who.name}</strong><small>{who.pos}, {YEAR_SHORT[p.y]}, {upside(p.p)}</small><small>{note ?? <>{lineText(p)}{p.l?.[0] ? `, ${one(perGame(p.l).min)} min` : ''}</>}</small></span>
+    <span className="clg-row-side">{side ?? <><b className="clg-ovr">{rating(p.o)}</b><small className={low ? 'bad' : ''}>{moodWord(mood)}</small></>}</span>
   </>;
-  return onClick ? <button type="button" className="cc-row" aria-pressed={!!on} onClick={onClick}>{body}</button> : <div className="cc-row">{body}</div>;
+  return onClick ? <button type="button" className="clg-row" aria-pressed={!!on} onClick={onClick}>{body}</button> : <div className="clg-row">{body}</div>;
 }
 export function Chips({ items, label }: { label: string; items: [value: ReactNode, name: string][] }) {
   return <dl className="page-chips" aria-label={label}>{items.map(([v, n]) => <div key={n}><dt>{n}</dt><dd>{v}</dd></div>)}</dl>;
 }
 /** A choice between a few ways: a card each, one is on. */
 export function Choices<T extends string>({ label, options, value, onPick }: { label: string; value: T; onPick: (id: T) => void; options: { id: T; name: string; note: ReactNode; extra?: ReactNode }[] }) {
-  return <div className="cc-choices" role="radiogroup" aria-label={label}>{options.map(o => <button key={o.id} type="button" role="radio" aria-checked={o.id === value} className="cc-choice" onClick={() => onPick(o.id)}><strong>{o.name}</strong><small>{o.note}</small>{o.extra}</button>)}</div>;
+  return <div className="clg-choices" role="radiogroup" aria-label={label}>{options.map(o => <button key={o.id} type="button" role="radio" aria-checked={o.id === value} className="clg-choice" onClick={() => onPick(o.id)}><strong>{o.name}</strong><small>{o.note}</small>{o.extra}</button>)}</div>;
 }
 export function Card({ title, note, children, className = '' }: { title: string; note?: ReactNode; children: ReactNode; className?: string }) {
-  return <section className={`cc-card ${className}`} aria-label={title}><header><h2>{title}</h2>{note && <small>{note}</small>}</header>{children}</section>;
+  return <section className={`clg-card ${className}`} aria-label={title}><header><h2>{title}</h2>{note && <small>{note}</small>}</header>{children}</section>;
 }
