@@ -74,7 +74,7 @@ function titleOf(part: Element): string | null {
   if (!head || !visible(head)) return null;
   if (head !== part && head.getBoundingClientRect().top - part.getBoundingClientRect().top > 90) return null;
   const own = [...head.childNodes].filter(n => n.nodeType === 3 || !(n as Element).matches?.('small, .badge, button, select')).map(n => n.textContent).join(' ').replace(/\s+/g, ' ').trim() || text(head);
-  const name = own.split(/ · | — |: /)[0].slice(0, 28).trim();
+  const name = own.split(/ · | — |: /)[0].trim().replace(/^(.{12,28})\s.*$/, (all, start) => all.length > 28 ? start : all);
   return (name === name.toUpperCase() && name.length > 4 ? name[0] + name.slice(1).toLowerCase() : name) || null;
 }
 
@@ -165,6 +165,23 @@ function dress(page: HTMLElement) {
   for (const [el, name, value] of marks) el.setAttribute(name, value);
 }
 
+/** A mode's main button that starts out below the screen is held just above the bar until you scroll to it. */
+function dock(page: HTMLElement) {
+  if (page.matches('.ph-main') || page.querySelector('.career-dashboard, .create-go, .first-game')) return;
+  const bottom = window.innerHeight - (document.documentElement.classList.contains('phone-up') ? 64 : 0);
+  const main = [...page.querySelectorAll<HTMLElement>(`${ACT}, .hunt-stop`)].filter(b => visible(b) && !b.closest('[data-ph-off-part], details, .page-banner'));
+  let held: HTMLElement | null = null;
+  const old = page.querySelector<HTMLElement>('[data-ph-dock]');
+  if (old && visible(old) && main.some(b => old.contains(b))) held = old;
+  else if (main.length && main.every(b => b.getBoundingClientRect().top + window.scrollY > bottom - 30)) {
+    let row: HTMLElement = main[0];
+    while (row.parentElement && row.parentElement !== page && row.parentElement.offsetHeight < 150) row = row.parentElement;
+    if (row.offsetHeight < 150) held = row;
+  }
+  if (old && old !== held) put(old, 'data-ph-dock', false);
+  if (held) put(held, 'data-ph-dock', true);
+}
+
 function tidy() {
   const screen = window.innerHeight;
   for (const [list, more] of lists) if (!list.isConnected || !more.isConnected && !list.parentElement) { more.remove(); lists.delete(list); }
@@ -179,8 +196,9 @@ function tidy() {
         // More of the page may have arrived since: the parts then belong to a bigger piece of it.
         const column = findColumn(page);
         if (column && column !== known && column.contains(known)) { dropColumn(known); tidyColumn(column); } else tidyColumn(known);
-      } else if (page.scrollHeight > screen * 2 && !page.querySelector('[data-ph-own], .ph-panes')) { const column = findColumn(page); if (column) tidyColumn(column); }
+      } else if (page.scrollHeight > (page.matches('.ph-main') ? screen * 2 : Math.max(screen * 2, 1500)) && !page.querySelector('[data-ph-own], .ph-panes')) { const column = findColumn(page); if (column) tidyColumn(column); }
     }
+    if (page.matches(PAGE)) dock(page);
     for (const list of page.querySelectorAll<HTMLElement>('tbody, ul, ol, div, section')) {
       if (list.hasAttribute('data-ph-host') || list.closest(OWN)) continue;
       if (lists.has(list)) { tidyList(list); continue; }
@@ -212,6 +230,6 @@ export function startTidy(): () => void {
     if (--running) return;
     lists.clear(); columns.clear();
     document.querySelectorAll('[data-ph-host]').forEach(el => el.remove());
-    for (const name of ['data-ph-off', 'data-ph-off-part', 'data-ph-title', 'data-ph-column', 'data-ph-long', 'data-ph-print', 'data-ph-panel', 'data-ph-name']) document.querySelectorAll(`[${name}]`).forEach(el => el.removeAttribute(name));
+    for (const name of ['data-ph-off', 'data-ph-off-part', 'data-ph-title', 'data-ph-column', 'data-ph-long', 'data-ph-print', 'data-ph-panel', 'data-ph-name', 'data-ph-dock']) document.querySelectorAll(`[${name}]`).forEach(el => el.removeAttribute(name));
   };
 }

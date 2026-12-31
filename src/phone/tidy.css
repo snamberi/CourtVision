@@ -82,7 +82,8 @@ html.phone:not(#_) {
   & .page-banner.has-corner .page-banner-copy { display: grid; gap: 1px; max-width: 76%; padding: 9px 10px 9px 12px; }
   & .page-banner.has-corner :is(h1, h2) { font-size: 20px; line-height: 1.15; }
   & .page-banner.has-corner .page-banner-note { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-  & .page-banner.has-corner .page-banner-actions { margin-top: 6px; }
+  & .page-banner.has-corner .page-banner-copy:has(> .page-banner-actions) { grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; max-width: none; & > * { grid-column: 1; } }
+  & .page-banner.has-corner .page-banner-copy > .page-banner-actions { grid-column: 2; grid-row: 1 / span 4; align-self: center; flex-wrap: nowrap; margin: 0; & button { max-width: 132px; padding-inline: 12px; font-size: 13.5px; } }
   & .page-jumps { display: none; }
   & .difficulty-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
   & .difficulty-card { min-height: 0; }
@@ -126,3 +127,52 @@ html.phone-side:not(#_) {
   & .profile-quickstats-grid { grid-column: 3; margin: 0; } & .profile-header-actions { grid-column: 3; margin-top: 8px; }
   & .gbs-scoreboard { grid-template-columns: 130px 130px minmax(0, 1fr); align-items: center; & :is(.gbs-linescore, .gbs-controls) { grid-column: 3; } & .gbs-team { grid-row: 1 / span 2; } }
 }
+
+/* The older modes read their colours and type from older names: on a phone all of them point at the menu's. */
+html.phone:not(#_) body :is(main, .hunt, .extras-room, .cv-modal) {
+  --bg: var(--menu-page);
+  --panel: var(--menu-surface);
+  --panel-2: var(--menu-raised);
+  --panel-3: var(--menu-raised);
+  --line: var(--menu-line);
+  --line-strong: var(--menu-line);
+  --line-bright: var(--menu-muted);
+  --text: var(--menu-text);
+  --text-dim: var(--menu-muted);
+  --court: var(--menu-text);
+  --amber: var(--menu-accent);
+  --amber-bright: var(--menu-accent);
+  --shadow: none;
+  --cv-bg: var(--menu-page);
+  --cv-surface: var(--menu-surface);
+  --cv-surface-raised: var(--menu-raised);
+  --cv-border: var(--menu-line);
+  --cv-text: var(--menu-text);
+  --cv-text-muted: var(--menu-muted);
+  --cv-orange: var(--menu-accent);
+  --cv-gold: var(--menu-accent);
+  --font-ui: var(--menu-font);
+  --font-pixel: var(--menu-font);
+  --font-data: var(--menu-font);
+  --ff-body: var(--menu-font);
+  --ff-display: var(--menu-font);
+}
+html.phone:not(#_) {
+  /* Players on small cards: the name fits before it breaks. */
+  & :is(.cat-tile:nth-child(n), .cat-tile *, .cv-grid-label *, .street-pick :is(b, strong)) { font-size: 12px !important; min-width: 0; line-height: 1.2; overflow-wrap: break-word; hyphens: auto; letter-spacing: -.02em; }
+  & .menu-picker { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; & select { flex: 1; min-width: 0; } }
+}
+
+/* The main button of a mode, held above the bar while its place is further down. */
+html.phone:not(#_) [data-ph-dock] { position: sticky; z-index: 7; bottom: calc(var(--ph-bar) + var(--ph-safe-b) + 8px); filter: drop-shadow(0 -6px 14px var(--menu-page)); }
+html.phone-side:not(#_) [data-ph-dock] { bottom: 8px; }
+/* Turned, a run has its action on the left and the team or the season on the right. */
+html.phone-side:not(#_) {
+  & .p820-draft { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+  & .p820-season { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-auto-rows: min-content; gap: 10px 12px; align-items: start;
+    & > :is(.p820-scoreboard, .p820-dots, .p820-next) { grid-column: 1; margin: 0; }
+    & > :not(.p820-scoreboard, .p820-dots, .p820-next) { grid-column: 2; }
+    & > .ph-tidy-parts { grid-row: 1; position: static; flex-direction: row; margin: 0; padding: 0; overflow-x: auto; & button { white-space: nowrap; } }
+    & > .ph-tidy-parts ~ :not(.p820-scoreboard, .p820-dots, .p820-next) { grid-row: 2 / span 30; } }
+}
+html.phone:not(#_) .hunt-stop { min-height: 54px; border: 0; border-radius: 14px; background: var(--menu-accent); color: var(--menu-on-accent); font: 750 18px/1.2 var(--menu-font); }

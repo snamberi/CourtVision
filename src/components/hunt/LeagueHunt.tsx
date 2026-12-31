@@ -1,3 +1,5 @@
+import { usePhone } from '../../phone/screen';
+import { Segments } from '../../phone/Segments';
 import { displayRating } from '../../simulation/engine/overall';
 import { MenuHeading } from '../menu/MenuScreen';
 import '../modeRooms.css';
@@ -400,7 +402,10 @@ function HuntBase({ h, run, onRun, onPlay, onAbandon }: { h: NbaHistory; run: Hu
   const mine = new Set(run.squad.map(id => pool.byId.get(id)?.playerId));
   const theirs = team.roster.map(id => pool.byId.get(id)!).filter(c => c && !mine.has(c.playerId)).slice(0, SLOTS.length);
   const odds = ours - them;
-  return <section className="hunt-base">
+  // On a phone one part of the base shows at a time, with PLAY always in reach.
+  const phone = usePhone(), [part, setPart] = useState<'team' | 'road' | 'shop' | 'coach'>('team');
+  return <section className="hunt-base" data-ph-own={phone ? part : undefined}>
+    {phone && <Segments label="Your base" items={[{ id: 'team' as const, label: 'Team' }, { id: 'road' as const, label: 'Road' }, { id: 'shop' as const, label: 'Shop', badge: shop ? run.coins : undefined }, { id: 'coach' as const, label: 'Boosts' }]} current={part} onPick={setPart} />}
     <div className="hunt-base-road"><HuntMap h={h} run={run} /></div>
     {run.note && <p className="hunt-note" role="status">{run.note}</p>}
     <div className="hunt-base-grid">
