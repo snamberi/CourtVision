@@ -113,7 +113,8 @@ export function parseNbaHistory(bytes: Uint8Array): NbaHistory {
     allStarMvp: raw.allStarMvp.map(r => ({ season: r[0] as number, player: r[1] as number })),
     champions: raw.champions.map(r => { const [season, champion, runnerUp, result, finalsMvp, roster] = r as [number, string, string, string, number | null, number[]];
       return { season, champion, runnerUp, result, finalsMvp, rosterCredit: roster }; }),
-    coachOfYear: raw.coachOfYear.map(r => ({ season: r[0] as number, coach: r[1] as string, team: r[2] as string })),
+    // The 1987 winner is misspelt in the source.
+    coachOfYear: raw.coachOfYear.map(r => ({ season: r[0] as number, coach: r[1] === 'Mike Shuler' ? 'Mike Schuler' : r[1] as string, team: r[2] as string })),
     drafts: raw.drafts.map(r => { const [year, league, pick, round, team, player, name, college] = r as [number, string, number | null, number | null, string, number | null, string, string | null];
       return { year, league, pick, round, team, player, name, college }; }),
     ratings: raw.ratings.map(r => { const [player, season, ovr, source] = r as [number, number, number, string]; return { player, season, ovr, source }; }),

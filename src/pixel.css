@@ -937,6 +937,9 @@ fieldset.development-controls { border: 1px solid var(--line-strong); padding: 1
 .archive-pager { display: flex; gap: 10px; align-items: center; justify-content: flex-end; margin-top: 8px; font-family: var(--font-data); }
 .archive-player { padding: 6px 2px; }
 .archive-player p { margin: 4px 0 8px; }
+.archive-coach-seasons { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 16px; margin: 6px 2px; padding: 0; list-style: none; }
+.real-jobs h4 { margin: 12px 0 4px; }
+.real-jobs ul { margin: 4px 0 0; padding-left: 18px; }
 @media (max-width: 560px) { .archive-controls .db-search { min-width: 0; width: 100%; } .archive-pager { justify-content: space-between; } }
 
 /* ---- Ads: a Google unit stays collapsed until an ad actually arrives (no empty frame that flashes and vanishes) ---- */

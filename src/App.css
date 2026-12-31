@@ -2273,6 +2273,8 @@ a.ad-creative:hover .ad-cta { background: var(--c-bg-ff8f3c, #ff8f3c); }
 .series-preview-line b { color: var(--c-fg-ffd166, #ffd166); }
 /* Coach identity on the dashboard. */
 .coach-identity { margin: 0 0 12px; padding: 10px 12px; border: 2px solid var(--c-border-2a3546, #2a3546); background: var(--c-bg-121926, #121926); }
+.coach-identity-name { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; margin: 6px 0 2px; }
+.coach-identity-name b { font-size: 1.05rem; }
 .coach-identity-system { margin: 4px 0; }
 .coach-identity-tags { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; padding: 0; }
 .coach-identity-tags li { padding: 2px 8px; font-size: .78rem; border: 1px solid var(--c-border-4da3ff, #4da3ff); color: var(--c-fg-4da3ff, #4da3ff); }

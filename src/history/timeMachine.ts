@@ -6,6 +6,7 @@ import { calculateOverall } from '../simulation/engine/overall';
 import { RNG } from '../simulation/engine/rng';
 import { cardPool, cardPlayer } from '../hunt/cards';
 import { huntTeams, teamLabel, type HuntTeam } from '../hunt/teams';
+import { headCoachOf, realCoachIdentity } from './realCoaches';
 
 /*
  * Time Machine (a Franchise challenge): take any real team-season from NBA history (the 1996 Bulls, the 2016
@@ -62,7 +63,11 @@ export function applyTimeMachine(h: NbaHistory, league: League, extras: GMLeague
   for (const p of travellers) contracts[p.playerId] = { playerId: p.playerId, teamId: replaceTeamId, annualSalary: computeAskingSalary(calculateOverall(p), extras.capSettings), yearsRemaining: 2 + rng.nextInt(3), playerOption: false, teamOption: false };
   const displaced = target.seasons.map(s => ({ ...s, teamId: null }));
   const sameFranchise = defaultReplacement(h, team, Number((season || '0').slice(0, 4))) === replaceTeamId;
-  const renamed: LeagueTeam = { ...target, seasons: travellers, ...(sameFranchise ? {} : { name: team.name }) };
+  // The travellers bring their own head coach, as he was that year. If he already has a bench in the season they land in, his name carries the year.
+  const coachName = headCoachOf(team.abbr, team.end);
+  const busy = coachName != null && league.teams.some(t => t.teamId !== replaceTeamId && t.coachIdentity?.coachId === coachName);
+  const coach = coachName ? { ...realCoachIdentity(coachName, team.end), hiredSeason: season, ...(busy ? { coachId: `${coachName} (${team.end})` } : {}) } : target.coachIdentity;
+  const renamed: LeagueTeam = { ...target, seasons: travellers, coachIdentity: coach, ...(sameFranchise ? {} : { name: team.name }) };
   const info: TimeMachineInfo = { from: team.id, fromLabel: teamLabel(team), year: Number((season || '0').slice(0, 4)), teamId: replaceTeamId, replaced: target.name };
   return {
     league: { ...league, teams: league.teams.map(t => (t.teamId === replaceTeamId ? renamed : t)), timeMachine: info },

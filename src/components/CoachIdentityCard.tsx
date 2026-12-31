@@ -24,12 +24,13 @@ export function CoachIdentityCard({ league, teamId, onCoaching }: { league: Leag
       const i = sorted.findIndex(r => r.teamId === teamId);
       return i < 0 ? null : i + 1;
     };
-    return { coach: c, tags, pace: rank('pace'), threes: rank('tpmPg'), defense: rank('drtg', true), teams: rows.length };
+    return { coach: c, head: team.coachIdentity, tags, pace: rank('pace'), threes: rank('tpmPg'), defense: rank('drtg', true), teams: rows.length };
   }, [league, teamId]);
   if (!view) return null;
   const { coach: c } = view;
   return <section className="coach-identity" aria-label="Coach identity">
     <span className="pixel-eyebrow">COACH IDENTITY</span>
+    {view.head && <p className="coach-identity-name"><b>{view.head.coachId}</b>{view.head.careerWins + view.head.careerLosses > 0 && <span>{view.head.careerWins}–{view.head.careerLosses} career{view.head.championships ? ` · ${view.head.championships} title${view.head.championships === 1 ? '' : 's'}` : ''}</span>}</p>}
     <p className="coach-identity-system"><b>{OFFENSE[c.offensiveSystem ?? 'balanced']}</b> · <b>{DEFENSE[c.defensiveScheme ?? 'man']}</b></p>
     <ul className="coach-identity-tags">{view.tags.map(t => <li key={t}>{t}</li>)}</ul>
     {view.teams > 0 && view.pace && <p className="hint-text">On the floor: {ord(view.pace)} in pace, {ord(view.threes!)} in threes made, {ord(view.defense!)} in defense (of {view.teams}).</p>}

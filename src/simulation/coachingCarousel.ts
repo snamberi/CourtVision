@@ -5,6 +5,8 @@ import { calculateOverall } from './engine/overall';
 import { RNG } from './engine/rng';
 import { stableSeed } from './coachingModel';
 import { poachAssistants } from './staffPoaching';
+import type { CoachIdentity } from './coaching';
+import { headCoachOf, LAST_BENCH_SEASON, realCoachIdentity } from '../history/realCoaches';
 
 /*
  * The coaching carousel: AI owners judge their head coach against what the roster should do, and fire the ones
@@ -119,11 +121,58 @@ function fillVacancies(league: League, season: string, order: number, midseason:
   return { league: filled, events };
 }
 
+/** Leagues with historical rosters follow the real benches too, for as long as the coaches are on record: the season's END year, or null. */
+export function realBenchSeason(league: Pick<League, 'historical' | 'season'>): number | null {
+  const end = Number(league.season) + 1;
+  return league.historical?.forceRosters && end >= 1947 && end <= LAST_BENCH_SEASON + 1 ? end : null;
+}
+
+/**
+ * Historical rosters, on the bench: every AI team opens the season with the head coach it really had (the one who
+ * coached the most of that season). A coach who moves takes his record in this league with him; one your own team
+ * employs stays yours, and that team keeps the coach it has.
+ */
+function realBenches(league: League, end: number, userTeamId: string | null, previousHeads?: Map<string, string | undefined>): League {
+  const season = league.season ?? '', own = league.historical?.userTeamToo ? null : userTeamId;
+  const yours = (t: LeagueTeam) => t.teamId === own || t.teamId === league.owner?.teamId;
+  const taken = new Set(league.teams.filter(yours).flatMap(t => [t.coachIdentity, ...Object.values(t.staff ?? {})]).flatMap(c => (c ? [c.coachId] : [])));
+  const wanted = new Map<string, string>();
+  for (const t of league.teams) { const name = yours(t) ? null : headCoachOf(t.teamId, end); if (name && !taken.has(name)) wanted.set(t.teamId, name); }
+  const names = new Set(wanted.values());
+  const known = new Map<string, CoachIdentity>();
+  for (const t of league.teams) if (!yours(t)) for (const c of [t.coachIdentity, ...Object.values(t.staff ?? {})]) if (c && names.has(c.coachId)) known.set(c.coachId, c);
+  for (const c of league.staffMarket ?? []) if (names.has(c.coachId) && !known.has(c.coachId)) known.set(c.coachId, c);
+  const free: CoachIdentity[] = [];
+  const events: CarouselEvent[] = [];
+  const teams = league.teams.map(t => {
+    if (yours(t)) return t;
+    const want = wanted.get(t.teamId), staff = { ...t.staff };
+    for (const role of ['offense', 'defense', 'development', 'trainer'] as const) if (staff[role] && names.has(staff[role]!.coachId)) delete staff[role];
+    if (!want || t.coachIdentity?.coachId === want) {
+      // His real job went to someone else's bench, but he is wanted elsewhere: the vacancy is filled below.
+      return { ...t, staff, coachIdentity: !want && t.coachIdentity && names.has(t.coachIdentity.coachId) ? undefined : t.coachIdentity };
+    }
+    if (t.coachIdentity && !names.has(t.coachIdentity.coachId)) free.push(t.coachIdentity);
+    const base = enrichCoach(known.get(want) ?? { ...realCoachIdentity(want, end), hiredSeason: season }, 'head');
+    const back = previousHeads?.get(t.teamId) === want; // same coach, new contract
+    const history = back ? base.profile!.history.map((h, i, all) => (i === all.length - 1 && h.teamId === t.teamId ? { teamId: h.teamId, role: h.role, from: h.from } : h))
+      : [...base.profile!.history.map(h => (h.to ? h : { ...h, to: season })), { teamId: t.teamId, role: 'head' as const, from: season }];
+    const head: CoachIdentity = { ...base, hiredSeason: back ? base.hiredSeason : season, contract: { ...base.contract, yearsRemaining: Math.max(2, base.contract.yearsRemaining) }, profile: { ...base.profile!, preferredRole: 'head', history } };
+    const before = previousHeads?.get(t.teamId) ?? t.coachIdentity?.coachId;
+    if (!back) events.push({ season, kind: 'hired', teamId: t.teamId, coachId: want, order: events.length, detail: before && before !== want ? `Takes over from ${before}, as it really happened.` : 'As it really happened.' });
+    return { ...t, staff, coachIdentity: head };
+  });
+  const market = [...(league.staffMarket ?? []).filter(c => !names.has(c.coachId)), ...free.map(c => (c.profile ? { ...c, profile: { ...c.profile, history: c.profile.history.map(h => (h.to ? h : { ...h, to: season })) } } : c))];
+  return record(ensureHeadCoaches({ ...league, teams, staffMarket: market }, own, season), events);
+}
+
 /**
  * Offseason: AI owners review their head coaches after the season (call once the new season's history record
  * exists). Firings are rolled per team from the hot seat; champions and first-year coaches are safe.
  */
 export function offseasonCarousel(league: League, previousSeason: string, userTeamId: string | null, previousHeads?: Map<string, string | undefined>): League {
+  const real = realBenchSeason(league);
+  if (real) return realBenches(league, real, userTeamId, previousHeads);
   const last = league.franchiseHistory?.find(r => r.season === previousSeason)?.teamSeasons;
   if (!last?.length) return league;
   const rng = new RNG(stableSeed(`${previousSeason}:carousel`));
@@ -164,7 +213,7 @@ export function offseasonCarousel(league: League, previousSeason: string, userTe
  * candidate on the market takes over as interim. At most three mid-season firings a season.
  */
 export function midseasonCarousel(league: League, userTeamId: string | null, seed: number): League {
-  if ((league.seasonPhase ?? 'regular_season') !== 'regular_season') return league;
+  if ((league.seasonPhase ?? 'regular_season') !== 'regular_season' || realBenchSeason(league)) return league;
   const season = league.season ?? '';
   const already = (league.coachingCarousel?.events ?? []).filter(e => e.season === season && e.midseason && e.kind === 'fired');
   if (already.length >= MIDSEASON_MAX_FIRINGS) return league;

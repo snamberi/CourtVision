@@ -180,7 +180,7 @@ export function FranchiseCreate({ onBack, onStart, busy = null, initial = 'free'
         {historical && <section aria-labelledby="create-step-real"><h3 id="create-step-real">Real players</h3>
         <div className="create-toggles">
           <Toggle on={realDevelopment} set={setRealDevelopment} title="Real player development" blurb={realDevelopment ? 'Real players rise and decline along their real careers.' : "Real players develop through Court Vision's own systems."} />
-          <Toggle on={forceRosters} set={setForceRosters} title="Historical rosters" blurb={forceRosters ? 'Every AI team takes the floor with its real roster each season, real trades included, until the data runs out. They make no other trades.' : 'Rosters start real, then change through your league.'} />
+          <Toggle on={forceRosters} set={setForceRosters} title="Historical rosters" blurb={forceRosters ? 'Every AI team takes the floor with its real roster and head coach each season, real trades included, until the data runs out. They make no other trades.' : 'Rosters start real, then change through your league.'} />
           {forceRosters && <Toggle on={userTeamToo} set={setUserTeamToo} title="Your team too" blurb={userTeamToo ? 'Your team also resets to its real roster every season and makes its real trades. Your own signings and draft picks will not stay.' : 'Your team is yours: it keeps whoever you draft, sign and trade for.'} />}
           <Toggle on={allPlayers} set={setAllPlayers} title="Every real player" blurb={allPlayers ? `Players who retired before the ${seasonName(historyYear)} season are in, with their careers and honours.` : 'Only players active at the start (and those to come).'} />
         </div>

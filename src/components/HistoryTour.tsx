@@ -18,8 +18,8 @@ export function HistoryTour({ league, onNavigate, onClose }: { league: League; o
       ? `Every real player's ratings follow his real season-by-season career, so a rookie becomes a star when he really did. Training can't change that; minutes, morale and familiarity still matter.`
       : 'Real Player Development is off: real players grow through your coaching and training like everyone else.', tab: 'leagueSettings', sub: 'rules', go: 'League settings' },
     { title: 'Rosters', text: meta.forceRosters
-      ? `Historical rosters is on: every AI team takes the floor with its real roster each season, real trades included.${meta.userTeamToo ? ' Your team follows its real roster too.' : ' Your team is yours.'}`
-      : 'Rosters started real and now change through your league: trades, signings and drafts are up to the GMs, you included.', tab: 'roster', go: 'Roster' },
+      ? `Historical rosters is on: every AI team takes the floor with its real roster and its real head coach each season, real trades included.${meta.userTeamToo ? ' Your team follows its real roster too.' : ' Your team is yours.'}`
+      : 'Rosters and head coaches started real and now change through your league: trades, signings, drafts and coaching jobs are up to the teams, you included.', tab: 'roster', go: 'Roster' },
     { title: 'Each era plays like itself', text: league.settings.yearAccurate
       ? 'Seasons take their real length and pace. With era rules on, there is no 3-point line before the 1980 season, hand-checking through 2004, and as many threes as teams really took.'
       : 'This league plays every season by today\'s rules.', tab: 'leagueSettings', sub: 'rules', go: 'Era settings' },

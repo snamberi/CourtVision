@@ -215,6 +215,8 @@
 .franchise-team-picker label { display: grid; gap: 6px; font-weight: 650; }
 .franchise-team-picker select { width: 100%; max-width: none; }
 .franchise-team-picker > button { justify-self: start; }
+.franchise-team-coach { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 4px 0; }
+.franchise-team-coach small { color: var(--menu-muted); font-size: 12px; }
 .franchise-team-preview h2 { font-size: 16px; }
 .franchise-team-preview ul { margin: 6px 0 0; padding: 0; list-style: none; }
 .franchise-team-preview li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-block: 6px; border-bottom: 1px solid var(--menu-line); }

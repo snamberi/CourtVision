@@ -1,4 +1,5 @@
-import { hotSeats } from './coachingCarousel';
+import { hotSeats, realBenchSeason } from './coachingCarousel';
+import { coachesBetweenJobs, firstTimeHeadCoaches, isRealCoach, realCoachIdentity, realCoachBorn } from '../history/realCoaches';
 import { defaultCoachTendencies } from './league';
 import type { League, LeagueTeam } from './league';
 import { generateCoachIdentity, type CoachIdentity } from './coaching';
@@ -15,7 +16,7 @@ export function enrichCoach(coach:CoachIdentity,role:StaffRole,teamId?:string):C
   return {...coach,profile:{attributes,specialties:[SPECIALTIES[rng.nextInt(SPECIALTIES.length)]],preferredRole:role,
     offense:coach.playingStyle ? ((coach.playingStyle.threePointFrequency ?? 0) >= 65 ? 'pace-space' : (coach.playingStyle.postFrequency ?? 0) >= 55 ? 'post' : 'motion') : ['balanced','motion','pace-space','post','pick-roll','isolation'][rng.nextInt(6)],defense:['man','switch','zone','pressure','drop'][rng.nextInt(5)],
     personality:(['patient','demanding','collaborative'] as const)[rng.nextInt(3)],leadership:(['teacher','tactician','motivator'] as const)[rng.nextInt(3)],
-    priority:(['salary','contender','facilities','authority'] as const)[rng.nextInt(4)],experience:0,playoffWins:0,playoffLosses:0,coyAwards:0,
+    priority:(['salary','contender','facilities','authority'] as const)[rng.nextInt(4)],experience:0,playoffWins:0,playoffLosses:0,coyAwards:coach.coyBefore??0,
     history:teamId?[{teamId,role,from:coach.hiredSeason}]:[],staffRelationships:{},developmentHistory:[]}};
 }
 export function staffMembers(team:LeagueTeam):{role:StaffRole;coach:CoachIdentity}[]{
@@ -41,7 +42,9 @@ export function initializeCoaching(league:League,userTeamId=league.coachingUserT
   return {...t,coach:t.coach??defaultCoachTendencies(),coachIdentity:head,staff,coachingControl:t.coachingControl??newControl(t.teamId===userTeamId),seasons:t.seasons.map(p=>p.training?p:{...p,training:initialTraining(p,t)})};
  });
  let market=league.staffMarket;
- if(!market){const rng=new RNG(stableSeed(season+':market'));market=Array.from({length:30},(_,i)=>makeCandidate(rng,season,used,STAFF_ROLES[i%5]));}
+ if(!market){const rng=new RNG(stableSeed(season+':market'));market=Array.from({length:30},(_,i)=>makeCandidate(rng,season,used,STAFF_ROLES[i%5]));
+  // Real history: the head coaches looking for work are the real ones who were between jobs that season.
+  if(league.historical){const end=Number(season)+1,real=coachesBetweenJobs(end,used).map(n=>enrichCoach(realCoachIdentity(n,end),'head'));if(real.length)market=[...real,...market.filter(c=>c.profile?.preferredRole!=='head')];}}
  return {...league,coachingVersion:1,coachingUserTeamId:userTeamId,coachingSettings:{...DEFAULT_COACHING_SETTINGS,...league.coachingSettings},teams,staffMarket:market};
 }
 export function staffOfferAssessment(team:LeagueTeam,candidate:CoachIdentity,role:StaffRole,salary:number,years:number,league:League){
@@ -111,7 +114,7 @@ export function autoManageStaff(league:League,teamIds?:string[]):League{
    next={...next,teams:next.teams.map(t=>t.teamId===initial.teamId?{...t,coachingControl:{...t.coachingControl!,lastStaffReviewGames:games.length}}:t)};
    const wins=games.filter(g=>g.homeTeamId===initial.teamId?g.result!.homeScore>g.result!.awayScore:g.result!.awayScore>g.result!.homeScore).length;
    const strength=initial.seasons.reduce((n,p)=>n+calculateOverall(p),0)/Math.max(1,initial.seasons.length);
-   if(wins/games.length<.28&&strength>=65&&initial.coachIdentity?.hiredSeason!==league.season){
+   if(!realBenchSeason(league)&&wins/games.length<.28&&strength>=65&&initial.coachIdentity?.hiredSeason!==league.season){
     const current=next.teams.find(t=>t.teamId===initial.teamId)!;
     const candidates=(next.staffMarket??[]).filter(c=>c.traits.offense+c.traits.defense>(current.coachIdentity?.traits.offense??50)+(current.coachIdentity?.traits.defense??50)+8).sort((a,b)=>a.contract.annualSalary-b.contract.annualSalary);
     for(const c of candidates){const d=staffOfferAssessment(current,c,'head',c.contract.annualSalary,3,next).demand;const hired=hireStaff(next,current.teamId,c.coachId,'head',Math.round(d*1.1),3,current.teamId);if(hired.league!==next){next=hired.league;break;}}
@@ -159,8 +162,13 @@ export function advanceStaffSeason(league:League,previousSeason:string,champion?
  for(const r of (league.retiredPlayers??[]).filter(r=>r.finalSeason===previousSeason)){
   if(used.has(r.playerId)||!rng.chance(.22))continue;
   const c=makeCandidate(new RNG(stableSeed(r.playerId+':teaching')),league.season??'2026',used,'development');
+  // A real player who really became a head coach keeps the coach he turned into (same name and same age: some names belong to two people).
+  const born=Number(r.finalSeason)-r.finalAge;
+  if(league.historical&&isRealCoach(r.playerId)&&Math.abs((realCoachBorn(r.playerId)??0)-born)<=1){const real=enrichCoach({...realCoachIdentity(r.playerId,Number(league.season)+1),careerWins:0,careerLosses:0,championships:0},'development');pool.push({...real,profile:{...real.profile!,formerPlayerId:r.playerId}});used.add(r.playerId);continue;}
   c.coachId=r.playerId;c.age=r.finalAge;c.profile={...c.profile!,formerPlayerId:r.playerId};pool.push(c);used.add(c.coachId);
  }
+ // Rosters that go their own way: coaches who got their first real head job this season come onto the market instead.
+ if(league.historical&&!realBenchSeason(league))for(const n of firstTimeHeadCoaches(Number(league.season)+1))if(!used.has(n)){pool.push(enrichCoach(realCoachIdentity(n,Number(league.season)+1),'head'));used.add(n);}
  while(pool.length<30)pool.push(makeCandidate(rng,league.season??'2026',used,STAFF_ROLES[pool.length%5]));
  return autoManageStaff({...league,teams,staffMarket:pool.slice(-80)});
 }

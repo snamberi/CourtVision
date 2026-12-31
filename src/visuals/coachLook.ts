@@ -4,6 +4,9 @@
  * quarter-zip, a players' coach in a tracksuit… The tie, zip or stripes pick up the team colours.
  */
 
+import { isRealCoach } from '../history/realCoaches';
+import { coachLikeness } from './coachLikeness';
+
 export type Outfit = 'suit' | 'quarterzip' | 'tracksuit' | 'turtleneck' | 'vest';
 export interface CoachLook { outfit: Outfit; skin: string; hair: string; bald: boolean; glasses: boolean; beard: boolean; suit: string; name: string }
 
@@ -20,6 +23,13 @@ export function coachLook(coachId: string, age = 50): CoachLook {
   // Older coaches dress up; younger ones lean casual.
   const outfits: Outfit[] = age >= 58 ? ['suit', 'suit', 'vest', 'turtleneck'] : age >= 45 ? ['suit', 'quarterzip', 'turtleneck', 'vest', 'suit'] : ['quarterzip', 'tracksuit', 'suit', 'quarterzip'];
   const grey = age >= 55;
+  // Real coaches look like themselves, as far as a few pixels go. A year tag ("Pat Riley (1988)") doesn't change a face.
+  const person = coachId.replace(/ \(\d{4}\)$/, '');
+  if (isRealCoach(person)) {
+    const look = coachLikeness(person);
+    return { outfit: pick(outfits, 3), skin: look.skin, hair: grey ? pick(['#b9b3a8', '#d8d4cc', '#8a8a8a'], 11) : look.hair ?? pick(['#1b1410', '#3b2a1c', '#6b4a2b'], 11),
+      bald: look.bald, glasses: look.glasses, beard: look.beard, suit: pick(SUITS, 21), name: coachId };
+  }
   return {
     outfit: pick(outfits, 3), skin: pick(SKIN, 7), hair: grey ? pick(['#b9b3a8', '#d8d4cc', '#8a8a8a'], 11) : pick(HAIR, 11),
     bald: age >= 50 && (h >>> 15) % 4 === 0, glasses: (h >>> 17) % 3 === 0, beard: (h >>> 19) % 4 === 0, suit: pick(SUITS, 21), name: coachId,

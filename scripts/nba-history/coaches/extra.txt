@@ -1,0 +1,12 @@
+1951|BLB|Buddy Jeannette|37
+1951|BLB|Walt Budko|29
+1952|BLB|Fred Scolari|39
+1952|BLB|Chick Reiser|27
+1953|BLB|Chick Reiser|3
+1953|BLB|Clair Bee|67
+1954|BLB|Clair Bee|72
+1951|INO|Cliff Barker|56
+1951|INO|Wah Wah Jones|12
+1952|INO|Herm Schaefer|66
+1953|INO|Herm Schaefer|71
+1951|WSC|Bones McKinney|35

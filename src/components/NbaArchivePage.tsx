@@ -8,11 +8,12 @@ import { formatSeason } from '../simulation/calendar';
 import { fx, NA } from './statFormat';
 import { DataCredits } from './DataCredits';
 import { preStartCount } from '../history/retirees';
+import { allCoaches, benchOf, coachCareer, coachRecord, headCoachOf, franchiseOf } from '../history/realCoaches';
 
 /* NBA History archive: the real league's history up to this league's start, searchable with year filters.
  * Nothing at or after the start season is shown — from then on the simulation owns history. */
 
-type View = 'players' | 'teams' | 'champions' | 'awards' | 'coverage';
+type View = 'players' | 'teams' | 'coaches' | 'champions' | 'awards' | 'coverage';
 const PAGE = 50;
 const NBA = new Set(['BAA', 'NBA']);
 const AWARDS: { key: string; label: string }[] = [
@@ -54,13 +55,14 @@ export function NbaArchivePage({ league, extras, onSelectPlayer, initialQuery = 
             <button disabled={loading} onClick={() => { setLoading(true); void onLoadRetirees().finally(() => setLoading(false)); }}>{loading ? 'Loading…' : 'Load every retired player'}</button></>}
       </div>}
       <div className="code-mode-actions" role="group" aria-label="Archive sections">
-        {(['players', 'teams', 'champions', 'awards', 'coverage'] as View[]).map(v => <button key={v} className={view === v ? 'active' : ''} aria-pressed={view === v} onClick={() => setView(v)}>{v[0].toUpperCase() + v.slice(1)}</button>)}
+        {(['players', 'teams', 'coaches', 'champions', 'awards', 'coverage'] as View[]).map(v => <button key={v} className={view === v ? 'active' : ''} aria-pressed={view === v} onClick={() => setView(v)}>{v[0].toUpperCase() + v.slice(1)}</button>)}
       </div>
       {error ? <p className="empty-state">Could not load the NBA history data: {error}</p>
         : !h ? <p className="empty-state">Loading NBA history…</p>
         : lastEnd < firstEnd && view !== 'coverage' ? <p className="empty-state">This league starts with the first BAA season, so there is no earlier history.</p>
         : view === 'players' ? <PlayersView h={h} cutoff={cutoff} league={league} extras={extras} onSelectPlayer={onSelectPlayer} initialQuery={initialQuery} />
         : view === 'teams' ? <TeamsView h={h} cutoff={cutoff} />
+        : view === 'coaches' ? <CoachesView h={h} cutoff={cutoff} />
         : view === 'champions' ? <ChampionsView h={h} cutoff={cutoff} />
         : view === 'awards' ? <AwardsView h={h} cutoff={cutoff} />
         : <CoverageView h={h} />}
@@ -182,12 +184,54 @@ function TeamsView({ h, cutoff }: { h: NbaHistory; cutoff: number }) {
       <button disabled={end <= 1947} onClick={() => setEnd(e => e - 1)}>◀</button><button disabled={end >= cutoff - 1} onClick={() => setEnd(e => e + 1)}>▶</button></div>
     {champ && <p className="hint-text">Champion: <b>{champ.champion}</b> over {champ.runnerUp} ({champ.result}){champ.finalsMvp != null ? ` · Finals MVP ${h.players[champ.finalsMvp].displayName}` : ''}</p>}
     <div className="stat-table-scroll"><table className="db-table stat-line-table">
-      <thead><tr><th className="col-name">Team</th><th>W</th><th>L</th><th>Win%</th><th>ORtg</th><th>DRtg</th><th>Pace</th><th>SRS</th><th>Playoffs</th></tr></thead>
+      <thead><tr><th className="col-name">Team</th><th className="col-name">Head coach</th><th>W</th><th>L</th><th>Win%</th><th>ORtg</th><th>DRtg</th><th>Pace</th><th>SRS</th><th>Playoffs</th></tr></thead>
       <tbody>{rows.map(t => <tr key={t.abbr} className={champ?.champion === t.abbr ? 'finish-champion' : undefined}>
-        <td className="col-name">{t.name} <small>{t.abbr}</small></td><td>{t.w ?? NA}</td><td>{t.l ?? NA}</td><td>{t.w != null && t.l != null ? (t.w / Math.max(1, t.w + t.l)).toFixed(3).replace(/^0/, '') : NA}</td>
+        <td className="col-name">{t.name} <small>{t.abbr}</small></td><td className="col-name" title={benchLine(t.abbr, end)}>{headCoachOf(t.abbr, end) ?? NA}{benchOf(t.abbr, end).length > 1 ? <small> +{benchOf(t.abbr, end).length - 1}</small> : null}</td><td>{t.w ?? NA}</td><td>{t.l ?? NA}</td><td>{t.w != null && t.l != null ? (t.w / Math.max(1, t.w + t.l)).toFixed(3).replace(/^0/, '') : NA}</td>
         <td>{fx(t.ortg)}</td><td>{fx(t.drtg)}</td><td>{fx(t.pace)}</td><td>{fx(t.srs, 2)}</td>
         <td>{champ?.champion === t.abbr ? <><PixelIcon name="trophy" size={12} /> Champion</> : champ?.runnerUp === t.abbr ? 'Finals' : t.playoffs ? 'Playoffs' : '—'}</td></tr>)}</tbody>
     </table></div>
+  </section>;
+}
+
+/** Everyone who coached a team that season, with each one's record ("Kevin McHale 4–7, J.B. Bickerstaff 37–34"). */
+const benchLine = (abbr: string, end: number) => benchOf(abbr, end).map(b => `${b.name} ${b.w}–${b.l}`).join(', ');
+
+/** Every head coach before the league began: record, titles and jobs. */
+function CoachesView({ h, cutoff }: { h: NbaHistory; cutoff: number }) {
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<'w' | 'pct' | 'titles' | 'last' | 'name'>('w');
+  const [page, setPage] = useState(0);
+  const [open, setOpen] = useState<string | null>(null);
+  const rows = useMemo(() => allCoaches().flatMap(name => {
+    const jobs = coachCareer(name).filter(j => j.from < cutoff);
+    if (!jobs.length) return [];
+    return [{ name, jobs, first: jobs[0].from, last: Math.min(cutoff - 1, jobs[jobs.length - 1].to), ...coachRecord(name, cutoff) }];
+  }), [cutoff]);
+  const shown = useMemo(() => {
+    const q = fold(query.trim()), pct = (r: typeof rows[number]) => (r.w + r.l >= 82 ? r.w / (r.w + r.l) : -1);
+    const cmp = { w: (a, b) => b.w - a.w, pct: (a, b) => pct(b) - pct(a), titles: (a, b) => b.titles - a.titles || b.w - a.w, last: (a, b) => b.last - a.last || b.w - a.w, name: (a, b) => a.name.localeCompare(b.name) } satisfies Record<typeof sort, (a: typeof rows[number], b: typeof rows[number]) => number>;
+    return rows.filter(r => !q || fold(r.name).includes(q)).sort(cmp[sort]);
+  }, [rows, query, sort]);
+  const pages = Math.max(1, Math.ceil(shown.length / PAGE));
+  const teamAt = (franchise: string, end: number) => h.teams.find(t => t.season === end && NBA.has(t.league) && franchiseOf(t.abbr) === franchise);
+  return <section>
+    <div className="archive-controls">
+      <input className="db-search" type="search" placeholder="Search coaches…" aria-label="Search coaches" value={query} onChange={e => { setQuery(e.target.value); setPage(0); }} />
+      <label>Sort <select value={sort} onChange={e => { setSort(e.target.value as typeof sort); setPage(0); }}><option value="w">Wins</option><option value="pct">Win percentage</option><option value="titles">Titles</option><option value="last">Most recent</option><option value="name">Name</option></select></label>
+    </div>
+    <p className="hint-text">{shown.length} head coaches · NBA/BAA regular seasons before {label(cutoff)}. Tap a name for every season.</p>
+    <div className="stat-table-scroll"><table className="db-table stat-line-table">
+      <thead><tr><th className="col-name">Coach</th><th>Years</th><th>W</th><th>L</th><th>Win%</th><th>Titles</th><th>Coach of the Year</th></tr></thead>
+      <tbody>{shown.slice(page * PAGE, page * PAGE + PAGE).map(r => <Fragment key={r.name}>
+        <tr><td className="col-name"><button className="link-button" aria-expanded={open === r.name} onClick={() => setOpen(open === r.name ? null : r.name)}>{r.name}</button></td>
+          <td>{label(r.first)}{r.last !== r.first ? ` – ${label(r.last)}` : ''}</td><td>{r.w}</td><td>{r.l}</td><td>{r.w + r.l ? (r.w / (r.w + r.l)).toFixed(3).replace(/^0/, '') : NA}</td><td>{r.titles || '—'}</td><td>{r.coy || '—'}</td></tr>
+        {open === r.name && <tr className="history-roster-row"><td colSpan={7}><ul className="archive-coach-seasons">{r.jobs.flatMap(j => Array.from({ length: Math.min(cutoff - 1, j.to) - j.from + 1 }, (_, i) => j.from + i).flatMap(end => {
+          const s = benchOf(j.franchise, end).filter(b => b.name === r.name);
+          return s.length ? [<li key={`${j.franchise}${end}`}><b>{label(end)}</b> {teamAt(j.franchise, end)?.name ?? j.franchise} {s.reduce((n, b) => n + b.w, 0)}–{s.reduce((n, b) => n + b.l, 0)}{s.some(b => b.title) ? <> <PixelIcon name="trophy" size={12} /> Champion</> : null}{s.some(b => b.coy) ? ' · Coach of the Year' : ''}</li>] : [];
+        }))}</ul></td></tr>}
+      </Fragment>)}</tbody>
+    </table></div>
+    <div className="archive-pager"><button disabled={page === 0} onClick={() => setPage(p => p - 1)}>Previous</button><span>Page {page + 1} of {pages}</span><button disabled={page + 1 >= pages} onClick={() => setPage(p => p + 1)}>Next</button></div>
   </section>;
 }
 
@@ -200,8 +244,8 @@ function ChampionsView({ h, cutoff }: { h: NbaHistory; cutoff: number }) {
     <div className="archive-controls"><YearRange from={from} to={to} min={1947} max={cutoff - 1} onChange={(f, t) => { setFrom(f); setTo(t); }} />
       <input className="db-search" type="search" placeholder="Filter by team…" aria-label="Filter champions by team" value={query} onChange={e => setQuery(e.target.value)} /></div>
     <div className="stat-table-scroll"><table className="db-table stat-line-table">
-      <thead><tr><th>Season</th><th className="col-name">Champion</th><th className="col-name">Runner-up</th><th>Result</th><th className="col-name">Finals MVP</th></tr></thead>
-      <tbody>{rows.map(c => <tr key={c.season}><td>{label(c.season)}</td><td className="col-name">{teamNameAt(h, c.champion, c.season)}</td><td className="col-name">{teamNameAt(h, c.runnerUp, c.season)}</td><td>{c.result}</td><td className="col-name">{c.finalsMvp != null ? h.players[c.finalsMvp].displayName : c.season < 1969 ? 'Not awarded' : NA}</td></tr>)}</tbody>
+      <thead><tr><th>Season</th><th className="col-name">Champion</th><th className="col-name">Head coach</th><th className="col-name">Runner-up</th><th>Result</th><th className="col-name">Finals MVP</th></tr></thead>
+      <tbody>{rows.map(c => <tr key={c.season}><td>{label(c.season)}</td><td className="col-name">{teamNameAt(h, c.champion, c.season)}</td><td className="col-name">{headCoachOf(c.champion, c.season) ?? NA}</td><td className="col-name">{teamNameAt(h, c.runnerUp, c.season)}</td><td>{c.result}</td><td className="col-name">{c.finalsMvp != null ? h.players[c.finalsMvp].displayName : c.season < 1969 ? 'Not awarded' : NA}</td></tr>)}</tbody>
     </table></div>
   </section>;
 }

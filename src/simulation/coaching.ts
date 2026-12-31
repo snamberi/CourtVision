@@ -35,6 +35,10 @@ export const COACH_TRAIT_LABELS: Record<CoachTraitKey, string> = {
  * relationships with the players on the roster. */
 export interface CoachIdentity {
   formerPlayerId?: string;
+  /** A real coach (src/history/realCoaches.ts): his real career is on record there, not in the save. */
+  real?: true;
+  /** Coach of the Year awards he had already won (real coaches only). */
+  coyBefore?: number;
   playingStyle?: Partial<CoachTendencies>;
   profile?: import('./coachingModel').StaffProfile;
   coachId: string; // also the display name, same convention as player identity

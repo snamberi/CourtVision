@@ -55,6 +55,8 @@ export function ChooseTeamScreen({ league, extras, onConfirm, onBack }: Props) {
               <option key={t.teamId} value={t.teamId}>{t.name} (avg OVR {avgOverall(t.teamId)})</option>
             ))}
           </select></label>
+          {pickedTeam?.coachIdentity && <p className="franchise-team-coach"><PixelIcon name="whistle" size={14} /> Head coach: <b>{pickedTeam.coachIdentity.coachId}</b>
+            {pickedTeam.coachIdentity.careerWins + pickedTeam.coachIdentity.careerLosses > 0 && <small>{pickedTeam.coachIdentity.careerWins}–{pickedTeam.coachIdentity.careerLosses} career</small>}</p>}
           {previewPlayers.length > 0 && <div className="franchise-team-preview">
             <h2>Top players</h2>
             <ul>{previewPlayers.map(player => <li key={player.playerId}>
