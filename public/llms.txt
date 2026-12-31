@@ -49,9 +49,9 @@
 
 ## About and help
 
-- [About](https://courtvisiongame.com/about.html): Court Vision is a free, browser-based pixel-art basketball management game with real NBA history, a full simulation engine, and seven game modes, from franchise GM to the 82-0 Challenge.
+- [About](https://courtvisiongame.com/about.html): Court Vision is a free, browser-based pixel-art basketball management game with real NBA history, a full simulation engine, and eight game modes, from franchise GM to the 82-0 Challenge.
 - [How to Play](https://courtvisiongame.com/how-to-play.html): Start your first Court Vision league: choosing a team, setting a rotation, the season calendar, trades, the draft, free agency and the offseason.
-- [FAQ](https://courtvisiongame.com/faq.html): Learn how to play Court Vision, choose between seven basketball simulation modes, understand ratings and relics, back up saves, and manage accounts and privacy.
+- [FAQ](https://courtvisiongame.com/faq.html): Learn how to play Court Vision, choose between eight basketball simulation modes, understand ratings and relics, back up saves, and manage accounts and privacy.
 - [Changelog](https://courtvisiongame.com/changelog.html): What's new in Court Vision: the 82-0 Challenge, Mode of the Week, Career Mode big moments, the All-Time Draft, League Hunt and more.
 - [Contact](https://courtvisiongame.com/contact.html): Contact Court Vision support by email or through the NinefoldVision Discord community. Learn what to include in a bug report and how to find save recovery and account deletion controls.
 - [Terms](https://courtvisiongame.com/terms.html): The terms for playing Court Vision: who can create an account (13 and older), fair play on leaderboards, GM names and clubs, in-game items, advertising, and how the free game is provided.
