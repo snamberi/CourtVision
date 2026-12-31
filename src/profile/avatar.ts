@@ -9,7 +9,8 @@ import { isSecretCosmetic, SECRET_HOW } from '../relics/secretCosmetics';
  * Your character: a pixel player everyone gets (random on the first visit) and can dress however they like on the
  * Profile tab. Ten categories: body colour, hair, hair colour, beard, outfit (50 of them), headwear, eyewear, neck and
  * back, shoes and aura. The everyday pieces are open to everyone; the rest open with levels and on the Trophy Road
- * (the anime-inspired outfits, wild colours and auras). Nothing here changes a result.
+ * (costumes, wild colours and auras). Nothing here changes a result. Every piece is our own generic idea, never a copy of
+ * somebody's character or brand. An id is only a save key and can be older than the piece's look.
  *
  * The renderer is src/visuals/avatarSprite.ts; the Trophy Road lists its avatar stops in TROPHY_ROAD ('avatar').
  */
@@ -43,7 +44,7 @@ export const AVATAR_TROPHY_ROAD: [number, AvatarCategory, string][] = [
   // Past 200,000: a stop every 50,000.
   [250_000, 'hair', 'spikyWarrior'], [300_000, 'outfit', 'warriorArmor'], [350_000, 'neck', 'tail'], [400_000, 'hair', 'flameWarrior'],
   [450_000, 'neck', 'weightedCape'], [550_000, 'shoes', 'warriorBoots'], [650_000, 'hairColor', 'superBlue'], [750_000, 'aura', 'superWarrior'],
-  // Anime and TV-inspired pieces, sharing stops with the rewards above.
+  // More costume pieces, sharing stops with the rewards above.
   [10_000, 'hair', 'spikyNinja'], [25_000, 'outfit', 'trainer'], [40_000, 'eyes', 'starEyes'], [55_000, 'outfit', 'arcade80s'],
   [70_000, 'hat', 'foxMask'], [85_000, 'outfit', 'contestant'], [100_000, 'hat', 'guardMask'], [105_000, 'outfit', 'guard'],
   [120_000, 'outfit', 'demonHunter'], [125_000, 'neck', 'katana'], [140_000, 'eyes', 'sharingan'], [160_000, 'outfit', 'webHero'],
@@ -103,9 +104,9 @@ export const HAIR_COLORS: AvatarItem[] = [
   item('hairColor', 'red', 'Fire red', lv(10), { hex: '#e8322e' }), item('hairColor', 'orange', 'Orange', lv(15), { hex: '#ff8a1f' }),
   item('hairColor', 'pink', 'Pink', lv(25), { hex: '#ff6fb8' }), item('hairColor', 'blue', 'Blue', lv(35), { hex: '#3f7bff' }),
   item('hairColor', 'green', 'Green', lv(45), { hex: '#36c25a' }), item('hairColor', 'purple', 'Purple', lv(55), { hex: '#8e4fe0' }),
-  item('hairColor', 'cyan', 'Cyan', lv(70), { hex: '#2fd6e6' }), item('hairColor', 'super', 'Super gold', lv(90), { hex: '#ffe14d' }),
+  item('hairColor', 'cyan', 'Cyan', lv(70), { hex: '#2fd6e6' }), item('hairColor', 'super', 'Trophy gold', lv(90), { hex: '#f2b632' }),
   item('hairColor', 'silver', 'Silver', lv(110), { hex: '#c9d1dc' }), item('hairColor', 'rainbow', 'Rainbow', FREE, { hex: 'rainbow' }),
-  item('hairColor', 'superBlue', 'Super blue', FREE, { hex: '#3fc8ff' }), item('hairColor', 'ember', 'Ember', FREE, { hex: '#ff5a1f' }), item('hairColor', 'platinumGlow', 'Platinum glow', FREE, { hex: '#fff4c9' }),
+  item('hairColor', 'superBlue', 'Pool blue', FREE, { hex: '#2fa8d8' }), item('hairColor', 'ember', 'Ember', FREE, { hex: '#ff5a1f' }), item('hairColor', 'platinumGlow', 'Platinum glow', FREE, { hex: '#fff4c9' }),
   item('hairColor', 'blueFire', 'Blue fire', OWNER, { hex: '#3fa9ff' }),
   item('hairColor', 'glitch', 'Glitch', season('hairColor', 'glitch'), { hex: 'glitch' }),
   item('hairColor', 'frozen', 'Frost white', frozen('hairColor', 'frozen'), { hex: 'frozen' }),
@@ -122,7 +123,7 @@ export const HAIR_COLORS: AvatarItem[] = [
 const LABEL = (id: string) => id.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase()).replace(/X L$/, 'XL');
 /** The new styles the character adds to the 25 every player can have. */
 export const NEW_HAIR = ['spikyWarrior', 'flameWarrior', 'superSpikes', 'wildSpikes', 'longStraight', 'ponytail', 'topknot', 'spaceBuns', 'twinTails', 'sideSwept', 'pompadour', 'bowlCut', 'punkSpikes', 'flowingLong', 'spikyNinja', 'sorcererSpikes'] as const;
-const HAIR_NAMES: Record<string, string> = { superSpikes: 'Super spikes', spikyWarrior: 'Spiky warrior hair', flameWarrior: "Prince's flame hair", spikyNinja: 'Spiky ninja hair', sorcererSpikes: 'Sorcerer spikes' };
+const HAIR_NAMES: Record<string, string> = { superSpikes: 'Static frizz', spikyWarrior: 'Fountain ponytail', flameWarrior: 'Soft serve swirl', spikyNinja: 'Choppy layers', sorcererSpikes: 'Wave crest' };
 const HAIR_LEVELS: Record<string, number> = { wildSpikes: 30, longStraight: 20, ponytail: 12, topknot: 65, spaceBuns: 50, twinTails: 75, sideSwept: 8, pompadour: 40, bowlCut: 5, punkSpikes: 85 };
 export const HAIRS: AvatarItem[] = [
   ...HAIR_STYLES.map(id => item('hair', id, LABEL(id))),
@@ -135,7 +136,7 @@ export const HAIRS: AvatarItem[] = [
 export const NEW_BEARDS = ['wizard', 'viking', 'handlebar', 'sideburns', 'flameBeard'] as const;
 const BEARD_LEVELS: Record<string, number> = { wizard: 120, viking: 95, handlebar: 35, sideburns: 18, flameBeard: 140 };
 export const BEARDS: AvatarItem[] = [
-  ...BEARD_STYLES.map(id => item('beard', id, id === 'none' ? 'Clean shaven' : LABEL(id))),
+  ...BEARD_STYLES.map(id => item('beard', id, id === 'none' ? 'Clean shaven' : id === 'balboa' ? 'Balbo' : LABEL(id))),
   ...NEW_BEARDS.map(id => item('beard', id, id === 'flameBeard' ? 'Flame beard' : id === 'wizard' ? 'Wizard beard' : id === 'viking' ? 'Viking braids' : LABEL(id), lv(BEARD_LEVELS[id]))),
   item('beard', 'stardust', 'Stardust', OWNER),
   item('beard', 'glitchBeard', 'Pixel beard', season('beard', 'glitchBeard')),
@@ -145,10 +146,11 @@ export const BEARDS: AvatarItem[] = [
 
 // ---------------------------------------------------------------- outfits (50)
 
-export type OutfitKind = 'warriorArmor' | 'jersey' | 'tee' | 'hoodie' | 'track' | 'suit' | 'tux' | 'varsity' | 'overalls' | 'labcoat' | 'chef' | 'referee' | 'hawaiian' | 'santa' | 'astronaut' | 'armor'
-  | 'contestant' | 'guard' | 'webHero' | 'capedHero' | 'soulReaper' | 'demonHunter' | 'sorcerer' | 'airNomad' | 'arcade80s' | 'trainer'
-  | 'sovereign'
-  | 'gi' | 'ninja' | 'pirate' | 'scout' | 'haori' | 'gakuran' | 'hero' | 'plugsuit' | 'cloudrobe' | 'kimono' | 'sailor' | 'captain' | 'flamecloak' | 'royal' | 'wizard';
+export type OutfitKind = 'jersey' | 'tee' | 'hoodie' | 'track' | 'suit' | 'tux' | 'varsity' | 'overalls' | 'labcoat' | 'chef' | 'referee' | 'hawaiian' | 'santa' | 'astronaut' | 'armor'
+  | 'schoolUniform' | 'sailor' | 'kimono' | 'royal' | 'wizard' | 'sovereign' | 'corrupted' | 'skeleton' | CostumeKind;
+/** Costumes with a cut of their own (see visuals/costumeArt.ts). */
+export type CostumeKind = 'warmupRobe' | 'pitCrew' | 'dockhand' | 'ranger' | 'leafCoat' | 'skydiver' | 'diveSuit' | 'poncho' | 'cruiseCoat' | 'popcornCoat' | 'catcher'
+  | 'flannel' | 'ringerTee' | 'skiSuit' | 'beekeeper' | 'conductor' | 'shotClock' | 'choirRobe' | 'marchingBand' | 'constellation' | 'kiteTunic';
 export interface Outfit extends AvatarItem { kind: OutfitKind; main: string; trim: string; number?: number; style?: 'classic' | 'stripe' | 'split' }
 const fit = (id: string, name: string, kind: OutfitKind, main: string, trim: string, rule: Rule = FREE, extra: Partial<Outfit> = {}): Outfit => ({ ...item('outfit', id, name, rule), kind, main, trim, ...extra });
 export const OUTFITS: Outfit[] = [
@@ -167,32 +169,31 @@ export const OUTFITS: Outfit[] = [
   // Levels.
   fit('suit-navy', 'Navy suit', 'suit', '#1f2f55', '#c8102e', lv(10)), fit('suit-charcoal', 'Charcoal suit', 'suit', '#3a3f4a', '#ffd166', lv(30)), fit('tux', 'Tuxedo', 'tux', '#12151c', '#f4f0e6', lv(60)),
   fit('varsity-red', 'Red varsity jacket', 'varsity', '#b0122a', '#f4f0e6', lv(15)), fit('varsity-blue', 'Blue varsity jacket', 'varsity', '#1d428a', '#f4f0e6', lv(25)), fit('varsity-green', 'Green varsity jacket', 'varsity', '#0b6b3a', '#f2d27a', lv(45)),
-  fit('overalls', 'Overalls', 'overalls', '#3b6db3', '#d33a3a', lv(20)), fit('labcoat', 'Lab coat', 'labcoat', '#f4f6fa', '#3f7bd9', lv(35)),
+  fit('overalls', 'Farm overalls', 'overalls', '#34506f', '#6a9a4f', lv(20)), fit('labcoat', 'Lab coat', 'labcoat', '#f4f6fa', '#3f7bd9', lv(35)),
   fit('chef', 'Chef whites', 'chef', '#f4f6fa', '#22262f', lv(50)), fit('referee', 'Referee stripes', 'referee', '#f4f6fa', '#12151c', lv(55)),
   fit('hawaiian', 'Island shirt', 'hawaiian', '#2fb3a8', '#d9c08a', lv(70)), fit('santa', 'Holiday suit', 'santa', '#c8102e', '#f4f6fa', lv(80)),
   fit('astronaut', 'Space suit', 'astronaut', '#eef1f6', '#8a93a3', lv(150)), fit('armor', 'Knight armour', 'armor', '#b8c0cc', '#5b6b82', lv(200)),
-  // The Trophy Road: anime-inspired.
-  fit('gi', 'Martial arts gi', 'gi', '#f47b20', '#1d4fa0'), fit('ninja', 'Ninja jumpsuit', 'ninja', '#ff8a1f', '#1a1f2a'),
-  fit('pirate', 'Pirate captain vest', 'pirate', '#d0202e', '#ffd166'), fit('scout', 'Scout cloak', 'scout', '#2f6b3f', '#8a5a2b'),
-  fit('haori', 'Checkered haori', 'haori', '#1f7a4a', '#12151c'), fit('gakuran', 'School uniform', 'gakuran', '#161a24', '#ffd166'),
-  fit('hero', 'Hero suit', 'hero', '#2f6fd9', '#e8322e'), fit('plugsuit', 'Mech pilot suit', 'plugsuit', '#6a3fb5', '#6fdc93'),
-  fit('cloudrobe', 'Red cloud cloak', 'cloudrobe', '#14161c', '#d0202e'), fit('kimono', 'White kimono', 'kimono', '#f4f0e6', '#c8102e'),
-  fit('sailor', 'Sailor uniform', 'sailor', '#f4f6fa', '#1f3566'), fit('captain', "Admiral's coat", 'captain', '#f4f6fa', '#ffd166'),
-  fit('flamecloak', 'Flame cloak', 'flamecloak', '#f4f0e6', '#e8322e'), fit('royal', 'Royal robe', 'royal', '#5a2d91', '#ffd166'),
+  // The Trophy Road and the Level Road: costumes.
+  fit('gi', 'Warm-up robe', 'warmupRobe', '#f3e6cc', '#8a2036'), fit('ninja', 'Pit crew suit', 'pitCrew', '#f2f5f7', '#149a9a'),
+  fit('pirate', 'Dockhand vest', 'dockhand', '#80502e', '#24406e'), fit('scout', 'Trail ranger jacket', 'ranger', '#b39c5f', '#e8742a'),
+  fit('haori', 'Autumn leaf coat', 'leafCoat', '#a8441f', '#f2b632'), fit('gakuran', 'School uniform', 'schoolUniform', '#161a24', '#ffd166'),
+  fit('hero', 'Skydiver suit', 'skydiver', '#f07a1f', '#232734'), fit('plugsuit', 'Deep sea dive suit', 'diveSuit', '#17476b', '#c9783a'),
+  fit('cloudrobe', 'Rainstorm poncho', 'poncho', '#4d6f96', '#ffd23f'), fit('kimono', 'White kimono', 'kimono', '#f4f0e6', '#c8102e'),
+  fit('sailor', 'Sailor uniform', 'sailor', '#f4f6fa', '#1f3566'), fit('captain', "Cruise captain's coat", 'cruiseCoat', '#14566a', '#f0c050'),
+  fit('flamecloak', 'Popcorn vendor coat', 'popcornCoat', '#fbf3e4', '#d8322f'), fit('royal', 'Royal robe', 'royal', '#5a2d91', '#ffd166'),
   fit('wizard', 'Starry wizard robe', 'wizard', '#1f2f6b', '#ffd166'),
-  fit('warriorArmor', 'Warrior battle armour', 'warriorArmor', '#f4f6fa', '#e8b84a'),
-  fit('gi-blue', 'Blue training gi', 'gi', '#2f5fb3', '#f47b20'), fit('gi-black', 'Black training gi', 'gi', '#22262f', '#e8322e'),
-  // Anime and TV-inspired.
-  fit('trainer', 'Monster trainer outfit', 'trainer', '#2f6fd9', '#1a1f2a'), fit('arcade80s', "'80s arcade ringer tee", 'arcade80s', '#f4f0e6', '#d0202e'),
-  fit('contestant', 'Survival game tracksuit', 'contestant', '#2f8a6b', '#f4f6fa'), fit('guard', 'Pink guard jumpsuit', 'guard', '#e8508a', '#161a24'),
-  fit('demonHunter', 'Demon hunter uniform', 'demonHunter', '#161a24', '#f4f6fa'), fit('webHero', 'Web hero suit', 'webHero', '#d0202e', '#1f4fa0'),
-  fit('soulReaper', 'Soul reaper robe', 'soulReaper', '#14161c', '#f4f6fa'), fit('capedHero', 'One-punch hero suit', 'capedHero', '#ffd84a', '#e8322e', lv(120)),
-  fit('sorcerer', 'Sorcerer school uniform', 'sorcerer', '#1c2440', '#ffd166', lv(180)), fit('airNomad', 'Air monk robes', 'airNomad', '#f2b632', '#e8742a', lv(75)),
+  fit('warriorArmor', "Catcher's gear", 'catcher', '#b5532b', '#f1e3c8'),
+  fit('gi-blue', 'Blue warm-up robe', 'warmupRobe', '#24407c', '#e8b84a'), fit('gi-black', 'Black warm-up robe', 'warmupRobe', '#262a35', '#c3cad6'),
+  fit('trainer', 'Flannel and tee', 'flannel', '#b8322e', '#f4f0e6'), fit('arcade80s', 'Retro ringer tee', 'ringerTee', '#f4ecd8', '#1f9a94'),
+  fit('contestant', 'Retro ski suit', 'skiSuit', '#1f2d5e', '#ff5fa2'), fit('guard', 'Beekeeper suit', 'beekeeper', '#f1e6c8', '#e69a1c'),
+  fit('demonHunter', 'Train conductor uniform', 'conductor', '#22335f', '#e2b04a'), fit('webHero', 'Shot clock suit', 'shotClock', '#1b1f2b', '#ffb02e'),
+  fit('soulReaper', 'Choir robe', 'choirRobe', '#14593f', '#e8b84a'), fit('capedHero', 'Marching band jacket', 'marchingBand', '#7d1f35', '#f2c14e', lv(120)),
+  fit('sorcerer', 'Constellation jacket', 'constellation', '#3d2470', '#ffe9a8', lv(180)), fit('airNomad', 'Kite flyer tunic', 'kiteTunic', '#5fb0e4', '#fff4dc', lv(75)),
   // The game owner's.
   fit('sovereign', 'Sovereign robe', 'royal', '#0e1a5a', '#6fd3ff', OWNER),
   fit('sovereignGold', 'Sovereign gold robe', 'sovereign', '#1a3fb8', '#ffd166', OWNER),
   // Season 1: Glitch.
-  fit('glitchSuit', 'Corrupted suit', 'plugsuit', '#12141f', '#00f0ff', season('outfit', 'glitchSuit')),
+  fit('glitchSuit', 'Corrupted suit', 'corrupted', '#12141f', '#00f0ff', season('outfit', 'glitchSuit')),
   // Season 2: Frozen.
   fit('frostParka', 'Frost parka', 'hoodie', '#dff4ff', '#4d86b3', frozen('outfit', 'frostParka')),
   // Season 3: Inferno.
@@ -207,7 +208,7 @@ export const OUTFITS: Outfit[] = [
   fit('shadowTux', 'Shadow tux', 'tux', '#0b0b12', '#b983ff', secret('outfit', 'shadowTux')),
   // Holiday events.
   fit('pumpkinHoodie', 'Pumpkin hoodie', 'hoodie', '#ff7a1a', '#1a1024', evt('halloween', 'outfit', 'pumpkinHoodie')),
-  fit('skeletonRobe', 'Skeleton robe', 'soulReaper', '#101014', '#f4f0e6', evt('halloween', 'outfit', 'skeletonRobe')),
+  fit('skeletonRobe', 'Skeleton robe', 'skeleton', '#101014', '#f4f0e6', evt('halloween', 'outfit', 'skeletonRobe')),
   fit('uglySweater', 'Ugly holiday sweater', 'hoodie', '#1f8a3a', '#e8323c', evt('christmas', 'outfit', 'uglySweater')),
   fit('elfSuit', 'Elf suit', 'santa', '#1f8a3a', '#ffd166', evt('christmas', 'outfit', 'elfSuit')),
 ];
@@ -219,7 +220,7 @@ const HAT_LEVELS: Record<string, number> = { crown: 200, catEars: 22, devilHorns
 export const HATS: AvatarItem[] = [
   item('hat', 'none', 'Nothing'),
   ...HAT_STYLES.map(id => item('hat', id, LABEL(id))),
-  ...NEW_HATS.map(id => item('hat', id, ({ ninjaBand: 'Ninja headband', strawHat: 'Straw hat', foxMask: 'Fox spirit mask', guardMask: 'Guard mask' } as Record<string, string>)[id] ?? LABEL(id), lv(HAT_LEVELS[id] ?? 1))),
+  ...NEW_HATS.map(id => item('hat', id, ({ ninjaBand: 'Retro sweatband', strawHat: 'Garden sun hat', foxMask: 'Festival fox mask', guardMask: 'Beekeeper veil' } as Record<string, string>)[id] ?? LABEL(id), lv(HAT_LEVELS[id] ?? 1))),
   item('hat', 'blueCrown', "Sovereign's blue crown", OWNER),
   item('hat', 'glitchHalo', 'Error halo', season('hat', 'glitchHalo')),
   item('hat', 'iceCrown', 'Ice crown', frozen('hat', 'iceCrown')),
@@ -233,8 +234,8 @@ export const EYES: AvatarItem[] = [
   item('eyes', 'none', 'Nothing'), item('eyes', 'glasses', 'Glasses'), item('eyes', 'shades', 'Shades'),
   item('eyes', 'goggles', 'Sport goggles', lv(8)), item('eyes', 'threeD', '3D glasses', lv(24)), item('eyes', 'heartShades', 'Heart shades', lv(38)),
   item('eyes', 'monocle', 'Monocle', lv(52)), item('eyes', 'eyepatch', 'Eye patch', lv(68)), item('eyes', 'skiGoggles', 'Ski goggles', lv(88)),
-  item('eyes', 'cyberVisor', 'Cyber visor', lv(160)), item('eyes', 'scouter', 'Power scouter'), item('eyes', 'glowRed', 'Crimson eyes'), item('eyes', 'sparkle', 'Sparkle eyes'),
-  item('eyes', 'starEyes', 'Idol star eyes'), item('eyes', 'sharingan', 'Spinning red eyes'), item('eyes', 'blindfold', 'Sorcerer blindfold'),
+  item('eyes', 'cyberVisor', 'Cyber visor', lv(160)), item('eyes', 'scouter', 'Flip-up shades'), item('eyes', 'glowRed', 'Crimson eyes'), item('eyes', 'sparkle', 'Sparkle eyes'),
+  item('eyes', 'starEyes', 'Disco eyes'), item('eyes', 'sharingan', 'Basketball eyes'), item('eyes', 'blindfold', 'Nap time mask'),
   item('eyes', 'voidFace', 'Faceless void', OWNER),
   item('eyes', 'glitchVisor', 'Glitch visor', season('eyes', 'glitchVisor')),
   item('eyes', 'snowGoggles', 'Snow goggles', frozen('eyes', 'snowGoggles')),
@@ -244,9 +245,9 @@ export const NECKS: AvatarItem[] = [
   item('neck', 'none', 'Nothing'), item('neck', 'goldChain', 'Gold chain'), item('neck', 'headphones', 'Headphones'),
   item('neck', 'whistle', 'Coach whistle', lv(6)), item('neck', 'silverChain', 'Silver chain', lv(14)), item('neck', 'bowtie', 'Bow tie', lv(26)),
   item('neck', 'medal', 'Gold medal', lv(42)), item('neck', 'backpack', 'Backpack', lv(58)), item('neck', 'capeRed', 'Red cape', lv(72)),
-  item('neck', 'capeBlack', 'Black cape', lv(115)), item('neck', 'scarf', 'Hero scarf'), item('neck', 'angelWings', 'Angel wings'),
+  item('neck', 'capeBlack', 'Black cape', lv(115)), item('neck', 'scarf', 'Knit scarf'), item('neck', 'angelWings', 'Angel wings'),
   item('neck', 'batWings', 'Bat wings'), item('neck', 'jetpack', 'Jetpack'),
-  item('neck', 'weightedCape', 'Weighted cape'), item('neck', 'tail', 'Warrior tail'), item('neck', 'capeGold', 'Gold cape'), item('neck', 'katana', 'Katana'),
+  item('neck', 'weightedCape', 'Bench blanket'), item('neck', 'tail', 'Raccoon tail'), item('neck', 'capeGold', 'Gold cape'), item('neck', 'katana', 'Katana'),
   item('neck', 'blackWings', 'Black angel wings', OWNER),
   item('neck', 'sovereignCape', 'Sovereign golden cape', OWNER),
   item('neck', 'glitchWings', 'Data wings', season('neck', 'glitchWings')),
@@ -259,7 +260,7 @@ export const SHOES: AvatarItem[] = [
   item('shoes', 'team', 'Match the outfit'), item('shoes', 'white', 'White', FREE, { hex: '#f4f6fa' }), item('shoes', 'black', 'Black', FREE, { hex: '#1a1f2a' }),
   item('shoes', 'red', 'Red', FREE, { hex: '#d33a3a' }), item('shoes', 'blue', 'Blue', FREE, { hex: '#3f7bd9' }), item('shoes', 'green', 'Green', lv(16), { hex: '#3fae5f' }),
   item('shoes', 'gold', 'Gold', lv(90), { hex: '#ffd166' }), item('shoes', 'neon', 'Neon', lv(62), { hex: '#7dff5a' }), item('shoes', 'boots', 'Boots', lv(34)),
-  item('shoes', 'sandals', 'Wooden sandals', lv(48)), item('shoes', 'heroBoots', 'Hero boots', lv(135)), item('shoes', 'rocket', 'Rocket boots'), item('shoes', 'warriorBoots', 'Warrior boots'),
+  item('shoes', 'sandals', 'Wooden sandals', lv(48)), item('shoes', 'heroBoots', 'Stunt boots', lv(135)), item('shoes', 'rocket', 'Rocket boots'), item('shoes', 'warriorBoots', 'Rain boots'),
   item('shoes', 'cosmicBoots', 'Blue fire boots', OWNER),
   item('shoes', 'glitch', 'Glitch kicks', season('shoes', 'glitch'), { hex: '#00f0ff' }),
   item('shoes', 'iceSkates', 'Ice skates', frozen('shoes', 'iceSkates'), { hex: '#dff4ff' }),
@@ -272,9 +273,9 @@ export const SHOES: AvatarItem[] = [
 ];
 export const AURAS: AvatarItem[] = [
   item('aura', 'none', 'Nothing'), item('aura', 'sparkles', 'Sparkles', lv(32)), item('aura', 'hearts', 'Hearts', lv(64)), item('aura', 'ice', 'Frost', lv(96)),
-  item('aura', 'toxic', 'Toxic', lv(180)), item('aura', 'fire', 'Fire'), item('aura', 'golden', 'Super golden'), item('aura', 'lightning', 'Lightning'),
-  item('aura', 'shadow', 'Shadow'), item('aura', 'cosmic', 'Cosmic'), item('aura', 'rainbow', 'Rainbow'), item('aura', 'superWarrior', 'Super warrior aura'), item('aura', 'storm', 'Storm'),
-  item('aura', 'sakura', 'Cherry blossoms'), item('aura', 'cursed', 'Cursed energy'),
+  item('aura', 'toxic', 'Toxic', lv(180)), item('aura', 'fire', 'Fire'), item('aura', 'golden', 'Trophy glow'), item('aura', 'lightning', 'Lightning'),
+  item('aura', 'shadow', 'Shadow'), item('aura', 'cosmic', 'Cosmic'), item('aura', 'rainbow', 'Rainbow'), item('aura', 'superWarrior', 'Confetti'), item('aura', 'storm', 'Storm'),
+  item('aura', 'sakura', 'Cherry blossoms'), item('aura', 'cursed', 'Bubbles'),
   item('aura', 'hunter', "Hunter's flames", { honor: 'hunt-week-10' }),
   item('aura', 'cosmicFire', 'Cosmic blue fire', OWNER),
   item('aura', 'glitch', 'Glitch aura', season('aura', 'glitch')),
