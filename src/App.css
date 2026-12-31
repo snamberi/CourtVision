@@ -1939,8 +1939,9 @@ button.danger:hover { filter: brightness(1.1); }
 /* The label shows where there is room; phones get the icon alone. */
 .download-fab-label { white-space: nowrap; }
 @media (max-width: 900px) { .download-fab-label { display: none; } }
-/* Inside a league the top bar is full (team, record, date), so the button stays an icon there. */
+/* Inside a league the button is one of the header's own, in line with the others and the same size. */
 .app-shell .download-fab-label { display: none; }
+.franchise-header-actions .download-fab { position: static; flex: 0 0 auto; }
 /* Keep the header's own controls clear of the pinned button. */
 .topbar { padding-right: 58px; }
 
@@ -2317,7 +2318,7 @@ a.ad-creative:hover .ad-cta { background: var(--c-bg-ff8f3c, #ff8f3c); }
 .contract-tier { display: inline-block; margin-left: 6px; padding: 0 4px; font: 700 9px var(--font-data); letter-spacing: .06em; border: 1px solid currentColor; vertical-align: 1px; }
 .contract-tier.max { color: var(--c-fg-4da3ff, #4da3ff); }
 .contract-tier.supermax { color: var(--c-fg-ffd166, #ffd166); }
-.franchise-save-status { display: flex; gap: .5rem; justify-content: flex-end; align-items: center; padding: .25rem 1rem; color: var(--text-dim); font-size: .8rem; }
+.franchise-save-status { display: flex; flex-shrink: 0; gap: .5rem; justify-content: center; align-items: center; padding: .25rem 1rem; color: var(--text-dim); font-size: .8rem; }
 .boxscore-scroll { overflow-x: auto; max-width: 100%; }
 @media (max-width: 680px) {
   .boxscore-scroll .col-name { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--c-bg-192333, #192333); }

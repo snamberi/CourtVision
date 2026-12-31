@@ -61,14 +61,13 @@
   min-height: 70px;
   gap: 12px;
   padding: 10px clamp(16px, 3vw, 36px);
-  padding-right: 58px;
   border: 0;
   border-bottom: 1px solid var(--menu-line);
   background: var(--menu-header);
   color: var(--menu-text);
 }
 .franchise-header-actions { display: flex; align-items: center; gap: 10px; margin-inline-start: auto; }
-:root .cv-franchise :is(button.sidebar-toggle, button.topbar-jump, button.franchise-home-action, .franchise-segments button, .roster-controls button) {
+:root .cv-franchise :is(button.sidebar-toggle, button.topbar-jump, button.download-fab, button.franchise-home-action, .franchise-segments button, .roster-controls button) {
   display: inline-flex;
   width: auto;
   align-items: center;
@@ -90,8 +89,13 @@
 :root .cv-franchise button.franchise-home-action.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--menu-accent), var(--menu-text) 13%); }
 :root .cv-franchise :is(.franchise-segments, .roster-controls) button[aria-pressed="true"] { border-color: var(--menu-accent); color: var(--menu-accent); background: var(--menu-raised); }
 :root .cv-franchise button.topbar-jump { white-space: nowrap; }
+.franchise-header-actions .save-note { color: var(--menu-muted); font-size: 12px; white-space: nowrap; }
+.season-sim-line { display: flex; flex-shrink: 0; align-items: center; gap: 12px; padding: 5px clamp(16px, 3vw, 36px); border-bottom: 1px solid var(--menu-line); background: var(--menu-header); color: var(--menu-muted); font-size: 12px; white-space: nowrap; }
+.season-sim-line progress { flex: 1 1 60px; min-width: 0; height: 8px; accent-color: var(--menu-accent); }
+.season-sim-line b { color: var(--menu-text); }
 .cv-franchise .topbar-jump kbd { background: var(--menu-raised); border: 1px solid var(--menu-line); border-radius: 4px; color: var(--menu-muted); padding: 2px 5px; font-size: 10px; }
-.franchise-header-actions .page-pin-menu { padding: 4px; font-size: 12px; }
+.franchise-header-actions .page-pin-menu { box-sizing: border-box; min-height: 38px; padding: 4px; font-size: 12px; }
+.franchise-header-actions .page-pin-menu > summary { padding: 0 6px; line-height: 28px; }
 .franchise-header-actions .page-pin-compact { position: relative; white-space: nowrap; }
 .franchise-header-actions .page-pin-options { position: absolute; right: 0; inset-block-start: calc(100% + 4px); z-index: 500; width: min(230px, 70vw); padding: 10px; border: 1px solid var(--menu-line); border-radius: var(--menu-control-radius); background: var(--menu-surface); white-space: normal; }
 
@@ -231,7 +235,9 @@
 .cv-franchise .play-menu-more[open] > summary { margin-bottom: 8px; }
 
 @media (max-width: 720px) {
-  :root .cv-franchise .topbar { min-height: 59px; gap: 7px; padding: 8px 45px 8px 11px; }
+  :root .cv-franchise .topbar { min-height: 59px; gap: 7px; padding: 8px 11px; }
+  .franchise-header-actions .save-note { display: none; }
+  :root .cv-franchise .franchise-header-actions button.download-fab { padding: 6px 9px; }
   .cv-franchise .arena-brand { font-size: 15px; white-space: nowrap; }
   .cv-franchise .arena-brand img { width: 24px; height: 24px; }
   .cv-franchise .topbar-jump :is(span, kbd) { display: none; }

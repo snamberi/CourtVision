@@ -2152,9 +2152,13 @@ function App() {
     );
   }
 
+  // One short note in the header; only a failed save gets a line of its own.
+  const saving = saveStatus && saveStatus.saveId === activeSaveId ? saveStatus : undefined, saveFailed = !!activeSaveId && saving?.state === 'failed';
+  const savedAt = saving?.at ?? saveSummaries.find(save => save.id === activeSaveId)?.updatedAt;
+  const saveText = !activeSaveId || saveFailed ? '' : saving?.state === 'pending' ? 'Saving…' : savedAt ? `Saved ${new Date(savedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'Local save';
+
   return (
     <LeagueAwardProvider league={league}><TeamLinksProvider teams={league.teams} saveId={activeSaveId}><TeamIdentityProvider teams={league.teams} freeAgents={extras.freeAgents} history={league.franchiseHistory} currentChampion={league.playoffBracket?.championTeamId} season={league.season}><div className="app-shell cv-franchise">
-      <DownloadButton />
       {screen === 'app' && !handsOff && !injuryLater && injuryDecisions > 0 && <InjuryDecisionDialog league={league} teamId={controlledTeamId}
         onChoose={(id, t) => { setLeague(l => chooseTreatment(l, id, t)); pushToast(`Treatment set for ${id}.`, 'success'); }} onLater={() => setInjuryLater(true)} />}
       {overlay === 'jump' && <QuickJump items={jumpItems} onPick={jumpTo} onClose={() => setOverlay(null)} />}
@@ -2169,10 +2173,12 @@ function App() {
         </div>
         <FranchiseContext league={league} team={controlledTeam ?? undefined} saveName={saveName} />
         <div className="franchise-header-actions">
+          {saveText && <span className="save-note" role="status">{saveText}</span>}
           {league.teams.length > 0 && <button className="topbar-jump" onClick={() => setOverlay('jump')} title="Find a page (Ctrl+K)" aria-label="Find a page" aria-keyshortcuts="Control+K">
             <PixelIcon name="search" size={16} /><span>Find a page</span><kbd>Ctrl K</kbd>
           </button>}
           <PagePins name={tab} compact />
+          <DownloadButton />
         </div>
       </header>
       {controlledTeamId && <GamesStrip league={league} teamId={controlledTeamId} bracket={playoffBracket} busy={jobs.seasonSim.running || jobs.autoPlay.running}
@@ -2257,14 +2263,7 @@ function App() {
         onStartRegularSeason={startRegularSeason}
       />}
       {jobs.seasonSim.running && <SeasonSimulationStatus store={jobs.seasonSim.progress} date={league.calendarDate} />}
-      {activeSaveId && <div className="franchise-save-status" role="status">
-        {saveStatus?.saveId === activeSaveId && saveStatus.state === 'failed' ? <>
-          <span>Autosave failed.</span> <button onClick={() => void debouncedSave.flush()}>Retry save</button>
-        </> : saveStatus?.saveId === activeSaveId && saveStatus.state === 'pending' ? <span>Saving…</span> : (() => {
-          const at = (saveStatus?.saveId === activeSaveId ? saveStatus.at : undefined) ?? saveSummaries.find(save => save.id === activeSaveId)?.updatedAt;
-          return at ? <span>Saved {new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span> : <span>Local save</span>;
-        })()}
-      </div>}
+      {saveFailed && <div className="franchise-save-status" role="alert"><span>Autosave failed.</span> <button onClick={() => void debouncedSave.flush()}>Retry save</button></div>}
       {importMessage && <div className="import-toast">{importMessage} <button onClick={() => setImportMessage(null)} aria-label="Dismiss">×</button></div>}
       {seasonSummary && (
         <div className="import-toast">
