@@ -41,14 +41,14 @@ export function PhoneTrade({ sides, salary, value, scale, notices, answer, answe
       const on = s.players.includes(p.playerId);
       return <li key={p.playerId} className={on ? 'on' : undefined}><button type="button" aria-pressed={on} aria-label={`${on ? 'Take' : 'Put'} ${p.playerId} ${on ? 'out of' : 'in'} the trade`} onClick={() => s.toggle(p.playerId)}>
         <PlayerAvatar playerId={p.playerId} teamId={p.teamId} jerseyNumber={p.jerseyNumber} mode="portrait" size={38} />
-        <span><strong>{p.playerId}</strong><small>{primaryPosition(p)} · {p.age} · {salary(p.playerId)}{value && ` · value ${Math.round(value(p))}`}</small></span>
+        <span><strong className="ph-name"><span>{p.playerId.split(' ')[0]} </span>{p.playerId.split(' ').slice(1).join(' ')}</strong><small>{primaryPosition(p)} · {p.age} · {salary(p.playerId)}{value && ` · value ${Math.round(value(p))}`}</small></span>
         <b>{displayOverall(p)}</b><i className="ph-tick" aria-hidden="true">{on ? '✓' : '+'}</i></button></li>;
     })}</ul> : <div className="ph-picks">{s.picks}</div>}
   </section>;
   const deal = (s: TradeSide, label: string) => <div>
     <header>{s.choose ? <label><TeamLogo team={s.team} size={26} /><span><small>{label}</small><select aria-label={s.choose.label} value={s.choose.value} onChange={e => s.choose!.onChange(e.target.value)}>{s.choose.options.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}</select></span></label>
       : <><TeamLogo team={s.team} size={26} /><span><small>{label}</small><strong>{s.team.name}</strong></span></>}</header>
-    <ul>{s.players.map(id => <li key={id}><button type="button" onClick={() => s.toggle(id)} aria-label={`Take ${id} out`}><span>{id}</span><small>{salary(id)}</small></button></li>)}
+    <ul>{s.players.map(id => <li key={id}><button type="button" onClick={() => s.toggle(id)} aria-label={`Take ${id} out`}><span>{id.split(' ').slice(1).join(' ') || id}</span><small>{salary(id)}</small></button></li>)}
       {s.assets.map(a => <li key={a.id}><button type="button" onClick={() => s.dropAsset(a.id)} aria-label={`Take ${a.label} out`}><span>{a.label}</span></button></li>)}
       {!s.players.length && !s.assets.length && <li className="ph-open-slot">Nobody yet</li>}</ul>
   </div>;

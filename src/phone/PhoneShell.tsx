@@ -48,7 +48,8 @@ export function PhoneShell(p: Props) {
     return items.filter(i => i.tab !== 'dashboard' && i.section === here?.section).map(i => ({ key: i.label, label: i.label, tab: i.tab, sub: i.leagueSettingsSub, on: i === here }));
   }, [home, hub, p.tab, p.sub, p.context, p.blockedTabs, p.sandboxMode]); // eslint-disable-line react-hooks/exhaustive-deps
   const standing = useStanding(p.league, p.team), now = seasonMoment(p.league);
-  const line = p.team && standing ? [`${standing.wins}-${standing.losses}`, home ? standing.place : p.team.name, home ? now.date.replace(/, \d{4}$/, '') : ''].filter(Boolean).join(' · ') : `${p.saveName} · ${now.season}`;
+  // The record already counts the game being watched, so it stays out of the bar there.
+  const line = p.team && p.tab === 'boxscore' ? p.team.name : p.team && standing ? [`${standing.wins}-${standing.losses}`, home ? standing.place : p.team.name, home ? now.date.replace(/, \d{4}$/, '') : ''].filter(Boolean).join(' · ') : `${p.saveName} · ${now.season}`;
   const title = home ? p.team?.name ?? 'Home' : titleOf(p.tab, p.sub);
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => { const el = row.current, on = el?.querySelector<HTMLElement>('[aria-current="page"]'); if (el && on) el.scrollLeft = on.offsetLeft - el.clientWidth / 2 + on.clientWidth / 2; }, [p.tab, p.sub]);

@@ -28,9 +28,9 @@ export function PhoneRotation({ team, injuries, onSelectPlayer, onTeam, more }: 
   return <div className="ph-rotation ph-panes">
     <div className="ph-pane" data-tour="rotation">
       <CourtLineup players={assignToSpots(five, FIVE_SPOTS)} paint={kit.courtPaint} selected={picked ?? undefined} highlighted={picked ? new Set([picked]) : undefined} onSelect={tap} />
-      <div className="ph-swap" role="status">{player ? <><span><strong>{player.playerId}</strong><small>{onTeam ? 'Tap the player he swaps with' : `${primaryPosition(player)} · ${displayOverall(player)} overall`}</small></span>
+      <div className="ph-swap" role="status">{player ? <><span><strong>{player.playerId}</strong><small>{onTeam ? 'Tap who to swap with' : `${primaryPosition(player)} · ${displayOverall(player)} overall`}</small></span>
         <button type="button" className="ph-side" onClick={() => onSelectPlayer(player.playerId)}>Profile</button><button type="button" className="ph-x" aria-label="Cancel" onClick={() => setPicked(null)}>×</button></>
-        : <span><small>{onTeam ? 'Tap a player, then tap who he swaps with.' : 'Tap a player to see more.'}</small></span>}</div>
+        : <span><small>{onTeam ? 'Tap a player, then who to swap with.' : 'Tap a player to see more.'}</small></span>}</div>
     </div>
     <div className="ph-pane">
       <h2 className="ph-h">Bench</h2>

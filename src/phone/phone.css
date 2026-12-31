@@ -7,8 +7,8 @@ html.phone {
   --ph-bar: 60px;
   --ph-rail: 64px;
   --ph-num: var(--font-display);
-  --ph-good: #57c785;
-  --ph-bad: #ee6a62;
+  --ph-good: var(--c-any-57c785, #57c785);
+  --ph-bad: var(--c-any-ee6a62, #ee6a62);
   --ph-safe-b: env(safe-area-inset-bottom, 0px);
   --ph-safe-l: env(safe-area-inset-left, 0px);
   --ph-safe-r: env(safe-area-inset-right, 0px);
@@ -288,7 +288,7 @@ html.phone:not(#_) {
   & .ph-toggle[aria-pressed=true] { border-color: var(--menu-accent); color: var(--menu-accent); }
   & .ph-h > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   & .ph-h .ph-toggle { min-height: 36px; padding: 0 12px; font-size: 13px; }
-  & .court-spot-name { font: 650 12.5px/1.2 var(--menu-font); }
+  & .court-spot-name { max-width: 104px; font: 650 12.5px/1.2 var(--menu-font); letter-spacing: -.01em; }
   & .ph-rotation .court-spot-name em { font: 700 16px/1.1 var(--ph-num); color: inherit; }
   & .ph-picks { display: grid; gap: 8px; }
   & .ph-picks .badge-grid { display: grid; gap: 6px; }
@@ -312,13 +312,15 @@ html.phone-up:not(#_) {
 html.phone-side:not(#_) {
   & .ph-only-up { display: none; }
   & .ph-trade-tabs { display: none; }
-  & main.ph-main:has(.ph-trade) { overflow: clip; padding: 0; }
-  & :is(.trade-center:has(.ph-trade), .trade-center:has(.ph-trade) > div:not([hidden])) { height: 100%; }
+  & main.ph-main:has(.trade-center > div:not([hidden]) > .ph-trade) { overflow: clip; padding: 0; }
+  & .trade-center:has(> div:not([hidden]) > .ph-trade) { display: grid; grid-template-rows: minmax(0, 1fr); height: 100%; & > div:not([hidden]) { height: 100%; min-height: 0; } }
   & .ph-trade { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr) minmax(0, 1fr); }
   & .ph-trade-mine { order: 1; }
+  & .ph-deal li button small { display: none; }
+  & .ph-deal .team-logo { display: none; }
   & .ph-trade-deal { order: 2; padding-inline: 6px !important; display: flex; flex-direction: column; }
   & .ph-trade-theirs { order: 3; }
-  & .ph-trade-deal .ph-action { margin-top: auto; padding: 8px 0 2px; background: var(--menu-page); }
+  & .ph-trade-deal .ph-action { position: sticky; z-index: 3; bottom: 0; margin-top: auto; padding: 8px 0 2px; background: var(--menu-page); }
   & .ph-trade .ph-rows button { gap: 7px; padding-right: 8px; min-height: 48px; }
   & .ph-trade .ph-rows strong { font-size: 13.5px; }
   & .ph-rotation { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
@@ -381,7 +383,8 @@ html.phone-side:not(#_) {
 }
 
 html.phone:not(#_) {
-  & .ph-watch-side :is(.watch-panels, .watch-tabpanel) { margin-top: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+  & .ph-watch-side > .watch-panels { margin-top: 10px; }
+  & .ph-watch-side :is(.watch-panels, .watch-tabpanel) { margin-bottom: 0; padding: 0; border: 0; background: none; box-shadow: none; }
   & .live-box { gap: 10px; }
   & .live-box > :not(.page-tip) { padding: 10px 12px 6px; border: 1px solid var(--menu-line); border-radius: 14px; background: var(--menu-surface); box-shadow: none; }
   & .live-box-head { padding-bottom: 4px; color: var(--menu-muted); font: 500 12px/1.3 var(--menu-font); letter-spacing: 0; text-transform: none; }
@@ -461,13 +464,8 @@ html.phone-side:not(#_) {
 
 /* Rewards and level notes: a slim card under the header, one at a time. */
 html.phone:not(#_) {
-  & .level-up-corner { position: fixed; z-index: 60; inset: 58px 12px auto; width: auto; max-width: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin: 0; padding: 8px 6px 8px 14px; border: 1px solid var(--menu-accent); border-radius: 14px; background: var(--menu-surface); color: var(--menu-text); box-shadow: 0 8px 24px rgb(0 0 0 / .4); font: 500 13.5px/1.35 var(--menu-font); }
-  & .level-up-corner b { flex: 1 1 100%; color: var(--menu-accent); font: 700 14px/1.3 var(--menu-font); letter-spacing: 0; }
-  & .level-up-corner span { flex: 1 1 160px; }
-  & .level-up-corner button { min-height: 40px; padding: 0 10px; border: 0; background: none; box-shadow: none; color: var(--menu-accent); font: 650 14px/1.2 var(--menu-font); text-decoration: none; text-transform: none; }
   & .level-up-corner + .level-up-corner { display: none; }
 }
-html.phone-side:not(#_) .level-up-corner { left: auto; width: 360px; top: 52px; }
 
 /* ==== Career ==== */
 html.phone:not(#_) {
@@ -480,12 +478,14 @@ html.phone:not(#_) {
   & .career-dashboard .page-banner-actions .page-main { flex: 1; min-height: 54px; border-radius: 14px; font-size: 17px; font-weight: 750; }
   & .career-dashboard .page-banner-actions .page-side { min-height: 54px; padding-inline: 14px; border-radius: 12px; background: var(--menu-raised); font-size: 14.5px; }
   & .career-dashboard > .ph-segments { margin: 10px 0; }
+  & .career-dashboard .career-last-season { width: 100%; box-sizing: border-box; justify-content: space-between; }
   & .career-dashboard :is(.cv-panel, .career-last-season) { margin: 0 0 10px; padding: 12px 14px; border: 1px solid var(--menu-line); border-radius: 14px; background: var(--menu-surface); box-shadow: none; }
   & .career-training-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   & .career-training-choices button { min-width: 0; min-height: 62px; border-radius: 12px; font-size: 13px; }
   & .career-plan { display: block; }
   & .career-dashboard .page-folds { margin-top: 0; }
-  & .career-workspace > .menu-screen-heading { margin: 0 0 8px; }
+  & .career-back { margin: 0 0 8px; padding: 0; }
+  & .career-back .arena-secondary { min-height: 40px; padding-inline: 12px; border: 0; background: none; color: var(--menu-muted); }
   & .daily-goals-card { border: 0; padding: 0; background: none; box-shadow: none; }
 }
 html.phone-up:not(#_) {
@@ -501,10 +501,50 @@ html.phone-side:not(#_) {
   & .career-dashboard > .page-banner { grid-column: 1; grid-row: 1 / span 30; position: sticky; top: 8px; height: calc(100dvh - 16px); min-height: 0; align-items: end; }
   & .career-dashboard .page-banner::before { background: linear-gradient(0deg, var(--menu-surface) 42%, transparent 82%); }
   & .career-dashboard .page-banner-copy { max-width: none; width: 100%; box-sizing: border-box; padding: 14px; justify-items: stretch; }
-  & .career-dashboard .page-banner-figure { top: 0; right: 50%; translate: 50% 0; height: 56%; }
+  & .career-dashboard .page-banner-figure { top: 14px; bottom: auto; right: -14px; left: auto; translate: none; height: 50%; }
+  & .career-dashboard .page-banner-copy h1 { font-size: 21px; }
   & .career-dashboard .page-banner-actions { flex-wrap: nowrap; }
-  & .career-dashboard .page-banner-actions .page-side { padding-inline: 10px; font-size: 13.5px; }
+  & .career-dashboard .page-banner-actions :is(.page-main, .page-side) { min-height: 48px; padding-inline: 10px; font-size: 13.5px; white-space: nowrap; }
+  & .career-dashboard .page-banner-actions .page-main { font-size: 15px; }
   & .career-dashboard > .ph-segments { margin: 0 0 10px; top: 8px; }
   & .career-workspace { padding-top: 8px; }
-  & .career-workspace:has(.career-dashboard) > .menu-screen-heading { position: fixed; z-index: 8; top: 14px; left: calc(var(--ph-rail) + var(--ph-safe-l) + 20px); margin: 0; }
+  & .career-workspace:has(.career-dashboard) > .career-back { position: fixed; z-index: 8; top: 14px; left: calc(var(--ph-rail) + var(--ph-safe-l) + 18px); margin: 0; }
+  & .career-back .arena-secondary { border-radius: 999px; background: color-mix(in srgb, var(--menu-page) 80%, transparent); color: var(--menu-text); }
+}
+
+/* ==== Small notes: one slim line, never over the main button ==== */
+html.phone:not(#_) {
+  & .level-up.level-up-corner { inset: calc(var(--ph-safe-t, 0px) + 6px) 12px auto; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 0 4px; width: auto; max-width: none; margin: 0; padding: 7px 6px 7px 14px; border: 1px solid var(--menu-accent); border-radius: 14px; background: var(--menu-raised); text-align: left;
+    & > b { grid-column: 1; color: var(--menu-accent); font: 750 13.5px/1.25 var(--menu-font); letter-spacing: 0; }
+    & > span { grid-column: 1; grid-row: 2; font: 500 13px/1.3 var(--menu-font); }
+    & > button { grid-row: 1 / span 2; min-height: 44px; margin: 0; padding: 0 8px; border: 0; background: none; box-shadow: none; color: var(--menu-accent); font: 650 13.5px/1.2 var(--menu-font); letter-spacing: 0; text-decoration: none; text-transform: none; }
+    & > button.link-button { color: var(--menu-muted); } }
+  & .tm-banner { padding: 10px 14px; border: 1px solid var(--menu-line); border-radius: 14px; background: var(--menu-surface); font: 500 14px/1.4 var(--menu-font);
+    & b { letter-spacing: 0; text-transform: none; }
+    & button { min-height: 44px; } }
+  & .daily-goals { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+  & .ph-modes img { object-position: 60% 0; }
+  & .ph-play .daily-goals { padding: 10px 14px; border: 1px solid var(--menu-line); border-radius: 14px; background: var(--menu-surface); }
+}
+html.phone-side:not(#_) {
+  & .level-up.level-up-corner { left: auto; right: 12px; max-width: 420px; }
+  & .ph-play .today-goals-grid { grid-template-columns: minmax(0, 1fr); }
+  & .arena-nav > .arena-nav-inner button { font-size: 10.5px; }
+}
+
+/* ==== The smallest screens held sideways: everything a step tighter ==== */
+@media (max-width: 800px) { html.phone-side:not(#_) { & .ph-trade-roster :is(.ph-name span, .ph-tick) { display: none; } & .ph-deal .team-logo, & .ph-deal > svg, & .ph-deal :is(header, label) > svg, & .ph-deal :is(header, label) > img { display: none; } & .ph-deal { grid-template-columns: repeat(2, minmax(0, 1fr)); } } }
+@media (max-height: 340px) {
+  html.phone-side:not(#_) {
+    & .ph-match { padding: 8px 12px 10px; }
+    & .ph-match-teams button { grid-template-columns: auto auto; column-gap: 10px; align-items: center; justify-content: center; padding: 0; text-align: left; }
+    & .ph-match-teams button > :first-child { grid-row: 1 / span 2; }
+    & .ph-match-teams b { margin: 0; font-size: 20px; align-self: end; }
+    & .ph-match-teams small { align-self: start; }
+    & .ph-match-actions { margin-top: 8px; }
+    & .ph-match-actions :is(.ph-main, .ph-side) { min-height: 48px; }
+    & .ph-rotation .court-lineup { height: calc(100% - 40px); }
+    & .ph-rotation .court-lineup .court-spot { scale: .84; translate: 0 -9px; }
+    & .ph-hero { padding-top: 26px; }
+  }
 }
