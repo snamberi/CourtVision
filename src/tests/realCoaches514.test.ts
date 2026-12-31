@@ -7,6 +7,7 @@ import { allCoaches, benchOf, coachCareer, coachesBetweenJobs, coachRecord, coac
 import { initializeCoaching, staffMembers } from '../simulation/staffManagement';
 import { midseasonCarousel, offseasonCarousel } from '../simulation/coachingCarousel';
 import { autoPlayOneSeason } from '../simulation/autoPlay';
+import { DEFAULT_AWARD_SETTINGS } from '../components/LeagueSettingsPage';
 
 const h = parseNbaHistory(readFileSync('public/data/nba-history.v2.bin'));
 const NBA = new Set(['NBA', 'BAA']);
@@ -117,7 +118,7 @@ describe('the real head coaches', () => {
       const built = buildHistoricalLeague(h, 2011, { realDevelopment: true, difficulty: 'normal', forceRosters });
       let l = initializeCoaching(built.league, 'SAC'), x = built.extras;
       l = { ...l, settings: { ...l.settings, gamesPerSeason: 20, yearAccurate: false } };
-      for (let i = 0; i < 2; i++) { const r = autoPlayOneSeason(l, x, 'SAC', 50 + i); l = r.league; x = r.extras; }
+      for (let i = 0; i < 2; i++) { const r = autoPlayOneSeason(l, x, 'SAC', DEFAULT_AWARD_SETTINGS, 50 + i); l = r.league; x = r.extras; }
       return l;
     };
     const real = play(true);

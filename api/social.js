@@ -544,7 +544,7 @@ const RELIC_BY_ID = new Map([
 	},
 	{
 		id: "trophy",
-		name: "The Larry O'Brien Replica",
+		name: "The Golden Trophy Replica",
 		rarity: "legendary",
 		blurb: "Gold, and it knows it.",
 		icon: "trophy"
@@ -1841,10 +1841,10 @@ const HAIR_COLORS = [
 	item("hairColor", "green", "Green", lv(45), { hex: "#36c25a" }),
 	item("hairColor", "purple", "Purple", lv(55), { hex: "#8e4fe0" }),
 	item("hairColor", "cyan", "Cyan", lv(70), { hex: "#2fd6e6" }),
-	item("hairColor", "super", "Super gold", lv(90), { hex: "#ffe14d" }),
+	item("hairColor", "super", "Trophy gold", lv(90), { hex: "#f2b632" }),
 	item("hairColor", "silver", "Silver", lv(110), { hex: "#c9d1dc" }),
 	item("hairColor", "rainbow", "Rainbow", FREE, { hex: "rainbow" }),
-	item("hairColor", "superBlue", "Super blue", FREE, { hex: "#3fc8ff" }),
+	item("hairColor", "superBlue", "Pool blue", FREE, { hex: "#2fa8d8" }),
 	item("hairColor", "ember", "Ember", FREE, { hex: "#ff5a1f" }),
 	item("hairColor", "platinumGlow", "Platinum glow", FREE, { hex: "#fff4c9" }),
 	item("hairColor", "blueFire", "Blue fire", OWNER, { hex: "#3fa9ff" }),
@@ -1879,11 +1879,11 @@ const NEW_HAIR = [
 	"sorcererSpikes"
 ];
 const HAIR_NAMES = {
-	superSpikes: "Super spikes",
-	spikyWarrior: "Spiky warrior hair",
-	flameWarrior: "Prince's flame hair",
-	spikyNinja: "Spiky ninja hair",
-	sorcererSpikes: "Sorcerer spikes"
+	superSpikes: "Static frizz",
+	spikyWarrior: "Fountain ponytail",
+	flameWarrior: "Soft serve swirl",
+	spikyNinja: "Choppy layers",
+	sorcererSpikes: "Wave crest"
 };
 const HAIR_LEVELS = {
 	wildSpikes: 30,
@@ -1920,7 +1920,7 @@ const BEARD_LEVELS = {
 	flameBeard: 140
 };
 const BEARDS = [
-	...BEARD_STYLES.map((id) => item("beard", id, id === "none" ? "Clean shaven" : LABEL(id))),
+	...BEARD_STYLES.map((id) => item("beard", id, id === "none" ? "Clean shaven" : id === "balboa" ? "Balbo" : LABEL(id))),
 	...NEW_BEARDS.map((id) => item("beard", id, id === "flameBeard" ? "Flame beard" : id === "wizard" ? "Wizard beard" : id === "viking" ? "Viking braids" : LABEL(id), lv(BEARD_LEVELS[id]))),
 	item("beard", "stardust", "Stardust", OWNER),
 	item("beard", "glitchBeard", "Pixel beard", season("beard", "glitchBeard")),
@@ -1971,7 +1971,7 @@ const OUTFITS = [
 	fit("varsity-red", "Red varsity jacket", "varsity", "#b0122a", "#f4f0e6", lv(15)),
 	fit("varsity-blue", "Blue varsity jacket", "varsity", "#1d428a", "#f4f0e6", lv(25)),
 	fit("varsity-green", "Green varsity jacket", "varsity", "#0b6b3a", "#f2d27a", lv(45)),
-	fit("overalls", "Overalls", "overalls", "#3b6db3", "#d33a3a", lv(20)),
+	fit("overalls", "Farm overalls", "overalls", "#34506f", "#6a9a4f", lv(20)),
 	fit("labcoat", "Lab coat", "labcoat", "#f4f6fa", "#3f7bd9", lv(35)),
 	fit("chef", "Chef whites", "chef", "#f4f6fa", "#22262f", lv(50)),
 	fit("referee", "Referee stripes", "referee", "#f4f6fa", "#12151c", lv(55)),
@@ -1979,37 +1979,37 @@ const OUTFITS = [
 	fit("santa", "Holiday suit", "santa", "#c8102e", "#f4f6fa", lv(80)),
 	fit("astronaut", "Space suit", "astronaut", "#eef1f6", "#8a93a3", lv(150)),
 	fit("armor", "Knight armour", "armor", "#b8c0cc", "#5b6b82", lv(200)),
-	fit("gi", "Martial arts gi", "gi", "#f47b20", "#1d4fa0"),
-	fit("ninja", "Ninja jumpsuit", "ninja", "#ff8a1f", "#1a1f2a"),
-	fit("pirate", "Pirate captain vest", "pirate", "#d0202e", "#ffd166"),
-	fit("scout", "Scout cloak", "scout", "#2f6b3f", "#8a5a2b"),
-	fit("haori", "Checkered haori", "haori", "#1f7a4a", "#12151c"),
-	fit("gakuran", "School uniform", "gakuran", "#161a24", "#ffd166"),
-	fit("hero", "Hero suit", "hero", "#2f6fd9", "#e8322e"),
-	fit("plugsuit", "Mech pilot suit", "plugsuit", "#6a3fb5", "#6fdc93"),
-	fit("cloudrobe", "Red cloud cloak", "cloudrobe", "#14161c", "#d0202e"),
+	fit("gi", "Warm-up robe", "warmupRobe", "#f3e6cc", "#8a2036"),
+	fit("ninja", "Pit crew suit", "pitCrew", "#f2f5f7", "#149a9a"),
+	fit("pirate", "Dockhand vest", "dockhand", "#80502e", "#24406e"),
+	fit("scout", "Trail ranger jacket", "ranger", "#b39c5f", "#e8742a"),
+	fit("haori", "Autumn leaf coat", "leafCoat", "#a8441f", "#f2b632"),
+	fit("gakuran", "School uniform", "schoolUniform", "#161a24", "#ffd166"),
+	fit("hero", "Skydiver suit", "skydiver", "#f07a1f", "#232734"),
+	fit("plugsuit", "Deep sea dive suit", "diveSuit", "#17476b", "#c9783a"),
+	fit("cloudrobe", "Rainstorm poncho", "poncho", "#4d6f96", "#ffd23f"),
 	fit("kimono", "White kimono", "kimono", "#f4f0e6", "#c8102e"),
 	fit("sailor", "Sailor uniform", "sailor", "#f4f6fa", "#1f3566"),
-	fit("captain", "Admiral's coat", "captain", "#f4f6fa", "#ffd166"),
-	fit("flamecloak", "Flame cloak", "flamecloak", "#f4f0e6", "#e8322e"),
+	fit("captain", "Cruise captain's coat", "cruiseCoat", "#14566a", "#f0c050"),
+	fit("flamecloak", "Popcorn vendor coat", "popcornCoat", "#fbf3e4", "#d8322f"),
 	fit("royal", "Royal robe", "royal", "#5a2d91", "#ffd166"),
 	fit("wizard", "Starry wizard robe", "wizard", "#1f2f6b", "#ffd166"),
-	fit("warriorArmor", "Warrior battle armour", "warriorArmor", "#f4f6fa", "#e8b84a"),
-	fit("gi-blue", "Blue training gi", "gi", "#2f5fb3", "#f47b20"),
-	fit("gi-black", "Black training gi", "gi", "#22262f", "#e8322e"),
-	fit("trainer", "Monster trainer outfit", "trainer", "#2f6fd9", "#1a1f2a"),
-	fit("arcade80s", "'80s arcade ringer tee", "arcade80s", "#f4f0e6", "#d0202e"),
-	fit("contestant", "Survival game tracksuit", "contestant", "#2f8a6b", "#f4f6fa"),
-	fit("guard", "Pink guard jumpsuit", "guard", "#e8508a", "#161a24"),
-	fit("demonHunter", "Demon hunter uniform", "demonHunter", "#161a24", "#f4f6fa"),
-	fit("webHero", "Web hero suit", "webHero", "#d0202e", "#1f4fa0"),
-	fit("soulReaper", "Soul reaper robe", "soulReaper", "#14161c", "#f4f6fa"),
-	fit("capedHero", "One-punch hero suit", "capedHero", "#ffd84a", "#e8322e", lv(120)),
-	fit("sorcerer", "Sorcerer school uniform", "sorcerer", "#1c2440", "#ffd166", lv(180)),
-	fit("airNomad", "Air monk robes", "airNomad", "#f2b632", "#e8742a", lv(75)),
+	fit("warriorArmor", "Catcher's gear", "catcher", "#b5532b", "#f1e3c8"),
+	fit("gi-blue", "Blue warm-up robe", "warmupRobe", "#24407c", "#e8b84a"),
+	fit("gi-black", "Black warm-up robe", "warmupRobe", "#262a35", "#c3cad6"),
+	fit("trainer", "Flannel and tee", "flannel", "#b8322e", "#f4f0e6"),
+	fit("arcade80s", "Retro ringer tee", "ringerTee", "#f4ecd8", "#1f9a94"),
+	fit("contestant", "Retro ski suit", "skiSuit", "#1f2d5e", "#ff5fa2"),
+	fit("guard", "Beekeeper suit", "beekeeper", "#f1e6c8", "#e69a1c"),
+	fit("demonHunter", "Train conductor uniform", "conductor", "#22335f", "#e2b04a"),
+	fit("webHero", "Shot clock suit", "shotClock", "#1b1f2b", "#ffb02e"),
+	fit("soulReaper", "Choir robe", "choirRobe", "#14593f", "#e8b84a"),
+	fit("capedHero", "Marching band jacket", "marchingBand", "#7d1f35", "#f2c14e", lv(120)),
+	fit("sorcerer", "Constellation jacket", "constellation", "#3d2470", "#ffe9a8", lv(180)),
+	fit("airNomad", "Kite flyer tunic", "kiteTunic", "#5fb0e4", "#fff4dc", lv(75)),
 	fit("sovereign", "Sovereign robe", "royal", "#0e1a5a", "#6fd3ff", OWNER),
 	fit("sovereignGold", "Sovereign gold robe", "sovereign", "#1a3fb8", "#ffd166", OWNER),
-	fit("glitchSuit", "Corrupted suit", "plugsuit", "#12141f", "#00f0ff", season("outfit", "glitchSuit")),
+	fit("glitchSuit", "Corrupted suit", "corrupted", "#12141f", "#00f0ff", season("outfit", "glitchSuit")),
 	fit("frostParka", "Frost parka", "hoodie", "#dff4ff", "#4d86b3", frozen("outfit", "frostParka")),
 	fit("magmaArmor", "Magma armour", "armor", "#2a0d08", "#ff6b2d", inferno("outfit", "magmaArmor")),
 	fit("royalTux", "Royal tux", "tux", "#2a1a4a", "#ffd166", shop("outfit", "royalTux")),
@@ -2019,7 +2019,7 @@ const OUTFITS = [
 	fit("goldVarsity", "Gold varsity jacket", "varsity", "#1a1f2a", "#ffd166", shop("outfit", "goldVarsity")),
 	fit("shadowTux", "Shadow tux", "tux", "#0b0b12", "#b983ff", secret("outfit", "shadowTux")),
 	fit("pumpkinHoodie", "Pumpkin hoodie", "hoodie", "#ff7a1a", "#1a1024", evt("halloween", "outfit", "pumpkinHoodie")),
-	fit("skeletonRobe", "Skeleton robe", "soulReaper", "#101014", "#f4f0e6", evt("halloween", "outfit", "skeletonRobe")),
+	fit("skeletonRobe", "Skeleton robe", "skeleton", "#101014", "#f4f0e6", evt("halloween", "outfit", "skeletonRobe")),
 	fit("uglySweater", "Ugly holiday sweater", "hoodie", "#1f8a3a", "#e8323c", evt("christmas", "outfit", "uglySweater")),
 	fit("elfSuit", "Elf suit", "santa", "#1f8a3a", "#ffd166", evt("christmas", "outfit", "elfSuit"))
 ];
@@ -2058,10 +2058,10 @@ const HATS = [
 	item("hat", "none", "Nothing"),
 	...HAT_STYLES.map((id) => item("hat", id, LABEL(id))),
 	...NEW_HATS.map((id) => item("hat", id, {
-		ninjaBand: "Ninja headband",
-		strawHat: "Straw hat",
-		foxMask: "Fox spirit mask",
-		guardMask: "Guard mask"
+		ninjaBand: "Retro sweatband",
+		strawHat: "Garden sun hat",
+		foxMask: "Festival fox mask",
+		guardMask: "Beekeeper veil"
 	}[id] ?? LABEL(id), lv(HAT_LEVELS[id] ?? 1))),
 	item("hat", "blueCrown", "Sovereign's blue crown", OWNER),
 	item("hat", "glitchHalo", "Error halo", season("hat", "glitchHalo")),
@@ -2083,12 +2083,12 @@ const EYES = [
 	item("eyes", "eyepatch", "Eye patch", lv(68)),
 	item("eyes", "skiGoggles", "Ski goggles", lv(88)),
 	item("eyes", "cyberVisor", "Cyber visor", lv(160)),
-	item("eyes", "scouter", "Power scouter"),
+	item("eyes", "scouter", "Flip-up shades"),
 	item("eyes", "glowRed", "Crimson eyes"),
 	item("eyes", "sparkle", "Sparkle eyes"),
-	item("eyes", "starEyes", "Idol star eyes"),
-	item("eyes", "sharingan", "Spinning red eyes"),
-	item("eyes", "blindfold", "Sorcerer blindfold"),
+	item("eyes", "starEyes", "Disco eyes"),
+	item("eyes", "sharingan", "Basketball eyes"),
+	item("eyes", "blindfold", "Nap time mask"),
 	item("eyes", "voidFace", "Faceless void", OWNER),
 	item("eyes", "glitchVisor", "Glitch visor", season("eyes", "glitchVisor")),
 	item("eyes", "snowGoggles", "Snow goggles", frozen("eyes", "snowGoggles")),
@@ -2105,12 +2105,12 @@ const NECKS = [
 	item("neck", "backpack", "Backpack", lv(58)),
 	item("neck", "capeRed", "Red cape", lv(72)),
 	item("neck", "capeBlack", "Black cape", lv(115)),
-	item("neck", "scarf", "Hero scarf"),
+	item("neck", "scarf", "Knit scarf"),
 	item("neck", "angelWings", "Angel wings"),
 	item("neck", "batWings", "Bat wings"),
 	item("neck", "jetpack", "Jetpack"),
-	item("neck", "weightedCape", "Weighted cape"),
-	item("neck", "tail", "Warrior tail"),
+	item("neck", "weightedCape", "Bench blanket"),
+	item("neck", "tail", "Raccoon tail"),
 	item("neck", "capeGold", "Gold cape"),
 	item("neck", "katana", "Katana"),
 	item("neck", "blackWings", "Black angel wings", OWNER),
@@ -2132,9 +2132,9 @@ const SHOES = [
 	item("shoes", "neon", "Neon", lv(62), { hex: "#7dff5a" }),
 	item("shoes", "boots", "Boots", lv(34)),
 	item("shoes", "sandals", "Wooden sandals", lv(48)),
-	item("shoes", "heroBoots", "Hero boots", lv(135)),
+	item("shoes", "heroBoots", "Stunt boots", lv(135)),
 	item("shoes", "rocket", "Rocket boots"),
-	item("shoes", "warriorBoots", "Warrior boots"),
+	item("shoes", "warriorBoots", "Rain boots"),
 	item("shoes", "cosmicBoots", "Blue fire boots", OWNER),
 	item("shoes", "glitch", "Glitch kicks", season("shoes", "glitch"), { hex: "#00f0ff" }),
 	item("shoes", "iceSkates", "Ice skates", frozen("shoes", "iceSkates"), { hex: "#dff4ff" }),
@@ -2153,15 +2153,15 @@ const AURAS = [
 	item("aura", "ice", "Frost", lv(96)),
 	item("aura", "toxic", "Toxic", lv(180)),
 	item("aura", "fire", "Fire"),
-	item("aura", "golden", "Super golden"),
+	item("aura", "golden", "Trophy glow"),
 	item("aura", "lightning", "Lightning"),
 	item("aura", "shadow", "Shadow"),
 	item("aura", "cosmic", "Cosmic"),
 	item("aura", "rainbow", "Rainbow"),
-	item("aura", "superWarrior", "Super warrior aura"),
+	item("aura", "superWarrior", "Confetti"),
 	item("aura", "storm", "Storm"),
 	item("aura", "sakura", "Cherry blossoms"),
-	item("aura", "cursed", "Cursed energy"),
+	item("aura", "cursed", "Bubbles"),
 	item("aura", "hunter", "Hunter's flames", { honor: "hunt-week-10" }),
 	item("aura", "cosmicFire", "Cosmic blue fire", OWNER),
 	item("aura", "glitch", "Glitch aura", season("aura", "glitch")),
@@ -2929,539 +2929,6 @@ function realJerseyNumber(realId, teamAbbr, endYear) {
 	return (r.find((x) => x.team && x.team === teamAbbr && (x.from != null || x.to != null) && inRange(x)) ?? r.find((x) => x.team && x.team === teamAbbr && x.from == null && x.to == null) ?? r.find((x) => !x.team))?.number;
 }
 Object.keys(TABLE$1);
-[
-	[
-		"Atlanta, Georgia",
-		"ATL",
-		3
-	],
-	["Savannah, Georgia", "ATL"],
-	["Birmingham, Alabama", "ATL"],
-	[
-		"Boston, Massachusetts",
-		"BOS",
-		2
-	],
-	["Hartford, Connecticut", "BOS"],
-	["Portland, Maine", "BOS"],
-	[
-		"Brooklyn, New York",
-		"BRK",
-		3
-	],
-	[
-		"Newark, New Jersey",
-		"BRK",
-		2
-	],
-	[
-		"Charlotte, North Carolina",
-		"CHO",
-		2
-	],
-	[
-		"Raleigh, North Carolina",
-		"CHO",
-		2
-	],
-	["Columbia, South Carolina", "CHO"],
-	[
-		"Chicago, Illinois",
-		"CHI",
-		4
-	],
-	["Peoria, Illinois", "CHI"],
-	[
-		"Cleveland, Ohio",
-		"CLE",
-		2
-	],
-	["Akron, Ohio", "CLE"],
-	["Columbus, Ohio", "CLE"],
-	[
-		"Dallas, Texas",
-		"DAL",
-		3
-	],
-	["Fort Worth, Texas", "DAL"],
-	["Denver, Colorado", "DEN"],
-	["Colorado Springs, Colorado", "DEN"],
-	[
-		"Detroit, Michigan",
-		"DET",
-		3
-	],
-	[
-		"Flint, Michigan",
-		"DET",
-		2
-	],
-	[
-		"Oakland, California",
-		"GSW",
-		3
-	],
-	["San Francisco, California", "GSW"],
-	[
-		"Houston, Texas",
-		"HOU",
-		4
-	],
-	["Beaumont, Texas", "HOU"],
-	[
-		"Indianapolis, Indiana",
-		"IND",
-		3
-	],
-	["Fort Wayne, Indiana", "IND"],
-	["Louisville, Kentucky", "IND"],
-	[
-		"Compton, California",
-		"LAC",
-		2
-	],
-	[
-		"Long Beach, California",
-		"LAC",
-		2
-	],
-	[
-		"Los Angeles, California",
-		"LAL",
-		3
-	],
-	[
-		"Inglewood, California",
-		"LAL",
-		2
-	],
-	[
-		"Memphis, Tennessee",
-		"MEM",
-		3
-	],
-	["Little Rock, Arkansas", "MEM"],
-	["Jackson, Mississippi", "MEM"],
-	[
-		"Miami, Florida",
-		"MIA",
-		3
-	],
-	["Fort Lauderdale, Florida", "MIA"],
-	[
-		"Milwaukee, Wisconsin",
-		"MIL",
-		2
-	],
-	["Madison, Wisconsin", "MIL"],
-	[
-		"Minneapolis, Minnesota",
-		"MIN",
-		2
-	],
-	["Rochester, Minnesota", "MIN"],
-	[
-		"New Orleans, Louisiana",
-		"NOP",
-		2
-	],
-	[
-		"Baton Rouge, Louisiana",
-		"NOP",
-		2
-	],
-	[
-		"New York, New York",
-		"NYK",
-		3
-	],
-	[
-		"The Bronx, New York",
-		"NYK",
-		2
-	],
-	["Oklahoma City, Oklahoma", "OKC"],
-	["Tulsa, Oklahoma", "OKC"],
-	[
-		"Orlando, Florida",
-		"ORL",
-		2
-	],
-	["Tampa, Florida", "ORL"],
-	[
-		"Philadelphia, Pennsylvania",
-		"PHI",
-		3
-	],
-	["Camden, New Jersey", "PHI"],
-	[
-		"Phoenix, Arizona",
-		"PHO",
-		2
-	],
-	["Tucson, Arizona", "PHO"],
-	[
-		"Portland, Oregon",
-		"POR",
-		2
-	],
-	[
-		"Sacramento, California",
-		"SAC",
-		2
-	],
-	["Stockton, California", "SAC"],
-	[
-		"San Antonio, Texas",
-		"SAS",
-		2
-	],
-	["Austin, Texas", "SAS"],
-	["Salt Lake City, Utah", "UTA"],
-	[
-		"Washington, D.C.",
-		"WAS",
-		3
-	],
-	[
-		"Baltimore, Maryland",
-		"WAS",
-		3
-	],
-	["Richmond, Virginia", "WAS"],
-	[
-		"Seattle, Washington",
-		null,
-		2
-	],
-	[
-		"St. Louis, Missouri",
-		null,
-		2
-	],
-	["Kansas City, Missouri", null],
-	["Pittsburgh, Pennsylvania", null],
-	["Las Vegas, Nevada", null],
-	["Omaha, Nebraska", null],
-	["Honolulu, Hawaii", null],
-	[
-		"Cincinnati, Ohio",
-		null,
-		2
-	]
-].flatMap((t) => Array.from({ length: t[2] ?? 1 }, () => t));
-Object.fromEntries([
-	[
-		"Akron, Ohio",
-		"CLE",
-		"LeBron James"
-	],
-	[
-		"Charlotte, North Carolina",
-		"CHO",
-		"Stephen Curry|Seth Curry"
-	],
-	[
-		"Chicago, Illinois",
-		"CHI",
-		"Derrick Rose|Anthony Davis|Dwyane Wade|Isiah Thomas|Patrick Beverley|Tim Hardaway|Mark Aguirre"
-	],
-	[
-		"Prince George's County, Maryland",
-		"WAS",
-		"Kevin Durant"
-	],
-	[
-		"Baltimore, Maryland",
-		"WAS",
-		"Carmelo Anthony|Rudy Gay"
-	],
-	[
-		"Los Angeles, California",
-		"LAL",
-		"James Harden|Jrue Holiday|Russell Westbrook|Paul Pierce"
-	],
-	[
-		"Compton, California",
-		"LAL",
-		"DeMar DeRozan"
-	],
-	[
-		"Moreno Valley, California",
-		"LAC",
-		"Kawhi Leonard"
-	],
-	[
-		"Palmdale, California",
-		"LAC",
-		"Paul George"
-	],
-	[
-		"Chino Hills, California",
-		"LAL",
-		"LaMelo Ball|Lonzo Ball"
-	],
-	[
-		"Riverside, California",
-		"LAL",
-		"Reggie Miller"
-	],
-	[
-		"Oakland, California",
-		"GSW",
-		"Damian Lillard|Gary Payton|Bill Russell|Jason Kidd"
-	],
-	[
-		"San Jose, California",
-		"GSW",
-		"Aaron Gordon"
-	],
-	[
-		"Tomball, Texas",
-		"HOU",
-		"Jimmy Butler"
-	],
-	[
-		"Houston, Texas",
-		"HOU",
-		"Clyde Drexler|De'Aaron Fox"
-	],
-	[
-		"Dallas, Texas",
-		"DAL",
-		"Tyrese Maxey|Julius Randle|Marcus Smart|Myles Turner|Chris Bosh"
-	],
-	[
-		"Arlington, Texas",
-		"DAL",
-		"Cade Cunningham"
-	],
-	[
-		"Austin, Texas",
-		"SAS",
-		"Jarrett Allen"
-	],
-	[
-		"San Antonio, Texas",
-		"SAS",
-		"Shaquille O'Neal"
-	],
-	[
-		"Winston-Salem, North Carolina",
-		"CHO",
-		"Chris Paul"
-	],
-	[
-		"Wilmington, North Carolina",
-		"CHO",
-		"Michael Jordan"
-	],
-	[
-		"Kinston, North Carolina",
-		"CHO",
-		"Brandon Ingram|Jerry Stackhouse"
-	],
-	[
-		"Raleigh, North Carolina",
-		"CHO",
-		"John Wall"
-	],
-	[
-		"Spartanburg, South Carolina",
-		"CHO",
-		"Zion Williamson"
-	],
-	[
-		"Dalzell, South Carolina",
-		"CHO",
-		"Ja Morant|Ray Allen"
-	],
-	[
-		"Charleston, South Carolina",
-		"CHO",
-		"Khris Middleton"
-	],
-	[
-		"Mauldin, South Carolina",
-		"CHO",
-		"Kevin Garnett"
-	],
-	[
-		"Atlanta, Georgia",
-		"ATL",
-		"Anthony Edwards|Dwight Howard|Malcolm Brogdon"
-	],
-	[
-		"Marietta, Georgia",
-		"ATL",
-		"Jaylen Brown"
-	],
-	[
-		"Leeds, Alabama",
-		"ATL",
-		"Charles Barkley"
-	],
-	[
-		"Richmond, Indiana",
-		"IND",
-		"Desmond Bane"
-	],
-	[
-		"French Lick, Indiana",
-		"IND",
-		"Larry Bird"
-	],
-	[
-		"Milwaukee, Wisconsin",
-		"MIL",
-		"Tyler Herro|Jordan Poole"
-	],
-	[
-		"Minneapolis, Minnesota",
-		"MIN",
-		"Chet Holmgren"
-	],
-	[
-		"Saint Paul, Minnesota",
-		"MIN",
-		"Jalen Suggs"
-	],
-	[
-		"Apple Valley, Minnesota",
-		"MIN",
-		"Tyus Jones|Tre Jones"
-	],
-	[
-		"Toronto, Ontario",
-		"TOR",
-		"Andrew Wiggins|Cory Joseph"
-	],
-	[
-		"Hamilton, Ontario",
-		"TOR",
-		"Shai Gilgeous-Alexander"
-	],
-	[
-		"Kitchener, Ontario",
-		"TOR",
-		"Jamal Murray"
-	],
-	[
-		"Mississauga, Ontario",
-		"TOR",
-		"RJ Barrett|Dillon Brooks"
-	],
-	[
-		"Brampton, Ontario",
-		"TOR",
-		"Tristan Thompson"
-	],
-	[
-		"Norman, Oklahoma",
-		"OKC",
-		"Trae Young"
-	],
-	[
-		"Oklahoma City, Oklahoma",
-		"OKC",
-		"Blake Griffin"
-	],
-	[
-		"Saginaw, Michigan",
-		"DET",
-		"Draymond Green"
-	],
-	[
-		"Flint, Michigan",
-		"DET",
-		"Kyle Kuzma|Miles Bridges"
-	],
-	[
-		"Lansing, Michigan",
-		"DET",
-		"Magic Johnson"
-	],
-	[
-		"Detroit, Michigan",
-		"DET",
-		"George Gervin|Chris Webber|Jalen Rose|Dave Bing"
-	],
-	[
-		"Philadelphia, Pennsylvania",
-		"PHI",
-		"Wilt Chamberlain|Kyle Lowry|Rasheed Wallace|Earl Monroe"
-	],
-	[
-		"Lower Merion, Pennsylvania",
-		"PHI",
-		"Kobe Bryant"
-	],
-	[
-		"New York, New York",
-		"NYK",
-		"Kareem Abdul-Jabbar|Kemba Walker"
-	],
-	[
-		"Brooklyn, New York",
-		"BRK",
-		"Bernard King|Chris Mullin|Stephon Marbury|Lenny Wilkens"
-	],
-	[
-		"West Orange, New Jersey",
-		"BRK",
-		"Kyrie Irving"
-	],
-	[
-		"Denver, Colorado",
-		"DEN",
-		"Chauncey Billups"
-	],
-	[
-		"Parker, Colorado",
-		"DEN",
-		"Derrick White"
-	],
-	[
-		"Lake Oswego, Oregon",
-		"POR",
-		"Kevin Love"
-	],
-	[
-		"West Linn, Oregon",
-		"POR",
-		"Payton Pritchard"
-	],
-	[
-		"Daytona Beach, Florida",
-		"ORL",
-		"Vince Carter"
-	],
-	[
-		"Auburndale, Florida",
-		"ORL",
-		"Tracy McGrady"
-	],
-	[
-		"West Palm Beach, Florida",
-		"MIA",
-		"Scottie Barnes"
-	],
-	[
-		"Seattle, Washington",
-		null,
-		"Dejounte Murray|Paolo Banchero|Jamal Crawford|Brandon Roy|Isaiah Thomas"
-	],
-	[
-		"St. Louis, Missouri",
-		null,
-		"Jayson Tatum|Bradley Beal|David Lee"
-	],
-	[
-		"Newport, Maine",
-		"BOS",
-		"Cooper Flagg"
-	]
-].flatMap(([place, team, names]) => names.split("|").map((n) => [n, [place, team]])));
 //#endregion
 //#region src/worldGames/data.ts
 const COUNTRIES = [
@@ -4141,6 +3608,543 @@ const TABLE = (() => {
 Object.entries(BY_COUNTRY).flatMap(([c, names]) => names.map((n) => [n, OVERRIDES[n] ?? c]));
 /** A real player's national team, by name: listed internationals, otherwise USA. */
 const realNationality = (name) => TABLE.get(norm(name)) ?? "USA";
+new Map("GSW PHW SFW;DET FTW;LAL MNL;SAC ROC CIN KCO KCK;PHI SYR;ATL TRI MLH STL;WAS CHP CHZ BAL CAP WSB;HOU SDR;OKC SEA;LAC BUF SDC;UTA NOJ;BRK NYN NJN;CHO CHH CHA;MEM VAN;NOP NOH NOK".split(";").flatMap((row) => {
+	const [now, ...before] = row.split(" ");
+	return before.map((a) => [a, now]);
+}));
+[
+	[
+		"Atlanta, Georgia",
+		"ATL",
+		3
+	],
+	["Savannah, Georgia", "ATL"],
+	["Birmingham, Alabama", "ATL"],
+	[
+		"Boston, Massachusetts",
+		"BOS",
+		2
+	],
+	["Hartford, Connecticut", "BOS"],
+	["Portland, Maine", "BOS"],
+	[
+		"Brooklyn, New York",
+		"BRK",
+		3
+	],
+	[
+		"Newark, New Jersey",
+		"BRK",
+		2
+	],
+	[
+		"Charlotte, North Carolina",
+		"CHO",
+		2
+	],
+	[
+		"Raleigh, North Carolina",
+		"CHO",
+		2
+	],
+	["Columbia, South Carolina", "CHO"],
+	[
+		"Chicago, Illinois",
+		"CHI",
+		4
+	],
+	["Peoria, Illinois", "CHI"],
+	[
+		"Cleveland, Ohio",
+		"CLE",
+		2
+	],
+	["Akron, Ohio", "CLE"],
+	["Columbus, Ohio", "CLE"],
+	[
+		"Dallas, Texas",
+		"DAL",
+		3
+	],
+	["Fort Worth, Texas", "DAL"],
+	["Denver, Colorado", "DEN"],
+	["Colorado Springs, Colorado", "DEN"],
+	[
+		"Detroit, Michigan",
+		"DET",
+		3
+	],
+	[
+		"Flint, Michigan",
+		"DET",
+		2
+	],
+	[
+		"Oakland, California",
+		"GSW",
+		3
+	],
+	["San Francisco, California", "GSW"],
+	[
+		"Houston, Texas",
+		"HOU",
+		4
+	],
+	["Beaumont, Texas", "HOU"],
+	[
+		"Indianapolis, Indiana",
+		"IND",
+		3
+	],
+	["Fort Wayne, Indiana", "IND"],
+	["Louisville, Kentucky", "IND"],
+	[
+		"Compton, California",
+		"LAC",
+		2
+	],
+	[
+		"Long Beach, California",
+		"LAC",
+		2
+	],
+	[
+		"Los Angeles, California",
+		"LAL",
+		3
+	],
+	[
+		"Inglewood, California",
+		"LAL",
+		2
+	],
+	[
+		"Memphis, Tennessee",
+		"MEM",
+		3
+	],
+	["Little Rock, Arkansas", "MEM"],
+	["Jackson, Mississippi", "MEM"],
+	[
+		"Miami, Florida",
+		"MIA",
+		3
+	],
+	["Fort Lauderdale, Florida", "MIA"],
+	[
+		"Milwaukee, Wisconsin",
+		"MIL",
+		2
+	],
+	["Madison, Wisconsin", "MIL"],
+	[
+		"Minneapolis, Minnesota",
+		"MIN",
+		2
+	],
+	["Rochester, Minnesota", "MIN"],
+	[
+		"New Orleans, Louisiana",
+		"NOP",
+		2
+	],
+	[
+		"Baton Rouge, Louisiana",
+		"NOP",
+		2
+	],
+	[
+		"New York, New York",
+		"NYK",
+		3
+	],
+	[
+		"The Bronx, New York",
+		"NYK",
+		2
+	],
+	["Oklahoma City, Oklahoma", "OKC"],
+	["Tulsa, Oklahoma", "OKC"],
+	[
+		"Orlando, Florida",
+		"ORL",
+		2
+	],
+	["Tampa, Florida", "ORL"],
+	[
+		"Philadelphia, Pennsylvania",
+		"PHI",
+		3
+	],
+	["Camden, New Jersey", "PHI"],
+	[
+		"Phoenix, Arizona",
+		"PHO",
+		2
+	],
+	["Tucson, Arizona", "PHO"],
+	[
+		"Portland, Oregon",
+		"POR",
+		2
+	],
+	[
+		"Sacramento, California",
+		"SAC",
+		2
+	],
+	["Stockton, California", "SAC"],
+	[
+		"San Antonio, Texas",
+		"SAS",
+		2
+	],
+	["Austin, Texas", "SAS"],
+	["Salt Lake City, Utah", "UTA"],
+	[
+		"Washington, D.C.",
+		"WAS",
+		3
+	],
+	[
+		"Baltimore, Maryland",
+		"WAS",
+		3
+	],
+	["Richmond, Virginia", "WAS"],
+	[
+		"Seattle, Washington",
+		null,
+		2
+	],
+	[
+		"St. Louis, Missouri",
+		null,
+		2
+	],
+	["Kansas City, Missouri", null],
+	["Pittsburgh, Pennsylvania", null],
+	["Las Vegas, Nevada", null],
+	["Omaha, Nebraska", null],
+	["Honolulu, Hawaii", null],
+	[
+		"Cincinnati, Ohio",
+		null,
+		2
+	]
+].flatMap((t) => Array.from({ length: t[2] ?? 1 }, () => t));
+Object.fromEntries([
+	[
+		"Akron, Ohio",
+		"CLE",
+		"LeBron James"
+	],
+	[
+		"Charlotte, North Carolina",
+		"CHO",
+		"Stephen Curry|Seth Curry"
+	],
+	[
+		"Chicago, Illinois",
+		"CHI",
+		"Derrick Rose|Anthony Davis|Dwyane Wade|Isiah Thomas|Patrick Beverley|Tim Hardaway|Mark Aguirre"
+	],
+	[
+		"Prince George's County, Maryland",
+		"WAS",
+		"Kevin Durant"
+	],
+	[
+		"Baltimore, Maryland",
+		"WAS",
+		"Carmelo Anthony|Rudy Gay"
+	],
+	[
+		"Los Angeles, California",
+		"LAL",
+		"James Harden|Jrue Holiday|Russell Westbrook|Paul Pierce"
+	],
+	[
+		"Compton, California",
+		"LAL",
+		"DeMar DeRozan"
+	],
+	[
+		"Moreno Valley, California",
+		"LAC",
+		"Kawhi Leonard"
+	],
+	[
+		"Palmdale, California",
+		"LAC",
+		"Paul George"
+	],
+	[
+		"Chino Hills, California",
+		"LAL",
+		"LaMelo Ball|Lonzo Ball"
+	],
+	[
+		"Riverside, California",
+		"LAL",
+		"Reggie Miller"
+	],
+	[
+		"Oakland, California",
+		"GSW",
+		"Damian Lillard|Gary Payton|Bill Russell|Jason Kidd"
+	],
+	[
+		"San Jose, California",
+		"GSW",
+		"Aaron Gordon"
+	],
+	[
+		"Tomball, Texas",
+		"HOU",
+		"Jimmy Butler"
+	],
+	[
+		"Houston, Texas",
+		"HOU",
+		"Clyde Drexler|De'Aaron Fox"
+	],
+	[
+		"Dallas, Texas",
+		"DAL",
+		"Tyrese Maxey|Julius Randle|Marcus Smart|Myles Turner|Chris Bosh"
+	],
+	[
+		"Arlington, Texas",
+		"DAL",
+		"Cade Cunningham"
+	],
+	[
+		"Austin, Texas",
+		"SAS",
+		"Jarrett Allen"
+	],
+	[
+		"San Antonio, Texas",
+		"SAS",
+		"Shaquille O'Neal"
+	],
+	[
+		"Winston-Salem, North Carolina",
+		"CHO",
+		"Chris Paul"
+	],
+	[
+		"Wilmington, North Carolina",
+		"CHO",
+		"Michael Jordan"
+	],
+	[
+		"Kinston, North Carolina",
+		"CHO",
+		"Brandon Ingram|Jerry Stackhouse"
+	],
+	[
+		"Raleigh, North Carolina",
+		"CHO",
+		"John Wall"
+	],
+	[
+		"Spartanburg, South Carolina",
+		"CHO",
+		"Zion Williamson"
+	],
+	[
+		"Dalzell, South Carolina",
+		"CHO",
+		"Ja Morant|Ray Allen"
+	],
+	[
+		"Charleston, South Carolina",
+		"CHO",
+		"Khris Middleton"
+	],
+	[
+		"Mauldin, South Carolina",
+		"CHO",
+		"Kevin Garnett"
+	],
+	[
+		"Atlanta, Georgia",
+		"ATL",
+		"Anthony Edwards|Dwight Howard|Malcolm Brogdon"
+	],
+	[
+		"Marietta, Georgia",
+		"ATL",
+		"Jaylen Brown"
+	],
+	[
+		"Leeds, Alabama",
+		"ATL",
+		"Charles Barkley"
+	],
+	[
+		"Richmond, Indiana",
+		"IND",
+		"Desmond Bane"
+	],
+	[
+		"French Lick, Indiana",
+		"IND",
+		"Larry Bird"
+	],
+	[
+		"Milwaukee, Wisconsin",
+		"MIL",
+		"Tyler Herro|Jordan Poole"
+	],
+	[
+		"Minneapolis, Minnesota",
+		"MIN",
+		"Chet Holmgren"
+	],
+	[
+		"Saint Paul, Minnesota",
+		"MIN",
+		"Jalen Suggs"
+	],
+	[
+		"Apple Valley, Minnesota",
+		"MIN",
+		"Tyus Jones|Tre Jones"
+	],
+	[
+		"Toronto, Ontario",
+		"TOR",
+		"Andrew Wiggins|Cory Joseph"
+	],
+	[
+		"Hamilton, Ontario",
+		"TOR",
+		"Shai Gilgeous-Alexander"
+	],
+	[
+		"Kitchener, Ontario",
+		"TOR",
+		"Jamal Murray"
+	],
+	[
+		"Mississauga, Ontario",
+		"TOR",
+		"RJ Barrett|Dillon Brooks"
+	],
+	[
+		"Brampton, Ontario",
+		"TOR",
+		"Tristan Thompson"
+	],
+	[
+		"Norman, Oklahoma",
+		"OKC",
+		"Trae Young"
+	],
+	[
+		"Oklahoma City, Oklahoma",
+		"OKC",
+		"Blake Griffin"
+	],
+	[
+		"Saginaw, Michigan",
+		"DET",
+		"Draymond Green"
+	],
+	[
+		"Flint, Michigan",
+		"DET",
+		"Kyle Kuzma|Miles Bridges"
+	],
+	[
+		"Lansing, Michigan",
+		"DET",
+		"Magic Johnson"
+	],
+	[
+		"Detroit, Michigan",
+		"DET",
+		"George Gervin|Chris Webber|Jalen Rose|Dave Bing"
+	],
+	[
+		"Philadelphia, Pennsylvania",
+		"PHI",
+		"Wilt Chamberlain|Kyle Lowry|Rasheed Wallace|Earl Monroe"
+	],
+	[
+		"Lower Merion, Pennsylvania",
+		"PHI",
+		"Kobe Bryant"
+	],
+	[
+		"New York, New York",
+		"NYK",
+		"Kareem Abdul-Jabbar|Kemba Walker"
+	],
+	[
+		"Brooklyn, New York",
+		"BRK",
+		"Bernard King|Chris Mullin|Stephon Marbury|Lenny Wilkens"
+	],
+	[
+		"West Orange, New Jersey",
+		"BRK",
+		"Kyrie Irving"
+	],
+	[
+		"Denver, Colorado",
+		"DEN",
+		"Chauncey Billups"
+	],
+	[
+		"Parker, Colorado",
+		"DEN",
+		"Derrick White"
+	],
+	[
+		"Lake Oswego, Oregon",
+		"POR",
+		"Kevin Love"
+	],
+	[
+		"West Linn, Oregon",
+		"POR",
+		"Payton Pritchard"
+	],
+	[
+		"Daytona Beach, Florida",
+		"ORL",
+		"Vince Carter"
+	],
+	[
+		"Auburndale, Florida",
+		"ORL",
+		"Tracy McGrady"
+	],
+	[
+		"West Palm Beach, Florida",
+		"MIA",
+		"Scottie Barnes"
+	],
+	[
+		"Seattle, Washington",
+		null,
+		"Dejounte Murray|Paolo Banchero|Jamal Crawford|Brandon Roy|Isaiah Thomas"
+	],
+	[
+		"St. Louis, Missouri",
+		null,
+		"Jayson Tatum|Bradley Beal|David Lee"
+	],
+	[
+		"Newport, Maine",
+		"BOS",
+		"Cooper Flagg"
+	]
+].flatMap(([place, team, names]) => names.split("|").map((n) => [n, [place, team]])));
 //#endregion
 //#region src/simulation/worldLeagues.ts
 const club = (name, abbr, primary, secondary) => ({
