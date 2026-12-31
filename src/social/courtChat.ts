@@ -1,6 +1,7 @@
 import type { League } from '../simulation/league';
 import type { PlayerSeason } from '../simulation/types';
 import type { PlayerStatLine } from '../simulation/boxscore';
+import { plainCapitals } from '../visuals/pixelFont';
 import { personalityOf, type PersonalityType } from '../simulation/personality';
 import { calculateOverall } from '../simulation/engine/overall';
 import { RNG } from '../simulation/engine/rng';
@@ -42,7 +43,7 @@ function hash(s: string): number { let h = 2166136261; for (let i = 0; i < s.len
 
 /** "@jbrown7": first initial, last name, jersey number. */
 export function handleOf(name: string, jersey?: number | null): string {
-  const parts = name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z .'-]/g, '').trim().split(/\s+/);
+  const parts = plainCapitals(name).replace(/[^A-Z .'-]/g, '').trim().split(/\s+/);
   const last = (parts.at(-1) ?? 'hooper').replace(/[^A-Za-z]/g, '').toLowerCase();
   const first = parts.length > 1 ? parts[0][0].toLowerCase() : '';
   return `@${first}${last}${jersey ?? ''}`.slice(0, 18);

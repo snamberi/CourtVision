@@ -5,7 +5,7 @@ import { generateNewsFeed } from './news';
 import { archiveDuos50 } from './leagueStories50';
 import { syncAwardRecord } from './awardStudio';
 import { deferDevelopment, finishDevelopment } from './developmentCheckpoint';
-import { gLeagueGrowth } from './twoWay';
+import { gLeagueGrowth, offTwoWay } from './twoWay';
 import { catchUpGLeague, gLeagueBonus, gLeagueOf, gLeagueSummer, gLineText } from './gLeague';
 import { withRingNight } from './ringNight';
 import { seasonEraSettings } from './eraRules';
@@ -375,7 +375,7 @@ export function beginNewSeasonRoster(
           }
           expiredToFreeAgencyIds.push(withHistory.playerId);
           delete contracts[withHistory.playerId];
-          freeAgentsFromExpiry.push(appendHistoryEvent({ ...withHistory, teamId: null }, 'waived', contract.playerOption ? `Opted out of his player option with ${team.name} — entered free agency` : `Contract expired with ${team.name} — entered free agency`, team.teamId));
+          freeAgentsFromExpiry.push(appendHistoryEvent({ ...offTwoWay(withHistory), teamId: null }, 'waived', contract.playerOption ? `Opted out of his player option with ${team.name} — entered free agency` : `Contract expired with ${team.name} — entered free agency`, team.teamId));
           continue;
         }
         contracts[withHistory.playerId] = { ...contract, yearsRemaining };

@@ -4,6 +4,7 @@ import type { League, LeagueTeam } from './league';
 import { defaultCoachTendencies, generateSeasonSchedule } from './league';
 import type { GMLeagueExtras, Contract } from './gm';
 import type { PlayerSeason } from './types';
+import { offTwoWay } from './twoWay';
 
 export interface ExpansionDraftResult {
   league: League;
@@ -81,7 +82,7 @@ export function autoPick(setup: ExpansionSetup, picks: string[], rng: RNG): stri
 export function completeExpansionDraft(league: League, extras: GMLeagueExtras, newTeamName: string, setup: ExpansionSetup, picks: string[]): ExpansionDraftResult {
   const newTeamId = setup.newTeamId;
   const chosen = new Set(picks);
-  const drafted: PlayerSeason[] = picks.map(id => setup.pool.find(e => e.player.playerId === id)!.player).map(p => ({ ...p, teamId: newTeamId }));
+  const drafted: PlayerSeason[] = picks.map(id => setup.pool.find(e => e.player.playerId === id)!.player).map(p => ({ ...offTwoWay(p), teamId: newTeamId }));
 
   const teams: LeagueTeam[] = league.teams.map(t => ({ ...t, seasons: t.seasons.filter(s => !chosen.has(s.playerId)) }));
   teams.push({ teamId: newTeamId, name: newTeamName, seasons: drafted, coach: defaultCoachTendencies(), chemistry: 50 });

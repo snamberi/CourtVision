@@ -37,7 +37,7 @@ export const prospectsOf = (league: League, team: LeagueTeam): PlayerSeason[] =>
 
 export function sendDown(league: League, teamId: string, playerId: string, down: boolean): League {
   const team = league.teams.find(t => t.teamId === teamId), p = team?.seasons.find(s => s.playerId === playerId);
-  const now = gLeagueOf(league, teamId) ?? blank(league, teamId), list = (now.down ?? []).filter(id => id !== playerId);
+  const now = gLeagueOf(league, teamId) ?? blank(league, teamId), list = (now.down ?? []).filter(id => id !== playerId && team?.seasons.some(s => s.playerId === id));
   if (down) { if (!p || !canSendDown(p) || list.length >= MAX_DOWN) return league; list.push(playerId); }
   const next = { ...now };
   if (list.length) next.down = list; else delete next.down;
