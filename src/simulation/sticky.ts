@@ -1,4 +1,5 @@
 import { numberNewcomers } from './jerseys';
+import { offTwoWay } from './twoWay';
 import type { League } from './league';
 import type { GMLeagueExtras, Contract } from './gm';
 import type { PlayerSeason } from './types';
@@ -51,11 +52,11 @@ export function enforceSticky(league: League, extras: GMLeagueExtras): { league:
       freeAgents = freeAgents.filter(x => x.playerId !== p.playerId);
       if (to === null) {
         delete contracts[p.playerId];
-        freeAgents = [...freeAgents, { ...p, teamId: null }];
+        freeAgents = [...freeAgents, { ...offTwoWay(p), teamId: null }];
       } else {
         contracts[p.playerId] = contracts[p.playerId] ? { ...contracts[p.playerId], teamId: to }
           : { playerId: p.playerId, teamId: to, annualSalary: extras.capSettings.minSalary, yearsRemaining: 2, playerOption: false, teamOption: false };
-        teams = teams.map(t => t.teamId === to ? { ...t, seasons: [...t.seasons, { ...p, teamId: to }] } : t);
+        teams = teams.map(t => t.teamId === to ? { ...t, seasons: [...t.seasons, { ...offTwoWay(p), teamId: to }] } : t);
       }
       at.set(p.playerId, { teamId: to, player: p });
       moved.push(p.playerId);

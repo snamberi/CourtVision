@@ -9,6 +9,7 @@ import { formatDraftYear } from './calendar';
 import { withGrudge, tradeVeto } from './personality';
 import { recordRivalryTrade } from './rivalry';
 import { closeStint } from './stints';
+import { offTwoWay } from './twoWay';
 import { numberNewcomers } from './jerseys';
 import { teamDirection, type TeamDirection } from './tradeValue';
 import { arrivals, marketPrice, pickPrice, playerPrice, playersTooMany, slotPrice, swapPrice, together, weigh } from './pricing';
@@ -532,12 +533,12 @@ export function executeTrade(league: League, extras: GMLeagueExtras, proposal: T
     if (t.teamId === proposal.teamAId) {
       const remaining = t.seasons.filter((s) => !proposal.playersFromA.includes(s.playerId));
       const incoming = league.teams.find((o) => o.teamId === proposal.teamBId)!.seasons.filter((s) => proposal.playersFromB.includes(s.playerId));
-      return { ...t, seasons: [...remaining, ...incoming.map((s) => appendHistoryEvent(withGrudge({ ...closeStint(s, proposal.teamBId), teamId: t.teamId }, proposal.teamBId, league.season), 'traded', `Traded from ${teamBName} to ${teamAName}`, t.teamId))] };
+      return { ...t, seasons: [...remaining, ...incoming.map((s) => appendHistoryEvent(withGrudge({ ...offTwoWay(closeStint(s, proposal.teamBId)), teamId: t.teamId }, proposal.teamBId, league.season), 'traded', `Traded from ${teamBName} to ${teamAName}`, t.teamId))] };
     }
     if (t.teamId === proposal.teamBId) {
       const remaining = t.seasons.filter((s) => !proposal.playersFromB.includes(s.playerId));
       const incoming = league.teams.find((o) => o.teamId === proposal.teamAId)!.seasons.filter((s) => proposal.playersFromA.includes(s.playerId));
-      return { ...t, seasons: [...remaining, ...incoming.map((s) => appendHistoryEvent(withGrudge({ ...closeStint(s, proposal.teamAId), teamId: t.teamId }, proposal.teamAId, league.season), 'traded', `Traded from ${teamAName} to ${teamBName}`, t.teamId))] };
+      return { ...t, seasons: [...remaining, ...incoming.map((s) => appendHistoryEvent(withGrudge({ ...offTwoWay(closeStint(s, proposal.teamAId)), teamId: t.teamId }, proposal.teamAId, league.season), 'traded', `Traded from ${teamAName} to ${teamBName}`, t.teamId))] };
     }
     return t;
   });
@@ -595,7 +596,7 @@ export function signFreeAgent(
   // Anything he played this season before joining belongs to his previous team (covers players waived before stints existed).
   const previousTeam = priorTeamId(player);
   const signed = appendHistoryEvent(
-    { ...(previousTeam && previousTeam !== teamId ? closeStint(player, previousTeam) : player), teamId },
+    { ...offTwoWay(previousTeam && previousTeam !== teamId ? closeStint(player, previousTeam) : player), teamId },
     'signed',
     `Signed with ${teamName} — $${(contract.annualSalary / 1_000_000).toFixed(1)}M/yr for ${contract.yearsRemaining} yr(s)`,
     teamId,
@@ -631,7 +632,7 @@ export function waiveToFreeAgency(
   // Your own team's books remember him, in leagues that count it. Computer teams cut players for free, as before.
   const contract = extras.contracts[playerId], dead = requestingTeamId === teamId && !league.online ? leftOwing(extras.capSettings, player, contract, way) : null;
   const teams = league.teams.map((t) => (t.teamId === teamId ? withDead({ ...t, seasons: t.seasons.filter((s) => s.playerId !== playerId) }, dead) : t));
-  const waived = appendHistoryEvent(withGrudge({ ...closeStint(player, team.teamId), teamId: null }, team.teamId, league.season), 'waived', `${dead && way === 'buyout' ? 'Bought out' : 'Waived'} by ${team.name}`, team.teamId);
+  const waived = appendHistoryEvent(withGrudge({ ...offTwoWay(closeStint(player, team.teamId)), teamId: null }, team.teamId, league.season), 'waived', `${dead && way === 'buyout' ? 'Bought out' : 'Waived'} by ${team.name}`, team.teamId);
   const freeAgents = [...extras.freeAgents, waived];
   const contracts = { ...extras.contracts };
   delete contracts[playerId];
@@ -739,7 +740,7 @@ export function movePlayerToTeam(league: League, extras: GMLeagueExtras, playerI
   if (!player) return { league, extras };
 
   const leaving = fromTeam?.teamId ?? priorTeamId(player);
-  const moved = appendHistoryEvent({ ...(leaving ? closeStint(player, leaving) : player), teamId: newTeamId }, 'moved', `Moved to ${toTeam.name} (sandbox)`, newTeamId);
+  const moved = appendHistoryEvent({ ...offTwoWay(leaving ? closeStint(player, leaving) : player), teamId: newTeamId }, 'moved', `Moved to ${toTeam.name} (sandbox)`, newTeamId);
   const teams = league.teams.map((t) => {
     if (t.teamId === fromTeam?.teamId) return { ...t, seasons: t.seasons.filter((s) => s.playerId !== playerId) };
     if (t.teamId === newTeamId) return { ...t, seasons: [...t.seasons, moved] };

@@ -1,6 +1,6 @@
 import type { League } from '../../simulation/league';
 import { canSendDown, G_GAMES, gLeagueOf, isSentDown, MAX_DOWN, perGame, prospectsOf, sendDown } from '../../simulation/gLeague';
-import { setCalledUp, setTwoWay, twoWayBlocker, twoWayEligible, TWO_WAY_SLOTS } from '../../simulation/twoWay';
+import { setCalledUp, setTwoWay, twoWayBlocker, twoWayEligible, twoWayRoom, TWO_WAY_SLOTS } from '../../simulation/twoWay';
 import { displayOverall } from '../../simulation/engine/overall';
 import { resolveTeamIdentity } from '../../simulation/teamIdentity';
 import { PlayerAvatar } from '../PlayerAvatar';
@@ -17,7 +17,7 @@ export function GLeaguePage({ league, teamId, onChange, onSelectPlayer }: { leag
   const kit = resolveTeamIdentity(team), season = gLeagueOf(league, teamId), here = prospectsOf(league, team), games = season?.games ?? [], wins = games.filter(g => g[1] > g[2]).length;
   const lines = Object.entries(season?.lines ?? {}).filter(([id]) => !here.some(p => p.playerId === id)).sort((a, b) => b[1][2] - a[1][2]);
   const young = team.seasons.filter(p => canSendDown(p) && !isSentDown(league, teamId, p.playerId)).sort((a, b) => a.age - b.age || displayOverall(a) - displayOverall(b)).slice(0, 8);
-  const eligible = team.seasons.filter(p => !p.twoWay && twoWayEligible(p) && !isSentDown(league, teamId, p.playerId)).slice(0, 6), slots = TWO_WAY_SLOTS - team.seasons.filter(p => p.twoWay).length, full = (season?.down?.length ?? 0) >= MAX_DOWN;
+  const eligible = team.seasons.filter(p => !p.twoWay && twoWayEligible(p) && !isSentDown(league, teamId, p.playerId)).slice(0, 6), slots = twoWayRoom(team), onTwoWay = team.seasons.filter(p => p.twoWay).length, full = team.seasons.filter(p => isSentDown(league, teamId, p.playerId)).length >= MAX_DOWN;
   const foe = (id: string) => { const t = league.teams.find(x => x.teamId === id); return t ? resolveTeamIdentity(t).abbreviation : id; };
   const cell = (label: string, value: string) => <span><b>{value}</b><small>{label}</small></span>;
   const stats = (line: number[]) => { const s = perGame(line); return <div className="gl-stats">{cell('games', String(s.gp))}{cell('min', s.min.toFixed(0))}{cell('points', s.pts.toFixed(1))}{cell('boards', s.reb.toFixed(1))}{cell('assists', s.ast.toFixed(1))}{cell('shooting', `${Math.round(s.fg * 100)}%`)}</div>; };
@@ -36,7 +36,7 @@ export function GLeaguePage({ league, teamId, onChange, onSelectPlayer }: { leag
       {season?.high && <p>Best night: {season.high[0]} with {season.high[1]} points against {foe(season.games[season.high[2]]?.[0] ?? '')}.</p>}</section>
     <FoldList label="Moves">
       {young.length > 0 && <Fold title="Send a young player down" icon="development" note={full ? `${MAX_DOWN} are down already` : 'In their first three seasons, up to 24 years old'} open={here.length === 0}><div className="gl-picks">{young.map(p => <button key={p.playerId} type="button" disabled={full} onClick={() => onChange(sendDown(league, teamId, p.playerId, true))}>{p.playerId} <small>{displayOverall(p)}, age {p.age}</small></button>)}</div></Fold>}
-      <Fold title="Two-way contracts" icon="team" note={slots > 0 ? `${slots} open slot${slots === 1 ? '' : 's'}` : 'Both slots are used'}><p>Up to {TWO_WAY_SLOTS} players of 25 or younger, outside your 15. They can't play in the playoffs.</p>
+      <Fold title="Two-way contracts" icon="team" note={slots > 0 ? `${slots} open slot${slots === 1 ? '' : 's'}` : onTwoWay > TWO_WAY_SLOTS ? `${onTwoWay} players for ${TWO_WAY_SLOTS} slots` : 'Both slots are used'}><p>Up to {TWO_WAY_SLOTS} players of 25 or younger, outside your 15. They can't play in the playoffs.{onTwoWay > TWO_WAY_SLOTS ? ` You have ${onTwoWay}: give ${onTwoWay - TWO_WAY_SLOTS} a standard contract.` : ''}</p>
         <div className="gl-picks">{team.seasons.filter(p => p.twoWay && p.calledUp).map(p => <button key={p.playerId} type="button" onClick={() => onChange(setCalledUp(league, teamId, p.playerId, false))}>Send {p.playerId} back down</button>)}
           {slots > 0 && eligible.map(p => <button key={p.playerId} type="button" disabled={!!twoWayBlocker(team, p)} onClick={() => onChange(setTwoWay(league, teamId, p.playerId, true))}>{p.playerId} <small>to two-way</small></button>)}</div></Fold>
       {lines.length > 0 && <Fold title="Played there earlier this season" icon="chart">{lines.map(([id, l]) => <div key={id} className="gl-past"><button type="button" className="link-button" onClick={() => onSelectPlayer(id)}>{id}</button>{stats(l)}</div>)}</Fold>}

@@ -1,6 +1,6 @@
 import { memo, useMemo } from 'react';
 import { usePlayerLook } from '../../visuals/TeamIdentityContext';
-import { pixelTextPath, pixelTextWidth } from '../../visuals/pixelFont';
+import { pixelTextPath, pixelTextWidth, plainCapitals } from '../../visuals/pixelFont';
 import { METAL_RAMPS, STATUE_H, STATUE_W, statuePaths } from '../../visuals/statueArt';
 import type { Appearance } from '../../visuals/playerSprite';
 import type { StatueMetal, StatuePose } from '../../relics/statueCode';
@@ -10,7 +10,7 @@ import './statues.css';
 export const PLOT_W = 128, PLOT_H = 196;
 const FLOOR = 158, STAND_Y = 128, FEET = STAND_Y + 1;
 const METAL_NAME: Record<StatueMetal, string> = { b: 'bronze', s: 'silver', g: 'gold' };
-const fold = (name: string) => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 .'&/-]/g, '').trim();
+const fold = (name: string) => plainCapitals(name).replace(/[^A-Z0-9 .'&/-]/g, '').trim();
 /** A line of plaque text, as large as fits. */
 function Line({ text, y, max, fill, limit = 1 }: { text: string; y: number; max: number; fill: string; limit?: number }) {
   const w = pixelTextWidth(text);
