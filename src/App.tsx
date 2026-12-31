@@ -253,6 +253,7 @@ const Survival = lazy(() => import('./components/survival/Survival').then(m => (
 const RoadPage = lazy(() => import('./components/roads/RoadPage').then(m => ({ default: m.RoadPage })));
 const SeasonPassPage = lazy(() => import('./components/roads/SeasonPassPage').then(m => ({ default: m.SeasonPassPage })));
 const RelicVault = lazy(() => import('./components/relics/RelicVault').then(m => ({ default: m.RelicVault })));
+const CollegeCoach = lazy(() => import('./components/college/CollegeCoach').then(m => ({ default: m.CollegeCoach })));
 const YourCareer = lazy(() => import('./components/yourCareer/YourCareer').then(m => ({ default: m.YourCareer })));
 const StoryMode = lazy(() => import('./components/story/StoryMode').then(m => ({ default: m.StoryMode })));
 const PerfectChallenge = lazy(() => import('./components/perfect/PerfectChallenge').then(m => ({ default: m.PerfectChallenge })));
@@ -390,7 +391,7 @@ const LEAGUE_SETTINGS_SECTIONS = [
 ] as const;
 type FranchiseSettingsSection = (typeof FRANCHISE_SETTINGS_SECTIONS)[number]['id'];
 const rosterTabs = new Set(['roster', 'yourTeam', 'database', 'editor', 'playerDevelopment', 'compare', 'lineupLab', 'development', 'gLeague', 'coaching', 'watchList', 'medical', 'injuries', 'draft', 'trade', 'tradeFind', 'tradeRumors', 'tradeOffers', 'tradeBlock', 'threeTeam', 'deadline', 'freeAgency', 'extensions', 'resignWaive', 'summerCamp', 'summerLeague']);
-type Screen = 'continue' | 'menu' | 'chooseTeam' | 'app' | 'hunt' | 'perfect' | 'survival' | 'story' | 'relics' | 'shop' | 'levelRoad' | 'trophyRoad' | 'seasonPass' | 'career' | 'locker' | 'profile' | 'community' | 'draft' | 'settings' | 'arcade' | 'create' | 'worldGamesMode' | 'friends' | 'clubs' | 'online' | 'closet' | 'holiday' | 'updates' | 'yourCareer' | 'ranked' | 'milestoneHunt' | 'gmAwards';
+type Screen = 'continue' | 'menu' | 'chooseTeam' | 'app' | 'hunt' | 'perfect' | 'survival' | 'story' | 'relics' | 'shop' | 'levelRoad' | 'trophyRoad' | 'seasonPass' | 'career' | 'locker' | 'profile' | 'community' | 'draft' | 'settings' | 'arcade' | 'create' | 'worldGamesMode' | 'friends' | 'clubs' | 'online' | 'closet' | 'holiday' | 'updates' | 'yourCareer' | 'college' | 'ranked' | 'milestoneHunt' | 'gmAwards';
 const ARCADE_HASH: Record<ArcadeTab, string> = { grid: '#/grid', guess: '#/guess', categorize: '#/categorize', guessTeam: '#/guess-the-team', hilo: '#/higher-lower', bracket: '#/bracket', quiz: '#/quiz', legends: '#/legends', street: '#/street', oneOnOne: '#/1v1', tour: '#/tournament', dailyDraft: '#/daily-draft' };
 const arcadeTabOf = (hash: string) => (Object.entries(ARCADE_HASH).find(([, h]) => h === hash)?.[0] as ArcadeTab | undefined);
 
@@ -534,10 +535,10 @@ function App() {
   const [worldGamesRun, setWorldGamesRun] = useState<{ games: GamesId; country: string } | null>(null);
   const [boxscoreSource, setBoxscoreSource] = useState<'league' | 'exhibition'>('league');
 
-  useEventPlaytime(['app','yourCareer','story','career','hunt','perfect','survival','arcade','draft','worldGamesMode'].includes(screen), ['app','yourCareer','story'].includes(screen));
+  useEventPlaytime(['app','yourCareer','college','story','career','hunt','perfect','survival','arcade','draft','worldGamesMode'].includes(screen), ['app','yourCareer','college','story'].includes(screen));
   useEffect(() => { if (screen === 'app') noteCurryHigh(league); }, [league, screen]);
 
-  const currentRoute = screen === 'milestoneHunt' ? '#/milestone-hunt' : screen === 'gmAwards' ? awardHash(awardView) : screen === 'ranked' ? (rankedRun ? '#/ranked/hunt' : '#/ranked') : screen === 'continue' ? '#/continue' : screen === 'menu' ? menuHash(menuSection) : screen === 'chooseTeam' ? '#/choose-team' : screen === 'hunt' ? (huntDailyEntry ? '#/hunt/daily' : '#/hunt') : screen === 'perfect' ? '#/82-0' : screen === 'survival' ? '#/survival' : screen === 'story' ? '#/story' : screen === 'yourCareer' ? '#/your-career' : screen === 'relics' ? '#/relics' : screen === 'shop' ? '#/shop' : screen === 'levelRoad' ? '#/level-road' : screen === 'trophyRoad' ? '#/trophy-road' : screen === 'seasonPass' ? '#/season-pass' : screen === 'career' ? '#/career' : screen === 'locker' ? '#/locker' : screen === 'profile' ? '#/profile' : screen === 'settings' ? '#/settings' : screen === 'create' ? '#/new-league' : screen === 'worldGamesMode' ? '#/world-games' : screen === 'friends' ? '#/friends'  : screen === 'closet' ? '#/closet' : screen === 'holiday' ? (holidayEvent ? '#/event/' + holidayEvent : '#/event') : screen === 'updates' ? (updateRelease ? `#/updates/${updateRelease}` : '#/updates') : screen === 'clubs' ? '#/clubs' : screen === 'online' ? '#/online' : screen === 'draft' ? '#/draft' : screen === 'arcade' ? ARCADE_HASH[arcadeTab] : screen === 'community' ? (communityUser ? `#/u/${encodeURIComponent(communityUser)}` : '#/community')
+  const currentRoute = screen === 'milestoneHunt' ? '#/milestone-hunt' : screen === 'gmAwards' ? awardHash(awardView) : screen === 'ranked' ? (rankedRun ? '#/ranked/hunt' : '#/ranked') : screen === 'continue' ? '#/continue' : screen === 'menu' ? menuHash(menuSection) : screen === 'chooseTeam' ? '#/choose-team' : screen === 'hunt' ? (huntDailyEntry ? '#/hunt/daily' : '#/hunt') : screen === 'perfect' ? '#/82-0' : screen === 'survival' ? '#/survival' : screen === 'story' ? '#/story' : screen === 'yourCareer' ? '#/your-career' : screen === 'college' ? '#/college' : screen === 'relics' ? '#/relics' : screen === 'shop' ? '#/shop' : screen === 'levelRoad' ? '#/level-road' : screen === 'trophyRoad' ? '#/trophy-road' : screen === 'seasonPass' ? '#/season-pass' : screen === 'career' ? '#/career' : screen === 'locker' ? '#/locker' : screen === 'profile' ? '#/profile' : screen === 'settings' ? '#/settings' : screen === 'create' ? '#/new-league' : screen === 'worldGamesMode' ? '#/world-games' : screen === 'friends' ? '#/friends'  : screen === 'closet' ? '#/closet' : screen === 'holiday' ? (holidayEvent ? '#/event/' + holidayEvent : '#/event') : screen === 'updates' ? (updateRelease ? `#/updates/${updateRelease}` : '#/updates') : screen === 'clubs' ? '#/clubs' : screen === 'online' ? '#/online' : screen === 'draft' ? '#/draft' : screen === 'arcade' ? ARCADE_HASH[arcadeTab] : screen === 'community' ? (communityUser ? `#/u/${encodeURIComponent(communityUser)}` : '#/community')
     : activeSaveId ? routeHash({ saveId: activeSaveId, tab, player: selectedPlayerId,
       team: viewedTeamId, game: viewedGameId ?? undefined, source: boxscoreSource, sub: leagueSettingsSub }) : null;
   const { restoring, showPrivacy, closePrivacy } = useGameHistory(currentRoute, async (hash, isCurrent) => {
@@ -586,7 +587,7 @@ function App() {
       if (hash.startsWith('#/menu')) setMenuSection(menuSectionOf(hash) ?? 'play');
       const arcade = arcadeTabOf(hash);
       if (arcade) setArcadeTab(arcade);
-      setScreen(arcade ? 'arcade' : hash === '#/choose-team' && pendingLeague ? 'chooseTeam' : (hash === '#/hunt' || hash === '#/hunt/daily') ? 'hunt' : hash === '#/82-0' ? 'perfect' : hash === '#/survival' ? 'survival' : hash === '#/story' ? 'story' : hash === '#/your-career' ? 'yourCareer' : hash === '#/relics' ? 'relics' : hash === '#/shop' ? 'shop' : hash === '#/level-road' ? 'levelRoad' : hash === '#/trophy-road' ? 'trophyRoad' : hash === '#/season-pass' ? 'seasonPass' : hash === '#/career' ? 'career' : hash === '#/locker' ? 'locker' : hash === '#/profile' ? 'profile' : hash === '#/settings' ? 'settings' : hash === '#/continue' ? 'continue' : hash === '#/new-league' ? 'create' : hash === '#/world-games' && worldGamesRun ? 'worldGamesMode' : hash === '#/friends' ? 'friends'  : hash === '#/closet' ? 'closet' : hash === '#/clubs' ? 'clubs' : hash === '#/online' ? 'online' : hash === '#/community' || profileMatch ? 'community' : hash === '#/draft' ? 'draft' : 'menu');
+      setScreen(arcade ? 'arcade' : hash === '#/choose-team' && pendingLeague ? 'chooseTeam' : (hash === '#/hunt' || hash === '#/hunt/daily') ? 'hunt' : hash === '#/82-0' ? 'perfect' : hash === '#/survival' ? 'survival' : hash === '#/story' ? 'story' : hash === '#/your-career' ? 'yourCareer' : hash === '#/college' ? 'college' : hash === '#/relics' ? 'relics' : hash === '#/shop' ? 'shop' : hash === '#/level-road' ? 'levelRoad' : hash === '#/trophy-road' ? 'trophyRoad' : hash === '#/season-pass' ? 'seasonPass' : hash === '#/career' ? 'career' : hash === '#/locker' ? 'locker' : hash === '#/profile' ? 'profile' : hash === '#/settings' ? 'settings' : hash === '#/continue' ? 'continue' : hash === '#/new-league' ? 'create' : hash === '#/world-games' && worldGamesRun ? 'worldGamesMode' : hash === '#/friends' ? 'friends'  : hash === '#/closet' ? 'closet' : hash === '#/clubs' ? 'clubs' : hash === '#/online' ? 'online' : hash === '#/community' || profileMatch ? 'community' : hash === '#/draft' ? 'draft' : 'menu');
       refreshSaves();
       return;
     }
@@ -861,6 +862,8 @@ function App() {
       setScreen('story');
     } else if (mode === 'yourCareer') {
       setScreen('yourCareer');
+    } else if (mode === 'college') {
+      setScreen('college');
     } else if (mode === 'category') {
       // The Category Draft card opens the 82-0 Challenge straight into a Category Roll (or the run in progress).
       try { localStorage.setItem('cv-p820-start', 'category'); } catch { /* storage blocked */ }
@@ -1816,8 +1819,8 @@ function App() {
   const leaguePays = screen === 'app' && !!league.frontOffice && !!controlledTeamId && isOfficialLeague(league);
   const xpMode: PayMode | null = screen === 'app' ? (leaguePays ? (league.rebuildChallenge ? 'rebuild' : 'gm') : null)
     : screen === 'draft' ? 'gm' : screen === 'hunt' || screen === 'perfect' || screen === 'career' || screen === 'survival' || screen === 'story' ? screen : screen === 'ranked' && rankedRun ? 'hunt'
-    : screen === 'yourCareer' ? 'mycareer' : screen === 'arcade' ? 'quick' : screen === 'worldGamesMode' ? 'world' : screen === 'milestoneHunt' ? 'milestone' : null;
-  usePlayClock(screen === 'app' ? (league.rebuildChallenge ? 'rebuild' : 'gm') : screen === 'hunt' || screen === 'perfect' || screen === 'career' || screen === 'draft' ? screen : screen === 'yourCareer' ? 'career' : screen === 'arcade' ? 'arcade' : 'menu', xpMode);
+    : screen === 'yourCareer' ? 'mycareer' : screen === 'college' ? 'college' : screen === 'arcade' ? 'quick' : screen === 'worldGamesMode' ? 'world' : screen === 'milestoneHunt' ? 'milestone' : null;
+  usePlayClock(screen === 'app' ? (league.rebuildChallenge ? 'rebuild' : 'gm') : screen === 'hunt' || screen === 'perfect' || screen === 'career' || screen === 'draft' || screen === 'college' ? screen : screen === 'yourCareer' ? 'career' : screen === 'arcade' ? 'arcade' : 'menu', xpMode);
   // Your G League team plays alongside you (gLeague.ts).
   useEffect(() => { if (screen === 'app' && controlledTeamId && !league.settings.coachOnly && !jobs.seasonSim.running && !jobs.autoPlay.running) setLeague(l => catchUpGLeague(l, controlledTeamId)); }, [screen, controlledTeamId, teamUnplayedCount, jobs.seasonSim.running, jobs.autoPlay.running]); // eslint-disable-line react-hooks/exhaustive-deps
   // A league's XP is paid as it moves on: a game of yours, a playoff game, the next step of the summer.
@@ -2073,6 +2076,9 @@ function App() {
   }
   if (screen === 'seasonPass') {
     return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<MenuScreen><Suspense fallback={<main role="status" className="navigation-loading">Opening the Season Pass…</main>}><SeasonPassPage onExit={() => setScreen('menu')} onRelics={() => setScreen('relics')} /></Suspense></MenuScreen></>;
+  }
+  if (screen === 'college') {
+    return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening College Coach…</main>}><CollegeCoach flush={() => debouncedSave.flush()} onExit={() => { setMenuSection('play'); setScreen('menu'); }} /></Suspense></>;
   }
   if (screen === 'yourCareer') {
     return <><ToastStack toasts={toasts} onDismiss={dismissToast} />{hubNavigation}<Suspense fallback={<main role="status" className="navigation-loading">Opening Your Career…</main>}><YourCareer onExit={() => setScreen('menu')} /></Suspense></>;

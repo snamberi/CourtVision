@@ -7,8 +7,6 @@ import { simulateBackgroundGame } from '../simulation/engine/backgroundGame';
 import { defaultCoachTendencies, type CoachTendencies } from '../simulation/league';
 import { defensiveFit, offensiveFit } from '../simulation/coachingSystems';
 import { worldEra } from '../simulation/worldLeagues';
-import { generateCoachIdentity, type CoachIdentity } from '../simulation/coaching';
-import { RNG } from '../simulation/engine/rng';
 import { LEAGUE, school } from './schools';
 import { collegePlayer, personOf } from './people';
 import { LINE_SIZE, type CollegePlayer, type CollegeRun, type Defense, type Line, type Minutes, type Offense } from './types';
@@ -18,27 +16,27 @@ import { LINE_SIZE, type CollegePlayer, type CollegeRun, type Defense, type Line
  * Career Mode makes), under the College Conference's own rules.
  */
 
-const SETTINGS: GameSettings = { ...DEFAULT_GAME_SETTINGS, era: worldEra(LEAGUE, DEFAULT_GAME_SETTINGS.era), gamesPerSeason: LEAGUE.games, eraPace: 0.84, eraRules: false } as GameSettings;
+const SETTINGS: GameSettings = { ...DEFAULT_GAME_SETTINGS, era: worldEra(LEAGUE, DEFAULT_GAME_SETTINGS.era), gamesPerSeason: LEAGUE.games, eraPace: 0.84, eraRules: false, /* Tired legs are the season's business here (Meters), not one game's. */ fatigueEnabled: false } as GameSettings;
 
-export const OFFENSES: Record<Offense, { name: string; blurb: string; system: NonNullable<CoachTendencies['offensiveSystem']>; pace: number; three: number }> = {
-  balanced: { name: 'Balanced', blurb: 'A bit of everything.', system: 'balanced', pace: 50, three: 50 },
-  space: { name: 'Pace and space', blurb: 'Run, spread the floor, shoot threes.', system: 'pace-space', pace: 72, three: 64 },
-  motion: { name: 'Motion', blurb: 'Five men passing and cutting.', system: 'motion', pace: 46, three: 54 },
-  pick: { name: 'Pick and roll', blurb: 'Your guards and a screener.', system: 'pick-roll', pace: 52, three: 52 },
-  inside: { name: 'Inside first', blurb: 'Feed the post, own the glass.', system: 'post', pace: 38, three: 34 },
+export const OFFENSES: Record<Offense, { name: string; blurb: string; system: NonNullable<CoachTendencies['offensiveSystem']>; pace: number; three: number; /** What an ordinary team scores in `styleFit`, against the average of all five. */ usual: number }> = {
+  balanced: { name: 'Balanced', blurb: 'A bit of everything.', system: 'balanced', pace: 50, three: 50, usual: 1.7 },
+  space: { name: 'Pace and space', blurb: 'Run, spread the floor, shoot threes.', system: 'pace-space', pace: 72, three: 64, usual: -0.2 },
+  motion: { name: 'Motion', blurb: 'Five men passing and cutting.', system: 'motion', pace: 46, three: 54, usual: 0 },
+  pick: { name: 'Pick and roll', blurb: 'Your guards and a screener.', system: 'pick-roll', pace: 52, three: 52, usual: 0.7 },
+  inside: { name: 'Inside first', blurb: 'Feed the post, own the glass.', system: 'post', pace: 38, three: 34, usual: -2 },
 };
-export const DEFENSES: Record<Defense, { name: string; blurb: string; scheme: NonNullable<CoachTendencies['defensiveScheme']> }> = {
-  man: { name: 'Man to man', blurb: 'Everyone guards his own.', scheme: 'man' },
-  switch: { name: 'Switch all', blurb: 'Needs quick, long players.', scheme: 'switch' },
-  zone: { name: 'Zone', blurb: 'Protects weak defenders.', scheme: 'zone' },
-  press: { name: 'Press', blurb: 'Hunt steals, give up open shots.', scheme: 'pressure' },
-  rim: { name: 'Guard the rim', blurb: 'Big men stay home.', scheme: 'drop' },
+export const DEFENSES: Record<Defense, { name: string; blurb: string; scheme: NonNullable<CoachTendencies['defensiveScheme']>; usual: number }> = {
+  man: { name: 'Man to man', blurb: 'Everyone guards his own.', scheme: 'man', usual: -0.8 },
+  switch: { name: 'Switch all', blurb: 'Needs quick, long players.', scheme: 'switch', usual: -1.1 },
+  zone: { name: 'Zone', blurb: 'Protects weak defenders.', scheme: 'zone', usual: 1.3 },
+  press: { name: 'Press', blurb: 'Hunt steals, give up open shots.', scheme: 'pressure', usual: 1.1 },
+  rim: { name: 'Guard the rim', blurb: 'Big men stay home.', scheme: 'drop', usual: -0.6 },
 };
 /** Minutes for the first ten men, adding up to 200. */
 export const MINUTES: Record<Minutes, { name: string; blurb: string; plan: number[]; tired: number }> = {
-  starters: { name: 'Ride the starters', blurb: 'Your best play 34 minutes and tire.', plan: [35, 34, 33, 32, 31, 14, 10, 7, 4, 0], tired: 6 },
-  balanced: { name: 'Balanced', blurb: 'A normal rotation.', plan: [31, 30, 30, 28, 27, 19, 15, 12, 8, 0], tired: 4 },
-  deep: { name: 'Deep bench', blurb: 'Fresh legs, and everyone grows.', plan: [26, 25, 25, 24, 24, 20, 18, 15, 13, 10], tired: 2 },
+  starters: { name: 'Ride the starters', blurb: 'Your best play 34 minutes and tire.', plan: [34, 33, 32, 30, 28, 16, 12, 9, 6, 0], tired: 6 },
+  balanced: { name: 'Balanced', blurb: 'A normal rotation.', plan: [31, 30, 29, 27, 25, 20, 16, 13, 9, 0], tired: 4 },
+  deep: { name: 'Deep bench', blurb: 'Fresh legs, and everyone grows.', plan: [26, 25, 24, 23, 22, 21, 19, 16, 14, 10], tired: 2 },
 };
 
 /** The best five that cover the floor: the best man left for each spot, in the order that leaves the best team. */
@@ -61,23 +59,35 @@ export function rotation(roster: CollegePlayer[], start?: number[]): CollegePlay
 }
 
 const plainCoach = (off: Offense, def: Defense): CoachTendencies => ({ ...defaultCoachTendencies(), rotationDepth: 10, paceTendency: OFFENSES[off].pace, threePointFrequency: OFFENSES[off].three, offensiveSystem: OFFENSES[off].system, defensiveScheme: DEFENSES[def].scheme });
-const staff: CoachIdentity = generateCoachIdentity(new RNG(7), '2026', new Set());
-const coachWith = (defense: number): CoachIdentity => ({ ...staff, relationships: {}, traits: { ...staff.traits, offense: 50, defense } });
 /** The other schools' defenses: their own habit, always the same. */
 const HABIT: Defense[] = ['man', 'man', 'switch', 'man', 'zone', 'rim', 'rim', 'man', 'press', 'man', 'press', 'rim', 'man', 'man', 'zone', 'switch'];
 export const defenseOf = (run: CollegeRun, at: number): Defense => (at === run.me ? run.plan.def : HABIT[at]);
 export const offenseOf = (run: CollegeRun, at: number): Offense => (at === run.me ? run.plan.off : school(at).style);
 
-/** A school's team for tonight. Practice shows here: chemistry, fresh legs and drilled defense, for you and against you alike. */
+/** Tonight's level of a skill group, a few points either way. */
+const lift = <T extends object>(group: T, by: number): T => (by ? Object.fromEntries(Object.entries(group).map(([k, v]) => [k, typeof v === 'number' ? Math.max(15, Math.min(99, v + by)) : v])) as T : group);
+/**
+ * What your week shows on the floor, in rating points for everyone: chemistry and an offense that suits your players on
+ * one end, drilled defense on the other, fresh legs on both. An ordinary team (60 on every meter) is at zero, as the
+ * other schools always are.
+ */
+export function edges(run: CollegeRun): { off: number; def: number } {
+  const m = run.meters, legs = (m.fit - 60) * 0.05, roster = run.rosters[run.me];
+  return { off: (m.chem - 60) * 0.07 + legs + suits(roster, run.me, run.year, 'off', run.plan.off) * 0.5, def: (m.def - 60) * 0.12 + legs + suits(roster, run.me, run.year, 'def', run.plan.def) * 0.8 };
+}
+/** How much better a way of playing suits this roster than an ordinary one does: about -3 to 3. */
+export function suits(roster: CollegePlayer[], at: number, year: number, key: 'off' | 'def', way: Offense | Defense): number {
+  const ways = Object.entries(key === 'off' ? OFFENSES : DEFENSES).map(([id, w]) => ({ id, fit: styleFit(roster, at, year, { [key]: id } as { off: Offense }) - w.usual })), mean = ways.reduce((n, w) => n + w.fit, 0) / ways.length;
+  return clamp(ways.find(w => w.id === way)!.fit - mean, -3, 3);
+}
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+/** A school's team for tonight. */
 export function teamInput(run: CollegeRun, at: number): TeamInput {
-  const mine = at === run.me, men = rotation(run.rosters[at], mine ? run.plan.start : undefined).slice(0, 10);
+  const mine = at === run.me, edge = mine ? edges(run) : { off: 0, def: 0 }, men = rotation(run.rosters[at], mine ? run.plan.start : undefined).slice(0, 10);
   const plan = MINUTES[mine ? run.plan.mins : 'balanced'].plan, byLevel = men.slice(0, 5).map(p => p.o).sort((a, b) => b - a);
-  const seasons = men.map((p, i): PlayerSeason => ({ ...collegePlayer(p, at, run.year), rotationRole: i < 5 ? 'starter' : 'bench', minutes: { mode: 'TARGET', target: i < 5 ? plan[byLevel.indexOf(p.o)] : plan[i] } }));
-  const m = mine ? run.meters : { chem: 60, fit: 60, def: 60 }, legs = (m.fit - 60) * 0.07;
-  return {
-    teamId: school(at).teamId, seasons, chemistry: m.chem, coach: plainCoach(offenseOf(run, at), defenseOf(run, at)), coachIdentity: coachWith(50 + (m.def - 60) * 1.1),
-    ...(Math.abs(legs) > 0.05 ? { boost: Object.fromEntries(seasons.map(p => [p.playerId, legs])) } : {}),
-  };
+  const seasons = men.map((p, i): PlayerSeason => { const body = collegePlayer(p, at, run.year); return { ...body, attributes: { ...body.attributes, offense: lift(body.attributes.offense, edge.off), defense: lift(body.attributes.defense, edge.def) }, rotationRole: i < 5 ? 'starter' : 'bench', minutes: { mode: 'TARGET', target: i < 5 ? plan[byLevel.indexOf(p.o)] : plan[i] } }; });
+  return { teamId: school(at).teamId, seasons, chemistry: 60, coach: plainCoach(offenseOf(run, at), defenseOf(run, at)) };
 }
 
 /** One game. `where`: 'home' for the first school's gym, 'neutral' in the tournament. */
@@ -110,9 +120,13 @@ export const perGame = (l: Line | undefined) => {
   return { gp, gs, min: min / g, pts: pts / g, reb: reb / g, ast: ast / g, stl: stl / g, blk: blk / g, tpa: tpa / g, fg: fga ? fgm / fga : 0, tp: tpa ? tpm / tpa : 0, ft: fta ? ftm / fta : 0 };
 };
 
+const fits = new WeakMap<CollegePlayer[], Record<string, number>>();
 /** How well your first eight suit a way of playing, 0 to 100, from the engine's own fit. */
 export function styleFit(roster: CollegePlayer[], at: number, year: number, style: { off: Offense } | { def: Defense }): number {
+  const key = 'off' in style ? style.off : style.def, known = fits.get(roster) ?? {};
+  if (key in known) return known[key];
+  fits.set(roster, known);
   const men = rotation(roster).slice(0, 8).map(p => collegePlayer(p, at, year)), all = roster.length ? men : [];
   const fit = (p: PlayerSeason) => ('off' in style ? offensiveFit(p, OFFENSES[style.off].system) : defensiveFit(p, DEFENSES[style.def].scheme));
-  return Math.round(all.reduce((n, p) => n + fit(p), 0) / Math.max(1, all.length));
+  return known[key] = Math.round(all.reduce((n, p) => n + fit(p), 0) / Math.max(1, all.length));
 }

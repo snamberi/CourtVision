@@ -186,6 +186,50 @@ const scenes = {
     g.box(0, 47, W, 13, 'b'); g.box(0, 47, W, 1, 'k'); for (let x = 0; x < W; x += 16) for (let y = 49; y < H; y += 6) g.box(x + ((y % 4) * 4), y, 8, 3, 'd');
     g.box(70, 52, 90, 1, 'r'); g.box(66, 53, 94, 7, 'r'); g.box(66, 53, 94, 1, 'o');
   },
+  /** The old college gym on a fall evening: brick, tall windows, banners, a coach's path to the door. */
+  campus(g) {
+    g.box(0, 0, W, H, 'd');
+    for (const [x, y] of [[48, 6], [58, 12], [66, 4], [152, 6], [146, 13]]) g.dot(x, y, 'l');
+    // Trees at the edges.
+    for (const [x, y, ink] of [[52, 30, 't'], [152, 29, 't'], [62, 34, 'o']]) { g.box(x - 1, y + 8, 3, 12, 'k'); g.stamp(['..kkkk..', '.k1111k.', 'k111111k', 'k111111k', 'k111111k', '.k1111k.', '..kkkk..'], x - 4, y, { colors: { 1: ink } }); }
+    // The gym: gable, clock, five tall windows, the doors.
+    for (let i = 0; i < 12; i++) g.box(108 - i * 3 - 3, 5 + i, i * 6 + 7, 1, 'k'); for (let i = 1; i < 12; i++) g.box(108 - i * 3 - 1, 5 + i, i * 6 + 3, 1, 'u');
+    g.box(70, 17, 77, 31, 'k'); g.box(71, 18, 75, 30, 'r'); for (let y = 21; y < 48; y += 4) for (let x = 72 + (y % 8 ? 0 : 3); x < 145; x += 6) g.dot(x, y, 'u');
+    g.box(69, 16, 79, 2, 'c'); g.box(104, 8, 9, 7, 'k'); g.box(105, 8, 7, 6, 'c'); g.box(108, 9, 1, 3, 'k'); g.box(108, 11, 2, 1, 'k');
+    for (const x of [75, 86, 122, 133]) { g.box(x, 23, 8, 16, 'k'); g.box(x + 1, 24, 6, 14, 'o'); g.box(x + 4, 24, 1, 14, 'w'); g.box(x + 1, 30, 6, 1, 'w'); }
+    g.box(98, 26, 21, 22, 'k'); g.box(99, 27, 19, 21, 'c'); g.box(101, 30, 7, 18, 'k'); g.box(109, 30, 7, 18, 'k'); g.box(102, 31, 5, 16, 'w'); g.box(110, 31, 5, 16, 'w'); g.dot(106, 39, 'l'); g.dot(110, 39, 'l');
+    pennant(g, 79, 40, 6, 7, 'b', 'c'); pennant(g, 128, 40, 6, 7, 'b', 'c');
+    // The lawn and the path.
+    g.box(0, 48, W, 12, 't'); g.box(0, 48, W, 1, 'k'); for (let x = 3; x < W; x += 9) g.dot(x, 52 + (x % 5), 'b');
+    for (let y = 48; y < H; y++) { const w = 10 + (y - 48) * 2; g.box(108 - w, y, w * 2 + 1, 1, 'c'); if (y % 4 === 1) g.box(108 - w, y, w * 2 + 1, 1, 's'); }
+    g.box(136, 45, 5, 5, 'k'); g.box(137, 45, 3, 5, 'o'); g.box(136, 46, 5, 3, 'o'); g.box(138, 46, 1, 3, 'k');
+  },
+  /** March: a full dome, the bracket on the big screen, the net about to be cut. */
+  march(g) {
+    g.box(0, 0, W, H, 'd'); g.box(0, 0, W, 3, 'k');
+    for (const x of [66, 156]) lamp(g, x, 2, 12);
+    g.frame(76, 5, 58, 25, 'k', 's'); g.frame(78, 7, 54, 21, 'k', 'k');
+    for (const [y, side] of [[10, 0], [15, 0], [20, 0], [25, 0], [10, 1], [15, 1], [20, 1], [25, 1]]) g.box(side ? 121 : 81, y - 1, 8, 1, 'c');
+    for (const [a, b] of [[9, 14], [19, 24]]) { g.box(89, a, 1, b - a + 1, 'c'); g.box(120, a, 1, b - a + 1, 'c'); g.box(89, (a + b) >> 1, 5, 1, 'c'); g.box(116, (a + b) >> 1, 5, 1, 'c'); }
+    g.box(94, 11, 1, 11, 'o'); g.box(115, 11, 1, 11, 'o'); g.box(94, 16, 5, 1, 'o'); g.box(111, 16, 5, 1, 'o'); mark(g, 'cup', 99, 11);
+    crowd(g, 33, 2); floor(g, 43, 105);
+    g.box(142, 12, 2, 34, 'k'); g.box(143, 12, 1, 34, 's'); backstop(g, 134, 14, 1);
+    // A ladder under the rim, for the winner.
+    g.line(140, 27, 134, 50, 'k'); g.line(147, 27, 153, 50, 'k'); for (let i = 0; i < 6; i++) g.box(139 - i, 30 + i * 4, 9 + i * 2, 1, 'l');
+  },
+  /** Signing day: a table, a row of caps, a microphone. */
+  signing(g) {
+    g.box(0, 0, W, H, 'd');
+    for (let y = 2; y < 34; y += 9) for (let x = 60 + (y % 2) * 8; x < W; x += 17) { g.box(x, y, 9, 5, 'b'); g.box(x + 2, y + 2, 5, 1, 's'); }
+    lamp(g, 96, 0, 8); lamp(g, 134, 0, 8);
+    // The player: bust behind the table.
+    mark(g, 'bust', 103, 15, { scale: 2 });
+    g.box(58, 34, 102, 26, 'k'); g.box(59, 35, 101, 25, 'r'); g.box(59, 35, 101, 2, 'o'); g.box(59, 44, 101, 1, 'u');
+    for (const [x, ink, brim] of [[66, 'b', 'c'], [84, 't', 'k'], [132, 'o', 'r']]) g.stamp(['...kkkk....', '..k1111k...', '.k111111kk.', '.k11111111k', 'kk11kkkk22k', 'k22kk...kk.'], x, 28, { colors: { 1: ink, 2: brim } });
+    g.box(124, 24, 3, 5, 'k'); g.box(124, 25, 3, 3, 's'); g.box(125, 29, 1, 6, 'k'); g.box(122, 34, 7, 1, 'k');
+    g.frame(110, 38, 14, 9, 'k', 'c'); g.box(112, 40, 9, 1, 's'); g.box(112, 42, 7, 1, 's'); g.line(121, 45, 126, 38, 'b');
+    pennant(g, 144, 5, 11, 20, 'r', 'c');
+  },
   /** Lockers and a bench. */
   lockers(g) {
     g.box(0, 0, W, H, 'd'); g.box(0, 0, W, 2, 'k');

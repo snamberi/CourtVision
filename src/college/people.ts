@@ -85,7 +85,9 @@ export function playerAt(seed: number, overall: number, potential: number, seaso
   const target = Math.max(27, Math.min(97, Math.round(overall))), key = `${seed}|${target}`;
   let known = built.get(key);
   if (!known) {
-    const p = rescaleToOverall(find(seed).body, target);
+    let p = rescaleToOverall(find(seed).body, target);
+    // One raise adds little size to a big man, so the best of them take a few.
+    for (let i = 0; i < 8 && calculateOverall(p) < target; i++) p = rescaleToOverall(p, target);
     known = { p, o: calculateOverall(p) };
     if (built.size > 4000) built.clear();
     built.set(key, known);

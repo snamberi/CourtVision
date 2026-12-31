@@ -15,7 +15,7 @@ import { ChestAndSpins } from './ChestAndSpins';
 import { TodayGoals } from './TodayGoals';
 
 const primaryModes = ['franchise', 'career'].map(id => modeById(id)!);
-const otherModes = ['legends', 'perfect', 'milestoneHunt', 'survival', 'story', 'yourCareer'].map(id => modeById(id)!);
+const otherModes = ['legends', 'perfect', 'college', 'milestoneHunt', 'survival', 'story', 'yourCareer'].map(id => modeById(id)!);
 
 interface Props {
   design?: MenuDesign;
