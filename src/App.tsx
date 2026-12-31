@@ -220,6 +220,7 @@ import { Sidebar } from './components/Sidebar';
 import { PhoneTabs } from './components/PhoneTabs';
 import { PhoneShell } from './phone/PhoneShell';
 import { usePhone } from './phone/screen';
+import { startTidy } from './phone/tidy';
 import { AdBanner } from './components/AdBanner';
 import { adsAllowedOnTab } from './ads/adPolicy';
 import { DownloadButton } from './components/DownloadButton';
@@ -237,6 +238,7 @@ import { setScoringOption } from './simulation/scoringOptions';
 // Last, so the shared type, control and motion rules win over page styles.
 import './craft.css';
 import './phone/phone.css';
+import './phone/tidy.css';
 const PrivacyPolicyPage = lazy(() => import('./components/PrivacyPolicyPage').then(m => ({ default: m.PrivacyPolicyPage })));
 const WorldGamesPage = lazy(() => import('./components/worldGames/WorldGamesPage').then(m => ({ default: m.WorldGamesPage })));
 const StaffPage = lazy(() => import('./components/StaffPage').then(m => ({ default: m.StaffPage })));
@@ -517,6 +519,7 @@ function App() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importMessage, setImportMessage] = useState<string | null>(null);
   const phone = usePhone();
+  useEffect(() => phone ? startTidy() : undefined, [phone]);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => window.matchMedia('(max-width: 900px)').matches);
   const [viewedGameId, setViewedGameId] = useState<string | null>(null);
   const [watchNextResult, setWatchNextResult] = useState(false);

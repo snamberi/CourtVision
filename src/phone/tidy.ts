@@ -1,0 +1,190 @@
+/**
+ * Keeps every page of the game short on a phone without rewriting each one. While a phone layout shows, it watches the
+ * open page and, after each change:
+ *  - a list or table longer than two screens shows its first rows, with "Show 20 more" and "Show all" under it;
+ *  - a long page made of two or more headed parts gets a row of tabs and shows one part at a time (turned, the tabs stand
+ *    down the left side);
+ *  - a long paragraph shows two lines, and a tap opens it.
+ * It only sets `data-ph-*` attributes, which the styles in tidy.css read, and adds its own button rows beside React's
+ * nodes; it never moves or removes one of React's. Everything it added is taken away again on a computer.
+ */
+const FIRST = 12, STEP = 20, LONG_LIST = 16;
+/** Pages and parts that already have a phone layout of their own. */
+const OWN = '.ph-panes, .ph-sheet, .ph-top, .ph-bar, [data-ph-own], .play-menu, svg, canvas';
+/** Rows that stay in view however far down the list they are: your team, your player, the open row. */
+const KEEP = '.user-team, .is-you, .is-user, .mine, .selected, [aria-current], [aria-selected="true"]';
+
+/** Another look at the page: what was hidden until now has not been dressed yet. */
+let again = () => {};
+const limits = new WeakMap<Element, number>();
+/** The part last open on each page, so coming back or turning the phone lands on it. */
+const openPart = new Map<string, string>();
+const lists = new Map<HTMLElement, HTMLElement>(), columns = new Map<HTMLElement, HTMLElement>();
+
+const visible = (el: Element) => (el as HTMLElement).offsetParent !== null || el.getClientRects().length > 0;
+const put = (el: Element, name: string, on: boolean, value = '') => { if (on ? el.getAttribute(name) !== value : el.hasAttribute(name)) { if (on) el.setAttribute(name, value); else el.removeAttribute(name); } };
+const text = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+const button = (label: string, onClick: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.addEventListener('click', onClick); return b; };
+const host = (kind: string) => { const el = document.createElement('div'); el.className = `ph-tidy-${kind}`; el.setAttribute('data-ph-host', ''); return el; };
+const rows = (el: Element) => [...el.children].filter(c => !c.hasAttribute('data-ph-host'));
+
+/** The same kind of thing over and over: rows, cards, posts. */
+function repeats(items: Element[]) {
+  const key = (el: Element) => `${el.tagName}.${el.classList[0] ?? ''}`, count = new Map<string, number>();
+  for (const el of items) count.set(key(el), (count.get(key(el)) ?? 0) + 1);
+  return Math.max(0, ...count.values()) >= items.length * .7;
+}
+
+function tidyList(list: HTMLElement) {
+  const items = rows(list), limit = limits.get(list) ?? FIRST, table = list.tagName === 'TBODY';
+  // A second table row that only opens the one above it (details) counts with it.
+  let shown = 0, hidden = 0;
+  for (const item of items) {
+    const off = shown >= limit && !item.matches(KEEP);
+    put(item, 'data-ph-off', off);
+    if (off) hidden++; else shown++;
+  }
+  let more = lists.get(list);
+  if (!hidden && limit === FIRST) { more?.remove(); lists.delete(list); return; }
+  if (!more) { more = host('more'); lists.set(list, more); }
+  const after = table ? list.closest('table')! : list, wrap = table && after.parentElement && rows(after.parentElement).length === 1 && after.parentElement.tagName !== 'MAIN' ? after.parentElement : after;
+  if (more.previousElementSibling !== wrap) wrap.after(more);
+  const state = `${hidden}/${items.length}`;
+  if (more.dataset.state === state) return;
+  more.dataset.state = state;
+  const show = (n: number) => () => { limits.set(list, n); tidyList(list); again(); };
+  more.replaceChildren(...(hidden ? [...(hidden > STEP ? [button(`Show ${STEP} more`, show(limit + STEP))] : []), button(`Show all ${items.length}`, show(Infinity))]
+    : [button('Show fewer', () => { show(FIRST)(); list.scrollIntoView({ block: 'nearest' }); })]));
+}
+
+const HEAD = 'h2, h3, h4, legend, .page-section-title';
+/** A part's title, when it stands at the top of the part. */
+function titleOf(part: Element): string | null {
+  const head = part.matches(HEAD) ? part : part.querySelector(HEAD);
+  if (!head || !visible(head)) return null;
+  if (head !== part && head.getBoundingClientRect().top - part.getBoundingClientRect().top > 90) return null;
+  const own = [...head.childNodes].filter(n => n.nodeType === 3 || !(n as Element).matches?.('small, .badge, button, select')).map(n => n.textContent).join(' ').replace(/\s+/g, ' ').trim() || text(head);
+  return own.split(/ · | — |: /)[0].slice(0, 28).trim() || null;
+}
+
+const pageKey = () => location.hash.split('?')[0] || location.pathname;
+
+function tidyColumn(column: HTMLElement) {
+  const parts = rows(column), titles = parts.map(p => visible(p) && !p.hasAttribute('data-ph-off-part') ? titleOf(p) : p.getAttribute('data-ph-title'));
+  const names: string[] = [], groupOf: (string | null)[] = [];
+  let group: string | null = null;
+  titles.forEach((t, i) => {
+    if (t) { group = t; if (names.includes(t)) group = names.at(-1)!; else names.push(t); }
+    groupOf[i] = group;
+    if (t) put(parts[i], 'data-ph-title', true, t);
+  });
+  let bar = columns.get(column);
+  if (names.length < 2) { bar?.remove(); columns.delete(column); parts.forEach(p => put(p, 'data-ph-off-part', false)); put(column, 'data-ph-column', false); return; }
+  if (!bar) { bar = host('parts'); bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', 'Parts of this page'); columns.set(column, bar); }
+  const key = pageKey(), current = names.includes(openPart.get(key) ?? '') ? openPart.get(key)! : names[0];
+  put(column, 'data-ph-column', true);
+  parts.forEach((p, i) => put(p, 'data-ph-off-part', groupOf[i] !== null && groupOf[i] !== current));
+  const first = parts[groupOf.findIndex(g => g !== null)];
+  if (bar.nextElementSibling !== first) first.before(bar);
+  const state = `${names.join('|')}>${current}`;
+  if (bar.dataset.state === state) return;
+  bar.dataset.state = state;
+  bar.replaceChildren(...names.map(name => {
+    const b = button(name, () => { openPart.set(key, name); tidyColumn(column); again(); const main = column.closest('main'); if (bar!.getBoundingClientRect().top < 0 || main && main.scrollTop > bar!.offsetTop) bar!.scrollIntoView({ block: 'start' }); });
+    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(name === current));
+    return b;
+  }));
+  const on = bar.querySelector<HTMLElement>('[aria-selected=true]');
+  if (on) bar.scrollLeft = on.offsetLeft - 60;
+}
+
+/** The element whose children are the page's parts: the one with the most titled children, nearest the top. */
+function findColumn(main: HTMLElement): HTMLElement | null {
+  let best: HTMLElement | null = null, most = 1;
+  const look = (el: HTMLElement, depth: number) => {
+    const kids = rows(el).filter(visible) as HTMLElement[];
+    if (kids.length >= 2) {
+      const titled = kids.filter(k => titleOf(k)), stacked = titled.length > 1 && titled.every((k, i) => !i || k.getBoundingClientRect().top >= titled[i - 1].getBoundingClientRect().top + 20);
+      if (stacked && titled.length > most && !(titled.length > 10 && repeats(titled))) { best = el; most = titled.length; }
+    }
+    if (depth < 5) for (const k of kids) if (!k.matches(OWN) && !/^(TABLE|UL|OL|P|DETAILS|BUTTON|FORM)$/.test(k.tagName) && k.offsetHeight > main.clientHeight) look(k, depth + 1);
+  };
+  look(main, 0);
+  return best;
+}
+
+const dressed = new WeakSet<Element>();
+/** Marks the panels and the smallest print, so tidy.css can give all of them one shape and a readable size. */
+function dress(page: HTMLElement) {
+  const marks: [Element, string, string][] = [];
+  for (const el of page.querySelectorAll('*')) {
+    if (dressed.has(el)) continue;
+    if (el.closest(OWN) || el.closest('.court-lineup, .bracket, .sg-grid, .card-face')) { dressed.add(el); continue; }
+    if (!el.getClientRects().length) continue;
+    dressed.add(el);
+    const style = getComputedStyle(el), wide = (el as HTMLElement).offsetWidth;
+    if (parseFloat(style.fontSize) < 12 && [...el.childNodes].some(n => n.nodeType === 3 && n.textContent!.trim())) marks.push([el, 'data-ph-print', '']);
+    if (wide > 150 && !/^(TD|TH|TR|TABLE|TBODY|THEAD|BUTTON|INPUT|SELECT|TEXTAREA|A|IMG|CANVAS)$/.test(el.tagName) && style.display !== 'inline' && !el.classList.contains('page-banner')) {
+      const boxed = ['Top', 'Right', 'Bottom', 'Left'].every(side => parseFloat(style.getPropertyValue(`border-${side.toLowerCase()}-width`)) > 0);
+      if (boxed || style.boxShadow !== 'none') {
+        const [r, g, b, a = 1] = (style.backgroundColor.match(/[\d.]+/g) ?? []).map(Number);
+        marks.push([el, 'data-ph-panel', boxed && style.backgroundImage === 'none' && a > .5 && r + g + b < 190 && !el.parentElement!.closest('[data-ph-panel]') ? 'flat' : '']);
+      }
+    }
+  }
+  for (const table of page.querySelectorAll('table:not([data-ph-name])')) {
+    const row = table.querySelector('tbody tr'), cells = row ? [...row.children] : [];
+    if (cells.length < 3 || (cells[0] as HTMLTableCellElement).colSpan > 1) continue;
+    const first = text(cells[0]), second = text(cells[1]);
+    marks.push([table, 'data-ph-name', first.length < 4 && /^[\d.#▲▼–-]*$/.test(first) && !/^[\d.%+-]*$/.test(second) ? '2' : /[a-z]/i.test(first) ? '1' : '0']);
+  }
+  for (const [el, name, value] of marks) el.setAttribute(name, value);
+}
+
+function tidy() {
+  const screen = window.innerHeight;
+  for (const [list, more] of lists) if (!list.isConnected || !more.isConnected && !list.parentElement) { more.remove(); lists.delete(list); }
+  for (const [column, bar] of columns) if (!column.isConnected) { bar.remove(); columns.delete(column); }
+  const pages = [...document.querySelectorAll<HTMLElement>('main, [role=dialog], .modal')].filter(m => visible(m) && !m.parentElement?.closest('main'));
+  for (const page of pages) {
+    if (page.matches(OWN)) continue;
+    dress(page);
+    if (page.tagName === 'MAIN') {
+      const known = [...columns.keys()].find(c => page.contains(c));
+      if (known) tidyColumn(known);
+      else if (page.scrollHeight > screen * 2 && !page.querySelector('[data-ph-own], .ph-panes')) { const column = findColumn(page); if (column) tidyColumn(column); }
+    }
+    for (const list of page.querySelectorAll<HTMLElement>('tbody, ul, ol, div, section')) {
+      if (list.hasAttribute('data-ph-host') || list.closest(OWN)) continue;
+      if (lists.has(list)) { tidyList(list); continue; }
+      if (list.childElementCount < LONG_LIST || !visible(list) || list.offsetHeight < screen * 1.6 || columns.has(list)) continue;
+      if (repeats(rows(list))) tidyList(list);
+    }
+    for (const p of page.querySelectorAll<HTMLElement>('p')) if (!p.hasAttribute('data-ph-long') && !p.closest(OWN) && !p.closest('article, blockquote, [role=dialog], button, li') && !p.querySelector('button, input, select') && (p.textContent?.length ?? 0) > 170) p.setAttribute('data-ph-long', '');
+  }
+}
+
+let running = 0;
+/** Starts looking after the open page. Returns the way to stop, which puts every page back as it was. */
+export function startTidy(): () => void {
+  if (typeof MutationObserver === 'undefined') return () => {};
+  let queued = 0, last = 0;
+  const run = () => { window.clearTimeout(queued); queued = 0; tidy(); seen.takeRecords(); last = performance.now(); };
+  // The first change is dressed before it is painted; a burst of them waits for a pause.
+  const queue = () => { if (performance.now() - last > 250 && !queued) run(); else queued ||= window.setTimeout(run, 60); };
+  const seen = new MutationObserver(changes => { if (changes.some(c => [...c.addedNodes, ...c.removedNodes].some(n => !(n instanceof Element) || !n.hasAttribute('data-ph-host')))) queue(); });
+  const open = (e: MouseEvent) => { const p = (e.target as Element).closest?.('[data-ph-long]'); if (p && !(e.target as Element).closest('a')) p.setAttribute('data-ph-long', p.getAttribute('data-ph-long') ? '' : 'open'); };
+  seen.observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('click', open);
+  window.addEventListener('resize', queue);
+  running++;
+  again = queue;
+  queue();
+  return () => {
+    seen.disconnect(); window.clearTimeout(queued); document.removeEventListener('click', open); window.removeEventListener('resize', queue);
+    if (--running) return;
+    lists.clear(); columns.clear();
+    document.querySelectorAll('[data-ph-host]').forEach(el => el.remove());
+    for (const name of ['data-ph-off', 'data-ph-off-part', 'data-ph-title', 'data-ph-column', 'data-ph-long', 'data-ph-print', 'data-ph-panel', 'data-ph-name']) document.querySelectorAll(`[${name}]`).forEach(el => el.removeAttribute(name));
+  };
+}

@@ -1,0 +1,66 @@
+/*
+ * One look for every page that has no phone layout of its own: the page kit's panels, tables, buttons and fields, a step
+ * larger and flatter, and the short lists and part tabs that tidy.ts sets up. Phones only.
+ */
+html.phone:not(#_) {
+  & [data-ph-off], & [data-ph-off-part] { display: none !important; }
+  /* The tab already says it. */
+  & [data-ph-column] > :is(h2, h3, h4)[data-ph-title]:not(:has(button, select, input, small, a)) { display: none; }
+  & [data-ph-long]:not([data-ph-long=open]) { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; cursor: pointer; }
+
+  & .ph-tidy-more { display: flex; gap: 8px; margin: 8px 0 12px; }
+  & .ph-tidy-more button { flex: 1; min-width: 0; min-height: 46px; margin: 0; padding: 0 12px; border: 1px solid var(--menu-line); border-radius: 12px; background: var(--menu-raised); box-shadow: none; color: var(--menu-text); font: 650 14.5px/1.2 var(--menu-font); letter-spacing: 0; text-shadow: none; text-transform: none; }
+  & .ph-tidy-parts { position: sticky; z-index: 6; top: -12px; display: flex; gap: 6px; min-width: 0; margin: 0 -12px 10px; padding: 8px 12px; overflow-x: auto; background: var(--menu-page); scrollbar-width: none; }
+  & .ph-tidy-parts::-webkit-scrollbar { display: none; }
+  & .ph-tidy-parts button { flex: none; min-height: 40px; margin: 0; padding: 0 14px; border: 1px solid var(--menu-line); border-radius: 20px; background: var(--menu-surface); box-shadow: none; color: var(--menu-muted); font: 600 14px/1.2 var(--menu-font); letter-spacing: 0; text-shadow: none; text-transform: none; white-space: nowrap; }
+  & .ph-tidy-parts button[aria-selected=true] { border-color: var(--menu-accent); background: var(--menu-accent); color: var(--menu-on-accent); }
+}
+/* Turned: the parts stand down the left, the open one beside them. */
+html.phone-side:not(#_) {
+  & main [data-ph-column] { display: grid; grid-template-columns: 158px minmax(0, 1fr); grid-auto-rows: min-content; column-gap: 14px; align-items: start; }
+  & main [data-ph-column] > * { grid-column: 1 / -1; min-width: 0; }
+  & main [data-ph-column] > .ph-tidy-parts { grid-column: 1; grid-row: span 60; align-self: start; top: 0; flex-direction: column; margin: 0; padding: 0; max-height: calc(100dvh - 66px); overflow-y: auto; background: none; }
+  & main [data-ph-column] > .ph-tidy-parts ~ * { grid-column: 2; }
+  & .ph-tidy-parts button { border-radius: 10px; text-align: left; white-space: normal; }
+}
+
+/* ==== The page kit on a phone ==== */
+html.phone:not(#_) {
+  & [data-ph-print] { font-size: 12px !important; letter-spacing: 0; }
+  & [data-ph-panel] { border-width: 1px; border-radius: 14px; box-shadow: none; }
+  & [data-ph-panel=flat] { border-color: var(--menu-line); background-color: var(--menu-surface); }
+  & main {
+    font-family: var(--menu-font);
+    & :is(h1, h2, h3, h4) { font-family: var(--menu-font); letter-spacing: -.02em; text-shadow: none; text-transform: none; }
+    & :is(h2, h3) { font-size: 17px; line-height: 1.25; }
+    & .pixel-eyebrow { font: 650 12.5px/1.3 var(--menu-font); letter-spacing: 0; text-transform: none; }
+    & :is(button, .button, summary) { font-family: var(--menu-font); letter-spacing: 0; text-shadow: none; text-transform: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    & button:not(.link-button, [role=tab], [class*=avatar], .ph-panes *) { min-height: 42px; border-radius: 11px; box-shadow: none; font-size: 14.5px; line-height: 1.25; }
+    & button:is(.primary, .page-main) { min-height: 48px; font-size: 15.5px; font-weight: 700; }
+    & :is(input:not([type=checkbox], [type=radio], [type=range], [type=color]), select, textarea) { min-height: 44px; border-radius: 11px; font: 550 16px/1.2 var(--menu-font); }
+    & :is(input[type=checkbox], input[type=radio]) { width: 22px; height: 22px; }
+    & input[type=range] { height: 32px; }
+
+    /* Tabs and filters: one row that slides, a finger tall. */
+    & :is(.stats-view-toggle, .decade-tabs, .find-positions, .tab-row, .filter-row, .chip-row) { display: flex; flex-wrap: nowrap; gap: 6px; max-width: 100%; margin: 0 0 10px; padding: 0; overflow-x: auto; border: 0; border-radius: 0; background: none; scrollbar-width: none;
+      & > button { flex: none; min-height: 40px; padding: 0 14px; border: 1px solid var(--menu-line); border-radius: 20px; background: var(--menu-surface); color: var(--menu-muted); font: 600 14px/1.2 var(--menu-font); white-space: nowrap; }
+      & > button:is(.active, .selected, [aria-pressed=true], [aria-selected=true]) { border-color: var(--menu-accent); background: var(--menu-accent); color: var(--menu-on-accent); } }
+
+    /* Tables: names big enough to tap and always in view, the numbers slide under them. */
+    & table { border-collapse: separate; border-spacing: 0; font: 500 14px/1.3 var(--menu-font); font-variant-numeric: tabular-nums; }
+    & th { height: 36px; padding: 0 9px; border: 0; background: var(--menu-raised); color: var(--menu-muted); font: 600 12px/1.2 var(--menu-font); letter-spacing: 0; text-transform: none; white-space: nowrap; }
+    & td { height: 46px; padding: 4px 9px; border: 0; border-top: 1px solid var(--menu-line); }
+    & tbody tr:nth-child(n) > td { background-color: var(--menu-surface); }
+    & tbody tr:is(.user-team, .is-you, .is-user, .mine, .selected):nth-child(n) > td { background-color: color-mix(in srgb, var(--menu-accent) 14%, var(--menu-surface)); }
+    & :is(th, td).col-name { position: sticky; z-index: 2; left: 0; max-width: 44vw; }
+    & td :is(.link-button, a) { color: var(--menu-text); font-size: inherit; font-weight: 600; line-height: 1.6; text-decoration: none; text-align: left; }
+    & td :is(.link-button, a):only-child { display: inline-flex; align-items: center; min-height: 38px; line-height: 1.25; }
+    & .link-button:not(td *, p *, li *, span *) { min-height: 40px; }
+    /* Which column names the row (tidy.ts looks): it stays put, with a place number before it if there is one. */
+    & table:is([data-ph-name="1"], [data-ph-name="2"]) :is(th, td):nth-child(1), & table[data-ph-name="2"] :is(th, td):nth-child(2) { position: sticky; z-index: 2; left: 0; max-width: 42vw; }
+    & table[data-ph-name="2"] :is(th, td):nth-child(1) { box-sizing: border-box; width: 34px; min-width: 34px; max-width: 34px; padding-inline: 8px 0; }
+    & table[data-ph-name="2"] :is(th, td):nth-child(2) { left: 34px; }
+    & .jersey-grid button, & .jn-grid button { white-space: nowrap; }
+    & .ad-banner { margin: 12px 0; }
+  }
+}
