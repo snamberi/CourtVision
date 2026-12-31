@@ -37,7 +37,7 @@ export function JerseyShelf({ jerseys, league, playerId, canRetire, onToggle }: 
   const [last, setLast] = useState<{ key: string; raise: boolean; text: string } | null>(null);
   if (!jerseys.length) return null;
   const yours = jerseys.some(j => canRetire?.(j.teamId) && league.teams.some(t => t.teamId === j.teamId));
-  return <div className="jersey-shelf">
+  return <div className="jersey-shelf" data-ph-part="Jerseys">
     <ul>{jerseys.map(j => {
       const team = league.teams.find(t => t.teamId === j.teamId), retired = isRetired(team, j.number, playerId), key = `${j.teamId}|${j.label ?? ''}|${j.number}`;
       const name = j.label ?? team?.name ?? j.teamId, tap = !!team && !!onToggle && !!canRetire?.(j.teamId);

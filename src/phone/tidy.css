@@ -31,18 +31,20 @@ html.phone:not(#_) {
   & [data-ph-panel=flat] { border-color: var(--menu-line); background-color: var(--menu-surface); }
   & :is(main, .hunt, .extras-room) {
     font-family: var(--menu-font);
-    & :is(h1, h2, h3, h4) { font-family: var(--menu-font); letter-spacing: -.02em; text-shadow: none; text-transform: none; }
+    & :is(h1, h2, h3, h4, h5, h6) { font-family: var(--menu-font); letter-spacing: -.02em; text-shadow: none; text-transform: none; }
     & :is(h2, h3) { font-size: 17px; line-height: 1.25; }
+    & :is(h4, h5, h6) { font-size: 15px; line-height: 1.3; }
+    & :is(table, .feature-table-scroll, .table-scroll, .boxscore-scroll) { box-shadow: none; }
     & .pixel-eyebrow { font: 650 12.5px/1.3 var(--menu-font); letter-spacing: 0; text-transform: none; }
     & :is(button, .button, summary) { font-family: var(--menu-font); letter-spacing: 0; text-shadow: none; text-transform: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-    & button:not(.link-button, [role=tab], [class*=avatar], .ph-panes *) { min-height: 42px; border-radius: 11px; box-shadow: none; font-size: 14.5px; line-height: 1.25; }
+    & button:not(.link-button, [role=tab], [class*=avatar], .ph-panes *) { min-height: 42px; border-bottom-width: 1px; border-radius: 11px; box-shadow: none; font-size: 14.5px; line-height: 1.25; }
     & button:is(.primary, .page-main):not(.link-button) { min-height: 48px; border-color: transparent; background: var(--menu-accent); color: var(--menu-on-accent); font-size: 15.5px; font-weight: 700; }
     & :is(input:not([type=checkbox], [type=radio], [type=range], [type=color]), select, textarea) { min-height: 44px; border-radius: 11px; font: 550 16px/1.2 var(--menu-font); }
     & :is(input[type=checkbox], input[type=radio]) { width: 22px; height: 22px; }
     & input[type=range] { height: 32px; }
 
     /* Tabs and filters: one row that slides, a finger tall. */
-    & :is([role=tablist]:not(.ph-segments, .ph-tidy-parts), .stats-view-toggle, .settings-navigation, .section-links, .ranked-tabs, .holiday-event-tabs, .decade-tabs, .find-positions, .tab-row, .filter-row, .chip-row) { display: flex; flex-wrap: nowrap; gap: 6px; max-width: 100%; margin: 0 0 10px; padding: 0; overflow-x: auto; border: 0; border-radius: 0; background: none; scrollbar-width: none;
+    & :is([role=tablist]:not(.ph-segments, .ph-tidy-parts, .watch-game *), .stats-view-toggle, .settings-navigation, .section-links, .ranked-tabs, .holiday-event-tabs, .decade-tabs, .find-positions, .tab-row, .filter-row, .chip-row) { display: flex; flex-wrap: nowrap; gap: 6px; max-width: 100%; margin: 0 0 10px; padding: 0; overflow-x: auto; border: 0; border-radius: 0; background: none; scrollbar-width: none;
       & > button { flex: none; min-height: 40px; padding: 0 14px; border: 1px solid var(--menu-line); border-radius: 20px; background: var(--menu-surface); color: var(--menu-muted); font: 600 14px/1.2 var(--menu-font); white-space: nowrap; }
       & > button:is(.active, .selected, [aria-pressed=true], [aria-selected=true], [aria-current]) { border-color: var(--menu-accent); background: var(--menu-accent); color: var(--menu-on-accent); } }
 
@@ -55,6 +57,8 @@ html.phone:not(#_) {
     & :is(th, td).col-name { position: sticky; z-index: 2; left: 0; max-width: 44vw; }
     & td :is(.link-button, a) { color: var(--menu-text); font-size: inherit; font-weight: 600; line-height: 1.6; text-decoration: none; text-align: left; }
     & td :is(.link-button, a):only-child { display: inline-flex; align-items: center; min-height: 38px; line-height: 1.25; }
+    & .watch-game :is(td, th) { padding-inline: 5px; }
+    & .watch-game tbody tr:nth-child(n) > td { background-color: transparent; }
     & .link-button:not(td *, p *, li *, span *) { min-height: 40px; }
     /* Which column names the row (tidy.ts looks): it stays put, with a place number before it if there is one. */
     & table:is([data-ph-name="1"], [data-ph-name="2"]) :is(th, td):nth-child(1), & table[data-ph-name="2"] :is(th, td):nth-child(2) { position: sticky; z-index: 2; left: 0; max-width: 42vw; }
@@ -87,3 +91,38 @@ html.phone:not(#_) {
   & .cv-update-bar { bottom: calc(var(--ph-bar) + var(--ph-safe-b) + 12px); }
 }
 html.phone-side:not(#_) { & .create-go, & .cv-update-bar { bottom: 8px; } }
+
+/* ==== A player's page and a game's page ==== */
+html.phone:not(#_) {
+  & .player-profile { row-gap: 10px; padding: 0; &:not([data-ph-column]) { display: grid; grid-template-columns: minmax(0, 1fr); } }
+  & .code-mode-actions { margin: 0 0 6px; }
+  & .profile-header { position: relative; display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 0 14px; align-items: start; margin: 0; padding: 12px; border: 1px solid var(--menu-line); border-radius: 18px; background: var(--menu-surface); }
+  & .profile-avatar-block { width: 112px; min-width: 0; height: 132px; min-height: 0; margin: 0; padding: 0; overflow: hidden; border-radius: 12px;
+    & .player-avatar { width: 108px; height: 108px; }
+    & :is(.pixel-ball, .sprite-stage-position, .sprite-stage-label, .pixel-eyebrow) { display: none; } }
+  & .profile-header-main { display: contents; }
+  & .profile-identity { display: grid; gap: 2px; align-content: start; min-width: 0;
+    & :is(.pixel-eyebrow, .profile-source-tag) { display: none; }
+    & h2 { margin: 0; font-size: 22px; line-height: 1.1; }
+    & .profile-meta { margin: 0; font-size: 13.5px; }
+    & .player-role-tags { margin: 4px 0 0; } & .player-role-tags > * { padding: 3px 10px; font-size: 12.5px; }
+    & .profile-archetype { margin: 2px 0 0; font-size: 13.5px; } }
+  & .profile-quickstats-grid { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 10px 0 0;
+    & > div { display: grid; justify-items: center; gap: 1px; min-width: 0; padding: 7px 2px 5px; border: 0; border-radius: 12px; background: var(--menu-raised); }
+    & .qs-value { color: var(--menu-text); font: 700 24px/1.1 var(--ph-num); } & .qs-label { color: var(--menu-muted); font: 600 12px/1.2 var(--menu-font); letter-spacing: 0; } }
+  & .profile-header-actions { grid-column: 1 / -1; display: flex; gap: 8px; margin: 10px 0 0; overflow-x: auto; scrollbar-width: none; & > button { flex: 1 0 auto; } }
+  & .code-mode-actions { gap: 8px; }
+
+  & .gbs-scoreboard { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 12px; border-radius: 18px; }
+  & .gbs-team > * { grid-area: auto !important; }
+  & .gbs-team { grid-column: auto !important; grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; display: grid; justify-items: center; gap: 3px; min-width: 0; text-align: center; & .gbs-team-info { display: grid; justify-items: center; } & .gbs-score { order: 3; font: 700 44px/1 var(--ph-num); } & .team-badge { order: -1; } }
+  & .gbs-team.winner { order: -1; }
+  & .gbs-scoreboard > .gbs-team.winner ~ .gbs-team { order: 0; }
+  & :is(.gbs-linescore, .gbs-controls) { grid-column: 1 / -1; order: 5; }
+  & .gbs-watch-action { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; & > button { flex: 1; } & .hint-text { display: none; } }
+}
+html.phone-side:not(#_) {
+  & .profile-header { grid-template-columns: 112px minmax(0, 1.1fr) minmax(0, 1fr); }
+  & .profile-quickstats-grid { grid-column: 3; margin: 0; } & .profile-header-actions { grid-column: 3; margin-top: 8px; }
+  & .gbs-scoreboard { grid-template-columns: 130px 130px minmax(0, 1fr); align-items: center; & :is(.gbs-linescore, .gbs-controls) { grid-column: 3; } & .gbs-team { grid-row: 1 / span 2; } }
+}

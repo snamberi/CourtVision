@@ -239,6 +239,8 @@ import { setScoringOption } from './simulation/scoringOptions';
 import './craft.css';
 import './phone/phone.css';
 import './phone/tidy.css';
+import './phone/first.css';
+import './phone/dialogs.css';
 const PrivacyPolicyPage = lazy(() => import('./components/PrivacyPolicyPage').then(m => ({ default: m.PrivacyPolicyPage })));
 const WorldGamesPage = lazy(() => import('./components/worldGames/WorldGamesPage').then(m => ({ default: m.WorldGamesPage })));
 const StaffPage = lazy(() => import('./components/StaffPage').then(m => ({ default: m.StaffPage })));

@@ -1,0 +1,26 @@
+/* Windows on a phone: a sheet that rises from the bottom, or a wide panel when turned, with its buttons always in reach. */
+html.phone:not(#_) {
+  & .ph-play-veil { z-index: 0; }
+  & .cv-modal > .cv-modal-panel { border-color: var(--menu-line); font-size: 14.5px; scrollbar-width: none; }
+  & .cv-modal :is(.cv-modal-panel > h2, .dialog-heading h2) { font-size: 21px; }
+  & .cv-modal :is(.dialog-actions, .night-actions) { position: sticky; z-index: 3; bottom: calc(0px - var(--ph-dialog-pad)); display: flex; flex-wrap: nowrap; gap: 8px; margin: 14px calc(0px - var(--ph-dialog-pad)) calc(0px - var(--ph-dialog-pad)); padding: 10px var(--ph-dialog-pad) calc(12px + var(--ph-safe-b)); background: linear-gradient(0deg, var(--menu-surface) 84%, transparent); }
+  & .cv-modal :is(.dialog-actions, .night-actions) button { flex: 1 1 auto; min-width: 0; min-height: 50px; margin: 0; padding: 0 12px; border-radius: 13px; font: 700 15px/1.2 var(--menu-font); letter-spacing: 0; text-transform: none; }
+  & .cv-modal :is(.dialog-actions, .night-actions) button:is(.primary, .page-main) { flex: 2 1 auto; background: var(--menu-accent); color: var(--menu-on-accent); }
+  & .cv-modal { --ph-dialog-pad: 16px;
+    & :is(input:not([type=checkbox], [type=radio], [type=range], [type=color]), select, textarea) { min-height: 46px; font-size: 16px; }
+    & :is(button, summary):not(.link-button, [role=tab], td *) { min-height: 42px; } }
+  & .cv-modal.night-modal { --ph-dialog-pad: 0px; & .night-actions { bottom: 0; margin: 12px 0 0; padding-inline: 14px; } }
+}
+html.phone-up:not(#_) {
+  & .cv-modal[open] { place-items: end stretch; padding: 0; }
+  & .cv-modal > .cv-modal-panel { width: 100%; max-height: 92dvh; padding: 18px 16px; border-width: 1px 0 0; border-radius: 20px 20px 0 0; animation: ph-rise .18s both; }
+  & .cv-modal.night-modal > .cv-modal-panel.night { width: 100%; padding: 0; border-radius: 20px 20px 0 0; }
+}
+html.phone-side:not(#_) {
+  & .cv-modal[open] { padding: 8px calc(12px + var(--ph-safe-r)) 8px calc(12px + var(--ph-safe-l)); }
+  & .cv-modal > .cv-modal-panel { width: min(700px, 100%); max-height: calc(100dvh - 16px); padding: 16px; border-radius: 18px; }
+  & .cv-modal.night-modal > .cv-modal-panel.night { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-auto-rows: min-content; column-gap: 0; width: min(780px, 100%); height: calc(100dvh - 16px); padding: 0;
+    & > * { grid-column: 2; }
+    & > .night-stage { position: sticky; top: 0; grid-column: 1; grid-row: 1 / span 20; align-content: center; box-sizing: border-box; height: calc(100dvh - 18px); overflow: hidden; } }
+}
+@media (prefers-reduced-motion: reduce) { html.phone:not(#_) .cv-modal > .cv-modal-panel { animation: none; } }

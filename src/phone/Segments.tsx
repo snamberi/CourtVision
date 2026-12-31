@@ -1,6 +1,6 @@
 import { useRef, type ReactNode, type TouchEvent } from 'react';
 
-export interface Segment<Id extends string> { id: Id; label: string; badge?: ReactNode }
+export interface Segment<Id extends string> { id: Id; label: string; badge?: ReactNode; /** Where the coach's tour points. */ tour?: string }
 
 /** Swipe left or right to the neighbour tab. A finger that starts on something that scrolls sideways itself is left alone. */
 export function useSwipe(onSwipe: (step: 1 | -1) => void) {
@@ -25,7 +25,7 @@ export function useSwipe(onSwipe: (step: 1 | -1) => void) {
 /** The row of tabs a phone page is split into. One part shows at a time, so a page stays about one screen long. */
 export function Segments<Id extends string>({ label, items, current, onPick }: { label: string; items: readonly Segment<Id>[]; current: Id; onPick: (id: Id) => void }) {
   return <div className="ph-segments" role="tablist" aria-label={label}>
-    {items.map(item => <button type="button" role="tab" key={item.id} aria-selected={item.id === current} onClick={() => onPick(item.id)}>{item.label}{item.badge != null && <em>{item.badge}</em>}</button>)}
+    {items.map(item => <button type="button" role="tab" key={item.id} data-tour={item.tour} aria-selected={item.id === current} onClick={() => onPick(item.id)}>{item.label}{item.badge != null && <em>{item.badge}</em>}</button>)}
   </div>;
 }
 

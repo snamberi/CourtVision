@@ -60,17 +60,31 @@ function tidyList(list: HTMLElement) {
 }
 
 const ACT = 'button.primary, button.page-main';
-const HEAD = 'h2, h3, h4, legend, .page-section-title';
+const HEAD = 'h2, h3, h4, legend, .section-label, .page-section-title';
+/** The top of a page, which stays over every part. */
+const HERO = 'header, .page-banner, .profile-header, .franchise-identity, [class*="-hero"]';
+/** What most people open a page for, when it is not the page's first part. */
+const BEST: [RegExp, string][] = [[/\/editor\b/, 'Stats']];
 /** A part's title, when it stands at the top of the part. */
 function titleOf(part: Element): string | null {
+  const given = part.getAttribute('data-ph-part');
+  if (given) return given;
+  if (part.matches(HERO)) return null;
   const head = part.matches(HEAD) ? part : part.querySelector(HEAD);
   if (!head || !visible(head)) return null;
   if (head !== part && head.getBoundingClientRect().top - part.getBoundingClientRect().top > 90) return null;
   const own = [...head.childNodes].filter(n => n.nodeType === 3 || !(n as Element).matches?.('small, .badge, button, select')).map(n => n.textContent).join(' ').replace(/\s+/g, ' ').trim() || text(head);
-  return own.split(/ · | — |: /)[0].slice(0, 28).trim() || null;
+  const name = own.split(/ · | — |: /)[0].slice(0, 28).trim();
+  return (name === name.toUpperCase() && name.length > 4 ? name[0] + name.slice(1).toLowerCase() : name) || null;
 }
 
 const pageKey = () => location.hash.split('?')[0] || location.pathname;
+
+function dropColumn(column: HTMLElement) {
+  columns.get(column)?.remove(); columns.delete(column);
+  put(column, 'data-ph-column', false);
+  for (const p of rows(column)) for (const name of ['data-ph-off-part', 'data-ph-title']) put(p, name, false);
+}
 
 function tidyColumn(column: HTMLElement) {
   const parts = rows(column), titles = parts.map(p => visible(p) && !p.hasAttribute('data-ph-off-part') ? titleOf(p) : p.getAttribute('data-ph-title'));
@@ -85,9 +99,11 @@ function tidyColumn(column: HTMLElement) {
   const end = titles.findLastIndex(Boolean), bare = end >= 0 && parts[end].matches(HEAD);
   parts.forEach((p, i) => { if (!titles[i] && (p.matches(ACT) || i > end && (!bare || p.querySelector(ACT)))) groupOf[i] = null; });
   let bar = columns.get(column);
-  if (names.length < 2) { bar?.remove(); columns.delete(column); parts.forEach(p => put(p, 'data-ph-off-part', false)); put(column, 'data-ph-column', false); return; }
+  if (names.length < 2) { dropColumn(column); return; }
   if (!bar) { bar = host('parts'); bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', 'Parts of this page'); columns.set(column, bar); }
-  const key = pageKey(), current = names.includes(openPart.get(key) ?? '') ? openPart.get(key)! : names[0];
+  const key = pageKey(), best = BEST.find(([page, part]) => page.test(key) && names.includes(part))?.[1];
+  if (best) names.unshift(...names.splice(names.indexOf(best), 1));
+  const current = names.includes(openPart.get(key) ?? '') ? openPart.get(key)! : names[0];
   put(column, 'data-ph-column', true);
   parts.forEach((p, i) => put(p, 'data-ph-off-part', groupOf[i] !== null && groupOf[i] !== current));
   const first = parts[groupOf.findIndex(g => g !== null)];
@@ -108,9 +124,11 @@ function tidyColumn(column: HTMLElement) {
 function findColumn(main: HTMLElement): HTMLElement | null {
   let best: HTMLElement | null = null, most = 1;
   const look = (el: HTMLElement, depth: number) => {
-    const kids = rows(el).filter(visible) as HTMLElement[];
+    const hidden = (k: Element) => k.hasAttribute('data-ph-off-part') || k.hasAttribute('data-ph-title') && !visible(k);
+    const kids = rows(el).filter(k => visible(k) || hidden(k)) as HTMLElement[];
     if (kids.length >= 2) {
-      const titled = kids.filter(k => titleOf(k)), stacked = titled.length > 1 && titled.every((k, i) => !i || k.getBoundingClientRect().top >= titled[i - 1].getBoundingClientRect().top + 20);
+      const titled = kids.filter(k => hidden(k) ? k.hasAttribute('data-ph-title') : titleOf(k)), seen = titled.filter(k => !hidden(k));
+      const stacked = titled.length > 1 && seen.every((k, i) => !i || k.getBoundingClientRect().top >= seen[i - 1].getBoundingClientRect().top + 20);
       if (stacked && titled.length > most && !(titled.length > 10 && repeats(titled))) { best = el; most = titled.length; }
     }
     if (depth < 5) for (const k of kids) if (!k.matches(OWN) && !/^(TABLE|UL|OL|P|DETAILS|BUTTON|FORM)$/.test(k.tagName) && k.offsetHeight > window.innerHeight) look(k, depth + 1);
@@ -157,8 +175,11 @@ function tidy() {
     dress(page);
     if (page.matches(PAGE)) {
       const known = [...columns.keys()].find(c => page.contains(c));
-      if (known) tidyColumn(known);
-      else if (page.scrollHeight > screen * 2 && !page.querySelector('[data-ph-own], .ph-panes')) { const column = findColumn(page); if (column) tidyColumn(column); }
+      if (known) {
+        // More of the page may have arrived since: the parts then belong to a bigger piece of it.
+        const column = findColumn(page);
+        if (column && column !== known && column.contains(known)) { dropColumn(known); tidyColumn(column); } else tidyColumn(known);
+      } else if (page.scrollHeight > screen * 2 && !page.querySelector('[data-ph-own], .ph-panes')) { const column = findColumn(page); if (column) tidyColumn(column); }
     }
     for (const list of page.querySelectorAll<HTMLElement>('tbody, ul, ol, div, section')) {
       if (list.hasAttribute('data-ph-host') || list.closest(OWN)) continue;

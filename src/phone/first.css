@@ -1,0 +1,52 @@
+/* What a new player meets first on a phone: the choice, the team, the first game and the coach's tour. */
+html.phone:not(#_) {
+  & .first-game .first-game-mode .arena-primary-action { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; margin: 0 14px; border-radius: 12px; background: var(--menu-accent); color: var(--menu-on-accent); font: 750 16px/1.2 var(--menu-font); }
+  & .first-game .first-game-mode + .first-game-mode .arena-primary-action { border: 1px solid var(--menu-line); background: var(--menu-raised); color: var(--menu-text); }
+}
+html.phone:not(#_) {
+  & :is(h1, h2)[tabindex]:focus-visible { outline: none; }
+  /* The note over the game: a slim line, so the court stays where it is. */
+  & .ph-tab-boxscore > .tm-banner { flex-wrap: nowrap; gap: 8px; margin: 0 -12px; padding: 5px 8px 5px 14px; border-width: 0 0 1px; border-radius: 0; font-size: 13.5px; line-height: 1.3;
+    & > span { flex: 1; min-width: 0; display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    & b { margin-right: 3px; }
+    & button { flex: none; min-height: 40px; padding: 0 14px; font-size: 14px; } }
+}
+html.phone-up:not(#_) {
+  & .first-game .first-game-top { min-height: 58px; }
+  & .first-game .first-game-body { padding-top: 4px; }
+  & .first-game h1 { font-size: 30px; }
+}
+html.phone-side:not(#_) {
+  & .cv-arena:has(.first-game) { padding-left: 0; }
+  & .cv-arena .first-game { padding: 0 calc(16px + var(--ph-safe-r)) 12px calc(16px + var(--ph-safe-l)); }
+  & .first-game :is(.first-game-top, .first-game-body) { width: 100%; }
+  & .first-game .first-game-top { min-height: 44px; }
+  & .first-game .first-game-body { padding-top: 0; }
+  & .first-game h1 { font-size: 24px; }
+  & .first-game .first-game-body > p { margin-top: 2px; font-size: 14px; }
+  & .first-game .first-game-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
+  & .first-game .first-game-mode { gap: 8px; padding-bottom: 12px; }
+  & .first-game .first-game-mode img { height: min(96px, 24vh); }
+  & .first-game .first-game-mode strong { font-size: 21px; }
+  & .first-game .first-game-mode small { font-size: 13.5px; }
+  & .first-game .first-game-mode .arena-primary-action { min-height: 42px; }
+  & .first-game .first-game-modes + .first-game-more { margin-top: 6px; }
+  & .first-game .first-game-teams { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+  & .first-game .first-game-team { min-height: 108px; padding: 8px 4px; }
+  & .first-game .first-game-status { margin-top: 6px; }
+}
+html.phone-side:not(#_) .ph-tab-boxscore:has(> .tm-banner) { --ph-note: 50px; & > .tm-banner { margin: 0; } }
+
+/* The coach's cards, in the phone's own look. */
+html.phone:not(#_) {
+  & .coach-guide .guide-card { gap: 8px; padding: 14px; border: 1px solid var(--menu-accent); border-radius: 18px; background: var(--menu-surface); box-shadow: 0 10px 30px rgb(0 0 0 / .5); color: var(--menu-text);
+    & h2 { color: var(--menu-text); font: 750 18px/1.25 var(--menu-font); letter-spacing: -.02em; text-transform: none; }
+    & .guide-card-count { color: var(--menu-muted); font: 600 14px/1 var(--menu-font); }
+    & p { color: var(--menu-text); font: 500 14.5px/1.45 var(--menu-font); }
+    & .guide-card-actions { flex-wrap: nowrap; }
+    & .guide-card-spacer { display: none; }
+    & button { min-height: 44px; margin: 0; padding: 0 14px; border: 1px solid var(--menu-line); border-radius: 12px; background: var(--menu-raised); color: var(--menu-text); font: 650 14.5px/1.2 var(--menu-font); letter-spacing: 0; text-transform: none; }
+    & button.coach-next { flex: 1; border-color: transparent; background: var(--menu-accent); color: var(--menu-on-accent); font-weight: 750; }
+    & button.coach-skip { flex: none; max-width: 72px; padding: 0 4px; border: 0; background: none; color: var(--menu-muted); font-size: 13.5px; text-decoration: none; text-transform: none; } }
+}
+html.phone-side:not(#_) { & .coach-guide { width: min(560px, calc(100vw - 90px)); } & .coach-guide.at-bottom { bottom: 8px; } & .coach-guide > :not(.guide-card) { display: none; } }

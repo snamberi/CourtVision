@@ -99,7 +99,7 @@ export function PhoneHome({ league, extras, teamId, phase, actions, onGoTo, onSe
         : nextStep && <section className="ph-next" aria-label="Next step"><span><strong>{nextStep.title}</strong>{nextStep.note && <small>{nextStep.note}</small>}</span><button type="button" className="ph-side" onClick={nextStep.onGo}>{nextStep.action}</button></section>}
     </div>
     <div className="ph-pane">
-      <SegmentView label="Your franchise" current={part} onPick={setPart} items={[{ id: 'team', label: 'Team' }, { id: 'table', label: 'Table' }, { id: 'news', label: 'News' }, ...(today ? [{ id: 'today' as const, label: 'Goals' }] : []), { id: 'more', label: 'More' }]}>
+      <SegmentView label="Your franchise" current={part} onPick={setPart} items={[{ id: 'team', label: 'Team' }, { id: 'table', label: 'Table' }, { id: 'news', label: 'News' }, ...(today ? [{ id: 'today' as const, label: 'Goals', tour: 'checklist' }] : []), { id: 'more', label: 'More', tour: 'roadmap' }]}>
         {part === 'team' && <Leaders league={league} teamId={team.teamId} onSelectPlayer={onSelectPlayer} onGoTo={onGoTo} />}
         {part === 'table' && <Table league={league} teamId={team.teamId} onGoTo={onGoTo} />}
         {part === 'news' && <News league={league} extras={extras} onGoTo={onGoTo} />}

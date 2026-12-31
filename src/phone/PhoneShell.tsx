@@ -80,7 +80,7 @@ export function PhoneShell(p: Props) {
         const data = FRANCHISE_HUBS.find(h => h.id === id)!, current = hub === id, badge = id === 'frontOffice' ? p.badges.trade ?? 0 : 0;
         const first = listedNavItems(data, p.context).find(allowed);
         // The place you are already in opens its list of pages.
-        return <button type="button" key={id} aria-current={current ? 'page' : undefined} disabled={!first} onClick={() => current && !(id === 'home' && !home) ? setOpen(id) : first && go(badge ? 'tradeOffers' : first.tab)}>
+        return <button type="button" key={id} data-tour={`hub-${id}`} aria-current={current ? 'page' : undefined} disabled={!first} onClick={() => current && !(id === 'home' && !home) ? setOpen(id) : first && go(badge ? 'tradeOffers' : first.tab)}>
           <PixelIcon name={data.icon} size={22} /><span>{hubLabel(id)}</span>{badge > 0 && <em aria-label={`${badge} trade offers waiting`}>{badge}</em>}
         </button>;
       })}
