@@ -39,6 +39,7 @@ import { formatDraftYear, formatSeason } from '../simulation/calendar';
 
 import type { GMLeagueExtras } from '../simulation/gm';
 import { toggleWatchList } from '../simulation/gm';
+import { schoolText } from '../simulation/collegeSeason';
 import { isUntouchable, toggleUntouchable } from '../simulation/untouchables';
 
 interface Props {
@@ -467,7 +468,7 @@ function PlayerCard({ season, ratings, badgeNames, awardsHistory, league, family
             <tr><td>Build</td><td>{season.archetypeLabel ?? '—'}</td></tr>
             <tr><td>Jersey</td><td>{season.jerseyNumber ?? '—'}</td></tr>
             <tr><td>Height / Weight</td><td>{Math.floor(season.attributes.physical.heightInches / 12)}'{season.attributes.physical.heightInches % 12}" · {season.attributes.physical.weightLbs} lbs</td></tr>
-            <tr><td>College</td><td>{season.college || '—'}</td></tr>
+            <tr><td>College</td><td>{season.college ? schoolText(season) : '—'}</td></tr>
             <tr><td>Nationality</td><td>{season.nationality || '—'}</td></tr>
             {family.length > 0 && <tr><td>Family</td><td className="bio-family">{family.map(f => <span key={f.playerId}><b>{relationLabel(f.relation)}</b> {f.playerId.replace(/ '\d+$/, '')} <small>({f.where})</small></span>)}</td></tr>}
             <tr>

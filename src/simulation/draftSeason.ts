@@ -14,6 +14,7 @@ import { previousSeasonsPlayed } from './rookieEligibility';
 import { collectPlayerIds } from './playerIds';
 import { worldDefOf } from './worldLeagues';
 import { nextSeasonLabel } from './seasonTransition';
+import { schoolText } from './collegeSeason';
 
 /* Draft Season: the next draft class is on the board from opening night, a mock draft tracks it all year,
  * rookie contracts follow a published pay scale by slot, and a Summer League after the draft puts the
@@ -91,7 +92,7 @@ export function mockDraft(league: League, extras: GMLeagueExtras): MockPick[] {
     pool.sort((a, b) => value(b) - value(a) || a.playerId.localeCompare(b.playerId));
     const p = pool.shift()!;
     const pos = primaryPosition(p.trueSeason);
-    out.push({ pick: slot + 1, teamId: order[slot], prospectId: p.playerId, position: pos, school: p.trueSeason.college ?? p.trueSeason.nationality ?? '—',
+    out.push({ pick: slot + 1, teamId: order[slot], prospectId: p.playerId, position: pos, school: schoolText(p.trueSeason),
       note: need.includes(pos) ? `Fills a need at ${pos}` : calculateOverall(p.trueSeason) >= 58 ? 'Ready to contribute' : p.scoutedPotential - calculateOverall(p.trueSeason) >= 18 ? 'Long-term swing' : 'Best available',
       salary: scale[slot]?.salary ?? 0 });
   }
