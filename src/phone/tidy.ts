@@ -8,6 +8,8 @@
  * It only sets `data-ph-*` attributes, which the styles in tidy.css read, and adds its own button rows beside React's
  * nodes; it never moves or removes one of React's. Everything it added is taken away again on a computer.
  */
+/** Whatever holds a whole page: most have a <main>, the older modes a plain box. */
+const PAGE = 'main, .hunt, .extras-room';
 const FIRST = 12, STEP = 20, LONG_LIST = 16;
 /** Pages and parts that already have a phone layout of their own. */
 const OWN = '.ph-panes, .ph-sheet, .ph-top, .ph-bar, [data-ph-own], .play-menu, svg, canvas';
@@ -57,6 +59,7 @@ function tidyList(list: HTMLElement) {
     : [button('Show fewer', () => { show(FIRST)(); list.scrollIntoView({ block: 'nearest' }); })]));
 }
 
+const ACT = 'button.primary, button.page-main';
 const HEAD = 'h2, h3, h4, legend, .page-section-title';
 /** A part's title, when it stands at the top of the part. */
 function titleOf(part: Element): string | null {
@@ -78,6 +81,9 @@ function tidyColumn(column: HTMLElement) {
     groupOf[i] = group;
     if (t) put(parts[i], 'data-ph-title', true, t);
   });
+  // The button that finishes the page, and whatever closes it, belong to no part: they stay under all of them.
+  const end = titles.findLastIndex(Boolean), bare = end >= 0 && parts[end].matches(HEAD);
+  parts.forEach((p, i) => { if (!titles[i] && (p.matches(ACT) || i > end && (!bare || p.querySelector(ACT)))) groupOf[i] = null; });
   let bar = columns.get(column);
   if (names.length < 2) { bar?.remove(); columns.delete(column); parts.forEach(p => put(p, 'data-ph-off-part', false)); put(column, 'data-ph-column', false); return; }
   if (!bar) { bar = host('parts'); bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', 'Parts of this page'); columns.set(column, bar); }
@@ -90,7 +96,7 @@ function tidyColumn(column: HTMLElement) {
   if (bar.dataset.state === state) return;
   bar.dataset.state = state;
   bar.replaceChildren(...names.map(name => {
-    const b = button(name, () => { openPart.set(key, name); tidyColumn(column); again(); const main = column.closest('main'); if (bar!.getBoundingClientRect().top < 0 || main && main.scrollTop > bar!.offsetTop) bar!.scrollIntoView({ block: 'start' }); });
+    const b = button(name, () => { openPart.set(key, name); tidyColumn(column); again(); const main = column.closest<HTMLElement>(PAGE); if (bar!.getBoundingClientRect().top < 0 || main && main.scrollTop > bar!.offsetTop) bar!.scrollIntoView({ block: 'start' }); });
     b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(name === current));
     return b;
   }));
@@ -107,7 +113,7 @@ function findColumn(main: HTMLElement): HTMLElement | null {
       const titled = kids.filter(k => titleOf(k)), stacked = titled.length > 1 && titled.every((k, i) => !i || k.getBoundingClientRect().top >= titled[i - 1].getBoundingClientRect().top + 20);
       if (stacked && titled.length > most && !(titled.length > 10 && repeats(titled))) { best = el; most = titled.length; }
     }
-    if (depth < 5) for (const k of kids) if (!k.matches(OWN) && !/^(TABLE|UL|OL|P|DETAILS|BUTTON|FORM)$/.test(k.tagName) && k.offsetHeight > main.clientHeight) look(k, depth + 1);
+    if (depth < 5) for (const k of kids) if (!k.matches(OWN) && !/^(TABLE|UL|OL|P|DETAILS|BUTTON|FORM)$/.test(k.tagName) && k.offsetHeight > window.innerHeight) look(k, depth + 1);
   };
   look(main, 0);
   return best;
@@ -145,11 +151,11 @@ function tidy() {
   const screen = window.innerHeight;
   for (const [list, more] of lists) if (!list.isConnected || !more.isConnected && !list.parentElement) { more.remove(); lists.delete(list); }
   for (const [column, bar] of columns) if (!column.isConnected) { bar.remove(); columns.delete(column); }
-  const pages = [...document.querySelectorAll<HTMLElement>('main, [role=dialog], .modal')].filter(m => visible(m) && !m.parentElement?.closest('main'));
+  const pages = [...document.querySelectorAll<HTMLElement>(`${PAGE}, [role=dialog], .modal`)].filter(m => visible(m) && !m.parentElement?.closest(PAGE));
   for (const page of pages) {
     if (page.matches(OWN)) continue;
     dress(page);
-    if (page.tagName === 'MAIN') {
+    if (page.matches(PAGE)) {
       const known = [...columns.keys()].find(c => page.contains(c));
       if (known) tidyColumn(known);
       else if (page.scrollHeight > screen * 2 && !page.querySelector('[data-ph-own], .ph-panes')) { const column = findColumn(page); if (column) tidyColumn(column); }

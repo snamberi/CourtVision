@@ -2171,7 +2171,7 @@ function App() {
       {overlay === 'jump' && <QuickJump items={jumpItems} onPick={jumpTo} onClose={() => setOverlay(null)} />}
       {overlay === 'keys' && <ShortcutHelp onClose={() => setOverlay(null)} />}
       {phone && <PhoneShell tab={tab} sub={leagueSettingsSub} context={menuContext} blockedTabs={lockedTabSet} sandboxMode={sandboxMode} league={league} team={controlledTeam ?? undefined} saveName={saveName} locked={navMode === 'simple' ? locked : []}
-        badges={{ inbox: inboxUnread, courtChat: courtChatNew, trade: extras.pendingTradeOffers.length }} onSearch={() => setOverlay('jump')} onExit={() => setConfirmation('exit')} onUnlockAll={() => changeTutorial({ unlockAll: true })}
+        badges={{ inbox: inboxUnread, courtChat: courtChatNew, trade: extras.pendingTradeOffers.length }} onSearch={() => setOverlay('jump')} onExit={() => setConfirmation('exit')} onUnlockAll={() => changeTutorial({ unlockAll: true })} saveNote={saveText}
         onNavigate={(next, sub) => { if (sub) { setLeagueSettingsSub(sub); setTab('leagueSettings'); } else navigateFromMenu(next); }} />}
       {!phone && <header className="topbar">
         <button className="sidebar-toggle" onClick={() => setSidebarCollapsed((v) => !v)} aria-label="Toggle navigation" aria-expanded={!sidebarCollapsed} aria-controls="game-navigation" title="Toggle navigation">

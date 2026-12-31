@@ -17,10 +17,10 @@ html.phone:not(#_) {
 }
 /* Turned: the parts stand down the left, the open one beside them. */
 html.phone-side:not(#_) {
-  & main [data-ph-column] { display: grid; grid-template-columns: 158px minmax(0, 1fr); grid-auto-rows: min-content; column-gap: 14px; align-items: start; }
-  & main [data-ph-column] > * { grid-column: 1 / -1; min-width: 0; }
-  & main [data-ph-column] > .ph-tidy-parts { grid-column: 1; grid-row: span 60; align-self: start; top: 0; flex-direction: column; margin: 0; padding: 0; max-height: calc(100dvh - 66px); overflow-y: auto; background: none; }
-  & main [data-ph-column] > .ph-tidy-parts ~ * { grid-column: 2; }
+  & [data-ph-column] { display: grid; grid-template-columns: 158px minmax(0, 1fr); grid-auto-rows: min-content; column-gap: 14px; align-items: start; }
+  & [data-ph-column] > * { grid-column: 1 / -1; min-width: 0; }
+  & [data-ph-column] > .ph-tidy-parts { grid-column: 1; grid-row: span 60; align-self: start; top: 0; flex-direction: column; margin: 0; padding: 0; max-height: calc(100dvh - 66px); overflow-y: auto; background: none; }
+  & [data-ph-column] > .ph-tidy-parts ~ * { grid-column: 2; }
   & .ph-tidy-parts button { border-radius: 10px; text-align: left; white-space: normal; }
 }
 
@@ -29,22 +29,22 @@ html.phone:not(#_) {
   & [data-ph-print] { font-size: 12px !important; letter-spacing: 0; }
   & [data-ph-panel] { border-width: 1px; border-radius: 14px; box-shadow: none; }
   & [data-ph-panel=flat] { border-color: var(--menu-line); background-color: var(--menu-surface); }
-  & main {
+  & :is(main, .hunt, .extras-room) {
     font-family: var(--menu-font);
     & :is(h1, h2, h3, h4) { font-family: var(--menu-font); letter-spacing: -.02em; text-shadow: none; text-transform: none; }
     & :is(h2, h3) { font-size: 17px; line-height: 1.25; }
     & .pixel-eyebrow { font: 650 12.5px/1.3 var(--menu-font); letter-spacing: 0; text-transform: none; }
     & :is(button, .button, summary) { font-family: var(--menu-font); letter-spacing: 0; text-shadow: none; text-transform: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     & button:not(.link-button, [role=tab], [class*=avatar], .ph-panes *) { min-height: 42px; border-radius: 11px; box-shadow: none; font-size: 14.5px; line-height: 1.25; }
-    & button:is(.primary, .page-main) { min-height: 48px; font-size: 15.5px; font-weight: 700; }
+    & button:is(.primary, .page-main):not(.link-button) { min-height: 48px; border-color: transparent; background: var(--menu-accent); color: var(--menu-on-accent); font-size: 15.5px; font-weight: 700; }
     & :is(input:not([type=checkbox], [type=radio], [type=range], [type=color]), select, textarea) { min-height: 44px; border-radius: 11px; font: 550 16px/1.2 var(--menu-font); }
     & :is(input[type=checkbox], input[type=radio]) { width: 22px; height: 22px; }
     & input[type=range] { height: 32px; }
 
     /* Tabs and filters: one row that slides, a finger tall. */
-    & :is(.stats-view-toggle, .decade-tabs, .find-positions, .tab-row, .filter-row, .chip-row) { display: flex; flex-wrap: nowrap; gap: 6px; max-width: 100%; margin: 0 0 10px; padding: 0; overflow-x: auto; border: 0; border-radius: 0; background: none; scrollbar-width: none;
+    & :is([role=tablist]:not(.ph-segments, .ph-tidy-parts), .stats-view-toggle, .settings-navigation, .section-links, .ranked-tabs, .holiday-event-tabs, .decade-tabs, .find-positions, .tab-row, .filter-row, .chip-row) { display: flex; flex-wrap: nowrap; gap: 6px; max-width: 100%; margin: 0 0 10px; padding: 0; overflow-x: auto; border: 0; border-radius: 0; background: none; scrollbar-width: none;
       & > button { flex: none; min-height: 40px; padding: 0 14px; border: 1px solid var(--menu-line); border-radius: 20px; background: var(--menu-surface); color: var(--menu-muted); font: 600 14px/1.2 var(--menu-font); white-space: nowrap; }
-      & > button:is(.active, .selected, [aria-pressed=true], [aria-selected=true]) { border-color: var(--menu-accent); background: var(--menu-accent); color: var(--menu-on-accent); } }
+      & > button:is(.active, .selected, [aria-pressed=true], [aria-selected=true], [aria-current]) { border-color: var(--menu-accent); background: var(--menu-accent); color: var(--menu-on-accent); } }
 
     /* Tables: names big enough to tap and always in view, the numbers slide under them. */
     & table { border-collapse: separate; border-spacing: 0; font: 500 14px/1.3 var(--menu-font); font-variant-numeric: tabular-nums; }
@@ -64,3 +64,26 @@ html.phone:not(#_) {
     & .ad-banner { margin: 12px 0; }
   }
 }
+
+/* ==== The menu's pages and modes ==== */
+html.phone:not(#_) {
+  /* The banner becomes a slim head: the way back, the name, and the scene behind its end. */
+  & .page-banner.has-corner { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; min-height: 60px; margin: 0 0 12px; border: 1px solid var(--menu-line); border-radius: 16px; }
+  & .page-banner.has-corner .page-banner-corner { position: static; padding-left: 7px; flex-wrap: nowrap; }
+  & .menu-screen > :is(div, main), & .hunt.extras-room { padding: 10px 12px 24px; }
+  & .menu-screen { padding-bottom: 0; }
+  & .franchise-entry > main { gap: 12px; padding: 10px 12px 24px; & > * { margin-top: 0; } }
+  & .page-banner.has-corner .page-banner-corner button:nth-child(n):not(.link-button) { display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 12px; background: var(--menu-raised); font-size: 0 !important; }
+  & .page-banner.has-corner .page-banner-corner button svg { width: 20px; height: 20px; rotate: 180deg; }
+  & .page-banner.has-corner .page-banner-copy { display: grid; gap: 1px; max-width: 76%; padding: 9px 10px 9px 12px; }
+  & .page-banner.has-corner :is(h1, h2) { font-size: 20px; line-height: 1.15; }
+  & .page-banner.has-corner .page-banner-note { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+  & .page-banner.has-corner .page-banner-actions { margin-top: 6px; }
+  & .page-jumps { display: none; }
+  & .difficulty-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  & .difficulty-card { min-height: 0; }
+  & .road-panel { padding: 12px; }
+  & .create-go { bottom: calc(var(--ph-bar) + var(--ph-safe-b) + 8px); }
+  & .cv-update-bar { bottom: calc(var(--ph-bar) + var(--ph-safe-b) + 12px); }
+}
+html.phone-side:not(#_) { & .create-go, & .cv-update-bar { bottom: 8px; } }

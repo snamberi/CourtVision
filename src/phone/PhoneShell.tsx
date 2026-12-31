@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FRANCHISE_HUBS, NAV_ICONS, hubForTab, isTradePart, listedNavItems, managementMenuFor, type HubId, type LeagueSettingsSub, type NavContext, type NavItem } from '../navigation/menu';
 import { SANDBOX_TABS } from '../navigation/permissions';
 import type { FeatureStatus } from '../tutorial/unlocks';
@@ -11,6 +11,8 @@ import { TeamLogo } from '../components/TeamLogo';
 import { useStanding } from '../components/FranchiseContext';
 import type { League, LeagueTeam } from '../simulation/league';
 import { seasonMoment } from '../simulation/seasonMoment';
+import { PagePins } from '../components/qol/PagePins';
+import { DownloadButton } from '../components/DownloadButton';
 import { Sheet } from './Sheet';
 
 const SHORT: Partial<Record<HubId, string>> = { frontOffice: 'Office' };
@@ -31,6 +33,8 @@ interface Props {
   onSearch: () => void;
   onExit: () => void;
   onUnlockAll: () => void;
+  /** Saved, saving, or why it could not be saved. */
+  saveNote?: ReactNode;
 }
 
 /** A phone's frame around every Franchise page: who and where you are on top, the pages beside this one under it, and the
@@ -91,7 +95,7 @@ function titleOf(tab: string, sub: LeagueSettingsSub): string {
   return EXTRA[tab] ?? 'Court Vision';
 }
 
-function AllPages({ hub, onHub, onClose, go, allowed, total, context, badges, tab, sub, locked, onSearch, onExit, onUnlockAll }: Props & {
+function AllPages({ hub, onHub, onClose, go, allowed, total, context, badges, tab, sub, locked, onSearch, onExit, onUnlockAll, saveNote }: Props & {
   hub: HubId; onHub: (hub: HubId) => void; onClose: () => void; go: (tab: string, sub?: LeagueSettingsSub) => void; allowed: (item: NavItem) => boolean; total: (hub: HubId) => number;
 }) {
   const items = listedNavItems(FRANCHISE_HUBS.find(h => h.id === hub)!, context).filter(allowed);
@@ -102,6 +106,7 @@ function AllPages({ hub, onHub, onClose, go, allowed, total, context, badges, ta
       <div className="ph-tiles">{items.filter(i => i.section === section).map(i => <button type="button" key={i.label} aria-current={i.tab === tab && (!i.leagueSettingsSub || i.leagueSettingsSub === sub) ? 'page' : undefined} onClick={() => go(i.tab, i.leagueSettingsSub)}>
         <PixelIcon name={NAV_ICONS[i.tab] ?? 'list'} size={22} /><span>{i.label}</span>{!!badges[i.tab] && <em>{badges[i.tab]}</em>}</button>)}</div></div>)}
     {locked.length > 0 && <p className="ph-locked">Opens as you play: {locked.map(l => l.feature.label).join(', ')}. <button type="button" onClick={onUnlockAll}>Open everything now</button></p>}
+    <div className="ph-kit"><PagePins name={tab} /><DownloadButton />{saveNote && <small>{saveNote}</small>}</div>
     <footer><button type="button" onClick={() => { onClose(); onSearch(); }}><PixelIcon name="search" size={18} />Search</button><DiscordLink className="ph-discord" label="Discord" /><button type="button" onClick={() => { onClose(); onExit(); }}><PixelIcon name="exit" size={18} />Main menu</button></footer>
     <p className="ph-legal"><PrivacyLink />{!IS_DESKTOP_BUILD && <a href="/terms.html">Terms</a>}<CookieSettingsLink /></p>
   </Sheet>;
