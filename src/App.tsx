@@ -218,6 +218,8 @@ import { awardOptions, finalsMVPLine, normalizeAwardSettings, seasonGamesPerTeam
 import { ChampionshipCelebration, type CelebrationInfo } from './components/ChampionshipCelebration';
 import { Sidebar } from './components/Sidebar';
 import { PhoneTabs } from './components/PhoneTabs';
+import { PhoneShell } from './phone/PhoneShell';
+import { usePhone } from './phone/screen';
 import { AdBanner } from './components/AdBanner';
 import { adsAllowedOnTab } from './ads/adPolicy';
 import { DownloadButton } from './components/DownloadButton';
@@ -234,6 +236,7 @@ import { pendingOffers } from './simulation/staffPoaching';
 import { setScoringOption } from './simulation/scoringOptions';
 // Last, so the shared type, control and motion rules win over page styles.
 import './craft.css';
+import './phone/phone.css';
 const PrivacyPolicyPage = lazy(() => import('./components/PrivacyPolicyPage').then(m => ({ default: m.PrivacyPolicyPage })));
 const WorldGamesPage = lazy(() => import('./components/worldGames/WorldGamesPage').then(m => ({ default: m.WorldGamesPage })));
 const StaffPage = lazy(() => import('./components/StaffPage').then(m => ({ default: m.StaffPage })));
@@ -513,6 +516,7 @@ function App() {
   const replayCelebration = playoffBracket?.championTeamId ? () => setCelebration(celebrationFor(playoffBracket, league)) : undefined;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importMessage, setImportMessage] = useState<string | null>(null);
+  const phone = usePhone();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => window.matchMedia('(max-width: 900px)').matches);
   const [viewedGameId, setViewedGameId] = useState<string | null>(null);
   const [watchNextResult, setWatchNextResult] = useState(false);
@@ -2163,7 +2167,10 @@ function App() {
         onChoose={(id, t) => { setLeague(l => chooseTreatment(l, id, t)); pushToast(`Treatment set for ${id}.`, 'success'); }} onLater={() => setInjuryLater(true)} />}
       {overlay === 'jump' && <QuickJump items={jumpItems} onPick={jumpTo} onClose={() => setOverlay(null)} />}
       {overlay === 'keys' && <ShortcutHelp onClose={() => setOverlay(null)} />}
-      <header className="topbar">
+      {phone && <PhoneShell tab={tab} sub={leagueSettingsSub} context={menuContext} blockedTabs={lockedTabSet} sandboxMode={sandboxMode} league={league} team={controlledTeam ?? undefined} saveName={saveName} locked={navMode === 'simple' ? locked : []}
+        badges={{ inbox: inboxUnread, courtChat: courtChatNew, trade: extras.pendingTradeOffers.length }} onSearch={() => setOverlay('jump')} onExit={() => setConfirmation('exit')} onUnlockAll={() => changeTutorial({ unlockAll: true })}
+        onNavigate={(next, sub) => { if (sub) { setLeagueSettingsSub(sub); setTab('leagueSettings'); } else navigateFromMenu(next); }} />}
+      {!phone && <header className="topbar">
         <button className="sidebar-toggle" onClick={() => setSidebarCollapsed((v) => !v)} aria-label="Toggle navigation" aria-expanded={!sidebarCollapsed} aria-controls="game-navigation" title="Toggle navigation">
           <PixelIcon name="menu" />
         </button>
@@ -2180,8 +2187,8 @@ function App() {
           <PagePins name={tab} compact />
           <DownloadButton />
         </div>
-      </header>
-      {controlledTeamId && <GamesStrip league={league} teamId={controlledTeamId} bracket={playoffBracket} busy={jobs.seasonSim.running || jobs.autoPlay.running}
+      </header>}
+      {!phone && controlledTeamId && <GamesStrip league={league} teamId={controlledTeamId} bracket={playoffBracket} busy={jobs.seasonSim.running || jobs.autoPlay.running}
         onOpenGame={id => { setViewedGameId(id); setBoxscoreSource('league'); setWatchNextResult(false); setTab('boxscore'); }} onSchedule={() => setTab('schedule')} onPlayoffs={() => setTab('playoffs')} />}
       {online && <OnlineBar session={online} league={league} extras={extras} teamId={controlledTeamId} onSession={setOnline}
         onReload={(snap, s) => { setLeague(snap.league); setExtras(snap.extras); setOnline(s); }}
@@ -2303,7 +2310,7 @@ function App() {
         />
       )}
       {!tourActive && hint && <CoachGuide key={`hint-${hint}`} step={hintStep(hint)} onNext={() => setHint(null)} nextLabel="Got it" />}
-      {!tourActive && !hint && unlockNotice && (
+      {!phone && !tourActive && !hint && unlockNotice && (
         <UnlockNotice
           feature={unlockNotice}
           onShow={() => { acknowledgeUnlock(unlockNotice, true); setHint(null); setTab(unlockNotice.home as Tab); }}
@@ -2311,9 +2318,9 @@ function App() {
         />
       )}
 
-      <PhoneTabs tab={tab} offers={extras.pendingTradeOffers.length} context={menuContext} blockedTabs={lockedTabSet} menuOpen={!sidebarCollapsed} onNavigate={navigateFromMenu} onMore={() => setSidebarCollapsed(v => !v)} />
+      {!phone && <PhoneTabs tab={tab} offers={extras.pendingTradeOffers.length} context={menuContext} blockedTabs={lockedTabSet} menuOpen={!sidebarCollapsed} onNavigate={navigateFromMenu} onMore={() => setSidebarCollapsed(v => !v)} />}
       <div className="app-body">
-        <Sidebar
+        {!phone && <Sidebar
           {...menuContext}
           sandboxMode={sandboxMode} onMainMenu={() => setConfirmation('exit')}
           tab={tab}
@@ -2329,10 +2336,10 @@ function App() {
           pendingTradeOfferCount={extras.pendingTradeOffers.length}
           inboxUnread={inboxUnread}
           courtChatNew={courtChatNew}
-        />
-        <main className={[rosterTabs.has(tab) ? 'roster-workspace' : extrasTabs.has(tab) && 'extras-workspace', league.teams.length > 0 && hasTabBanner(tab) && 'has-tab-banner'].filter(Boolean).join(' ') || undefined} tabIndex={0} aria-label="Game content">
-        {league.teams.length > 0 && <TabBanner tab={tab} team={controlledTeamId && league.teams.some(t => t.teamId === controlledTeamId) ? <TeamLink teamId={controlledTeamId} /> : undefined} />}
-        {league.teams.length > 0 && (() => {
+        />}
+        <main className={[rosterTabs.has(tab) ? 'roster-workspace' : extrasTabs.has(tab) && 'extras-workspace', league.teams.length > 0 && hasTabBanner(tab) && 'has-tab-banner', phone && `ph-main ph-tab-${tab}`].filter(Boolean).join(' ') || undefined} tabIndex={0} aria-label="Game content">
+        {!phone && league.teams.length > 0 && <TabBanner tab={tab} team={controlledTeamId && league.teams.some(t => t.teamId === controlledTeamId) ? <TeamLink teamId={controlledTeamId} /> : undefined} />}
+        {!phone && league.teams.length > 0 && (() => {
           const section = managementMenuFor(tab, menuContext, lockedTabSet);
           return section && <SectionLinks label={section.label} options={section.options} current={section.current} onSelect={navigateFromMenu} />;
         })()}
@@ -2849,6 +2856,10 @@ function App() {
           <DashboardPage
             league={league} extras={extras} controlledTeamId={controlledTeamId} seasonPhase={seasonPhase}
             onGoTo={navigateFromMenu}
+            phoneActions={phone ? { bracket: playoffBracket, busy: jobs.seasonSim.running || jobs.autoPlay.running,
+              onPlayNext: online && !canAdvance(online.meta, online.members).ok ? undefined : seasonPhase === 'playoffs' ? playMyPlayoffGame : () => simulateGamesCount(1),
+              onWatchNext: seasonPhase === 'regular_season' && !(online && !canAdvance(online.meta, online.members).ok) ? () => playNextGame(true) : undefined, onOpenGame: viewScheduledGame,
+              unlocked: !tourActive && !hint && unlockNotice ? { title: `Open now: ${unlockNotice.label}`, note: unlockNotice.notice, onShow: () => { acknowledgeUnlock(unlockNotice, true); setHint(null); setTab(unlockNotice.home as Tab); }, onLater: () => acknowledgeUnlock(unlockNotice, false) } : null } : undefined}
             tourActive={tourActive}
             onSelectPlayer={selectPlayer}
             nextStep={homeNextStep}

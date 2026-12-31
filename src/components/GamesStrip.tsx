@@ -13,7 +13,7 @@ const known = new Map<string, number>();
 let worker: Worker | null = null;
 
 /** The home team's chance in the coming game. Null while it is being worked out. */
-function useHomeChance(league: League, next: ReturnType<typeof nextGameFor>, paused: boolean): number | null {
+export function useHomeChance(league: League, next: ReturnType<typeof nextGameFor>, paused: boolean): number | null {
   const home = league.teams.find(t => t.teamId === next?.homeTeamId), away = league.teams.find(t => t.teamId === next?.awayTeamId);
   // What the game depends on: both teams as they stand, who is hurt, and the rules. Anything else leaves it alone.
   const key = useMemo(() => !next || !home || !away ? '' : JSON.stringify([next.key, league.season, league.settings.seed, sides(home), sides(away),

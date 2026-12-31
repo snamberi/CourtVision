@@ -1,4 +1,6 @@
 import { PixelIcon } from './PixelIcon';
+import { usePhone } from '../phone/screen';
+import { OPEN_PLAY } from '../phone/play';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { SeasonPhase } from '../simulation/league';
 import type { RosterComplianceIssue } from '../simulation/rosterRequirements';
@@ -90,6 +92,7 @@ export function PlayButton(props: PlayButtonProps) {
   const simProgress = useSyncExternalStore(seasonSimJob.progress.subscribe, seasonSimJob.progress.get);
   const [customGames, setCustomGames] = useState(10);
   const [autoPlaySeasons, setAutoPlaySeasons] = useState(5);
+  const phone = usePhone();
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -104,6 +107,14 @@ export function PlayButton(props: PlayButtonProps) {
     document.addEventListener('keydown', onEsc);
     return () => { document.removeEventListener('mousedown', onOutside); document.removeEventListener('keydown', onEsc); };
   }, [open]);
+
+  // On a phone, a page's own main button can open this menu.
+  useEffect(() => {
+    if (!phone) return;
+    const show = () => setOpen(true);
+    window.addEventListener(OPEN_PLAY, show);
+    return () => window.removeEventListener(OPEN_PLAY, show);
+  }, [phone]);
 
   const anyJobRunning = seasonSimJob.running || autoPlayJob.running;
   // Roster sizes never block games any more: AI coaches fix their own rosters, and yours may run short or long.
@@ -129,9 +140,12 @@ export function PlayButton(props: PlayButtonProps) {
   else if (seasonPhase === 'free_agency') idleLabel = 'Play';
   else if (seasonPhase === 'preseason') idleLabel = 'Start Season';
   else if (seasonPhase === 'all_star') idleLabel = 'Play All-Star Weekend';
+  // One word for the middle of the phone's bar.
+  const shortLabel = seasonSimJob.running && simProgress ? `${simProgress.pct}%` : anyJobRunning ? 'Playing…' : ({ awards_recap: 'Draft', draft: 'Draft', resign_waive: 'Continue', preseason: 'Start' } as Partial<Record<SeasonPhase, string>>)[seasonPhase] ?? (seasonPhase === 'regular_season' && seasonComplete ? 'Playoffs' : 'Play');
 
   return (
     <div className="play-button-root" ref={rootRef}>
+      {open && phone && <div className="ph-play-veil" onClick={() => setOpen(false)} />}
       {open && (
         <div className="play-menu" id="franchise-play" role="dialog" aria-label="Play">
           <div className="play-menu-header">
@@ -322,9 +336,10 @@ export function PlayButton(props: PlayButtonProps) {
         aria-haspopup="dialog"
         aria-controls={open ? 'franchise-play' : undefined}
         onClick={() => setOpen((v) => !v)}
+        aria-label={phone ? idleLabel : undefined}
         title={blocked ? 'Roster requirements not met — click for details' : 'Advance the season'}
       >
-        <PixelIcon name={blocked ? "warning" : "play"} /> {idleLabel}
+        <PixelIcon name={blocked ? "warning" : "play"} /> {phone ? <span>{shortLabel}</span> : idleLabel}
       </button>
     </div>
   );

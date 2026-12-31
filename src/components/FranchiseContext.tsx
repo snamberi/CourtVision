@@ -8,11 +8,9 @@ import { PixelIcon } from './PixelIcon';
 import { TeamLogo } from './TeamLogo';
 import './nights/gameNights.css';
 
-/** In the header on every Franchise page: your team, its record this season and where it stands, then the season, the
- * stage of the year and the date. It is the one place that says what year it is. */
-export function FranchiseContext({ league, team, saveName }: { league: League; team: LeagueTeam | undefined; saveName: string }) {
-  const now = seasonMoment(league);
-  const row = useMemo(() => {
+/** Your record this season and where it puts you, such as "7th in the West". */
+export function useStanding(league: League, team: LeagueTeam | undefined) {
+  return useMemo(() => {
     if (!team) return null;
     const conferences = hasConferenceStructure(league), split = conferences ? computeConferenceStandings(league) : null;
     const table = split ? split[team.conferenceId === 'west' ? 'west' : 'east'] : tableFor(league, team.teamId);
@@ -21,6 +19,13 @@ export function FranchiseContext({ league, team, saveName }: { league: League; t
     const { wins, losses } = table[at];
     return { wins, losses, place: wins + losses ? `${ordinal(at + 1)}${split ? ` in the ${team.conferenceId === 'west' ? 'West' : 'East'}` : league.tiers ? ` in the ${TIER_NAMES[tierOf(team) - 1]}` : ''}` : '' };
   }, [league, team]);
+}
+
+/** In the header on every Franchise page: your team, its record this season and where it stands, then the season, the
+ * stage of the year and the date. It is the one place that says what year it is. */
+export function FranchiseContext({ league, team, saveName }: { league: League; team: LeagueTeam | undefined; saveName: string }) {
+  const now = seasonMoment(league);
+  const row = useStanding(league, team);
   const run = useMemo(() => team ? currentRun(league, team.teamId) : 0, [league, team]), heat = heatOf(run);
   return <div className="franchise-context">
     {team && <TeamLogo team={team} size={34} />}
