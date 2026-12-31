@@ -72,6 +72,7 @@ import { TrophyShelf } from '../TrophyShelf';
 import { ShareCardButton } from '../ShareCardButton';
 import { weeklyCareer, loadWeeklyRecords, recordWeekly, weekEndsAt, type WeeklyCareer } from '../../retention/weekly';
 import { track, trackOnce, trackOperation } from '../../analytics/track';
+import { newPlayerStep } from '../../analytics/newPlayer';
 import { noteCareers } from '../../profile/profile';
 import { PostScore } from '../WeeklyBoard';
 import { ClaimRankCard } from '../cloud/ClaimRankCard';
@@ -111,6 +112,7 @@ function careerLeagueForSim(history: NbaHistory | null, { league, extras, phase 
 
 /** Career Mode: play one player's career through a real NBA era. */
 export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCareerId, squadStar, weeklyFirst = false, firstCareer = false }: { weeklyFirst?: boolean; /** Someone new to the game: opens on building the player. */ firstCareer?: boolean; /** A player from a finished 82-0 run: opens on naming him. */ squadStar?: SquadStar | null; requestedCareerId?: string | null; onExit: () => void; onOpenUniverse: (id: string) => Promise<void>; initialDraft?: CareerWorld | null }) {
+  useEffect(() => { newPlayerStep('career'); }, []);
   const [h, setH] = useState<NbaHistory | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [linkedSeed] = useState(() => newSeed());
@@ -148,6 +150,7 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
     meta = { ...meta, updatedAt: Date.now() };
     if (world) meta = { ...meta, mentee: currentMentee(world, meta), international: careerInternationalResults(world, meta) };
     meta = finishedCareer(meta);
+    if (meta.status === 'retired') newPlayerStep('finished');
     if (isUniverseCareer(meta)) {
       return saveCareer(meta, world ?? undefined).then(saved => {
         if (!saved) return false;
@@ -283,6 +286,7 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
       if (v.sandboxDraft?.build.godMode) meta.godMode = v.sandboxDraft.build.godMode;
       track('mode_start', { mode: 'career', variant: weekly ? 'weekly' : v.mode, past_draft: !!chosenDraft });
       trackOnce(`career-first-decision-${id}`, 'mode_first_decision', { mode: 'career' });
+      newPlayerStep('named');
       if (startingTeam) {
         const started = startOnTeam(w.league, w.extras, meta, startingTeam);
         if (await persist(started.meta, { id, league: started.league, extras: started.extras, phase: 'inSeason' }) === false) throw new Error('Could not save your custom career.');
@@ -347,6 +351,7 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
       }
       if (landed.year) {
         trackOnce(`career-first-${meta.id}`, 'mode_first_result', { mode: 'career' });
+        newPlayerStep('played');
         const goals = noteCareerSeason(landed.meta, landed.year);
         if (goals.length) trackOnce(`career-daily-${todayUtc()}-${goals.map(g => g.id).join('-')}`, 'daily_goal', { count: goals.length });
       }

@@ -25,7 +25,7 @@ export const LESSONS: Lesson[] = [
     done: (_l, _t, teamId) => !!teamId,
   },
   {
-    id: 'tour', title: "Take the coach's tour", detail: 'Eight quick stops around the game.',
+    id: 'tour', title: "Take the coach's tour", detail: 'Three quick stops around the game.',
     go: { tour: true },
     done: (_l, t) => t.tourStatus === 'finished',
   },

@@ -11,6 +11,7 @@ import { WHATS_NEW_KEY, LATEST_RELEASE } from '../content/whatsNewLatest';
 
 /** What the career's background worker was asked to do (it never answers here). */
 const asked: string[] = [];
+const steps = () => (localStorage.getItem('cv-new-steps') ?? '').split(',').filter(Boolean);
 
 beforeEach(() => {
   asked.length = 0;
@@ -67,5 +68,15 @@ describe('the first game', () => {
     expect(screen.queryByText('Welcome, GM')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Go to your office' }));
     await waitFor(() => expect(screen.getByText('Welcome, GM')).toBeTruthy(), { timeout: 20_000 });
+    // Home has one big thing to press.
+    expect((await screen.findByRole('region', { name: 'Next step' }, { timeout: 20_000 })).textContent).toContain('Play the next 5 games and open trades');
+    // Three stops, then the rest for anyone who asks.
+    expect(screen.getByText('1 / 3')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Next: Home' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next: Team' }));
+    expect(screen.getByRole('button', { name: "Let's play" })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show me the rest' }));
+    expect(await screen.findByText('4 / 7')).toBeTruthy();
+    expect(steps()).toEqual(['opened', 'franchise', 'team', 'played']);
   }, 120_000);
 });

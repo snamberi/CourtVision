@@ -11,6 +11,7 @@ import { cloudEnabled, explainAuthError, restoreSession, setAuthError, updatePro
 import { askIsDue } from '../../cloud/password';
 import { usernameProblem } from '../../lib/names';
 import { track } from '../../analytics/track';
+import { newPlayerStep } from '../../analytics/newPlayer';
 
 /* The account windows (log in, email link, first GM name, password), mounted once at the root so any screen can ask for them. */
 
@@ -65,6 +66,7 @@ function UsernameDialog({ username, step, onDone }: { username: string | null; s
       const problem = await updateProfile({ username: name.trim() });
       if (problem) { setErr(problem); return; }
       track('account', { action: 'username' });
+      newPlayerStep('account');
       onDone();
     } catch {
       setErr('Your name could not be saved. Check your connection and try again.');

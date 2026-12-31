@@ -20,24 +20,24 @@ export interface GuideStep {
 
 const PLAY = '.play-button-fixed';
 
+/** The coach's tour is this many stops; the rest are one tap further, for anyone who wants them. */
+export const QUICK_STOPS = 3;
+
+/** Every stop, the quick ones first. */
 export function tourSteps(ctx: GuideContext): GuideStep[] {
   const simple = ctx.navMode === 'simple';
   return [
     {
-      id: 'welcome', title: 'Welcome, GM', tab: 'dashboard', targets: [],
-      body: `${ctx.teamName ? `You run ${ctx.teamName} now.` : 'You run the front office now.'} Your job is to build a team that wins: set the rotation, make trades and draft well. I'm your assistant coach, and I'll show you around in eight quick stops.`,
-    },
-    {
-      id: 'play', title: 'The Play button', targets: [PLAY],
-      body: 'This is how time moves. Press Play to open the menu: play one game, a week or a month, jump to the trade deadline, or watch or coach your next game yourself. Between seasons the same button takes you through the playoffs, draft and free agency.',
+      id: 'welcome', title: 'Welcome, GM', tab: 'dashboard', targets: [PLAY],
+      body: `${ctx.teamName ? `You run ${ctx.teamName} now.` : 'You run the front office now.'} This button is how time moves: play one game, a week or a month, or coach your next game yourself. Between seasons it takes you through the playoffs, the draft and free agency.`,
     },
     {
       id: 'home', title: 'Home', targets: ['[data-tour="hub-home"]'],
-      body: 'Home shows your record, your next game, the season road map and your first-season checklist. Come back here whenever you are not sure what to do next.',
+      body: 'Home always shows your next step, your record and your next game. Come back here whenever you are not sure what to do.',
     },
     {
       id: 'myTeam', title: 'Team', targets: ['[data-tour="hub-myTeam"]'],
-      body: 'Your roster and rotation live here. Your coach plans minutes and adjusts the rotation as the season goes. In Rotation, reorder the depth chart to choose your five starters.',
+      body: 'Your roster and rotation live here. In Rotation, reorder the depth chart to choose your five starters. Your coach plans the minutes.',
     },
     {
       id: 'frontOffice', title: 'Front Office', targets: ['[data-tour="hub-frontOffice"]'],

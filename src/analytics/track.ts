@@ -1,4 +1,5 @@
 import { IS_DESKTOP_BUILD } from '../appMode';
+import type { NewPlayerEvent } from './newPlayer';
 
 /*
  * Anonymous gameplay events for Umami (web only): which modes get started and finished, which features get used.
@@ -7,7 +8,7 @@ import { IS_DESKTOP_BUILD } from '../appMode';
  * Nothing is sent in the Windows edition, or when the browser sends a Global Privacy Control or Do Not Track signal.
  */
 
-export type EventName = 'account' | 'pvp' | 'daily_goal' | 'clip' | 'league_code' | 'leaderboard' | 'mode_start' | 'mode_finish' | 'mode_first_result' | 'mode_first_decision' | 'weekly_start' | 'share_card' | 'backup' | 'whats_new' | 'app_install' | 'claim_rank';
+export type EventName = 'account' | 'pvp' | 'daily_goal' | 'clip' | 'league_code' | 'leaderboard' | 'mode_start' | 'mode_finish' | 'mode_first_result' | 'mode_first_decision' | 'weekly_start' | 'share_card' | 'backup' | 'whats_new' | 'app_install' | 'claim_rank' | NewPlayerEvent;
 type Value = string | number | boolean;
 type Umami = { track: (event: string, data?: Record<string, Value>) => void };
 

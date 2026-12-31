@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { IS_DESKTOP_BUILD } from '../../appMode';
+import { newPlayerStep } from '../../analytics/newPlayer';
 import { cloudEnabled } from '../../cloud/account';
 import { openSignIn } from '../../cloud/signIn';
 import { menuArt } from '../../menu/art';
@@ -29,6 +30,7 @@ export function FirstGame({ design = 'fieldhouse', busy, onCareer, onPick, onSki
   const [all, setAll] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [stars, setStars] = useState<Map<string, string[]> | null>(null);
+  useEffect(() => { newPlayerStep('opened'); }, []);
   // The NBA data downloads while they choose, so either mode starts sooner.
   useEffect(() => {
     let live = true;
@@ -40,7 +42,7 @@ export function FirstGame({ design = 'fieldhouse', busy, onCareer, onPick, onSki
   const [wasBusy, setWasBusy] = useState(busy);
   if (wasBusy !== busy) { setWasBusy(busy); if (!busy) setPicked(null); }
   const starting = !!busy || picked !== null;
-  const pick = (id: string) => { if (starting) return; setPicked(id); onPick(id); };
+  const pick = (id: string) => { if (starting) return; setPicked(id); newPlayerStep('team'); onPick(id); };
   const shown = all ? teams : teams.slice(0, FIRST_TEAMS.length);
   const city = teams.find(t => t.id === picked)?.city;
   const title = useRef<HTMLHeadingElement>(null);
@@ -55,7 +57,7 @@ export function FirstGame({ design = 'fieldhouse', busy, onCareer, onPick, onSki
       <h1 ref={title} tabIndex={-1}>Choose how you play</h1>
       <p>You can play the other one any time.</p>
       <div className="first-game-modes" role="group" aria-label="Modes">{MODES.map(m =>
-        <button key={m.id} type="button" className="first-game-mode" onClick={() => m.id === 'career' ? onCareer() : go('team')}>
+        <button key={m.id} type="button" className="first-game-mode" onClick={() => { newPlayerStep('opened'); newPlayerStep(m.id); if (m.id === 'career') onCareer(); else go('team'); }}>
           <img src={menuArt(m.id, design)} alt="" />
           <span className="first-game-mode-copy"><em>{m.tag}</em><strong>{m.name}</strong><small>{m.pitch}</small></span>
           <span className="arena-primary-action">{m.action} <span aria-hidden="true">→</span></span>

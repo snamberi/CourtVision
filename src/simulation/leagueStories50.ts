@@ -99,8 +99,19 @@ export function seasonDuos50(league: League): DuoSeason50[] {
   for (const s of league.playoffBracket?.rounds.flat() ?? []) s.games.forEach((g, i) => add(g, `${s.id}:${i}`, true));
   return [...rows.values()];
 }
+/** A team's pairs worth keeping once the season is over. Every pair of teammates would be 3,000 rows a season, for good. */
+export const KEPT_DUOS = 12;
+/** Each team's most successful pairs of each season. */
+export function keepBestDuos(rows: DuoSeason50[]): DuoSeason50[] {
+  const taken = new Map<string, number>(), best = new Set<DuoSeason50>();
+  for (const d of [...rows].sort((a, b) => b.wins - a.wins || b.points - a.points)) {
+    const key = `${d.season}|${d.teamId}`, n = taken.get(key) ?? 0;
+    if (n < KEPT_DUOS) { best.add(d); taken.set(key, n + 1); }
+  }
+  return rows.filter(d => best.has(d));
+}
 export function archiveDuos50(league: League): Stories50 {
-  const s = stories50(league); return { ...s, duos: [...s.duos.filter(d => d.season !== league.season), ...seasonDuos50(league)] };
+  const s = stories50(league); return { ...s, duos: keepBestDuos([...s.duos.filter(d => d.season !== league.season), ...seasonDuos50(league)]) };
 }
 export function retiredCoach50(record: RetiredPlayerRecord, season: string): CoachIdentity | null {
   const p = record.finalSeasonData; if (!p) return null;

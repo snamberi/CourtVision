@@ -86,7 +86,7 @@ import { FIRST_GAME_YEAR, FIRST_LEAGUE_NAME, leaveFirstGame, nextGameOf } from '
 import { createTutorial, markVisited, navModeOf, readPreferredNavMode, readTourSeen, rememberNavMode, rememberTourSeen, tutorialOf, updateTutorial, type NavMode, type TutorialState } from './tutorial/tutorialState';
 import { featureForTab, featureStatuses, lockedFeatures, newTabs as newFeatureTabs, pendingUnlockNotices, type Feature } from './tutorial/unlocks';
 import { lessonStatuses, LESSONS, type HintId, type Lesson } from './tutorial/lessons';
-import { hintStep, tourSteps } from './tutorial/guide';
+import { hintStep, tourSteps, QUICK_STOPS } from './tutorial/guide';
 import { PHASE_NAMES, seasonRoadMap } from './tutorial/roadmap';
 import { FranchiseContext } from './components/FranchiseContext';
 import { nextPostseasonGame, playToTeamGame } from './simulation/bigGames';
@@ -180,6 +180,7 @@ import { LEAVING_EVENT } from './cloud/accountSwitch';
 import { canAdvance, type OnlineLeague } from './cloud/onlineLeague';
 import { OnlineBar, progressMark, type OnlineSession } from './components/cloud/OnlineBar';
 import { track, trackOnce } from './analytics/track';
+import { newPlayerStep } from './analytics/newPlayer';
 const ChallengeBanner = lazy(() => import('./components/ChallengeBanner').then(m => ({ default: m.ChallengeBanner })));
 import { ScenarioChallengeProgress, ScenarioCodeCreator } from './components/ScenarioChallenge';
 import { readScenarioCode } from './retention/scenarioCode';
@@ -432,6 +433,8 @@ function App() {
   const [activeSaveId, setActiveSaveId] = useState<string | null>(null);
   const [inboxUnread, setInboxUnread] = useState(0);
   const [tourClosed, setTourClosed] = useState(false);
+  /** The coach's tour is short unless they asked for all of it. */
+  const [longTour, setLongTour] = useState(false);
   const [pendingLeagueName, setPendingLeagueName] = useState('My League');
   const [league, setLeague] = useState<League>(buildInitialLeague);
   const [extras, setExtras] = useState<GMLeagueExtras>(() => buildInitialExtras(league));
@@ -682,6 +685,8 @@ function App() {
     setExhibitionAwayId(l.teams.find((t) => t.teamId !== teamId)?.teamId ?? l.teams[1]?.teamId ?? '');
     setTab(navModeOf(l) === 'simple' ? 'dashboard' : 'database');
     setScreen('app');
+    setEndedGame(null); setLongTour(false);
+    if (saveName && teamId) { newPlayerStep('franchise'); newPlayerStep('team'); }
     if (saveName) {
       createSave(saveName, l, e, teamId).then((id) => {
         setActiveSaveId(id); refreshSaves();
@@ -1062,6 +1067,7 @@ function App() {
     if (activeSaveId && finalLeague.schedule.some(game => game.played && game.result)) {
       trackOnce(`franchise-first-${activeSaveId}`, 'mode_first_result', { mode: 'franchise' });
       if (!finalLeague.schedule.some(game => !game.played)) trackOnce(`franchise-season-${activeSaveId}-${finalLeague.season}`, 'mode_finish', { mode: 'franchise' });
+      if (!finalLeague.schedule.some(game => !game.played)) newPlayerStep('finished');
     }
     setLeague(withCurrentTutorial(finalLeague));
     setExtras(deadline?.extras ?? aiResult.extras);
@@ -1189,6 +1195,14 @@ function App() {
     const t = tickOwnerDemand(league, { favorite: hasSecret('ownersFavorite') });
     if (t.league !== league) { adoptLeague(t.league); if (t.news) pushToast(t.news.text, t.news.tone === 'good' ? 'success' : t.news.tone === 'bad' ? 'error' : 'info'); }
   }, [teamGamesPlayed, screen]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** The watched game that has just ended, while you are getting started. */
+  const [endedGame, setEndedGame] = useState<string | null>(null);
+  // New players are counted, without names, as they get past the first game and past the fifth (analytics/newPlayer.ts).
+  useEffect(() => {
+    if (screen !== 'app' || teamGamesPlayed < 1) return;
+    if (teamGamesPlayed > 1 || endedGame || tab !== 'boxscore') newPlayerStep('played');
+    if (teamGamesPlayed >= 5) newPlayerStep('five');
+  }, [screen, teamGamesPlayed, endedGame, tab]);
   const lastPressCount = useRef(pressWaiting);
   useEffect(() => {
     if (pressWaiting > lastPressCount.current && !handsOff) {
@@ -1937,11 +1951,12 @@ function App() {
     // On a phone the menu slides over the page: close it once a page is picked.
     if (window.matchMedia('(max-width: 720px)').matches) setSidebarCollapsed(true);
   };
-  const steps = tourSteps({ teamName: controlledTeam?.name ?? null, navMode, hasLocks: locked.length > 0 });
+  const allStops = tourSteps({ teamName: controlledTeam?.name ?? null, navMode, hasLocks: locked.length > 0 });
   const tourStep = tutorial?.tourStep;
+  const steps = longTour || (tourStep ?? 0) >= QUICK_STOPS ? allStops : allStops.slice(0, QUICK_STOPS);
   const tourActive = league.teams.length > 0 && tourStep != null && tourStep < steps.length;
   const goToTourStep = (index: number) => {
-    const step = steps[index];
+    const step = allStops[index];
     if (step?.tab) setTab(step.tab as Tab);
     changeTutorial({ tourStep: index });
   };
@@ -1949,7 +1964,7 @@ function App() {
     rememberTourSeen(status);
     changeTutorial((t) => ({ tourStep: undefined, tourStatus: status === 'finished' || t.tourStatus === 'finished' ? 'finished' : 'skipped' }));
   };
-  const startTour = () => { setHint(null); goToTourStep(0); };
+  const startTour = (all = false) => { setHint(null); setLongTour(all); goToTourStep(0); };
   // A first game puts the tour off: it begins with the first look at the dashboard.
   const tourWaiting = tutorial?.origin === 'new' && tutorial.tourStatus === 'new' && tutorial.tourStep == null && !!controlledTeamId;
   const goToLesson = (lesson: Lesson) => {
@@ -1962,7 +1977,17 @@ function App() {
     ? seasonRoadMap(league, { controlledTeamId, autoAllStar, lockedTabs: lockedTabSet, freeAgencyDaysRemaining: extras.freeAgencyDaysRemaining }) : null;
   const openQuest = tutorial?.checklistHidden ? undefined : lessons.find(status => !status.done && !status.lockedUntil)?.lesson;
   const seasonStep = homeMap?.now.actions[0];
-  const homeNextStep = openQuest ? { title: openQuest.title, note: `Quest · +${questXp(openQuest.id)} XP`, action: 'Go', onGo: () => goToLesson(openQuest) }
+  // A new league's trades open after five games. Until then there is one thing to press, wherever the first game ends.
+  const firstFive = tutorial?.origin === 'new' && locked.some(s => s.feature.id === 'trades') && teamGamesPlayed >= 1 && seasonPhase === 'regular_season' && (teamUnplayedCount ?? 0) >= 5 && !isDeadlineDayOpen(league)
+    ? { label: 'Play the next 5 games and open trades', go: () => {
+      setHint(null); setTab('dashboard'); simulateGamesCount(5);
+      // The tour stays on the checklist for later: this is the quicker way in. (After the games start, which writes the league.)
+      if (tourWaiting) endTour('skipped');
+    } } : null;
+  const openTrades = !firstFive && tutorial?.origin === 'new' && unlockNotice?.id === 'trades'
+    ? { label: 'Open the Trade Center', go: () => { acknowledgeUnlock(unlockNotice, true); setTab('trade'); setHint('trade'); } } : null;
+  const homeNextStep = firstFive && !jobs.busy ? { title: `You have played ${teamGamesPlayed === 1 ? 'your first game' : `${teamGamesPlayed} games`}`, note: 'Trades open after your fifth.', action: firstFive.label, onGo: firstFive.go, big: true }
+    : openQuest ? { title: openQuest.title, note: `Quest · +${questXp(openQuest.id)} XP`, action: 'Go', onGo: () => goToLesson(openQuest) }
     : homeMap && seasonStep ? { title: homeMap.now.title, note: homeMap.now.points[0], action: seasonStep.label, onGo: () => { setHint(null); setTab(seasonStep.tab as Tab); } } : null;
   const checklistChip = tutorial?.origin === 'new' && controlledTeamId && tutorial.checklistHidden && lessons.length > 0 && lessonsDone < lessons.length
     ? <button type="button" className="checklist-chip" data-tour="checklist-toggle" onClick={() => changeTutorial({ checklistHidden: false })}>First-season checklist {lessonsDone}/{lessons.length}</button>
@@ -2289,8 +2314,9 @@ function App() {
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
       {controlledTeamId && league.teams.some(t => t.teamId === controlledTeamId) && <Suspense fallback={null}><GameNights league={league} bracket={playoffBracket} saveId={activeSaveId} teamId={controlledTeamId}
         busy={jobs.seasonSim.running || jobs.autoPlay.running} quiet={quietNight} open={nightOpen}
-        next={online || jobs.seasonSim.running || jobs.autoPlay.running ? undefined : myPostseason ? { label: myPostseason, go: playMyPlayoffGame }
-          : seasonPhase === 'regular_season' && !isDeadlineDayOpen(league) && (teamUnplayedCount ?? 0) > 0 ? { label: 'Next game', go: () => simulateGamesCount(1) } : undefined}
+        ended={endedGame}
+        next={online || jobs.seasonSim.running || jobs.autoPlay.running ? undefined : firstFive ?? openTrades ?? (myPostseason ? { label: myPostseason, go: playMyPlayoffGame }
+          : seasonPhase === 'regular_season' && !isDeadlineDayOpen(league) && (teamUnplayedCount ?? 0) > 0 ? { label: 'Next game', go: () => simulateGamesCount(1) } : undefined)}
         onBox={night => { if (night.gameId) { setViewedGameId(night.gameId); setBoxscoreSource('league'); setWatchNextResult(false); setTab('boxscore'); } else { setPlayoffReplay(p => ({ n: (p?.n ?? 0) + 1, game: night.result })); setTab('playoffs'); } }}
         onWatch={(night, start) => { if (night.gameId) { setCoachSession(null); setViewedGameId(night.gameId); setBoxscoreSource('league'); setWatchStart(start); setWatchNextResult(true); setTab('boxscore'); } else { setPlayoffReplay(p => ({ n: (p?.n ?? 0) + 1, game: night.result, start })); setTab('playoffs'); } }}
         onSelectPlayer={selectPlayer} onFix={setTab} onClosed={() => setNightsClosed(n => n + 1)} /></Suspense>}
@@ -2306,6 +2332,7 @@ function App() {
           onNext={() => (tourStep + 1 < steps.length ? goToTourStep(tourStep + 1) : endTour('finished'))}
           nextLabel={tourStep + 1 < steps.length ? `Next: ${steps[tourStep + 1].title}` : "Let's play"}
           onSkip={() => endTour('skipped')}
+          {...(tourStep === QUICK_STOPS - 1 && steps.length === QUICK_STOPS ? { onMore: () => { setLongTour(true); goToTourStep(QUICK_STOPS); }, moreLabel: 'Show me the rest' } : {})}
         />
       )}
       {!tourActive && hint && <CoachGuide key={`hint-${hint}`} step={hintStep(hint)} onNext={() => setHint(null)} nextLabel="Got it" />}
@@ -2708,7 +2735,7 @@ function App() {
               <LessonsSettingsCard
                 navMode={navMode}
                 onNavModeChange={changeNavMode}
-                onReplayTour={startTour}
+                onReplayTour={() => startTour(true)}
                 checklistHidden={tutorial?.checklistHidden ?? true}
                 onToggleChecklist={controlledTeamId ? () => changeTutorial((t) => ({ checklistHidden: !t.checklistHidden })) : undefined}
                 lockedCount={locked.length}
@@ -2773,8 +2800,11 @@ function App() {
         })()}
 
         {tab === 'boxscore' && tourWaiting && <div className="tm-banner" role="note">
-          <span><b>Your first game</b> Watch it play out, or press Take over (Coach) and call the plays yourself.</span>
-          <button type="button" className="primary" onClick={() => setTab('dashboard')}>Go to your office</button>
+          {endedGame ? <><span><b>Your first game</b> It's in the books.</span>
+            {firstFive && <button type="button" className="primary" onClick={firstFive.go}>{firstFive.label}</button>}
+            <button type="button" onClick={() => setTab('dashboard')}>Go to your office</button></>
+            : <><span><b>Your first game</b> Watch it play out, or press Take over (Coach) and call the plays yourself.</span>
+              <button type="button" className="primary" onClick={() => setTab('dashboard')}>Go to your office</button></>}
         </div>}
         {tab === 'boxscore' && (() => {
           const playedGames = league.schedule.filter((g) => g.played && g.result);
@@ -2811,6 +2841,7 @@ function App() {
                   ...(league.owner && homeTeam?.teamId === league.owner.teamId ? { building: { name: league.owner.arena.name, suites: league.owner.arena.suites } } : {}) };
               })() : undefined}
               initialWatch={watchNextResult}
+              onFinished={firstFive && boxscoreSource === 'league' && watchNextResult && scheduled && [scheduled.homeTeamId, scheduled.awayTeamId].includes(controlledTeamId ?? '') ? () => setEndedGame(scheduled.id) : undefined}
               watchStart={watchNextResult ? watchStart : undefined}
               coaching={boxscoreSource === 'league' && coachSession && scheduled?.id === coachSession.gameId && league === coachSession.committed && homeTeam && awayTeam ? {
                 teamId: coachSession.teamId,

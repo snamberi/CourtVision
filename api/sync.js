@@ -10013,7 +10013,7 @@ const LESSONS = [
 	{
 		id: "tour",
 		title: "Take the coach's tour",
-		detail: "Eight quick stops around the game.",
+		detail: "Three quick stops around the game.",
 		go: { tour: true },
 		done: (_l, t) => t.tourStatus === "finished"
 	},

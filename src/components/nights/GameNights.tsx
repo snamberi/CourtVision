@@ -13,12 +13,14 @@ interface Props {
   quiet: RefObject<boolean>;
   /** True while a result is on screen, so the title celebration waits its turn. */
   open: RefObject<boolean>;
+  /** A watched game that just ended (its id): its result comes up as well. */
+  ended?: string | null;
   next?: { label: string; go: () => void };
   onBox: (night: Night) => void; onWatch: (night: Night, possession: number) => void; onSelectPlayer: (id: string) => void; onFix?: (tab: 'coaching' | 'yourTeam' | 'medical' | 'trade') => void; onClosed: () => void;
 }
 
 /** Watches the league and shows what your newest games came to: one game's night, or one summary for a whole stretch. */
-export function GameNights({ league, bracket, saveId, teamId, busy, quiet, open, next, onBox, onWatch, onSelectPlayer, onFix, onClosed }: Props) {
+export function GameNights({ league, bracket, saveId, teamId, busy, quiet, open, ended, next, onBox, onWatch, onSelectPlayer, onFix, onClosed }: Props) {
   const { gameNights } = useFranchiseOptions();
   const seen = useRef<{ league: League; bracket: PlayoffBracket | null; saveId: string | null; teamId: string; keys: Set<string> } | null>(null);
   const [shown, setShown] = useState<{ id: string; span: Span } | null>(null);
@@ -37,6 +39,13 @@ export function GameNights({ league, bracket, saveId, teamId, busy, quiet, open,
     open.current = true;
     setShown({ id: span.nights.at(-1)!.key, span });
   }, [league, bracket, saveId, teamId, busy, gameNights, quiet, open]);
+  useEffect(() => {
+    if (!ended) return;
+    const others = playedKeys(league, bracket, teamId);
+    if (!others.delete(ended)) return;
+    const span = spanBetween({ league, bracket }, { league, bracket }, teamId, others);
+    if (span) { open.current = true; setShown({ id: ended, span }); }
+  }, [ended]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { open.current = false; }, [open]);
   if (!shown) return null;
   const close = () => { open.current = false; setShown(null); onClosed(); };

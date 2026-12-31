@@ -39,7 +39,9 @@ describe('compressed restore points', () => {
     expect(games).toBeGreaterThan(0);
     expect(restorePointInfo(points[0])).toMatchObject({ season: '2026', games });
     expect(points[0].key).toBe(true);
-    expect((await loadRestorePoint(points[0])).league).toEqual(buildSnapshot(played, extras).league);
+    // Everything of the league, except the practice reports of teams that aren't yours (here nobody's is).
+    const whole = buildSnapshot(played, extras).league;
+    expect((await loadRestorePoint(points[0])).league).toEqual({ ...whole, teams: whole.teams.map(t => t.coachingControl ? { ...t, coachingControl: { ...t.coachingControl, reports: [] } } : t) });
   });
 
   it('compresses points saved before compression existed', async () => {
