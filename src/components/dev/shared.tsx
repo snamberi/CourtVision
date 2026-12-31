@@ -18,7 +18,7 @@ export function useInsights() {
 /** A colour stays with its mode or board on every graph. What isn't listed is drawn as "Other". */
 export const MODES: Record<string, { label: string; hue: Hue }> = {
   perfect: { label: '82–0', hue: 'blue' }, career: { label: 'Career', hue: 'orange' }, franchise: { label: 'Franchise', hue: 'aqua' }, hunt: { label: 'League Hunt', hue: 'yellow' },
-  yourCareer: { label: 'Your Career', hue: 'pink' }, ranked: { label: 'Ranked', hue: 'green' }, draft: { label: 'All-Time Draft', hue: 'violet' },
+  yourCareer: { label: 'Your Career', hue: 'pink' }, college: { label: 'College Coach', hue: 'green' }, ranked: { label: 'Ranked', hue: 'green' }, draft: { label: 'All-Time Draft', hue: 'violet' },
   survival: { label: 'Survival', hue: 'muted' }, story: { label: 'Story', hue: 'muted' }, worldgames: { label: 'World Games', hue: 'muted' }, rebuild: { label: 'Rebuild', hue: 'muted' }, category: { label: 'Category', hue: 'muted' },
 };
 export const modeName = (mode: string) => Object.hasOwn(MODES, mode) ? MODES[mode].label : mode;

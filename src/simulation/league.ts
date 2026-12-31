@@ -216,6 +216,8 @@ export interface ScheduledGame {
 export type SeasonPhase = 'regular_season' | 'all_star' | 'playoffs' | 'awards_recap' | 'draft' | 'resign_waive' | 'free_agency' | 'preseason';
 
 export interface League {
+  /** The season whose draft class came from College Coach (one a season, college/draft.ts). */
+  collegeClass?: string;
   /** The player years this Franchise continued from. */
   universe?: import('../career/universe').UniverseLineage;
   stories50?: import('./leagueStories50').Stories50;

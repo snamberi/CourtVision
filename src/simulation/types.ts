@@ -348,6 +348,8 @@ export interface PlayerSeason {
   lastName?: string;
   archetype?: string;       // machine key of the build this player was generated as
   archetypeLabel?: string;  // human-readable build name, e.g. "Two-Way Star"
+  /** His last college season as really played in College Coach (college/draft.ts): minutes, points, rebounds, assists, steals, blocks and threes tried a game, then field goal, three-point and free-throw accuracy. `me`: you coached him. */
+  schoolRun?: { y: string; gp: number; line: number[]; pct: number[]; me?: 1 };
   jerseyNumber?: number;
   /** Look chosen in Edit Player (skin, hair, beard, headwear); unset keeps the look the player's id gives him. */
   appearance?: import('../visuals/playerSprite').Appearance;

@@ -12,7 +12,7 @@ import { addFeaturedXp, type FeaturedMode } from '../retention/modeOfWeek';
  *
  * Saved: a handful of totals per device (they add up, so two devices never overwrite each other), about 60 letters each.
  */
-export type PayMode = 'gm' | 'rebuild' | 'career' | 'hunt' | 'perfect' | 'survival' | 'story' | 'quick' | 'mycareer' | 'world' | 'milestone';
+export type PayMode = 'gm' | 'rebuild' | 'career' | 'hunt' | 'perfect' | 'survival' | 'story' | 'quick' | 'mycareer' | 'world' | 'milestone' | 'college';
 type Totals = Partial<Record<PayMode, number>>;
 export interface XpPay { /** XP paid, by device and mode. */ p: Record<string, Totals>; /** XP in the records that the clock already paid for. */ o: Totals }
 

@@ -36,6 +36,15 @@ function score(g, x, y, digital) {
   }
 }
 
+/** The coach: a suit, a tie, a whistle and a clipboard. */
+function coach(g, x, y, suit) {
+  g.stamp([
+    '....kkkkkk....','...kuuuuuuk...','...kuhhhhuk...','...khhhhhhk...','...khkhhkhk...','...khhhhhhk...','....khuuhk....','.....khhk.....',
+    '..kkkcrrckkk..','.k111crrc111k.','k1111crrc1111k','k1111kcck1111k','k11k1kook1k11k','k11k11kk11kkkkkk','k11k11111kccccck','k11k11111kcrrrck','.kk.k1111kccccck','.kh.k1111kcsscck','....k1111khhcck.','....k1111kkkkk..','....k11k11k...',
+    '....k11k11k...','....k11k11k...','....k11k11k...','....kkkkkkk...',
+  ], x, y, { colors: { 1: suit } });
+}
+
 function shoeBench(g, floor, trim) {
   g.box(0,33,40,15,floor);
   g.box(0,34,40,4,'k'); g.box(0,34,40,2,trim);
@@ -91,6 +100,11 @@ function fieldhouse(g, name) {
       g.box(3,3,6,3,'s'); g.box(28,5,7,2,'s'); shoeBench(g,'d','w');
       mark(g,'highTop',7,16,{scale:2}); mark(g,'highTop',23,25,{colors:{b:'r',s:'w'}});
       g.stroke([[15,24],[19,21],[22,22],[20,25],[17,25]],'k');
+      break;
+    case 'college':
+      g.box(0,0,40,48,'d'); g.box(0,6,40,2,'b'); pennant(g,2,0,9,17,'b','c'); pennant(g,29,0,9,17,'r','o');
+      g.box(0,30,40,18,'u'); g.box(0,30,40,1,'k'); for (let x=2;x<40;x+=8) g.box(x,36,5,1,'w');
+      coach(g,8,9,'b'); mark(g,'smallBall',30,39);
       break;
     case 'weekly':
       g.box(29,0,11,48,'d'); g.box(32,0,2,48,'b');
@@ -152,6 +166,10 @@ function blacktop(g, name) {
       mark(g,'envelope',5,16,{scale:2,colors:{b:'t'}});
       mark(g,'cap',20,27,{colors:{b:'r',s:'w',t:'c'}});
       break;
+    case 'college':
+      g.box(0,0,40,48,'o'); blocks(g,22,'o','u'); g.box(0,22,40,26,'d'); fence(g,24,34,'b');
+      g.box(0,38,40,10,'r'); g.line(0,46,39,38,'c'); coach(g,7,11,'t'); mark(g,'ball',30,39);
+      break;
     case 'weekly':
       g.box(30,0,10,48,'u'); g.box(34,0,6,48,'r');
       g.frame(20,11,18,26,'k','c'); g.box(22,13,14,3,'r');
@@ -197,6 +215,10 @@ function pocket(g, name) {
       g.box(0,0,40,48,'c'); g.box(0,28,40,20,'t'); notebook(g,12,5,22,29);
       g.box(18,9,11,2,'b'); g.box(18,14,10,1,'t'); g.box(18,17,7,1,'b');
       mark(g,'highTop',4,21,{scale:2}); g.line(25,38,35,31,'b'); break;
+    case 'college':
+      g.box(0,0,40,48,'c'); g.box(0,33,40,15,'t'); pennant(g,3,1,8,14,'b','c'); pennant(g,29,1,8,14,'b','c');
+      coach(g,8,10,'b'); g.box(0,43,40,1,'b');
+      break;
     case 'weekly':
       g.box(34,0,6,48,'b'); g.frame(20,12,18,23,'k','c');
       g.box(21,13,16,4,'t'); g.box(24,10,2,5,'k'); g.box(32,10,2,5,'k');
@@ -210,7 +232,7 @@ function blocksInset(g) {
   g.box(13,15,1,2,'c'); g.box(20,17,1,1,'t'); g.box(26,11,2,2,'c');
 }
 
-export const playNames = ['franchise','legends','career','perfect','survival','story','yourCareer','weekly'];
+export const playNames = ['franchise','legends','career','perfect','survival','story','yourCareer','college','weekly'];
 
 export function poster(style, name) {
   const g = new PixelGrid(40,48);

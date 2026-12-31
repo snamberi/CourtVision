@@ -6,7 +6,7 @@
 
 export type ArcadeTabId = 'grid' | 'guess' | 'hilo' | 'bracket' | 'quiz' | 'legends' | 'street' | 'oneOnOne' | 'tour' | 'categorize' | 'guessTeam' | 'dailyDraft';
 export type CreateChallengeId = 'free' | 'decade' | 'dynasty' | 'rebuild' | 'draft' | 'worldgames' | 'timeMachine';
-export type StartModeId = 'legends' | 'perfect' | 'category' | 'career' | 'survival' | 'story' | 'yourCareer';
+export type StartModeId = 'legends' | 'perfect' | 'category' | 'career' | 'survival' | 'story' | 'yourCareer' | 'college';
 
 export type ModeAction =
   | { kind: 'create'; challenge: CreateChallengeId }
@@ -19,7 +19,7 @@ export interface ModeEntry {
   id: string;
   group: ModeGroup;
   /** For a sub-mode: the main mode it belongs to. */
-  parent?: 'franchise' | 'legends' | 'perfect' | 'career' | 'survival' | 'story' | 'yourCareer';
+  parent?: 'franchise' | 'legends' | 'perfect' | 'career' | 'survival' | 'story' | 'yourCareer' | 'college';
   title: string;
   desc: string;
   icon: string;
@@ -46,6 +46,8 @@ export const MODE_CATALOG: ModeEntry[] = [
   { id: 'survival', group: 'main', parent: 'survival', title: 'Survival', desc: 'Ten greats. Every win costs you one. One loss ends it.', icon: 'shield', art: ['#3d1212', '#8f5a35', '#e85d5d'], action: { kind: 'start', mode: 'survival' } },
   { id: 'yourCareer', group: 'main', parent: 'yourCareer', title: 'Your Career', desc: 'Build a player at 13. Every season you choose: school, draft, contracts.', icon: 'user', art: ['#1a2b45', '#b98a55', '#ffd166'], action: { kind: 'start', mode: 'yourCareer' } },
   { id: 'story', group: 'main', parent: 'story', title: 'Story Mode', desc: 'From the park to fifteen seasons in the real NBA: your choices, nine endings.', icon: 'book', art: ['#22223b', '#9a7048', '#f4a259'], action: { kind: 'start', mode: 'story' } },
+
+  { id: 'college', group: 'main', parent: 'college', title: 'College Coach', desc: 'Recruit stars, win in March and send your best to the draft.', icon: 'cap', art: ['#12304f', '#c28d52', '#ffd166'], action: { kind: 'start', mode: 'college' } },
 
   { id: 'milestoneHunt', group: 'main', title: 'Milestone Hunt', desc: 'Pick an NBA player and simulate your own records and what-ifs.', icon: 'trophy', art: ['#222b33', '#6f777c', '#f47b20'], action: { kind: 'screen', screen: 'milestoneHunt' } },
 

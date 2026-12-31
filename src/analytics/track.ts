@@ -42,7 +42,7 @@ export function track(event: EventName, data: Record<string, Value> = {}): void 
   if (!trackingAllowed()) return;
   if ((event === 'mode_start' || event === 'mode_finish' || event === 'mode_first_result' || event === 'mode_first_decision') && typeof data.mode === 'string') {
     const mode = ['real', 'random', 'world'].includes(data.mode) ? 'franchise' : data.mode;
-    if (['career', 'franchise', 'draft', 'hunt', 'survival', 'perfect', 'story', 'worldgames', 'rebuild', 'yourCareer', 'category', 'ranked'].includes(mode)) {
+    if (['career', 'franchise', 'draft', 'hunt', 'survival', 'perfect', 'story', 'worldgames', 'rebuild', 'yourCareer', 'category', 'ranked', 'college'].includes(mode)) {
       const step = event === 'mode_first_result' ? 'first_result' : event === 'mode_first_decision' ? 'first_decision' : event === 'mode_start' ? 'start' : 'finish';
       void import('../cloud/account').then(async ({ getAccount, supa }) => {
         if (!getAccount().userId) return;

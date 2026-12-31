@@ -28,6 +28,7 @@ import { readMissions, mergeMissions } from '../retention/missions';
 import { readQuests, mergeQuests } from '../tutorial/quests';
 import { loadRelics, mergeRelics } from '../relics/relics';
 import { readChallenge, mergeChallenge } from '../retention/dailyChallenge';
+import { readStore as readCollege, mergeCollege } from '../college/merge';
 
 /** The stored values that belong to the account (everything else is per device). */
 export const SYNC_KEYS = [
@@ -56,6 +57,8 @@ export const SYNC_KEYS = [
   'cv-career-daily',
   // XP by the hour: what each device was paid (see profile/xpPay.ts).
   'cv-xp-pay',
+  // College Coach: your runs, about 10 thousand letters each, and your best coaches.
+  'cv-college',
 ] as const;
 export type SyncKey = typeof SYNC_KEYS[number];
 
@@ -220,6 +223,7 @@ export function mergeValue(key: SyncKey, local: string | null | undefined, cloud
     case 'cv-your-career': return furtherRun(local, cloud);
     case 'cv-your-career-parked': return local;
     case 'cv-your-career-records': { type R = { name: string; at: number; legacy: number }; const all = [...parse<R[]>(local, []), ...parse<R[]>(cloud, [])]; return JSON.stringify([...new Map(all.map(r => [`${r.name}-${r.at}`, r])).values()].sort((a, b) => b.legacy - a.legacy).slice(0, 10)); }
+    case 'cv-college': return JSON.stringify(mergeCollege(readCollege(local), readCollege(cloud)));
     case 'cv-activity': return JSON.stringify(mergeActivity(readActivity(() => local), readActivity(() => cloud)));
     // What you show on your public profile: this device's choice.
     case 'cv-profile-public': return local;
