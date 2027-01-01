@@ -1,3 +1,4 @@
+import { usePhone } from '../../phone/screen';
 import { useEffect, useRef, useState } from 'react';
 import type { GuideStep } from '../../tutorial/guide';
 
@@ -68,6 +69,7 @@ function CoachSprite() {
  * Mount with `key={step.id}` so each step finds its own target. The page stays usable underneath.
  */
 export function CoachGuide({ step, index, total, onBack, onNext, nextLabel, onSkip, skipLabel = 'Skip tutorial', onMore, moreLabel }: Props) {
+  const phone = usePhone();
   const [box, setBox] = useState<Box | null>(null);
   const [cardHeight, setCardHeight] = useState(230);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -149,7 +151,7 @@ export function CoachGuide({ step, index, total, onBack, onNext, nextLabel, onSk
             <h2 id="coach-guide-title" ref={titleRef} tabIndex={-1}>{step.title}</h2>
             {counter && <span className="guide-card-count" aria-label={`Step ${counter.replace(' / ', ' of ')}`}>{counter}</span>}
           </div>
-          <p id="coach-guide-body">{step.body}</p>
+          <p id="coach-guide-body">{phone && step.phoneBody || step.body}</p>
           <div className="guide-card-actions">
             {onBack && <button type="button" onClick={onBack} disabled={index === 0}>Back</button>}
             <button type="button" className="coach-next" onClick={onNext}>{nextLabel}</button>

@@ -20,6 +20,9 @@ interface Props {
 }
 
 /** Watches the league and shows what your newest games came to: one game's night, or one summary for a whole stretch. */
+/** First results already shown: opening the league again does not bring one back. */
+const shownEnds = new Set<string>();
+
 export function GameNights({ league, bracket, saveId, teamId, busy, quiet, open, ended, next, onBox, onWatch, onSelectPlayer, onFix, onClosed }: Props) {
   const { gameNights } = useFranchiseOptions();
   const seen = useRef<{ league: League; bracket: PlayoffBracket | null; saveId: string | null; teamId: string; keys: Set<string> } | null>(null);
@@ -40,11 +43,11 @@ export function GameNights({ league, bracket, saveId, teamId, busy, quiet, open,
     setShown({ id: span.nights.at(-1)!.key, span });
   }, [league, bracket, saveId, teamId, busy, gameNights, quiet, open]);
   useEffect(() => {
-    if (!ended) return;
+    if (!ended || shownEnds.has(`${saveId}:${ended}`)) return;
     const others = playedKeys(league, bracket, teamId);
     if (!others.delete(ended)) return;
     const span = spanBetween({ league, bracket }, { league, bracket }, teamId, others);
-    if (span) { open.current = true; setShown({ id: ended, span }); }
+    if (span) { shownEnds.add(`${saveId}:${ended}`); open.current = true; setShown({ id: ended, span }); }
   }, [ended]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { open.current = false; }, [open]);
   if (!shown) return null;

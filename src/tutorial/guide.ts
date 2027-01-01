@@ -12,6 +12,8 @@ export interface GuideStep {
   id: string;
   title: string;
   body: string;
+  /** The same in the words of the phone page, where it works differently. */
+  phoneBody?: string;
   /** CSS selectors tried in order; the first visible match is spotlighted. None: the card shows on its own. */
   targets: string[];
   /** Page to open before the step shows. */
@@ -69,13 +71,15 @@ export function hintStep(id: HintId): GuideStep {
         body: 'Keep pressing Play. 1 Week and 1 Month move faster, and Rest of Season plays every game left in the background. Then Play offers the playoffs.' };
     case 'rotation':
       return { id, title: 'Your rotation', targets: ['[data-tour="rotation"]'],
-        body: 'The top five in this list start. Drag a row onto another, or use the arrows, to change the order. Your coach plans the minutes; the Coaching page sets how many players get them.' };
+        body: 'The top five in this list start. Drag a row onto another, or use the arrows, to change the order. Your coach plans the minutes; the Coaching page sets how many players get them.',
+        phoneBody: 'The five on the court start. Tap a player, then tap who to swap with. Your coach plans the minutes; the Coaching page sets how many players get them.' };
     case 'development':
       return { id, title: 'Player development', targets: ['[data-tour="development"]'],
         body: 'Practice plans, reports and settings for your whole roster. Open a player to set their development plan or start a long-term project.' };
     case 'trade':
       return { id, title: 'Build a trade', targets: ['[data-tour="trade"]'],
-        body: 'Tick players or picks on your side, choose a team on the right and tick what you want back. The panel below checks salaries and value. Then press Propose Trade.' };
+        body: 'Tick players or picks on your side, choose a team on the right and tick what you want back. The panel below checks salaries and value. Then press Propose Trade.',
+        phoneBody: 'Tap your players to send them, then switch to the other team and tap what you want back. Picks are beside the team names. The other GM tells you how the deal looks before you propose it.' };
     case 'draft':
       return { id, title: 'The draft', targets: ['[data-tour="draft"]'],
         body: 'Scout prospects here before the draft. On draft night, press To Your Next Pick to skip ahead to your turn, then choose your player.' };

@@ -370,7 +370,7 @@ html.phone-side:not(#_) {
   & main.ph-main:has(.watch-game) > :is(.watch-game, :has(.watch-game)), & .watch-game { flex: 1; min-height: 0; height: 100%; }
   & .watch-game.watch-broadcast { display: grid; grid-template-columns: minmax(0, 1fr) 296px; grid-template-rows: auto minmax(0, 1fr); max-width: none; }
   & .watch-game > * { grid-column: 1; }
-  & .watch-game .watch-stage { align-self: start; justify-self: center; width: min(100%, calc((100dvh - 96px - var(--ph-note, 0px)) * 16 / 9)); }
+  & .watch-game .watch-stage { align-self: start; justify-self: center; width: min(100%, calc((100dvh - 132px - var(--ph-note, 0px)) * 16 / 9)); }
   & .ph-watch-keys button { min-height: 44px; }
   & .ph-watch-bar { padding: 4px 8px 0; }
   & .ph-call { margin: 2px 4px 0; -webkit-line-clamp: 1; min-height: 0; }
@@ -379,7 +379,7 @@ html.phone-side:not(#_) {
   & .ph-watch-side .ph-segments button { font-size: 13px; padding: 0 2px; }
   & .watch-game[data-big] { grid-template-columns: minmax(0, 1fr) 0; }
   & .watch-game[data-big] .ph-watch-side { display: none; }
-  & .watch-game[data-big] .watch-stage { width: min(100%, calc((100dvh - 62px - var(--ph-note, 0px)) * 16 / 9)); justify-self: center; }
+  & .watch-game[data-big] .watch-stage { width: min(100%, calc((100dvh - 126px - var(--ph-note, 0px)) * 16 / 9)); justify-self: center; }
   & .watch-game[data-big] .ph-call { display: none; }
 }
 

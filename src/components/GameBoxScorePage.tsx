@@ -257,7 +257,7 @@ export function GameBoxScorePage({
   const awayLeaders = teamLeaders(game.awayBox);
   const homeWon = game.homeScore > game.awayScore;
 
-  if (watching) return <WatchGame key={`${game.homeTeamId}-${game.awayTeamId}-${game.seed}`} game={game} home={home} away={away} myTeamId={myTeamId} homeRoster={homeRoster} awayRoster={awayRoster} onBoxScore={() => setWatching(false)} startAt={turnStart ?? watchStart} coaching={coaching} rivalry={rivalry} occasion={occasion} crowdFill={crowdFill} court={court} autoReel={autoReel} onBookmark={onBookmark} onFinished={onFinished} />;
+  if (watching) return <WatchGame key={`${game.homeTeamId}-${game.awayTeamId}-${game.seed}`} game={game} home={home} away={away} myTeamId={myTeamId} homeRoster={homeRoster} awayRoster={awayRoster} onBoxScore={() => { setWatching(false); onFinished?.(); }} startAt={turnStart ?? watchStart} coaching={coaching} rivalry={rivalry} occasion={occasion} crowdFill={crowdFill} court={court} autoReel={autoReel} onBookmark={onBookmark} onFinished={onFinished} />;
   return (
     <div className="game-box-score">
       {occasion && <OccasionBanner occasion={occasion} />}

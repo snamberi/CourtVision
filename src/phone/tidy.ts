@@ -4,6 +4,7 @@
  *  - a list or table longer than two screens shows its first rows, with "Show 20 more" and "Show all" under it;
  *  - a long page made of two or more headed parts gets a row of tabs and shows one part at a time (turned, the tabs stand
  *    down the left side);
+ *  - a table whose buttons would stand off the edge of the screen becomes a stack of cards, one for each row;
  *  - a long paragraph shows two lines, and a tap opens it.
  * It only sets `data-ph-*` attributes, which the styles in tidy.css read, and adds its own button rows beside React's
  * nodes; it never moves or removes one of React's. Everything it added is taken away again on a computer.
@@ -165,6 +166,32 @@ function dress(page: HTMLElement) {
   for (const [el, name, value] of marks) el.setAttribute(name, value);
 }
 
+/** How wide each table with buttons in it is when nothing is squeezed. */
+const needs = new WeakMap<Element, number>();
+const WORK = 'button:not(.link-button, .th-sort), select, input, textarea, a.button';
+/** A table with something to press in its rows, too wide for the screen: each row becomes a card, with its buttons in view. */
+function card(table: HTMLTableElement) {
+  const row = table.tBodies[0]?.rows[0];
+  if (!row || row.cells.length < 3 || !visible(table)) return;
+  if (!table.hasAttribute('data-ph-cards')) {
+    const act = [...table.tBodies[0].querySelectorAll(`td:not(:first-child) :is(${WORK})`)].filter(visible).map(b => b.getBoundingClientRect().right);
+    needs.set(table, act.length ? Math.round(Math.max(...act.slice(0, 40)) - table.getBoundingClientRect().left) : 0);
+  }
+  let room = window.innerWidth;
+  for (let box = table.parentElement; box && box.tagName !== 'BODY'; box = box.parentElement) if (box.clientWidth) room = Math.min(room, box.clientWidth);
+  const on = (needs.get(table) ?? 0) > room + 4;
+  put(table, 'data-ph-cards', on);
+  if (!on) return;
+  const names = [...(table.tHead?.rows[table.tHead.rows.length - 1]?.cells ?? [])].map(text);
+  // The name leads the card: the first column that holds words.
+  const lead = Math.max(0, [...row.cells].slice(0, 3).findIndex(c => /[a-z]{3}/i.test(text(c)) && !c.querySelector(WORK)));
+  for (const body of table.tBodies) for (const r of body.rows) [...r.cells].forEach((c, i) => {
+    const kind = r.cells.length < 3 ? 'wide' : i === lead ? 'lead' : c.querySelector(WORK) ? 'act' : !text(c) && !c.querySelector('svg, img, canvas') ? 'none' : text(c).length > 26 ? 'wide' : 'fact';
+    put(c, 'data-ph-cell', true, kind);
+    put(c, 'data-ph-label', kind === 'fact' && !!names[i], names[i]);
+  });
+}
+
 /** A mode's main button that starts out below the screen is held just above the bar until you scroll to it. */
 function dock(page: HTMLElement) {
   if (page.matches('.ph-main') || page.querySelector('.career-dashboard, .create-go, .first-game')) return;
@@ -189,7 +216,6 @@ function tidy() {
   const pages = [...document.querySelectorAll<HTMLElement>(`${PAGE}, [role=dialog], .modal`)].filter(m => visible(m) && !m.parentElement?.closest(PAGE));
   for (const page of pages) {
     if (page.matches(OWN)) continue;
-    dress(page);
     if (page.matches(PAGE)) {
       const known = [...columns.keys()].find(c => page.contains(c));
       if (known) {
@@ -206,6 +232,9 @@ function tidy() {
       if (repeats(rows(list))) tidyList(list);
     }
     for (const p of page.querySelectorAll<HTMLElement>('p')) if (!p.hasAttribute('data-ph-long') && !p.closest(OWN) && !p.closest('article, blockquote, [role=dialog], button, li') && !p.querySelector('button, input, select') && (p.textContent?.length ?? 0) > 170) p.setAttribute('data-ph-long', '');
+    for (const table of page.querySelectorAll<HTMLTableElement>('table')) if (!table.closest(OWN)) card(table);
+    // Last, so the rows that were just put away cost nothing.
+    dress(page);
   }
 }
 
@@ -230,6 +259,6 @@ export function startTidy(): () => void {
     if (--running) return;
     lists.clear(); columns.clear();
     document.querySelectorAll('[data-ph-host]').forEach(el => el.remove());
-    for (const name of ['data-ph-off', 'data-ph-off-part', 'data-ph-title', 'data-ph-column', 'data-ph-long', 'data-ph-print', 'data-ph-panel', 'data-ph-name', 'data-ph-dock']) document.querySelectorAll(`[${name}]`).forEach(el => el.removeAttribute(name));
+    for (const name of ['data-ph-off', 'data-ph-off-part', 'data-ph-title', 'data-ph-column', 'data-ph-long', 'data-ph-print', 'data-ph-panel', 'data-ph-name', 'data-ph-dock', 'data-ph-cards', 'data-ph-cell', 'data-ph-label']) document.querySelectorAll(`[${name}]`).forEach(el => el.removeAttribute(name));
   };
 }

@@ -35,7 +35,7 @@ html.phone-side:not(#_) {
   & .first-game .first-game-team { min-height: 108px; padding: 8px 4px; }
   & .first-game .first-game-status { margin-top: 6px; }
 }
-html.phone-side:not(#_) .ph-tab-boxscore:has(> .tm-banner) { --ph-note: 50px; & > .tm-banner { margin: 0; } }
+html.phone-side:not(#_) .ph-tab-boxscore:has(> .tm-banner) { --ph-note: 58px; & > .tm-banner { margin: 0; } }
 
 /* The coach's cards, in the phone's own look. */
 html.phone:not(#_) {
