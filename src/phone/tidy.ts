@@ -157,13 +157,23 @@ function dress(page: HTMLElement) {
       }
     }
   }
-  for (const table of page.querySelectorAll('table:not([data-ph-name])')) {
+  for (const table of page.querySelectorAll<HTMLTableElement>('table:not([data-ph-name])')) {
     const row = table.querySelector('tbody tr'), cells = row ? [...row.children] : [];
     if (cells.length < 3 || (cells[0] as HTMLTableCellElement).colSpan > 1) continue;
-    const first = text(cells[0]), second = text(cells[1]);
-    marks.push([table, 'data-ph-name', first.length < 4 && /^[\d.#▲▼–-]*$/.test(first) && !/^[\d.%+-]*$/.test(second) ? '2' : /[a-z]/i.test(first) ? '1' : '0']);
+    const first = text(cells[0]), second = text(cells[1]), ranked = text(table.tHead?.rows[table.tHead.rows.length - 1]?.cells[0] ?? cells[0]).length < 5;
+    marks.push([table, 'data-ph-name', ranked && first.length < 4 && /^[\d.#▲▼–-]*$/.test(first) && !/^[\d.%+-]*$/.test(second) ? '2' : /[a-z]/i.test(first) ? '1' : '0']);
   }
   for (const [el, name, value] of marks) el.setAttribute(name, value);
+}
+
+/** A wide table that nothing scrolls would push the whole page sideways: it scrolls by itself instead. */
+function scrolls(table: HTMLTableElement) {
+  if (table.hasAttribute('data-ph-scroll') || !visible(table) || table.hasAttribute('data-ph-cards')) return;
+  for (let box = table.parentElement; box; box = box.parentElement) {
+    if (box.matches(PAGE) || box.tagName === 'BODY') break;
+    if (/auto|scroll/.test(getComputedStyle(box).overflowX)) return;
+  }
+  if (table.offsetWidth > (table.parentElement?.clientWidth ?? 0) + 2) put(table, 'data-ph-scroll', true);
 }
 
 /** How wide each table with buttons in it is when nothing is squeezed. */
@@ -232,7 +242,7 @@ function tidy() {
       if (repeats(rows(list))) tidyList(list);
     }
     for (const p of page.querySelectorAll<HTMLElement>('p')) if (!p.hasAttribute('data-ph-long') && !p.closest(OWN) && !p.closest('article, blockquote, [role=dialog], button, li') && !p.querySelector('button, input, select') && (p.textContent?.length ?? 0) > 170) p.setAttribute('data-ph-long', '');
-    for (const table of page.querySelectorAll<HTMLTableElement>('table')) if (!table.closest(OWN)) card(table);
+    for (const table of page.querySelectorAll<HTMLTableElement>('table')) if (!table.closest(OWN)) { card(table); scrolls(table); }
     // Last, so the rows that were just put away cost nothing.
     dress(page);
   }
@@ -262,6 +272,6 @@ export function startTidy(): () => void {
     if (--running) return;
     lists.clear(); columns.clear(); dressed = new WeakSet();
     document.querySelectorAll('[data-ph-host]').forEach(el => el.remove());
-    for (const name of ['data-ph-off', 'data-ph-off-part', 'data-ph-title', 'data-ph-column', 'data-ph-long', 'data-ph-print', 'data-ph-panel', 'data-ph-name', 'data-ph-dock', 'data-ph-cards', 'data-ph-cell', 'data-ph-label']) document.querySelectorAll(`[${name}]`).forEach(el => el.removeAttribute(name));
+    for (const name of ['data-ph-off', 'data-ph-off-part', 'data-ph-title', 'data-ph-column', 'data-ph-long', 'data-ph-print', 'data-ph-panel', 'data-ph-name', 'data-ph-dock', 'data-ph-cards', 'data-ph-scroll', 'data-ph-cell', 'data-ph-label']) document.querySelectorAll(`[${name}]`).forEach(el => el.removeAttribute(name));
   };
 }
