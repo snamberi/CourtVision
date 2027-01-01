@@ -2644,7 +2644,7 @@ function App() {
 
         {tab === 'resignWaive' && !coachLocked && (
           <ResignWaivePage
-            league={league} extras={extras} controlledTeamId={managerId} summary={seasonSummary}
+            league={league} extras={extras} controlledTeamId={controlledTeamId} summary={seasonSummary}
             onChange={(l, e) => { setLeague(l); setExtras(e); }}
             onContinue={beginFreeAgencyPhase}
             onSelectPlayer={selectPlayer}
