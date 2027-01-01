@@ -6,7 +6,7 @@
       "path": "about.html",
       "nav": "About",
       "title": "About Court Vision: a free basketball GM and simulation game",
-      "description": "Court Vision is a free, browser-based pixel-art basketball management game with real NBA history, a full simulation engine, and seven game modes, from franchise GM to the 82-0 Challenge.",
+      "description": "Court Vision is a free, browser-based pixel-art basketball management game with real NBA history, a full simulation engine, and eight game modes, from franchise GM to the 82-0 Challenge.",
       "h1": "About Court Vision",
       "lead": "Court Vision is a free browser basketball management and simulation game developed by NinefoldVision. Its focus is letting you explore basketball decisions: build a roster, change a rotation, replay a historical matchup or follow a player’s career, then see how those choices play out possession by possession.",
       "sections": [
@@ -25,7 +25,8 @@
                 "**All-Time Draft.** Thirty teams, thirteen rounds, every player in history at his best: draft against AI GMs, then play the season. See the [All-Time Draft guide](guides/all-time-draft.html).",
                 "**Survival.** Keep a team competitive while defeated opponents claim players from your roster. Protect your Franchise Player and decide when to spend shields.",
                 "**Story Mode.** Follow Street to the League through basketball games, characters and decisions.",
-                "**Your Career.** Begin at age 13 and choose a route through youth basketball and professional opportunities. Compare all seven main modes in the [FAQ](faq.html)."
+                "**Your Career.** Begin at age 13 and choose a route through youth basketball and professional opportunities. Compare all eight main modes in the [FAQ](faq.html).",
+                "**College Coach.** Take over one of 16 college programs, recruit high school players, coach a 30-game season and a 16-team tournament, and send your best to the draft."
               ]
             }
           ]
@@ -92,7 +93,7 @@
           "blocks": [
             {
               "type": "p",
-              "text": "The built-in NBA history (statistics, awards and drafts) comes from [Basketball-Reference.com](https://www.basketball-reference.com/), compiled by Sumitro Datta in the [bball-reference-datasets](https://github.com/sumitrodatta/bball-reference-datasets) project. Champions, Finals MVPs, All-Star Game MVPs and Coaches of the Year come from [NBA.com](https://www.nba.com/news/history-all-time-awards). Player ratings, skill attributes and team names are Court Vision's own, computed from the statistics."
+              "text": "The built-in NBA history (statistics, awards and drafts) comes from [Basketball-Reference.com](https://www.basketball-reference.com/), compiled by Sumitro Datta in the [bball-reference-datasets](https://github.com/sumitrodatta/bball-reference-datasets) project. Champions, Finals MVPs, All-Star Game MVPs and Coaches of the Year come from [NBA.com](https://www.nba.com/news/history-all-time-awards). Each season's head coaches and their records are from Basketball-Reference.com, checked against Wikipedia's lists. Player ratings, skill attributes and team names are Court Vision's own, computed from the statistics."
             },
             {
               "type": "p",
@@ -1934,7 +1935,7 @@
       "path": "faq.html",
       "nav": "FAQ",
       "title": "Court Vision FAQ: game modes, saves, accounts and troubleshooting",
-      "description": "Learn how to play Court Vision, choose between seven basketball simulation modes, understand ratings and relics, back up saves, and manage accounts and privacy.",
+      "description": "Learn how to play Court Vision, choose between eight basketball simulation modes, understand ratings and relics, back up saves, and manage accounts and privacy.",
       "h1": "Frequently asked questions",
       "lead": "Choose a topic or search for a question. These answers explain the game available now, from your first franchise to protecting a long-running save. For a step-by-step franchise walkthrough, read [How to Play](how-to-play.html).",
       "sections": [
@@ -2012,7 +2013,7 @@
           "blocks": [
             {
               "type": "p",
-              "text": "The seven main menu choices are **Franchise, League Hunt, 82-0 Challenge, Career Mode, Survival, Story Mode and Your Career**. Franchise includes additional setups such as Rebuild Challenge and All-Time Draft. Some modes offer daily, weekly or difficulty variants."
+              "text": "The eight main menu choices are **Franchise, League Hunt, 82-0 Challenge, Career Mode, College Coach, Survival, Story Mode and Your Career**. Franchise includes additional setups such as Rebuild Challenge and All-Time Draft. Some modes offer daily, weekly or difficulty variants."
             },
             {
               "type": "p",
@@ -2087,6 +2088,24 @@
             {
               "type": "p",
               "text": "Read the options each season: this mode is about shaping a path over time, rather than using the Career Mode wheel to assemble a finished starting build."
+            }
+          ]
+        },
+        {
+          "category": "Game modes",
+          "h2": "How does College Coach work?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Pick one of 16 programs and sign for four seasons. Famous schools have better players and less patience; smaller ones give you time to build. Each year is 30 conference games, played one at a time or by the week, then a 16-team tournament where one loss ends it. You choose the starting five, the offense and defense, and what the week's practice is about."
+            },
+            {
+              "type": "p",
+              "text": "Recruiting runs all season. You have four actions a week for a board of 60 high school players: scout, call, send an assistant, or invite someone to campus, which works best in a week you win at home. Nobody comes without an offer, so offer first and spend your time on players whose wishes your program can meet. If you promise a starting job, keep it, or recruits stop believing you."
+            },
+            {
+              "type": "p",
+              "text": "Seniors leave every summer and your best younger players may go pro early. On draft night you see who picked them, and once a season you can send that class into one of your saved Franchise leagues before its playoffs. The talent in it is the same as in any other class, so it is fair for every team."
             }
           ]
         },

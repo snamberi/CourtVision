@@ -2089,7 +2089,7 @@ const EYES = [
 	item("eyes", "starEyes", "Disco eyes"),
 	item("eyes", "sharingan", "Basketball eyes"),
 	item("eyes", "blindfold", "Nap time mask"),
-	item("eyes", "voidFace", "Faceless void", OWNER),
+	item("eyes", "voidFace", "Empty stare", OWNER),
 	item("eyes", "glitchVisor", "Glitch visor", season("eyes", "glitchVisor")),
 	item("eyes", "snowGoggles", "Snow goggles", frozen("eyes", "snowGoggles")),
 	item("eyes", "lavaGoggles", "Lava goggles", inferno("eyes", "lavaGoggles"))

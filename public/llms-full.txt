@@ -21,7 +21,8 @@ Court Vision is a free browser basketball management and simulation game develop
 - **All-Time Draft.** Thirty teams, thirteen rounds, every player in history at his best: draft against AI GMs, then play the season. See the [All-Time Draft guide](https://courtvisiongame.com/guides/all-time-draft.html).
 - **Survival.** Keep a team competitive while defeated opponents claim players from your roster. Protect your Franchise Player and decide when to spend shields.
 - **Story Mode.** Follow Street to the League through basketball games, characters and decisions.
-- **Your Career.** Begin at age 13 and choose a route through youth basketball and professional opportunities. Compare all seven main modes in the [FAQ](https://courtvisiongame.com/faq.html).
+- **Your Career.** Begin at age 13 and choose a route through youth basketball and professional opportunities. Compare all eight main modes in the [FAQ](https://courtvisiongame.com/faq.html).
+- **College Coach.** Take over one of 16 college programs, recruit high school players, coach a 30-game season and a 16-team tournament, and send your best to the draft.
 
 ## How the simulation works
 
@@ -51,7 +52,7 @@ The game is free and has nothing to buy. The web version shows ads from Google: 
 
 ## Data and credits
 
-The built-in NBA history (statistics, awards and drafts) comes from [Basketball-Reference.com](https://www.basketball-reference.com/), compiled by Sumitro Datta in the [bball-reference-datasets](https://github.com/sumitrodatta/bball-reference-datasets) project. Champions, Finals MVPs, All-Star Game MVPs and Coaches of the Year come from [NBA.com](https://www.nba.com/news/history-all-time-awards). Player ratings, skill attributes and team names are Court Vision's own, computed from the statistics.
+The built-in NBA history (statistics, awards and drafts) comes from [Basketball-Reference.com](https://www.basketball-reference.com/), compiled by Sumitro Datta in the [bball-reference-datasets](https://github.com/sumitrodatta/bball-reference-datasets) project. Champions, Finals MVPs, All-Star Game MVPs and Coaches of the Year come from [NBA.com](https://www.nba.com/news/history-all-time-awards). Each season's head coaches and their records are from Basketball-Reference.com, checked against Wikipedia's lists. Player ratings, skill attributes and team names are Court Vision's own, computed from the statistics.
 
 Court Vision is an independent fan project. It is not affiliated with or endorsed by the NBA, its teams, its players or these data sources.
 
@@ -876,7 +877,7 @@ No. The browser version starts from the website. Installation is optional: the [
 
 ## What game modes are there, and how long do they take?
 
-The seven main menu choices are **Franchise, League Hunt, 82-0 Challenge, Career Mode, Survival, Story Mode and Your Career**. Franchise includes additional setups such as Rebuild Challenge and All-Time Draft. Some modes offer daily, weekly or difficulty variants.
+The eight main menu choices are **Franchise, League Hunt, 82-0 Challenge, Career Mode, College Coach, Survival, Story Mode and Your Career**. Franchise includes additional setups such as Rebuild Challenge and All-Time Draft. Some modes offer daily, weekly or difficulty variants.
 
 Short challenges can fit a brief session, while franchise management can continue for many seasons. Actual time depends on your device, how much you watch and how many decisions you make; menu time estimates are not limits.
 
@@ -909,6 +910,14 @@ Career Mode summarizes a whole playing career and evaluates its legacy. It is se
 Start a player at age 13 and choose his identity, position and playing style. Decisions shape training and the route through youth basketball, school, college and professional opportunities. Later choices include entering the draft and selecting contracts.
 
 Read the options each season: this mode is about shaping a path over time, rather than using the Career Mode wheel to assemble a finished starting build.
+
+## How does College Coach work?
+
+Pick one of 16 programs and sign for four seasons. Famous schools have better players and less patience; smaller ones give you time to build. Each year is 30 conference games, played one at a time or by the week, then a 16-team tournament where one loss ends it. You choose the starting five, the offense and defense, and what the week's practice is about.
+
+Recruiting runs all season. You have four actions a week for a board of 60 high school players: scout, call, send an assistant, or invite someone to campus, which works best in a week you win at home. Nobody comes without an offer, so offer first and spend your time on players whose wishes your program can meet. If you promise a starting job, keep it, or recruits stop believing you.
+
+Seniors leave every summer and your best younger players may go pro early. On draft night you see who picked them, and once a season you can send that class into one of your saved Franchise leagues before its playoffs. The talent in it is the same as in any other class, so it is fair for every team.
 
 ## How does Survival Mode work?
 
@@ -1078,10 +1087,12 @@ The biggest recent additions to Court Vision, newest first.
 
 ## Update 51.4 — Every Mode Counts
 
+- **New mode: College Coach.** Take over one of 16 programs, recruit high school stars and win in March. Four actions a week decide who picks you, and signing day reveals them one hat at a time. In June your players hear their names on draft night, and you can send that class into one of your own Franchise leagues.
+- **Real head coaches, every season.** Steve Kerr runs the 2016 Warriors, Phil Jackson the 1996 Bulls, and so on for every NBA team since 1946. They bring their real records and titles, and with historical rosters on, teams change coaches each summer the way they really did. The NBA archive has a page for each of them.
 - **Weekly standings.** One board for the whole game. Every finished run scores, winning it scores double, and Franchise and Career score season by season. Each mode counts up to a limit, so playing a few modes beats grinding one. First place on Monday wins the **Weekly Champion** title. See it under **Weekly**.
 - **Daily goals in Career.** Three new goals a day, met by any season you play in any of your careers. Each one pays trophies and weekly points, and never makes a player better.
 - **Today’s goals on the Play page.** Your Franchise and Career goals, side by side, with how far along you are. Franchise goals keep their XP and now add weekly points too.
-- **Playing, right away.** On a new device you choose Career or Franchise first. Career goes straight to building your player. Franchise asks for a team, and you’re watching its opening game a tap later. Picking a look or making an account can wait.
+- **Playing, right away.** On a new device you choose Career or Franchise first. Career goes straight to building your player. Franchise asks for a team, and you’re watching its opening game a tap later. When it ends, one button plays the next five games and opens trades. The coach’s tour is three stops now, with the rest there if you want it. Picking a look or making an account can wait.
 - **You always know what year it is.** Franchise seasons read 2025-26 everywhere, summers say Summer 2026, and the header shows your record, your place, the season and the date on every page. Draft years on player pages are right too.
 - **Your games, in the header.** Scroll through your last results, tap one for its box score, and see your chance to win the next one. The chance comes from playing that game over and over in the real engine. Turn the list off or make it longer under **Settings**.
 - **More league settings.** Game style, how often players get hurt, home court, fatigue, series length, the play-in, the trade deadline, All-Star Weekend, free agency days, the draft lottery and more, on one page.
@@ -1108,6 +1119,7 @@ The biggest recent additions to Court Vision, newest first.
 - **XP for the time you play.** Every mode pays about 4,000 XP an hour on the easiest difficulty and 5,000 on the hardest. Nobody’s level changes: the new pay counts from your next run.
 - **Equip best and Unequip all.** Fill your relic slots with the most luck you can have in one tap, this week’s relic included, or empty them, with an undo.
 - **God mode grew up.** With Sandbox on: take control of any team, follow a player and be the GM wherever they go, win or lose the next game, heal or injure anyone, hand an award to someone else, rewrite a box score, and force any trade on any day. Its games are played exactly like a normal league’s. A league that used god mode stays off the boards and earns no rewards.
+- **New looks in the closet.** About 50 pieces were redrawn from scratch with ideas of our own, like a shot clock suit, a popcorn vendor coat, basketball eyes, soft serve swirl hair and a confetti aura. You keep every piece you own, and each one still opens the same way. The gold trophy relic is The Golden Trophy Replica now.
 - **Relics, made simple.** Spins, your relics and the shop are three short pages with new pixel art, instead of one long one.
 - **Franchise and Career come first** on the Play page, with Ranked just below.
 - **Your daily chest, on the Play page.** The free chest (200 coins, 2 spins, relics and gems) and any spins you haven’t used are now one tap away.
@@ -1120,7 +1132,8 @@ The biggest recent additions to Court Vision, newest first.
 - **Fan fund.** From January, every GM can give coins to one shared pot a month. When it is full, everyone can pick up that month’s picture frame, whether they gave or not. Find it in the Relic Shop.
 - **Simpler pages.** Career, Franchise, 82-0, League Hunt, Survival, Story, Ranked, the community pages and Settings have pixel art banners, clearer buttons and less to scroll past. Rotation, Roster, Trade and Schedule show the main thing first, and the rest opens from a row.
 - **The Simulation Lab.** Short studies made with the game’s own engine: the 1996 Bulls against the 2017 Warriors, the greatest and worst teams ever, going 82-0, and every Finals replayed. The home page also says plainly what the game is.
-- **Fixes.** The weekly mission “Finish an All-Time Draft” now counts your drafts. Opening the game in the moment an update goes live no longer leaves a blank page. Coins you spend on one device stay spent on your others.
+- **Smaller saves.** A league that has run for years takes less space on your device, up to a third less between seasons.
+- **Fixes.** The header fits again when a download button shows, and a running simulation takes one line. Two-way deals end when a player changes teams, so nobody has more than two. Names like Đorđević show every letter in every look. The weekly mission “Finish an All-Time Draft” now counts your drafts. Opening the game in the moment an update goes live no longer leaves a blank page. Coins you spend on one device stay spent on your others.
 
 ## Update 51.3 — Career Dreams
 

@@ -18,7 +18,7 @@ export const FOCUS: Record<Focus, { name: string; blurb: string }> = {
   skills: { name: 'Skills', blurb: 'Everyone improves faster, now and next summer.' },
   defense: { name: 'Defense', blurb: 'Drills. Opponents shoot worse.' },
   fitness: { name: 'Conditioning', blurb: 'Fresh legs for the next games.' },
-  chemistry: { name: 'Chemistry', blurb: 'Five men who know each other.' },
+  chemistry: { name: 'Chemistry', blurb: 'Five starters who know each other.' },
 };
 const FRESH: Meters = { chem: 58, fit: 82, def: 52 };
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));

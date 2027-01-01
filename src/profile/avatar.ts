@@ -236,7 +236,7 @@ export const EYES: AvatarItem[] = [
   item('eyes', 'monocle', 'Monocle', lv(52)), item('eyes', 'eyepatch', 'Eye patch', lv(68)), item('eyes', 'skiGoggles', 'Ski goggles', lv(88)),
   item('eyes', 'cyberVisor', 'Cyber visor', lv(160)), item('eyes', 'scouter', 'Flip-up shades'), item('eyes', 'glowRed', 'Crimson eyes'), item('eyes', 'sparkle', 'Sparkle eyes'),
   item('eyes', 'starEyes', 'Disco eyes'), item('eyes', 'sharingan', 'Basketball eyes'), item('eyes', 'blindfold', 'Nap time mask'),
-  item('eyes', 'voidFace', 'Faceless void', OWNER),
+  item('eyes', 'voidFace', 'Empty stare', OWNER),
   item('eyes', 'glitchVisor', 'Glitch visor', season('eyes', 'glitchVisor')),
   item('eyes', 'snowGoggles', 'Snow goggles', frozen('eyes', 'snowGoggles')),
   item('eyes', 'lavaGoggles', 'Lava goggles', inferno('eyes', 'lavaGoggles')),
