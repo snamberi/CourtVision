@@ -8,7 +8,7 @@ const rival = '00000000-0000-4000-8000-000000000002';
 const owner = '00000000-0000-4000-8000-000000000003';
 const migrations = new URL('../../supabase/migrations/', import.meta.url);
 
-it('preserves hourly peaks and settled places with the official tie-break and account visibility', async () => {
+it('preserves hourly peaks and settled places with the official tie-break and account visibility', { tags: 'long' }, async () => {
   const db = new PGlite();
   try {
     await db.exec(`
@@ -74,4 +74,4 @@ it('preserves hourly peaks and settled places with the official tie-break and ac
   } finally {
     await db.close();
   }
-}, 20_000);
+});

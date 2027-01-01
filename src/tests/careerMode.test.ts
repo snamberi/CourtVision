@@ -213,7 +213,7 @@ describe('Career Mode', () => {
     expect(growth('finishing', 20, true, rng())).toBeGreaterThan(growth('finishing', 20, false, rng()));
   }, 120_000);
 
-  it('a whole career on autopilot: drafted, seasons recorded, never retired by the league, retires by 40', async () => {
+  it('a whole career on autopilot: drafted, seasons recorded, never retired by the league, retires by 40', { tags: 'long' }, async () => {
     const h = await loadHistoryForTests();
     const prime = primeOf(h, 'Kobe Bryant');
     let { league, extras } = generateFullLeague(21, 6, 10, 12, '2026');
@@ -254,7 +254,7 @@ describe('Career Mode', () => {
     expect(Math.max(...meta.years.map(y => y.overall))).toBeGreaterThan(meta.years[0].overall + 5);
     expect(meta.retired!.legacy).toBeGreaterThan(0);
     expect(meta.years.reduce((n, y) => n + y.stats.gamesPlayed, 0)).toBeGreaterThan(50);
-  }, 600_000);
+  });
 
   it('free agency offers and a trade request move him', async () => {
     const h = await loadHistoryForTests();
@@ -325,7 +325,7 @@ describe('Career Mode', () => {
     expect(hallOfFame(120)).toBe('first-ballot');
   }, 120_000);
 
-  it('a past draft: the 1984 class is real, and he is in it', async () => {
+  it('a past draft: the 1984 class is real, and he is in it', { tags: 'long' }, async () => {
     const h = await loadHistoryForTests();
     const built = buildHistoricalLeague(h, 1983, { realDevelopment: true, difficulty: 'normal', seed: 3 });
     let league = shortSeason(initializeCoaching(built.league, null));
@@ -342,7 +342,7 @@ describe('Career Mode', () => {
     expect(d.pick).not.toBeNull();
     expect(d.season).toBe('1984');
     expect(full.draftPicks.slice(0, 5).map(p => p.playerId)).toContain('Michael Jordan');
-  }, 300_000);
+  });
 
   it('a career player can be brought into a GM league (free agency, or a team), ratings past 99 intact', async () => {
     const h = await loadHistoryForTests();

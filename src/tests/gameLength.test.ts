@@ -41,8 +41,8 @@ describe('game length', () => {
   });
 
   const { league } = generateFullLeague(91, 4, 12, 6, '2026', { priorSeasons: false });
-  for (const [periods, minutes] of [[4, 4], [3, 16], [1, 30], [8, 6]] as const) {
-    it(`plays a whole ${periods} × ${minutes} game: minutes add up, scores reconcile`, () => {
+  it('plays a whole game of any length: minutes add up, scores reconcile', () => {
+    for (const [periods, minutes] of [[4, 4], [3, 16], [1, 30], [8, 6]] as const) {
       const settings = { ...league.settings, era: withGameLength(league.settings.era, periods, minutes) };
       for (const seed of [1, 2, 3]) {
         const g = simulateGame({ home: league.teams[0], away: league.teams[1], settings: { ...settings, seed } });
@@ -59,8 +59,8 @@ describe('game length', () => {
         }
         expect(g.homeScore).not.toBe(g.awayScore);
       }
-    });
-  }
+    }
+  });
 
   it('development counts minutes as if games were 48 minutes long', () => {
     const p = league.teams[0].seasons.find(s => s.age <= 22) ?? league.teams[0].seasons[0];

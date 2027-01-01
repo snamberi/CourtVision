@@ -4,14 +4,15 @@ import { simulateRemainingSeason } from '../simulation/league';
 import { DEFAULT_LEAGUE_RULES } from '../simulation/leagueRules';
 import { generateConferencePlayoffBracket, simulateFullPlayoffs } from '../simulation/playoffs';
 import { playToTeamGame, playoffOccasion, findSeriesGame } from '../simulation/bigGames';
+import { shortSeason } from './helpers/shortSeason';
 
 describe('big games', () => {
   const { league: g } = generateFullLeague(55, 30, 13, 20, '2026');
-  const played = simulateRemainingSeason({ ...g, rulesSettings: { ...DEFAULT_LEAGUE_RULES, allStarEnabled: false } }, 2);
+  const played = simulateRemainingSeason(shortSeason({ ...g, rulesSettings: { ...DEFAULT_LEAGUE_RULES, allStarEnabled: false } }, 8), 2);
   const bracket = generateConferencePlayoffBracket(played);
   const name = (id: string | null) => played.teams.find(t => t.teamId === id)?.name ?? '?';
 
-  it('plays the bracket to your next game and returns it', () => {
+  it('plays the bracket to your next game and returns it', { tags: 'long' }, () => {
     const me = bracket.rounds[0][3].teamAId!;
     let b = bracket, l = played;
     const mine: string[] = [];

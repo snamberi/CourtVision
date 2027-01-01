@@ -10,7 +10,7 @@ import { loadHistoryForTests } from './helpers/nbaHistoryFixture';
 
 afterEach(cleanup);
 
-it('shows real opponents and teammates from the selected historical league', async () => {
+it('shows real opponents and teammates from the selected historical league', { tags: 'long' }, async () => {
   const history = await loadHistoryForTests();
   const { league } = buildHistoricalLeague(history, 2015, { realDevelopment: true, difficulty: 'normal' });
   const matchup = league.schedule.find(game => game.homeTeamId === 'CLE' && game.awayTeamId === 'GSW')!;

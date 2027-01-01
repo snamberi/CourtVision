@@ -36,7 +36,7 @@ const options: HuntConfig = {
 const observation: Observation = { unit: 'season', key: '2026:season', season: '2026', detail: '', team: 'Team',
   stats: { 'avg.points': 40.5, 'avg.ast': 10, tpPct: 50, tpa: 19, games: 60 } };
 
-it('replays an imported Career build with its own attributes and fresh stats', async () => {
+it('replays an imported Career build with its own attributes and fresh stats', { tags: 'long' }, async () => {
   const data = historicalFixture();
   const base = prepareHunt(data, options);
   const identity = { name: 'Stephen Curry', pos: 'PG' as const, jersey: 7 };
@@ -79,7 +79,7 @@ it('replays an imported Career build with its own attributes and fresh stats', a
   const retired = retire(meta, data, player.season, player.age, player);
   expect(careerPlayerForHunt(retired).build).toEqual(snapshot.build);
   expect(careerPlayerForHunt({ ...retired, retiredBuild: undefined }).reconstructed).toBe(true);
-}, 60_000);
+});
 
 it('round-trips record challenges and tallies paired attempts and sole misses', () => {
   const preset = RECORD_CHALLENGES[2];
@@ -290,7 +290,7 @@ it('records intentional fouls, short trips and bonus free throws consistently in
   expect(bonusFouls).toBeGreaterThan(0);
 });
 
-it('uses the shared rare high-volume rule while preserving archived hunt settings', () => {
+it('uses the shared rare high-volume rule while preserving archived hunt settings', { tags: 'long' }, () => {
   const history = historicalFixture();
   const tuned = prepareHunt(history, { ...options, seasonGames: 0, performance: 'streaks-v1' });
   const standard = prepareHunt(history, { ...options, seasonGames: 0 });
@@ -316,7 +316,7 @@ it('uses the shared rare high-volume rule while preserving archived hunt setting
   }
   expect(nearest).toHaveLength(12);
   expect(nearest.some(attempts => attempts >= 20 && attempts <= 25)).toBe(true);
-}, 25_000);
+});
 
 it('can reach extreme shot volume and minutes on a seeded Curry night with fatigue still active', async () => {
   const history = historicalFixture();
@@ -341,7 +341,7 @@ describe('Seeded detailed versus rapid parity', () => {
   const playerId = base.league.teams[0].seasons[0].playerId;
   const world = { ...base, playerId, teamId: base.league.teams[0].teamId, start: 2026 } satisfies HuntWorld;
 
-  it('matches every full box score, injury roll and final fatigue over 256 paired games', () => {
+  it('matches every full box score, injury roll and final fatigue over 256 paired games', { tags: 'long' }, () => {
     for (let i = 0; i < 256; i++) {
       const settings = { ...base.league.settings, seed: i + 500, injuryFrequencyMultiplier: i % 2 ? 1 : 4 };
       const input = { home: base.league.teams[0], away: base.league.teams[1 + (i % 5)], settings };
@@ -349,9 +349,9 @@ describe('Seeded detailed versus rapid parity', () => {
       const rapid = simulateGame({ ...input, capture: 'box' });
       expect(rapid).toEqual({ ...full, topPlays: undefined, possessionLog: [] });
     }
-  }, 50_000);
+  });
 
-  it('preserves records, training, awards, playoff boxes and rollover for seeded seasons and careers', () => {
+  it('preserves records, training, awards, playoff boxes and rollover for seeded seasons and careers', { tags: 'long' }, () => {
     const condensed = (snapshot: typeof base.league) => ({
       teams: snapshot.teams,
       awards: snapshot.franchiseHistory?.at(-1)?.fullAwards,
@@ -378,7 +378,7 @@ describe('Seeded detailed versus rapid parity', () => {
         expect(condensed(rapid.league)).toEqual(condensed(detailed.league));
       }
     }
-  }, 70_000);
+  });
 
   it('loads a historical version, evaluates actual games and reconstructs the same result', async () => {
     const data = historicalFixture();

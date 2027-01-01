@@ -133,7 +133,7 @@ describe('deals', () => {
       for (const n of [2, 4, bench.length]) expect(aiAccepts(league, free, { teamAId: me.teamId, teamBId: star.teamId!, playersFromA: bench.slice(0, n), playersFromB: [star.playerId], picksFromA: seconds, picksFromB: [] }, me.teamId), `${star.playerId} for ${n} of ${me.teamId}`).toBe(false);
     }
   });
-  it('a deal the game suggests is accepted when you build it by hand, and a throw-in never spoils it', () => {
+  it('a deal the game suggests is accepted when you build it by hand, and a throw-in never spoils it', { tags: 'long' }, () => {
     let suggested = 0, thrown = 0;
     for (const me of league.teams.filter((_, i) => i % 7 === 0)) for (const target of byRating.filter((p, i) => i % 11 === 0 && p.teamId !== me.teamId).slice(0, 26)) {
       const them = target.teamId!;

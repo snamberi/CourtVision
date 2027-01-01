@@ -136,7 +136,7 @@ describe('favourites', () => {
     expect(wheelPool(h).some(c => c.id === fav.id)).toBe(true);
   }, 120_000);
 
-  it('League Hunt: the reels show your favourite more until you lock him, never in the Daily Legend', async () => {
+  it('League Hunt: the reels show your favourite more until you lock him, never in the Daily Legend', { tags: 'long' }, async () => {
     const h = await loadHistoryForTests();
     const pool = cardPool(h);
     const name = 'Tim Duncan';
@@ -152,5 +152,5 @@ describe('favourites', () => {
     const plain = shown({}), boosted = shown({ fav: favId });
     expect(boosted).toBeGreaterThan(plain);
     expect(newRun(h, 1, { fav: favId, daily: '2026-01-01' }).fav).toBeUndefined();
-  }, 120_000);
+  });
 });

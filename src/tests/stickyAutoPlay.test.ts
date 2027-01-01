@@ -29,7 +29,7 @@ describe('coach roster trims never try to cut a stuck player', () => {
 
 describe('Auto Play with stuck players in a historical league', () => {
   for (const forceRosters of [true, false]) {
-    it(`plays on with a player stuck to a team and one stuck to a player (historical rosters ${forceRosters ? 'on' : 'off'})`, async () => {
+    it(`plays on with a player stuck to a team and one stuck to a player (historical rosters ${forceRosters ? 'on' : 'off'})`, { tags: 'long' }, async () => {
       const h = await loadHistoryForTests();
       const start = 1963; // nine teams: the same two years as in a league of thirty, in a fraction of the time
       const built = buildHistoricalLeague(h, start, { realDevelopment: true, forceRosters, difficulty: 'normal', seed: 4 });
@@ -47,6 +47,6 @@ describe('Auto Play with stuck players in a historical league', () => {
         expect(mine.seasons.some(p => p.playerId === buddy.playerId)).toBe(true);
       }
       expect(league.teams.find(t => t.teamId === other)).toBeTruthy();
-    }, 600_000);
+    });
   }
 });

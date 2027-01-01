@@ -7,7 +7,7 @@ import { newPerfectRun, pickPlayer, pickCoach, categoryPool, rerollCategory, luc
 import { dailyPerfect } from '../perfect/storage';
 
 describe('Category Draft categories', () => {
-  it('has 100+ categories from real data, each big enough, tiered S to D', async () => {
+  it('has 100+ categories from real data, each big enough, tiered S to D', { tags: 'long' }, async () => {
     const h = await loadHistoryForTests();
     const cs = categories(h);
     expect(cs.length).toBeGreaterThanOrEqual(100);
@@ -44,7 +44,7 @@ describe('Category Draft categories', () => {
 });
 
 describe('Category Roll and Slot Spin', () => {
-  it('Category Roll: five starters from one category, the bench from a second, then a coach and a full season', async () => {
+  it('Category Roll: five starters from one category, the bench from a second, then a coach and a full season', { tags: 'long' }, async () => {
     const h = await loadHistoryForTests();
     let r = newPerfectRun(h, 'category', 777);
     expect(r.cat).toBeTruthy();
@@ -61,7 +61,7 @@ describe('Category Roll and Slot Spin', () => {
     expect(r.stage).toBe('done');
     const s = summary(r);
     expect(s.multiplier).toBe(categoryMultiplier(r));
-  }, 120000);
+  });
 
   it('Slot Spin rolls a new category for every pick and never repeats one', async () => {
     const h = await loadHistoryForTests();

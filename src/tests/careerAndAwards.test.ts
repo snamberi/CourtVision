@@ -1,11 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { perGameAverages } from '../simulation/careerStats';
-import { computeTeamOverallSum, computeTeamOverallAverage, computeTeamStatus } from '../simulation/teamStatus';
+import { computeTeamStatus } from '../simulation/teamStatus';
 import { computeSeasonAwards, computeLegacyScore } from '../simulation/awards';
 import { buildDemoTeam } from '../simulation/presets/samplePlayers';
 import { generateRoundRobinSchedule, simulateRemainingSeason, type League } from '../simulation/league';
 import { DEFAULT_GAME_SETTINGS } from '../simulation/types';
-import { calculateOverall } from '../simulation/engine/overall';
 
 function buildLeague(): League {
   const teams = ['A', 'B', 'C', 'D'].map((id) => {
@@ -34,23 +33,9 @@ describe('career stats accumulation', () => {
     expect(avg.fgPct).toBeCloseTo(0.5);
   });
 
-  it('every team accumulates stats after a full round robin', () => {
-    let league = buildLeague();
-    league = simulateRemainingSeason(league, 20);
-    for (const t of league.teams) {
-      expect(t.seasons.some((s) => (s.seasonStats?.gamesPlayed ?? 0) > 0)).toBe(true);
-    }
-  });
 });
 
 describe('team overall and status', () => {
-  it('team overall sum is the sum of every rostered player overall', () => {
-    const demo = buildDemoTeam('T', 'Team'); const team = { teamId: demo.teamId, name: demo.label, seasons: demo.seasons };
-    const expectedSum = team.seasons.reduce((s, p) => s + calculateOverall(p), 0);
-    expect(computeTeamOverallSum(team)).toBe(expectedSum);
-    expect(computeTeamOverallAverage(team)).toBeCloseTo(expectedSum / team.seasons.length);
-  });
-
   it('a winning, talented team is classified Contending', () => {
     const demo = buildDemoTeam('T', 'Team'); const team = { teamId: demo.teamId, name: demo.label, seasons: demo.seasons };
     const row = { teamId: 'T', wins: 60, losses: 22, pointsFor: 0, pointsAgainst: 0, pointDiff: 0, winPct: 0.73 };

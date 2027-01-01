@@ -57,7 +57,7 @@ describe('register perks migration', () => {
     expect((await db.query("select column_name as c from information_schema.columns where table_schema = 'public' and table_name = 'progress' order by ordinal_position")).rows.map(r => (r as { c: string }).c)).toEqual(['user_id', 'data', 'size', 'updated_at']);
     expect((await db.query('select data from public.progress')).rows).toEqual([{ data: { kept: 1 } }]);
   });
-  it('gives exactly the same GM awards with thinned marks, at about 13 rows a player', async () => {
+  it('gives exactly the same GM awards with thinned marks, at about 13 rows a player', { tags: 'long' }, async () => {
     // Twelve GMs over 14 months: some join late, one stops, days are missed. Awards are run both ways and compared.
     const start = Date.parse('2026-12-01T00:00:00Z'), days = 425, gms = 12;
     let seed = 7; const rand = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
@@ -87,5 +87,5 @@ describe('register perks migration', () => {
     expect(compared).toBeGreaterThan(80);
     const most = (await db.query<{ n: number }>('select max(n)::int as n from (select count(*) as n from cv_dev_private.gm_xp_marks group by user_id) x')).rows[0].n;
     expect(most).toBeLessThanOrEqual(13);
-  }, 60_000);
+  });
 });

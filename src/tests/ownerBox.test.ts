@@ -125,7 +125,7 @@ describe("Owner's Box", () => {
     expect(franchiseTimeline(moved!.r.league, extras, me).some(s => s.events.some(e => e.kind === 'move'))).toBe(true);
   });
 
-  it('a season as owner: profit booked, the GM graded, a new agenda; legacy and the Hall of Fame', () => {
+  it('a season as owner: profit booked, the GM graded, a new agenda; legacy and the Hall of Fame', { tags: 'long' }, () => {
     const start = startOwnership(base, extras, me);
     const hired = hireGm(start.league, start.extras, gmCandidates(start.league)[2]);
     const done = autoPlayOneSeason(shortSeason(hired.league), hired.extras, null, DEFAULT_AWARD_SETTINGS, 5);
@@ -145,7 +145,7 @@ describe("Owner's Box", () => {
     recordOwnerLegacy('save1', done.league);
     expect(loadOwnerRecords()).toHaveLength(1);
     expect(bestOwnerLegacy()).toBe(l.score);
-  }, 180_000);
+  });
 
   it('expansion: an approved city joins the smaller conference with a drafted roster', async () => {
     const { league, extras: ex } = startOwnership(base, extras, me);

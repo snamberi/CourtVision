@@ -4,7 +4,7 @@ import { autoPlayOneSeason } from '../simulation/autoPlay';
 import { DEFAULT_AWARD_SETTINGS } from '../components/LeagueSettingsPage';
 
 describe('autoPlayOneSeason', () => {
-  it('plays a full season end-to-end: schedule finishes, season advances, and a fresh schedule opens', () => {
+  it('plays a full season end-to-end: schedule finishes, season advances, and a fresh schedule opens', { tags: 'long' }, () => {
     const { league, extras } = generateFullLeague(11, 6, 10, 20, '2026');
     const controlledTeamId = league.teams[0].teamId;
 

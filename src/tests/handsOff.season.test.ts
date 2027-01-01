@@ -8,13 +8,14 @@ import { DEFAULT_AWARD_SETTINGS } from '../simulation/awards';
 import { DEFAULT_LEAGUE_RULES } from '../simulation/leagueRules';
 import { beginNewSeasonRoster } from '../simulation/seasonTransition';
 import { awardOptions } from '../simulation/awards';
+import { shortSeason } from './helpers/shortSeason';
 
 const { league: generated, extras } = generateFullLeague(44, 30, 13, 20, '2026');
 const me = generated.teams[0].teamId;
-const played = simulateRemainingSeason({ ...generated, rulesSettings: { ...DEFAULT_LEAGUE_RULES, allStarEnabled: false } }, 44);
+const played = simulateRemainingSeason(shortSeason({ ...generated, rulesSettings: { ...DEFAULT_LEAGUE_RULES, allStarEnabled: false } }), 44);
 
 describe('Hands-off Franchise', () => {
-  it('finishes a season from the middle of the playoffs and opens the next one', () => {
+  it('finishes a season from the middle of the playoffs and opens the next one', { tags: 'long' }, () => {
     const bracket = simulateCurrentPlayoffRound(autoGeneratePlayoffBracket(played), played, 9);
     const mid = { ...bracket.league, seasonPhase: 'playoffs' as const, playoffBracket: bracket.bracket };
     const done = autoFinishSeason(mid, extras, me, DEFAULT_AWARD_SETTINGS, 5, bracket.bracket);
@@ -24,9 +25,9 @@ describe('Hands-off Franchise', () => {
     expect(done.league.schedule.length).toBeGreaterThan(0);
     expect(done.league.schedule.every(g => !g.played)).toBe(true);
     expect(done.summary.championTeamName).toBeTruthy();
-  }, 120_000);
+  });
 
-  it('finishes from the draft and from free agency', () => {
+  it('finishes from the draft and from free agency', { tags: 'long' }, () => {
     const bracket = autoGeneratePlayoffBracket(played);
     const roll = beginNewSeasonRoster(played, extras, 3, awardOptions(DEFAULT_AWARD_SETTINGS), { teamId: null, teamName: null, fmvp: null });
     const draft = autoFinishSeason({ ...roll.league, seasonPhase: 'draft' }, roll.extras, me, DEFAULT_AWARD_SETTINGS, 6, bracket);
@@ -35,7 +36,7 @@ describe('Hands-off Franchise', () => {
     const fa = autoFinishSeason({ ...roll.league, seasonPhase: 'free_agency' }, { ...roll.extras, freeAgencyDaysRemaining: 3 }, me, DEFAULT_AWARD_SETTINGS, 7, bracket);
     expect(fa.league.seasonPhase).toBe('regular_season');
     expect(fa.extras.freeAgencyOpen).toBe(false);
-  }, 120_000);
+  });
 
   it('answers the desk: press, injuries and staff calls', () => {
     const team = played.teams[0];

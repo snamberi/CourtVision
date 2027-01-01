@@ -28,7 +28,7 @@ describe('scoring options', () => {
     expect(withScoringOptions(team.seasons, { 1: 'Someone Who Was Traded' })).toBe(team.seasons);
   });
 
-  it('the 1st option takes the most shots and the 2nd the next most, even as role players', () => {
+  it('the 1st option takes the most shots and the 2nd the next most, even as role players', { tags: 'long' }, () => {
     const scoringOptions = { 1: ranked[5].playerId, 2: ranked[8].playerId };
     const seasons = team.seasons.map(s => s.playerId === ranked[5].playerId || s.playerId === ranked[8].playerId ? exact(s, 34) : s);
     const league: League = { ...base, teams: base.teams.map(t => t.teamId === team.teamId ? { ...t, seasons, scoringOptions } : t) };

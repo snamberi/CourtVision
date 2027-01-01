@@ -53,7 +53,7 @@ async function finishedRun(seed = 7): Promise<{ h: Awaited<ReturnType<typeof loa
 }
 
 describe('a career for an 82-0 player', () => {
-  it('lists the ten with the MVP first, and builds the prime from the exact season', async () => {
+  it('lists the ten with the MVP first, and builds the prime from the exact season', { tags: 'long' }, async () => {
     const { h, run } = await finishedRun();
     const stars = squadStars(h, run);
     expect(stars).toHaveLength(10);
@@ -65,9 +65,9 @@ describe('a career for an 82-0 player', () => {
     expect(squadStars(h, { squad: ['made-up', stars[0].id], lines: {} })).toHaveLength(1);
     expect(squadStarLine(h, { cardId: stars[0].id, record: '78–4', champion: true })).toBe(`From your 78–4 82–0 team, the champions: ${stars[0].end} ${stars[0].name}`);
     expect(squadStarLine(h, undefined)).toBeNull();
-  }, 60_000);
+  });
 
-  it('is offered at the end of a run, for whichever player you pick', async () => {
+  it('is offered at the end of a run, for whichever player you pick', { tags: 'long' }, async () => {
     const { h, run } = await finishedRun();
     savePerfectRun(run);
     const onCareer = vi.fn();
@@ -80,7 +80,7 @@ describe('a career for an 82-0 player', () => {
     expect(onCareer).toHaveBeenCalledWith(expect.objectContaining({ cardId: stars[3].id, record: `${s.w}–${s.l}` }));
     fireEvent.click(screen.getByText('Play the Daily'));
     expect(JSON.parse(localStorage.getItem('cv-perfect-run')!)).toMatchObject({ daily: new Date().toISOString().slice(0, 10), stage: 'draft' });
-  }, 60_000);
+  });
 
   it('points to the Daily, then the weekly, then tomorrow', () => {
     const now = new Date('2026-12-30T21:40:00Z');

@@ -3,7 +3,7 @@ import { loadHistoryForTests } from './helpers/nbaHistoryFixture';
 import { newRun, draftBest, chooseFocus, playSeries, leaveShop } from '../hunt/run';
 
 describe('League Hunt scoring', () => {
-  it('real team-seasons score like real NBA games (not ~250 a night)', async () => {
+  it('real team-seasons score like real NBA games (not ~250 a night)', { tags: 'long' }, async () => {
     const h = await loadHistoryForTests();
     const totals: number[] = [];
     for (const seed of [1, 2, 3, 4, 5]) {
@@ -17,5 +17,5 @@ describe('League Hunt scoring', () => {
     const avg = totals.reduce((a, b) => a + b, 0) / totals.length;
     expect(avg).toBeGreaterThan(190);
     expect(avg).toBeLessThan(235);
-  }, 300_000);
+  });
 });

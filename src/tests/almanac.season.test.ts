@@ -4,12 +4,15 @@ import { simulateRemainingSeason } from '../simulation/league';
 import { generateConferencePlayoffBracket, simulateFullPlayoffs } from '../simulation/playoffs';
 import { beginNewSeasonRoster } from '../simulation/seasonTransition';
 import { computeFinalsMVP, computeSeasonAwards } from '../simulation/awards';
+import { shortSeason } from './helpers/shortSeason';
 import { almanacSeason, almanacSeasons, awardVote, compactBracket, voteRows } from '../simulation/almanac';
 
 describe('league almanac and awards night', () => {
+  const { league, extras } = generateFullLeague(52, 30, 13, 20, '2026');
+  const played = simulateRemainingSeason(shortSeason(league), 4);
+  const finished = simulateFullPlayoffs(generateConferencePlayoffBracket(played), played, 5);
+
   it('awards votes are deterministic, total 100 first-place votes, and shares fall in [0, 1]', () => {
-    const { league } = generateFullLeague(51, 30, 13, 20, '2026');
-    const played = simulateRemainingSeason(league, 3);
     const awards = computeSeasonAwards(played, { minGames: 5 });
     // The panel's saved vote decides the award.
     const saved = awards.votes!.mvp!;
@@ -29,9 +32,6 @@ describe('league almanac and awards night', () => {
   }, 60_000);
 
   it('archives a compact bracket and seeds, and builds a full page for a finished season', () => {
-    const { league, extras } = generateFullLeague(52, 30, 13, 20, '2026');
-    const played = simulateRemainingSeason(league, 4);
-    const finished = simulateFullPlayoffs(generateConferencePlayoffBracket(played), played, 5);
     const finals = finished.bracket.rounds.at(-1)![0];
     const champion = finished.league.teams.find(t => t.teamId === finished.bracket.championTeamId)!;
     const { league: next, extras: nextExtras } = beginNewSeasonRoster(finished.league, extras, 6, { minGames: 5 },
@@ -55,9 +55,6 @@ describe('league almanac and awards night', () => {
   }, 60_000);
 
   it('compactBracket strips box scores but keeps results', () => {
-    const { league } = generateFullLeague(53, 30, 13, 10, '2026');
-    const played = simulateRemainingSeason(league, 7);
-    const finished = simulateFullPlayoffs(generateConferencePlayoffBracket(played), played, 8);
     const small = compactBracket(finished.bracket);
     expect(JSON.stringify(small).length).toBeLessThan(JSON.stringify(finished.bracket).length / 20);
     expect(small.rounds.flat().map(s => s.winnerTeamId)).toEqual(finished.bracket.rounds.flat().map(s => s.winnerTeamId));

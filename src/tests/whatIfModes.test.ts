@@ -14,7 +14,7 @@ const find = (h: NbaHistory, name: string) => primeCard(h, cardPool(h).cards.fin
 describe('82-0 What If and Fun modes', () => {
   beforeEach(() => localStorage.clear());
 
-  it('All in Their Prime: every player at his career best (a tie keeps that year), only that year on the schedule', async () => {
+  it('All in Their Prime: every player at his career best (a tie keeps that year), only that year on the schedule', { tags: 'long' }, async () => {
     const h = await loadHistoryForTests();
     const roster = primeRoster(h, 'CHI@1996');
     for (const { then, prime } of roster) {
@@ -36,7 +36,7 @@ describe('82-0 What If and Fun modes', () => {
     const done = playToEnd(h, playToEnd(h, r, 'season'), 'playoffs');
     expect(done.stage).toBe('done');
     expect(done.playoffs.every(s => year.has(s.opp))).toBe(true);
-  }, 60000);
+  });
 
   it('Time Travel plays the real roster in another season; Rookie Year and Franchise Legends build their squads', async () => {
     const h = await loadHistoryForTests();

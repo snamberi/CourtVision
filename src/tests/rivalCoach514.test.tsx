@@ -43,7 +43,7 @@ describe('the coach on the other bench', () => {
     expect(plain.rivalMoves).toBeUndefined();
     expect(compactGameResult(one)).not.toHaveProperty('rivalMoves');
   });
-  it('only sits across from you, and can be switched off', () => {
+  it('only sits across from you, and can be switched off', { tags: 'long' }, () => {
     const mine = { ...league, coachingUserTeamId: a.teamId } as League;
     expect(rivalCoachId(mine, a.teamId, b.teamId)).toBe(b.teamId);
     expect(rivalCoachId(mine, b.teamId, a.teamId)).toBe(b.teamId);

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CareerMeta } from '../career/career';
 import type { ProgressBlob } from '../cloud/merge';
 import { handleSync } from '../../server/sync';
@@ -52,7 +52,8 @@ function onDevice(name: string) {
   h.careers = devs[name].careers;
 }
 const rng = (seed: number) => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-beforeEach(() => {
+/** A new account on three fresh devices. */
+function fresh() {
   for (const k of Object.keys(devs)) delete devs[k];
   current = ''; localStorage.clear(); h.careers = []; h.row = null; h.offline = false; clock = Date.parse('2026-12-24T00:00:00Z'); forgetEvents();
   globalThis.fetch = vi.fn(async (_u: unknown, init?: RequestInit) => {
@@ -63,7 +64,7 @@ beforeEach(() => {
     if (res.status !== 200) throw new Error(`server ${res.status} ${await res.clone().text()}`);
     return res;
   }) as typeof fetch;
-});
+}
 
 async function play(seed: number) {
   const r = rng(seed), names = ['phone', 'pc', 'tablet'];
@@ -96,7 +97,12 @@ const sorted = (v: unknown): unknown => Array.isArray(v) ? v.map(sorted).sort((a
 const cloud = () => h.row!.data as ProgressBlob;
 
 describe('three devices, one account, played and synced in any order', () => {
-  it.each(Array.from({ length: 40 }, (_, i) => i + 1001))('loses nothing and ends the same everywhere (mix %i)', async seed => {
+  it('loses nothing and ends the same everywhere, in forty mixes', { tags: 'long' }, async () => {
+    for (let seed = 1001; seed <= 1040; seed++) await mix(seed).catch(e => { e.message = `mix ${seed}: ${e.message}`; throw e; });
+  });
+
+  async function mix(seed: number) {
+    fresh();
     const p = await play(seed), saved = cloud(), vault = JSON.parse(saved.storage['cv-relics'] ?? '{"owned":{},"deliveries":{}}') as { owned: Record<string, number>; deliveries: Record<string, unknown> };
     expect([...p.relics].filter(id => !vault.owned[id])).toEqual([]);
     expect(Number(saved.storage['cv-street-best'] ?? 0)).toBe(p.street);
@@ -109,5 +115,5 @@ describe('three devices, one account, played and synced in any order', () => {
     expect(lost.length).toBeLessThanOrEqual(Math.max(0, p.best.size - 2));
     const [first, ...others] = p.names.map(n => { onDevice(n); return ['cv-your-career', 'cv-your-career-parked', 'cv-favorites', 'cv-relics', 'cv-street-best'].map(k => JSON.stringify(sorted(JSON.parse(localStorage.getItem(k) ?? 'null')))); });
     for (const other of others) expect(other).toEqual(first);
-  });
+  }
 });

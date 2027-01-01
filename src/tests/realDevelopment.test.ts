@@ -73,7 +73,7 @@ describe('Real Player Development', () => {
     expect(c2.training?.history.at(-1)?.text).toMatch(/Real Player Development/);
   }, 120_000);
 
-  it('with the toggle off, rollover uses Court Vision development and turning it back on resumes next rollover', () => {
+  it('with the toggle off, rollover uses Court Vision development and turning it back on resumes next rollover', { tags: 'long' }, () => {
     const { league, extras } = build(false);
     const curry = byName(league, extras, 'Stephen Curry');
     const next = beginNewSeasonRoster(league, extras, 99);
@@ -90,7 +90,7 @@ describe('Real Player Development', () => {
     expect(c3.real!.appliedSeason).toBe('2018');
     const adjustedTarget = realTargetFor(c3.real, 2018)!.ovr + (curry.real!.referenceOffset ?? 0);
     expect(Math.abs(legacyOverall(c3) - adjustedTarget)).toBeLessThanOrEqual(1);
-  }, 120_000);
+  });
 
   it('uses the real draft class and brings in late debuts at rollover', () => {
     const { league, extras } = build(true);

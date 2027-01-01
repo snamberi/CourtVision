@@ -111,7 +111,7 @@ describe('front office', () => {
     expect(watching.frontOffice!.offers).toEqual([]);
   });
 
-  it('never fires in Sandbox mode or with firing turned off', () => {
+  it('never fires in Sandbox mode or with firing turned off', { tags: 'long' }, () => {
     const doomed = (l: League): League => ({ ...l, frontOffice: { ...l.frontOffice!, security: 5, warned: true, seasonsWithTeam: 3,
       goals: [{ id: 'x', kind: 'title', label: 'Win it all', target: 0, weight: 3 }], goalsSeason: l.season } });
     const sandbox = endSeason(doomed({ ...over, settings: { ...over.settings, sandboxMode: true } }), extras, 41);

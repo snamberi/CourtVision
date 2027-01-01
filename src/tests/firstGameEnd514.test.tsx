@@ -27,7 +27,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('the end of the first game', () => {
-  it('shows the result when the first game ends, with one button that plays five more and opens trades', async () => {
+  it('shows the result when the first game ends, with one button that plays five more and opens trades', { tags: 'long' }, async () => {
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: /Franchise/ }, { timeout: 20_000 }));
     fireEvent.click(await screen.findByRole('button', { name: /^Los Angeles/ }, { timeout: 20_000 }));
@@ -43,5 +43,5 @@ describe('the end of the first game', () => {
     await waitFor(() => expect(asked.length).toBeGreaterThan(0), { timeout: 20_000 });
     // The tour doesn't get in the way of it.
     expect(screen.queryByText('Welcome, GM')).toBeNull();
-  }, 120_000);
+  });
 });

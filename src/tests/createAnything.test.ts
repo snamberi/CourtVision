@@ -158,7 +158,7 @@ describe('Career: Create Anything', () => {
     expect(Object.values(game.awayBox.players).reduce((total, line) => total + line.tov, 0)).toBeGreaterThanOrEqual(godLine.stl);
   });
 
-  it('multiplies the exact five-stat line by five after each completed career season', () => {
+  it('multiplies the exact five-stat line by five after each completed career season', { tags: 'long' }, () => {
     const initial = generateFullLeague(21, 4, 10, 6, '2026', { priorSeasons: false });
     const draft = autoPlayToDraft(initial.league, initial.extras, null, DEFAULT_AWARD_SETTINGS, 1);
     const prime = primeFromSandbox(sandboxBuild(120));

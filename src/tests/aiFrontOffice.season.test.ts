@@ -33,7 +33,7 @@ describe('AI front offices', () => {
     expect(computeTradeValue(prospect)).toBeGreaterThan(calculateOverall(prospect));
   });
 
-  it('AI trades make the buyer better today, never cost it one of its top five, are never lopsided, and nobody is flipped twice', () => {
+  it('AI trades make the buyer better today, never cost it one of its top five, are never lopsided, and nobody is flipped twice', { tags: 'long' }, () => {
     let league = weeks, extras: GMLeagueExtras = g.extras;
     let trades = 0;
     const moved = new Map<string, number>();
@@ -58,7 +58,7 @@ describe('AI front offices', () => {
     }
     expect(trades).toBeGreaterThan(0);
     expect([...moved.values()].every(n => n === 1)).toBe(true);
-  }, 300_000);
+  });
 
   it('free agency: thin rosters fill to 13, and teams with cap room add real depth', () => {
     const extras: GMLeagueExtras = { ...g.extras, freeAgencyOpen: true };

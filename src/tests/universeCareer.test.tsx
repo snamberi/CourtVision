@@ -19,7 +19,7 @@ import { deleteSave, getSave, listRestorePoints, listSaves, updateSave } from '.
 import { loadHistoryForTests } from './helpers/nbaHistoryFixture';
 import { loadChapterSeasons } from '../career/universeVault';
 
-it('drafts, plays and reloads a Universe rookie season with its league and box scores intact', async () => {
+it('drafts, plays and reloads a Universe rookie season with its league and box scores intact', { tags: 'long' }, async () => {
   const history = await loadHistoryForTests();
   const id = 'universe-rookie-test';
   const identity = { name: 'Universe Guard', pos: 'SG' as const, jersey: 8 };
@@ -173,4 +173,4 @@ it('drafts, plays and reloads a Universe rookie season with its league and box s
     await deleteCareer(successorId);
     await deleteSave(universeFranchiseId(successorId));
   }
-}, 120_000);
+});

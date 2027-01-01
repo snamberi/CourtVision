@@ -109,7 +109,7 @@ it('shows the preserved legacy record in the 82-0 hub and starts a tougher Daily
   expect(legacyPerfectWins(loadPerfectRecords())).toBe(67);
 }, 30_000);
 
-it('migrates an existing leaderboard without deleting records or admitting stale server rows', async () => {
+it('migrates an existing leaderboard without deleting records or admitting stale server rows', { tags: 'long' }, async () => {
   const db = new PGlite();
   try {
     await db.exec(`
@@ -133,4 +133,4 @@ it('migrates an existing leaderboard without deleting records or admitting stale
     ]);
     expect((await db.query(`select points from lb_club_weekly where week = '${PERFECT_HARD_FIRST_WEEK}'`)).rows).toEqual([{ points: 200 }]);
   } finally { await db.close(); }
-}, 30_000);
+});

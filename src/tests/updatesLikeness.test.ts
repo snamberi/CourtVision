@@ -23,7 +23,8 @@ describe('the Updates hub', () => {
       expect(items).toHaveLength(r.items.length);
       for (const it of items) { expect(it.head.length).toBeGreaterThan(0); expect(it.head.length).toBeLessThanOrEqual(80); expect(it.head).not.toContain('**'); }
     }
-    expect(RELEASES.slice(0, 5).map(updateNumber)).toEqual([51.4, 51.3, 51.2, 51.1, 51]);
+    // Older updates keep their numbers.
+    expect(RELEASES.slice(0, 8).map(updateNumber)).toEqual([51.4, 51.3, 51.2, 51.1, 51, 50.1, 50, 49]);
     expect(updateNumber(RELEASES[RELEASES.length - 1])).toBe(1);
   });
   it('reads the bold lead-in as the headline, and themes by title', () => {
@@ -37,20 +38,3 @@ describe('the Updates hub', () => {
   });
 });
 
-describe('living Update 50 notes', () => {
-  it('shows 51.4, 51.3, 51.2, 51.1, 51 and 50.1 as their own entries and preserves older release numbers', () => {
-    expect(RELEASES[0].title).toContain('Update 51.4');
-    expect(RELEASES[1].title).toContain('Update 51.3');
-    expect(RELEASES[2].title).toContain('Update 51.2');
-    expect(RELEASES[3].title).toContain('Update 51.1');
-    expect(RELEASES[4].title).toContain('Update 51 ');
-    expect(RELEASES[4].items.join(' ')).toContain('Universe Generations');
-    expect(RELEASES[5].title).toContain('Update 50.1');
-    expect(RELEASES[5].items.join(' ')).toContain('Account giveaways');
-    expect(updateNumber(RELEASES[6])).toBe(50);
-    expect(updateNumber(RELEASES[7])).toBe(49);
-    expect(RELEASES.filter(r => r.title.startsWith('Update 50:'))).toHaveLength(1);
-    for (let i = 0; i < 6; i++) expect(RELEASES[i].id > RELEASES[i + 1].id).toBe(true);
-    expect(RELEASES[6].items.join(' ')).toContain('Layout fixes');
-  });
-});

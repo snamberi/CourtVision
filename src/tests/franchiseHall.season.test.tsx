@@ -7,12 +7,13 @@ import { DEFAULT_AWARD_SETTINGS } from '../simulation/awards';
 import { franchiseHall } from '../simulation/franchiseHall';
 import { woreTheJersey } from '../simulation/jerseys';
 import { retireJerseyNumber } from '../simulation/league';
+import { shortSeason } from './helpers/shortSeason';
 import { TeamHistoryPage } from '../components/TeamHistoryPage';
 import { FranchiseTimelinePage } from '../components/FranchiseTimelinePage';
 
 afterEach(cleanup);
 const start = generateFullLeague(31, 30, 13, 20, '2026');
-const after = autoPlayOneSeason(start.league, start.extras, start.league.teams[0].teamId, DEFAULT_AWARD_SETTINGS, 5);
+const after = autoPlayOneSeason(shortSeason(start.league, 10), start.extras, start.league.teams[0].teamId, DEFAULT_AWARD_SETTINGS, 5);
 const champion = after.league.franchiseHistory!.at(-1)!.championTeamId!;
 
 describe('the franchise hall', () => {

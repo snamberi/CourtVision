@@ -5,7 +5,7 @@ import { buildSnapshot } from '../storage/universeIO';
 import { loadHistoryForTests } from './helpers/nbaHistoryFixture';
 
 describe('Load every real player', () => {
-  it('adds everyone who retired before the start, with real careers and honours', async () => {
+  it('adds everyone who retired before the start, with real careers and honours', { tags: 'long' }, async () => {
     const h = await loadHistoryForTests();
     const t0 = performance.now();
     const { league, extras } = buildHistoricalLeague(h, 2010, { realDevelopment: true, difficulty: 'normal', seed: 1, allPlayers: true });
@@ -32,7 +32,7 @@ describe('Load every real player', () => {
     const names = new Set<string>();
     for (const r of retired) { expect(names.has(r.playerId)).toBe(false); names.add(r.playerId); }
     for (const t of league.teams) for (const p of t.seasons) expect(names.has(p.playerId)).toBe(false);
-  }, 120_000);
+  });
 
   it('can load them into an existing league without duplicates', async () => {
     const h = await loadHistoryForTests();
@@ -46,7 +46,7 @@ describe('Load every real player', () => {
     expect(again).toHaveLength(0);
   }, 120_000);
 
-  it('saves them as references and rebuilds them on load', async () => {
+  it('saves them as references and rebuilds them on load', { tags: 'long' }, async () => {
     const h = await loadHistoryForTests();
     const { league, extras } = buildHistoricalLeague(h, 2005, { realDevelopment: true, difficulty: 'normal', seed: 3, allPlayers: true });
     const full = JSON.stringify(league.retiredPlayers).length;
@@ -69,5 +69,5 @@ describe('Load every real player', () => {
     // Edited in Sandbox: kept in the save.
     const edited = { ...league, retiredPlayers: league.retiredPlayers!.map(r => r.playerId === 'Larry Bird' ? { ...r, keepData: true } : r) };
     expect(buildSnapshot(edited, extras).league.retiredPlayers!.find(r => r.playerId === 'Larry Bird')!.finalSeasonData).toBeDefined();
-  }, 120_000);
+  });
 });

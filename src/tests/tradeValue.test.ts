@@ -37,7 +37,7 @@ describe('trade valuation', () => {
     expect(dirs).toContain('rebuilding');
   });
 
-  it('the AI market still completes deals that both sides accept', () => {
+  it('the AI market still completes deals that both sides accept', { tags: 'long' }, () => {
     const { league: base, extras } = generateFullLeague(13, 30, 13, 20, '2026');
     const league = simulateRemainingSeason(base, 13);
     let trades = 0;

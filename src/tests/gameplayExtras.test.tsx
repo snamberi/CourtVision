@@ -38,7 +38,7 @@ describe('gameplay extras', () => {
     expect(leaders).toBeGreaterThan(5);
   });
 
-  it('series preview and coach identity render for a real matchup', () => {
+  it('series preview and coach identity render for a real matchup', { tags: 'long' }, () => {
     const finished = simulateRemainingSeason(league, 5);
     const bracket = generateConferencePlayoffBracket(finished);
     const series = bracket.rounds.flat().find(s => s.teamAId && s.teamBId)!;

@@ -42,14 +42,6 @@ describe('every colour and font in the stylesheets is themeable', () => {
 });
 
 describe('themes', () => {
-  it('all visual skins keep data and action text readable', () => {
-    expect(Object.keys(THEME_SKINS).sort()).toEqual(THEMES.map(t => t.id).sort());
-    for (const [id, s] of Object.entries(THEME_SKINS)) {
-      for (const [a, b] of [[s.text, s.panel], [s.muted, s.panel], [s.text, s.raised], [s.onAccent, s.accent]]) {
-        expect(contrast(a, b), `${id}: ${a} on ${b}`).toBeGreaterThanOrEqual(4.5);
-      }
-    }
-  });
   const core = { bg: 'bg-060a12', panel: 'bg-13213a', text: 'fg-f3f6fb', dim: 'fg-b6c4d6', court: 'fg-fff6e2', button: 'any-ff9a3a', buttonText: 'fg-211709', good: 'any-6fe39a', bad: 'any-ff7a70' };
   const m = (id: string, key: string) => { const t = THEMES.find(x => x.id === id)!; const i = key.indexOf('-'); return mapColor(t, key.slice(0, i) as never, key.slice(i + 1)); };
 
@@ -58,22 +50,22 @@ describe('themes', () => {
     for (const k of Object.values(core)) expect(m('original', k)).toBe(k.slice(k.indexOf('-') + 1));
   });
 
-  for (const t of THEMES.filter(x => x.id !== 'original')) {
-    it(`${t.name}: text is readable, buttons are readable, good and bad keep their colours`, () => {
+  it('in every theme text and buttons are readable, and good and bad keep their colours', () => {
+    for (const t of THEMES.filter(x => x.id !== 'original')) {
       const c = Object.fromEntries(Object.entries(core).map(([k, v]) => [k, m(t.id, v)]));
-      expect(contrast(c.text, c.panel)).toBeGreaterThanOrEqual(7);
-      expect(contrast(c.court, c.bg)).toBeGreaterThanOrEqual(7);
-      expect(contrast(c.dim, c.panel)).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(c.buttonText, c.button)).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(c.button, c.bg)).toBeGreaterThanOrEqual(3);
-      expect(family(analyse(parseHex(c.bad)).h)).toBe('red');
-      expect(c.good).not.toBe(c.bad);
+      expect(contrast(c.text, c.panel), t.name).toBeGreaterThanOrEqual(7);
+      expect(contrast(c.court, c.bg), t.name).toBeGreaterThanOrEqual(7);
+      expect(contrast(c.dim, c.panel), t.name).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(c.buttonText, c.button), t.name).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(c.button, c.bg), t.name).toBeGreaterThanOrEqual(3);
+      expect(family(analyse(parseHex(c.bad)).h), t.name).toBe('red');
+      expect(c.good, t.name).not.toBe(c.bad);
       // Every palette colour gets a value, and alpha is kept.
       const css = themeCss(t.id);
       for (const k of PALETTE) expect(css).toContain(`--c-${k}:`);
       expect(m(t.id, 'shadow-00000080').length).toBe(9);
-    });
-  }
+    }
+  });
 });
 
 describe('looks on the Level Road', () => {
@@ -168,6 +160,7 @@ describe('picking a look', () => {
 describe('light and dark variants', () => {
   afterEach(() => { cleanup(); localStorage.clear(); applyTheme('original'); });
   it('all palettes keep text, muted text and actions readable', () => {
+    expect(Object.keys(THEME_SKINS).sort()).toEqual(THEMES.map(t => t.id).sort());
     for (const t of THEMES) for (const mode of ['light','dark'] as const) {
       const s = skinForMode(t.id, mode);
       for (const [a,b] of [[s.text,s.panel],[s.muted,s.panel],[s.text,s.raised],[s.onAccent,s.accent]]) expect(contrast(a,b), `${t.id} ${mode}: ${a} / ${b}`).toBeGreaterThanOrEqual(4.5);

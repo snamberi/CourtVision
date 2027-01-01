@@ -10,7 +10,7 @@ import { newPerfectRun, categoryLocked, rerollCategory, pickPlayer, categoryPool
 import { decodeDuel, encodeDuel } from '../retention/duel';
 
 describe('Daily Grid', () => {
-  it('builds the same grid all day: three teams, three columns from different groups, every square answerable', async () => {
+  it('builds the same grid all day: three teams, three columns from different groups, every square answerable', { tags: 'long' }, async () => {
     const h = await loadHistoryForTests();
     for (const day of ['2027-03-10', '2027-03-11', '2027-04-01']) {
       const a = dailyGrid(h, day), b = dailyGrid(h, day);

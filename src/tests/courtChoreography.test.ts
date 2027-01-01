@@ -42,7 +42,7 @@ describe('court choreography', () => {
     expect(near.length).toBeGreaterThanOrEqual(3);
   });
 
-  it('moves continuously: nobody outruns a sprint between neighbouring frames (no teleporting)', () => {
+  it('moves continuously: nobody outruns a sprint between neighbouring frames (no teleporting)', { tags: 'long' }, () => {
     for (let i = 1; i < 40; i++) {
       const fs = frames(i, 240), seconds = replayDuration(log[i]) / 1000 / 240;
       for (let k = 1; k < fs.length; k++) for (const p of fs[k].players) {
