@@ -161,7 +161,7 @@ function dress(page: HTMLElement) {
     const row = table.querySelector('tbody tr'), cells = row ? [...row.children] : [];
     if (cells.length < 3 || (cells[0] as HTMLTableCellElement).colSpan > 1) continue;
     const first = text(cells[0]), second = text(cells[1]), ranked = text(table.tHead?.rows[table.tHead.rows.length - 1]?.cells[0] ?? cells[0]).length < 5;
-    marks.push([table, 'data-ph-name', ranked && first.length < 4 && /^[\d.#▲▼–-]*$/.test(first) && !/^[\d.%+-]*$/.test(second) ? '2' : /[a-z]/i.test(first) ? '1' : '0']);
+    marks.push([table, 'data-ph-name', ranked && first.length < 4 && /^[\d.#▲▼–-]*$/.test(first) && /[a-z]{2}/i.test(second) ? '2' : /[a-z]/i.test(first) ? '1' : '0']);
   }
   for (const [el, name, value] of marks) el.setAttribute(name, value);
 }
