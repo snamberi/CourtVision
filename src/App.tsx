@@ -653,6 +653,8 @@ function App() {
     };
   }, []);
 
+  const [godFocus, setGodFocus] = useState<import('./components/GodTools').GodFocus | null>(null); // the god mode tool another page sent you to
+  useEffect(() => { if (tab !== 'sandbox' && tab !== 'editor') setGodFocus(null); }, [tab]);
   const selectPlayer = (id: string) => {
     if (tab !== 'editor' && tab !== 'playerDevelopment') setProfileReturn({ saveId: activeSaveId, tab });
     setSelectedPlayerId(id);
@@ -1791,7 +1793,9 @@ function App() {
     } else if (freeAgentSeason) {
       setExtras((e) => ({ ...e, freeAgents: e.freeAgents.map((s) => (s.playerId === next.playerId ? next : s)) }));
     } else if (draftProspectEntry) {
-      setExtras((e) => ({ ...e, draftClass: e.draftClass.map((p) => (p.playerId === next.playerId ? { ...p, trueSeason: next } : p)) }));
+      // A real class is built again on draft day, unless this says you changed it.
+      setExtras((e) => ({ ...e, draftClass: e.draftClass.map((p) => (p.playerId === next.playerId ? { ...p, trueSeason: next } : p)),
+        ...(league.historical && !e.draftDayOpen ? { godDraft: { ...e.godDraft, kept: draftProspectEntry.trueSeason.season } } : {}) }));
     } else if (retiredRecord) {
       setLeague((l) => ({
         ...l,
@@ -2385,11 +2389,11 @@ function App() {
         <Suspense fallback={<p className="empty-state page-loading" role="status">Loading…</p>}>
         {gmLocked && <section className="locker-bay"><h2>AI coaching</h2><p>Your staff handles this screen while you’re the GM.</p><button onClick={() => setTab('gmOffice')}>Open Front Office</button></section>}
         {coachLocked && <CoachOnlyNotice onOpenSettings={() => { setLeagueSettingsSub('rules'); setTab('leagueSettings'); }} />}
-        {tab === 'teamProfile' && <GodTeamActions league={league} teamId={viewedTeamId} controlledTeamId={controlledTeamId} onLeague={setLeague} onTakeTeam={takeControl} onToast={pushToast} />}
+        {tab === 'teamProfile' && <GodTeamActions league={league} teamId={viewedTeamId} controlledTeamId={controlledTeamId} onLeague={setLeague} onTakeTeam={takeControl} onToast={pushToast} onMakePlayer={id => { setGodFocus({ tool: 'player', teamId: id }); setTab('sandbox'); }} />}
         {tab === 'injuries' && controlledTeamId && <GodTeamActions league={league} teamId={controlledTeamId} controlledTeamId={controlledTeamId} onLeague={setLeague} onTakeTeam={takeControl} onToast={pushToast} />}
         {tab === 'awards' && godModeOn(league) && <div className="god-bar"><span className="god-tag">God mode</span><button type="button" onClick={() => setTab('sandbox')}>Change an award winner</button></div>}
         {tab === 'teamProfile' && <TeamProfilePage league={league} extras={extras} teamId={viewedTeamId} onSelectPlayer={selectPlayer} />}
-        {tab === 'sandbox' && <SandboxPage enabled={sandboxMode} league={league} extras={extras} onChange={(l, e) => { setLeague(l); setExtras(e); }} onToast={pushToast} controlledTeamId={controlledTeamId} onTakeTeam={takeControl} onOpenGame={id => { setViewedGameId(id); setBoxscoreSource('league'); setWatchNextResult(false); setTab('boxscore'); }} onToggle={() => { if (sandboxMode) { setSandboxMode(false); setTab('sandbox'); } else setConfirmation('sandbox'); }} />}
+        {tab === 'sandbox' && <SandboxPage enabled={sandboxMode} focus={godFocus} onOpenPlayer={selectPlayer} league={league} extras={extras} onChange={(l, e) => { setLeague(l); setExtras(e); }} onToast={pushToast} controlledTeamId={controlledTeamId} onTakeTeam={takeControl} onOpenGame={id => { setViewedGameId(id); setBoxscoreSource('league'); setWatchNextResult(false); setTab('boxscore'); }} onToggle={() => { if (sandboxMode) { setSandboxMode(false); setTab('sandbox'); } else setConfirmation('sandbox'); }} />}
         {confirmation && <ConfirmationDialog title={confirmation === 'sandbox' ? 'Enable Sandbox Mode?' : 'Return to Main Menu?'} confirmLabel={confirmation === 'sandbox' ? 'Enable Sandbox' : 'Save & Exit'} onCancel={() => setConfirmation(null)} onConfirm={async () => {
           if (confirmation === 'sandbox') { setSandboxMode(true); setConfirmation(null); }
           else { await returnToMenu(); setConfirmation(null); }
@@ -2543,6 +2547,7 @@ function App() {
                 league={league} extras={extras} controlledTeamId={managerId}
                 onChange={(l, e) => { setLeague(l); setExtras(e); }} onSelectPlayer={selectPlayer}
               />
+              {godModeOn(league) && <div className="god-bar"><span className="god-tag">God mode</span><button type="button" onClick={() => { setGodFocus({ tool: 'player' }); setTab('sandbox'); }}>Make a player</button></div>}
               {!league.rebuildChallenge && <Suspense fallback={null}><CareerImportPanel league={league} extras={extras} allowTeams={sandboxMode} onChange={(l, e) => { setLeague(l); setExtras(e); }} onToast={pushToast} /></Suspense>}</>
         )}
 
@@ -2557,7 +2562,7 @@ function App() {
                 <ClassStrengthStart label={league.universe ? 'Create the next prospect' : 'Create Universe prospect'} onStart={strength => void startUniverseFromDraft(strength)} />
               </details>}<DraftPage key={activeSaveId} recallKey={activeSaveId ? `${activeSaveId}:scouting` : undefined}
                 league={league} extras={extras} controlledTeamId={league.settings.coachOnly && managerId ? '__spectator__' : managerId}
-                onChange={(l, e) => { setLeague(l); setExtras(e); }} onSelectPlayer={selectPlayer}
+                onChange={(l, e) => { setLeague(l); setExtras(e); }} onSelectPlayer={selectPlayer} onToast={pushToast}
                 summerLeagueReady={canPlaySummerLeague(league, extras)} onOpenSummerLeague={() => setTab('summerLeague')}
               /></>
         )}

@@ -11,6 +11,7 @@ import type { HistoricalLeagueMeta } from './historicalLeague';
 import { NBA_HISTORY_DATASET } from './datasetInfo';
 import { buildRealPlayer, type RealPlayerSeed } from './realPlayers';
 import { appendHistoryEvent } from '../simulation/playerHistory';
+import { madeByYou } from '../simulation/rookieEligibility';
 
 /* Season-rollover hooks for historical leagues: the real draft class for this offseason and players whose real NBA
  * debut comes this season (drafted earlier, e.g. stashed overseas). Pure and synchronous so manual progression and
@@ -101,8 +102,8 @@ export function applyHistoricalRosters(league: League, extras: GMLeagueExtras, c
     if (t.teamId === userTeamId || !plan[t.teamId]) return t;
     const kept: PlayerSeason[] = [];
     for (const p of t.seasons) {
-      // Imported (sandbox) and stuck players are outside the real rosters: they stay where they are.
-      if (p.importedFrom || p.stick) { kept.push(p); placed.add(p.playerId); continue; }
+      // Imported and made (sandbox) players and stuck ones are outside the real rosters: they stay where they are.
+      if (p.importedFrom || p.stick || madeByYou(p)) { kept.push(p); placed.add(p.playerId); continue; }
       const goes = p.real ? target.get(p.real.id) : undefined;
       if (goes === t.teamId) { kept.push(p); placed.add(p.playerId); }
       else if (!goes) { delete contracts[p.playerId]; released.push(appendHistoryEvent({ ...offTwoWay(p), teamId: null }, 'waived', `Released by ${t.name} (not on the real ${endYear} roster)`, t.teamId)); }

@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useId, useMemo, useState, type ReactNode } from 'react';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
 import type { GameResult } from '../simulation/boxscore';
@@ -12,7 +12,14 @@ import { INJURY_LENGTHS, editBoxScore, editedResult, editsForScore, godModeOn, h
 import { plural } from '../lib/humanize';
 import { Fold, FoldList } from './page/Fold';
 import { PixelIcon } from './PixelIcon';
+import { formatDraftYear } from '../simulation/calendar';
+import { draftOnNow, waitingFor } from '../simulation/godDraft';
 import './godTools.css';
+
+// The makers come with the god mode page only: this file's buttons are on every team's and player's page.
+const MakePlayer = lazy(() => import('./god/MakePlayer').then(m => ({ default: m.MakePlayer })));
+const ProspectTools = lazy(() => import('./god/DraftEditor').then(m => ({ default: m.ProspectTools })));
+const DraftEditor = lazy(() => import('./god/DraftEditor').then(m => ({ default: m.DraftEditor })));
 
 type Toast = (text: string, tone?: 'success' | 'error' | 'info') => void;
 const say = (e: unknown) => e instanceof Error ? e.message : String(e);
@@ -26,10 +33,10 @@ function Row({ children }: { children: ReactNode }) { return <div className="god
 
 /* ------------------------------------------------------------ on a team's page */
 
-interface TeamActions { league: League; teamId: string; controlledTeamId: string | null; onLeague: (league: League) => void; onTakeTeam: (teamId: string) => void; onToast: Toast }
+interface TeamActions { onMakePlayer?: (teamId: string) => void; league: League; teamId: string; controlledTeamId: string | null; onLeague: (league: League) => void; onTakeTeam: (teamId: string) => void; onToast: Toast }
 
 /** God mode's buttons on any team's page: run it, decide its next game, heal everyone. */
-export function GodTeamActions({ league, teamId, controlledTeamId, onLeague, onTakeTeam, onToast }: TeamActions) {
+export function GodTeamActions({ league, teamId, controlledTeamId, onLeague, onTakeTeam, onToast, onMakePlayer }: TeamActions) {
   const team = league.teams.find(t => t.teamId === teamId);
   if (!godModeOn(league) || !team) return null;
   const mine = teamId === controlledTeamId, hurt = team.seasons.filter(p => league.injuries?.[p.playerId]);
@@ -37,6 +44,7 @@ export function GodTeamActions({ league, teamId, controlledTeamId, onLeague, onT
     <span className="god-tag">God mode</span>
     {mine ? <b>You run this team</b> : <button type="button" className="primary" onClick={() => onTakeTeam(teamId)}>Take control of this team</button>}
     <NextGameChoice league={league} teamId={teamId} onLeague={onLeague} />
+    {onMakePlayer && <button type="button" onClick={() => onMakePlayer(teamId)}>Make a player for this team</button>}
     {hurt.length > 0 && <button type="button" onClick={() => { onLeague(healPlayers(league, hurt.map(p => p.playerId))); onToast(`${plural(hurt.length, 'player')} healed.`, 'success'); }}>Heal {hurt.length === 1 ? hurt[0].playerId : `all ${hurt.length} injured`}</button>}
   </section>;
 }
@@ -71,15 +79,17 @@ export function GodPlayerActions({ league, playerId, onLeague, onToast }: Player
 
 interface PanelProps {
   league: League; extras: GMLeagueExtras; controlledTeamId: string | null;
-  onChange: (league: League, extras: GMLeagueExtras) => void; onTakeTeam: (teamId: string) => void; onOpenGame: (gameId: string) => void; onToast: Toast;
+  onChange: (league: League, extras: GMLeagueExtras) => void; onTakeTeam: (teamId: string) => void; onOpenGame: (gameId: string) => void; onOpenPlayer: (playerId: string) => void; onToast: Toast;
+  /** A tool to open on, when another page sent you here. */ focus?: GodFocus | null;
 }
+export interface GodFocus { tool: 'player' | 'prospect' | 'draft'; teamId?: string }
 
 /** Every god mode tool in one place, on the God mode page. */
-export function GodPanel({ league, extras, controlledTeamId, onChange, onTakeTeam, onOpenGame, onToast }: PanelProps) {
+export function GodPanel({ league, extras, controlledTeamId, onChange, onTakeTeam, onOpenGame, onOpenPlayer, onToast, focus }: PanelProps) {
   const names = useId();
   const [target, setTarget] = useState(''), [follow, setFollowName] = useState(''), [hurt, setHurt] = useState(''), [games, setGames] = useState(7), [nextTeam, setNextTeam] = useState(controlledTeamId ?? league.teams[0]?.teamId ?? '');
   if (!godModeOn(league)) return league.online ? <p className="hint-text">Online leagues have other GMs in them, so god mode's tools stay off here.</p> : null;
-  const set = (next: League) => onChange(next, extras);
+  const set = (next: League) => onChange(next, extras), make = { league, extras, controlledTeamId, onChange, onOpenPlayer, onToast }, waiting = waitingFor(extras).length;
   const team = (id: string | null | undefined) => league.teams.find(t => t.teamId === id);
   const followed = league.god?.follow, his = teamOfPlayer(league, followed);
   const inLeague = (id: string) => !!teamOfPlayer(league, id);
@@ -103,6 +113,12 @@ export function GodPanel({ league, extras, controlledTeamId, onChange, onTakeTea
         <Row><label>Player <input list={names} value={follow} placeholder="Type a name" onChange={e => setFollowName(e.target.value)} /></label>
           <button type="button" className="primary" disabled={!inLeague(follow) || follow === followed} onClick={() => { set(setFollow(league, follow)); onToast(`You follow ${follow} now.`, 'success'); setFollowName(''); }}>Follow</button></Row>
       </Fold>
+      <Fold title="Make a player" icon="forge" note="For any team, or free agency" open={focus?.tool === 'player'}>
+        <Suspense fallback={null}><MakePlayer kind="player" teamId={focus?.teamId} {...make} /></Suspense></Fold>
+      <Fold title="Make a prospect" icon="dream" note={waiting ? `${plural(waiting, 'prospect')} waiting for a later draft` : 'For this year’s draft, or a later one'} open={focus?.tool === 'prospect'}>
+        <Suspense fallback={null}><ProspectTools {...make} /></Suspense></Fold>
+      <Fold title="Edit the draft" icon="podium" note={`The ${formatDraftYear(draftOnNow(league, extras))} prospects and the pick order`} open={focus?.tool === 'draft'}>
+        <Suspense fallback={null}><DraftEditor {...make} /></Suspense></Fold>
       <Fold title="Decide the next game" icon="whistle" note={decided.length ? decided.map(([id, r]) => `${team(id)?.name}: ${r === 'win' ? 'win' : 'loss'}`).join(', ') : 'Everything is played fair'}>
         <p>The game is still played, with a real box score. It just ends the way you say.</p>
         <Row><label>Team <select value={nextTeam} onChange={e => setNextTeam(e.target.value)}>{league.teams.map(t => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}</select></label>

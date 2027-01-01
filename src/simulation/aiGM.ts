@@ -13,6 +13,7 @@ import { asksForUntouchable, isUntouchable, keepUntouchables } from './untouchab
 import { playerPrice } from './pricing';
 import { computeStandings } from './league';
 import type { PositionSuitability } from './types';
+import { madeByYou } from './rookieEligibility';
 import { primaryPosition } from './teamStatus';
 import { calculateOverall } from './engine/overall';
 import { perceivedPotential } from './scouting';
@@ -527,18 +528,21 @@ export function teamOnTheClock(league: League, extras: GMLeagueExtras): string |
  * blindly stacking the position they already have quality depth at (this was the one place that didn't). */
 function bestAvailableProspect(league: League, extras: GMLeagueExtras, team?: LeagueTeam | null): DraftProspect | null {
   if (extras.draftClass.length === 0) return null;
-  // Historical rosters: a team takes the player it really drafted, else the next real pick still on the board.
-  if (league.historical?.forceRosters) {
-    const real = extras.draftClass.filter(p => p.trueSeason.draftPick != null && p.trueSeason.draftYear === league.season);
-    const ours = real.filter(p => team && p.trueSeason.draftTeamId === team.teamId).sort((a, b) => a.trueSeason.draftPick! - b.trueSeason.draftPick!)[0];
-    const next = [...real].sort((a, b) => a.trueSeason.draftPick! - b.trueSeason.draftPick!)[0];
-    if (ours ?? next) return (ours ?? next)!;
-  }
   const need = team ? weakestPositions(team) : [];
   // Each front office drafts from its own scouting read, so a bigger scouting budget finds the real gems.
   const score = (p: DraftProspect) => perceivedPotential(p, league, extras, team?.teamId ?? null) * 0.8 + calculateOverall(p.trueSeason) * 0.2
     + (need.includes(primaryPosition(p.trueSeason)) ? NEED_BONUS : 0);
-  return [...extras.draftClass].map(p => ({ p, s: score(p) })).sort((a, b) => b.s - a.s || a.p.playerId.localeCompare(b.p.playerId))[0].p;
+  const bestOf = (list: DraftProspect[]) => list.map(p => ({ p, s: score(p) })).sort((a, b) => b.s - a.s || a.p.playerId.localeCompare(b.p.playerId))[0]?.p;
+  // Historical rosters: a team takes the player it really drafted, else the next real pick still on the board. A
+  // prospect you made goes ahead of him when he is better.
+  if (league.historical?.forceRosters) {
+    const real = extras.draftClass.filter(p => p.trueSeason.draftPick != null && p.trueSeason.draftYear === league.season);
+    const ours = real.filter(p => team && p.trueSeason.draftTeamId === team.teamId).sort((a, b) => a.trueSeason.draftPick! - b.trueSeason.draftPick!)[0];
+    const next = [...real].sort((a, b) => a.trueSeason.draftPick! - b.trueSeason.draftPick!)[0];
+    const made = bestOf(extras.draftClass.filter(p => madeByYou(p.trueSeason))), his = ours ?? next;
+    if (his) return made && score(made) > score(his) ? made : his;
+  }
+  return bestOf(extras.draftClass);
 }
 
 /** Drafts the single best remaining prospect for whichever team is currently on the clock, regardless of who controls them. Used by "Sim One Pick" in the draft UI. Auto-finalizes the draft (undrafted prospects -> free agency) once every real pick has been made. */

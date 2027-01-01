@@ -62,6 +62,7 @@ import type { LeagueRulesSettings } from './leagueRules';
 import { followsRealDevelopment, ratingsHeld, LOCKED_KEEPS_PLAYING } from './realDevelopmentGate';
 import { applyRealDevelopment, markRealFallback, realCareerContinues, realDevelopmentNote } from '../history/realDevelopment';
 import { historicalDraftClass, historicalDebuts } from '../history/realRollover';
+import { joinWaiting, setOrderFor, withoutYear } from './playerMaker';
 
 export interface ChampionshipInfo {
   teamId: string | null;
@@ -406,7 +407,8 @@ export function beginNewSeasonRoster(
   const debutants: PlayerSeason[] = [];
   if (historical) {
     const drafted = historicalDraftClass(historical, newSeason, generateClass);
-    draftClass = drafted.draftClass;
+    // A class you changed in god mode is drafted as you left it.
+    draftClass = extras.godDraft?.kept === newSeason && extras.draftClass.length > 0 && extras.draftClass.every(p => p.trueSeason.season === newSeason) ? extras.draftClass : drafted.draftClass;
     const debuts = historicalDebuts(drafted.meta, newSeason, collectPlayerIds(league, extras));
     debutants.push(...debuts.players);
     historical = debuts.meta;
@@ -415,9 +417,11 @@ export function beginNewSeasonRoster(
     const scouted = extras.draftClass.length > 0 && extras.draftClass.every(p => p.trueSeason.season === newSeason);
     draftClass = scouted ? extras.draftClass : generateClass();
   }
+  draftClass = joinWaiting(league, extras, draftClass, newSeason);
   const keepWorkouts = !historical && draftClass === extras.draftClass;
   const draftYear = parseInt(newSeason.slice(0, 4), 10);
-  const standingsDraftOrder = buildTwoRoundDraftOrder(league, Math.floor(rng.next() * 1_000_000), draftYear);
+  const drawnOrder = buildTwoRoundDraftOrder(league, Math.floor(rng.next() * 1_000_000), draftYear), setOrder = setOrderFor(league, extras, newSeason);
+  const standingsDraftOrder = setOrder ?? drawnOrder; // god mode can set the order itself
   const { order: draftOrder, protectionsTriggered } = resolveTradedPicksIntoOrder(standingsDraftOrder, draftYear, extras.futurePicks ?? []);
   archivedStories.pickRollovers = [...(archivedStories.pickRollovers ?? []), ...protectionsTriggered.flatMap(trigger => {
     const pick=extras.futurePicks?.find(p=>p.year===draftYear && p.round===trigger.round && p.originalTeamId===trigger.originalTeamId);
@@ -425,7 +429,7 @@ export function beginNewSeasonRoster(
     const next=extras.futurePicks?.find(p=>p.year===draftYear+1 && p.round===trigger.round && p.originalTeamId===trigger.originalTeamId && p.currentOwnerTeamId===trigger.originalTeamId);
     return [{ from:pick.id, to:next?.id, owner:pick.currentOwnerTeamId, note:next?`Protection triggered; obligation rolls to ${draftYear+1}.`:'Protection triggered; the obligation expired.' }];
   })];
-  const lottery = lotteryResult(league, standingsDraftOrder.slice(0, teams.length), newSeason, draftYear);
+  const lottery = setOrder ? undefined : lotteryResult(league, standingsDraftOrder.slice(0, teams.length), newSeason, draftYear);
   const futurePicks = rollFutureDraftPicksForward(rollOverProtectedPicks(extras.futurePicks ?? [], draftYear, protectionsTriggered), teams.map((t) => t.teamId), draftYear, FUTURE_PICK_WINDOW_YEARS);
 
   const historyRecord: FranchiseHistoryRecord = syncAwardRecord({
@@ -477,6 +481,7 @@ export function beginNewSeasonRoster(
     draftClass,
     draftWorkouts: keepWorkouts ? extras.draftWorkouts ?? {} : {},
     draftOrder,
+    ...(extras.godDraft ? { godDraft: withoutYear(extras.godDraft, newSeason, true) } : {}),
     draftQueue: keepWorkouts && extras.draftQueue ? Object.fromEntries(Object.entries(extras.draftQueue).map(([team, queue]) => [team, { ...queue, season: newSeason }])) : undefined,
     draftAssetIds: Object.fromEntries(standingsDraftOrder.map((originalTeam, slot) => [slot, `${draftYear}-R${slot < teams.length ? 1 : 2}-${originalTeam}`])),
     futurePicks,
