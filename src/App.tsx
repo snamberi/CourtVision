@@ -2801,8 +2801,8 @@ function App() {
 
         {tab === 'boxscore' && tourWaiting && <div className="tm-banner" role="note">
           {endedGame ? <><span><b>Your first game</b> It's in the books.</span>
-            {firstFive && <button type="button" className="primary" onClick={firstFive.go}>{firstFive.label}</button>}
-            <button type="button" onClick={() => setTab('dashboard')}>Go to your office</button></>
+            {firstFive && <button type="button" className="page-main" onClick={firstFive.go}>{firstFive.label}</button>}
+            <button type="button" className="page-side" onClick={() => setTab('dashboard')}>Go to your office</button></>
             : <><span><b>Your first game</b> Watch it play out, or press Take over (Coach) and call the plays yourself.</span>
               <button type="button" className="primary" onClick={() => setTab('dashboard')}>Go to your office</button></>}
         </div>}
@@ -2890,7 +2890,7 @@ function App() {
             onSelectPlayer={selectPlayer}
             nextStep={homeNextStep}
             planner={controlledTeamId && franchiseRole !== 'coach' ? <DynastyDesk league={league} extras={extras} teamId={controlledTeamId} onExtras={setExtras} onGo={navigateFromMenu} /> : null}
-            notices={league.historical && !tourClosed && !tourActive && !historyTourDone() ? <HistoryTour league={league} onClose={() => setTourClosed(true)}
+            notices={league.historical && !firstFive && !tourClosed && !tourActive && !historyTourDone() ? <HistoryTour league={league} onClose={() => setTourClosed(true)}
           onNavigate={(t, sub) => { if (sub) setLeagueSettingsSub(sub); navigateFromMenu(t); }} /> : null}
             roadMap={homeMap ? <SeasonRoadMap
               map={homeMap}

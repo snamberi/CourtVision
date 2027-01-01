@@ -93,7 +93,7 @@
           "blocks": [
             {
               "type": "p",
-              "text": "The built-in NBA history (statistics, awards and drafts) comes from [Basketball-Reference.com](https://www.basketball-reference.com/), compiled by Sumitro Datta in the [bball-reference-datasets](https://github.com/sumitrodatta/bball-reference-datasets) project. Champions, Finals MVPs, All-Star Game MVPs and Coaches of the Year come from [NBA.com](https://www.nba.com/news/history-all-time-awards). Player ratings, skill attributes and team names are Court Vision's own, computed from the statistics."
+              "text": "The built-in NBA history (statistics, awards and drafts) comes from [Basketball-Reference.com](https://www.basketball-reference.com/), compiled by Sumitro Datta in the [bball-reference-datasets](https://github.com/sumitrodatta/bball-reference-datasets) project. Champions, Finals MVPs, All-Star Game MVPs and Coaches of the Year come from [NBA.com](https://www.nba.com/news/history-all-time-awards). Each season's head coaches and their records are from Basketball-Reference.com, checked against Wikipedia's lists. Player ratings, skill attributes and team names are Court Vision's own, computed from the statistics."
             },
             {
               "type": "p",

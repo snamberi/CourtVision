@@ -8,7 +8,7 @@ export function DataCredits({ compact = false }: { compact?: boolean }) {
       <a href="https://github.com/sumitrodatta/bball-reference-datasets" target="_blank" rel="noopener noreferrer">bball-reference-datasets</a>
       {'); champions, Finals MVPs, All-Star Game MVPs and Coaches of the Year from '}
       <a href="https://www.nba.com/news/history-all-time-awards" target="_blank" rel="noopener noreferrer">NBA.com</a>
-      {'.'}{!compact && ' Player ratings, skill attributes and team names are Court Vision’s own. Court Vision is not affiliated with or endorsed by the NBA, its teams or these sources.'}
+      {'.'}{!compact && ' Every season’s head coaches and their records are from Basketball-Reference.com too, checked against Wikipedia’s lists. Player ratings, skill attributes and team names are Court Vision’s own. Court Vision is not affiliated with or endorsed by the NBA, its teams or these sources.'}
     </p>
   );
 }

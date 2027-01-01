@@ -52,7 +52,7 @@ The game is free and has nothing to buy. The web version shows ads from Google: 
 
 ## Data and credits
 
-The built-in NBA history (statistics, awards and drafts) comes from [Basketball-Reference.com](https://www.basketball-reference.com/), compiled by Sumitro Datta in the [bball-reference-datasets](https://github.com/sumitrodatta/bball-reference-datasets) project. Champions, Finals MVPs, All-Star Game MVPs and Coaches of the Year come from [NBA.com](https://www.nba.com/news/history-all-time-awards). Player ratings, skill attributes and team names are Court Vision's own, computed from the statistics.
+The built-in NBA history (statistics, awards and drafts) comes from [Basketball-Reference.com](https://www.basketball-reference.com/), compiled by Sumitro Datta in the [bball-reference-datasets](https://github.com/sumitrodatta/bball-reference-datasets) project. Champions, Finals MVPs, All-Star Game MVPs and Coaches of the Year come from [NBA.com](https://www.nba.com/news/history-all-time-awards). Each season's head coaches and their records are from Basketball-Reference.com, checked against Wikipedia's lists. Player ratings, skill attributes and team names are Court Vision's own, computed from the statistics.
 
 Court Vision is an independent fan project. It is not affiliated with or endorsed by the NBA, its teams, its players or these data sources.
 
@@ -1132,7 +1132,7 @@ The biggest recent additions to Court Vision, newest first.
 - **Fan fund.** From January, every GM can give coins to one shared pot a month. When it is full, everyone can pick up that month’s picture frame, whether they gave or not. Find it in the Relic Shop.
 - **Simpler pages.** Career, Franchise, 82-0, League Hunt, Survival, Story, Ranked, the community pages and Settings have pixel art banners, clearer buttons and less to scroll past. Rotation, Roster, Trade and Schedule show the main thing first, and the rest opens from a row.
 - **The Simulation Lab.** Short studies made with the game’s own engine: the 1996 Bulls against the 2017 Warriors, the greatest and worst teams ever, going 82-0, and every Finals replayed. The home page also says plainly what the game is.
-- **Smaller saves.** A league that has run for years takes about a third less space on your device.
+- **Smaller saves.** A league that has run for years takes less space on your device, up to a third less between seasons.
 - **Fixes.** The header fits again when a download button shows, and a running simulation takes one line. Two-way deals end when a player changes teams, so nobody has more than two. Names like Đorđević show every letter in every look. The weekly mission “Finish an All-Time Draft” now counts your drafts. Opening the game in the moment an update goes live no longer leaves a blank page. Coins you spend on one device stay spent on your others.
 
 ## Update 51.3 — Career Dreams

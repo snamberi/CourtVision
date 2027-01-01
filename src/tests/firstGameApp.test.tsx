@@ -70,6 +70,8 @@ describe('the first game', () => {
     await waitFor(() => expect(screen.getByText('Welcome, GM')).toBeTruthy(), { timeout: 20_000 });
     // Home has one big thing to press.
     expect((await screen.findByRole('region', { name: 'Next step' }, { timeout: 20_000 })).textContent).toContain('Play the next 5 games and open trades');
+    // The tour of real NBA leagues waits until the trades are open.
+    expect(screen.queryByText('Real players, real careers')).toBeNull();
     // Three stops, then the rest for anyone who asks.
     expect(screen.getByText('1 / 3')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Next: Home' }));
