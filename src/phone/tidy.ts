@@ -143,7 +143,7 @@ function dress(page: HTMLElement) {
   const marks: [Element, string, string][] = [];
   for (const el of page.querySelectorAll('*')) {
     if (dressed.has(el)) continue;
-    if (el.closest(OWN) || el.closest('.court-lineup, .bracket, .sg-grid, .card-face')) { dressed.add(el); continue; }
+    if (el.closest(OWN) || el.closest('.court-lineup, .bracket, .sg-grid, .card-face, .clg-badge, .team-badge')) { dressed.add(el); continue; }
     if (!el.getClientRects().length) continue;
     dressed.add(el);
     const style = getComputedStyle(el), wide = (el as HTMLElement).offsetWidth;

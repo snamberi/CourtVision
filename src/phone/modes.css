@@ -47,3 +47,21 @@ html.phone:not(#_) {
   & [data-ph-dock]:not(button) { display: flex; gap: 8px; & > :is(button.primary, button.page-main) { flex: 1; min-height: 54px; font-size: 17px; } }
   & :is(.hunt-stage, .cv-panel) .contest-actions > button.primary:only-child { width: 100%; min-height: 54px; font-size: 17px; }
 }
+
+/* Your Career: the prospect card is a strip over the questions, so the choices are in view from the start. */
+html.phone-up:not(#_) {
+  & .yc-build { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  & .yc-prospect { position: static; grid-template-columns: 92px minmax(0, 1fr) 112px; gap: 2px 12px; justify-items: start; align-items: center; padding: 12px; text-align: left;
+    & .yc-prospect-top { display: none; }
+    & .yc-prospect-art { grid-row: 1 / span 3; width: 92px; height: 104px; border-radius: 10px; & svg { width: 92px; height: 92px; } }
+    & .yc-prospect-name { grid-column: 2; font: 750 19px/1.15 var(--menu-font); letter-spacing: -.02em; }
+    & > small { grid-column: 2; font-size: 13px; }
+    & .yc-prospect-arch { grid-column: 2; justify-content: flex-start; padding: 0; border: 0; & span { font: 650 14px/1.2 var(--menu-font); letter-spacing: 0; } }
+    & .yc-radar { grid-column: 3; grid-row: 1 / span 3; width: 112px; }
+    & .yc-deltas { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-start; margin: 6px 0 0; } }
+}
+html.phone-side:not(#_) {
+  & .yc-build { grid-template-columns: 240px minmax(0, 1fr); gap: 12px; }
+  & .yc-prospect { top: 8px; & .yc-prospect-art { height: 96px; & svg { width: 92px; height: 92px; } } & .yc-deltas { display: none; } }
+  & .yc-who { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 8px; & > :nth-child(3) { grid-column: 1 / -1; } }
+}

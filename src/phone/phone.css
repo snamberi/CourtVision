@@ -503,7 +503,7 @@ html.phone-side:not(#_) {
   & .career-dashboard > .page-banner { grid-column: 1; grid-row: 1 / span 30; position: sticky; top: 8px; height: calc(100dvh - 16px); min-height: 0; align-items: end; }
   & .career-dashboard .page-banner::before { background: linear-gradient(0deg, var(--menu-surface) 42%, transparent 82%); }
   & .career-dashboard .page-banner-copy { max-width: none; width: 100%; box-sizing: border-box; padding: 14px; justify-items: stretch; }
-  & .career-dashboard .page-banner-figure { top: 14px; bottom: auto; right: -14px; left: auto; translate: none; height: 50%; }
+  & .career-dashboard .page-banner-figure { top: 6px; bottom: auto; right: 4px; left: auto; translate: none; display: block; height: calc(100% - 226px); & svg { display: block; height: 100%; width: auto; } }
   & .career-dashboard .page-banner-copy h1 { font-size: 21px; }
   & .career-dashboard .page-banner-actions { flex-wrap: nowrap; }
   & .career-dashboard .page-banner-actions :is(.page-main, .page-side) { min-height: 48px; padding-inline: 10px; font-size: 13.5px; white-space: nowrap; }
@@ -535,7 +535,8 @@ html.phone-side:not(#_) {
 }
 
 /* ==== The smallest screens held sideways: everything a step tighter ==== */
-@media (max-width: 800px) { html.phone-side:not(#_) { & .ph-trade-roster :is(.ph-name span, .ph-tick) { display: none; } & .ph-deal .team-logo, & .ph-deal > svg, & .ph-deal :is(header, label) > svg, & .ph-deal :is(header, label) > img { display: none; } & .ph-deal { grid-template-columns: repeat(2, minmax(0, 1fr)); } } }
+html.phone-side:not(#_) .ph-trade-roster { & .ph-name span, & .ph-tick { display: none; } }
+@media (max-width: 800px) { html.phone-side:not(#_) { & .ph-trade-roster .ph-tick { display: none; } & .ph-deal .team-logo, & .ph-deal > svg, & .ph-deal :is(header, label) > svg, & .ph-deal :is(header, label) > img { display: none; } & .ph-deal { grid-template-columns: repeat(2, minmax(0, 1fr)); } } }
 @media (max-height: 340px) {
   html.phone-side:not(#_) {
     & .ph-match { padding: 8px 12px 10px; }
@@ -548,8 +549,16 @@ html.phone-side:not(#_) {
     & .ph-rotation .court-lineup { height: calc(100% - 40px); }
     & .ph-rotation .court-lineup .court-spot { scale: .84; translate: 0 -9px; }
     & .ph-hero { padding-top: 26px; }
+    & .career-dashboard .page-banner-figure { display: none; }
   }
 }
 
 /* The one step a new player should take next. */
 html.phone:not(#_) .ph-next.is-big { display: grid; gap: 10px; border-color: var(--menu-accent); & .ph-main { width: 100%; } }
+
+html.phone-side:not(#_) {
+  & .ph-match { padding: 8px 14px 12px; }
+  & .ph-match-teams { margin: 2px 0 4px; & svg { width: 56px; height: 62px; } & b { margin-top: 2px; font-size: 22px; } }
+  & .ph-match-actions { margin-top: 8px; & :is(.ph-main, .ph-side) { min-height: 48px; } }
+}
+@media (max-width: 800px) { html.phone-side:not(#_) .career-training-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

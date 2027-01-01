@@ -95,7 +95,7 @@ export function PhoneHome({ league, extras, teamId, phase, actions, onGoTo, onSe
         return <li key={g.gameId ?? i}><button type="button" className={g.won ? 'won' : 'lost'} onClick={() => g.gameId ? actions.onOpenGame(g.gameId) : onGoTo('playoffs')} aria-label={`${g.won ? 'Won' : 'Lost'} ${us} to ${their} against ${other?.name ?? them}`}>
           <b>{g.won ? 'W' : 'L'}</b><span>{us}-{their}</span><small>{abbreviation(other, them)}</small></button></li>;
       })}</ol>}
-      {actions.unlocked ? <section className="ph-next is-new"><span><strong>{actions.unlocked.title}</strong><small>{actions.unlocked.note}</small></span><button type="button" className="ph-side" onClick={actions.unlocked.onShow}>Show me</button><button type="button" className="ph-x" onClick={actions.unlocked.onLater} aria-label="Later">×</button></section>
+      {actions.unlocked && !nextStep?.big ? <section className="ph-next is-new"><span><strong>{actions.unlocked.title}</strong><small>{actions.unlocked.note}</small></span><button type="button" className="ph-side" onClick={actions.unlocked.onShow}>Show me</button><button type="button" className="ph-x" onClick={actions.unlocked.onLater} aria-label="Later">×</button></section>
         : nextStep && <section className={`ph-next ${nextStep.big ? 'is-big' : ''}`} aria-label="Next step"><span><strong>{nextStep.title}</strong>{nextStep.note && <small>{nextStep.note}</small>}</span><button type="button" className={nextStep.big ? 'ph-main' : 'ph-side'} onClick={nextStep.onGo}>{nextStep.action}</button></section>}
     </div>
     <div className="ph-pane">
