@@ -208,3 +208,4 @@ html.phone:not(#_) .th-sort { font-size: 12px; }
 html.phone:not(#_) .race-table td.col-name { display: table-cell; max-width: none; white-space: nowrap; & .vote-team { display: block; padding-left: 30px; font-size: 12px; } }
 html.phone:not(#_) main :is(input:not([type]), input[type=text], input[type=search]) { padding-inline: 12px; }
 html.phone:not(#_) .god-order li { flex-wrap: nowrap; gap: 8px; & select { flex: 1 1 0; } }
+html.phone-side:not(#_) .race-table td.col-name .vote-team { display: inline; padding-left: 8px; }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useScreen } from './screen';
 import { FRANCHISE_HUBS, NAV_ICONS, hubForTab, isTradePart, listedNavItems, managementMenuFor, type HubId, type LeagueSettingsSub, type NavContext, type NavItem } from '../navigation/menu';
 import { SANDBOX_TABS } from '../navigation/permissions';
 import type { FeatureStatus } from '../tutorial/unlocks';
@@ -55,8 +56,8 @@ export function PhoneShell(p: Props) {
   // The record already counts the game being watched, so it stays out of the bar there.
   const line = p.team && p.tab === 'boxscore' ? p.team.name : p.team && standing ? [`${standing.wins}-${standing.losses}`, home ? standing.place : p.team.name, home ? now.date.replace(/, \d{4}$/, '') : ''].filter(Boolean).join(' · ') : `${p.saveName} · ${now.season}`;
   const title = home ? p.team?.name ?? 'Home' : titleOf(p.tab, p.sub);
-  const row = useRef<HTMLDivElement>(null);
-  useEffect(() => { const el = row.current, on = el?.querySelector<HTMLElement>('[aria-current="page"]'); if (el && on) el.scrollLeft = on.offsetLeft - el.clientWidth / 2 + on.clientWidth / 2; }, [p.tab, p.sub]);
+  const row = useRef<HTMLDivElement>(null), turned = useScreen();
+  useEffect(() => { const el = row.current, on = el?.querySelector<HTMLElement>('[aria-current="page"]'); if (el && on) el.scrollLeft = on.offsetLeft - el.clientWidth / 2 + on.clientWidth / 2; }, [p.tab, p.sub, turned]);
   const go = (tab: string, sub?: LeagueSettingsSub) => { setOpen(null); p.onNavigate(tab, sub); };
   const total = (id: HubId) => FRANCHISE_HUBS.find(h => h.id === id)!.items.reduce((sum, i) => sum + (i.partOf ? 0 : p.badges[i.tab] ?? 0), 0);
 
