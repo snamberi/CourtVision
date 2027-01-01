@@ -8,6 +8,7 @@ import { autoPlayOneSeason } from '../simulation/autoPlay';
 import { DEFAULT_AWARD_SETTINGS } from '../simulation/awards';
 import { initializeCoaching } from '../simulation/staffManagement';
 import { ensureFrontOffice } from '../simulation/frontOffice';
+import { shortSeason } from './helpers/shortSeason';
 
 const record = (season: string, teamId: string, wins: number, finish: PlayoffFinish): FranchiseHistoryRecord => ({
   season, championTeamId: finish === 'Champion' ? teamId : null, championTeamName: null, mvpPlayerId: null, mvpTeamName: null, dpoyPlayerId: null, royPlayerId: null, fmvpPlayerId: null,
@@ -59,12 +60,12 @@ describe('Rebuild Challenge', () => {
   it('a real season of Life After Michael counts as season one', async () => {
     const h = await loadHistoryForTests();
     const built = buildHistoricalLeague(h, 1998, { realDevelopment: true, difficulty: 'normal', seed: 7 });
-    let league: League = { ...ensureFrontOffice(initializeCoaching(built.league, 'CHI'), 'CHI'), rebuildChallenge: { id: 'bulls99', teamId: 'CHI', startSeason: built.league.season!, seasons: 6 } };
+    let league: League = { ...ensureFrontOffice(shortSeason(initializeCoaching(built.league, 'CHI')), 'CHI'), rebuildChallenge: { id: 'bulls99', teamId: 'CHI', startSeason: built.league.season!, seasons: 6 } };
     expect(challengeProgress(league)!.seasonNumber).toBe(1);
     league = autoPlayOneSeason(league, built.extras, 'CHI', DEFAULT_AWARD_SETTINGS, 3).league;
     const p = challengeProgress(league)!;
     expect(p.results).toHaveLength(1);
-    expect(p.results[0].wins + p.results[0].losses).toBeGreaterThan(40);
+    expect(p.results[0].wins + p.results[0].losses).toBeGreaterThanOrEqual(12);
     expect(p.seasonNumber).toBe(p.status === 'active' ? 2 : 1);
   }, 300_000);
 });

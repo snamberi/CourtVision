@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import { generateFullLeague } from '../simulation/leagueGenerator';
-import { simulateRounds } from '../simulation/league';
 import { initializeCoaching } from '../simulation/staffManagement';
 import { hotSeats, midseasonCarousel, offseasonCarousel, ensureHeadCoaches, carouselNews } from '../simulation/coachingCarousel';
 import { generateNewsFeed } from '../simulation/news';
@@ -46,11 +45,9 @@ describe('coaching carousel', () => {
   });
 
   it('mid-season: a far-below-expectations start can cost a coach his job, with an interim named', () => {
-    let l = simulateRounds({ ...league, rulesSettings: { ...league.rulesSettings!, allStarEnabled: false } }, 28, 3);
-    // Make the strongest roster lose every game so far.
-    const best = [...l.teams].filter(t => t.teamId !== me).sort((a, b) => b.seasons.length - a.seasons.length)[0];
-    l = { ...l, schedule: l.schedule.map(g => g.played && g.result && (g.homeTeamId === best.teamId || g.awayTeamId === best.teamId)
-      ? { ...g, result: { ...g.result, homeScore: g.homeTeamId === best.teamId ? 80 : 120, awayScore: g.homeTeamId === best.teamId ? 120 : 80 } } : g) };
+    // 28 game days in, the strongest roster has lost every game; everyone else wins at home.
+    const best = [...league.teams].filter(t => t.teamId !== me).sort((a, b) => b.seasons.length - a.seasons.length)[0];
+    const l: League = { ...league, schedule: league.schedule.map(g => g.round < 28 ? { ...g, played: true, result: { homeScore: g.homeTeamId === best.teamId ? 80 : 120, awayScore: g.homeTeamId === best.teamId ? 120 : 80 } as never } : g) };
     let out = l;
     for (let seed = 1; seed < 40 && out === l; seed++) out = midseasonCarousel(l, me, seed);
     const events = out.coachingCarousel?.events ?? [];

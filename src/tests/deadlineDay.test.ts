@@ -133,8 +133,11 @@ describe('Trade Deadline Day', () => {
   });
 
   it('Auto Play plays straight through a scheduled Deadline Day', () => {
-    const result = autoPlayOneSeason(scheduleDeadlineDay(base, me), extras, me, DEFAULT_AWARD_SETTINGS, 9);
+    const g = generateFullLeague(71, 8, 12, 14, '2026'), you = g.league.teams[0].teamId;
+    const due = scheduleDeadlineDay({ ...g.league, rulesSettings: base.rulesSettings }, you);
+    expect(due.deadlineDay?.status).toBe('upcoming');
+    const result = autoPlayOneSeason(due, g.extras, you, DEFAULT_AWARD_SETTINGS, 9);
     expect(result.league.season).not.toBe(base.season);
     expect(result.league.franchiseHistory?.some(r => r.season === base.season)).toBe(true);
-  }, 60_000); // a whole season of games
+  }, 60_000);
 });

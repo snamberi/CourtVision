@@ -7,7 +7,7 @@ import type { GMLeagueExtras } from '../simulation/gm';
 import type { League } from '../simulation/league';
 import { ensureUpcomingDraftClass } from '../simulation/draftSeason';
 import { beginNewSeasonRoster } from '../simulation/seasonTransition';
-import { displayOverall } from '../simulation/engine/overall';
+import { displayOverall, displayPotential } from '../simulation/engine/overall';
 import { MakePlayer } from '../components/god/MakePlayer';
 import { DraftEditor, ProspectTools } from '../components/god/DraftEditor';
 import { GodPanel, GodTeamActions } from '../components/GodTools';
@@ -62,6 +62,45 @@ describe('making a prospect', () => {
     type(/^Draft/, '2027'); press('Save');
     expect(now.extras.draftClass.at(-1)!.playerId).toBe('Kid Saba');
     expect(now.extras.godDraft).toBeUndefined();
+  });
+});
+
+/** Opens one of the folded parts. */
+const unfold = (name: string) => { const d = [...document.querySelectorAll('details')].find(x => x.querySelector('summary')!.textContent!.startsWith(name))!; d.open = true; fireEvent(d, new Event('toggle')); };
+const field = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
+
+describe('every rating, and how he turns out', () => {
+  it('is set in the maker, kept while he waits, and shown again when you change him', () => {
+    render(<Live part="prospect" />);
+    type('Name', 'Shooter Saba'); type('Overall', '50'); type('Potential', '74');
+    unfold('Every rating'); type('Three-Point value', '96');
+    expect(screen.getByText('5 ratings set by you.')).toBeTruthy();
+    const counted = Number(field('Overall').value);
+    expect(counted).toBeGreaterThan(50);
+    unfold('How he turns out'); fireEvent.click(screen.getByRole('radio', { name: 'Late bloomer' }));
+    expect(screen.getByText('He shows little for years. Then he takes off.')).toBeTruthy();
+    unfold('Every detail'); type('The best he gets', '77');
+    unfold('How he plays'); unfold('The shots he takes'); type('Rim', '3');
+    type('Overall', '58');
+    type(/^Draft/, '2030'); press('Put him in the 2030 draft');
+    const [w] = now.extras.godDraft!.waiting!;
+    expect(w).toMatchObject({ name: 'Shooter Saba', overall: 58, turn: 'late', path: { peak: 77 }, year: '2030' });
+    expect(Object.entries(w.set!)).toHaveLength(6);
+    press('Change'); unfold('Every rating');
+    expect(field('Three-Point value').value).toBe('96');
+    press('Let go of all');
+    expect(screen.queryByText(/ratings set by you/)).toBeNull();
+  });
+  it('works for a prospect who is in the class already', () => {
+    render(<Live part="draft" />);
+    const row = screen.getAllByRole('listitem')[1], name = within(row).getByText(/\w/, { selector: 'b' }).textContent!;
+    fireEvent.click(within(row).getByRole('button', { name: 'Change' }));
+    unfold('Every rating'); type('Interior D & Boards value', '90'); type('Overall', '55'); type('Potential', '78');
+    unfold('How he turns out'); fireEvent.click(screen.getByRole('radio', { name: 'Bust' })); press('Save');
+    const him = now.extras.draftClass.find(p => p.playerId === name)!;
+    expect(him.trueSeason.attributes.defense.block).toBe(90);
+    expect([displayOverall(him.trueSeason), displayPotential(him.trueSeason)]).toEqual([55, 78]);
+    expect(him.trueSeason.development.course!.peak - 20).toBeLessThan(66);
   });
 });
 

@@ -2,7 +2,7 @@ import { keepLockedRatings } from '../ratingLocks';
 import { FOCUS_SKILLS } from '../coachingModel';
 import { coachPerformanceModifiers, type CoachIdentity } from '../coaching';
 import type { CoachTendencies } from '../league';
-import type { PlayerSeason } from '../types';
+import type { Course, PlayerSeason } from '../types';
 import { RNG } from './rng';
 import { calculateOverall, calculateFullAttributeOverall, calculateRatings } from './overall';
 import { careerPhase, primeWindow, syncPotential } from './potential';
@@ -74,7 +74,11 @@ function developSummer(season: PlayerSeason, rng: RNG, rules: LeagueRulesSetting
   void effectivePeakAge;
 
   const varianceFactor = 1 + (rng.next() - 0.5) * (season.development.developmentVariance / 50) * randomnessMult;
-  const maxAttr = Math.max(ratingCap, ...Object.values(season.attributes.offense), ...Object.values(season.attributes.defense), ...Object.values(season.attributes.mental)); // clamp headroom only; realistic-mode display clamp happens in resolveEffectivePlayer
+  const course = season.development.course;
+  let maxAttr = Math.max(ratingCap, ...Object.values(season.attributes.offense), ...Object.values(season.attributes.defense), ...Object.values(season.attributes.mental)); // clamp headroom only; realistic-mode display clamp happens in resolveEffectivePlayer
+
+  // On god mode's course skills stop at 100, until he needs more than that and is marked for it: only then does his overall count what is past 99.
+  const top = (v: number) => course && !next.highRatings ? Math.max(100, v) : maxAttr;
 
   // Minutes count as if the games were 48 minutes long, so a league of shorter (or longer) games develops at the same pace.
   const minutesPlayedRaw = (season.seasonStats?.minutes ?? 0) * NBA_GAME_MINUTES / Math.max(1, gameMinutes);
@@ -98,13 +102,13 @@ function developSummer(season: PlayerSeason, rng: RNG, rules: LeagueRulesSetting
   const OVERALL_PER_GROWTH = 0.77;
   const applyGrowth = (growth: number) => {
     for (const k of Object.keys(next.attributes.offense) as (keyof typeof next.attributes.offense)[]) {
-      next.attributes.offense[k] = clampAttr(next.attributes.offense[k] + growth * offenseGrowthMult * (focus === 'balanced' ? 1 : focus === 'shooting' && ['threePoint', 'midrange', 'longMidrange', 'corner3', 'aboveBreak3', 'pullUp3', 'catchAndShoot', 'freeThrow', 'shotIQ'].includes(k) ? 1.45 : focus === 'playmaking' && ['passingIQ', 'passingAccuracy', 'passing', 'ballHandling', 'decisionMaking'].includes(k) ? 1.45 : 0.9), maxAttr);
+      next.attributes.offense[k] = clampAttr(next.attributes.offense[k] + growth * offenseGrowthMult * (focus === 'balanced' ? 1 : focus === 'shooting' && ['threePoint', 'midrange', 'longMidrange', 'corner3', 'aboveBreak3', 'pullUp3', 'catchAndShoot', 'freeThrow', 'shotIQ'].includes(k) ? 1.45 : focus === 'playmaking' && ['passingIQ', 'passingAccuracy', 'passing', 'ballHandling', 'decisionMaking'].includes(k) ? 1.45 : 0.9), top(next.attributes.offense[k]));
     }
     for (const k of Object.keys(next.attributes.defense) as (keyof typeof next.attributes.defense)[]) {
-      next.attributes.defense[k] = clampAttr(next.attributes.defense[k] + growth * 0.85 * defenseGrowthMult * (focus === 'defense' ? 1.35 : focus === 'balanced' ? 1 : 0.9), maxAttr);
+      next.attributes.defense[k] = clampAttr(next.attributes.defense[k] + growth * 0.85 * defenseGrowthMult * (focus === 'defense' ? 1.35 : focus === 'balanced' ? 1 : 0.9), top(next.attributes.defense[k]));
     }
     for (const k of Object.keys(next.attributes.mental) as (keyof typeof next.attributes.mental)[]) {
-      next.attributes.mental[k] = clampAttr(next.attributes.mental[k] + growth * 0.6 * mentalGrowthMult, maxAttr);
+      next.attributes.mental[k] = clampAttr(next.attributes.mental[k] + growth * 0.6 * mentalGrowthMult, top(next.attributes.mental[k]));
     }
   };
 
@@ -117,7 +121,11 @@ function developSummer(season: PlayerSeason, rng: RNG, rules: LeagueRulesSetting
     if (Math.sign(realized) === Math.sign(target) && Math.abs(realized) > 0.05 && Math.abs(realized) < Math.abs(target) * 0.85) applyGrowth((target - realized) / OVERALL_PER_GROWTH * Math.abs(target / realized) * 0.9);
   };
 
-  if (phase === 'growth') {
+  /** The overall this summer ends at, when god mode decided how he turns out. Minutes a game count, not the season's length. */
+  const goal = course ? courseGoal(course, calculateOverallExact(season), next, window, rng, course.sure ? 1 : Math.min(1.1, 0.7 + mpg / 60) * injuryGrowthPenalty, declineSpeedMult * (course.sure ? 1 : injuryDeclinePenalty)) : null;
+  if (goal != null && goal >= calculateOverallExact(season) - 0.01) {
+    growOverall(goal - calculateOverallExact(next));
+  } else if (phase === 'growth' && goal == null) {
     // 1) Playing time re-rates the ceiling: real minutes can raise it, a season glued to the bench can lower it.
     const cap = Math.min(99, ratingCap - 1);
     let potential = season.development.potential;
@@ -150,7 +158,7 @@ function developSummer(season: PlayerSeason, rng: RNG, rules: LeagueRulesSetting
     const overallGain = Math.min(gap, 7, gap * share * tier * starSlowdown * (0.6 + season.development.developmentRate / 250)
       * varianceFactor * minutesFactor * speedMult * workEthic * patternBoost * ageBonus * injuryGrowthPenalty);
     growOverall(overallGain);
-  } else if (phase === 'prime') {
+  } else if (phase === 'prime' && goal == null) {
     // Prime: what you see is what you get. Small year-to-year noise; heavy minutes keep a player sharp.
     const drift = (rng.next() - 0.5) * 1.4 * randomnessMult - (next.age >= primeEnd ? 0.35 : 0);
     // A player who reached his prime short of his potential keeps growing toward it, more slowly than before it and
@@ -187,7 +195,7 @@ function developSummer(season: PlayerSeason, rng: RNG, rules: LeagueRulesSetting
     for (const group of ['offense','defense','mental'] as const) for (const key of Object.keys(next.attributes[group])) {
       const old = season.attributes[group] as unknown as Record<string,number>, dest = next.attributes[group] as unknown as Record<string,number>;
       const delta = dest[key] - old[key], path = `${group}.${key}`;
-      if (delta > 0) dest[key] = clampAttr(old[key] + delta * Math.max(.25, 1 - Math.max(0,old[key]-70)/100) * ((primary as readonly string[]).includes(path) ? 1.3 : (secondary as readonly string[]).includes(path) ? 1.08 : .82), maxAttr);
+      if (delta > 0) dest[key] = clampAttr(old[key] + delta * Math.max(.25, 1 - Math.max(0,old[key]-70)/100) * ((primary as readonly string[]).includes(path) ? 1.3 : (secondary as readonly string[]).includes(path) ? 1.08 : .82), top(old[key]));
       if (delta < 0 && (key.toLowerCase().includes('iq') || key === 'decisionMaking' || key === 'freeThrow')) dest[key] = clampAttr(old[key] + Math.min(.4, workEthic * .2) * speedMult, maxAttr);
     }
     // Athletic skills peak earlier than learned reads; physical decline can coexist with skill growth.
@@ -197,7 +205,7 @@ function developSummer(season: PlayerSeason, rng: RNG, rules: LeagueRulesSetting
   }
   // Development rate 100 or more: he reaches his potential by the first year of his prime, however far he has to go,
   // unless injuries got in the way (a missed season takes its share of the gain).
-  const guaranteed = season.development.developmentRate >= GUARANTEE_RATE && next.age >= window.start && phase !== 'decline';
+  const guaranteed = goal == null && season.development.developmentRate >= GUARANTEE_RATE && next.age >= window.start && phase !== 'decline';
   if (guaranteed) {
     // Skills that hit their ceiling stop adding to Overall, so keep stepping until he gets there.
     const target = next.development.potential * (missedShare > 0.3 ? injuryGrowthPenalty : 1) + calculateOverallExact(next) * (missedShare > 0.3 ? 1 - injuryGrowthPenalty : 0);
@@ -206,6 +214,19 @@ function developSummer(season: PlayerSeason, rng: RNG, rules: LeagueRulesSetting
       if (gapNow <= 0.5) break;
       growOverall(gapNow);
     }
+  }
+  if (course && goal != null) {
+    // Skills that hit their ceiling stop adding, so keep stepping until he is where he should be.
+    const walk = () => { for (let step = 0; step < 8 && Math.abs(goal - calculateOverallExact(next)) > 0.1; step++) growOverall(goal - calculateOverallExact(next)); };
+    walk();
+    // The very best need skills past 99, as the ones you make at that level have from the start.
+    if (goal - calculateOverallExact(next) > 0.5 && goal > 90) { next.highRatings = true; maxAttr = 199; walk(); }
+    next.development.potential = courseOutlook(course, season.development.potential, calculateOverall(next), next.age, window);
+    next.developmentReason = goal > calculateOverallExact(season) ? 'Annual development and training.' : 'Annual aging and development.';
+    const synced = syncPotential(next, rules);
+    synced.previousOverall = beforeOverall;
+    synced.previousFullOverall = beforeFullOverall;
+    return synced;
   }
   // Default annual movement clusters near three points, with rare 8–10 point seasons.
   // Keep coaching/age/injury-driven attribute shape, then normalize the headline change.
@@ -234,6 +255,29 @@ function developSummer(season: PlayerSeason, rng: RNG, rules: LeagueRulesSetting
   synced.previousOverall = beforeOverall;
   synced.previousFullOverall = beforeFullOverall;
   return synced;
+}
+
+/**
+ * Where one summer takes a player whose future god mode decided. Until his prime begins he closes the way to his peak,
+ * in the shape chosen; what a year on the bench or an injury holds back comes later. Through his prime he stays there,
+ * and then he loses what was set.
+ */
+function courseGoal(course: Course, now: number, next: PlayerSeason, window: { start: number; end: number }, rng: RNG, help: number, wear: number): number {
+  const age = next.age, left = course.peak - now, roll = rng.next(), wobble = course.sure ? 0.4 : 1;
+  if (age > window.end) return now - course.fall * (1 - 0.35 * wobble + 0.7 * wobble * roll) * wear * (1 + (age - window.end - 1) * 0.03);
+  if (age > window.start) return now + Math.max(-1.5, Math.min(3 * help, left)) + (left > 3 ? 0 : (roll - 0.5) * 1.4 * wobble);
+  const years = window.start - age + 1;
+  // Late: almost nothing until four summers before his prime. Early: half of what is left, every summer.
+  const weight = (y: number) => course.shape === 'late' ? (window.start - y < 4 ? 1 : 0.1) : 1;
+  let all = 0;
+  for (let y = age; y <= window.start; y++) all += weight(y);
+  const share = years <= 1 ? 1 : course.shape === 'early' ? 0.5 : weight(age) / all;
+  return now + left * Math.min(1, share * help * (years <= 1 ? 1 : 1 + (roll - 0.5) * 0.7 * wobble));
+}
+/** What people expect of him moves from what they thought to what he is, a little every year. */
+function courseOutlook(course: Course, expected: number, overall: number, age: number, window: { start: number; end: number }): number {
+  const years = Math.max(0, window.start - age);
+  return Math.max(overall, Math.round(age > window.end ? overall : expected + (course.peak - expected) / (years + 1)));
 }
 
 /** Scales this offseason's rating changes back just enough that Overall does not pass `potential`. */

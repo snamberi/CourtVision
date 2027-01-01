@@ -8,7 +8,7 @@ describe('award vote totals', () => {
   it('a saved ballot always adds up to every point the panel cast, even with many vote-getters', () => {
     for (const seed of [3, 11, 29]) {
       const { league } = generateFullLeague(seed, 20, 13, 30, '2026', { priorSeasons: false });
-      const played = simulateRounds(league, 12, seed);
+      const played = simulateRounds(league, 4, seed);
       const votes = computeSeasonAwards(played, { minGames: 1 }).votes!;
       for (const [key, vote] of Object.entries(votes)) {
         if (!vote || vote.teams || !vote.lines.length) continue; // selection teams (All-NBA...) are scored per slot; empty races have no ballot
@@ -19,7 +19,7 @@ describe('award vote totals', () => {
         expect(firsts, `${seed} ${key}`).toBe(vote.voters);
       }
     }
-  }, 60000);
+  });
 
   it('a wide-open race with 15 contenders keeps every vote-getter', () => {
     const cands = Array.from({ length: 15 }, (_, i) => ({ id: `P${i}`, teamId: `T${i}`, teamName: `T${i}`, score: 10 + (i % 3) * 0.01 }));

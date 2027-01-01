@@ -76,13 +76,12 @@ describe('compressed restore points', () => {
     expect(MAX_KEY_POINTS).toBeGreaterThanOrEqual(15);
   });
 
-  it('measures a played league: rosters and history shrink most (game logs were already compressed)', async () => {
-    const { league, extras } = generateFullLeague(11, 30, 15, 82, '2026', { priorSeasons: true });
-    const played = simulateRounds(league, 20, 5);
+  it('halves a played league at least: rosters and history shrink most (game logs were already compressed)', async () => {
+    const { league, extras } = generateFullLeague(11, 10, 15, 30, '2026', { priorSeasons: true });
+    const played = simulateRounds(league, 12, 5);
     const snapshot = buildSnapshot(played, extras);
     const json = JSON.stringify(snapshot).length, packed = (await packJson(snapshot)).byteLength;
     const teams = JSON.stringify(snapshot.league.teams).length, teamsPacked = (await packJson(snapshot.league.teams)).byteLength;
-    console.info(`snapshot ${(json / 1e6).toFixed(2)} MB → ${(packed / 1e6).toFixed(2)} MB (${(json / packed).toFixed(1)}×); rosters and careers ${(teams / teamsPacked).toFixed(1)}×`);
     expect(packed).toBeLessThan(json / 2);
     expect(teamsPacked).toBeLessThan(teams / 5);
   }, 120_000);

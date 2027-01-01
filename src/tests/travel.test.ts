@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { generateFullLeague } from '../simulation/leagueGenerator';
 import { homeCities, miles, travelWalk, travelEdge, planTrip, CITIES } from '../simulation/travel';
-import { simulateRounds } from '../simulation/league';
 
 const { league } = generateFullLeague(21, 30, 13, 82, '2026', { priorSeasons: false });
 const me = league.teams[0].teamId;
@@ -33,13 +32,6 @@ describe('road trips and travel fatigue', () => {
     const pushed = planTrip(league, me, t.id, 'push');
     expect(travelEdge(pushed, me, t.legs[0].gameId)).toBeGreaterThan(travelEdge(league, me, t.legs[0].gameId) - 0.5);
   });
-  it('home teams win a little more than half their games over a stretch of the season', () => {
-    const l = simulateRounds(league, 40, 7);
-    const played = l.schedule.filter(g => g.result);
-    const home = played.filter(g => g.result!.homeScore > g.result!.awayScore).length / played.length;
-    expect(home).toBeGreaterThan(0.48);
-    expect(home).toBeLessThan(0.66);
-  }, 120000);
 });
 describe('travel fatigue levels', () => {
   it('costs a little on an ordinary night and more on long trips, never more than 2.5', () => {

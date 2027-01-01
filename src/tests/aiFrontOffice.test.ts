@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { generateFullLeague } from '../simulation/leagueGenerator';
 import { simulateFullRound, type League } from '../simulation/league';
-import { runTradeMarketAI, runFreeAgencyAI, generateTradeOfferForControlledTeam, offerKey } from '../simulation/aiGM';
+import { runTradeMarketAI, runFreeAgencyAI, generateTradeOfferForControlledTeam, offerKey, AI_TRADE_NEUTRAL_FLOOR } from '../simulation/aiGM';
 import { expectedGrowth } from '../simulation/growth';
-import { computeTradeValue, type GMLeagueExtras } from '../simulation/gm';
+import { computeTradeValue, tradePackageValue, type GMLeagueExtras } from '../simulation/gm';
 import { calculateOverall } from '../simulation/engine/overall';
 import type { PlayerSeason } from '../simulation/types';
 
@@ -22,6 +22,8 @@ function shaped(base: PlayerSeason, target: number, age: number, potential: numb
 describe('AI front offices', () => {
   const g = generateFullLeague(77, 30, 14, 82, '2026', { priorSeasons: false });
   const base = g.league.teams[0].seasons[0];
+  /** Three weeks into the season. */
+  const weeks: League = (() => { let l: League = { ...g.league, settings: { ...g.league.settings, injuriesEnabled: false } }; for (let d = 0; d < 20; d++) l = simulateFullRound(l, d); return l; })();
 
   it('values youth by the growth players really show: a bench kid is not worth a proven veteran', () => {
     const kid = shaped(base, 38, 20, 72), prospect = shaped(base, 55, 21, 72), vet = shaped(base, 70, 33, 70), done = shaped(base, 60, 28, 75);
@@ -31,12 +33,12 @@ describe('AI front offices', () => {
     expect(computeTradeValue(prospect)).toBeGreaterThan(calculateOverall(prospect));
   });
 
-  it('AI trades make the buyer better today and never cost it one of its top five', () => {
-    let league: League = { ...g.league, settings: { ...g.league.settings, injuriesEnabled: false } }, extras: GMLeagueExtras = g.extras;
+  it('AI trades make the buyer better today, never cost it one of its top five, are never lopsided, and nobody is flipped twice', () => {
+    let league = weeks, extras: GMLeagueExtras = g.extras;
     let trades = 0;
+    const moved = new Map<string, number>();
     const top = (l: League, id: string, n: number) => [...l.teams.find(t => t.teamId === id)!.seasons].sort((a, b) => calculateOverall(b) - calculateOverall(a)).slice(0, n);
     for (let day = 0; day < 18; day++) {
-      league = simulateFullRound(league, day);
       const r = runTradeMarketAI(league, extras, null, 3000 + day, 3);
       for (const t of r.trades) {
         trades++;
@@ -48,10 +50,14 @@ describe('AI front offices', () => {
         expect(gave.some(id => core.has(id))).toBe(false);
         const sum = (ps: PlayerSeason[]) => ps.reduce((n, p) => n + calculateOverall(p), 0);
         expect(sum(top(r.league, buyer, 8))).toBeGreaterThan(sum(top(league, buyer, 8)));
+        const va = tradePackageValue(league, extras, t.teamAId, t.playersFromA, t.picksFromA ?? []), vb = tradePackageValue(league, extras, t.teamBId, t.playersFromB, t.picksFromB ?? []);
+        expect(Math.min(va, vb)).toBeGreaterThanOrEqual(Math.max(va, vb) * AI_TRADE_NEUTRAL_FLOOR);
+        for (const id of [...t.playersFromA, ...t.playersFromB]) moved.set(id, (moved.get(id) ?? 0) + 1);
       }
       league = r.league; extras = r.extras;
     }
     expect(trades).toBeGreaterThan(0);
+    expect([...moved.values()].every(n => n === 1)).toBe(true);
   }, 300_000);
 
   it('free agency: thin rosters fill to 13, and teams with cap room add real depth', () => {
@@ -74,8 +80,7 @@ describe('AI front offices', () => {
   });
 
   it('a declined offer is not pitched again this season', () => {
-    let league: League = g.league;
-    for (let d = 0; d < 20; d++) league = simulateFullRound(league, d);
+    const league = weeks;
     const me = league.teams[0].teamId;
     let extras: GMLeagueExtras = g.extras;
     const keys: string[] = [];

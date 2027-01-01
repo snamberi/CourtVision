@@ -8,6 +8,7 @@ import type { League } from '../simulation/league';
 import { generateFullLeague } from '../simulation/leagueGenerator';
 import { manageCoachRosters } from '../simulation/coachRosters';
 import { calculateOverall } from '../simulation/engine/overall';
+import { shortSeason } from './helpers/shortSeason';
 
 describe('coach roster trims never try to cut a stuck player', () => {
   it('an over-full roster whose least valuable player is stuck is trimmed from everyone else (it used to spin forever)', () => {
@@ -30,13 +31,13 @@ describe('Auto Play with stuck players in a historical league', () => {
   for (const forceRosters of [true, false]) {
     it(`plays on with a player stuck to a team and one stuck to a player (historical rosters ${forceRosters ? 'on' : 'off'})`, async () => {
       const h = await loadHistoryForTests();
-      const start = h.manifest.coverage.seasons[1] - 6;
+      const start = 1963; // nine teams: the same two years as in a league of thirty, in a fraction of the time
       const built = buildHistoricalLeague(h, start, { realDevelopment: true, forceRosters, difficulty: 'normal', seed: 4 });
       const me = built.league.teams[0].teamId, other = built.league.teams[1].teamId;
       // Stick the other team's best player to my team, and my second-best to him.
       const star = built.league.teams[1].seasons[0], buddy = built.league.teams[0].seasons[1];
-      let league: League = initializeCoaching({ ...built.league, settings: { ...built.league.settings, sandboxMode: true }, teams: built.league.teams.map(t => ({ ...t, seasons: t.seasons.map(p =>
-        p.playerId === star.playerId ? { ...p, stick: { teamId: me } } : p.playerId === buddy.playerId ? { ...p, stick: { withPlayerId: star.playerId } } : p) })) }, me);
+      let league: League = shortSeason(initializeCoaching({ ...built.league, settings: { ...built.league.settings, sandboxMode: true }, teams: built.league.teams.map(t => ({ ...t, seasons: t.seasons.map(p =>
+        p.playerId === star.playerId ? { ...p, stick: { teamId: me } } : p.playerId === buddy.playerId ? { ...p, stick: { withPlayerId: star.playerId } } : p) })) }, me));
       let extras = built.extras;
       for (let s = 0; s < 2; s++) {
         const r = autoPlayOneSeason(league, extras, me, DEFAULT_AWARD_SETTINGS, 50 + s);
