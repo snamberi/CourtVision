@@ -462,6 +462,11 @@ function App() {
   const [gameResult, setGameResult] = useState<GameResult | null>(null);
   const [exhibitionHomeId, setExhibitionHomeId] = useState(() => league.teams[0]?.teamId ?? '');
   const [exhibitionAwayId, setExhibitionAwayId] = useState(() => league.teams[1]?.teamId ?? '');
+  const resetExhibitionTeams = (teams: League["teams"], teamId: string | null) => {
+    const home = teams.find(t => t.teamId === teamId) ?? teams[0];
+    setExhibitionHomeId(home?.teamId ?? '');
+    setExhibitionAwayId(teams.find(t => t !== home)?.teamId ?? '');
+  };
   const [requestedTab, setRequestedTab] = useState<Tab>('database');
   /** Every page change goes through here, so opening a lesson's page ticks it off the checklist. */
   const setTab = useCallback((next: Tab) => {
@@ -693,8 +698,7 @@ function App() {
     setExtras(ensureUpcomingDraftClass(l, e));
     setControlledTeamId(teamId);
     setSelectedPlayerId(l.teams[0]?.seasons[0]?.playerId ?? '');
-    setExhibitionHomeId(teamId ?? l.teams[0]?.teamId ?? '');
-    setExhibitionAwayId(l.teams.find((t) => t.teamId !== teamId)?.teamId ?? l.teams[1]?.teamId ?? '');
+    resetExhibitionTeams(l.teams, teamId);
     setTab(navModeOf(l) === 'simple' ? 'dashboard' : 'database');
     setScreen('app');
     setEndedGame(null); setLongTour(false);
@@ -1004,8 +1008,7 @@ function App() {
     const schedule = teams.length >= 2 ? generateRoundRobinSchedule(teams.map((t) => t.teamId), 2) : [];
     setLeague(initializeCoaching({ teams, schedule, settings: { ...DEFAULT_GAME_SETTINGS }, rosterLimits: ROSTER_LIMITS }, controlledTeamId));
     if (teams[0]?.seasons[0]) setSelectedPlayerId(teams[0].seasons[0].playerId);
-    if (teams[0]) setExhibitionHomeId(teams[0].teamId);
-    if (teams[1]) setExhibitionAwayId(teams[1].teamId);
+    resetExhibitionTeams(teams, controlledTeamId);
     setTab('database');
   };
 
@@ -1614,6 +1617,7 @@ function App() {
     const next = acceptJobOffer(league, teamId);
     setLeague(next);
     setControlledTeamId(teamId);
+    resetExhibitionTeams(next.teams, teamId);
     setViewedTeamId('');
     pushToast(`Welcome to the ${next.teams.find(t => t.teamId === teamId)?.name ?? 'team'}. ${next.frontOffice?.goals.length ? "Your new owner's goals are in the GM Office." : "Your new owner's goals arrive when the season starts."}`, 'success');
     setTab('dashboard');
@@ -1628,6 +1632,7 @@ function App() {
     setLeague(next);
     setExtras(e => e.pendingTradeOffers.length ? { ...e, pendingTradeOffers: [] } : e);
     setControlledTeamId(teamId);
+    resetExhibitionTeams(next.teams, teamId);
     pushToast(following ? `${following} plays for ${name} now, so you're their GM.` : `You run ${name} now.${stopped ? ` You stopped following ${stopped}.` : ''}`, 'success');
   };
   // God mode: when the player you follow changes teams, so do you. A run in the background finishes first.
@@ -2488,7 +2493,7 @@ function App() {
         {tab === 'fastEdit' && (
           league.teams.length === 0
             ? <p className="empty-state">No teams yet.</p>
-            : <FastEditPage teams={league.teams} sandboxMode={sandboxMode} onUpdatePlayer={updatePlayerOnTeam} onSelectPlayer={selectPlayer} />
+            : <FastEditPage initialTeamId={controlledTeamId} teams={league.teams} sandboxMode={sandboxMode} onUpdatePlayer={updatePlayerOnTeam} onSelectPlayer={selectPlayer} />
         )}
 
         {tab === 'lineupLab' && !gmLocked && <LineupLabPage league={league} controlledTeamId={controlledTeamId} onSelectPlayer={selectPlayer} />}
@@ -2520,7 +2525,7 @@ function App() {
           league.teams.length === 0
             ? <p className="empty-state">No teams yet.</p>
             : <FinancesPage sandboxMode={sandboxMode}
-                league={league} extras={extras} controlledTeamId={managerId}
+                league={league} extras={extras} controlledTeamId={controlledTeamId}
                 onChange={(l, e) => { setLeague(l); setExtras(e); }}
               />
         )}
@@ -2542,7 +2547,7 @@ function App() {
         {tab === 'freeAgency' && !coachLocked && (
           league.teams.length === 0
             ? <p className="empty-state">No teams yet.</p>
-            : <><FreeAgencyPage sandboxMode={sandboxMode}
+            : <><FreeAgencyPage initialTeamId={controlledTeamId} sandboxMode={sandboxMode}
                 saveId={activeSaveId}
                 league={league} extras={extras} controlledTeamId={managerId}
                 onChange={(l, e) => { setLeague(l); setExtras(e); }} onSelectPlayer={selectPlayer}
@@ -2784,7 +2789,7 @@ function App() {
                 <h2>Import players from CSV</h2>
                 {!hasTeams && <p className="hint-text">Preview the players in your CSV, then build your teams to start the league.</p>}
                 {league.worldLeague && <p className="hint-text">Use one row per player with the team name as shown in this league, height in inches, position and per-game stats. You can release players from the roster page after importing their replacements.</p>}
-                <ImportPage teams={league.teams} onAddToTeam={addImportedPlayers} onBuildLeague={buildLeagueFromImport} />
+                <ImportPage initialTeamId={controlledTeamId} teams={league.teams} onAddToTeam={addImportedPlayers} onBuildLeague={buildLeagueFromImport} />
               </section>
             </div>}
 

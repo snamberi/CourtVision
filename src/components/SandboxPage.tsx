@@ -19,7 +19,7 @@ export function SandboxPage({ enabled, onToggle, league, extras, onChange, onToa
     {enabled && league && extras && onChange && <>
       <RulesLab50 league={league} onChange={l => onChange(l, extras)} />
       <AwardStudio league={league} extras={extras} onChange={l => onChange(l, extras)} />
-      <ImportHistoryPanel league={league} extras={extras} onChange={onChange} onToast={onToast} />
+      <ImportHistoryPanel key={controlledTeamId} initialTeamId={controlledTeamId} league={league} extras={extras} onChange={onChange} onToast={onToast} />
       <StickyPanel league={league} extras={extras} onChange={onChange} onToast={onToast} />
     </>}
   </section>;
