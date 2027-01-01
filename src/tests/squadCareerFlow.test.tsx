@@ -45,7 +45,12 @@ it('takes a player from an 82-0 team through the draft, with career dreams to pi
   await waitFor(async () => expect((await listCareers())[0].dreams).toEqual(['mvp:1']));
 
   // Once the rookie season is played they can only be followed.
-  fireEvent.click(await screen.findByText('Play rookie season'));
+  // On a phone the running season stands inside his card, where the Play button was, so the card never covers it.
+  const play = await screen.findByText('Play rookie season');
+  vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('max-width: 640px'), addEventListener() {}, removeEventListener() {} }));
+  fireEvent.click(play);
+  await waitFor(() => expect(document.querySelector('.page-banner .cv-busy [role=status]')?.textContent).toContain('Playing the'));
+  expect(document.querySelector('.page-banner .page-main')).toBeNull();
   await waitFor(async () => expect((await listCareers())[0].years).toHaveLength(1), { timeout: 45_000 });
   await waitFor(() => expect(screen.queryByText('Win 3 MVPs')).toBeNull());
   expect((await listCareers())[0]).toMatchObject({ dreams: ['mvp:1'], mode: 'squad' });

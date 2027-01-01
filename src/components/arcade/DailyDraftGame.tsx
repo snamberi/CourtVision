@@ -22,7 +22,8 @@ export function DailyDraftGame({ h }: { h: NbaHistory }) {
   const state = useMemo(() => runDraft(d, mine), [d, mine]);
   const finished = mine.length >= d.slots.length;
   const result = finished ? scoreDraft(d, mine) : null;
-  const [shareStatus, setShareStatus] = useState('');
+  const [shareStatus, setShareStatus] = useState(''), [showGone, setShowGone] = useState(false);
+  const gone = d.prospects.filter(p => state.taken.has(p.pick) && !mine.includes(p.pick)).length;
 
   const pick = (realPick: number) => {
     if (finished || done) return;
@@ -66,6 +67,8 @@ export function DailyDraftGame({ h }: { h: NbaHistory }) {
         <thead><tr><th className="num">Real pick</th><th className="col-name">Player</th><th>Pos</th><th className="col-name">College</th><th>{finished ? 'Career' : ''}</th><th /></tr></thead>
         <tbody>{d.prospects.map(p => {
           const slot = takenBy(p.pick), yours = mine.includes(p.pick);
+          // While you pick, whoever the others have taken is out of the way.
+          if (!finished && !showGone && slot && !yours) return null;
           return <tr key={p.pick} className={yours ? 'hof-yes' : slot ? 'muted' : ''}>
             <td className="num">{p.pick}</td><td className="col-name">{p.name}</td><td>{p.pos ?? '—'}</td><td className="col-name">{p.college ?? '—'}</td>
             <td>{finished ? `${p.ws} WS · ${p.games} G` : ''}</td>
@@ -74,6 +77,7 @@ export function DailyDraftGame({ h }: { h: NbaHistory }) {
           </tr>;
         })}</tbody>
       </table></div>
+      {!finished && gone > 0 && <button type="button" className="link-button" aria-expanded={showGone} onClick={() => setShowGone(v => !v)}>{showGone ? 'Hide' : 'Show'} the {gone} already taken</button>}
       <p className="hint-text">You hold {PICKS} picks. Before each of them, the other teams take players in the order they were really drafted. Your score is the real career Win Shares of the players you take.</p>
     </div>
   );

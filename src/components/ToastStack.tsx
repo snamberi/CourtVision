@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PixelIcon } from './PixelIcon';
+import { readScreen } from '../phone/screen';
 import './overlays.css';
 
 export interface ToastData {
@@ -19,11 +20,14 @@ export function toastDurationMs(message: string, tone: ToastData['tone'] = 'info
   return Math.max(5000, Math.min(20000, withTone));
 }
 
+/** A phone has no room beside the page for a note, so it goes sooner there. */
+const shown = ({ message, tone }: ToastData) => Math.min(toastDurationMs(message, tone), tone !== 'error' && readScreen() !== 'wide' ? 5000 : Infinity);
+
 function ToastItem({ toast, onDismiss }: { toast: ToastData; onDismiss: (id: number) => void }) {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const paused = hovered || focused;
-  const remainingRef = useRef(toastDurationMs(toast.message, toast.tone));
+  const remainingRef = useRef(shown(toast));
   const startedAtRef = useRef(0);
 
   useEffect(() => {

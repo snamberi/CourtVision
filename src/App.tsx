@@ -239,6 +239,7 @@ import { setScoringOption } from './simulation/scoringOptions';
 // Last, so the shared type, control and motion rules win over page styles.
 import './craft.css';
 import './phone/phone.css';
+import './phone/build.css';
 import './phone/tidy.css';
 import './phone/first.css';
 import './phone/dialogs.css';

@@ -17,11 +17,11 @@ html.phone:not(#_) {
 }
 /* Turned: the parts stand down the left, the open one beside them. */
 html.phone-side:not(#_) {
-  & [data-ph-column] { display: grid; grid-template-columns: 158px minmax(0, 1fr); grid-auto-rows: min-content; column-gap: 14px; align-items: start; }
-  & [data-ph-column] > * { grid-column: 1 / -1; min-width: 0; }
-  & [data-ph-column] > .ph-tidy-parts { grid-column: 1; grid-row: span 60; align-self: start; top: 0; flex-direction: column; margin: 0; padding: 0; max-height: calc(100dvh - 66px); overflow-y: auto; background: none; }
-  & [data-ph-column] > .ph-tidy-parts ~ * { grid-column: 2; }
-  & .ph-tidy-parts button { border-radius: 10px; text-align: left; white-space: normal; }
+  & [data-ph-column=''] { display: grid; grid-template-columns: 158px minmax(0, 1fr); grid-auto-rows: min-content; column-gap: 14px; align-items: start; }
+  & [data-ph-column=''] > * { grid-column: 1 / -1; min-width: 0; }
+  & [data-ph-column=''] > .ph-tidy-parts { grid-column: 1; grid-row: span 60; align-self: start; top: 0; flex-direction: column; margin: 0; padding: 0; max-height: calc(100dvh - 66px); overflow-y: auto; background: none; }
+  & [data-ph-column=''] > .ph-tidy-parts ~ * { grid-column: 2; }
+  & [data-ph-column=''] > .ph-tidy-parts button { border-radius: 10px; text-align: left; white-space: normal; }
 }
 
 /* ==== The page kit on a phone ==== */

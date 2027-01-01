@@ -63,7 +63,7 @@ import { CareerCompetition } from './CareerCompetition';
 import { CareerHeadToHead } from './CareerHeadToHead';
 import { CareerDuoStart, CareerFitReport, CareerInvitation, CareerLegacyChoices, CareerMenteeChoice, CareerPlaystyleChoice, CareerRecordChase, type CareerChoice } from './CareerSeasonChoices';
 import { CAREER_OFFENSE } from '../../career/playstyle';
-import { usePhone } from '../../phone/screen';
+import { usePhone, useScreen } from '../../phone/screen';
 import { Segments } from '../../phone/Segments';
 import { PageBanner } from '../page/PageBanner';
 import { Fold, FoldList, RowArt } from '../page/Fold';
@@ -139,6 +139,7 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
   const [weekly, setWeekly] = useState<string | null>(null);
   const [pendingReward, setPendingReward] = useState<PostGameRewardData | null>(null);
   const { ask, confirmation } = useConfirmation();
+  const phone = usePhone();
 
   useEffect(() => {
     let live = true;
@@ -503,29 +504,34 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
     }
   };
 
+  const stopAutopilot = () => { autopilotEnabled.current = false; setActive(a => (a ? { ...a, meta: { ...a.meta, autopilot: false } } : a)); };
+  const running = !!active?.meta.autopilot && active.meta.status === 'active' && !active.meta.pendingMoment;
+  // On a phone the bar takes the place of the Play button, and stays there between two Autopilot seasons.
+  const progress = (busy || phone && running && view.k === 'career') && <section className="cv-busy" aria-label="Career simulation">
+    <div className="career-progress-copy">
+      <span role="status">{busy?.label ?? 'Next season…'}</span>
+      {busy?.pct != null && <strong aria-hidden="true">{busy.pct}%</strong>}
+    </div>
+    <progress aria-label="Simulation progress" max={100} value={busy ? busy.pct ?? undefined : 100} />
+    <div className="career-actions">
+      <button className="arena-secondary" onClick={() => { stopRun(); if (!active) setView({ k: 'hub' }); }}>{phone ? 'Stop now' : 'Stop simulation'}</button>
+      {active?.meta.autopilot && <button className="link-button" onClick={stopAutopilot}>{phone ? 'Stop after season' : 'Stop Autopilot after this season'}</button>}
+    </div>
+  </section>;
+
   return <div className="cv-arena career-shell">
     <main className="arena-content hunt cv career-workspace">
       {confirmation}
-      <header className={view.k === 'hub' || view.k === 'career' ? 'career-back' : 'arena-heading'}>
+      {!(phone && (view.k === 'wheel' || view.k === 'myplayer' || view.k === 'universe') && h && !error) && <header className={view.k === 'hub' || view.k === 'career' ? 'career-back' : 'arena-heading'}>
         {view.k !== 'hub' && view.k !== 'career' && <h1>Career Mode</h1>}
         <button className="arena-secondary" onClick={returnToCareers}><PixelIcon name="exit" size={16} /> {view.k === 'hub' ? 'Main Menu' : 'Careers'}</button>
-      </header>
+      </header>}
       {pendingReward && <PostGameRewardPopup data={pendingReward} onClose={() => setPendingReward(null)} />}
       {error ? <div className="career-notice">
         <p role="alert">{error}</p>
         <button className="arena-secondary" onClick={() => { setError(null); setView({ k: 'hub' }); }}>Back to careers</button>
       </div> : !h ? <p className="empty-state" role="status">Loading basketball history…</p> : <>
-      {busy && <section className="cv-busy" aria-label="Career simulation">
-        <div className="career-progress-copy">
-          <span role="status">{busy.label}</span>
-          {busy.pct != null && <strong aria-hidden="true">{busy.pct}%</strong>}
-        </div>
-        <progress aria-label="Simulation progress" max={100} value={busy.pct ?? undefined} />
-        <div className="career-actions">
-          <button className="arena-secondary" onClick={() => { stopRun(); if (!active) setView({ k: 'hub' }); }}>Stop simulation</button>
-          {active?.meta.autopilot && <button className="link-button" onClick={() => { autopilotEnabled.current = false; setActive(a => (a ? { ...a, meta: { ...a.meta, autopilot: false } } : a)); }}>Stop Autopilot after this season</button>}
-        </div>
-      </section>}
+      {progress && !(phone && view.k === 'career' && active) && progress}
       {view.k === 'career' && active?.meta.whatIf50 && <p className="hint-text">What-if career · {active.meta.whatIf50.label} · Sandbox</p>}
       {view.k === 'hub' ? <Hub h={h} weeklyFirst={weeklyFirst} careers={careers} onNew={startNew} onOpen={open} onDelete={id => deleteCareer(id).then(refresh)} />
         : view.k === 'wheel' ? <WheelBuilder h={h} seed={view.seed} fav={weekly ? undefined : readFavorites().player} relics={weekly ? undefined : relicRunOpts()} onBack={() => setView({ k: 'hub' })} onDone={prime => setView({ k: 'identity', seed: view.seed, prime, mode: 'wheel' })} />
@@ -538,7 +544,7 @@ export function CareerMode({ onExit, onOpenUniverse, initialDraft, requestedCare
             else if (view.mode === 'sandbox') setView({ k: 'sandbox', seed: view.seed, draft: view.sandboxDraft });
             else setView({ k: view.mode, seed: view.seed });
           }} onDone={c => enterDraft(view, c)} />)
-        : active ? <CareerView key={active.meta.id} h={h} a={active} busy={!!busy} tradeAsked={tradeAsked} onOpenUniverse={onOpenUniverse}
+        : active ? <CareerView key={active.meta.id} h={h} a={active} busy={!!busy} progress={phone ? progress : null} tradeAsked={tradeAsked} onOpenUniverse={onOpenUniverse}
             simulationControls={<>
               {!active.meta.weekly && <div>
                 <label>League simulation <select value={careerDetail(active.meta)} disabled={!!busy || active.meta.autopilot}
@@ -896,8 +902,8 @@ function Ratings({ meta }: { meta: CareerMeta }) {
     <span><PixelIcon name={CATEGORY_ICON[c.id]} size={13} />{c.name}</span><div className="hunt-cap-bar"><i className={v > 99 ? 'elite' : ''} style={{ width: `${Math.min(100, v)}%` }} /></div><b className={v > 99 ? 'cv-elite' : ''}>{v}</b><small>/ {top}</small></li>; })}</ul>;
 }
 
-function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek, onOpenSeason, onDiscuss, onTreat, onMentor, onDestinations, onDreams, onAutopilot, onTraining, onSign, onTrade, onRetire, onNew, onOpenUniverse, onChoice }: {
-  h: NbaHistory; a: Active; busy: boolean; tradeAsked: string | null; simulationControls: ReactNode;
+function CareerView({ h, a, busy, progress, tradeAsked, simulationControls, onPlay, onWeek, onOpenSeason, onDiscuss, onTreat, onMentor, onDestinations, onDreams, onAutopilot, onTraining, onSign, onTrade, onRetire, onNew, onOpenUniverse, onChoice }: {
+  h: NbaHistory; a: Active; busy: boolean; /** The running season, in place of the Play button (phones). */ progress: ReactNode; tradeAsked: string | null; simulationControls: ReactNode;
   onPlay: () => void; onAutopilot: (on: boolean) => void; onTraining: (t: CategoryId[], undo?: boolean) => void; onSign: (teamId: string, terms?: CareerContractTerms, confirm?: boolean) => void; onTrade: (w: TradeWish, destination?: string | string[]) => void; onRetire: () => void; onNew: () => void;
   onOpenSeason: () => void;
   onWeek: (plan: 'skills' | 'film' | 'recovery') => void;
@@ -916,7 +922,7 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
   const [agentPriority, setAgentPriority] = useState<CareerContractTerms['priority'] | ''>('');
   const [destination, setDestination] = useState('');
   // On a phone the Office is two tabs: the decisions for this season, and everything else.
-  const phone = usePhone(), [officeMore, setOfficeMore] = useState(false);
+  const screen = useScreen(), phone = screen !== 'wide', turned = screen === 'side', [officeMore, setOfficeMore] = useState(false);
   const planRef = useRef<HTMLElement>(null);
   if (meta.summary) return <Legacy h={h} meta={meta} onNew={onNew} />;
   if (meta.status === 'retired') return <>
@@ -977,10 +983,10 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
         <div><dt>Overall</dt><dd title={overall == null ? undefined : playerCaliber(overall)}>{overall ?? '—'}</dd></div>
         <div><dt>Prime</dt><dd>{displayRating(prime)}</dd></div>
       </dl>
-      <div className="page-banner-actions">
-        <button className="arena-gold page-main" disabled={busy} onClick={onPlay}><PixelIcon name="play" size={16} /> {offseason ? 'Play next season' : rookieYear ? 'Play rookie season' : 'Play the season'}</button>
+      {progress || <div className="page-banner-actions">
+        <button className="arena-gold page-main" disabled={busy} onClick={onPlay}><PixelIcon name="play" size={16} /> {turned ? 'Play season' : offseason ? 'Play next season' : rookieYear ? 'Play rookie season' : 'Play the season'}</button>
         <button className="arena-secondary page-side" aria-pressed={!!meta.autopilot} disabled={busy} onClick={() => onAutopilot(!meta.autopilot)}>{meta.autopilot ? 'Stop Autopilot' : 'Autopilot'}</button>
-      </div>
+      </div>}
     </PageBanner>
     {meta.autopilotPause && <p className="career-sim-message" role="status">Autopilot stopped. {meta.autopilotPause}</p>}
     {record && <p className="career-sim-message" role="status">{recordLeft > 0
@@ -1002,8 +1008,8 @@ function CareerView({ h, a, busy, tradeAsked, simulationControls, onPlay, onWeek
         }}>Copy season stats</button>
       </div>
       {copyStatus && <p role="status">{copyStatus}</p>}
-      <LegendsPassed h={h} meta={meta} />
       <StatLine s={last.stats} />
+      <LegendsPassed h={h} meta={meta} />
       <LeagueRanks ranks={leagueRanks(world.league, world.extras, meta.playerId, last.season)} />
       <GoalList title="Season goals" results={gradeGoals(seasonGoals(meta.years.at(-2)), last)} />
       {last.awards.length > 0 ? <ul className="cv-awards">{last.awards.map(x => <li key={x.label} className={['champion', 'mvp', 'fmvp'].includes(x.key) ? 'gold' : ''}>{x.label}</li>)}</ul> : <p className="hint-text">No awards this season.</p>}

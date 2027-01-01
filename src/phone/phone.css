@@ -99,8 +99,8 @@ html.phone:not(#_) {
   & .ph-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--menu-accent); }
 
   /* ---- Tabs inside a page ---- */
-  & .ph-segments { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--menu-raised); }
-  & .ph-segments button { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 40px; padding: 0 6px; border-radius: 9px; color: var(--menu-muted); font-size: 13.5px; white-space: nowrap; }
+  & .ph-segments { display: flex; gap: 2px; padding: 3px; overflow-x: auto; border-radius: 12px; background: var(--menu-raised); scrollbar-width: none; }
+  & .ph-segments button { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 40px; padding: 0 6px; border-radius: 9px; color: var(--menu-muted); font-size: 13.5px; white-space: nowrap; }
   & .ph-segments button[aria-selected=true] { background: var(--menu-surface); color: var(--menu-text); font-weight: 700; box-shadow: 0 1px 3px rgb(0 0 0 / .3); }
   & .ph-segment-body { padding-top: 12px; animation: ph-fade .16s both; }
 
@@ -174,6 +174,7 @@ html.phone:not(#_) {
   & .toast-stack { position: fixed; z-index: 60; inset: auto; top: 62px; left: 12px; right: 12px; bottom: auto; width: auto; max-width: none; display: grid; gap: 6px; }
   & .toast-item { min-height: 44px; margin: 0; padding: 4px 4px 4px 12px; border-radius: 12px; font-size: 13.5px; }
   & .toast-item:nth-last-child(n+3) { display: none; }
+  & .toast-item > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.3; }
 }
 @keyframes ph-fade { from { opacity: 0; } }
 @keyframes ph-rise { from { translate: 0 40px; opacity: 0; } }
@@ -450,9 +451,9 @@ html.phone-up:not(#_) {
   & .arena-nav { inset: auto 0 0; height: calc(var(--ph-bar) + var(--ph-safe-b)); padding-bottom: var(--ph-safe-b); border-top: 1px solid var(--menu-line); }
 }
 html.phone-side:not(#_) {
-  & .cv-arena { padding-left: calc(var(--ph-rail) + var(--ph-safe-l)); }
+  & .cv-arena { min-height: 100dvh; box-sizing: border-box; padding-left: calc(var(--ph-rail) + var(--ph-safe-l)); }
   & .arena-nav { inset: 0 auto 0 0; width: calc(var(--ph-rail) + var(--ph-safe-l)); padding-left: var(--ph-safe-l); border-right: 1px solid var(--menu-line); }
-  & .arena-nav > .arena-nav-inner { flex-direction: column; }
+  & .arena-nav > .arena-nav-inner { display: flex; flex-direction: column; }
   & .franchise-entry { padding-left: calc(var(--ph-rail) + var(--ph-safe-l)); }
   & .arena-header { min-height: 46px; padding-block: 0; width: 100%; }
   & .arena-content { width: 100%; padding: 2px calc(12px + var(--ph-safe-r)) 14px 12px; }
@@ -485,13 +486,20 @@ html.phone:not(#_) {
   & .career-training-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   & .career-training-choices button { min-width: 0; min-height: 62px; border-radius: 12px; font-size: 13px; }
   & .career-plan { display: block; }
+  & .career-dashboard > *, & .career-plan > * { min-width: 0; max-width: 100%; box-sizing: border-box; }
+  & .career-open-decision { margin: 0 0 8px; }
   & .career-dashboard .page-folds { margin-top: 0; }
   & .career-back { margin: 0 0 8px; padding: 0; }
   & .career-back .arena-secondary { min-height: 40px; padding-inline: 12px; border: 0; background: none; color: var(--menu-muted); }
   & .daily-goals-card { border: 0; padding: 0; background: none; box-shadow: none; }
+  /* The season being played: its bar stands where the Play button was. */
+  & .career-dashboard .cv-busy { position: static; gap: 8px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  & .career-progress-copy { font: 650 14px/1.3 var(--menu-font); }
+  & .career-dashboard .cv-busy .career-actions { display: flex; flex-wrap: nowrap; gap: 8px; margin: 0; & button { flex: 1 1 auto; min-width: 0; min-height: 44px; margin: 0; padding: 0 8px; border: 1px solid var(--menu-line); border-radius: 12px; background: var(--menu-raised); color: var(--menu-text); font: 650 14px/1.2 var(--menu-font); text-align: center; text-decoration: none; white-space: nowrap; } }
 }
 html.phone-up:not(#_) {
-  & .career-dashboard { padding-bottom: 78px; }
+  & .career-dashboard .cv-busy { position: fixed; z-index: 30; left: 0; right: 0; top: auto; bottom: calc(var(--ph-bar) + var(--ph-safe-b)); padding: 12px 14px; border-top: 1px solid var(--menu-line); background: var(--menu-header); }
+  & .career-dashboard { padding-bottom: 78px; &:has(.cv-busy) { padding-bottom: 116px; } }
   & .career-dashboard > .page-banner { min-height: 168px; }
   & .career-dashboard .page-banner-copy { padding-block: 14px; }
   & .career-dashboard .page-banner-figure { height: 92%; right: 6px; }
@@ -508,7 +516,10 @@ html.phone-side:not(#_) {
   & .career-dashboard .page-banner-actions { flex-wrap: nowrap; }
   & .career-dashboard .page-banner-actions :is(.page-main, .page-side) { min-height: 48px; padding-inline: 10px; font-size: 13.5px; white-space: nowrap; }
   & .career-dashboard .page-banner-actions .page-main { font-size: 15px; }
+  & .career-dashboard .page-banner:has(.cv-busy) .page-banner-figure { height: calc(100% - 262px); min-height: 60px; }
   & .career-dashboard > .ph-segments { margin: 0 0 10px; top: 8px; }
+  & .career-dashboard > .ph-tidy-parts { top: 54px; margin: 0 0 10px; padding: 4px 0; }
+  & .career-ratings-layout { grid-template-columns: minmax(0, 1fr); }
   & .career-workspace { padding-top: 8px; }
   & .career-workspace:has(.career-dashboard) > .career-back { position: fixed; z-index: 8; top: 14px; left: calc(var(--ph-rail) + var(--ph-safe-l) + 18px); margin: 0; }
   & .career-back .arena-secondary { border-radius: 999px; background: color-mix(in srgb, var(--menu-page) 80%, transparent); color: var(--menu-text); }
@@ -562,3 +573,7 @@ html.phone-side:not(#_) {
   & .ph-match-actions { margin-top: 8px; & :is(.ph-main, .ph-side) { min-height: 48px; } }
 }
 @media (max-width: 800px) { html.phone-side:not(#_) .career-training-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Six tabs on the narrowest phones. */
+@media (max-width: 359px) { html.phone-up:not(#_) .ph-segments button { padding: 0 3px; font-size: 12.5px; } }
+@media (max-width: 720px) { html.phone-side:not(#_) .career-dashboard > .ph-segments button { padding: 0 4px; font-size: 12.5px; } }

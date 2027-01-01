@@ -25,7 +25,7 @@ html.phone-side:not(#_) {
 }
 @media (prefers-reduced-motion: reduce) { html.phone:not(#_) .cv-modal > .cv-modal-panel { animation: none; } }
 /* The result card: what comes next gets a row of its own, the rest share the one under it. */
-html.phone:not(#_) .cv-modal .night-actions { flex-wrap: wrap; & > button { flex: 1 1 0; white-space: nowrap; } & > button.page-main:not(:only-child) { flex: 1 0 100%; white-space: normal; } }
+html.phone:not(#_) .cv-modal .night-actions { flex-wrap: wrap; background: linear-gradient(0deg, var(--menu-surface) 88%, transparent); padding-top: 14px; & > button { flex: 1 1 0; white-space: nowrap; } & > button.page-main:not(:only-child) { flex: 1 0 100%; white-space: normal; } }
 
 /* The older windows in the same shape: confirmations, the owner's review, awards night, the title, halftime. */
 html.phone:not(#_) {

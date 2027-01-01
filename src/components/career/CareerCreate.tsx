@@ -1,4 +1,8 @@
 import { Tip } from '../page/Tip';
+import { Fold } from '../page/Fold';
+import { usePhone } from '../../phone/screen';
+import { PhoneWheel } from '../../phone/PhoneWheel';
+import { PhoneMyPlayer } from '../../phone/PhoneMyPlayer';
 import { teamColors } from '../../simulation/teamColors';
 import { formatSeason } from '../../simulation/calendar';
 import { playerFinish } from '../presentation/cardFinish';
@@ -141,6 +145,11 @@ export function WheelBuilder({ h, seed, fav, relics, onDone, onBack }: { h: NbaH
   const w0 = s.current?.[0];
   const settled = !s.current || settledSpin >= s.spinCount;
   const busy = !settled;
+  const phone = usePhone();
+  const howto = <p className="hint-text">Every player in NBA history is on the wheel once, at his best season; the odds lean a little toward good players (Star about 7%, Great about 18%), and among Stars the all-time greats come up most. Take one category from the player it stops on: you get his exact ratings as your player's prime, +{STAR_BONUS} on every skill from a Star. The best ever at a skill go past 99, up to {ELITE_MAX}. Two Lucky Spins (70% Legendary and 30% Mythic; every visible slice belongs to one of those tiers), Move Left and Move Right once each, two respins, one triple spin (take one category from each of the three), and one free Prime Boost: +{PRIME_BOOST_POINTS} to every rating of the player you landed on (never his height, never past {ELITE_MAX}).</p>;
+  const reels = s.current?.map((w, i) => <Reel key={`${s.spinCount}-${i}`} h={h} wheel={w} onSettled={() => settle(s.spinCount)} />);
+  const ultra = s.ultra && !done && <UltraCheat s={s} onUse={cat => setS(ultraCheat(s, cat))} />;
+  if (phone) return <PhoneWheel h={h} s={s} set={setS} settled={settled} reels={reels} help={<>{howto}<LuckChip luck={relics?.luck} /></>} ultra={ultra} onDone={onDone} onBack={onBack} />;
   return <section className="hunt-stage cv-builder">
     <CreateSteps step={0} />
     <div className="cv-builder-head"><span className="pixel-eyebrow">RANDOM MODE · SPIN {s.spinCount}</span> <LuckChip luck={relics?.luck} /><h2>{done ? 'Your player is built' : busy ? 'Spinning…' : mustTake(s) ? 'Take one category' : 'Spin the wheel'}</h2></div>
@@ -152,11 +161,10 @@ export function WheelBuilder({ h, seed, fav, relics, onDone, onBack }: { h: NbaH
       <button disabled={busy || !mustTake(s) || !single || !s.moves.left || !!w0?.boost} onClick={() => setS(move(s, 'left'))} title={w0 && !busy ? `Move to ${pool.byId.get(neighbour(w0, 'left'))?.name}` : ''}>← Move left</button>
       <button disabled={busy || !mustTake(s) || !single || !s.moves.right || !!w0?.boost} onClick={() => setS(move(s, 'right'))} title={w0 && !busy ? `Move to ${pool.byId.get(neighbour(w0, 'right'))?.name}` : ''}>Move right →</button>
     </div>
-    <details className="cv-howto"><summary>How the wheel works</summary>
-      <p className="hint-text">Every player in NBA history is on the wheel once, at his best season; the odds lean a little toward good players (Star about 7%, Great about 18%), and among Stars the all-time greats come up most. Take one category from the player it stops on: you get his exact ratings as your player's prime, +{STAR_BONUS} on every skill from a Star. The best ever at a skill go past 99, up to {ELITE_MAX}. Two Lucky Spins (70% Legendary and 30% Mythic; every visible slice belongs to one of those tiers), Move Left and Move Right once each, two respins, one triple spin (take one category from each of the three), and one free Prime Boost: +{PRIME_BOOST_POINTS} to every rating of the player you landed on (never his height, never past {ELITE_MAX}).</p></details>
-    {s.ultra && !done && <UltraCheat s={s} onUse={cat => setS(ultraCheat(s, cat))} />}
+    <details className="cv-howto"><summary>How the wheel works</summary>{howto}</details>
+    {ultra}
     {s.current?.[0]?.lucky && <p className="cv-lucky-note">LUCKY SPIN · Legendary or Mythic guaranteed</p>}
-    {s.current ? <div className="cv-wheels">{s.current.map((w, i) => <Reel key={`${s.spinCount}-${i}`} h={h} wheel={w} onSettled={() => settle(s.spinCount)} />)}</div>
+    {s.current ? <div className="cv-wheels">{reels}</div>
       : !done && <p className="empty-state">Spin to start. Ten categories to fill.</p>}
     <div className="cv-build-grid">
       {s.current && <div className="cv-landed-col">{settled
@@ -214,15 +222,20 @@ export function MyPlayerBuilder({ seed, onDone, onBack }: { seed: number; onDone
   const pos = suggestPosition(prime);
   const cat = CATEGORIES.find(c => c.id === selected)!;
   const ratingId = selected === 'size' ? null : selected as (typeof RATING_CATEGORIES)[number];
+  const phone = usePhone();
+  const reroll = () => { setRoll(roll + 1); setB(fitBuild(b, rollPotential(seed, roll + 1).budget)); };
+  const about = "These are his prime ratings: what he grows into. Pick a part of him to work on. Height sets the limits: a big man can't handle like a point guard, and a guard can't protect the rim like a center.";
+  if (phone) return <PhoneMyPlayer b={b} set={setB} setRating={setRating} setHeight={setHeight} left={left} stock={stock.tier.name} rerolls={POTENTIAL_REROLLS - roll} onReroll={reroll}
+    overall={displayRating(primeOverall(prime, 'balanced', pos))} pos={pos} help={<><p>{about}</p><p>{stock.tier.name}: {stock.tier.blurb} {budget} points for his prime.</p></>} onDone={() => onDone(prime)} onBack={onBack} />;
   return <section className="hunt-stage cv-builder">
     <CreateSteps step={0} />
     <div className="hunt-stage-head"><div><span className="pixel-eyebrow">MYPLAYER</span><h2>Build him yourself</h2></div>
       <div className="cv-budget"><span>POINTS LEFT</span><b className={left < 0 ? 'down' : ''}>{left}</b></div></div>
     <div className={`mp-stock tier-${stock.tier.id}`}>
       <div><small>DRAFT STOCK</small><b>{stock.tier.name}</b><span>{stock.tier.blurb} {budget} points for his prime.</span></div>
-      <button disabled={roll >= POTENTIAL_REROLLS} onClick={() => { setRoll(roll + 1); setB(fitBuild(b, rollPotential(seed, roll + 1).budget)); }}>Reroll ({POTENTIAL_REROLLS - roll})</button>
+      <button disabled={roll >= POTENTIAL_REROLLS} onClick={reroll}>Reroll ({POTENTIAL_REROLLS - roll})</button>
     </div>
-    <Tip>These are his prime ratings: what he grows into. Pick a part of him to work on. Height sets the limits: a big man can't handle like a point guard, and a guard can't protect the rim like a center.</Tip>
+    <Tip>{about}</Tip>
     <div className="mp-layout">
       <MyPlayerBoard b={b} name="" selected={selected} onSelect={setSelected} />
       <div className="mp-editor">
@@ -410,6 +423,13 @@ export function IdentityView({ family = [], defaultName, prime: builtPrime, seed
   const height = prime.size['physical.heightInches'];
   const shape = useMemo(() => primeShape(prime), [prime]);
   const teamId = setup?.teamId;
+  const phone = usePhone();
+  const extras = <>
+        {h && allowCustomStart && <CustomStart h={h} setup={setup} change={setSetup} />}
+        {allowWorkout && !teamId && <label className="career-workout">Pre-draft workout <select value={workout} onChange={e => setWorkout(e.target.value as PreDraftWorkout)}>
+          <option value="skip">Skip the workout</option><option value="standard">Standard team workout</option><option value="max">Maximum effort workout</option>
+        </select><small>{concern.risk}% chance of a setback. A strong workout can improve early readiness and scout interest.</small></label>}
+  </>;
   return <section className="hunt-stage cv-builder career-identity-builder">
     <CreateSteps step={1} />
     <div className="cv-builder-head"><h2>Create your player</h2></div>
@@ -418,23 +438,20 @@ export function IdentityView({ family = [], defaultName, prime: builtPrime, seed
         <div className="career-identity-fields">
           <label><span>Name</span><input className="year-input" value={name} maxLength={28} onChange={e => setName(e.target.value)} /></label>
           <label><span>Position <small>Suggested {suggestPosition(prime)}</small></span><select value={pos} onChange={e => setPos(e.target.value as Position)}>{(['PG', 'SG', 'SF', 'PF', 'C'] as Position[]).map(p => <option key={p}>{p}</option>)}</select></label>
-          <label><span>Jersey number</span><input className="year-input" type="number" min={0} max={99} value={jersey} onChange={e => setJersey(Math.max(0, Math.min(99, Number(e.target.value) || 0)))} /></label>
+          <label><span>{phone ? 'Number' : 'Jersey number'}</span><input className="year-input" type="number" min={0} max={99} value={jersey} onChange={e => setJersey(Math.max(0, Math.min(99, Number(e.target.value) || 0)))} /></label>
           {family.length > 0 && <label><span>Family <small>Child of a retired Universe player</small></span><select value={parentId} onChange={e => { const id = e.target.value; setParentId(id); if (id) setName(n => childName(n, id)); }}>
             <option value="">No family tie</option>
             {family.map(f => <option key={f.playerId} value={f.playerId}>Child of {f.playerId}</option>)}
           </select>{parent && <small>+{FAMILY_BONUS} in {familyStrengths(parent.season).map(id => CATEGORY_BY_ID.get(id)?.name ?? id).join(', ') || 'no skills (no record kept)'}</small>}</label>}
-          {allowCustomStart && <label><span>National team</span><select value={nationality} onChange={e => setNationality(e.target.value)}>
+          {allowCustomStart && <label><span>{phone ? 'Country' : 'National team'}</span><select value={nationality} onChange={e => setNationality(e.target.value)}>
             {COUNTRIES.map(country => <option key={country.name} value={country.name}>{country.name}</option>)}
           </select></label>}
         </div>
         <fieldset className="career-readiness">
           <legend>Rookie readiness</legend>
-          <div className="hunt-choices">{(sandbox ? ['exact', ...NORMAL_READINESS] as Readiness[] : NORMAL_READINESS).map(r => <button key={r} className={`hunt-choice ${readiness === r ? 'on' : ''}`} aria-pressed={readiness === r} onClick={() => setReadiness(r)}><b>{READINESS[r].name}</b><span>{READINESS[r].blurb}</span></button>)}</div>
+          <div className="hunt-choices">{(sandbox ? ['exact', ...NORMAL_READINESS] as Readiness[] : NORMAL_READINESS).map(r => <button key={r} className={`hunt-choice ${readiness === r ? 'on' : ''}`} aria-pressed={readiness === r} onClick={() => setReadiness(r)}><b>{READINESS[r].name}</b><span>{READINESS[r].blurb}</span></button>)}</div>{phone && <p className="career-readiness-note">{READINESS[readiness].blurb}</p>}
         </fieldset>
-        {h && allowCustomStart && <CustomStart h={h} setup={setup} change={setSetup} />}
-        {allowWorkout && !teamId && <label className="career-workout">Pre-draft workout <select value={workout} onChange={e => setWorkout(e.target.value as PreDraftWorkout)}>
-          <option value="skip">Skip the workout</option><option value="standard">Standard team workout</option><option value="max">Maximum effort workout</option>
-        </select><small>{concern.risk}% chance of a setback. A strong workout can improve early readiness and scout interest.</small></label>}
+        {(h && allowCustomStart || allowWorkout && !teamId) && (phone ? <Fold title="More choices" note="Start, team, growth and workout">{extras}</Fold> : extras)}
       </div>
       <aside className="career-identity-side">
         <section className="career-prospect career-court-panel" aria-label="Prospect preview"

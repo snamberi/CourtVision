@@ -65,3 +65,64 @@ html.phone-side:not(#_) {
   & .yc-prospect { top: 8px; & .yc-prospect-art { height: 96px; & svg { width: 92px; height: 92px; } } & .yc-deltas { display: none; } }
   & .yc-who { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 8px; & > :nth-child(3) { grid-column: 1 / -1; } }
 }
+
+/* ==== A run in progress: what you act on comes first ==== */
+html.phone-side:not(#_) {
+  /* The name of the mode and where you are share one thin line. */
+  & .page-banner.has-corner { min-height: 46px; margin-bottom: 8px; border-radius: 12px; }
+  & .page-banner.has-corner .page-banner-corner { padding-left: 2px; & button:nth-child(n):not(.link-button) { width: 42px; min-height: 42px; background: none; } }
+  & .page-banner.has-corner .page-banner-copy { display: flex; align-items: center; gap: 2px 12px; max-width: none; padding: 2px 6px 2px 8px; & > * { flex: none; } & > .page-banner-kicker { order: 1; margin: 0; } & > .page-banner-note { flex: 0 1 auto; margin: 0; } & > .page-banner-actions { order: 9; margin-left: auto; & button { min-height: 38px; } } }
+  & .page-banner.has-corner :is(h1, h2) { font-size: 17px; }
+}
+html.phone:not(#_) {
+  /* Story: who you are in one row, and the scene right under it. */
+  & .story-hero { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 8px 12px;
+    & > :first-child { grid-row: 1 / span 2; width: 44px; height: 52px; & svg { width: 44px; height: 52px; } }
+    & .story-hero-name { text-align: left; } & .story-ovr { grid-column: 3; grid-row: 1; margin: 0; } & .story-meter { grid-row: 2; margin: 0; }
+    & .story-team { grid-column: 2 / -1; } & .story-bonds, & .story-acts { display: none; } }
+  & .story-layout > .story-main { min-width: 0; padding: 0; } & .story-tabs { margin-bottom: 8px; }
+  /* Your Career: one row for him, one thin line for the road. */
+  & .yc-banner { display: flex; align-items: center; gap: 10px; min-height: 0; margin: 0; padding: 8px 12px; overflow: hidden; border: 1px solid var(--menu-line); border-radius: 14px; background: var(--menu-surface); box-shadow: inset 4px 0 var(--club-a, var(--menu-accent));
+    &::before, &::after { display: none; }
+    & .yc-banner-art { flex: none; display: block; width: 46px; height: 54px; margin: 0; & svg { width: 46px; height: 54px; } }
+    & .yc-banner-id { flex: 1; min-width: 0; & > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } & .yc-banner-tags { font-size: 12px; } & h2 { margin: 0; font-size: 17px; line-height: 1.2; } }
+    & .yc-banner-facts { flex: none; display: flex; align-items: center; gap: 12px; margin: 0; padding: 0; & dt { font-size: 12px; } & dd { margin: 0; font-size: 16px; } } }
+  & .yc-road { margin: 8px 0; padding: 0; & li { min-height: 0; } & li:not(.now) span { display: none; } & i { scale: .7; } }
+  & .yc-flash { margin: 0 0 8px; padding: 7px 12px; font-size: 14px; }
+}
+html.phone-up:not(#_) { & .yc-banner { flex-wrap: wrap; & .yc-banner-facts { flex: 1 0 100%; justify-content: space-between; } & .yc-ring { order: -1; } } & .story-hero .story-meter:nth-of-type(n) { grid-column: auto; } }
+html.phone-side:not(#_) {
+  & .story-layout { grid-template-columns: 220px minmax(0, 1fr); gap: 12px; }
+  & .story-hero { align-self: start; grid-template-columns: 44px minmax(0, 1fr); & .story-ovr { grid-column: 1 / -1; grid-row: auto; } & .story-hero-name { grid-row: 1 / span 2; } & .story-meter { grid-row: auto; grid-column: 1 / -1; } & .story-bonds { display: grid; grid-column: 1 / -1; } }
+  & .yc-banner { padding-block: 5px; & .yc-ring { scale: .84; margin-block: -6px; } }
+  & .yc-road { display: none; }
+  & .yc-career { gap: 8px; }
+  /* 82-0: the wheel and its two buttons beside the team, all in view. The list says what the court says. */
+  & .p820-challenge-line { margin: 0 2px 6px; font-size: 12.5px; }
+  & .p820-court { display: none; }
+  & .p820-stage, & .p820-squad { padding: 10px 12px; }
+  & .p820-stage > h2, & .p820-stage > .pixel-eyebrow { margin: 0 0 4px; }
+  & .p820-spin-actions { display: flex; align-items: stretch; gap: 8px; margin-top: 10px; & button { flex: 1; min-width: 0; min-height: 50px; margin: 0; padding: 0 8px; font-size: 14px; } & .p820-big { flex: 1.5; font-size: 15.5px; } }
+  & .p820-squad { & h3 { margin: 0 0 4px; } & ol { gap: 1px; } & li { min-height: 25px; } }
+  /* League Hunt: every reel in one row, so nothing waits under the STOP button. */
+  & .hunt-reel-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+  & .hunt-slots { padding: 8px 12px; & .hunt-slots-head { margin: 0; } & .hunt-slots-msg { margin: 0 0 4px; font-size: 13.5px; } & .hunt-reel { padding: 6px 4px; } & .hunt-reel.coach { min-height: 46px; margin: 6px 0; } & .hunt-reel-text b { font-size: 12.5px; } & .hunt-reel-text small { font-size: 12px; } }
+  /* Survival: the heading in two lines, three cards to a row. */
+  & .surv .hunt-next { margin: 0 0 6px; padding: 8px 12px; & .pixel-eyebrow { display: none; } & h2 { margin: 0; } }
+  & .surv .hunt-stage { padding: 10px 12px; }
+  & .surv-grid { gap: 6px; & .surv-card { min-height: 62px; padding-block: 4px; } & .surv-card-text { min-width: 0; } & .surv-card-text :is(b, small:last-child) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+}
+
+/* A button held at the bottom hides what slides under it, also while it cannot be pressed yet. */
+html.phone:not(#_) {
+  & [data-ph-dock]:is(button):disabled { opacity: 1 !important; background: color-mix(in srgb, var(--menu-accent) 34%, var(--menu-surface)) !important; color: color-mix(in srgb, var(--menu-text) 70%, var(--menu-surface)) !important; }
+  & [data-ph-dock]:not(button) { padding-block: 8px; background: var(--menu-surface); & > button { opacity: 1; background-color: var(--menu-raised); &:disabled { color: var(--menu-muted); } &:is(.primary, .page-main) { background: var(--menu-accent); &:disabled { background: color-mix(in srgb, var(--menu-accent) 34%, var(--menu-surface)); } } } }
+}
+/* ==== Minigames ==== */
+html.phone-side:not(#_) {
+  /* The list of games stands in the heading. */
+  & .menu-screen:has(.menu-picker), & .hunt:has(> .menu-picker) { position: relative; }
+  & .menu-picker { position: absolute; z-index: 2; top: 14px; right: calc(18px + var(--ph-safe-r)); display: block; width: 180px; margin: 0; font-size: 0; & select { width: 100%; min-height: 38px; font-size: 14px; background: var(--menu-raised); } }
+  & .menu-screen [data-ph-long]:not([data-ph-long=open]) { margin-block: 0 6px; font-size: 14px; -webkit-line-clamp: 1; }
+}
+html.phone:not(#_) .daily-draft .rvy-score:nth-child(n) { display: flex; flex-wrap: nowrap; text-align: left; & > div:last-child { flex: 1; min-width: 0; } align-items: center; gap: 12px; padding: 10px 12px; & .grade-badge.wide { flex: none; width: 52px; min-width: 0; height: 44px; font-size: 16px; } }

@@ -105,7 +105,8 @@ function tidyColumn(column: HTMLElement) {
   const key = pageKey(), best = BEST.find(([page, part]) => page.test(key) && names.includes(part))?.[1];
   if (best) names.unshift(...names.splice(names.indexOf(best), 1));
   const current = names.includes(openPart.get(key) ?? '') ? openPart.get(key)! : names[0];
-  put(column, 'data-ph-column', true);
+  // Turned, the tabs stand down the left side. Where the page already shares its width with something, they stay in a row.
+  put(column, 'data-ph-column', true, column.matches('.career-dashboard, .career-dashboard *') || column.clientWidth < 600 ? 'row' : '');
   parts.forEach((p, i) => put(p, 'data-ph-off-part', groupOf[i] !== null && groupOf[i] !== current));
   const first = parts[groupOf.findIndex(g => g !== null)];
   if (bar.nextElementSibling !== first) first.before(bar);
@@ -241,7 +242,7 @@ function tidy() {
       if (list.childElementCount < LONG_LIST || !visible(list) || list.offsetHeight < screen * 1.6 || columns.has(list)) continue;
       if (repeats(rows(list))) tidyList(list);
     }
-    for (const p of page.querySelectorAll<HTMLElement>('p')) if (!p.hasAttribute('data-ph-long') && !p.closest(OWN) && !p.closest('article, blockquote, [role=dialog], button, li') && !p.querySelector('button, input, select') && (p.textContent?.length ?? 0) > 170) p.setAttribute('data-ph-long', '');
+    for (const p of page.querySelectorAll<HTMLElement>('p')) if (!p.hasAttribute('data-ph-long') && !p.closest(OWN) && !p.closest('article, blockquote, [role=dialog], button, li, .story-main, .yc-message') && !p.querySelector('button, input, select') && (p.textContent?.length ?? 0) > 170) p.setAttribute('data-ph-long', '');
     for (const table of page.querySelectorAll<HTMLTableElement>('table')) if (!table.closest(OWN)) { card(table); scrolls(table); }
     // Last, so the rows that were just put away cost nothing.
     dress(page);
