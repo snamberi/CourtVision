@@ -48,7 +48,7 @@ const PHASE_PAGE: Partial<Record<SeasonPhase, [string, string]>> = { all_star: [
 export function PhoneHome({ league, extras, teamId, phase, actions, onGoTo, onSelectPlayer, nextStep, today, more }: {
   league: League; extras: GMLeagueExtras; teamId: string | null; phase: SeasonPhase; actions: HomeActions;
   onGoTo: (tab: string) => void; onSelectPlayer?: (id: string) => void;
-  nextStep?: { title: string; note?: string; action: string; onGo: () => void } | null; today?: ReactNode; more: ReactNode;
+  nextStep?: { title: string; note?: string; action: string; onGo: () => void; big?: boolean } | null; today?: ReactNode; more: ReactNode;
 }) {
   const [part, setPart] = useState<Part>('team');
   const options = useFranchiseOptions(), { bracket, busy } = actions;
@@ -96,7 +96,7 @@ export function PhoneHome({ league, extras, teamId, phase, actions, onGoTo, onSe
           <b>{g.won ? 'W' : 'L'}</b><span>{us}-{their}</span><small>{abbreviation(other, them)}</small></button></li>;
       })}</ol>}
       {actions.unlocked ? <section className="ph-next is-new"><span><strong>{actions.unlocked.title}</strong><small>{actions.unlocked.note}</small></span><button type="button" className="ph-side" onClick={actions.unlocked.onShow}>Show me</button><button type="button" className="ph-x" onClick={actions.unlocked.onLater} aria-label="Later">×</button></section>
-        : nextStep && <section className="ph-next" aria-label="Next step"><span><strong>{nextStep.title}</strong>{nextStep.note && <small>{nextStep.note}</small>}</span><button type="button" className="ph-side" onClick={nextStep.onGo}>{nextStep.action}</button></section>}
+        : nextStep && <section className={`ph-next ${nextStep.big ? 'is-big' : ''}`} aria-label="Next step"><span><strong>{nextStep.title}</strong>{nextStep.note && <small>{nextStep.note}</small>}</span><button type="button" className={nextStep.big ? 'ph-main' : 'ph-side'} onClick={nextStep.onGo}>{nextStep.action}</button></section>}
     </div>
     <div className="ph-pane">
       <SegmentView label="Your franchise" current={part} onPick={setPart} items={[{ id: 'team', label: 'Team' }, { id: 'table', label: 'Table' }, { id: 'news', label: 'News' }, ...(today ? [{ id: 'today' as const, label: 'Goals', tour: 'checklist' }] : []), { id: 'more', label: 'More', tour: 'roadmap' }]}>

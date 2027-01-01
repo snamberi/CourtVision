@@ -28,6 +28,11 @@ export function routeHash(route: GameRoute): string {
   if (route.tab === 'leagueSettings') params.set('sub', route.sub ?? 'season');
   return `#/league/${encodeURIComponent(route.saveId)}/${route.tab}${params.size ? '?' + params : ''}`;
 }
+/** Modes with a page category of their own, so a start can be told from a look at the menu. */
+const MODE_PAGES: Record<string, string> = {
+  '#/new-league': '/new-franchise', '#/career': '/career', '#/82-0': '/82-0', '#/hunt': '/legends-hunt', '#/hunt/daily': '/legends-hunt', '#/survival': '/survival',
+  '#/story': '/story', '#/your-career': '/your-career', '#/college': '/college-coach', '#/milestone-hunt': '/milestone-hunt', '#/ranked': '/ranked', '#/ranked/hunt': '/ranked',
+};
 /** Analytics receives page categories, never local save IDs or player/game details. */
 export function analyticsPath(hash: string): string {
   if (hash.startsWith('#/privacy')) return '/privacy';
@@ -40,6 +45,8 @@ export function analyticsPath(hash: string): string {
   if (hash.startsWith('#/u/')) return '/profile'; // never the username
   if (hash === '#/profile') return '/my-profile';
   if (hash === '#/settings') return '/settings';
+  const mode = MODE_PAGES[hash];
+  if (mode) return mode;
   const route = parseRoute(hash);
   return route ? `/game/${route.tab}` : '/menu';
 }

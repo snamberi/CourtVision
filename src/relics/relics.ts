@@ -65,7 +65,7 @@ export const RELICS: Relic[] = [
   { id: 'champagne', name: 'Locker-Room Champagne', rarity: 'epic', blurb: 'The cork is still in your pocket.', icon: 'flame' },
   { id: 'scoutNotes', name: 'Legendary Scout\'s Notebook', rarity: 'epic', blurb: 'He saw them all coming.', icon: 'search' },
   { id: 'ring', name: 'Championship Ring', rarity: 'legendary', blurb: 'Heavy. In the best way.', icon: 'crown' },
-  { id: 'trophy', name: 'The Larry O\'Brien Replica', rarity: 'legendary', blurb: 'Gold, and it knows it.', icon: 'trophy' },
+  { id: 'trophy', name: 'The Golden Trophy Replica', rarity: 'legendary', blurb: 'Gold, and it knows it.', icon: 'trophy' },
   { id: 'mvpBall', name: 'MVP Game Ball', rarity: 'legendary', blurb: 'From the night the league crowned him.', icon: 'star' },
   { id: 'firstBall', name: 'The First Basketball', rarity: 'mythic', blurb: 'Leather, laces and 1891.', icon: 'crown' },
   { id: 'peachBasket', name: 'The Peach Basket', rarity: 'mythic', blurb: 'Before nets. Before everything.', icon: 'trophy' },

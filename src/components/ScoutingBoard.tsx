@@ -187,7 +187,7 @@ function ReportCard({ b, season, honors }: { b: { p: DraftProspect; report: Retu
       <p className="scout-plus">+ {r.strengths.join(' · ')}</p>
       <p className="scout-minus">− {r.weaknesses.join(' · ')}</p>
       {r.flags.length > 0 && <p className="scout-flags">{r.flags.join(' · ')}</p>}
-      {season && <p className="scout-college"><b>{season.team}</b> ({season.level === 'college' ? `${season.year}, ${season.circuit}` : season.circuit}): {season.gp ? `${season.ppg} PTS · ${season.rpg} REB · ${season.apg} AST · ${pct(season.fgPct)} FG · ${pct(season.tpPct)} 3P in ${season.gp} games` : 'season not started'}{honors?.length ? ` · ${honors.join(', ')}` : ''}</p>}
+      {season && <p className="scout-college"><b>{season.team}{p.trueSeason.schoolRun?.me ? ', coached by you' : ''}</b> ({season.level === 'college' ? `${season.year}, ${season.circuit}` : season.circuit}): {season.gp ? `${season.ppg} PTS · ${season.rpg} REB · ${season.apg} AST · ${pct(season.fgPct)} FG · ${pct(season.tpPct)} 3P in ${season.gp} games` : 'season not started'}{honors?.length ? ` · ${honors.join(', ')}` : ''}</p>}
       <p className="hint-text">Combine: {ftIn(c.heightNoShoes)} without shoes · {ftIn(c.wingspan)} wingspan · {c.maxVertical.toFixed(1)}″ max vertical · {c.laneAgility.toFixed(2)}s lane agility</p>
     </div>
   </div>;
@@ -215,7 +215,7 @@ function CollegeTable({ board, college, honors, progress, onSelectPlayer }: {
       <button className="th-sort" onClick={() => setSort(s => ({ key: c.key, dir: s.key === c.key ? (s.dir === 1 ? -1 : 1) : -1 }))}>{c.label}{sort.key === c.key ? (sort.dir === 1 ? ' ▲' : ' ▼') : ''}</button></th>)}<th>Honors</th></tr></thead>
     <tbody>{rows.map(({ p, s }) => <tr key={p.playerId}>
       <td><button className="prospect-name" onClick={() => onSelectPlayer(p.playerId)}><PlayerNameTag playerId={p.playerId} size={22} /></button></td>
-      <td>{s.team}<small className="hint-text"> · {s.circuit}</small></td><td>{s.level === 'college' ? s.year.slice(0, 2) : 'Pro'}</td>
+      <td>{s.team}<small className="hint-text"> · {p.trueSeason.schoolRun?.me ? 'coached by you' : s.circuit}</small></td><td>{s.level === 'college' ? s.year.slice(0, 2) : 'Pro'}</td>
       {COLLEGE_COLS.map(c => <td key={c.key}>{s.gp ? c.fmt(s[c.key]) : '—'}</td>)}
       <td className="hint-text">{honors.get(p.playerId)?.join(', ') ?? ''}</td>
     </tr>)}</tbody>

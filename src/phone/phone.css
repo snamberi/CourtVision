@@ -550,3 +550,6 @@ html.phone-side:not(#_) {
     & .ph-hero { padding-top: 26px; }
   }
 }
+
+/* The one step a new player should take next. */
+html.phone:not(#_) .ph-next.is-big { display: grid; gap: 10px; border-color: var(--menu-accent); & .ph-main { width: 100%; } }

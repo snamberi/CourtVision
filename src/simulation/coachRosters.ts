@@ -5,11 +5,12 @@ import { signFreeAgentChecked, signingDecision } from './freeAgentDecision';
 import { primaryPosition } from './teamStatus';
 import { calculateOverall } from './engine/overall';
 import { isStuck } from './sticky';
+import { capTwoWays } from './twoWay';
 
 export const ROSTER_LIMITS = { minRosterSize: 10, maxRosterSize: 18 };
 
 export function normalizeRosterRules(league: League, extras: GMLeagueExtras) {
-  return { league: { ...league, rosterLimits: ROSTER_LIMITS }, extras: { ...extras, capSettings: { ...extras.capSettings, ...ROSTER_LIMITS } } };
+  return { league: { ...capTwoWays(league), rosterLimits: ROSTER_LIMITS }, extras: { ...extras, capSettings: { ...extras.capSettings, ...ROSTER_LIMITS } } };
 }
 
 /**

@@ -39,6 +39,8 @@ export const localProgress = (): InProgress => {
   if (yours && yours.v === 1 && !yours.done) out.yourCareer = `${yours.name ?? 'Your player'}, age ${yours.age ?? 13}`;
   const story = json<{ v?: number; done?: boolean; name?: string; games?: unknown[]; nba?: { years?: unknown[] } }>('cv-story');
   if (story && (story.v === 1 || story.v === 2) && !story.done) out.story = story.nba ? `${story.name ?? 'Your story'}, NBA season ${Math.min(15, (story.nba.years?.length ?? 0) + 1)}` : `${story.name ?? 'Your story'}, ${(story.games?.length ?? 0)} games in`;
+  const college = json<{ runs?: { line?: unknown }[] }>('cv-college')?.runs?.[0]?.line;
+  if (typeof college === 'string') out.college = college;
   return out;
 };
 

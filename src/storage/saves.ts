@@ -19,6 +19,12 @@ export interface SaveRow {
   snapshot: UniverseSnapshot & { controlledTeamId?: string | null };
 }
 
+/** The league as a save keeps it. Every team's staff writes a report each week of practice, but only your own team's can
+ *  ever be read, and the other 29 were a third of a long save. */
+const forSave = (league: League, extras: GMLeagueExtras, controlledTeamId: string | null): SaveRow['snapshot'] => ({
+  ...buildSnapshot({ ...league, teams: league.teams.map(t => t.teamId === controlledTeamId || !t.coachingControl?.reports?.length ? t : { ...t, coachingControl: { ...t.coachingControl, reports: [] } }) }, extras), controlledTeamId,
+});
+
 /** What a restore point holds, readable without unpacking it. */
 export interface RestorePointInfo { season?: string; phase?: string; games: number }
 export interface RestorePoint {
@@ -149,7 +155,7 @@ export async function openOrCreateSave(id: string, name: string, league: League,
   const now = Date.now();
   const created = await savesDb.transaction('rw', [savesDb.saves, savesDb.restorePoints, savesDb.saveMeta], async () => {
     if (await hasSave(id)) return false;
-    const snapshot = { ...buildSnapshot(league, extras), controlledTeamId };
+    const snapshot = forSave(league, extras, controlledTeamId);
     const row: SaveRow = { id, name: name.trim() || 'Untitled League', createdAt: now, updatedAt: now, snapshot };
     await savesDb.saves.add(row);
     await savesDb.saveMeta.put(summarize(row));
@@ -164,7 +170,7 @@ export async function openOrCreateSave(id: string, name: string, league: League,
 const pendingWrites = new Map<string, Promise<void>>();
 
 export function updateSave(id: string, league: League, extras: GMLeagueExtras, controlledTeamId: string | null): Promise<void> {
-  const snapshot = structuredClone({ ...buildSnapshot(league, extras), controlledTeamId });
+  const snapshot = structuredClone(forSave(league, extras, controlledTeamId));
   const write = (pendingWrites.get(id) ?? Promise.resolve()).catch(() => {}).then(async () => {
     // Update only the snapshot. Never resurrect a deleted slot or overwrite a concurrent rename.
     let added = false;

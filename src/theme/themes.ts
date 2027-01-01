@@ -55,6 +55,7 @@ export interface ThemeSpec {
   accentAny?: Record<Family, string>;
   fonts?: Partial<Record<'display' | 'pixel' | 'body' | 'mono' | 'vt', string>>;
   /** Loads the theme's web fonts (bundled, so they work offline). */
+  /** The -ext files hold č, š, ş, ū and the like: load one for every weight, or those letters come out in another font. */
   loadFonts?: () => Promise<unknown>;
   /** Game Owner only (profile/ownerAccess.ts): hidden from everyone else. */
   staff?: boolean;
@@ -82,7 +83,7 @@ export const THEMES: ThemeSpec[] = [
     accentText: { red: '#b3261e', orange: '#c4001a', gold: '#8a5a00', green: '#0f7a36', blue: '#1a4fb8', purple: '#6a2fd0' },
     accentAny: { red: '#b3261e', orange: '#d0021b', gold: '#9a6700', green: '#12813a', blue: '#1a4fb8', purple: '#6a2fd0' },
     fonts: { display: "'Pixelify Sans', 'Oswald', sans-serif", pixel: "'Press Start 2P', monospace", vt: "'Pixelify Sans', monospace" },
-    loadFonts: () => Promise.all([import('@fontsource/pixelify-sans/latin-500.css'), import('@fontsource/pixelify-sans/latin-700.css'), import('@fontsource/pixelify-sans/latin-ext-700.css')]),
+    loadFonts: () => Promise.all([import('@fontsource/pixelify-sans/latin-500.css'), import('@fontsource/pixelify-sans/latin-700.css'), import('@fontsource/pixelify-sans/latin-ext-500.css'), import('@fontsource/pixelify-sans/latin-ext-700.css')]),
     preview: { bg: '#c8c8c8', panel: '#ffffff', line: '#111111', text: '#111111', dim: '#555555', accent: '#e40521', onAccent: '#ffffff', hi: '#c4001a', display: "'Pixelify Sans', sans-serif", body: "'Inter', sans-serif" },
   },
   {
@@ -137,7 +138,8 @@ THEMES.push(
     ramps: darkRamps({ floor: '#1c1e21', panel: '#26292d', panel2: '#2c2f34', panel3: '#34373c', raised: '#3f4248', line: '#45484e', lineMid: '#6b6f75', lineStrong: '#9a9d98', dim: '#bdbdb4', text: '#f1f1ec', bright: '#ffffff', ink: '#1a0b00' }),
     shadow: '#000000',
     accent: { red: '#ff5a52', orange: '#ff6a00', gold: '#ffd400', green: '#7bd88f', blue: '#5cc8ff', purple: '#c9a2ff' },
-    fonts: { display: "'Permanent Marker', 'Oswald', cursive", pixel: "'Permanent Marker', cursive", vt: "'Permanent Marker', cursive" },
+    // Permanent Marker has no č, š, ş or ū either.
+    fonts: { display: "'Permanent Marker', 'Inter', sans-serif", pixel: "'Permanent Marker', 'Inter', sans-serif", vt: "'Permanent Marker', 'Inter', sans-serif" },
     loadFonts: fontsOf(() => import('@fontsource/permanent-marker/latin-400.css')),
     preview: { bg: '#1c1e21', panel: '#26292d', line: '#9a9d98', text: '#f1f1ec', dim: '#bdbdb4', accent: '#ff6a00', onAccent: '#1a0b00', hi: '#ffd400', display: "'Permanent Marker', cursive", body: "'Inter', sans-serif" },
   },
@@ -147,7 +149,7 @@ THEMES.push(
     shadow: '#020824',
     accent: { red: '#ff5a5a', orange: '#f9c80e', gold: '#ffe066', green: '#5dfc8d', blue: '#6cc6ff', purple: '#d09bff' },
     fonts: { display: "'Teko', 'Oswald', sans-serif", pixel: "'Teko', sans-serif", vt: "'Teko', sans-serif" },
-    loadFonts: fontsOf(() => import('@fontsource/teko/latin-500.css'), () => import('@fontsource/teko/latin-600.css'), () => import('@fontsource/teko/latin-ext-600.css')),
+    loadFonts: fontsOf(() => import('@fontsource/teko/latin-500.css'), () => import('@fontsource/teko/latin-600.css'), () => import('@fontsource/teko/latin-ext-500.css'), () => import('@fontsource/teko/latin-ext-600.css')),
     preview: { bg: '#050f3d', panel: '#0c2470', line: '#4a74d6', text: '#ffffff', dim: '#c6d4ff', accent: '#f9c80e', onAccent: '#0b1a4f', hi: '#f9c80e', display: "'Teko', sans-serif", body: "'Inter', sans-serif" },
   },
   {
@@ -156,7 +158,8 @@ THEMES.push(
     shadow: '#05000f',
     accent: { red: '#ff3d7f', orange: '#00f0ff', gold: '#ffe46b', green: '#5dffb0', blue: '#4da3ff', purple: '#ff2ec4' },
     accentText: { red: '#ff5c93', orange: '#5ff6ff', gold: '#ffe46b', green: '#5dffb0', blue: '#7dbbff', purple: '#ff6ad6' },
-    fonts: { display: "'Orbitron', 'Oswald', sans-serif", pixel: "'Orbitron', sans-serif", vt: "'Orbitron', sans-serif" },
+    // Orbitron has no č, š, ş or ū: Inter is the closest in width and height for those letters.
+    fonts: { display: "'Orbitron', 'Inter', sans-serif", pixel: "'Orbitron', 'Inter', sans-serif", vt: "'Orbitron', 'Inter', sans-serif" },
     loadFonts: fontsOf(() => import('@fontsource/orbitron/latin-600.css'), () => import('@fontsource/orbitron/latin-700.css')),
     preview: { bg: '#0d0221', panel: '#170536', line: '#b06ee0', text: '#fdf2ff', dim: '#d8bff2', accent: '#00f0ff', onAccent: '#0d0221', hi: '#ff5c93', display: "'Orbitron', sans-serif", body: "'Inter', sans-serif" },
   },
@@ -166,7 +169,7 @@ THEMES.push(
     shadow: '#000000',
     accent: { red: '#e5675a', orange: '#d4af37', gold: '#f0d27a', green: '#7ccf8f', blue: '#8fb8e8', purple: '#c9a0e8' },
     fonts: { display: "'Cinzel', 'Oswald', serif", pixel: "'Cinzel', serif", vt: "'Cinzel', serif" },
-    loadFonts: fontsOf(() => import('@fontsource/cinzel/latin-600.css'), () => import('@fontsource/cinzel/latin-700.css'), () => import('@fontsource/cinzel/latin-ext-700.css')),
+    loadFonts: fontsOf(() => import('@fontsource/cinzel/latin-600.css'), () => import('@fontsource/cinzel/latin-700.css'), () => import('@fontsource/cinzel/latin-ext-600.css'), () => import('@fontsource/cinzel/latin-ext-700.css')),
     preview: { bg: '#0a0a0b', panel: '#141311', line: '#6e5a2a', text: '#f5ecd5', dim: '#c4b595', accent: '#d4af37', onAccent: '#1a1405', hi: '#f0d27a', display: "'Cinzel', serif", body: "'Inter', sans-serif" },
   },
   // ---- The Trophy Road looks (each has a moving backdrop in themes.css) ----
@@ -183,7 +186,7 @@ THEMES.push(
     shadow: '#000000',
     accent: { red: '#ff4d6a', orange: '#ffb347', gold: '#ffe066', green: '#6fffb0', blue: '#6fd3ff', purple: '#d38cff' },
     fonts: { display: "'Bungee', 'Oswald', sans-serif", pixel: "'Bungee', sans-serif" },
-    loadFonts: fontsOf(() => import('@fontsource/bungee/latin-400.css')),
+    loadFonts: fontsOf(() => import('@fontsource/bungee/latin-400.css'), () => import('@fontsource/bungee/latin-ext-400.css')),
     preview: { bg: '#07070c', panel: '#101018', line: '#55557a', text: '#ffffff', dim: '#d8d8ee', accent: '#ffb347', onAccent: '#07070c', hi: '#6fd3ff', display: "'Bungee', sans-serif", body: "'Inter', sans-serif" },
   },
   {
@@ -192,7 +195,7 @@ THEMES.push(
     shadow: '#01030d',
     accent: { red: '#ff5c7a', orange: '#ffd166', gold: '#ffd166', green: '#6fffb0', blue: '#6fd3ff', purple: '#9f8cff' },
     fonts: { display: "'Cinzel', 'Oswald', serif", pixel: "'Cinzel', serif", vt: "'Cinzel', serif" },
-    loadFonts: fontsOf(() => import('@fontsource/cinzel/latin-600.css'), () => import('@fontsource/cinzel/latin-700.css')),
+    loadFonts: fontsOf(() => import('@fontsource/cinzel/latin-600.css'), () => import('@fontsource/cinzel/latin-700.css'), () => import('@fontsource/cinzel/latin-ext-600.css'), () => import('@fontsource/cinzel/latin-ext-700.css')),
     preview: { bg: '#03061a', panel: '#071033', line: '#3a62d8', text: '#f4f8ff', dim: '#c4d6ff', accent: '#ffd166', onAccent: '#03061a', hi: '#6fd3ff', display: "'Cinzel', serif", body: "'Inter', sans-serif" },
   },
   {

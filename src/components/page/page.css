@@ -70,6 +70,8 @@
 .page-next > span { flex: 1; min-width: 0; }
 .page-next strong, .page-next small { display: block; }
 .page-next small { color: var(--menu-muted); font-size: 12.5px; }
+.page-next.big { flex-wrap: wrap; }
+.page-next.big > .page-main { flex: 1 1 100%; }
 .page-tile > span { width: 100%; }
 .page-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
 :root .page-tile {

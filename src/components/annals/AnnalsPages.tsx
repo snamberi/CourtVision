@@ -24,14 +24,14 @@ export function JerseyNumbersPage({ league, extras, controlledTeamId, onSelectPl
     <div className="number-head"><h3>Number {number}</h3><label>Team <select value={only} onChange={e => setOnly(e.target.value)}><option value="">Every team</option>{league.teams.map(t => <option key={t.teamId} value={t.teamId}>{t.name}{t.teamId === controlledTeamId ? ' (yours)' : ''}</option>)}</select></label></div>
     {rows.length === 0 ? <p className="empty-state">Nobody the league knows wore number {number}{only ? ' here' : ''}.</p> : <ol className="number-line">{rows.slice(0, all ? undefined : 24).map((r, i) => <li key={r.player.playerId} className={i === 0 ? 'greatest' : ''}>
       <button type="button" onClick={() => onSelectPlayer(r.player.playerId)}><span className="number-shirts">{r.jerseys.slice(0, 3).map(j => <PixelJersey key={`${j.teamId}${j.label ?? ''}`} team={team(j.teamId)} teamId={j.teamId} number={number} retired={r.hangs.includes(j.teamId)} size={i === 0 ? 72 : 46} />)}</span>
-        <span><b>{r.player.playerId}</b><small>{span(r.jerseys.flatMap(j => j.seasons))}{r.status === 'active' ? ' · playing now' : ''}</small><small>{r.points.toLocaleString('en-US')} points in {r.games.toLocaleString('en-US')} games{r.hangs.length ? ` · retired by ${r.hangs.map(h => team(h)?.name ?? h).join(' and ')}` : ''}</small></span></button></li>)}</ol>}
+        <span><b>{r.player.playerId}</b><small>{span(r.jerseys.flatMap(j => j.seasons))}{r.status === 'active' ? ' · playing\u00a0now' : ''}</small><small>{r.points.toLocaleString('en-US')} points in {r.games.toLocaleString('en-US')} games{r.hangs.length ? ` · retired by ${r.hangs.map(h => team(h)?.name ?? h).join(' and ')}` : ''}</small></span></button></li>)}</ol>}
     {rows.length > 24 && !all && <button type="button" onClick={() => setAll(true)}>Show all {rows.length}</button>}
     {!!league.historical && <Tip>Real players are listed only for numbers on record, which is mostly the best-known ones. Everyone in your own seasons is here.</Tip>}
   </div>;
 }
 
 const SPOT = { G: 'Guard', F: 'Forward', C: 'Center' } as const;
-const line = (s: DecadeStar) => `${s.ppg.toFixed(1)} PTS · ${s.rpg.toFixed(1)} REB · ${s.apg.toFixed(1)} AST`;
+const line = (s: DecadeStar) => `${s.ppg.toFixed(1)}\u00a0PTS · ${s.rpg.toFixed(1)}\u00a0REB · ${s.apg.toFixed(1)}\u00a0AST`;
 /** The best players of every ten years. */
 export function DecadesPage({ league, extras, onSelectPlayer }: Props) {
   const decades = useMemo(() => allDecadeTeams(league, extras.freeAgents), [league, extras.freeAgents]), [at, setAt] = useState(0), d = decades[Math.min(at, decades.length - 1)];
@@ -44,7 +44,7 @@ export function DecadesPage({ league, extras, onSelectPlayer }: Props) {
       <span><small>{d.done ? `Player of the ${d.start}s` : `Leading the ${d.start}s after ${d.played} seasons`}</small><b>{best.player.playerId}</b><span>{line(best)}</span>{best.honors.length > 0 && <span>{best.honors.join(' · ')}</span>}</span></button>
     {d.teams.map((team, i) => <section key={i} aria-label={['First team', 'Second team', 'Third team'][i]}><h3>{['First team', 'Second team', 'Third team'][i]}</h3>
       <ol className="decade-five">{team.map(s => { const k = colors(teamOf(s)); return <li key={s.player.playerId}><button type="button" onClick={() => onSelectPlayer(s.player.playerId)}><PlayerAvatar playerId={s.player.playerId} teamId={teamOf(s)} primaryColor={k?.primary} secondaryColor={k?.secondary} size={62} />
-        <small>{SPOT[s.spot]}</small><b>{s.player.playerId}</b><span>{line(s)}</span><small>{s.honors[0] ?? `${s.seasons} seasons`}</small></button></li>; })}</ol></section>)}
+        <span className="decade-who"><small>{SPOT[s.spot]}</small><b>{s.player.playerId}</b><span>{line(s)}</span><small>{s.honors[0] ?? `${s.seasons} seasons`}</small></span></button></li>; })}</ol></section>)}
   </div>;
 }
 

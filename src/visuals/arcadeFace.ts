@@ -147,28 +147,61 @@ export function drawArcadeEyewear(r: Rect, id: string) {
     case 'eyepatch':
       r(39, 27, 7, 2, RIM); r(52, 27, 13, 2, RIM); r(43, 28, 12, 8, PLAYER_INK);
       r(45, 36, 8, 2, PLAYER_INK); r(45, 29, 5, 2, RIM_LIGHT); return;
-    case 'blindfold':
-      r(39, 28, 29, 9, PLAYER_INK); r(42, 28, 23, 2, RIM);
-      r(37, 31, 4, 4, PLAYER_INK); r(44, 35, 20, 1, RIM); return;
-    case 'glitchVisor': case 'cyberVisor': {
-      const color = id === 'glitchVisor' ? '#72d9e2' : '#f3777c';
-      r(40, 28, 28, 9, PLAYER_INK); r(42, 29, 23, 2, RIM);
-      r(44, 31, 20, 2, color); r(44, 33, 8, 1, id === 'glitchVisor' ? '#a161a0' : '#833b53');
-      r(65, 29, 3, 6, RIM); return;
+    case 'blindfold': {
+      // A padded sleep mask with two sleepy lids stitched on.
+      const pad = '#9fd0ef', edge = '#e6f6ff', fold = '#6fa3cc', stitch = '#2f4a78';
+      r(33, 29, 8, 3, fold);
+      r(42, 26, 24, 1, edge); r(40, 27, 28, 1, edge); r(39, 28, 30, 8, pad); r(39, 28, 1, 8, edge); r(40, 36, 13, 2, pad); r(58, 36, 10, 2, pad);
+      r(41, 38, 10, 1, fold); r(59, 38, 7, 1, fold); r(66, 29, 3, 7, fold); r(53, 35, 5, 1, fold);
+      for (const x of [42, 57]) {
+        r(x, 30, 1, 2, stitch); r(x + 8, 30, 1, 2, stitch); r(x + 1, 31, 2, 2, stitch); r(x + 6, 31, 2, 2, stitch); r(x + 2, 32, 5, 1, stitch);
+        r(x, 33, 1, 2, stitch); r(x + 3, 33, 1, 2, stitch); r(x + 5, 33, 1, 2, stitch); r(x + 8, 33, 1, 2, stitch);
+      }
+      return;
     }
-    case 'scouter':
-      lens(r, 57, 11, 27, 12, '#364052', '#70bc93'); r(59, 29, 4, 2, '#b9e6bb');
-      r(67, 27, 3, 10, '#93434e'); return;
+    case 'cyberVisor': {
+      // A tiny scoreboard: every lamp of the dot matrix shows, and the lit ones read 24:00.
+      r(39, 27, 30, 11, PLAYER_INK); r(41, 28, 25, 1, '#4b5063'); r(35, 30, 5, 3, '#2b2f3d'); r(66, 28, 3, 9, '#2b2f3d');
+      for (let y = 30; y < 35; y++) for (let x = 43; x < 65; x += 2) r(x, y, 1, 1, '#4a2f10');
+      const lit = '#ffb52e', shapes = { two: ['###', '..#', '###', '#..', '###'], four: ['#.#', '#.#', '###', '..#', '..#'], zero: ['###', '#.#', '#.#', '#.#', '###'] };
+      for (const [x, rows] of [[43, shapes.two], [48, shapes.four], [55, shapes.zero], [60, shapes.zero]] as const)
+        rows.forEach((row, dy) => [...row].forEach((cell, dx) => { r(x + dx, 30 + dy, 1, 1, cell === '#' ? lit : PLAYER_INK); }));
+      r(52, 31, 1, 1, lit); r(52, 33, 1, 1, lit);
+      return;
+    }
+    case 'glitchVisor':
+      r(40, 28, 28, 9, PLAYER_INK); r(42, 29, 23, 2, RIM);
+      r(44, 31, 20, 2, '#72d9e2'); r(44, 33, 8, 1, '#a161a0');
+      r(65, 29, 3, 6, RIM); return;
+    case 'scouter': {
+      // Clear frames underneath, with both amber lenses flipped up over the brow.
+      r(37, 29, 6, 2, RIM); lens(r, 42, 13, 27, 12, RIM); lens(r, 57, 11, 27, 12, RIM); r(54, 30, 3, 2, RIM);
+      for (const [x, w] of LENSES) {
+        r(x + 1, 17, w - 2, 1, PLAYER_INK); r(x, 18, w, 7, PLAYER_INK); r(x + 1, 25, w - 2, 1, PLAYER_INK);
+        r(x + 1, 18, w - 2, 7, '#f29a24'); r(x + 1, 22, w - 2, 3, '#c96a16'); r(x + 2, 19, 4, 2, '#ffd98a'); r(x + Math.floor(w / 2) - 1, 26, 3, 1, RIM_LIGHT);
+      }
+      r(55, 20, 2, 2, PLAYER_INK);
+      return;
+    }
     case 'voidFace':
       r(42, 22, 21, 2, '#101633'); r(40, 24, 25, 15, '#101633'); r(43, 39, 19, 4, '#101633');
       r(42, 26, 2, 11, '#344681'); r(44, 25, 7, 1, '#344681'); r(54, 31, 2, 1, '#c2d4f7'); return;
-    case 'glowRed': case 'sparkle': case 'starEyes': case 'sharingan': {
-      const color = id === 'sparkle' ? '#6e93c1' : id === 'starEyes' ? '#cc9a52' : '#be4a56';
-      for (const x of [49, 61]) {
-        r(x, 30, 3, 4, color);
-        if (id === 'starEyes') r(x - 1, 31, 5, 1, color);
-        r(x + 1, 31, 1, 2, id === 'sharingan' ? PLAYER_INK : IVORY);
+    case 'glowRed': case 'sparkle': {
+      const color = id === 'sparkle' ? '#6e93c1' : '#be4a56';
+      for (const x of [49, 61]) { r(x, 30, 3, 4, color); r(x + 1, 31, 1, 2, IVORY); }
+      return;
+    }
+    case 'sharingan':
+      // Each iris is a little basketball: orange, with the seams crossing in the middle.
+      for (const x of [46, 59]) {
+        r(x + 1, 29, 3, 5, '#f08a2c'); r(x, 30, 5, 3, '#f08a2c'); r(x + 1, 29, 1, 1, '#ffc07a');
+        r(x + 2, 29, 1, 5, '#3a1a12'); r(x, 31, 5, 1, '#3a1a12');
       }
+      return;
+    case 'starEyes': {
+      // Mirror-ball tiles, no two neighbours alike.
+      const tiles: Record<string, string> = { p: '#ff6fb8', b: '#5fd8f0', y: '#ffd23f', v: '#a98bff', g: '#7be07b', w: '#ffffff' };
+      for (const x of [46, 59]) ['.pyb.', 'gwvyp', 'ybpgv', 'pvyby', '.gpv.'].forEach((row, dy) => [...row].forEach((tile, dx) => { if (tiles[tile]) r(x + dx, 29 + dy, 1, 1, tiles[tile]); }));
       return;
     }
   }

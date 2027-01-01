@@ -55,6 +55,8 @@ interface Props {
   /** Share of seats filled for the home team (see business.ts). */
   crowdFill?: number;
   court?: import('./WatchGame').CourtExtras;
+  /** The watched game is over (see WatchGame). */
+  onFinished?: () => void;
 }
 
 /** Simple deterministic accent color per team so two badges always read as different teams. */
@@ -238,7 +240,7 @@ function teamLeaders(box: TeamBoxScore) {
 
 export function GameBoxScorePage({
   game: storedGame, home, away, homeRoster, awayRoster, onSelectPlayer, initialWatch = false, watchStart, coaching,
-  onPrev, onNext, canPrev, canNext, onSimNext, canSimNext, gamesLabel, rivalry, occasion, crowdFill, court, autoReel, myTeamId, onBookmark, settings, rules,
+  onPrev, onNext, canPrev, canNext, onSimNext, canSimNext, gamesLabel, rivalry, occasion, crowdFill, court, autoReel, myTeamId, onBookmark, onFinished, settings, rules,
 }: Props) {
   // Older games keep their replay log compressed; expand it only when this game is opened.
   const game = useMemo(() => withGameLog(storedGame), [storedGame]);
@@ -255,7 +257,7 @@ export function GameBoxScorePage({
   const awayLeaders = teamLeaders(game.awayBox);
   const homeWon = game.homeScore > game.awayScore;
 
-  if (watching) return <WatchGame key={`${game.homeTeamId}-${game.awayTeamId}-${game.seed}`} game={game} home={home} away={away} myTeamId={myTeamId} homeRoster={homeRoster} awayRoster={awayRoster} onBoxScore={() => setWatching(false)} startAt={turnStart ?? watchStart} coaching={coaching} rivalry={rivalry} occasion={occasion} crowdFill={crowdFill} court={court} autoReel={autoReel} onBookmark={onBookmark} />;
+  if (watching) return <WatchGame key={`${game.homeTeamId}-${game.awayTeamId}-${game.seed}`} game={game} home={home} away={away} myTeamId={myTeamId} homeRoster={homeRoster} awayRoster={awayRoster} onBoxScore={() => setWatching(false)} startAt={turnStart ?? watchStart} coaching={coaching} rivalry={rivalry} occasion={occasion} crowdFill={crowdFill} court={court} autoReel={autoReel} onBookmark={onBookmark} onFinished={onFinished} />;
   return (
     <div className="game-box-score">
       {occasion && <OccasionBanner occasion={occasion} />}

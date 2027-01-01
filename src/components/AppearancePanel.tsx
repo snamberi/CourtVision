@@ -11,7 +11,7 @@ import { PixelIcon } from './PixelIcon';
 import { likenessCode, readLikenessCode, setLikeness, likenessOf, hasBuiltInLikeness } from '../visuals/likeness';
 import './customization.css';
 
-const label = (key: string) => key.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase()).replace(/ ([A-Z])/g, (_, c: string) => ` ${c.toLowerCase()}`);
+const label = (key: string) => key === 'balboa' ? 'Balbo' : key.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase()).replace(/ ([A-Z])/g, (_, c: string) => ` ${c.toLowerCase()}`);
 const TABS = [{ id: 'face', name: 'Face', icon: 'team' }, { id: 'hair', name: 'Hair', icon: 'team' }, { id: 'beard', name: 'Facial hair', icon: 'team' }, { id: 'hat', name: 'Headwear', icon: 'crown' }, { id: 'colors', name: 'Colors', icon: 'star' }] as const;
 type Tab = typeof TABS[number]['id'];
 const choose = <T,>(items: readonly T[]) => items[Math.floor(Math.random() * items.length)];

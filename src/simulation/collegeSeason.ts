@@ -17,7 +17,11 @@ export interface CollegeSeason {
   totalGames: number;
   gp: number; mpg: number; ppg: number; rpg: number; apg: number; spg: number; bpg: number;
   fgPct: number; tpPct: number; tpaPg: number; ftPct: number;
+  /** A season really played in College Coach: it is over, so all its games count. */
+  done?: true;
 }
+/** Where a prospect comes from: his school or country, and whether you coached him there. */
+export const schoolText = (p: PlayerSeason): string => `${p.college ?? p.nationality ?? '—'}${p.schoolRun?.me ? ', coached by you' : ''}`;
 
 function hashUnit(key: string): number {
   let h = 2166136261;
@@ -43,6 +47,11 @@ const CIRCUITS: Record<string, string> = {
 const YEARS = ['Freshman', 'Sophomore', 'Junior', 'Senior'];
 
 export function collegeSeason(p: PlayerSeason): CollegeSeason {
+  const own = p.schoolRun;
+  if (own) {
+    const [mpg, ppg, rpg, apg, spg, bpg, tpaPg] = own.line, [fgPct, tpPct, ftPct] = own.pct;
+    return { team: p.college ?? '', level: 'college', year: own.y, circuit: 'College Conference', totalGames: own.gp, gp: own.gp, mpg, ppg, rpg, apg, spg, bpg, fgPct, tpPct, tpaPg, ftPct, done: true };
+  }
   const n = (k: string) => hashUnit(`${p.playerId}|college|${k}`);
   const c = prospectComparison(p);
   const ovr = calculateOverall(p);
@@ -76,6 +85,7 @@ export function collegeSeason(p: PlayerSeason): CollegeSeason {
 
 /** The season so far: games played follow the league calendar (0 = preseason, 1 = season over). Averages are the final ones. */
 export function collegeSeasonToDate(season: CollegeSeason, progress: number): CollegeSeason {
+  if (season.done) return season;
   const played = Math.round(season.gp * clamp(progress, 0, 1));
   return { ...season, gp: played };
 }

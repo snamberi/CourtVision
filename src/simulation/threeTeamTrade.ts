@@ -9,6 +9,7 @@ import { whyNot } from './priceTalk';
 import { toleranceFor, wariness } from './gmTalks';
 import { tradeVeto, withGrudge } from './personality';
 import { closeStint } from './stints';
+import { offTwoWay } from './twoWay';
 import { numberNewcomers } from './jerseys';
 import { appendHistoryEvent } from './playerHistory';
 import { enforceSticky, stickyTradeProblems } from './sticky';
@@ -129,7 +130,7 @@ export function executeThreeTeam(league: League, extras: GMLeagueExtras, trade: 
     if (!trade.teams.includes(t.teamId)) return t;
     const incoming = players.filter(m => m.to === t.teamId).map(m => {
       const p = league.teams.find(x => x.teamId === m.from)!.seasons.find(s => s.playerId === m.id)!;
-      return appendHistoryEvent(withGrudge({ ...closeStint(p, m.from), teamId: t.teamId }, m.from, league.season), 'traded', `Traded from ${name(m.from)} to ${name(t.teamId)} (${trade.teams.length === 4 ? 'four' : 'three'}-team deal)`, t.teamId);
+      return appendHistoryEvent(withGrudge({ ...offTwoWay(closeStint(p, m.from)), teamId: t.teamId }, m.from, league.season), 'traded', `Traded from ${name(m.from)} to ${name(t.teamId)} (${trade.teams.length === 4 ? 'four' : 'three'}-team deal)`, t.teamId);
     });
     return { ...t, seasons: [...t.seasons.filter(p => !moving.has(p.playerId)), ...incoming] };
   });

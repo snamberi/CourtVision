@@ -2,11 +2,13 @@ import { buildLegacyPlayerGrid as buildPlayerGrid, buildPlayerGrid as nativePlay
 import { teamColors } from '../simulation/teamColors';
 import { PLAYER_PIXELS } from './pixelPlayer';
 import { SKINS, HAIR_COLORS, SHOES, RAINBOW, outfitDef, colorHex, type AvatarLook, type Outfit } from '../profile/avatar';
-import { ARCADE_SKIN_SHADOW, arcadeGarmentCut, arcadeSkinShade, drawArcadeHands, drawArcadeLowerLegs, drawArcadeShoes, fitWardrobeRect, type ArcadeStance, type GarmentCut, type ShoeStyle, type WardrobeRect as Rect, type WardrobeShade as Shade } from './wardrobeFit';
+import { ARCADE_SKIN_SHADOW, arcadeGarmentCut, arcadeSkinShade, drawArcadeHands, drawArcadeLowerLegs, drawArcadeShoes, fitWardrobeRect, paintLegPads, type ArcadeStance, type GarmentCut, type ShoeStyle, type WardrobeRect as Rect, type WardrobeShade as Shade } from './wardrobeFit';
 import { coversCrown, drawArcadeEyewear, drawClassicHeadwear, PLAYER_INK } from './arcadeFace';
+import { drawCostume, drawKimono, drawSailor, flatCloth, stamp } from './costumeArt';
 import { drawBeard as drawPlayerBeard, drawHair as drawPlayerHair, paintHair } from './arcadeHair';
 import { drawEar, NEAR_EAR } from './arcadeHead';
 import { PixelMask } from './pixelMask';
+import { pixelShape } from './pixelShapes';
 import { HEAD_TONES, headPalette, type HeadPalette, type HeadTone } from './playerTones';
 import { paintSpriteRect, SPRITE_CELL } from './spriteGrid';
 
@@ -69,10 +71,11 @@ const legacyGarmentCut = (r: Rect): GarmentCut => ({
   trousers: s => pants(r, s), coat: (s, lining) => coatSkirt(r, s, lining),
 });
 
-function drawOutfit(r: Rect, o: Outfit, team: { primary: string; secondary: string }, skin: Shade, cut: GarmentCut = legacyGarmentCut(r)) {
+/** Clothes for the sideline figures (coaches, referees, fans). The character's own outfits are in drawStudioOutfit. */
+function drawOutfit(r: Rect, o: Outfit, team: { primary: string; secondary: string }, cut: GarmentCut = legacyGarmentCut(r)) {
   const { top, long, short, trousers, coat } = cut;
   const main = shade(team.primary), trim = shade(team.secondary);
-  const white = shade('#f4f6fa'), black = shade('#161a24'), gold = '#ffd166';
+  const black = shade('#161a24'), gold = '#ffd166';
   switch (o.kind) {
     case 'jersey': return; // the body's own uniform, in these colours
     case 'tee': top(main); short(main); trousers(trim); return;
@@ -119,108 +122,6 @@ function drawOutfit(r: Rect, o: Outfit, team: { primary: string; secondary: stri
     case 'armor':
       top(main); long(shade(o.trim)); trousers(shade(o.trim));
       r(9, 24, 5, 3, main.l); r(26, 24, 5, 3, main.c); r(12, 30, 16, 1, main.d); r(12, 34, 16, 1, main.d); r(19, 27, 2, 10, main.l); r(12, 42, 6, 2, main.c); r(22, 42, 6, 2, main.c); return;
-    // ------------------------------------------------ anime-inspired
-    case 'warriorArmor':
-      // A blue bodysuit under a white chest plate, with gold shoulder straps and white gloves.
-      top(shade('#1f3a8a')); long(shade('#1f3a8a')); trousers(shade('#1f3a8a'));
-      r(12, 27, 16, 9, '#f4f6fa'); r(12, 27, 2, 9, '#ffffff'); r(25, 27, 3, 9, '#c9d1dc'); r(14, 31, 12, 1, '#c9d1dc');
-      r(10, 24, 5, 4, '#e8b84a'); r(25, 24, 5, 4, '#c9971f'); r(14, 25, 3, 2, '#e8b84a'); r(23, 25, 3, 2, '#c9971f');
-      r(12, 36, 7, 4, '#e8b84a'); r(21, 36, 7, 4, '#c9971f'); r(18, 36, 4, 2, '#1f3a8a');
-      r(4, 31, 5, 4, '#f4f6fa'); r(3, 33, 3, 3, '#e3e7ee'); r(31, 32, 5, 4, '#f4f6fa'); r(34, 35, 2, 2, '#e3e7ee'); return;
-    // ------------------------------------------------ anime and TV-inspired, part two
-    case 'trainer':
-      // A blue vest over a black tee, green gloves and jeans.
-      top(black); short(black); trousers(shade('#2f4f8f'));
-      r(12, 25, 4, 13, main.c); r(24, 25, 4, 13, main.d); r(12, 25, 2, 13, main.l); r(14, 30, 2, 1, WHITE); r(24, 30, 2, 1, WHITE);
-      r(7, 30, 4, 3, '#3fae5f'); r(29, 30, 4, 3, '#2f8a4a'); return;
-    case 'arcade80s':
-      top(main); short(main); trousers(shade('#3b5b8f'));
-      r(16, 25, 8, 1, trim.c); r(9, 28, 4, 1, trim.c); r(27, 28, 4, 1, trim.c);
-      r(17, 29, 6, 4, '#1a1f2a'); r(18, 30, 1, 2, '#ff6fb8'); r(20, 30, 1, 2, '#4fd6d6'); r(22, 30, 1, 2, '#ffd166'); return;
-    case 'contestant':
-      top(main); long(main); trousers(main);
-      r(12, 26, 1, 12, trim.c); r(27, 26, 1, 12, trim.c); r(9, 27, 1, 5, trim.c); r(30, 27, 1, 5, trim.c); r(20, 27, 1, 11, main.d);
-      r(21, 28, 6, 4, WHITE); for (const x of [22, 24, 26]) r(x, 29, 1, 2, OUTLINE); r(12, 41, 1, 5, trim.c); r(27, 41, 1, 5, trim.c); return;
-    case 'guard':
-      top(main); long(main); trousers(main);
-      r(20, 25, 1, 11, main.d); r(12, 36, 16, 2, trim.c); r(19, 36, 2, 2, '#8a93a3'); r(7, 30, 4, 3, trim.c); r(29, 30, 4, 3, trim.c);
-      r(12, 43, 6, 3, trim.c); r(22, 43, 6, 3, trim.c); r(15, 27, 1, 2, main.l); return;
-    case 'demonHunter':
-      top(main); long(main); trousers(main);
-      r(16, 25, 8, 2, main.l); for (const y of [29, 32]) r(20, y, 1, 1, '#ffd166'); r(12, 36, 16, 1, trim.c); r(19, 36, 2, 1, '#ffd166');
-      r(12, 42, 6, 4, trim.c); r(22, 42, 6, 4, trim.c); for (const y of [43, 45]) { r(12, y, 6, 1, '#c9d1dc'); r(22, y, 6, 1, '#c9d1dc'); } return;
-    case 'webHero': {
-      top(main); long(main); trousers(trim);
-      r(12, 31, 3, 7, trim.c); r(25, 31, 3, 7, trim.c); r(9, 29, 4, 3, trim.c); r(27, 29, 4, 3, trim.c);
-      for (let x = 13; x < 28; x += 3) r(x, 26, 1, 5, main.d);
-      for (let y = 27; y < 31; y += 2) r(12, y, 16, 1, main.d);
-      r(19, 29, 2, 4, OUTLINE); r(17, 30, 6, 1, OUTLINE); r(17, 32, 6, 1, OUTLINE); r(7, 30, 3, 2, main.c); r(30, 30, 3, 2, main.c);
-      r(12, 43, 6, 3, main.c); r(22, 43, 6, 3, main.c); return;
-    }
-    case 'soulReaper':
-      top(main); long(main); coat(main, main.d); r(12, 41, 6, 5, main.c); r(22, 41, 6, 5, main.c);
-      r(18, 27, 4, 3, WHITE); for (let i = 0; i < 5; i++) { r(16 + i, 27 + i, 1, 1, WHITE); r(23 - i, 27 + i, 1, 1, WHITE); }
-      r(12, 35, 16, 2, trim.c); r(12, 36, 16, 1, '#c9d1dc'); r(7, 31, 3, 1, main.l); r(30, 31, 3, 1, main.l); return;
-    case 'capedHero':
-      top(main); long(main); trousers(main);
-      r(20, 27, 1, 9, main.d); r(12, 36, 16, 2, black.c); r(19, 36, 2, 2, '#ffd166');
-      r(7, 30, 4, 3, trim.c); r(29, 30, 4, 3, trim.c); r(12, 42, 6, 4, trim.c); r(22, 42, 6, 4, trim.c); r(12, 42, 6, 1, trim.l); r(22, 42, 6, 1, trim.l); return;
-    case 'sorcerer':
-      top(main); long(main); trousers(main);
-      r(14, 23, 12, 4, main.d); r(15, 23, 10, 1, main.l); r(19, 25, 2, 2, trim.c); r(19, 25, 1, 1, trim.l);
-      r(11, 41, 7, 5, main.c); r(22, 41, 7, 5, main.c); r(12, 38, 16, 1, main.d); return;
-    case 'airNomad':
-      top(main); long(main); trousers(trim);
-      for (let i = 0; i < 13; i++) r(11 + i, 25 + i, 3, 1, trim.c);
-      r(11, 24, 6, 2, trim.c); r(12, 36, 16, 1, trim.d); r(7, 31, 3, 1, main.l); r(30, 31, 3, 1, main.l); return;
-    case 'gi':
-      top(main); short(main); trousers(main);
-      r(17, 27, 6, 4, trim.c); r(18, 27, 4, 2, skin.c); r(12, 35, 16, 2, trim.c); r(7, 31, 3, 2, trim.c); r(30, 32, 3, 2, trim.c);
-      r(22, 29, 3, 3, WHITE); r(23, 30, 1, 1, OUTLINE); return;
-    case 'ninja':
-      top(main); long(main); trousers(main);
-      r(11, 25, 18, 3, trim.c); r(9, 26, 4, 2, trim.c); r(27, 26, 4, 2, trim.c); r(20, 28, 1, 9, WHITE); r(12, 44, 6, 2, trim.c); r(22, 44, 6, 2, trim.c); return;
-    case 'pirate':
-      top(main); trousers(shade('#2f5fb3'));
-      r(17, 27, 6, 10, skin.c); r(17, 27, 1, 10, skin.d); r(12, 36, 16, 2, trim.c); r(12, 38, 16, 1, trim.d); r(20, 27, 1, 1, main.d); return;
-    case 'scout':
-      top(white); long(main); trousers(white);
-      r(12, 25, 4, 9, trim.c); r(24, 25, 4, 9, trim.c); r(12, 34, 16, 1, trim.d); r(16, 30, 8, 1, trim.d); r(12, 40, 16, 1, trim.d); r(13, 43, 5, 1, trim.d); r(22, 43, 5, 1, trim.d); return;
-    case 'haori': {
-      top(main); long(main); trousers(black);
-      const checker = (x0: number, y0: number, w: number, h: number) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (((x >> 1) + (y >> 1)) % 2) r(x, y, 1, 1, trim.c); };
-      checker(12, 26, 16, 12); checker(7, 26, 6, 6); checker(27, 26, 6, 6);
-      r(18, 27, 4, 11, black.c); coat(main, black.c); checker(11, 38, 7, 6); checker(22, 38, 7, 6); return;
-    }
-    case 'gakuran':
-      top(main); long(main); trousers(main);
-      r(16, 25, 8, 2, main.d); for (const y of [29, 32, 35]) r(20, y, 1, 1, trim.c); r(12, 38, 16, 1, trim.d); return;
-    case 'hero':
-      top(main); long(main); trousers(main);
-      r(18, 29, 5, 4, gold); r(19, 30, 3, 2, trim.c); r(12, 37, 16, 2, trim.c); r(19, 37, 2, 2, gold); r(7, 30, 3, 2, trim.c); r(30, 30, 3, 2, trim.c); return;
-    case 'plugsuit':
-      top(main); long(main); trousers(main);
-      r(11, 25, 18, 2, trim.c); r(12, 31, 16, 1, trim.c); r(19, 27, 2, 4, trim.l); r(12, 42, 6, 1, trim.c); r(22, 42, 6, 1, trim.c); r(9, 29, 4, 1, trim.c); r(27, 29, 4, 1, trim.c); return;
-    case 'cloudrobe':
-      top(main); long(main); trousers(main); coat(main, main.d);
-      r(16, 25, 8, 2, trim.c);
-      for (const [x, y] of [[13, 29], [22, 33], [13, 40], [23, 41], [8, 27]] as const) { r(x, y, 4, 2, trim.c); r(x + 1, y - 1, 2, 1, trim.c); r(x, y + 1, 4, 1, WHITE); } return;
-    case 'kimono':
-      top(main); long(main); coat(main, main.d);
-      for (let i = 0; i < 6; i++) { r(17 + i, 27 + i, 1, 1, main.d); }
-      r(12, 34, 16, 3, trim.c); r(18, 34, 4, 3, trim.d); r(12, 41, 6, 5, main.c); r(22, 41, 6, 5, main.c); return;
-    case 'sailor':
-      top(main); short(main); trousers(trim);
-      r(11, 25, 18, 3, trim.c); r(16, 28, 8, 1, trim.c); r(18, 28, 4, 2, '#e8322e'); r(19, 30, 2, 2, '#e8322e'); r(12, 36, 16, 1, trim.c); return;
-    case 'captain':
-      top(black); long(main); trousers(black);
-      r(12, 25, 5, 13, main.c); r(23, 25, 5, 13, main.c); r(10, 25, 4, 1, gold); r(26, 25, 4, 1, gold); r(10, 24, 4, 1, gold); r(26, 24, 4, 1, gold);
-      r(11, 38, 7, 7, main.c); r(22, 38, 7, 7, main.c); r(11, 44, 7, 1, main.d); r(22, 44, 7, 1, main.d); r(18, 27, 4, 1, gold); return;
-    case 'flamecloak':
-      top(shade('#1f2f55')); long(main); trousers(shade('#1f2f55'));
-      r(12, 25, 5, 13, main.c); r(23, 25, 5, 13, main.c); r(11, 38, 7, 7, main.c); r(22, 38, 7, 7, main.c);
-      for (let x = 11; x < 29; x++) { if (x >= 18 && x < 22) continue; const h = 1 + ((x * 7) % 3); r(x, 45 - h, 1, h, x % 2 ? trim.c : '#ff9d3d'); }
-      r(7, 30, 3, 2, trim.c); r(30, 30, 3, 2, trim.c); return;
     case 'sovereign':
       // A sapphire robe in gold: gold pauldrons and collar, a gold sash and belt, a blue jewel, gold-trimmed hems.
       top(main); long(main); trousers(main); coat(main, main.d);
@@ -248,10 +149,9 @@ function drawShoes(r: Rect, id: string, o: Outfit, skin: Shade) {
     if (id === 'iceSkates') { r(x - 1, 44, 7, 5, I_FROST); r(x - 1, 44, 7, 1, I_SNOW); r(x + 4, 45, 2, 4, I_ICE); r(x, 46, 4, 1, I_DEEP); r(x - 2, 49, 9, 1, '#c9d1dc'); r(x - 2, 50, 9, 1, '#8a93a3'); continue; }
     if (id === 'magmaBoots') { r(x - 1, 42, 7, 7, '#2a0d08'); r(x - 1, 42, 7, 1, F_EMBER); r(x, 44, 1, 4, F_LAVA); r(x + 3, 45, 2, 1, F_HOT); r(x + 4, 43, 2, 6, '#1a0603'); r(x - 2, 49, 9, 1, F_LAVA); r(x - 1, 50, 7, 1, F_DEEP); continue; }
     if (id === 'glitch') { r(x - 1, 46, 7, 3, G_DARK); r(x - 1, 46, 3, 1, G_CYAN); r(x + 3, 47, 3, 1, G_MAGENTA); r(x + 1, 46, 1, 2, G_WHITE); r(x - 1, 49, 7, 1, G_CYAN); r(x + 2, 49, 2, 1, G_MAGENTA); continue; }
-    if (id === 'warriorBoots') { r(x - 1, 41, 7, 8, '#f4f6fa'); r(x - 1, 41, 7, 2, '#e8b84a'); r(x + 4, 43, 2, 6, '#c9d1dc'); r(x - 1, 49, 7, 1, '#5b6b82'); continue; }
-    if (id === 'boots' || id === 'heroBoots') {
-      const c = shade(id === 'boots' ? '#6b4423' : '#e8322e');
-      r(x - 1, 41, 7, 8, c.c); r(x - 1, 41, 2, 7, c.l); r(x + 4, 41, 2, 8, c.d); r(x - 1, 49, 7, 1, id === 'boots' ? '#2b1a10' : '#ffd166'); continue;
+    if (id === 'boots') {
+      const c = shade('#6b4423');
+      r(x - 1, 41, 7, 8, c.c); r(x - 1, 41, 2, 7, c.l); r(x + 4, 41, 2, 8, c.d); r(x - 1, 49, 7, 1, '#2b1a10'); continue;
     }
     const c = shade(id === 'rocket' ? '#c9d1dc' : colorHex(SHOES, id) ?? o.main);
     r(x - 1, 46, 7, 3, c.c); r(x - 1, 46, 3, 2, c.l); r(x + 1, 46, 3, 1, WHITE); r(x + 4, 47, 2, 1, c.d); r(x - 1, 49, 7, 1, id === 'black' ? '#f4f6fa' : WHITE);
@@ -263,35 +163,6 @@ function drawShoes(r: Rect, id: string, o: Outfit, skin: Shade) {
 function drawHair(r: Rect, id: string, hair: Shade) {
   const h = (x: number, y: number, w: number, hh: number) => r(x, y, w, hh, hair.c);
   switch (id) {
-    case 'spikyWarrior':
-      // Big spikes every way, and three bangs falling over the forehead.
-      h(11, 5, 18, 6); h(9, 7, 4, 7); h(27, 7, 4, 7);
-      for (const [x, y, w, hh] of [[10, 1, 3, 5], [13, 0, 3, 6], [17, 1, 3, 5], [21, 0, 3, 6], [25, 2, 3, 4], [6, 5, 4, 3], [30, 5, 4, 3], [5, 9, 4, 2], [31, 9, 4, 2], [7, 3, 3, 3], [29, 3, 3, 3]] as const) h(x, y, w, hh);
-      h(13, 10, 3, 3); h(18, 10, 3, 4); h(23, 10, 3, 3); h(14, 13, 1, 1); h(19, 14, 1, 1); h(24, 13, 1, 1);
-      r(14, 2, 1, 4, hair.l); r(22, 2, 1, 4, hair.l); r(28, 8, 2, 4, hair.d); return;
-    case 'flameWarrior':
-      // Swept straight up like a flame, with a sharp widow's peak.
-      h(12, 3, 16, 8); h(11, 7, 2, 5); h(27, 7, 2, 5);
-      for (const [x, top] of [[12, 1], [15, 0], [18, 0], [21, 0], [24, 1], [26, 2]] as const) h(x, top, 3, 4);
-      h(19, 10, 3, 2); h(20, 12, 1, 1);
-      r(16, 1, 1, 6, hair.l); r(22, 1, 1, 6, hair.l); r(26, 4, 2, 6, hair.d); return;
-    case 'spikyNinja':
-      // Spikes every way and choppy bangs.
-      h(11, 5, 18, 6); h(9, 7, 4, 6); h(27, 7, 4, 6);
-      for (const [x, top] of [[9, 3], [12, 1], [16, 0], [20, 1], [24, 0], [27, 2]] as const) h(x, top, 3, 5);
-      h(6, 7, 4, 2); h(30, 7, 4, 2); h(7, 10, 3, 2); h(30, 10, 3, 2);
-      h(13, 10, 2, 3); h(17, 10, 2, 2); h(22, 10, 2, 3); h(25, 10, 2, 2);
-      r(13, 2, 1, 4, hair.l); r(21, 2, 1, 4, hair.l); r(28, 5, 2, 4, hair.d); return;
-    case 'sorcererSpikes':
-      // Swept up and back, leaning to one side, with a few strands over the forehead.
-      h(12, 5, 16, 6); h(11, 7, 2, 6); h(27, 7, 2, 6); h(9, 6, 3, 2); h(29, 6, 3, 2);
-      for (const [x, top] of [[12, 2], [15, 0], [18, 1], [21, 0], [24, 1], [27, 3]] as const) { h(x, top + 1, 2, 5 - top); h(x + 1, top, 1, 1); }
-      h(14, 10, 2, 3); h(19, 10, 2, 4); h(24, 10, 2, 3);
-      r(16, 1, 1, 4, hair.l); r(22, 1, 1, 4, hair.l); r(27, 6, 1, 4, hair.d); return;
-    case 'superSpikes':
-      h(11, 6, 18, 5); h(10, 8, 3, 7); h(27, 8, 3, 7);
-      for (const [x, top] of [[11, 1], [15, 0], [19, 0], [23, 0], [26, 2], [8, 4], [30, 4]] as const) { h(x, top, 3, 7 - top); h(x + 1, top - 1 < 0 ? 0 : top - 1, 1, 1); }
-      r(16, 2, 1, 5, hair.l); r(20, 1, 1, 5, hair.l); return;
     case 'wildSpikes':
       h(11, 5, 18, 6); h(10, 8, 3, 5); h(27, 8, 3, 5);
       for (const [x, top] of [[10, 2], [14, 1], [18, 2], [22, 1], [26, 3]] as const) h(x, top, 3, 5);
@@ -357,8 +228,6 @@ function drawCustomHat(r: Rect, id: string, hairHex: string) {
       r(13, 1, 4, 1, G_CYAN); r(18, 1, 3, 1, G_WHITE); r(23, 1, 4, 1, G_MAGENTA); r(15, 0, 3, 1, G_MAGENTA); r(21, 0, 4, 1, G_CYAN); r(14, 2, 2, 1, G_WHITE); r(24, 2, 3, 1, G_CYAN);
       r(29, 0, 2, 2, G_MAGENTA); r(9, 2, 1, 1, G_CYAN); return;
     case 'halo': r(13, 1, 14, 1, '#ffe066'); r(15, 0, 10, 1, '#fff6c4'); r(15, 2, 10, 1, '#e6b800'); return;
-    case 'ninjaBand': r(11, 9, 18, 3, '#1d428a'); r(15, 9, 10, 3, '#c9ccd1'); r(15, 9, 10, 1, '#eef1f6'); r(19, 10, 2, 1, '#5b6b82'); r(18, 11, 4, 1, '#8a93a3'); r(28, 10, 4, 2, '#1d428a'); r(30, 12, 2, 6, '#1d428a'); return;
-    case 'strawHat': r(12, 3, 16, 6, '#f2d27a'); r(13, 3, 14, 1, '#fff0b3'); r(12, 7, 16, 2, '#c8102e'); r(6, 9, 28, 2, '#e8c46a'); r(6, 10, 28, 1, '#b8923a'); return;
     case 'catEars': for (const x of [12, 23]) { r(x, 5, 5, 4, hairHex); r(x + 1, 3, 3, 2, hairHex); r(x + 2, 2, 1, 1, hairHex); r(x + 1, 5, 3, 3, '#ff9fc8'); } return;
     case 'devilHorns': r(12, 4, 3, 4, '#d0202e'); r(12, 2, 2, 2, '#d0202e'); r(12, 1, 1, 1, '#ff6b6b'); r(25, 4, 3, 4, '#d0202e'); r(26, 2, 2, 2, '#d0202e'); r(27, 1, 1, 1, '#ff6b6b'); return;
     case 'bunnyEars': r(13, 0, 4, 8, '#f4f6fa'); r(23, 0, 4, 8, '#f4f6fa'); r(14, 1, 2, 6, '#ff9fc8'); r(24, 1, 2, 6, '#ff9fc8'); r(11, 8, 18, 2, '#f4f6fa'); return;
@@ -406,10 +275,6 @@ function drawNeck(r: Rect, id: string) {
     r(57, 46, 8, 4, base); r(44, 46, 14, 2, edge);
     r(44, 48, 3, 3, edge); r(55, 48, 3, 3, edge);
     r(48, 50, 6, 2, fold);
-    if (id === 'weightedCape') {
-      r(33, 45, 10, 4, edge); r(59, 45, 9, 4, edge);
-      r(34, 49, 8, 2, fold); r(60, 49, 7, 2, fold);
-    }
     return;
   }
   const chain = (left: string, right = left) => {
@@ -438,11 +303,33 @@ function drawNeck(r: Rect, id: string) {
       r(39, 46, 4, 6, strap); r(40, 52, 3, 11, strap);
       r(59, 46, 4, 8, strap); r(58, 54, 3, 9, strap); return;
     }
-    case 'scarf': case 'holidayScarf': {
-      const [base, fold, edge] = id === 'holidayScarf' ? ['#478368', '#356450', '#d3b392'] : ['#bf4353', '#843549', '#e27578'];
+    case 'scarf': {
+      // Chunky mustard knit: ribs run round the neck and down the loose end, which finishes in a fringe.
+      const knit = '#dca22c', rib = '#a8741c', light = '#f5cc6a';
+      r(40, 44, 23, 6, knit); r(42, 50, 19, 1, rib); r(41, 44, 14, 1, light);
+      for (let x = 42; x < 62; x += 3) { r(x, 45, 1, 5, rib); r(x + 1, 45, 1, 2, light); }
+      r(57, 48, 8, 15, knit); r(63, 49, 2, 14, rib); r(57, 48, 1, 15, light);
+      for (let y = 51; y < 63; y += 3) { r(58, y, 6, 1, rib); r(58, y + 1, 3, 1, light); }
+      for (let x = 57; x < 65; x += 2) r(x, 63, 1, 4, x < 61 ? knit : rib);
+      return;
+    }
+    case 'holidayScarf': {
+      const [base, fold, edge] = ['#478368', '#356450', '#d3b392'];
       r(41, 45, 21, 3, base); r(43, 48, 17, 2, fold); r(44, 45, 11, 1, edge);
       r(57, 47, 6, 8, base); r(59, 54, 5, 8, base);
-      r(59, 58, 5, 2, id === 'holidayScarf' ? '#ae4e5e' : fold); r(59, 61, 5, 1, edge); return;
+      r(59, 58, 5, 2, '#ae4e5e'); r(59, 61, 5, 1, edge); return;
+    }
+    case 'weightedCape': {
+      // The blanket wraps over both shoulders and hangs open, clear of the jersey number.
+      r(40, 45, 22, 3, BLANKET[0]); r(43, 48, 16, 1, mix(BLANKET[0], PLAYER_INK, .3)); r(42, 45, 12, 1, mix(BLANKET[0], WHITE, .25));
+      for (let y = 46; y < 62; y++) {
+        const color = blanketRow(y);
+        r(33 - Math.floor((y - 46) / 5), y, 9 + Math.floor((y - 46) / 8), 1, color);
+        r(59 + Math.floor((y - 46) / 8), y, 9 + Math.floor((y - 46) / 6), 1, mix(color, PLAYER_INK, .2));
+      }
+      for (let x = 30; x < 42; x += 2) r(x, 62, 1, 2, BLANKET[1]);
+      for (let x = 60; x < 71; x += 2) r(x, 62, 1, 2, mix(BLANKET[1], PLAYER_INK, .2));
+      return;
     }
     case 'katana':
       for (let i = 0; i < 8; i++) r(41 + i, 46 + i, 3, 1, '#744b43');
@@ -468,23 +355,17 @@ function drawBack(back: Rect, id: string) {
       }
       return;
 
-    case 'tail': {
-      // A furry tail curling out from behind the waist.
-      const fur = '#8a5a2b', dark = '#5a3a1a';
-      for (const [x, y] of [[28, 38], [29, 38], [30, 37], [31, 36], [32, 35], [33, 34], [34, 33], [34, 32], [34, 31], [33, 30], [32, 30], [31, 31]] as const) { back(x, y, 2, 2, fur); back(x + 1, y + 1, 1, 1, dark); }
-      return;
-    }
   }
 }
 
 // ---------------------------------------------------------------- auras
 
 const AURA_COLORS: Partial<Record<string, readonly [string, string, ...string[]]>> = {
-  fire: ['#ff4d2e', '#ff9d3d', '#ffd166'], golden: ['#ffe14d', '#fff3a0', '#ffc400'], lightning: ['#6fd3ff', '#ffffff', '#4da3ff'],
+  fire: ['#ff4d2e', '#ff9d3d', '#ffd166'], golden: ['#f2b632', '#ffe9a3'], lightning: ['#6fd3ff', '#ffffff', '#4da3ff'],
   shadow: ['#3b1d5a', '#6a3fb5', '#1a1030'], ice: ['#bfe6ff', '#ffffff', '#6db8ff'], toxic: ['#7dff5a', '#3fae5f', '#d0ff8a'],
   cosmic: ['#6a45c0', '#ff7ad9'], rainbow: ['#d1747f', '#d8a46e', '#c6c77f', '#71b4a0', '#7799cd', '#a48fc0'], sparkles: ['#ffd166', '#ffffff'], hearts: ['#ff4d8d', '#ff9fc8'],
-  superWarrior: ['#ffe14d', '#fff6b0', '#ffc400', '#ffffff'], storm: ['#7b4dff', '#c9b3ff', '#3b1d9a'],
-  sakura: ['#ffb7d5', '#ff8fc0', '#fff0f6'], hunter: ['#e8322e', '#ffd166', '#ff9d3d', '#7a1010'], cursed: ['#2a2f8a', '#4d6bff', '#9fb3ff', '#0b0f3a'],
+  superWarrior: ['#ff5d6c', '#ffd23f', '#3ecf8e', '#4da3ff', '#c77dff', '#ffffff'], storm: ['#7b4dff', '#c9b3ff', '#3b1d9a'],
+  sakura: ['#ffb7d5', '#ff8fc0', '#fff0f6'], hunter: ['#e8322e', '#ffd166', '#ff9d3d', '#7a1010'], cursed: ['#7fd3f7', '#ffffff', '#d3f1ff'],
   cosmicFire: ['#9fe7ff', '#1f4fd9', '#6fd3ff', '#ffffff', '#4a2fbf', '#0a1f7a'],
   glitch: [G_CYAN, G_MAGENTA, G_WHITE],
   blizzard: [I_SNOW, I_FROST, I_ICE],
@@ -530,15 +411,52 @@ function auraCells(grid: SpriteGrid, kind: string): SpriteGrid {
     return out;
   }
 
+  if (kind === 'golden') {
+    // Short rays all the way round, each starting just off the outline and pointing away from the middle.
+    const rays = 24, ray = (i: number) => { const angle = Math.PI * (.5 + (i + .5) * 2 / rays); return [Math.cos(angle), Math.sin(angle)] as const; };
+    const edges = Array.from({ length: rays }, (_, i) => {
+      const [dx, dy] = ray(i); let edge = 0;
+      for (let d = 0; d < 80; d++) if (grid[Math.round(56 + dy * d)]?.[Math.round(55 + dx * d)]) edge = d;
+      return edge;
+    });
+    for (let i = 3; i < rays - 3; i++) {
+      const [dx, dy] = ray(i), start = Math.max(edges[i - 1], edges[i], edges[i + 1]) + 4, length = i % 2 ? 4 : 7;
+      for (let d = 0; d < length; d++) draw(Math.round(55 + dx * (start + d)), Math.round(56 + dy * (start + d)), 2, 2, d < length / 2 ? main : accent);
+    }
+    return out;
+  }
+  if (kind === 'superWarrior') {
+    // Paper squares and strips falling on both sides, no two the same way up.
+    for (const [i, [x, y]] of ([[6, 10], [17, 4], [28, 12], [79, 5], [90, 13], [100, 7], [12, 24], [23, 31], [4, 38], [84, 24], [97, 30], [16, 47], [7, 58], [92, 44], [101, 53], [22, 66], [11, 76], [86, 66], [96, 72], [19, 88], [6, 94], [84, 85], [98, 92]] as const).entries()) {
+      const fill = colors[i % colors.length], turn = i % 4;
+      if (turn === 0) draw(x, y, 3, 3, fill);
+      else if (turn === 1) draw(x, y, 2, 4, fill);
+      else if (turn === 2) draw(x, y, 4, 2, fill);
+      else { draw(x, y, 2, 2, fill); draw(x + 1, y + 2, 2, 2, fill); }
+    }
+    return out;
+  }
+  if (kind === 'cursed') {
+    // Soap bubbles: a thin ring with a glint, some big, some small.
+    for (const [cx, cy, radius] of [[17, 72, 6], [27, 50, 3], [12, 40, 4], [22, 20, 5], [90, 82, 4], [96, 58, 6], [84, 38, 3], [92, 18, 4]] as const) {
+      for (let y = -radius; y <= radius; y++) for (let x = -radius; x <= radius; x++) {
+        const d = Math.hypot(x, y);
+        if (d <= radius + .35 && d > radius - .75) draw(cx + x, cy + y, 1, 1, y > radius / 3 ? main : colors[2]);
+      }
+      draw(cx - Math.ceil(radius / 2), cy - Math.ceil(radius / 2), radius > 4 ? 2 : 1, radius > 4 ? 2 : 1, accent);
+    }
+    return out;
+  }
+
   // A few broad accents leave the silhouette and face readable when a full outfit is equipped.
   for (const [y, side] of [[44, 'left'], [58, 'right'], [77, 'left']] as const) {
     const x = atEdge(y, side, 11);
     const direction = side === 'left' ? 1 : -1;
     if (kind === 'glitch') {
       draw(x + 1, y, 6, 2, main); draw(x + 4, y + 3, 6, 2, accent); draw(x + 2, y + 6, 4, 1, G_WHITE);
-    } else if (kind === 'lightning' || kind === 'storm' || kind === 'superWarrior') {
+    } else if (kind === 'lightning' || kind === 'storm') {
       draw(x + 4, y, 3, 6, main); draw(x + 2, y + 4, 7, 2, accent); draw(x + 2, y + 6, 2, 5, main);
-    } else if (kind === 'ice' || kind === 'toxic' || kind === 'cursed' || kind === 'shadow') {
+    } else if (kind === 'ice' || kind === 'toxic' || kind === 'shadow') {
       draw(x + 3, y, 2, 3, accent); draw(x + 2, y + 3, 4, 4, main);
       draw(x + 3, y + 7, 2, 2, colors[2] ?? accent); draw(x + 8, y + 6, 2, 2, accent);
     } else {
@@ -592,7 +510,7 @@ const BACK_Y = [[14, 26], [25, 48], [38, 68], [51, 94]] as const;
 
 /** A tied style needs a root below the brim. Cropping the old recipe at forehead
  * height left the ponytail floating, and straight bangs hid the far pupil. */
-function drawStudioHair(r: Rect, id: string, hair: Shade, covered: boolean) {
+function drawStudioHair(r: Rect, id: string, hair: Shade, tones: HeadPalette, covered: boolean) {
   const { c, d, l } = hair;
   if (id === 'longStraight' || id === 'flowingLong' || id === 'ponytail' || id === 'twinTails') {
     if (id === 'ponytail' || id === 'twinTails') {
@@ -617,17 +535,111 @@ function drawStudioHair(r: Rect, id: string, hair: Shade, covered: boolean) {
     }
     return;
   }
-  if (!covered) drawHair(fitWardrobeRect(r, HEAD_X, HAIR_Y), id, hair);
+  if (covered) return;
+  if (!drawSculptedHair(r, id, hair, tones)) drawHair(fitWardrobeRect(r, HEAD_X, HAIR_Y), id, hair);
+}
+
+/** Hair with a shape of its own, cut straight on the 96 pixel head. Seams use the deepest hair tone, so they follow patterned hair too. */
+function drawSculptedHair(r: Rect, id: string, hair: Shade, { hairDeep: deep, hairLight: light, hairShine: shine }: HeadPalette): boolean {
+  const lock = (...points: (readonly [number, number])[]) => pixelShape(r, hair.c, points);
+  const strand = (color: string, ...points: (readonly [number, number])[]) => {
+    for (let i = 1; i < points.length; i++) {
+      const [ax, ay] = points[i - 1], [bx, by] = points[i], steps = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
+      for (let s = 0; s <= steps; s++) r(Math.round(ax + (bx - ax) * s / steps), Math.round(ay + (by - ay) * s / steps), 1, 1, color);
+    }
+  };
+  switch (id) {
+    case 'superSpikes': {
+      // A round puff with every end standing up: the outline zigzags all the way from ear to ear.
+      const rim: [number, number][] = [];
+      for (let i = 0; i <= 42; i++) {
+        const angle = Math.PI * (1.15 - i * 1.28 / 42), out = i % 2 ? 1 : .88;
+        rim.push([Math.round(49 + Math.cos(angle) * 24 * out), Math.round(18 - Math.sin(angle) * 22 * out)]);
+      }
+      lock(...rim, [67, 27], [65, 21], [59, 19], [50, 20], [42, 20], [38, 24], [36, 30]);
+      for (const [x, y] of [[37, 5], [45, 1], [54, 3], [61, 8], [41, 11], [50, 8], [57, 14], [33, 14], [65, 16], [48, 16], [30, 23], [36, 20]] as const) {
+        strand(light, [x, y + 2], [x + 2, y], [x + 4, y + 2]); strand(deep, [x, y + 3], [x + 2, y + 1], [x + 4, y + 3]);
+      }
+      return true;
+    }
+    case 'flameWarrior': {
+      // Three rings of hair, each smaller than the one below, and a tip that flops over.
+      lock([32, 21], [29, 18], [30, 13], [34, 11], [66, 11], [70, 14], [70, 18], [67, 21]);
+      lock([37, 12], [34, 10], [34, 6], [38, 4], [61, 4], [65, 7], [65, 10], [62, 12]);
+      lock([42, 5], [39, 3], [39, 0], [43, -2], [56, -2], [60, 0], [60, 3], [56, 5]);
+      lock([46, -1], [47, -4], [51, -5], [59, -5], [63, -3], [63, -1], [59, -2], [55, -1]);
+      for (const [left, right, y] of [[33, 66, 12], [38, 61, 5], [43, 57, -1]] as const) {
+        strand(deep, [left, y + 1], [Math.round((left + right) / 2), y], [right, y - 1]); strand(light, [left, y + 3], [Math.round((left + right) / 2), y + 2]);
+        strand(shine, [left + 1, y + 4], [left + 9, y + 3]);
+      }
+      return true;
+    }
+    case 'spikyNinja': {
+      // Shaggy layers: a loose crown, long jagged sides over the ears and an uneven fringe above the eyes.
+      lock([31, 24], [29, 16], [32, 9], [38, 5], [47, 3], [56, 3], [63, 7], [68, 13], [70, 21], [68, 25], [60, 20], [41, 20]);
+      lock([31, 16], [38, 18], [39, 28], [37, 40], [35, 36], [33, 44], [31, 38], [28, 42], [27, 34], [25, 36], [27, 24]);
+      lock([63, 17], [69, 17], [72, 26], [73, 34], [70, 33], [69, 40], [67, 36], [66, 30]);
+      lock([38, 18], [46, 18], [44, 22], [41, 27], [39, 25]); lock([45, 18], [54, 18], [53, 22], [49, 26]); lock([53, 18], [60, 18], [58, 22], [55, 25]); lock([59, 18], [67, 18], [66, 28], [63, 24]);
+      strand(deep, [36, 12], [34, 19], [33, 27], [33, 34]); strand(deep, [44, 9], [41, 15], [40, 21]); strand(deep, [53, 8], [51, 14], [49, 20]); strand(deep, [61, 11], [62, 17], [63, 22]); strand(deep, [68, 20], [69, 28], [69, 34]);
+      strand(deep, [30, 22], [29, 30], [29, 36]);
+      return true;
+    }
+    case 'spikyWarrior': {
+      // Tied on top of the head, then up and over on both sides like a fountain.
+      lock([45, 9], [45, -4], [56, -4], [56, 9]);
+      lock([51, -5], [42, -5], [34, -3], [28, 2], [24, 9], [22, 19], [25, 17], [27, 23], [30, 17], [33, 19], [36, 11], [41, 6], [47, 4]);
+      lock([50, -5], [59, -5], [67, -3], [73, 2], [77, 9], [79, 19], [76, 17], [74, 23], [71, 17], [68, 19], [65, 11], [60, 6], [54, 4]);
+      strand(deep, [47, 0], [40, 1], [34, 6], [30, 15]); strand(deep, [46, -3], [38, -2], [31, 3], [27, 10], [26, 16]); strand(deep, [46, 3], [40, 5], [36, 9], [34, 15]);
+      strand(deep, [54, 0], [61, 1], [67, 6], [71, 15]); strand(deep, [55, -3], [63, -2], [70, 3], [74, 10], [75, 16]); strand(deep, [55, 3], [61, 5], [65, 9], [67, 15]);
+      strand(shine, [44, -4], [37, -3], [31, 1], [27, 7]); strand(light, [57, -4], [64, -3], [70, 1]); strand(light, [45, 1], [39, 3], [35, 7]);
+      r(45, 3, 11, 5, '#ff8a2a'); r(45, 3, 8, 1, '#ffc07a'); r(45, 7, 11, 1, '#a8501a');
+      return true;
+    }
+    case 'sorcererSpikes': {
+      // One big wave: it climbs from the near side, breaks at the top and curls back in on itself.
+      lock([33, 22], [30, 15], [31, 8], [35, 2], [42, -3], [51, -5], [61, -4], [69, 0], [74, 6], [74, 13], [70, 17], [65, 17], [62, 13], [64, 9], [58, 8], [56, 12], [60, 20], [41, 20]);
+      strand(deep, [57, 19], [55, 14], [56, 9], [60, 6], [66, 7], [68, 10], [67, 13], [65, 13]); strand(deep, [58, 19], [56, 14], [57, 9], [61, 7]);
+      strand(deep, [46, 19], [45, 12], [48, 6], [54, 2], [62, 1], [69, 5]); strand(deep, [38, 19], [36, 12], [40, 5], [47, 0]);
+      strand(shine, [42, 14], [43, 8], [48, 3], [56, -2], [64, -1]); strand(shine, [34, 12], [37, 5], [43, 0]);
+      return true;
+    }
+  }
+  return false;
 }
 
 const CAPE_PALETTES: Record<string, [base: string, fold: string, edge: string]> = {
   capeRed: ['#ae354b', '#652a43', '#ca5560'], capeBlack: ['#34354a', '#201f31', '#55526a'],
   capeGold: ['#b58b55', '#78533f', '#d8ac6f'], sovereignCape: ['#c39a58', '#765548', '#4d6091'],
   frostCape: ['#83a8b9', '#526d8b', '#c5e1e7'], flameCape: ['#ab4e39', '#652e36', '#eda26c'],
-  ghostCape: ['#b3aec9', '#737397', '#ddd9e8'], weightedCape: ['#c0becb', '#7b7b94', '#e4dfde'],
+  ghostCape: ['#b3aec9', '#737397', '#ddd9e8'],
 };
 
+/** The bench blanket's stripes, from the shoulders down. */
+const BLANKET = ['#2c7a72', '#f4e6c6', '#e5762f'] as const;
+const blanketRow = (y: number) => { const row = ((y - 46) % 13 + 13) % 13; return row < 5 ? BLANKET[0] : row < 7 ? BLANKET[1] : row < 11 ? BLANKET[2] : BLANKET[1]; };
+
 function drawStudioBack(r: Rect, id: string) {
+  if (id === 'weightedCape') {
+    for (let y = 47; y < 82; y++) {
+      const drift = Math.floor((y - 47) / 6), left = 34 - drift, right = 66 + drift, color = blanketRow(y);
+      r(left, y, right - left, 1, color); r(right - 7, y, 7, 1, mix(color, PLAYER_INK, .22));
+      if (y === 81) for (let x = left; x < right; x += 2) r(x, 82, 1, 4, x > right - 8 ? mix(BLANKET[1], PLAYER_INK, .22) : BLANKET[1]);
+    }
+    return;
+  }
+  if (id === 'tail') {
+    // A fat ringed tail swinging up beside the leg, dark at the tip.
+    const fur = '#9a8f8c', ring = '#3b3438';
+    for (let i = 0; i <= 40; i++) {
+      const t = i / 40, x = 60 + 17 * Math.sin(t * 1.9), y = 72 - 28 * t * t + 6 * Math.sin(t * Math.PI), radius = 2.6 + 3.4 * Math.sin(Math.min(1, t * 1.25) * Math.PI * .62);
+      const dark = Math.floor((.4 * t + .59 * t * t) * 9) % 2 === 0;
+      for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) {
+        if (dx * dx + dy * dy > radius * radius) continue;
+        r(Math.round(x + dx), Math.round(y + dy), 1, 1, dark ? ring : dx + dy < -radius * .5 ? '#c4bab4' : dx + dy > radius * .8 ? '#6f6464' : fur);
+      }
+    }
+    return;
+  }
   const cape = CAPE_PALETTES[id];
   if (cape) {
     const [base, fold, edge] = cape;
@@ -669,8 +681,8 @@ function drawStudioBack(r: Rect, id: string) {
 
 const SHOE_STYLES: Record<string, ShoeStyle> = {
   boots: { upper: '#6b4423', trim: '#c18d57', sole: '#2b1a10', cut: 'boot' },
-  heroBoots: { upper: '#e8322e', trim: '#ffd166', sole: '#9b1f2b', cut: 'boot' },
-  warriorBoots: { upper: '#f4f6fa', trim: '#e8b84a', sole: '#5b6b82', cut: 'boot' },
+  heroBoots: { upper: '#2b3040', trim: '#ff8a2a', sole: '#e0661a', cut: 'boot' },
+  warriorBoots: { upper: '#f7c62f', trim: '#fff0a6', sole: '#c2861a', cut: 'boot' },
   cosmicBoots: { upper: '#0e1a5a', trim: '#ffd166', sole: '#6fd3ff', cut: 'boot', effect: 'spark' },
   magmaBoots: { upper: '#42140b', trim: F_EMBER, sole: F_LAVA, cut: 'boot', effect: 'flame' },
   rocket: { upper: '#adb8c9', trim: '#e2ebfa', sole: '#414f68', cut: 'boot', effect: 'flame' },
@@ -688,8 +700,9 @@ const SHOE_STYLES: Record<string, ShoeStyle> = {
 function arcadeShoeStyle(id: string, outfit: Outfit): ShoeStyle {
   if (id === 'team') {
     switch (outfit.kind) {
-      case 'suit': case 'tux': return { upper: '#292530', trim: '#675c6d', sole: '#201a26', cut: 'dress' };
-      case 'santa': case 'wizard': case 'captain': case 'royal': case 'sovereign':
+      case 'suit': case 'tux': case 'marchingBand': case 'conductor': return { upper: '#292530', trim: '#675c6d', sole: '#201a26', cut: 'dress' };
+      case 'cruiseCoat': return { upper: '#f1eee6', trim: '#b9a06a', sole: '#8a6a3c', cut: 'dress' };
+      case 'santa': case 'wizard': case 'royal': case 'sovereign':
         return { upper: mix(outfit.main, OUTLINE, .65), trim: outfit.trim, sole: '#201a26', cut: 'boot' };
       default: return { upper: outfit.main, trim: outfit.trim, sole: WHITE };
     }
@@ -701,18 +714,16 @@ type StudioPose = { stance: ArcadeStance; eyes: Appearance['eyeStyle']; expressi
 function studioPose(outfit: Outfit): StudioPose {
   switch (outfit.kind) {
     case 'jersey': return { stance: 'athletic', eyes: 'steady', expression: 'neutral' };
-    case 'hoodie': case 'tee': case 'hawaiian': return { stance: 'relaxed', eyes: 'relaxed', expression: 'smile' };
-    case 'varsity': case 'santa': case 'arcade80s': return { stance: 'relaxed', eyes: 'steady', expression: 'grin' };
-    case 'suit': case 'tux': case 'royal': return { stance: 'formal', eyes: 'steady', expression: 'neutral' };
-    case 'wizard': case 'sovereign': case 'captain': return { stance: 'formal', eyes: 'focused', expression: 'determined' };
+    case 'hoodie': case 'tee': case 'hawaiian': case 'flannel': case 'kiteTunic': case 'poncho': case 'ranger': case 'beekeeper': case 'leafCoat': case 'overalls': return { stance: 'relaxed', eyes: 'relaxed', expression: 'smile' };
+    case 'varsity': case 'santa': case 'ringerTee': case 'popcornCoat': case 'warmupRobe': case 'dockhand': case 'skiSuit': return { stance: 'relaxed', eyes: 'steady', expression: 'grin' };
+    case 'suit': case 'tux': case 'royal': case 'choirRobe': case 'conductor': case 'marchingBand': return { stance: 'formal', eyes: 'steady', expression: 'neutral' };
+    case 'wizard': case 'sovereign': case 'cruiseCoat': return { stance: 'formal', eyes: 'focused', expression: 'determined' };
     default: return { stance: 'athletic', eyes: 'focused', expression: 'determined' };
   }
 }
 
-const flatCloth = (c: string): Shade => ({ c, l: mix(c, WHITE, .12), d: mix(c, PLAYER_INK, .22) });
-
 /** Give each style one recognizable cut or emblem before adding a second colour. */
-function drawStudioOutfit(r: Rect, cut: GarmentCut, outfit: Outfit, skin: Shade) {
+function drawStudioOutfit(r: Rect, free: Rect, cut: GarmentCut, outfit: Outfit, stance: ArcadeStance) {
   const main = flatCloth(outfit.main), trim = flatCloth(outfit.trim);
   const dark = flatCloth('#292d3b'), denim = flatCloth('#465e7e');
   const long = (top = main, pants = main) => { cut.top(top); cut.long(top); cut.trousers(pants); };
@@ -745,19 +756,24 @@ function drawStudioOutfit(r: Rect, cut: GarmentCut, outfit: Outfit, skin: Shade)
       else { r(47, 50, 8, 2, PLAYER_INK); r(50, 49, 2, 4, PLAYER_INK); }
       return;
     }
-    case 'track': case 'contestant':
+    case 'track':
       long(); r(49, 49, 2, 17, trim.c); r(58, 52, 2, 14, trim.c);
-      if (outfit.kind === 'contestant') r(53, 53, 5, 3, WHITE);
       return;
-    case 'overalls':
-      short(trim, main);
-      r(43, 47, 3, 12, main.c); r(53, 47, 3, 12, main.c); r(43, 55, 14, 12, main.c);
-      r(47, 58, 6, 4, main.d);
+    case 'overalls': {
+      // Dark denim over a striped shirt, with a wheat stalk in the bib pocket.
+      const shirt = flatCloth('#f3ecd6'), stitch = mix(outfit.main, '#d8e4f4', .42), brass = '#e2b04a';
+      short(shirt, main);
+      for (let x = 33; x < 68; x += 4) r(x, 46, 2, 20, x > 57 ? trim.d : trim.c);
+      r(42, 47, 4, 9, main.c); r(54, 47, 4, 9, main.d); r(42, 54, 16, 13, main.c); r(56, 55, 2, 12, main.d);
+      r(42, 54, 16, 1, stitch); r(42, 53, 4, 3, brass); r(54, 53, 4, 3, brass); r(43, 54, 2, 1, main.d); r(55, 54, 2, 1, main.d);
+      r(46, 58, 8, 7, main.d); r(46, 58, 8, 1, stitch); r(46, 64, 8, 1, stitch);
+      r(51, 55, 1, 4, '#c98f22'); r(50, 53, 3, 3, '#f0c65a'); r(51, 52, 1, 1, '#f0c65a');
+      paintLegPads(r, stance, -6, 82, 13, 3, flatCloth(stitch));
       return;
-    case 'labcoat': case 'captain':
+    }
+    case 'labcoat':
       long(main, dark); cut.coat(main, dark.c);
-      r(47, 48, 6, 14, outfit.kind === 'labcoat' ? trim.c : dark.c);
-      if (outfit.kind === 'captain') { r(37, 47, 7, 2, trim.c); r(57, 47, 7, 2, trim.c); }
+      r(47, 48, 6, 14, trim.c);
       return;
     case 'chef':
       long(main, trim);
@@ -776,65 +792,32 @@ function drawStudioOutfit(r: Rect, cut: GarmentCut, outfit: Outfit, skin: Shade)
       r(48, 48, 4, 19, trim.c); r(39, 66, 22, 3, trim.c);
       r(39, 61, 23, 3, '#3b2936'); r(48, 60, 5, 5, '#dab674');
       return;
-    case 'armor': case 'warriorArmor': {
-      const under = outfit.kind === 'warriorArmor' ? flatCloth('#293e7c') : trim;
-      long(under, under);
-      r(39, 47, 24, 3, outfit.kind === 'warriorArmor' ? trim.c : main.d);
+    case 'armor':
+      long(trim, trim);
+      r(39, 47, 24, 3, main.d);
       r(41, 50, 19, 8, main.c); r(43, 58, 15, 5, main.c); r(45, 62, 11, 3, main.d);
       r(43, 51, 10, 2, main.l); r(57, 53, 3, 5, main.d);
       return;
-    }
     case 'astronaut':
       long(); r(43, 53, 14, 8, trim.c); r(46, 55, 8, 3, '#336d94');
       return;
-    case 'trainer': case 'pirate':
-      short(outfit.kind === 'pirate' ? skin : trim, denim);
-      r(39, 48, 7, 19, main.c); r(55, 48, 7, 19, main.d);
-      return;
-    case 'arcade80s': case 'sailor':
-      short();
-      r(44, 48, 13, 3, trim.c);
-      r(47, 54, 7, 4, outfit.kind === 'sailor' ? '#bd4957' : trim.c);
-      return;
-    case 'guard': case 'demonHunter': case 'gakuran': case 'sorcerer':
+    case 'schoolUniform':
       long(); r(44, 47, 13, 3, trim.c);
       r(49, 51, 2, 13, main.d); r(49, 55, 2, 2, trim.c);
       return;
-    case 'webHero':
-      long(main, trim);
-      r(53, 56, 9, 11, trim.c); r(45, 54, 8, 2, PLAYER_INK); r(48, 52, 2, 7, PLAYER_INK);
-      return;
-    case 'hero': case 'capedHero': case 'plugsuit':
+    case 'sailor': drawSailor(r, cut, main, trim); return;
+    case 'kimono': drawKimono(r, free, cut, main, trim); return;
+    case 'corrupted':
       long();
       r(39, 65, 22, 3, trim.c);
       r(47, 52, 7, 6, trim.c);
       return;
-    case 'gi': case 'airNomad':
-      if (outfit.kind === 'gi') short(main, main); else long();
-      for (let i = 0; i < 4; i++) r(42 + i * 2, 49 + i * 3, 5, 3, trim.c);
-      r(39, 63, 22, 3, trim.d);
-      return;
-    case 'ninja':
-      long(); r(38, 47, 25, 5, trim.c); r(49, 53, 2, 13, trim.c);
-      return;
-    case 'scout':
-      long(main, flatCloth(WHITE)); r(39, 47, 24, 8, main.d); r(48, 52, 4, 3, trim.c);
-      return;
-    case 'haori':
-      long(main, trim); cut.coat(main, trim.c);
-      r(40, 51, 7, 7, trim.c); r(52, 58, 8, 7, trim.c);
-      r(38, 74, 8, 7, trim.c); r(52, 69, 8, 6, trim.c);
-      return;
-    case 'cloudrobe': case 'soulReaper': case 'kimono': case 'flamecloak':
+    case 'skeleton':
+      // A robe with the bones printed on: a spine, four ribs and a belt.
       long(); cut.coat(main, main.d);
-      if (outfit.kind === 'cloudrobe') {
-        r(43, 54, 9, 4, trim.c); r(45, 52, 5, 2, trim.c); r(53, 73, 8, 4, trim.c);
-      } else if (outfit.kind === 'flamecloak') {
-        r(35, 80, 27, 3, trim.c); r(40, 76, 4, 5, trim.c); r(55, 75, 4, 6, trim.c);
-      } else {
-        r(44, 48, 10, 3, trim.c); r(39, 63, 22, 3, trim.c);
-        if (outfit.id === 'skeletonRobe') r(45, 55, 10, 2, trim.c);
-      }
+      r(44, 48, 10, 2, trim.c); r(49, 50, 2, 13, trim.c);
+      for (const [i, y] of [51, 54, 57, 60].entries()) { const w = i === 1 ? 14 : i === 3 ? 8 : 12; r(50 - (w >> 1), y, w, 1, trim.c); if (i < 3) { r(50 - (w >> 1), y + 1, 1, 1, trim.c); r(49 + (w >> 1), y + 1, 1, 1, trim.c); } }
+      r(39, 64, 22, 2, trim.c);
       return;
     case 'royal': case 'sovereign': case 'wizard':
       long(main, flatCloth(main.d)); cut.coat(main, main.d);
@@ -846,6 +829,7 @@ function drawStudioOutfit(r: Rect, cut: GarmentCut, outfit: Outfit, skin: Shade)
       } else r(49, 51, 3, 15, trim.c);
       r(38, 79, 22, 2, trim.c);
       return;
+    default: drawCostume(outfit.kind, { r, free, cut, stance, main, trim });
   }
 }
 
@@ -861,11 +845,41 @@ function drawArcadeHeadwear(r: Rect, id: string, hair: string) {
       r(53, 38, 5, 2, PLAYER_INK); return;
     }
     case 'guardMask': {
-      const hood = '#a7456b', mask = '#222331';
-      r(42, 10, 18, 3, hood); r(36, 13, 29, 6, hood); r(33, 18, 36, 22, hood);
-      r(37, 40, 30, 5, '#773854'); r(41, 19, 24, 4, mask); r(39, 23, 28, 16, mask); r(43, 39, 20, 4, mask);
-      r(42, 23, 5, 2, '#515164'); r(49, 27, 8, 2, WHITE); r(47, 29, 2, 7, WHITE);
-      r(57, 29, 2, 7, WHITE); r(49, 36, 8, 2, WHITE); return;
+      // A beekeeper's straw hat with a dark net hanging from the brim, gathered at the neck. One bee is still interested.
+      const straw = flatCloth('#e3bd6c'), net = '#262a38', thread = '#596178';
+      for (let y = 17; y < 44; y++) {
+        const swell = Math.round(5 * Math.sin((y - 16) / 28 * Math.PI)) - (y > 40 ? y - 40 : 0);
+        const left = 35 - swell, right = 65 + swell;
+        r(left, y, right - left, 1, net);
+        for (let x = left + (y % 4 < 2 ? 1 : 3); x < right; x += 4) if (y % 2 === 0) r(x, y, 1, 1, thread);
+        r(left, y, 1, 1, thread);
+      }
+      r(37, 43, 27, 3, '#f1e6c8'); r(56, 43, 8, 3, '#c9b98f');
+      pixelShape(r, straw.c, [[37, 14], [38, 6], [43, 1], [57, 1], [62, 6], [64, 14]]); r(41, 3, 8, 2, '#f7dc9a'); r(58, 5, 5, 9, straw.d);
+      r(37, 11, 27, 3, '#8a5a2b');
+      r(28, 14, 44, 3, straw.c); r(25, 16, 50, 3, straw.c); r(30, 14, 26, 1, '#f7dc9a'); r(25, 18, 50, 1, straw.d); r(62, 15, 12, 3, straw.d);
+      r(74, 27, 6, 4, '#ffc93c'); r(75, 27, 1, 4, PLAYER_INK); r(77, 27, 1, 4, PLAYER_INK); r(74, 25, 2, 2, '#e8f4ff'); r(77, 25, 2, 2, '#e8f4ff');
+      return;
+    }
+    case 'ninjaBand': {
+      // Thick terry cloth with one red and one blue stripe.
+      const terry = '#f6f3ec', shadow = '#cfcad0';
+      r(33, 17, 34, 8, terry); r(32, 18, 1, 7, terry); r(62, 17, 5, 8, shadow); r(35, 17, 22, 1, '#ffffff');
+      r(32, 19, 30, 1, '#d8323f'); r(32, 20, 30, 1, '#d8323f'); r(62, 19, 5, 2, '#a32634');
+      r(32, 22, 30, 1, '#2f66c4'); r(32, 23, 30, 1, '#2f66c4'); r(62, 22, 5, 2, '#234c94');
+      for (let x = 34; x < 62; x += 3) { r(x, 18, 1, 1, shadow); r(x + 1, 21, 1, 1, shadow); r(x, 24, 1, 1, shadow); }
+      return;
+    }
+    case 'strawHat': {
+      // Rounded crown, and a brim so wide that it droops in waves.
+      const straw = flatCloth('#efcf86'), weave = '#cfa654';
+      pixelShape(r, straw.c, [[21, 21], [27, 16], [38, 13], [62, 13], [73, 16], [79, 21], [81, 27], [77, 28], [71, 24], [64, 23], [56, 21], [46, 21], [38, 23], [30, 25], [23, 29], [19, 27]]);
+      pixelShape(r, weave, [[19, 27], [23, 27], [30, 23], [38, 21], [46, 19], [56, 19], [64, 21], [71, 22], [77, 26], [81, 25], [81, 27], [77, 28], [71, 24], [64, 23], [56, 21], [46, 21], [38, 23], [30, 25], [23, 29], [19, 28]]);
+      pixelShape(r, straw.c, [[36, 15], [36, 9], [39, 3], [45, -1], [56, -1], [61, 3], [64, 9], [64, 15]]);
+      r(42, 1, 9, 2, '#fbe7b2'); r(39, 4, 5, 3, '#fbe7b2'); r(60, 5, 3, 6, weave); r(28, 17, 8, 1, '#fbe7b2'); r(66, 17, 8, 1, weave);
+      r(36, 11, 28, 4, '#4f9a55'); r(36, 11, 20, 1, '#74bd78'); r(58, 11, 6, 4, '#37703d'); r(36, 15, 28, 1, weave);
+      stamp(r, 53, 7, ['...##...', '.######.', '.##oo##.', '##oooo##', '##oooo##', '.##oo##.', '.######.', '...##...'], { '#': '#ffffff', o: '#f6b92f' });
+      return;
     }
     case 'pumpkinHead': {
       const pumpkin = '#e06b29', rib = '#a94a30', glow = '#ffda81';
@@ -944,9 +958,10 @@ export function buildAvatarGrid({ look, team }: AvatarOptions): { grid: SpriteGr
   if (!jersey) {
     drawArcadeLowerLegs(brush((x, y, color) => { grid[y][x] ??= color; }), skin, stance);
     const coverage = new Uint8Array(GRID_SIZE * GRID_SIZE);
-    const cut = arcadeGarmentCut(brush((x, y, color) => { coverage[y * GRID_SIZE + x] = 1; grid[y][x] = color; }), stance);
+    const cloth = brush((x, y, color) => { coverage[y * GRID_SIZE + x] = 1; grid[y][x] = color; });
+    const cut = arcadeGarmentCut(cloth, stance);
     const detail = brush((x, y, color) => { if (coverage[y * GRID_SIZE + x]) grid[y][x] = color; });
-    drawStudioOutfit(detail, cut, o, skin);
+    drawStudioOutfit(detail, cloth, cut, o, stance);
     drawArcadeHands(r, skin, stance);
   }
   if (!teamShoes) drawArcadeShoes(r, arcadeShoeStyle(look.shoes, o), skin, stance);
@@ -964,7 +979,7 @@ export function buildAvatarGrid({ look, team }: AvatarOptions): { grid: SpriteGr
       const cut = classicHair ? look.hair as HairStyle : 'short';
       drawPlayerHair(r, cut, tones, { covered, bead: kit.secondary });
       drawEar(r, NEAR_EAR, tones);
-      if (!classicHair) lightHair(r, tones, hair, layer => drawStudioHair(layer, look.hair, hair, covered));
+      if (!classicHair) lightHair(r, tones, hair, layer => drawStudioHair(layer, look.hair, hair, tones, covered));
     }
     if (classicBeard) {
       drawPlayerBeard(r, look.beard as BeardStyle, tones);
@@ -1041,7 +1056,7 @@ export function buildFigureGrid({ id, skin, hair, hairStyle = 'short', beard = '
   };
   const skinShade = shade(skin);
   const outfit = { id: 'figure', name: '', rule: { level: 1 }, kind, main, trim } as Outfit;
-  drawOutfit(r, outfit, { primary: main, secondary: trim }, skinShade);
+  drawOutfit(r, outfit, { primary: main, secondary: trim });
   drawShoes(r, 'black', outfit, skinShade);
   if (glasses) drawFigureGlasses(r);
   if (pose !== 'down') {

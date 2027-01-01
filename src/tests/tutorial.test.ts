@@ -7,7 +7,7 @@ import { createTutorial, markVisited, navModeOf, tutorialOf, updateTutorial } fr
 import { featureStatuses, lockedFeatures, newTabs, pendingUnlockNotices } from '../tutorial/unlocks';
 import { lessonStatuses } from '../tutorial/lessons';
 import { seasonRoadMap } from '../tutorial/roadmap';
-import { hintStep, tourSteps } from '../tutorial/guide';
+import { hintStep, QUICK_STOPS, tourSteps } from '../tutorial/guide';
 
 let base: League;
 let team: string;
@@ -258,9 +258,10 @@ describe('season road map', () => {
 });
 
 describe('coach guide text', () => {
-  it('has eight tour stops that name the team and adapt to the menu', () => {
+  it('has three quick stops, and four more that name the team and adapt to the menu', () => {
     const simple = tourSteps({ teamName: 'Golden State', navMode: 'simple', hasLocks: true });
-    expect(simple).toHaveLength(8);
+    expect(QUICK_STOPS).toBe(3);
+    expect(simple.map(s => s.id)).toEqual(['welcome', 'home', 'myTeam', 'frontOffice', 'league', 'roadmap', 'checklist']);
     expect(simple[0].body).toContain('You run Golden State now.');
     expect(simple.find((s) => s.id === 'frontOffice')!.body).toContain('unlock as the season goes');
     const full = tourSteps({ teamName: null, navMode: 'full', hasLocks: false });

@@ -122,6 +122,8 @@ interface Props {
   court?: CourtExtras;
   /** Series reels: play this game's best few moments straight away, then hand back. */
   autoReel?: { maxPlays: number; label: string; onDone: () => void };
+  /** The final buzzer has gone, and a moment has passed to take it in. */
+  onFinished?: () => void;
 }
 export interface CourtExtras { /** Your own home game: it can be dressed up (arena/arenaNight.ts). */ night?: NightKeys | null; arena?: Partial<Record<'scoreboard'|'lights'|'crowd'|'mascot',number>>; rivalryWeek?: { hype: number } | null; duos?: Set<string>; coaches?: { home?: CoachLook; away?: CoachLook }; /** An owner's arena (Owner's Box): its name on the scorer's table, skyboxes up top. */ building?: { name: string; suites: number } }
 const SOUND_KEY='cv-watch-sound';
@@ -133,7 +135,7 @@ const BIG_KINDS=new Set<Highlight['kind']>(['gameWinner','dunk','block','clutchT
 const BIG_CALL:Partial<Record<Highlight['kind'],string>>={gameWinner:'GAME-WINNER!',dunk:'SLAM!',block:'REJECTED!',clutchThree:'BANG!',andOne:'AND ONE!'};
 const BIG_HIT_MS=1300,BIG_SLOW=.35;
 
-export function WatchGame({game,home,away,homeRoster=EMPTY_ROSTER,awayRoster=EMPTY_ROSTER,onBoxScore,startAt,coaching,rivalry,occasion,crowdFill,court,autoReel,myTeamId,onBookmark}:Props) {
+export function WatchGame({game,home,away,homeRoster=EMPTY_ROSTER,awayRoster=EMPTY_ROSTER,onBoxScore,startAt,coaching,rivalry,occasion,crowdFill,court,autoReel,myTeamId,onBookmark,onFinished}:Props) {
   // The game's officiating crew: the same three for the same game.
   const crew=useMemo(()=>refCrew(game.seed??`${home.teamId}-${away.teamId}`),[game.seed,home.teamId,away.teamId]);
   const occasionBoost=occasion?({game7:.4,final:.32,cupFinal:.28,elimination:.25,playoff:.15,cup:.12} as const)[occasion.stakes]:0;
@@ -379,6 +381,9 @@ export function WatchGame({game,home,away,homeRoster=EMPTY_ROSTER,awayRoster=EMP
     prev.current={index,net:f.net,rim:f.rim??0,z:f.ball.z,phase:f.phase,callout:f.callout?.text,quarter:entry.quarter,contact:f.ball.contact,clock:f.clockProgress??0,expired};
   },[frame,sound,playing,finished,speed,index,entry,home.teamId,score.home,score.away,regulation,rivalryBoost,crunch,deciding,clock]);
   const wasFinished=useRef(finished);
+  const tellFinished=useRef(onFinished);
+  useEffect(()=>{tellFinished.current=onFinished;},[onFinished]);
+  useEffect(()=>{if(!finished)return;const t=window.setTimeout(()=>tellFinished.current?.(),1400);return()=>window.clearTimeout(t);},[finished]);
   useEffect(()=>{if(finished&&!wasFinished.current&&sound&&!prev.current?.expired)audio.current?.buzzer();wasFinished.current=finished;},[finished,sound]);
 
   const makeClip=async(h:Highlight,vertical=false)=>{

@@ -6,6 +6,7 @@ import { calculateOverall } from '../simulation/engine/overall';
 import { assignRosterNumbers } from './jerseyNumbers';
 import { numberNewcomers } from '../simulation/jerseys';
 import { enforceSticky } from '../simulation/sticky';
+import { offTwoWay } from '../simulation/twoWay';
 import type { HistoricalLeagueMeta } from './historicalLeague';
 import { NBA_HISTORY_DATASET } from './datasetInfo';
 import { buildRealPlayer, type RealPlayerSeed } from './realPlayers';
@@ -104,7 +105,7 @@ export function applyHistoricalRosters(league: League, extras: GMLeagueExtras, c
       if (p.importedFrom || p.stick) { kept.push(p); placed.add(p.playerId); continue; }
       const goes = p.real ? target.get(p.real.id) : undefined;
       if (goes === t.teamId) { kept.push(p); placed.add(p.playerId); }
-      else if (!goes) { delete contracts[p.playerId]; released.push(appendHistoryEvent({ ...p, teamId: null }, 'waived', `Released by ${t.name} (not on the real ${endYear} roster)`, t.teamId)); }
+      else if (!goes) { delete contracts[p.playerId]; released.push(appendHistoryEvent({ ...offTwoWay(p), teamId: null }, 'waived', `Released by ${t.name} (not on the real ${endYear} roster)`, t.teamId)); }
     }
     for (const id of plan[t.teamId].ids) {
       const p = pool.get(id);
@@ -114,7 +115,7 @@ export function applyHistoricalRosters(league: League, extras: GMLeagueExtras, c
       contracts[p.playerId] = signedFromFA || !contracts[p.playerId]
         ? { playerId: p.playerId, teamId: t.teamId, annualSalary: computeAskingSalary(calculateOverall(p), extras.capSettings), yearsRemaining: 1 + (p.playerId.length % 3), playerOption: false, teamOption: false }
         : { ...contracts[p.playerId], teamId: t.teamId };
-      kept.push(appendHistoryEvent({ ...p, teamId: t.teamId }, signedFromFA ? 'signed' : 'moved', signedFromFA ? `Signed with ${t.name} (historical roster)` : `Joined ${t.name} (historical roster)`, t.teamId));
+      kept.push(appendHistoryEvent({ ...offTwoWay(p), teamId: t.teamId }, signedFromFA ? 'signed' : 'moved', signedFromFA ? `Signed with ${t.name} (historical roster)` : `Joined ${t.name} (historical roster)`, t.teamId));
       placed.add(p.playerId);
       moved++;
     }
@@ -151,7 +152,7 @@ export function applyHistoricalDeadline(league: League, extras: GMLeagueExtras, 
     const player = from?.seasons.find(p => p.real?.id === m.id) ?? fa;
     if (!player || player.stick || from?.teamId === m.to || from?.teamId === userTeamId) continue;
     const toName = teams.find(t => t.teamId === m.to)!.name;
-    const arriving = appendHistoryEvent({ ...player, teamId: m.to }, from ? 'traded' : 'signed', from ? `Traded from ${from.name} to ${toName} (real mid-season move)` : `Signed with ${toName} (real mid-season move)`, m.to);
+    const arriving = appendHistoryEvent({ ...offTwoWay(player), teamId: m.to }, from ? 'traded' : 'signed', from ? `Traded from ${from.name} to ${toName} (real mid-season move)` : `Signed with ${toName} (real mid-season move)`, m.to);
     teams = teams.map(t => t.teamId === from?.teamId ? { ...t, seasons: t.seasons.filter(p => p.playerId !== player.playerId) } : t.teamId === m.to ? { ...t, seasons: [...t.seasons, arriving] } : t);
     if (fa) freeAgents = freeAgents.filter(p => p.playerId !== player.playerId);
     contracts[player.playerId] = contracts[player.playerId] ? { ...contracts[player.playerId], teamId: m.to }

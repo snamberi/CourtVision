@@ -48,11 +48,14 @@ const GLYPHS: Record<string, string[]> = {
 };
 
 const r = (v: number) => Math.round(v * 100) / 100;
-const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+/** Letters that are not a plain letter with a mark on it. */
+const PLAIN: Record<string, string> = { Đ: 'D', Ð: 'D', Ł: 'L', Ø: 'O', Æ: 'AE', Œ: 'OE', Þ: 'TH', '’': "'", '‘': "'" };
+/** Capitals this font can draw: "Đorđević" is DORDEVIC, "Dončić" DONCIC. */
+export const plainCapitals = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[ĐÐŁØÆŒÞ’‘]/g, c => PLAIN[c]);
 
 /** Width in font pixels (letters are 5 wide, a space 3, one pixel of tracking between characters). */
 export function pixelTextWidth(text: string, tracking = 1): number {
-  const chars = [...fold(text)].map(c => GLYPHS[c] ?? GLYPHS[' ']);
+  const chars = [...plainCapitals(text)].map(c => GLYPHS[c] ?? GLYPHS[' ']);
   return chars.reduce((w, g) => w + g[0].length, 0) + Math.max(0, chars.length - 1) * tracking;
 }
 
@@ -60,7 +63,7 @@ export function pixelTextWidth(text: string, tracking = 1): number {
 export function pixelTextPath(text: string, px = 1, tracking = 1): string {
   let x = 0;
   const out: string[] = [];
-  for (const c of fold(text)) {
+  for (const c of plainCapitals(text)) {
     const g = GLYPHS[c] ?? GLYPHS[' '];
     g.forEach((row, y) => {
       // Merge runs of lit pixels into one rectangle per run.

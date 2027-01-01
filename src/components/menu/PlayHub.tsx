@@ -17,7 +17,7 @@ import { usePhone } from '../../phone/screen';
 import { PhonePlay } from '../../phone/PhonePlay';
 
 const primaryModes = ['franchise', 'career'].map(id => modeById(id)!);
-const otherModes = ['legends', 'perfect', 'milestoneHunt', 'survival', 'story', 'yourCareer'].map(id => modeById(id)!);
+const otherModes = ['legends', 'perfect', 'college', 'milestoneHunt', 'survival', 'story', 'yourCareer'].map(id => modeById(id)!);
 
 interface Props {
   design?: MenuDesign;

@@ -11,6 +11,9 @@ interface Props {
   nextLabel: string;
   onSkip?: () => void;
   skipLabel?: string;
+  /** More to see after this step, for anyone who wants it. */
+  onMore?: () => void;
+  moreLabel?: string;
 }
 
 interface Box { top: number; left: number; width: number; height: number }
@@ -64,7 +67,7 @@ function CoachSprite() {
  * The assistant coach's speech card, with a spotlight on the part of the screen it is talking about.
  * Mount with `key={step.id}` so each step finds its own target. The page stays usable underneath.
  */
-export function CoachGuide({ step, index, total, onBack, onNext, nextLabel, onSkip, skipLabel = 'Skip tutorial' }: Props) {
+export function CoachGuide({ step, index, total, onBack, onNext, nextLabel, onSkip, skipLabel = 'Skip tutorial', onMore, moreLabel }: Props) {
   const [box, setBox] = useState<Box | null>(null);
   const [cardHeight, setCardHeight] = useState(230);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -151,7 +154,8 @@ export function CoachGuide({ step, index, total, onBack, onNext, nextLabel, onSk
             {onBack && <button type="button" onClick={onBack} disabled={index === 0}>Back</button>}
             <button type="button" className="coach-next" onClick={onNext}>{nextLabel}</button>
             <span className="guide-card-spacer" />
-            {onSkip && <button type="button" className="coach-skip" onClick={onSkip}>{skipLabel}</button>}
+            {onMore && <button type="button" className="coach-skip" onClick={onMore}>{moreLabel}</button>}
+            {onSkip && !onMore && <button type="button" className="coach-skip" onClick={onSkip}>{skipLabel}</button>}
           </div>
         </div>
       </div>

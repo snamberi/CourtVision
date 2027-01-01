@@ -144,6 +144,20 @@ export function arcadeGarmentCut(r: WardrobeRect, stance: ArcadeStance): Garment
   return { top, short, long, trousers, coat };
 }
 
+/** A band round both cuffs, just above the hands. */
+export function paintCuffs(r: WardrobeRect, stance: ArcadeStance, s: WardrobeShade, height: number) {
+  const { nearWrist, farWrist } = STANCES[stance];
+  r(nearWrist - 1, 64 - height, 9, height, s.c); r(farWrist - 3, 63 - height, 7, height, s.d);
+}
+
+/** Pads, stripes and straps that follow both legs. `dx` counts from the middle of the leg, negative towards the outside. */
+export function paintLegPads(r: WardrobeRect, stance: ArcadeStance, dx: number, y: number, w: number, h: number, s: WardrobeShade) {
+  const { near, far } = STANCES[stance];
+  for (let row = y; row < y + h; row++) {
+    r(legX(far, row) - dx - w, row, w, 1, s.d); r(legX(near, row) + dx, row, w, 1, s.c);
+  }
+}
+
 export interface ShoeStyle {
   upper: string;
   trim: string;

@@ -40,7 +40,8 @@ interface Props {
   onGoTo: (tab: string) => void;
   onSelectPlayer?: (playerId: string) => void;
   /** The one thing to do now, under the banner. */
-  nextStep?: { title: string; note?: string; action: string; onGo: () => void } | null;
+  /** `big`: the one thing to press here, as wide as the page. */
+  nextStep?: { title: string; note?: string; action: string; onGo: () => void; big?: boolean } | null;
   /** One-off cards for this league (a tour, a challenge's score), under the next step. */
   notices?: ReactNode;
   /** The offseason planner, one of the rows. */
@@ -279,8 +280,8 @@ export function DashboardPage({ league, extras, controlledTeamId, seasonPhase, o
         </dl>
       </PageBanner>
       {headerExtra}
-      {nextStep && <section className="page-next" aria-label="Next step"><RowArt name="target" /><span><strong>{nextStep.title}</strong>{nextStep.note && <small>{nextStep.note}</small>}</span>
-        <button type="button" className="page-side" onClick={nextStep.onGo}>{nextStep.action}</button></section>}
+      {nextStep && <section className={`page-next${nextStep.big ? ' big' : ''}`} aria-label="Next step"><RowArt name="target" /><span><strong>{nextStep.title}</strong>{nextStep.note && <small>{nextStep.note}</small>}</span>
+        <button type="button" className={nextStep.big ? 'page-main' : 'page-side'} onClick={nextStep.onGo}>{nextStep.action}</button></section>}
       {notices}
       <nav className="page-tiles" aria-label="Franchise shortcuts">
         {([['Roster', 'roster', 'jersey'], ...(controlledTeamId ? [['Rotation', 'yourTeam', 'lineup']] : []), ['Schedule', 'schedule', 'calendar'], ['Standings', 'standings', 'chart'], ['Inbox', 'inbox', 'mail'], ['News', 'news', 'news']] as [string, string, string][]).slice(0, 6)

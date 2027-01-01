@@ -10,7 +10,7 @@ import { PixelIcon } from '../PixelIcon';
  * board places, and time played by mode as one bar. Your choices are made on your own profile (ProfileEditor). */
 
 /** One colour per part of the game, used by every time-played bar. */
-export const AREA_COLOR: Record<PlayArea, string> = { gm: '#f47b20', career: '#55c878', hunt: '#ffd166', perfect: '#4da3ff', draft: '#c18cff', rebuild: '#e85d5d', arcade: '#55c8c8', menu: '#94a0b2', other: '#ff7aa2' };
+export const AREA_COLOR: Record<PlayArea, string> = { college: '#8fd14f', gm: '#f47b20', career: '#55c878', hunt: '#ffd166', perfect: '#4da3ff', draft: '#c18cff', rebuild: '#e85d5d', arcade: '#55c8c8', menu: '#94a0b2', other: '#ff7aa2' };
 
 /** Time played split by mode, as one bar with a legend. */
 export function PlayTimeBar({ areas }: { areas: Partial<Record<PlayArea, number>> }) {
