@@ -206,3 +206,5 @@ html.phone:not(#_) .cmp-selectors { display: grid; grid-template-columns: minmax
 html.phone:not(#_) .yt-header { display: block; & > .rating-row { display: grid; grid-template-columns: auto minmax(0, 1fr) 56px; align-items: center; gap: 12px; max-width: none !important; margin-top: 8px; } }
 html.phone:not(#_) .th-sort { font-size: 12px; }
 html.phone:not(#_) .race-table td.col-name { display: table-cell; max-width: none; white-space: nowrap; & .vote-team { display: block; padding-left: 30px; font-size: 12px; } }
+html.phone:not(#_) main :is(input:not([type]), input[type=text], input[type=search]) { padding-inline: 12px; }
+html.phone:not(#_) .god-order li { flex-wrap: nowrap; gap: 8px; & select { flex: 1 1 0; } }
