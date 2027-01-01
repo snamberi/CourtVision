@@ -138,7 +138,7 @@ function findColumn(main: HTMLElement): HTMLElement | null {
   return best;
 }
 
-const dressed = new WeakSet<Element>();
+let dressed = new WeakSet<Element>();
 /** Marks the panels and the smallest print, so tidy.css can give all of them one shape and a readable size. */
 function dress(page: HTMLElement) {
   const marks: [Element, string, string][] = [];
@@ -184,7 +184,7 @@ function card(table: HTMLTableElement) {
   if (!on) return;
   const names = [...(table.tHead?.rows[table.tHead.rows.length - 1]?.cells ?? [])].map(text);
   // The name leads the card: the first column that holds words.
-  const lead = Math.max(0, [...row.cells].slice(0, 3).findIndex(c => /[a-z]{3}/i.test(text(c)) && !c.querySelector(WORK)));
+  const lead = Math.max(0, [...row.cells].slice(0, 3).findIndex(c => /[a-z]{3}/i.test(text(c)) && !c.querySelector('select, input') && c.querySelectorAll('button').length < 2));
   for (const body of table.tBodies) for (const r of body.rows) [...r.cells].forEach((c, i) => {
     const kind = r.cells.length < 3 ? 'wide' : i === lead ? 'lead' : c.querySelector(WORK) ? 'act' : !text(c) && !c.querySelector('svg, img, canvas') ? 'none' : text(c).length > 26 ? 'wide' : 'fact';
     put(c, 'data-ph-cell', true, kind);
@@ -250,14 +250,17 @@ export function startTidy(): () => void {
   const open = (e: MouseEvent) => { const p = (e.target as Element).closest?.('[data-ph-long]'); if (p && !(e.target as Element).closest('a')) p.setAttribute('data-ph-long', p.getAttribute('data-ph-long') ? '' : 'open'); };
   seen.observe(document.body, { childList: true, subtree: true });
   document.addEventListener('click', open);
-  window.addEventListener('resize', queue);
+  // Once more after a turn: the sideways layout is switched on a moment after the screen has changed.
+  const turned = () => { queue(); window.clearTimeout(settle); settle = window.setTimeout(tidy, 180); };
+  let settle = 0;
+  window.addEventListener('resize', turned);
   running++;
   again = queue;
   queue();
   return () => {
-    seen.disconnect(); window.clearTimeout(queued); document.removeEventListener('click', open); window.removeEventListener('resize', queue);
+    seen.disconnect(); window.clearTimeout(queued); document.removeEventListener('click', open); window.removeEventListener('resize', turned); window.clearTimeout(settle);
     if (--running) return;
-    lists.clear(); columns.clear();
+    lists.clear(); columns.clear(); dressed = new WeakSet();
     document.querySelectorAll('[data-ph-host]').forEach(el => el.remove());
     for (const name of ['data-ph-off', 'data-ph-off-part', 'data-ph-title', 'data-ph-column', 'data-ph-long', 'data-ph-print', 'data-ph-panel', 'data-ph-name', 'data-ph-dock', 'data-ph-cards', 'data-ph-cell', 'data-ph-label']) document.querySelectorAll(`[${name}]`).forEach(el => el.removeAttribute(name));
   };
