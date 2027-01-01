@@ -5,11 +5,17 @@ import { consensusScore } from '../../simulation/draftNight';
 import { displayOverall, displayPotential, displayRating } from '../../simulation/engine/overall';
 import type { DraftProspect } from '../../simulation/gm';
 import { canOpenClass, changeProspect, clearOrder, draftOnNow, draftOrderNow, givePick, movePick, openClass, otherClass, removeProspects, removeWaiting, waitingFor } from '../../simulation/godDraft';
-import { AGE, scoutsSee, type PlayerPlan } from '../../simulation/playerMaker';
+import type { League } from '../../simulation/league';
+import { AGE, atLevel, baseFor, scoutsSee, withPotential, withSet, type ProspectChange } from '../../simulation/playerMaker';
 import { madeByYou } from '../../simulation/rookieEligibility';
 import { primaryPosition } from '../../simulation/teamStatus';
+import type { PlayerSeason } from '../../simulation/types';
+import { ratingGroups } from '../playerRatings';
 import { useConfirmation } from '../useConfirmation';
-import { Level, MakePlayer, say, type GodPageProps } from './MakePlayer';
+import { Level } from './Level';
+import { Body, Fold, MakePlayer, feet, say, type GodPageProps } from './MakePlayer';
+import { Habits, Ratings } from './Skills';
+import { TurnOut, WAYS, range, turned, useOutlook, type TurnChoice } from './TurnOut';
 
 const SHOWN = 12;
 
@@ -48,7 +54,7 @@ function ClassEditor({ league, extras, onChange, onOpenPlayer, onToast }: GodPag
     <ol className="god-list">{shown.map(p => <li key={p.playerId} className={open === p.playerId ? 'is-open' : ''}>
       <b>{p.playerId}</b><small>{primaryPosition(p.trueSeason)}, {p.trueSeason.age}, {displayOverall(p.trueSeason)} overall, {displayPotential(p.trueSeason)} potential{scoutsSee(p) ? `, scouts say ${displayRating(p.scoutedPotential)}` : ''}</small>
       <span className="god-acts"><button type="button" aria-expanded={open === p.playerId} onClick={() => setOpen(o => o === p.playerId ? null : p.playerId)}>Change</button><button type="button" onClick={() => attempt(() => removeProspects(league, extras, [p.playerId]), `${p.playerId} is out of the ${year} draft.`)}>Remove</button></span>
-      {open === p.playerId && <ProspectEditor prospect={p} onOpen={() => onOpenPlayer(p.playerId)} onSave={to => { attempt(() => changeProspect(league, extras, p.playerId, to), `${p.playerId} is changed.`); setOpen(null); }} />}
+      {open === p.playerId && <ProspectEditor prospect={p} rules={league.rulesSettings} onOpen={() => onOpenPlayer(p.playerId)} onSave={to => { attempt(() => changeProspect(league, extras, p.playerId, to), `${p.playerId} is changed.`); setOpen(null); }} />}
     </li>)}</ol>
     {!shown.length && <p className="hint-text">Nobody here has that name.</p>}
     <div className="god-row">{!word && found.length > SHOWN && <button type="button" onClick={() => setAll(a => !a)}>{all ? 'Show fewer' : `Show all ${found.length}`}</button>}
@@ -57,14 +63,25 @@ function ClassEditor({ league, extras, onChange, onOpenPlayer, onToast }: GodPag
   </>;
 }
 
-function ProspectEditor({ prospect: p, onSave, onOpen }: { prospect: DraftProspect; onSave: (to: { overall: number; potential: number; age: number; scouts: PlayerPlan['scouts'] | null }) => void; onOpen: () => void }) {
-  const [to, setTo] = useState({ overall: displayOverall(p.trueSeason), potential: displayPotential(p.trueSeason), age: p.trueSeason.age, scouts: scoutsSee(p) ?? null });
+/** One prospect on the board: every change shows at once, and Save puts it in the class. */
+function ProspectEditor({ prospect: p, rules, onSave, onOpen }: { prospect: DraftProspect; rules?: League['rulesSettings']; onSave: (to: ProspectChange) => void; onOpen: () => void }) {
+  const was = p.trueSeason, [him, setHim] = useState(was), [set, setSet] = useState<Record<string, number>>({}), [scouts, setScouts] = useState(scoutsSee(p) ?? null), [choice, setChoice] = useState<TurnChoice>({ turn: null });
+  const [seed] = useState(() => 1 + Math.floor(Math.random() * 1e9)), mine = useMemo(() => new Set(Object.keys(set)), [set]), out = useOutlook(him, choice, rules), overall = displayOverall(him), ceiling = displayPotential(him);
+  const expect = (x: PlayerSeason, potential: number): PlayerSeason => withPotential(x, Math.max(displayOverall(x), potential));
+  // What was set by hand stays, and the rest of him moves to the level asked for.
+  const level = (to: number) => expect(Object.keys(set).length ? withSet(atLevel(him, baseFor(to, b => withSet(atLevel(him, b), set))), set) : atLevel(him, to), ceiling);
+  const put = (paths: string[], value: number) => { const more = Object.fromEntries(paths.map(path => [path, value])); setSet(s => ({ ...s, ...more })); setHim(h => expect(withSet(h, more), ceiling)); };
+  const turn = choice.turn ?? (him.development.course ? null : 'luck');
   return <div className="god-edit"><div className="god-levels">
-    <Level label="Overall" value={to.overall} onChange={overall => setTo(t => ({ ...t, overall, potential: Math.max(t.potential, overall) }))} />
-    <Level label="Potential" value={to.potential} onChange={potential => setTo(t => ({ ...t, potential, overall: Math.min(t.overall, potential) }))} />
-    <Level label="Age" value={to.age} min={AGE.min} max={Math.max(30, p.trueSeason.age)} onChange={age => setTo(t => ({ ...t, age }))} /></div>
-    <div className="god-row"><label>Scouts <select value={to.scouts ?? ''} onChange={e => setTo(t => ({ ...t, scouts: (e.target.value || null) as 'less' | 'more' | null }))}><option value="">See him about right</option><option value="less">Miss how good he is</option><option value="more">Think he’s better</option></select></label>
-      <button type="button" className="primary" onClick={() => onSave(to)}>Save</button><button type="button" onClick={onOpen}>Every rating, on his page</button></div></div>;
+    <Level label="Overall" value={overall} onChange={to => setHim(level(to))} />
+    <Level label="Potential" value={ceiling} note="What people expect" onChange={to => setHim(expect(to < overall ? level(to) : him, to))} />
+    <Level label="Age" value={him.age} min={AGE.min} max={Math.max(30, was.age)} onChange={age => setHim(h => ({ ...h, age }))} /></div>
+    <Fold title="How he turns out" now={`${turn ? WAYS[turn][0] : 'As you decided before'}${out ? `: ${range(out.peak)}` : ''}`}>{() => <TurnOut player={him} choice={choice} out={out} onChange={setChoice} />}</Fold>
+    <Fold title="Every rating" now={mine.size ? 'Changed by you' : `${ratingGroups(him).reduce((n, g) => n + g.paths.length, 0)} of them`}>{() => <Ratings player={him} mine={mine} onSet={put} />}</Fold>
+    <Fold title="How he plays, and badges">{() => <Habits player={him} mine={mine} onSet={put} onBadges={badges => setHim(h => ({ ...h, badges }))} />}</Fold>
+    <Fold title="Body" now={`${feet(Math.round(him.attributes.physical.heightInches))}, ${Math.round(him.attributes.physical.weightLbs)} lb`}>{() => <div className="god-row"><Body player={him} onSet={(path, v) => { if (v != null) setHim(h => expect(withSet(h, { [path]: v }), ceiling)); }} /></div>}</Fold>
+    <div className="god-row"><label>Scouts <select value={scouts ?? ''} onChange={e => setScouts((e.target.value || null) as 'less' | 'more' | null)}><option value="">See him about right</option><option value="less">Miss how good he is</option><option value="more">Think he’s better</option></select></label>
+      <button type="button" className="primary" onClick={() => onSave({ player: turned(him, choice, seed), scouts })}>Save</button><button type="button" onClick={onOpen}>His look and name, on his page</button></div></div>;
 }
 
 function OrderEditor({ league, extras, onChange }: GodPageProps) {

@@ -25,6 +25,9 @@ interface Props {
   lockHint?: string;
   /** Tooltips for single ratings, by path. */
   hints?: Record<string, string>;
+  /** Ratings set by hand here, which the caller marks; with `onReset`, each group can let go of them. */
+  mine?: ReadonlySet<string>;
+  onReset?: (paths: string[]) => void;
 }
 
 /** "offense.pullUp3" → "Pull Up 3". */
@@ -41,7 +44,7 @@ function LockButton({ state, name, hint, onClick, disabled }: { state: 'on' | 'o
   </button>;
 }
 
-export function RatingGroupsEditor({ groups, value, min, max, onSet, locked, onLock, disabled = false, lockHint, hints }: Props) {
+export function RatingGroupsEditor({ groups, value, min, max, onSet, locked, onLock, disabled = false, lockHint, hints, mine, onReset }: Props) {
   const [open, setOpen] = useState<string | null>(null);
   const clamp = (v: number) => Math.max(min, Math.min(max, Math.round(Number.isFinite(v) ? v : min)));
   const isLocked = (p: string) => !!locked?.has(p);
@@ -51,6 +54,7 @@ export function RatingGroupsEditor({ groups, value, min, max, onSet, locked, onL
     const set = (n: number) => { if (free.length) onSet(free, clamp(n)); };
     const lockState = free.length === 0 ? 'on' : free.length === g.paths.length ? 'off' : 'some';
     const off = disabled || !free.length;
+    const byHand = mine ? g.paths.filter(p => mine.has(p)) : [];
     return <li key={g.id} className={lockState === 'on' ? 'all-locked' : ''}>
       <div className="rg-head">
         <label><span><b>{g.name}</b>{g.blurb && <small> {g.blurb}</small>}</span>
@@ -66,9 +70,10 @@ export function RatingGroupsEditor({ groups, value, min, max, onSet, locked, onL
       <button type="button" className="link-button" aria-expanded={open === g.id} onClick={() => setOpen(open === g.id ? null : g.id)}>
         {open === g.id ? 'Hide each rating' : `Fine-tune ${g.paths.length} rating${g.paths.length === 1 ? '' : 's'}`}{lockState === 'some' ? ` · ${g.paths.length - free.length} locked` : lockState === 'on' ? ' · all locked' : ''}
       </button>
+      {byHand.length > 0 && <p className="rg-mine">{byHand.length === g.paths.length ? 'All set by you' : `${byHand.length} set by you`}{onReset && <button type="button" className="link-button" aria-label={`Let go of ${g.name}`} onClick={() => onReset(byHand)}>Let go</button>}</p>}
       {open === g.id && <div className="rg-fields">{g.paths.map(p => {
         const lockedHere = isLocked(p), shown = Math.round(value(p));
-        return <div key={p} className={`rg-field ${lockedHere ? 'locked' : ''}`}>
+        return <div key={p} className={`rg-field ${lockedHere ? 'locked' : ''}${mine?.has(p) ? ' mine' : ''}`}>
           <label title={hints?.[p]}><span>{ratingLabel(p)} <b>{shown}</b></span>
             <input type="range" min={min} max={max} value={shown} disabled={disabled || lockedHere} onChange={e => onSet([p], clamp(Number(e.target.value)))} aria-label={ratingLabel(p)} /></label>
           {onLock && <LockButton state={lockedHere ? 'on' : 'off'} name={ratingLabel(p)} hint={lockHint} disabled={disabled} onClick={() => onLock([p], !lockedHere)} />}

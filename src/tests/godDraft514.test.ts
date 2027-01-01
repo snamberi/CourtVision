@@ -10,7 +10,10 @@ import { displayOverall, displayPotential } from '../simulation/engine/overall';
 import { primaryPosition } from '../simulation/teamStatus';
 import { ensureUpcomingDraftClass, projectedOrder } from '../simulation/draftSeason';
 import { beginNewSeasonRoster } from '../simulation/seasonTransition';
-import { POSITIONS, buildPlayer, type PlayerPlan } from '../simulation/playerMaker';
+import { POSITIONS, TURNS, buildPlayer, planAt, settled, withTurn, type PlayerPlan, type Turn } from '../simulation/playerMaker';
+import { outlookOf } from '../simulation/outlook';
+import { autoPlayOneSeason } from '../simulation/autoPlay';
+import { DEFAULT_AWARD_SETTINGS } from '../simulation/awards';
 import { addProspect, canOpenClass, changeProspect, changeWaiting, clearOrder, createPlayer, draftOrderNow, draftYears, givePick, movePick, openClass, otherClass, planProblem, removeProspects, removeWaiting, waitingFor } from '../simulation/godDraft';
 import { isRookieEligible } from '../simulation/rookieEligibility';
 import { simEntireDraft } from '../simulation/aiGM';
@@ -23,6 +26,83 @@ function start(god = true, teams = 6) {
   return { league, extras: ensureUpcomingDraftClass(league, { ...(g.extras as GMLeagueExtras), draftClass: [] }) };
 }
 const toSummer = (league: League, extras: GMLeagueExtras, seed = 3) => beginNewSeasonRoster(league, extras, seed);
+
+describe('what you set by hand', () => {
+  const his = settled(plan({ overall: 50, potential: 70, set: { 'offense.threePoint': 97, 'defense.block': 4, 'shot.rim': 1, 'physical.weightLbs': 260, ballDominance: 88 }, badges: [] }));
+  const set = (q: PlayerPlan) => { const p = buildPlayer(q, '2026', null); return [p.attributes.offense.threePoint, p.attributes.defense.block, p.tendencies.shot.rim, p.attributes.physical.weightLbs, p.tendencies.ballDominance, p.badges.length]; };
+  it('counts in his overall, and stays when the overall moves afterwards', () => {
+    expect(his.overall).toBe(displayOverall(buildPlayer(his, '2026', null)));
+    expect(his.overall).not.toBe(50);
+    for (const overall of [40, 58, 66, 74]) {
+      const moved = planAt(his, overall);
+      expect(Math.abs(moved.overall - overall)).toBeLessThanOrEqual(1);
+      expect(moved.overall).toBe(displayOverall(buildPlayer(moved, '2026', null)));
+      expect(set(moved)).toEqual([97, 4, 1, 260, 88, 0]);
+    }
+    // Everything else keeps what it was, and letting go brings back the player from before.
+    const { threePoint: _a, ...rest } = buildPlayer(his, '2026', null).attributes.offense, { threePoint: _b, ...plain } = buildPlayer(plan({ overall: 50, potential: 70 }), '2026', null).attributes.offense;
+    expect(rest).toEqual(plain);
+    const back = settled({ ...his, set: {} });
+    expect([back.overall, 'set' in back, 'base' in back]).toEqual([50, false, false]);
+  });
+  it('can take a rating past 99', () => {
+    const p = buildPlayer(settled(plan({ set: { 'offense.threePoint': 140 } })), '2026', null);
+    expect(p.attributes.offense.threePoint).toBe(140);
+  });
+  it('waits with him for a later draft, in few letters', () => {
+    const { league, extras } = start(), year = draftYears(league, extras)[1];
+    const next = addProspect(league, extras, { ...his, turn: 'late', path: { peak: 75 } }, year), [waits] = waitingFor(next);
+    expect(JSON.stringify(waits).length).toBeLessThan(330);
+    const drafted = toSummer(league, next), second = toSummer(drafted.league, { ...drafted.extras, draftDayOpen: false }).extras.draftClass.find(d => d.playerId === 'Saba Star')!.trueSeason;
+    expect(second.attributes).toEqual(buildPlayer(his, year, null).attributes);
+    expect(second.development.course).toMatchObject({ shape: 'late' });
+  });
+});
+
+describe('how he turns out', () => {
+  const look = (turn: Turn | undefined, over: Partial<PlayerPlan> = {}) => outlookOf(run => withTurn(buildPlayer(plan({ overall: 46, potential: 72, ...over }), '2026', null), turn, undefined, run));
+  const at = (o: ReturnType<typeof look>, age: number) => o.ages.find(a => a.age === age)!.mid;
+  it('leads where each choice says', () => {
+    const o = Object.fromEntries(TURNS.map(t => [t, look(t)])) as Record<Turn, ReturnType<typeof look>>;
+    expect(o.sure.peak).toEqual([72, 72]);
+    expect(o.expected.peak[0]).toBeGreaterThanOrEqual(68); expect(o.expected.peak[1]).toBeLessThanOrEqual(76);
+    expect(o.steal.peak[0]).toBeGreaterThan(74);
+    expect(o.bust.peak[1]).toBeLessThan(58);
+    // Late: nothing much at 24, his best at 29. Early: nearly there at 21.
+    expect(at(o.late, 24)).toBeLessThan(50); expect(at(o.late, 29)).toBeGreaterThan(69);
+    expect(at(o.early, 21)).toBeGreaterThan(60); expect(at(o.early, 29)).toBeGreaterThan(69);
+    expect(at(o.flash, 23)).toBeGreaterThan(68); expect(at(o.flash, 29)).toBeLessThan(50);
+    expect(at(o.sure, 35)).toBeGreaterThan(at(o.expected, 35));
+  });
+  it('can take him past the normal top, where luck never does', () => {
+    expect(look('sure', { overall: 60, potential: 90 }).peak).toEqual([90, 90]);
+    expect(look(undefined, { overall: 60, potential: 90 }).peak[1]).toBeLessThan(80);
+  });
+  it('changes nothing about today, and can be taken back', () => {
+    const p = buildPlayer(plan(), '2026', null), bust = withTurn(p, 'bust', undefined, 5);
+    expect([bust.attributes, displayOverall(bust), displayPotential(bust)]).toEqual([p.attributes, 55, 78]);
+    expect(withTurn(bust, undefined, undefined, 5).development.course).toBeUndefined();
+    const mine = withTurn(p, 'sure', { peak: 64, prime: 30, lasts: 9, fall: 0, ethic: 12, injury: 90 }, 5).development;
+    expect(mine).toMatchObject({ course: { peak: 84, fall: 0, sure: true }, peakAge: 30, primeLengthYears: 9, workEthic: 12, injuryRisk: 90 });
+  });
+  it('holds over real seasons, with games, practice and summers', () => {
+    const g = generateFullLeague(5, 4, 12, 8, '2026', { priorSeasons: false });
+    let league: League = { ...g.league, settings: { ...g.league.settings, sandboxMode: true } as League['settings'] }, extras = ensureUpcomingDraftClass(league, { ...(g.extras as GMLeagueExtras), draftClass: [] });
+    const who = { 'Sure One': 'sure', 'Late One': 'late', 'Bust One': 'bust', 'Flash One': 'flash', 'Steal One': 'steal' } as const, best: Record<string, number[]> = {};
+    for (const [name, turn] of Object.entries(who)) extras = addProspect(league, extras, plan({ name, overall: 48, potential: 70, seed: name.length, turn }), draftYears(league, extras)[0]);
+    for (let y = 0; y < 11; y++) {
+      const r = autoPlayOneSeason(league, extras, null, DEFAULT_AWARD_SETTINGS, 60 + y);
+      ({ league, extras } = r);
+      for (const p of [...league.teams.flatMap(t => t.seasons), ...extras.freeAgents]) if (p.playerId in who) (best[p.playerId] ??= []).push(displayOverall(p));
+    }
+    const peak = (name: string) => Math.max(...best[name]);
+    expect(Math.abs(peak('Sure One') - 70)).toBeLessThanOrEqual(1);
+    expect(peak('Bust One')).toBeLessThan(60);
+    expect(peak('Steal One')).toBeGreaterThan(72);
+    expect(best['Late One'][5]).toBeLessThan(53); expect(peak('Late One')).toBeGreaterThan(64);
+    expect(best['Flash One'].indexOf(peak('Flash One'))).toBeLessThan(6); expect(best['Flash One'].at(-1)).toBeLessThan(55);
+  }, 60_000);
+});
 
 describe('a made player', () => {
   it('has the level, ceiling, position and body you asked for, and is the same every time', () => {

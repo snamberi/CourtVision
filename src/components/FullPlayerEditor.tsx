@@ -9,12 +9,13 @@ import { TeamLink } from './TeamLink';
 import { useState } from 'react';
 import type { PlayerSeason } from '../simulation/types';
 import { AttributeGroupEditor } from './AttributeGroupEditor';
-import { RatingGroupsEditor, type RatingGroup } from './RatingGroupsEditor';
-import { CATEGORIES, MEASUREMENTS } from '../career/categories';
+import { RatingGroupsEditor } from './RatingGroupsEditor';
+import { RATING_HINTS, ratingGroups, withRatings } from './playerRatings';
+import { BadgePicker } from './BadgePicker';
+import { TurnOutNow } from './god/TurnOut';
 import { ratingAt, setRatingLocks } from '../simulation/ratingLocks';
 import { RatingSlider } from './RatingSlider';
-import { OFFENSE_HINTS, DEFENSE_HINTS, ROLE_HINTS } from '../simulation/hints';
-import { NORMAL_BADGES, EXPERIMENTAL_BADGES } from '../simulation/badges';
+import { ROLE_HINTS } from '../simulation/hints';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
 import { renamePlayer, movePlayerToTeam, updateContractDirect } from '../simulation/gm';
@@ -53,29 +54,6 @@ const CATEGORY_LABELS: Record<Category, string> = {
   badges: 'Badges',
   overall: 'Overall',
 };
-
-/** Ratings in Career Mode's groups (Three-Point, Playmaking, ...); anything no group covers goes under Other. */
-const GROUPS: RatingGroup[] = CATEGORIES.filter(c => c.id !== 'size').map(c => ({
-  id: c.id, name: c.name, blurb: c.blurb, paths: c.fields.filter(([, k]) => !MEASUREMENTS.has(k)).map(([g, k]) => `${g}.${k}`),
-}));
-const GROUPED = new Set(GROUPS.flatMap(g => g.paths));
-const HINTS: Record<string, string> = {
-  ...Object.fromEntries(Object.entries(OFFENSE_HINTS).map(([k, v]) => [`offense.${k}`, v])),
-  ...Object.fromEntries(Object.entries(DEFENSE_HINTS).map(([k, v]) => [`defense.${k}`, v])),
-};
-function ratingGroups(season: PlayerSeason): RatingGroup[] {
-  const other = (['physical', 'offense', 'defense', 'mental'] as const).flatMap(g => Object.entries(season.attributes[g])
-    .filter(([k, v]) => typeof v === 'number' && !MEASUREMENTS.has(k) && !GROUPED.has(`${g}.${k}`)).map(([k]) => `${g}.${k}`));
-  return other.length ? [...GROUPS, { id: 'other', name: 'Other', blurb: 'Everything else.', paths: other }] : GROUPS;
-}
-function withRatings(season: PlayerSeason, paths: string[], v: number): PlayerSeason['attributes'] {
-  const attributes = { physical: { ...season.attributes.physical }, offense: { ...season.attributes.offense }, defense: { ...season.attributes.defense }, mental: { ...season.attributes.mental } };
-  for (const path of paths) {
-    const [g, k] = path.split('.') as [keyof typeof attributes, string];
-    (attributes[g] as unknown as Record<string, number>)[k] = v;
-  }
-  return attributes;
-}
 
 function inchesToFeetInches(inches: number): string {
   const ft = Math.floor(inches / 12);
@@ -171,7 +149,7 @@ export function FullPlayerEditor({ season, onChange, sandboxMode, league, extras
           groups={groups} value={(path) => ratingAt(season, path)} min={0} max={max} disabled={!sandboxMode}
           onSet={(paths, v) => update({ attributes: withRatings(season, paths, v) })}
           locked={locked} onLock={(paths, on) => onChange(setRatingLocks(season, paths, on))}
-          lockHint="Locked: never changes on its own (development, age, summer camp, practice); the group slider skips it." hints={HINTS}
+          lockHint="Locked: never changes on its own (development, age, summer camp, practice); the group slider skips it." hints={RATING_HINTS}
         />
       </Collapsible>
 
@@ -280,6 +258,7 @@ export function FullPlayerEditor({ season, onChange, sandboxMode, league, extras
           <p className="hint-text">Development rate {GUARANTEE_RATE} or more: he reaches his potential by the first year of his prime, however far he has to go, unless injuries get in the way. A player who reaches his prime short of his potential keeps growing toward it, more slowly.</p>
         </div>
         {!sandboxMode && <LockedNotice />}
+        {sandboxMode && <TurnOutNow key={season.playerId} player={season} rules={league?.rulesSettings} onChange={onChange} />}
         <AttributeGroupEditor
           title="" max={sandboxMode ? 200 : 99} disabled={!sandboxMode}
           values={{ ...season.development as unknown as Record<string, number>, potential: displayRating(season.development.potential) }}
@@ -289,34 +268,7 @@ export function FullPlayerEditor({ season, onChange, sandboxMode, league, extras
 
       <Collapsible title={CATEGORY_LABELS.badges} isOpen={open.badges} onToggle={() => toggle('badges')}>
         {!sandboxMode && <p className="hint-text">Badges are generated with the player. Enable Sandbox Mode to change them.</p>}
-        <h5>Normal</h5>
-        <div className="badge-grid">
-          {NORMAL_BADGES.map((b) => (
-            <label key={b.id} className="badge-chip" title={b.description}>
-              <input
-                type="checkbox"
-                disabled={!sandboxMode}
-                checked={season.badges.includes(b.id)}
-                onChange={(e) => { if (sandboxMode) update({ badges: toggleBadge(season.badges, b.id, e.target.checked) }); }}
-              />
-              {b.name}
-            </label>
-          ))}
-        </div>
-        <h5>Experimental {!sandboxMode && <span className="hint-text">(sandbox mode only)</span>}</h5>
-        <div className="badge-grid">
-          {EXPERIMENTAL_BADGES.map((b) => (
-            <label key={b.id} className="badge-chip experimental" title={b.description}>
-              <input
-                type="checkbox"
-                disabled={!sandboxMode}
-                checked={season.badges.includes(b.id)}
-                onChange={(e) => { if (sandboxMode) update({ badges: toggleBadge(season.badges, b.id, e.target.checked) }); }}
-              />
-              {b.name}
-            </label>
-          ))}
-        </div>
+        <BadgePicker badges={season.badges} disabled={!sandboxMode} onChange={badges => update({ badges })} />
       </Collapsible>
 
       <Collapsible title={CATEGORY_LABELS.overall} isOpen={open.overall} onToggle={() => toggle('overall')}>
@@ -477,8 +429,4 @@ function Collapsible({ title, isOpen, onToggle, children }: { title: string; isO
       {isOpen && <div className="collapsible-body">{children}</div>}
     </section>
   );
-}
-
-function toggleBadge(arr: string[], id: string, on: boolean) {
-  return on ? [...new Set([...arr, id])] : arr.filter((b) => b !== id);
 }

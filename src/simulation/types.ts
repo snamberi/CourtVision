@@ -256,6 +256,14 @@ export interface Development {
   declineRate: number;
   injuryRisk: number;
   workEthic: number;
+  /** God mode decided how he turns out. Every summer follows this; left out, he grows like everybody else. */
+  course?: Course;
+}
+export interface Course {
+  /** The best overall he really reaches, on the stored scale. His potential is only what people expect of him. */ peak: number;
+  /** When the growth comes: a little every year, most of it late, or most of it early. */ shape: 'even' | 'late' | 'early';
+  /** Points he loses a year once his prime is over. */ fall: number;
+  /** Nothing gets in the way: not the bench, not an injury. */ sure?: boolean;
 }
 
 // ---- Overall (summary only, not simulation-driving) ----

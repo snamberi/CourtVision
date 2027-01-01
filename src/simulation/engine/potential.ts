@@ -13,8 +13,8 @@ export type CareerPhase = 'growth' | 'prime' | 'decline';
  */
 export function primeWindow(p: Pick<PlayerSeason, 'development'>, rules?: LeagueRulesSettings): { start: number; end: number } {
   const start = p.development.peakAge + (rules?.peakAgeShiftYears ?? 0);
-  const own = Math.max(2, Math.min(6, p.development.primeLengthYears ?? DEFAULT_PRIME_YEARS));
-  const length = Math.max(1, Math.min(10, own + (rules?.peakDurationYears ?? 3) - 3));
+  const own = Math.max(p.development.course ? 1 : 2, Math.min(p.development.course ? 15 : 6, p.development.primeLengthYears ?? DEFAULT_PRIME_YEARS));
+  const length = Math.max(1, Math.min(p.development.course ? 18 : 10, own + (rules?.peakDurationYears ?? 3) - 3));
   return { start, end: start + length + (rules?.declineStartingAgeShiftYears ?? 0) };
 }
 export function careerPhase(p: Pick<PlayerSeason, 'development' | 'age'>, rules?: LeagueRulesSettings, age = p.age): CareerPhase {
@@ -41,7 +41,8 @@ export function syncPotential<T extends PlayerSeason>(p: T, rules?: LeagueRulesS
 export function practiceHeadroom(p: PlayerSeason, rules?: LeagueRulesSettings): number {
   const phase = careerPhase(p, rules);
   if (phase !== 'growth') return phase === 'prime' ? 0.08 : 0;
-  return Math.max(0, Math.min(1, (p.development.potential - calculateOverall(p)) / 6));
+  // Someone god mode made builds toward what he will really be, whatever people expect of him.
+  return Math.max(0, Math.min(1, ((p.development.course?.peak ?? p.development.potential) - calculateOverall(p)) / 6));
 }
 
 /** Soft ceiling on rare talent: every point of potential above 85 is progressively harder to earn. */

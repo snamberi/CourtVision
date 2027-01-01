@@ -15,6 +15,9 @@
 .rg-field label { display: grid; gap: 2px; font-size: 12px; }
 .rg-field input[type="range"] { width: 100%; accent-color: var(--c-fg-f47b20, #f47b20); }
 .rg-field.locked label b { color: var(--c-fg-ffd166, #ffd166); }
+/* Set by hand in god mode's makers. */
+.rg-mine { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; }
+.rg-field.mine label b { color: var(--c-fg-ffd166, #ffd166); }
 .rg-lock { display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; color: var(--c-fg-94a0b2, #94a0b2); background: var(--c-bg-0b1018, #0b1018); border: 1px solid var(--c-border-2a3546, #2a3546); }
 .rg-lock.on, .rg-lock.some { color: var(--c-fg-ffd166, #ffd166); border-color: var(--c-border-ffd166, #ffd166); }
 .rg-lock.some { border-style: dashed; }
