@@ -172,7 +172,7 @@ describe('the buttons', () => {
   });
   it('gives an award to another player from the god mode page', () => {
     const change = vi.fn(), toast = vi.fn(), id = god.teams[2].seasons[3].playerId;
-    render(<GodPanel league={league} extras={made.extras} controlledTeamId={mine} onChange={change} onTakeTeam={vi.fn()} onOpenGame={vi.fn()} onToast={toast} />);
+    render(<GodPanel league={league} extras={made.extras} controlledTeamId={mine} onChange={change} onTakeTeam={vi.fn()} onOpenGame={vi.fn()} onOpenPlayer={vi.fn()} onToast={toast} />);
     expect([...document.querySelectorAll('.page-row-art')].every(i => i.getAttribute('src'))).toBe(true);
     const fold = screen.getByText('Change an award winner').closest('details') ?? document.body;
     const box = within(fold as HTMLElement);

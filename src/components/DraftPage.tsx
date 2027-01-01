@@ -5,7 +5,7 @@ import { plural } from '../lib/humanize';
 import { TeamLink, TeamText } from './TeamLink';
 import { DraftGradesPanel } from './DraftGradesPanel';
 import { rookieScale } from '../simulation/draftSeason';
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import type { League } from '../simulation/league';
 import type { GMLeagueExtras, TradeProposal } from '../simulation/gm';
 import { currentDraftOrder, draftProspect, validateTrade, tradePackageValue, rookieContract } from '../simulation/gm';
@@ -21,7 +21,10 @@ import { DraftLotteryShow } from './DraftLotteryShow';
 import { tradeDownOffers, tradeUpOffers } from '../simulation/draftNight';
 import { queuedDraftProspect } from '../simulation/draftQueue';
 import { useConfirmation } from './useConfirmation';
+import { godModeOn } from '../simulation/godTools';
 
+const DraftEditor = lazy(() => import('./god/DraftEditor').then(m => ({ default: m.DraftEditor })));
+const ProspectTools = lazy(() => import('./god/DraftEditor').then(m => ({ default: m.ProspectTools })));
 const PICK_CLOCK = 60;
 
 interface Props {
@@ -133,6 +136,7 @@ export function DraftPage({ league, extras, controlledTeamId, onChange, onSelect
     setMessage('Suggested offer ready to review. Nothing has been traded yet.');
   };
 
+  const god = { league, extras, controlledTeamId, onChange, onOpenPlayer: onSelectPlayer, onToast: (text: string) => setMessage(text) };
   if (showLottery) return <div className="draft-view"><DraftLotteryShow league={league} lottery={extras.lottery!} controlledTeamId={controlledTeamId}
     onDone={() => { setLotterySeen(true); onChange(league, { ...extras, lottery: { ...extras.lottery!, revealed: true } }); }} /></div>;
 
@@ -204,6 +208,11 @@ export function DraftPage({ league, extras, controlledTeamId, onChange, onSelect
             onChange(r.league, r.extras); setMessage(`${teamName(onClock)} selected ${id}.`);
           } });
       }} />
+
+    {godModeOn(league) && <section className="god-panel" aria-label="God mode for the draft"><FoldList label="God mode for the draft">
+      <Fold title="God mode: make a prospect" icon="college" note="For this draft, or a later one"><Suspense fallback={null}><ProspectTools {...god} /></Suspense></Fold>
+      <Fold title="God mode: edit this draft" icon="settings" note="The prospects and the pick order"><Suspense fallback={null}><DraftEditor {...god} /></Suspense></Fold>
+    </FoldList></section>}
 
     <FoldList label="More about the draft">
     <Fold title="Draft results · two rounds" icon="news" note={`${Math.min(extras.draftPickIndex, order.length)} of ${order.length} picks made`} open={extras.draftPickIndex > 0 || undefined}>

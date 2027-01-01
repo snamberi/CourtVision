@@ -19,6 +19,7 @@ export function collectPlayerIds(league: League, extras?: GMLeagueExtras): Set<s
   if (extras) {
     for (const s of extras.freeAgents) ids.add(s.playerId);
     for (const p of extras.draftClass) ids.add(p.playerId);
+    for (const p of extras.godDraft?.waiting ?? []) ids.add(p.name); // made in god mode, for a later draft
   }
   return ids;
 }

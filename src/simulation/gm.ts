@@ -156,6 +156,8 @@ export interface GMLeagueExtras {
   freeAgencyDaysRemaining: number; // counts down during the 30-day free agency window in the season-flow lifecycle; 0 when not in that window
   teamPersonalities?: Record<TeamId, 'aggressive' | 'conservative' | 'balanced'>; // AI front-office archetype per team; absent teams default to 'balanced'
   draftOrder?: TeamId[]; // this draft's determined pick order (post-lottery), set once when the draft class is generated
+  /** God mode: prospects who wait for a later draft, and the order you set for the next one (playerMaker.ts). */
+  godDraft?: import('./playerMaker').GodDraft;
   draftPicksMade?: { pickNumber: number; teamId: string; playerId: string; reaction?: import('./draftNight').PickReaction; boardRank?: number }[]; // history of this draft's picks so far, most recent last
   /** This offseason's lottery (who moved up or down), for the live reveal (see draftNight.ts). */
   lottery?: import('./draftNight').LotteryResult;

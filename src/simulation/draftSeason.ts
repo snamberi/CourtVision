@@ -14,6 +14,7 @@ import { previousSeasonsPlayed } from './rookieEligibility';
 import { collectPlayerIds } from './playerIds';
 import { worldDefOf } from './worldLeagues';
 import { nextSeasonLabel } from './seasonTransition';
+import { joinWaiting, setOrderFor, withoutYear } from './playerMaker';
 import { schoolText } from './collegeSeason';
 
 /* Draft Season: the next draft class is on the board from opening night, a mock draft tracks it all year,
@@ -37,10 +38,13 @@ export const upcomingDraftLabel = (league: League) => nextSeasonLabel(league.sea
 export function ensureUpcomingDraftClass(league: League, extras: GMLeagueExtras): GMLeagueExtras {
   if (league.historical || extras.draftDayOpen || extras.draftClass.length > 0 || !league.teams.length) return extras;
   if ((league.seasonPhase ?? 'regular_season') !== 'regular_season') return extras;
-  const label = upcomingDraftLabel(league);
-  const rng = new RNG(hash(`draftclass:${label}`));
-  const draftClass = withLegacySons(generateDraftClass(pickDraftClassSize(league.teams.length, rng), hash(`draftclass-seed:${label}`), label, collectPlayerIds(league, extras), worldDefOf(league)), league, hash(`legacy:${label}`));
-  return { ...extras, draftClass, draftWorkouts: {} };
+  const label = upcomingDraftLabel(league), draftClass = joinWaiting(league, extras, newDraftClass(league, extras), label);
+  return { ...extras, draftClass, draftWorkouts: {}, ...(extras.godDraft ? { godDraft: withoutYear(extras.godDraft, label) } : {}) };
+}
+/** Next summer's generated class. The same one each time, unless `again` asks for another. */
+export function newDraftClass(league: League, extras: GMLeagueExtras, again = '', label = upcomingDraftLabel(league)): DraftProspect[] {
+  const key = `${label}${again}`, rng = new RNG(hash(`draftclass:${key}`));
+  return withLegacySons(generateDraftClass(pickDraftClassSize(league.teams.length, rng), hash(`draftclass-seed:${key}`), label, collectPlayerIds(league, extras), worldDefOf(league)), league, hash(`legacy:${key}`));
 }
 
 /** 0 before opening night, 1 once the regular season is over. */
@@ -71,6 +75,8 @@ export interface MockPick { pick: number; teamId: string; prospectId: string; po
 /** The draft order a mock would use: the real order once set, otherwise reverse standings (no lottery luck). */
 export function projectedOrder(league: League, extras: GMLeagueExtras): string[] {
   if (league.seasonPhase === 'draft' && extras.draftOrder?.length) return currentDraftOrder(league, extras);
+  const set = setOrderFor(league, extras, upcomingDraftLabel(league));
+  if (set) return set;
   const rows = computeStandings(league).sort((a, b) => a.winPct - b.winPct || a.pointDiff - b.pointDiff || a.teamId.localeCompare(b.teamId));
   const round = rows.map(r => r.teamId);
   return [...round, ...round];
