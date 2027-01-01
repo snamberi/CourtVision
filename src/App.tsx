@@ -16,7 +16,6 @@ import { HistoryTour, historyTourDone } from './components/HistoryTour';
 import { RewindPage } from './components/RewindPage';
 import { prepareRewind } from './storage/saves';
 import { DynastyDesk } from './components/DynastyDesk';
-import { TeamLink } from './components/TeamLink';
 import { TabBanner, hasTabBanner } from './components/page/TabBanner';
 import { questXp } from './tutorial/quests';
 import { canStartUniverseDraft, prepareUniverseDraft } from './career/universeHandoff';
@@ -80,7 +79,6 @@ import './theme/inferno.css';
 import { CoachGuide } from './components/tutorial/CoachGuide';
 import { SeasonRoadMap } from './components/tutorial/SeasonRoadMap';
 import { FirstSeasonChecklist } from './components/tutorial/FirstSeasonChecklist';
-import { UnlockNotice } from './components/tutorial/UnlockNotice';
 import { LessonsSettingsCard } from './components/tutorial/LessonsSettingsCard';
 import { FIRST_GAME_YEAR, FIRST_LEAGUE_NAME, leaveFirstGame, nextGameOf } from './tutorial/firstGame';
 import { createTutorial, markVisited, navModeOf, readPreferredNavMode, readTourSeen, rememberNavMode, rememberTourSeen, tutorialOf, updateTutorial, type NavMode, type TutorialState } from './tutorial/tutorialState';
@@ -244,6 +242,7 @@ import './phone/tidy.css';
 import './phone/first.css';
 import './phone/dialogs.css';
 import './phone/modes.css';
+import './desk/desk.css';
 const PrivacyPolicyPage = lazy(() => import('./components/PrivacyPolicyPage').then(m => ({ default: m.PrivacyPolicyPage })));
 const WorldGamesPage = lazy(() => import('./components/worldGames/WorldGamesPage').then(m => ({ default: m.WorldGamesPage })));
 const StaffPage = lazy(() => import('./components/StaffPage').then(m => ({ default: m.StaffPage })));
@@ -2354,13 +2353,6 @@ function App() {
         />
       )}
       {!tourActive && hint && <CoachGuide key={`hint-${hint}`} step={hintStep(hint)} onNext={() => setHint(null)} nextLabel="Got it" />}
-      {!phone && !tourActive && !hint && unlockNotice && (
-        <UnlockNotice
-          feature={unlockNotice}
-          onShow={() => { acknowledgeUnlock(unlockNotice, true); setHint(null); setTab(unlockNotice.home as Tab); }}
-          onLater={() => acknowledgeUnlock(unlockNotice, false)}
-        />
-      )}
 
       {!phone && <PhoneTabs tab={tab} offers={extras.pendingTradeOffers.length} context={menuContext} blockedTabs={lockedTabSet} menuOpen={!sidebarCollapsed} onNavigate={navigateFromMenu} onMore={() => setSidebarCollapsed(v => !v)} />}
       <div className="app-body">
@@ -2382,7 +2374,7 @@ function App() {
           courtChatNew={courtChatNew}
         />}
         <main className={[rosterTabs.has(tab) ? 'roster-workspace' : extrasTabs.has(tab) && 'extras-workspace', league.teams.length > 0 && hasTabBanner(tab) && 'has-tab-banner', phone && `ph-main ph-tab-${tab}`].filter(Boolean).join(' ') || undefined} tabIndex={0} aria-label="Game content">
-        {!phone && league.teams.length > 0 && <TabBanner tab={tab} team={controlledTeamId && league.teams.some(t => t.teamId === controlledTeamId) ? <TeamLink teamId={controlledTeamId} /> : undefined} />}
+        {!phone && league.teams.length > 0 && <TabBanner tab={tab} />}
         {!phone && league.teams.length > 0 && (() => {
           const section = managementMenuFor(tab, menuContext, lockedTabSet);
           return section && <SectionLinks label={section.label} options={section.options} current={section.current} onSelect={navigateFromMenu} />;
@@ -2898,7 +2890,7 @@ function App() {
           <button disabled={!canStartUniverseDraft(league, extras)} onClick={() => setTab('draft')}>Enter the next draft as a prospect</button>
         </section>}
         {tab === 'dashboard' && <ScenarioChallengeProgress league={league} />}
-        {tab === 'dashboard' && controlledTeamId && league.frontOffice?.demand?.status === 'active' && league.frontOffice.demand.season === league.season && (() => { const d = league.frontOffice!.demand!, pr = demandProgress(league, d, controlledTeamId); return <div className="tm-banner demand-banner" role="note"><PixelIcon name="warning" size={16} /> <b>Owner's demand</b> Win {d.need} of {d.games}: {pr.won}-{pr.played - pr.won} so far, {d.games - pr.played} to play. <small>{d.text}</small></div>; })()}
+        {tab === 'dashboard' && controlledTeamId && league.frontOffice?.demand?.status === 'active' && league.frontOffice.demand.season === league.season && (() => { const d = league.frontOffice!.demand!, pr = demandProgress(league, d, controlledTeamId); return <div className="tm-banner demand-banner" role="note"><PixelIcon name="warning" size={16} /> <b>Owner's demand</b> Win {d.need} of {d.games}: {pr.won}-{pr.played - pr.won} so far, {d.games - pr.played} to play. {phone ? <small>{d.text}</small> : <details><summary>More</summary><small>{d.text}</small></details>}</div>; })()}
         {tab === 'dashboard' && league.timeMachine && <div className="tm-banner" role="note"><PixelIcon name="clock" size={16} /> <b>Time Machine</b> The {league.timeMachine.fromLabel.replace(/^\d{4}[-–]\d{2}(?=\s)/, formatSeason)} in the {formatSeason(league.timeMachine.year)} NBA, in place of the {league.timeMachine.replaced}.</div>}
         {(tab === 'dashboard' || tab === 'database') && league.rebuildChallenge && <Suspense fallback={null}><ChallengeBanner league={league} contracts={extras.contracts} onMenu={() => setConfirmation('exit')} /></Suspense>}
         {tab === 'dashboard' && league.gmCareer && <GmCareerCard league={league} onTakeOffer={() => { const teamId = league.gmCareer?.offer?.teamId; if (teamId) { acceptOffer(teamId); setLeague(l => takeGmOffer(l)); } }} />}
@@ -2906,10 +2898,10 @@ function App() {
           <DashboardPage
             league={league} extras={extras} controlledTeamId={controlledTeamId} seasonPhase={seasonPhase}
             onGoTo={navigateFromMenu}
-            phoneActions={phone ? { bracket: playoffBracket, busy: jobs.seasonSim.running || jobs.autoPlay.running,
+            phoneActions={{ bracket: playoffBracket, busy: jobs.seasonSim.running || jobs.autoPlay.running,
               onPlayNext: online && !canAdvance(online.meta, online.members).ok ? undefined : seasonPhase === 'playoffs' ? playMyPlayoffGame : () => simulateGamesCount(1),
               onWatchNext: seasonPhase === 'regular_season' && !(online && !canAdvance(online.meta, online.members).ok) ? () => playNextGame(true) : undefined, onOpenGame: viewScheduledGame,
-              unlocked: !tourActive && !hint && unlockNotice ? { title: `Open now: ${unlockNotice.label}`, note: unlockNotice.notice, onShow: () => { acknowledgeUnlock(unlockNotice, true); setHint(null); setTab(unlockNotice.home as Tab); }, onLater: () => acknowledgeUnlock(unlockNotice, false) } : null } : undefined}
+              unlocked: !tourActive && !hint && unlockNotice ? { title: `Open now: ${unlockNotice.label}`, note: unlockNotice.notice, onShow: () => { acknowledgeUnlock(unlockNotice, true); setHint(null); setTab(unlockNotice.home as Tab); }, onLater: () => acknowledgeUnlock(unlockNotice, false) } : null }}
             tourActive={tourActive}
             onSelectPlayer={selectPlayer}
             nextStep={homeNextStep}

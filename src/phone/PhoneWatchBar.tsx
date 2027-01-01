@@ -11,7 +11,7 @@ const ICONS = {
 /** Under the court on a phone: the controls you use while a game plays, big enough for a thumb, and the call of the play. */
 export function PhoneWatchBar(p: {
   playing: boolean; finished: boolean; speed: number; sound: boolean; big: boolean; call: string;
-  onPlay: () => void; onBack: () => void; onNext?: () => void; onSpeed: () => void; onSound: () => void; onBig: () => void; onSkip: () => void; children?: ReactNode;
+  onPlay: () => void; onBack: () => void; onNext?: () => void; onSpeed: () => void; onSound: () => void; onBig: () => void; onSkip: () => void; children?: ReactNode; /** On a computer the call stands beside the buttons. */ wide?: boolean;
 }) {
   return <div className="ph-watch-bar">
     <div className="ph-watch-keys" role="group" aria-label="Playback">

@@ -21,6 +21,7 @@ function mark() {
   root.toggle('phone', screen !== 'wide');
   root.toggle('phone-up', screen === 'up');
   root.toggle('phone-side', screen === 'side');
+  root.toggle('desk', screen === 'wide');
 }
 
 function subscribe(changed: () => void) {

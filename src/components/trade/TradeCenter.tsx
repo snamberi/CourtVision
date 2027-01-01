@@ -27,14 +27,14 @@ export function TradeCenter({ part, onPart, league, extras, controlledTeamId, sa
   const [desk, setDesk] = useState<{ n: number; start?: TradeProposal; partner?: string }>({ n: 0 }), [target, setTarget] = useState<string | null>(null);
   const phone = usePhone();
   const runs = controlledTeamId && league.teams.some(t => t.teamId === controlledTeamId) ? controlledTeamId : null;
-  const three = part === 'threeTeam', building = part === 'trade' || three;
+  const three = part === 'threeTeam';
   const reaction = extras.lastReaction?.season === league.season ? extras.lastReaction : undefined;
   // Each builder opens the first time you need it, then keeps your deal while you look around.
   const [opened, setOpened] = useState({ two: false, three: false }), two = opened.two || part === 'trade', threeOpen = opened.three || three;
   if (two !== opened.two || threeOpen !== opened.three) setOpened({ two, three: threeOpen });
   const noTeam = <p className="empty-state">Take a team to use this part of the Trade Center.</p>;
   return <div className="trade-center">
-    {building && runs && !(phone && !three) && <div className="deal-size" role="group" aria-label="How many teams">
+    {three && runs && <div className="deal-size" role="group" aria-label="How many teams">
       <button type="button" aria-pressed={!three} onClick={() => onPart('trade')}>Two teams</button><button type="button" aria-pressed={three} onClick={() => onPart('threeTeam')}>Three or four teams</button></div>}
     {two && <div hidden={part !== 'trade'}><TradePage key={desk.n} start={desk.start} partner={desk.partner} recallKey={desk.n ? undefined : recallKey} league={league} extras={extras} controlledTeamId={runs ?? (sandboxMode ? null : controlledTeamId)}
       sandboxMode={sandboxMode} onSelectPlayer={onSelectPlayer} onChange={onChange} onToast={onToast} onOnlineOffer={onOnlineOffer} onMoreTeams={runs ? () => onPart('threeTeam') : undefined} /></div>}

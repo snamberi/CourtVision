@@ -1,16 +1,14 @@
 import { tableFor } from '../simulation/tiers';
 import { OfficeDecor } from './rooms/OfficeDecor';
-import { seasonMoment } from '../simulation/seasonMoment';
 import { ordinal } from '../lib/humanize';
 import type { ReactNode } from 'react';
-import { TeamLogo } from './TeamLogo';
 import { CupCard } from './CupPage';
 import { DeadlineCard } from './DeadlineDayPage';
 import { RivalryWeekCard } from './RivalryWeekCard';
 import { OwnerOfficeCard } from './FrontOfficePanels';
 import { TeamLink, TeamText } from './TeamLink';
 import type { League, SeasonPhase } from '../simulation/league';
-import { computeStandings, computeConferenceStandings, hasConferenceStructure, gamesRemainingForTeam, totalGamesForTeam } from '../simulation/league';
+import { computeStandings, computeConferenceStandings, hasConferenceStructure } from '../simulation/league';
 import type { GMLeagueExtras } from '../simulation/gm';
 import { teamPayroll } from '../simulation/gm';
 import { computeTeamFinances } from '../simulation/finances';
@@ -26,9 +24,7 @@ import { LeagueTicker } from './LeagueTicker';
 import { CoachIdentityCard } from './CoachIdentityCard';
 import { DecadeCard } from './DecadeCard';
 import { stat1 } from './statFormat';
-import { teamColors } from '../simulation/teamColors';
-import { PageBanner } from './page/PageBanner';
-import { Fold, FoldList, RowArt } from './page/Fold';
+import { Fold, FoldList } from './page/Fold';
 import { usePhone } from '../phone/screen';
 import { PhoneHome, type HomeActions } from '../phone/PhoneHome';
 
@@ -59,14 +55,9 @@ interface Props {
   /** Last on the page (the league code to share). */
   footer?: ReactNode;
   tourActive?: boolean;
-  /** What the phone's home page can do beside showing things. */
-  phoneActions?: HomeActions;
+  /** What the page can do beside showing things. */
+  phoneActions: HomeActions;
 }
-
-const PHASE_LABEL: Record<SeasonPhase, string> = {
-  regular_season: 'Regular Season', all_star: 'All-Star Weekend', playoffs: 'Playoffs', awards_recap: 'Awards Recap',
-  draft: 'Draft', resign_waive: 'Re-sign / Waive', free_agency: 'Free Agency', preseason: 'Preseason',
-};
 
 function leaderIn(players: PlayerSeason[], key: 'ppg' | 'rpg' | 'apg'): { player: PlayerSeason; value: number } | null {
   let best: { player: PlayerSeason; value: number } | null = null;
@@ -84,13 +75,10 @@ export function DashboardPage({ league, extras, controlledTeamId, seasonPhase, o
   const standings = computeStandings(league);
   const team = controlledTeamId ? league.teams.find((t) => t.teamId === controlledTeamId) : league.teams[0];
   const record = team ? standings.find((r) => r.teamId === team.teamId) : null;
-  const unplayed = gamesRemainingForTeam(league, team?.teamId ?? null);
-  const total = totalGamesForTeam(league, team?.teamId ?? null);
 
   const conferenceRows = hasConferenceStructure(league) && team?.conferenceId
     ? computeConferenceStandings(league)[team.conferenceId]
     : tableFor(league, team?.teamId, standings);
-  const confRank = conferenceRows.findIndex((r) => r.teamId === team?.teamId) + 1;
 
   const allPlayers = league.teams.flatMap((t) => t.seasons);
   const teamStatRows = computeTeamStats(league);
@@ -110,14 +98,9 @@ export function DashboardPage({ league, extras, controlledTeamId, seasonPhase, o
     ? [...team.seasons].sort((a, b) => displayOverall(b) - displayOverall(a)).filter((s) => rotation[s.playerId] === 'starter').slice(0, 5)
     : [];
 
-  const nextGame = team
-    ? league.schedule.find((g) => !g.played && (g.homeTeamId === team.teamId || g.awayTeamId === team.teamId))
-    : null;
-  const opponentId = nextGame ? (nextGame.homeTeamId === team?.teamId ? nextGame.awayTeamId : nextGame.homeTeamId) : null;
-  const opponent = opponentId ? league.teams.find((t) => t.teamId === opponentId) : null;
-
-  const folds = (
+  const folds = (first: ReactNode) => (
       <FoldList label="More about your franchise">
+      {first}
       {(roadMap || checklist) && <Fold title={checklist ? 'Season plan and quests' : 'Season plan'} icon="calendar" note="Where the season stands and what comes next" open={tourActive || undefined}>
         <div className={`home-top ${checklist ? 'with-checklist' : ''}`}>{roadMap}{checklist}</div>
       </Fold>}
@@ -265,31 +248,7 @@ export function DashboardPage({ league, extras, controlledTeamId, seasonPhase, o
       {footer && <Fold title="Share league" icon="link" note="Send a friend the same start">{footer}</Fold>}
       </FoldList>
   );
-  if (phone && phoneActions) return <PhoneHome league={league} extras={extras} teamId={controlledTeamId} phase={seasonPhase} actions={phoneActions} onGoTo={onGoTo} onSelectPlayer={onSelectPlayer}
-    nextStep={nextStep} today={today} more={<>{headerExtra}{notices && <Fold title="New in this league" icon="target" note="A short tour of what makes it different">{notices}</Fold>}{folds}</>} />;
-
-  return (
-    <div className="dashboard-page office-page">
-      <PageBanner scene="arena" tint={team ? teamColors(team.teamId).primary : undefined} kicker={`${seasonMoment(league).season} · ${PHASE_LABEL[seasonPhase]}`}
-        title={team?.name ?? 'CourtVision'} figure={team && <TeamLogo team={team} size={132} />}
-        note={nextGame && opponent ? <>Next: {nextGame.homeTeamId === team?.teamId ? 'vs' : 'at'} <TeamLink name={opponent.name} /></> : 'No games scheduled'}>
-        <dl className="page-facts">
-          <div><dt>Record</dt><dd aria-label={record ? `${record.wins} wins, ${record.losses} losses` : '0 wins, 0 losses'}>{record ? `${record.wins}–${record.losses}` : '0–0'}</dd></div>
-          {confRank > 0 && record && record.wins + record.losses > 0 && <div><dt>{hasConferenceStructure(league) ? 'In conference' : 'In league'}</dt><dd>{ordinal(confRank)}</dd></div>}
-          {total > 0 && <div><dt>of {total} played</dt><dd>{total - unplayed}</dd></div>}
-        </dl>
-      </PageBanner>
-      {headerExtra}
-      {nextStep && <section className={`page-next${nextStep.big ? ' big' : ''}`} aria-label="Next step"><RowArt name="target" /><span><strong>{nextStep.title}</strong>{nextStep.note && <small>{nextStep.note}</small>}</span>
-        <button type="button" className={nextStep.big ? 'page-main' : 'page-side'} onClick={nextStep.onGo}>{nextStep.action}</button></section>}
-      {notices}
-      <nav className="page-tiles" aria-label="Franchise shortcuts">
-        {([['Roster', 'roster', 'jersey'], ...(controlledTeamId ? [['Rotation', 'yourTeam', 'lineup']] : []), ['Schedule', 'schedule', 'calendar'], ['Standings', 'standings', 'chart'], ['Inbox', 'inbox', 'mail'], ['News', 'news', 'news']] as [string, string, string][]).slice(0, 6)
-          .map(([label, tab, art]) => <button type="button" key={tab} className="page-tile" onClick={() => onGoTo(tab)}><RowArt name={art} /><span>{label}</span></button>)}
-      </nav>
-      {folds}
-    </div>
-  );
+  const tour = notices && <Fold title="New in this league" icon="target" note="A short tour of what makes it different">{notices}</Fold>;
+  return <div className={phone ? undefined : 'dashboard-page office-page'}><PhoneHome wide={!phone} league={league} extras={extras} teamId={controlledTeamId} phase={seasonPhase} actions={phoneActions} onGoTo={onGoTo} onSelectPlayer={onSelectPlayer}
+    nextStep={nextStep} today={today} notices={headerExtra} more={<>{phone && headerExtra}{phone && tour}{folds(phone ? null : tour)}</>} /></div>;
 }
-
-

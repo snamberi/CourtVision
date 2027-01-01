@@ -1,4 +1,3 @@
-import { FranchiseLineup } from './presentation/LineupBoard';
 import { TeamIdentityPanel } from './TeamIdentityPanel';
 import { useState, type ReactNode } from 'react';
 import { Fold } from './page/Fold';
@@ -31,7 +30,6 @@ interface Props {
 export function YourTeamPage({ value, league, controlledTeamId, onSelectPlayer, onChange, currentChampion, extra }: Props) {
   const phone = usePhone();
   const team = league.teams.find((t) => t.teamId === controlledTeamId);
-  const [allStats, setAllStats] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
 
@@ -121,29 +119,9 @@ export function YourTeamPage({ value, league, controlledTeamId, onSelectPlayer, 
         <TeamIdentityPanel team={team} history={league.franchiseHistory} currentChampion={currentChampion} currentSeason={league.season} onChange={onChange ? identity => applyTeamUpdate({ ...team, identity }) : undefined} />
       </Fold>
   );
-  if (phone) return <PhoneRotation team={team} injuries={league.injuries} onSelectPlayer={onSelectPlayer} onTeam={onChange ? applyTeamUpdate : undefined} more={<>{extra}{identity}</>} />;
-
-  return (
-    <div className={`your-team-page ${allStats ? '' : 'page-few-stats'}`}>
-      <dl className="page-chips">
-        <div><dt>Standing</dt><dd className={`yt-status yt-status-${status.toLowerCase().replace(/\s+/g, '-')}`}>{status}</dd></div>
-        <div><dt>Average overall</dt><dd title={`${overallSum} in total`}>{overallAvg.toFixed(1)}</dd></div>
-        {row && <div><dt>Record</dt><dd>{row.wins}-{row.losses}</dd></div>}
-      </dl>
-      <FranchiseLineup team={team} injuries={league.injuries} onOpenPlayer={onSelectPlayer} />
-      <div className="page-table-head"><h4>Starters</h4>
-        <button type="button" className="page-side" aria-pressed={allStats} onClick={() => setAllStats(on => !on)}>{allStats ? 'Fewer stats' : 'All stats'}</button></div>
-      <table className="db-table roster-table" data-tour="rotation">
-        <thead>{headerRow}</thead>
-        <tbody>{starters.map((s, i) => renderRow(s, i, starters.length))}</tbody>
-      </table>
-
-      <h4>Bench</h4>
-      <table className="db-table roster-table">
-        <thead>{headerRow}</thead>
-        <tbody>{bench.map((s, i) => renderRow(s, i, bench.length))}</tbody>
-      </table>
-      {identity}
-    </div>
-  );
+  const table = (players: PlayerSeason[]) => <table className="db-table roster-table"><thead>{headerRow}</thead><tbody>{players.map((s, i) => renderRow(s, i, players.length))}</tbody></table>;
+  return <div className="your-team-page"><PhoneRotation team={team} injuries={league.injuries} onSelectPlayer={onSelectPlayer} onTeam={onChange ? applyTeamUpdate : undefined}
+    facts={phone ? undefined : <><b>{overallAvg.toFixed(1)}</b> average overall <i className={`yt-status yt-status-${status.toLowerCase().replace(/\s+/g, '-')}`}>{status}</i></>}
+    more={<>{extra}{!phone && <Fold title="Every number" icon="chart" note="Age, potential, trade value, stats, and arrows to move players">
+      <div className="ph-all-stats"><h4>Starters</h4>{table(starters)}<h4>Bench</h4>{table(bench)}</div></Fold>}{identity}</>} /></div>;
 }

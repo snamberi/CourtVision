@@ -80,11 +80,11 @@ const TABS: Record<string, [scene: string, title: string, line: string]> = {
 // eslint-disable-next-line react-refresh/only-export-components
 export const hasTabBanner = (tab: string) => tab in TABS;
 
-export function TabBanner({ tab, team, children }: { tab: string; team?: ReactNode; children?: ReactNode }) {
+export function TabBanner({ tab, children }: { tab: string; children?: ReactNode }) {
   const page = TABS[tab];
   if (!page) return null;
   // The coach's tour points at the top of these pages.
   return <div className="tab-banner" data-tour={tab === 'development' ? tab : undefined}>
-    <PageBanner scene={page[0]} title={page[1]} kicker={team} note={page[2]}>{children}</PageBanner>
+    <PageBanner scene={page[0]} title={<span title={page[2]}>{page[1]}</span>}>{children}</PageBanner>
   </div>;
 }

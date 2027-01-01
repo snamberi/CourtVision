@@ -45,10 +45,11 @@ const PHASES: Partial<Record<SeasonPhase, [string, string]>> = {
 const PHASE_PAGE: Partial<Record<SeasonPhase, [string, string]>> = { all_star: ['allStarWeekend', 'All-Star Central'], playoffs: ['playoffs', 'See the bracket'], awards_recap: ['awards', 'Awards'], draft: ['draft', 'Draft board'], resign_waive: ['resignWaive', 'Your contracts'], free_agency: ['freeAgency', 'Free agents'], preseason: ['yourTeam', 'Set your rotation'] };
 
 /** Franchise home on a phone: the next game and the button that plays it, then one part of your team's world at a time. */
-export function PhoneHome({ league, extras, teamId, phase, actions, onGoTo, onSelectPlayer, nextStep, today, more }: {
+export function PhoneHome({ league, extras, teamId, phase, actions, onGoTo, onSelectPlayer, nextStep, today, more, wide, notices }: {
   league: League; extras: GMLeagueExtras; teamId: string | null; phase: SeasonPhase; actions: HomeActions;
   onGoTo: (tab: string) => void; onSelectPlayer?: (id: string) => void;
   nextStep?: { title: string; note?: string; action: string; onGo: () => void; big?: boolean } | null; today?: ReactNode; more: ReactNode;
+  /** On a computer everything stands side by side, with no tabs. */ wide?: boolean; /** Cards of this league, over the rest. */ notices?: ReactNode;
 }) {
   const [part, setPart] = useState<Part>('team');
   const options = useFranchiseOptions(), { bracket, busy } = actions;
@@ -66,9 +67,7 @@ export function PhoneHome({ league, extras, teamId, phase, actions, onGoTo, onSe
   const words = PHASES[phase], page = PHASE_PAGE[phase];
   const art = menuArt('scene-arena', readMenuDesign());
 
-  return <div className="ph-home ph-panes">
-    <div className="ph-pane">
-      <section className="ph-match" aria-label={next ? 'Your next game' : words?.[0] ?? 'Your season'} style={{ '--mine': teamColors(team.teamId).primary, '--theirs': rival ? teamColors(rival.teamId).primary : 'transparent' } as CSSProperties}>
+  const match = <section className="ph-match" aria-label={next ? 'Your next game' : words?.[0] ?? 'Your season'} style={{ '--mine': teamColors(team.teamId).primary, '--theirs': rival ? teamColors(rival.teamId).primary : 'transparent' } as CSSProperties}>
         <img src={art} alt="" />
         {next && rival ? <>
           <p className="ph-match-when">{when}</p>
@@ -88,15 +87,26 @@ export function PhoneHome({ league, extras, teamId, phase, actions, onGoTo, onSe
           <div className="ph-match-actions"><button type="button" className="ph-main" onClick={openPlay}><PixelIcon name="play" size={18} />{busy ? 'See progress' : 'Continue'}</button>
             {page && !busy && <button type="button" className="ph-side" onClick={() => onGoTo(page[0])}>{page[1]}</button>}</div>
         </>}
-      </section>
+      </section>;
+  const step = actions.unlocked && !nextStep?.big ? <section className="ph-next is-new"><span><strong>{actions.unlocked.title}</strong><small>{actions.unlocked.note}</small></span><button type="button" className="ph-side" onClick={actions.unlocked.onShow}>Show me</button><button type="button" className="ph-x" onClick={actions.unlocked.onLater} aria-label="Later">×</button></section>
+        : nextStep && <section className={`ph-next ${nextStep.big ? 'is-big' : ''}`} aria-label="Next step"><span><strong>{nextStep.title}</strong>{nextStep.note && <small>{nextStep.note}</small>}</span><button type="button" className={nextStep.big ? 'ph-main' : 'ph-side'} onClick={nextStep.onGo}>{nextStep.action}</button></section>;
+  if (wide) return <div className="ph-home ph-panes is-wide">
+    <div className="ph-pane">{match}{step}{notices}<Leaders league={league} teamId={team.teamId} onSelectPlayer={onSelectPlayer} onGoTo={onGoTo} /></div>
+    <div className="ph-pane"><section><h2 className="ph-h"><span>Standings</span><button type="button" className="ph-more" onClick={() => onGoTo('standings')}>See all</button></h2><Table league={league} teamId={team.teamId} count={7} /></section>
+      <section><h2 className="ph-h"><span>News</span><button type="button" className="ph-more" onClick={() => onGoTo('news')}>See all</button></h2><News league={league} extras={extras} count={3} /></section></div>
+    <div className="ph-wide-more">{more}</div>
+  </div>;
+
+  return <div className="ph-home ph-panes">
+    <div className="ph-pane">
+      {match}
       {games.length > 0 && <ol className="ph-form" aria-label="Last five games, newest first">{games.map((g, i) => {
         const them = g.homeTeamId === team.teamId ? g.awayTeamId : g.homeTeamId, us = g.homeTeamId === team.teamId ? g.homeScore : g.awayScore, their = us === g.homeScore && g.homeTeamId === team.teamId ? g.awayScore : g.homeScore;
         const other = league.teams.find(t => t.teamId === them);
         return <li key={g.gameId ?? i}><button type="button" className={g.won ? 'won' : 'lost'} onClick={() => g.gameId ? actions.onOpenGame(g.gameId) : onGoTo('playoffs')} aria-label={`${g.won ? 'Won' : 'Lost'} ${us} to ${their} against ${other?.name ?? them}`}>
           <b>{g.won ? 'W' : 'L'}</b><span>{us}-{their}</span><small>{abbreviation(other, them)}</small></button></li>;
       })}</ol>}
-      {actions.unlocked && !nextStep?.big ? <section className="ph-next is-new"><span><strong>{actions.unlocked.title}</strong><small>{actions.unlocked.note}</small></span><button type="button" className="ph-side" onClick={actions.unlocked.onShow}>Show me</button><button type="button" className="ph-x" onClick={actions.unlocked.onLater} aria-label="Later">×</button></section>
-        : nextStep && <section className={`ph-next ${nextStep.big ? 'is-big' : ''}`} aria-label="Next step"><span><strong>{nextStep.title}</strong>{nextStep.note && <small>{nextStep.note}</small>}</span><button type="button" className={nextStep.big ? 'ph-main' : 'ph-side'} onClick={nextStep.onGo}>{nextStep.action}</button></section>}
+      {step}
     </div>
     <div className="ph-pane">
       <SegmentView label="Your franchise" current={part} onPick={setPart} items={[{ id: 'team', label: 'Team' }, { id: 'table', label: 'Table' }, { id: 'news', label: 'News' }, ...(today ? [{ id: 'today' as const, label: 'Goals', tour: 'checklist' }] : []), { id: 'more', label: 'More', tour: 'roadmap' }]}>
@@ -129,18 +139,18 @@ function Leaders({ league, teamId, onSelectPlayer, onGoTo }: { league: League; t
 }
 
 /** Five rows with yours in the middle: who you are chasing and who is behind. */
-function Table({ league, teamId, onGoTo }: { league: League; teamId: string; onGoTo: (tab: string) => void }) {
+function Table({ league, teamId, onGoTo, count = 5 }: { league: League; teamId: string; /** The way to the whole page, when the heading has none. */ onGoTo?: (tab: string) => void; count?: number }) {
   const team = league.teams.find(t => t.teamId === teamId)!;
   const rows = hasConferenceStructure(league) && team.conferenceId ? computeConferenceStandings(league)[team.conferenceId] : tableFor(league, teamId, computeStandings(league));
-  const at = rows.findIndex(r => r.teamId === teamId), from = Math.max(0, Math.min(rows.length - 5, at - 2));
-  return <><ol className="ph-table" start={from + 1}>{rows.slice(from, from + 5).map((r, i) => {
+  const at = rows.findIndex(r => r.teamId === teamId), from = Math.max(0, Math.min(rows.length - count, at - (count >> 1)));
+  return <><ol className="ph-table" start={from + 1}>{rows.slice(from, from + count).map((r, i) => {
     const t = league.teams.find(x => x.teamId === r.teamId);
     return <li key={r.teamId} className={r.teamId === teamId ? 'mine' : undefined}><i>{from + i + 1}</i>{t && <TeamLogo team={t} size={24} />}<span>{t?.name ?? r.teamId}</span><b>{r.wins}-{r.losses}</b></li>;
-  })}</ol><button type="button" className="ph-more" onClick={() => onGoTo('standings')}>Full standings</button></>;
+  })}</ol>{onGoTo && <button type="button" className="ph-more" onClick={() => onGoTo('standings')}>Full standings</button>}</>;
 }
 
-function News({ league, extras, onGoTo }: { league: League; extras: GMLeagueExtras; onGoTo: (tab: string) => void }) {
-  const news = useMemo(() => generateNewsFeed(league, extras, 4), [league, extras]);
+function News({ league, extras, onGoTo, count = 4 }: { league: League; extras: GMLeagueExtras; onGoTo?: (tab: string) => void; count?: number }) {
+  const news = useMemo(() => generateNewsFeed(league, extras, count), [league, extras, count]);
   return news.length ? <><ul className="ph-news">{news.map(n => <li key={n.id}><small>{n.teamName ?? 'League'}</small><p><TeamText text={n.headline} /></p></li>)}</ul>
-    <button type="button" className="ph-more" onClick={() => onGoTo('news')}>All news</button></> : <p className="ph-empty">No news yet. Play a game and the papers wake up.</p>;
+    {onGoTo && <button type="button" className="ph-more" onClick={() => onGoTo('news')}>All news</button>}</> : <p className="ph-empty">No news yet. Play a game and the papers wake up.</p>;
 }
