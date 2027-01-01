@@ -11,6 +11,7 @@ import { autoPlayOneSeason } from '../simulation/autoPlay';
 import { DEFAULT_AWARD_SETTINGS } from '../components/LeagueSettingsPage';
 import { franchiseTimeline } from '../simulation/timeline';
 import { initializeCoaching } from '../simulation/staffManagement';
+import { shortSeason } from './helpers/shortSeason';
 import {
   startOwnership, gmCandidates, hireGm, fireGm, extendGm, setGoal, setBudget, castVote, voteOnBid, buildArena, arenaCost, relocate, openCities,
   ownerVotes, ownerLegacy, meetingOpen, headCoachCandidates, hireHeadCoach, fireHeadCoach, ownerSpendFactor, expandLeague, namingOffers, signNaming, recordOwnerLegacy, loadOwnerRecords, bestOwnerLegacy, PROPOSALS, BUDGETS,
@@ -127,7 +128,7 @@ describe("Owner's Box", () => {
   it('a season as owner: profit booked, the GM graded, a new agenda; legacy and the Hall of Fame', () => {
     const start = startOwnership(base, extras, me);
     const hired = hireGm(start.league, start.extras, gmCandidates(start.league)[2]);
-    const done = autoPlayOneSeason(hired.league, hired.extras, null, DEFAULT_AWARD_SETTINGS, 5);
+    const done = autoPlayOneSeason(shortSeason(hired.league), hired.extras, null, DEFAULT_AWARD_SETTINGS, 5);
     const o = done.league.owner!;
     expect(o.seasons).toHaveLength(1);
     expect(o.gm!.record).toHaveLength(1);

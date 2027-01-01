@@ -16,6 +16,7 @@ import { autoPlayToDraft, autoPlayFromDraft, autoPlayOneSeason } from '../simula
 import { DEFAULT_AWARD_SETTINGS } from '../simulation/awards';
 import { calculateOverall } from '../simulation/engine/overall';
 import { RNG } from '../simulation/engine/rng';
+import { shortSeason } from './helpers/shortSeason';
 
 type H = Awaited<ReturnType<typeof loadHistoryForTests>>;
 const best = (h: H, name: string) => cardPool(h).cards.filter(c => c.name === name).sort((a, b) => b.ovr - a.ovr)[0];
@@ -327,7 +328,7 @@ describe('Career Mode', () => {
   it('a past draft: the 1984 class is real, and he is in it', async () => {
     const h = await loadHistoryForTests();
     const built = buildHistoricalLeague(h, 1983, { realDevelopment: true, difficulty: 'normal', seed: 3 });
-    let league = initializeCoaching(built.league, null);
+    let league = shortSeason(initializeCoaching(built.league, null));
     const classes = topUpHistoricalClasses(h, league, built.extras, 2009);
     if (classes) league = { ...league, historical: classes };
     const half = autoPlayToDraft(league, built.extras, null, DEFAULT_AWARD_SETTINGS, 1);

@@ -4,9 +4,6 @@ import { simulateRemainingSeason } from '../simulation/league';
 import { DEFAULT_LEAGUE_RULES } from '../simulation/leagueRules';
 import { generateConferencePlayoffBracket, simulateFullPlayoffs } from '../simulation/playoffs';
 import { playToTeamGame, playoffOccasion, findSeriesGame } from '../simulation/bigGames';
-import { setupCup } from '../simulation/cup';
-import { simulateRounds } from '../simulation/league';
-import { unpackLog } from '../simulation/logPacking';
 
 describe('big games', () => {
   const { league: g } = generateFullLeague(55, 30, 13, 20, '2026');
@@ -44,14 +41,4 @@ describe('big games', () => {
     });
     expect(playoffOccasion(done, done.rounds[0][0].games[0], name)!.subtitle).toBe('Series opener.');
   });
-
-  it('Cup knockout games keep a watchable replay', () => {
-    const { league: base } = generateFullLeague(61, 30, 13, 82, '2026');
-    let l = setupCup(base);
-    for (let i = 0; i < 200 && !l.cup!.knockout; i++) l = simulateRounds(l, 1, 7);
-    const final = l.cup!.knockout!.find(k => k.stage === 'final')!;
-    expect(final.replay?.packedLog).toBeTruthy();
-    expect(unpackLog(final.replay!.packedLog!).length).toBeGreaterThan(150);
-    expect(final.replay!.homeScore).toBe(final.homeScore);
-  }, 60_000); // half a season of 30 teams: slow when every test runs at once
 });

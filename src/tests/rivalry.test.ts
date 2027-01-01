@@ -9,7 +9,7 @@ const rec = (season: string, champ: string | null): FranchiseHistoryRecord => ({
 
 describe('rivalries and dynasties', () => {
   it('playoff meetings create the hottest rivalries, and archived heat cools each season', () => {
-    const { league } = generateFullLeague(61, 30, 13, 20, '2026');
+    const { league } = generateFullLeague(61, 30, 13, 8, '2026');
     const played = simulateRemainingSeason(league, 2);
     const finished = simulateFullPlayoffs(generateConferencePlayoffBracket(played), played, 3).league;
     const table = rivalryTable(finished);

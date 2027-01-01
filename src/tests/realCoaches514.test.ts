@@ -8,6 +8,7 @@ import { initializeCoaching, staffMembers } from '../simulation/staffManagement'
 import { midseasonCarousel, offseasonCarousel } from '../simulation/coachingCarousel';
 import { autoPlayOneSeason } from '../simulation/autoPlay';
 import { DEFAULT_AWARD_SETTINGS } from '../components/LeagueSettingsPage';
+import { shortSeason } from './helpers/shortSeason';
 
 const h = parseNbaHistory(readFileSync('public/data/nba-history.v2.bin'));
 const NBA = new Set(['NBA', 'BAA']);
@@ -114,17 +115,17 @@ describe('the real head coaches', () => {
   });
 
   it('keeps the real benches through played seasons, and lets other leagues go their own way', () => {
-    const play = (forceRosters: boolean) => {
-      const built = buildHistoricalLeague(h, 2011, { realDevelopment: true, difficulty: 'normal', forceRosters });
-      let l = initializeCoaching(built.league, 'SAC'), x = built.extras;
-      l = { ...l, settings: { ...l.settings, gamesPerSeason: 20, yearAccurate: false } };
-      for (let i = 0; i < 2; i++) { const r = autoPlayOneSeason(l, x, 'SAC', DEFAULT_AWARD_SETTINGS, 50 + i); l = r.league; x = r.extras; }
+    const play = (forceRosters: boolean, years: number) => {
+      const built = buildHistoricalLeague(h, 1963, // nine teams: two whole years pass in seconds
+        { realDevelopment: true, difficulty: 'normal', forceRosters });
+      let l = shortSeason(initializeCoaching(built.league, 'DET')), x = built.extras;
+      for (let i = 0; i < years; i++) { const r = autoPlayOneSeason(l, x, 'DET', DEFAULT_AWARD_SETTINGS, 50 + i); l = r.league; x = r.extras; }
       return l;
     };
-    const real = play(true);
-    expect(real.season).toBe('2013');
-    for (const t of real.teams) if (t.teamId !== 'SAC') expect(t.coachIdentity?.coachId, t.teamId).toBe(headCoachOf(t.teamId, 2014));
-    const own = play(false);
-    expect(own.teams.every(t => t.coachIdentity || t.teamId === 'SAC')).toBe(true);
+    const real = play(true, 2);
+    expect(real.season).toBe('1965');
+    for (const t of real.teams) if (t.teamId !== 'DET') expect(t.coachIdentity?.coachId, t.teamId).toBe(headCoachOf(t.teamId, 1966));
+    const own = play(false, 1);
+    expect(own.teams.every(t => t.coachIdentity || t.teamId === 'DET')).toBe(true);
   }, 240_000);
 });

@@ -159,7 +159,7 @@ describe('Career: Create Anything', () => {
   });
 
   it('multiplies the exact five-stat line by five after each completed career season', () => {
-    const initial = generateFullLeague(21, 6, 10, 12, '2026', { priorSeasons: false });
+    const initial = generateFullLeague(21, 4, 10, 6, '2026', { priorSeasons: false });
     const draft = autoPlayToDraft(initial.league, initial.extras, null, DEFAULT_AWARD_SETTINGS, 1);
     const prime = primeFromSandbox(sandboxBuild(120));
     let meta: CareerMeta = {

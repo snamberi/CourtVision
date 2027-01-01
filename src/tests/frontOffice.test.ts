@@ -10,18 +10,22 @@ import {
   ACHIEVEMENTS, acceptJobOffer, becomeSpectator, ensureFrontOffice, isOfficialLeague, markSandboxUse, generateGoals, goalProgress, makeOwner, projectedSecurity, strengthRank,
 } from '../simulation/frontOffice';
 
-function playSeason(league: League, extras: GMLeagueExtras, seed: number) {
-  const played = simulateRemainingSeason(league, seed);
-  const finished = simulateFullPlayoffs(generateConferencePlayoffBracket(played), played, seed + 1);
-  const finals = finished.bracket.rounds.at(-1)![0];
-  const champion = finished.league.teams.find(t => t.teamId === finished.bracket.championTeamId)!;
-  return beginNewSeasonRoster({ ...finished.league, playoffBracket: finished.bracket }, extras, seed + 2, { minGames: 5 },
-    { teamId: champion.teamId, teamName: champion.name, fmvp: computeFinalsMVP(finals, finished.league) });
+/** The season and its playoffs are over: what the owner says comes next. */
+function endSeason(league: League, extras: GMLeagueExtras, seed: number) {
+  const bracket = league.playoffBracket!, champion = league.teams.find(t => t.teamId === bracket.championTeamId)!;
+  return beginNewSeasonRoster(league, extras, seed, { minGames: 5 },
+    { teamId: champion.teamId, teamName: champion.name, fmvp: computeFinalsMVP(bracket.rounds.at(-1)![0], league) });
 }
 
 describe('front office', () => {
   const { league: base, extras } = generateFullLeague(71, 30, 13, 20, '2026');
   const userTeam = base.teams[5].teamId;
+  /** One season played to its champion, for every test below: what changes between them is the GM's standing, not the games. */
+  const over: League = (() => {
+    const played = simulateRemainingSeason(ensureFrontOffice(base, userTeam), 21);
+    const finished = simulateFullPlayoffs(generateConferencePlayoffBracket(played), played, 22);
+    return { ...finished.league, playoffBracket: finished.bracket };
+  })();
 
   it('gives every team a deterministic owner and the user two or three goals', () => {
     const league = ensureFrontOffice(base, userTeam);
@@ -53,14 +57,13 @@ describe('front office', () => {
     const league = ensureFrontOffice(base, null);
     expect(league.frontOffice!.status).toBe('spectator');
     expect(league.frontOffice!.goals).toEqual([]);
-    const next = playSeason(league, extras, 11);
+    const next = endSeason(ensureFrontOffice({ ...over, frontOffice: undefined, coachingUserTeamId: null }, null), extras, 11);
     expect(next.summary.ownerReview).toBeNull();
     expect(next.league.frontOffice!.status).toBe('spectator');
   });
 
   it('reviews the season, records the career and sets new goals when the next season starts', () => {
-    const league = ensureFrontOffice(base, userTeam);
-    const next = playSeason(league, extras, 21);
+    const next = endSeason(over, extras, 21);
     const review = next.summary.ownerReview!;
     expect(review.teamId).toBe(userTeam);
     expect(review.season).toBe('2026');
@@ -78,12 +81,11 @@ describe('front office', () => {
   });
 
   it('fires a GM on the hot seat after a bad season, offers other jobs, and hires on acceptance', () => {
-    const league = ensureFrontOffice(base, userTeam);
     // A GM already on the brink, with an owner who wants a title from a roster that cannot deliver one.
-    const doomed: League = { ...league, frontOffice: { ...league.frontOffice!, security: 10, warned: true, seasonsWithTeam: 2,
-      goals: [{ id: 'x', kind: 'title', label: 'Win it all', target: 0, weight: 3 }, { id: 'y', kind: 'wins', label: 'Win 20', target: 20, weight: 2 }], goalsSeason: league.season } };
-    const next = playSeason(doomed, extras, 31);
-    if (next.summary.ownerReview!.finish === 'Champion') return; // a title always saves the job
+    const doomed: League = { ...over, frontOffice: { ...over.frontOffice!, security: 10, warned: true, seasonsWithTeam: 2,
+      goals: [{ id: 'x', kind: 'title', label: 'Win it all', target: 0, weight: 3 }, { id: 'y', kind: 'wins', label: 'Win 20', target: 20, weight: 2 }], goalsSeason: over.season } };
+    const next = endSeason(doomed, extras, 31);
+    expect(next.summary.ownerReview!.finish).not.toBe('Champion'); // a title always saves the job
     expect(next.summary.ownerReview!.outcome).toBe('fired');
     const fo = next.league.frontOffice!;
     expect(fo.status).toBe('unemployed');
@@ -110,13 +112,13 @@ describe('front office', () => {
   });
 
   it('never fires in Sandbox mode or with firing turned off', () => {
-    const league = ensureFrontOffice(base, userTeam);
     const doomed = (l: League): League => ({ ...l, frontOffice: { ...l.frontOffice!, security: 5, warned: true, seasonsWithTeam: 3,
       goals: [{ id: 'x', kind: 'title', label: 'Win it all', target: 0, weight: 3 }], goalsSeason: l.season } });
-    const sandbox = playSeason(doomed({ ...league, settings: { ...league.settings, sandboxMode: true } }), extras, 41);
+    const sandbox = endSeason(doomed({ ...over, settings: { ...over.settings, sandboxMode: true } }), extras, 41);
     expect(sandbox.summary.ownerReview!.outcome).not.toBe('fired');
-    const off = playSeason(doomed({ ...league, frontOffice: { ...league.frontOffice!, firingEnabled: false } }), extras, 41);
+    const off = endSeason(doomed({ ...over, frontOffice: { ...over.frontOffice!, firingEnabled: false } }), extras, 41);
     expect(off.summary.ownerReview!.outcome).not.toBe('fired');
+    expect(endSeason(doomed(over), extras, 41).summary.ownerReview!.outcome).toBe('fired'); // and he would have been
   });
 
   it('follows a team switch made outside the front office and keeps achievements', () => {
@@ -128,14 +130,14 @@ describe('front office', () => {
   });
 
   it('a league that ever used Sandbox unlocks no achievements, even after Sandbox is turned off', () => {
-    const league = ensureFrontOffice(base, userTeam);
+    const league = over;
     expect(isOfficialLeague(league)).toBe(true);
     const tainted = markSandboxUse({ ...league, settings: { ...league.settings, sandboxMode: true } });
     expect(tainted.frontOffice!.sandboxUsed).toBe(true);
     const off = { ...tainted, settings: { ...tainted.settings, sandboxMode: false } };
     expect(isOfficialLeague(off)).toBe(false);
     expect(markSandboxUse(off).frontOffice!.sandboxUsed).toBe(true); // never cleared
-    const next = playSeason(off, extras, 51);
+    const next = endSeason(off, extras, 51);
     expect(next.summary.ownerReview!.unofficial).toBe(true);
     expect(next.summary.newAchievements).toEqual([]);
     expect(next.league.frontOffice!.achievements).toEqual({});

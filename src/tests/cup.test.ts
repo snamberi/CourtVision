@@ -4,14 +4,21 @@ import { computeStandings, simulateRemainingSeason, simulateRounds } from '../si
 import { generateConferencePlayoffBracket, simulateFullPlayoffs } from '../simulation/playoffs';
 import { beginNewSeasonRoster, finalizeNewSeasonSchedule } from '../simulation/seasonTransition';
 import { computeFinalsMVP } from '../simulation/awards';
+import { DEFAULT_LEAGUE_RULES } from '../simulation/leagueRules';
 import { getPlayerAwardsHistory, teamTrophyEntries } from '../simulation/leagueAnalytics';
 import { generateNewsFeed } from '../simulation/news';
+import { unpackLog } from '../simulation/logPacking';
 import { advanceCup, cupGroupStageComplete, cupGroupTable, cupLines, setupCup } from '../simulation/cup';
 
 describe('In-Season Cup', { timeout: 60_000 }, () => {
   const { league: base, extras } = generateFullLeague(61, 30, 13, 82, '2026');
   const league = setupCup(base);
   const cup = league.cup!;
+  /** A thirty-game season, and the same one on the night the knockouts are played. */
+  const made = generateFullLeague(63, 30, 13, 30, '2026').league;
+  const short = setupCup({ ...made, rulesSettings: { ...DEFAULT_LEAGUE_RULES, ...made.rulesSettings, allStarEnabled: false } });
+  let reached: typeof league | undefined;
+  const cupNight = () => { let l = reached ?? short; for (let i = 0; i < 200 && !l.cup!.knockout; i++) l = simulateRounds(l, 1, 7); return reached = l; };
 
   it('draws six groups of five within the conferences and tags one early meeting per pair', () => {
     expect(cup.groups).toHaveLength(6);
@@ -27,8 +34,7 @@ describe('In-Season Cup', { timeout: 60_000 }, () => {
   });
 
   it('plays the knockouts the night the group stage ends, without touching standings', () => {
-    let l = league;
-    for (let i = 0; i < 200 && !l.cup!.knockout; i++) l = simulateRounds(l, 1, 7);
+    const l = cupNight();
     expect(cupGroupStageComplete(l)).toBe(true);
     const c = l.cup!;
     expect(c.qualifiers).toHaveLength(8);
@@ -38,6 +44,9 @@ describe('In-Season Cup', { timeout: 60_000 }, () => {
     const final = c.knockout!.find(g => g.stage === 'final')!;
     expect([final.homeTeamId, final.awayTeamId]).toContain(c.championTeamId);
     expect(c.runnerUpTeamId).not.toBe(c.championTeamId);
+    // The final can be watched again.
+    expect(unpackLog(final.replay!.packedLog!).length).toBeGreaterThan(150);
+    expect(final.replay!.homeScore).toBe(final.homeScore);
     // East vs West final.
     const conf = (id: string) => l.teams.find(t => t.teamId === id)!.conferenceId;
     expect(conf(final.homeTeamId)).not.toBe(conf(final.awayTeamId));
@@ -55,12 +64,13 @@ describe('In-Season Cup', { timeout: 60_000 }, () => {
   });
 
   it('shorter seasons still hold a Cup', () => {
-    const short = setupCup(generateFullLeague(63, 30, 13, 30, '2026').league);
     expect(short.schedule.filter(g => g.cupGroupId).length).toBeGreaterThan(40);
   });
 
   it('archives the Cup with the season, credits trophies and draws a new Cup next season', () => {
-    const played = simulateRemainingSeason(league, 9);
+    // The season ends the week after the Cup: what comes later changes nothing for it.
+    const l = cupNight(), today = l.schedule.find(g => !g.played)!.round;
+    const played = simulateRemainingSeason({ ...l, schedule: l.schedule.filter(g => g.round < today + 7) }, 9);
     const c = played.cup!;
     expect(c.championTeamId).toBeTruthy();
     const finished = simulateFullPlayoffs(generateConferencePlayoffBracket(played), played, 10);
@@ -80,7 +90,8 @@ describe('In-Season Cup', { timeout: 60_000 }, () => {
   it('skips leagues too small or seasons too far along', () => {
     const small = generateFullLeague(62, 6, 12, 10, '2026').league;
     expect(setupCup(small).cup).toBeUndefined();
-    const late = simulateRounds(base, Math.ceil(Math.max(...base.schedule.map(g => g.round)) * 0.5), 3);
+    const half = Math.max(...base.schedule.map(g => g.round)) * 0.5;
+    const late = { ...base, schedule: base.schedule.map(g => ({ ...g, played: g.round < half })) };
     expect(setupCup(late).cup).toBeUndefined();
   });
 });

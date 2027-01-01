@@ -5,6 +5,7 @@ import { draftPool, newDraft, runAi, autoPick, makePick, onClock, isDone, roster
 import { autoPlayOneSeason } from '../simulation/autoPlay';
 import { DEFAULT_AWARD_SETTINGS } from '../simulation/awards';
 import { initializeCoaching } from '../simulation/staffManagement';
+import { shortSeason } from './helpers/shortSeason';
 
 describe('All-Time Draft', () => {
   it('drafts 13 rounds snake-style, fills needs, and builds a playable league', async () => {
@@ -49,8 +50,8 @@ describe('All-Time Draft', () => {
       const payroll = t.seasons.reduce((n, p) => n + (built.extras.contracts[p.playerId]?.annualSalary ?? 0), 0);
       expect(payroll).toBeLessThanOrEqual(built.extras.capSettings.salaryCap * 1.1);
     }
-    // A whole season plays.
-    const r = autoPlayOneSeason(initializeCoaching(built.league, null), built.extras, me, DEFAULT_AWARD_SETTINGS, 5);
+    // A season plays to its champion.
+    const r = autoPlayOneSeason(shortSeason(initializeCoaching(built.league, null)), built.extras, me, DEFAULT_AWARD_SETTINGS, 5);
     expect(r.league.franchiseHistory?.length).toBe(1);
     const champ = r.league.franchiseHistory![0].championTeamId;
     expect(champ).toBeTruthy();
