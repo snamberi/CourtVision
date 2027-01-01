@@ -42,3 +42,8 @@ html.phone-side:not(#_) {
   & .hunt-base[data-ph-own=coach] :is(.hunt-base-road, .hunt-shop) { display: none; }
   & .hunt-base .hunt-versus-bar { position: sticky; bottom: 0; padding: 8px 0; background: var(--menu-surface); }
 }
+html.phone:not(#_) {
+  & [data-ph-dock]:is(button) { width: 100%; min-height: 54px; font-size: 17px; }
+  & [data-ph-dock]:not(button) { display: flex; gap: 8px; & > :is(button.primary, button.page-main) { flex: 1; min-height: 54px; font-size: 17px; } }
+  & :is(.hunt-stage, .cv-panel) .contest-actions > button.primary:only-child { width: 100%; min-height: 54px; font-size: 17px; }
+}
