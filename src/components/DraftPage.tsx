@@ -37,9 +37,10 @@ interface Props {
   /** The draft is done and Summer League hasn't been played yet this offseason. */
   summerLeagueReady?: boolean;
   onOpenSummerLeague?: () => void;
+  onToast?: (text: string, tone?: 'success' | 'error' | 'info') => void;
 }
 
-export function DraftPage({ league, extras, controlledTeamId, onChange, onSelectPlayer, recallKey, summerLeagueReady, onOpenSummerLeague }: Props) {
+export function DraftPage({ league, extras, controlledTeamId, onChange, onSelectPlayer, recallKey, summerLeagueReady, onOpenSummerLeague, onToast }: Props) {
   const scale = rookieScale(league, extras.capSettings);
   const order = currentDraftOrder(league, extras);
   const [message, setMessage] = useState<string | null>(null);
@@ -136,7 +137,7 @@ export function DraftPage({ league, extras, controlledTeamId, onChange, onSelect
     setMessage('Suggested offer ready to review. Nothing has been traded yet.');
   };
 
-  const god = { league, extras, controlledTeamId, onChange, onOpenPlayer: onSelectPlayer, onToast: (text: string) => setMessage(text) };
+  const god = { league, extras, controlledTeamId, onChange, onOpenPlayer: onSelectPlayer, onToast: onToast ?? ((text: string) => setMessage(text)) };
   if (showLottery) return <div className="draft-view"><DraftLotteryShow league={league} lottery={extras.lottery!} controlledTeamId={controlledTeamId}
     onDone={() => { setLotterySeen(true); onChange(league, { ...extras, lottery: { ...extras.lottery!, revealed: true } }); }} /></div>;
 
@@ -210,7 +211,7 @@ export function DraftPage({ league, extras, controlledTeamId, onChange, onSelect
       }} />
 
     {godModeOn(league) && <section className="god-panel" aria-label="God mode for the draft"><FoldList label="God mode for the draft">
-      <Fold title="God mode: make a prospect" icon="college" note="For this draft, or a later one"><Suspense fallback={null}><ProspectTools {...god} /></Suspense></Fold>
+      <Fold title="God mode: make a prospect" icon="dream" note="For this draft, or a later one"><Suspense fallback={null}><ProspectTools {...god} /></Suspense></Fold>
       <Fold title="God mode: edit this draft" icon="settings" note="The prospects and the pick order"><Suspense fallback={null}><DraftEditor {...god} /></Suspense></Fold>
     </FoldList></section>}
 

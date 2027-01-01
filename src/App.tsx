@@ -2548,7 +2548,7 @@ function App() {
                 <ClassStrengthStart label={league.universe ? 'Create the next prospect' : 'Create Universe prospect'} onStart={strength => void startUniverseFromDraft(strength)} />
               </details>}<DraftPage key={activeSaveId} recallKey={activeSaveId ? `${activeSaveId}:scouting` : undefined}
                 league={league} extras={extras} controlledTeamId={league.settings.coachOnly && managerId ? '__spectator__' : managerId}
-                onChange={(l, e) => { setLeague(l); setExtras(e); }} onSelectPlayer={selectPlayer}
+                onChange={(l, e) => { setLeague(l); setExtras(e); }} onSelectPlayer={selectPlayer} onToast={pushToast}
                 summerLeagueReady={canPlaySummerLeague(league, extras)} onOpenSummerLeague={() => setTab('summerLeague')}
               /></>
         )}

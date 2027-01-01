@@ -244,12 +244,17 @@ export function swappablePicks(extras: GMLeagueExtras, giver: TeamId, taker: Tea
   return own(giver).filter(p => years.has(p.year));
 }
 const pickOf = (extras: GMLeagueExtras, id: string) => extras.futurePicks?.find(p => p.id === (id.startsWith(SWAP) ? id.slice(SWAP.length) : id));
+/** Where god mode's own order puts a pick in its round, or -1. */
+const setSlotOf = (league: League, extras: GMLeagueExtras, pick: FutureDraftPick): number => {
+  const order = extras.godDraft?.order, n = league.teams.length;
+  return order && order.teams.length === n * 2 && parseInt(order.year, 10) === pick.year ? order.teams.slice((pick.round - 1) * n, pick.round * n).indexOf(pick.originalTeamId) : -1;
+};
 /** What a future pick, or the right to swap for one, is worth to a team. */
 export function futureAssetValue(league: League, extras: GMLeagueExtras, id: string, viewer: TeamId, taker?: TeamId): number {
   if (isCash(id)) return cashPrice(id);
   const pick = pickOf(extras, id);
   if (!pick) return 0;
-  if (!id.startsWith(SWAP)) return pickPrice(league, pick, viewer);
+  if (!id.startsWith(SWAP)) return pickPrice(league, pick, viewer, setSlotOf(league, extras, pick));
   return swapPrice(league, pick, extras.futurePicks?.find(p => p.year === pick.year && p.round === 1 && p.originalTeamId === taker), viewer);
 }
 /** "2028 first", "2027 second (Top-4 Protected)" or "2029 first swap". */

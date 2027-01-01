@@ -199,8 +199,8 @@ const YEAR_WAIT: Record<TeamDirection, number> = { contender: 0.88, middle: 0.93
 const draftYear = (league: League) => parseInt((league.season ?? '2026').slice(0, 4), 10);
 
 /** A future pick: the average over every slot it could land on, less for the wait and for the slots a protection keeps home. */
-export function pickPrice(league: League, pick: FutureDraftPick, viewer: string): number {
-  const yearsOut = Math.max(0, pick.year - draftYear(league)), dir = viewer ? teamDirection(league, viewer) : 'middle', n = league.teams.length, odds = landing(league, pick.originalTeamId, yearsOut);
+export function pickPrice(league: League, pick: FutureDraftPick, viewer: string, /** Its slot in the round, when god mode has set the order. */ slot = -1): number {
+  const yearsOut = Math.max(0, pick.year - draftYear(league)), dir = viewer ? teamDirection(league, viewer) : 'middle', n = league.teams.length, odds = slot >= 0 ? league.teams.map((_, i) => i === slot ? 1 : 0) : landing(league, pick.originalTeamId, yearsOut);
   let worth = 0, kept = 0, all = 0;
   for (let i = 0; i < n; i++) {
     const at = slotWorth(pick.round, i / Math.max(1, n - 1), n);

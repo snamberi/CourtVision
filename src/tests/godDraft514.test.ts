@@ -4,7 +4,7 @@ import { applyHistoricalRosters } from '../history/realRollover';
 import { parseNbaHistory } from '../history/nbaHistoryData';
 import { describe, expect, it } from 'vitest';
 import { generateFullLeague } from '../simulation/leagueGenerator';
-import type { GMLeagueExtras } from '../simulation/gm';
+import { futureAssetValue, type GMLeagueExtras } from '../simulation/gm';
 import type { League } from '../simulation/league';
 import { displayOverall, displayPotential } from '../simulation/engine/overall';
 import { primaryPosition } from '../simulation/teamStatus';
@@ -26,8 +26,8 @@ const toSummer = (league: League, extras: GMLeagueExtras, seed = 3) => beginNewS
 
 describe('a made player', () => {
   it('has the level, ceiling, position and body you asked for, and is the same every time', () => {
-    for (const pos of POSITIONS) for (const overall of [12, 30, 45, 62, 75, 79]) {
-      const p = buildPlayer(plan({ pos, overall, potential: 80, seed: overall * 31 }), '2026', null);
+    for (const pos of POSITIONS) for (const overall of [12, 30, 45, 62, 75, 78]) for (const seed of [overall, 9_000, 1_999_999_999]) {
+      const p = buildPlayer(plan({ pos, overall, potential: 80, seed }), '2026', null);
       expect([pos, overall, displayOverall(p), displayPotential(p), primaryPosition(p)]).toEqual([pos, overall, overall, 80, pos]);
       expect(Math.max(...Object.values(p.attributes.offense))).toBeLessThanOrEqual(99);
       expect(p.highRatings).toBeUndefined();
@@ -140,6 +140,13 @@ describe('the pick order', () => {
     const next = givePick(league, traded, 0, a);
     expect(draftOrderNow(league, next).slots[0]).toMatchObject({ owner: b, via: a });
     expect(toSummer(league, next).extras.draftOrder![0]).toBe(b);
+  });
+  it('is what teams go by when they price a coming pick', () => {
+    const { league, extras } = start(), ids = league.teams.map(t => t.teamId);
+    const held = { ...extras, futurePicks: ids.map(id => ({ id: `2027-R1-${id}`, year: 2027, round: 1 as const, originalTeamId: id, currentOwnerTeamId: id, protection: null })) };
+    const price = (e: GMLeagueExtras) => futureAssetValue(league, e, `2027-R1-${ids[0]}`, '');
+    expect(price(givePick(league, held, 0, ids[0]))).toBeGreaterThan(price(held));
+    expect(price(givePick(league, held, 5, ids[0]))).toBeLessThan(price(held));
   });
   it('can be changed during the draft, but only for picks still to come', () => {
     const { league, extras } = start(), open = toSummer(league, extras), mid = { ...open.extras, draftPickIndex: 2 };

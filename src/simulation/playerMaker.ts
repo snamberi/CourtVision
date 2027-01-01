@@ -28,7 +28,7 @@ export interface PlayerPlan {
   /** As the pages show them. */ overall: number; potential: number;
   /** The same seed gives the same skills, badges and body. */ seed: number;
   /** An archetype's key; left out, one that fits the position. */ style?: string;
-  /** In inches; left out, what suits the style. */ height?: number;
+  /** In inches; left out, what suits the position. */ height?: number;
   from?: string; college?: string; number?: number;
   /** Prospects only: scouts see less, or more, than he is. Left out, they see him right. */ scouts?: 'less' | 'more';
 }
@@ -51,13 +51,13 @@ const styleOf = (plan: PlayerPlan) => {
 
 const SKILLS = ['offense', 'defense', 'mental'] as const;
 const BODY = ['speed', 'acceleration', 'agility', 'vertical', 'strength', 'stamina', 'durability', 'balance'] as const;
-/** Every skill times `by`, past 99 when it has to. */
-function lifted(p: PlayerSeason, by: number): PlayerSeason {
-  const up = (n: number) => Math.min(199, Math.round(n * by)), attributes = { ...p.attributes, physical: { ...p.attributes.physical } };
+/** Every skill times `by`, up to `cap`. */
+function lifted(p: PlayerSeason, by: number, cap: number): PlayerSeason {
+  const up = (n: number) => Math.min(cap, Math.round(n * by)), attributes = { ...p.attributes, physical: { ...p.attributes.physical } };
   for (const g of SKILLS) (attributes as unknown as Record<string, unknown>)[g] = Object.fromEntries(Object.entries(p.attributes[g]).map(([k, v]) => [k, up(v as number)]));
   const phys = attributes.physical as unknown as Record<string, number>;
   for (const k of BODY) if (typeof phys[k] === 'number') phys[k] = up(phys[k]);
-  return { ...p, attributes, highRatings: true };
+  return { ...p, attributes, highRatings: cap > 99 ? true : undefined };
 }
 /** The smallest `x` between `low` and `high` whose player reaches the level. */
 function reach(level: number, low: number, high: number, steps: number, make: (x: number) => PlayerSeason): PlayerSeason {
@@ -76,19 +76,24 @@ export function atLevel(p: PlayerSeason, overall: number): PlayerSeason {
     if (Math.abs(displayOverall(step) - normal) >= Math.abs(displayOverall(next) - normal)) break;
     next = step;
   }
-  return level > displayOverall(next) ? reach(level, 1, 2.4, 11, by => lifted(next, by)) : next;
+  const from = next;
+  if (level > displayOverall(next)) next = reach(normal, 1, 6, 12, by => lifted(from, by, 99));
+  return level > displayOverall(next) ? reach(level, 1, 2.4, 11, by => lifted(from, by, 199)) : next;
 }
 /** His ceiling as the pages show it. Never below what he is today. */
 const withPotential = (p: PlayerSeason, potential: number): PlayerSeason => ({ ...p, development: { ...p.development, potential: Math.max(calculateOverall(p), levelOf(potential) + OVERALL_OFFSET) } });
 
+/** What a position measures, give or take an inch. A style alone would make some point guards forwards. */
+const TALL: Record<Pos, number> = { PG: 75, SG: 77, SF: 79, PF: 81, C: 83 };
 /** The full player of a plan. */
 export function buildPlayer(plan: PlayerPlan, season: string, teamId: TeamId | null): PlayerSeason {
   const style = styleOf(plan), words = plan.name.split(' ');
   const body = (caliber: number): PlayerSeason => {
     const p = generatePlayer(plan.name, season, teamId, plan.age, 0, new RNG(plan.seed), { caliber, archetype: style, origin: { name: plan.name, nationality: plan.from ?? 'USA', college: plan.college ?? null } });
-    const best = Math.min(99, Math.max(...Object.values(p.positions)) + 1), phys = p.attributes.physical, taller = plan.height ? plan.height - phys.heightInches : 0;
+    const best = Math.min(99, Math.max(...Object.values(p.positions)) + 1), phys = p.attributes.physical, height = plan.height ?? TALL[plan.pos] + plan.seed % 3 - 1, taller = height - phys.heightInches;
     p.positions = { ...Object.fromEntries(Object.entries(p.positions).map(([k, v]) => [k, Math.min(v, best - 1)])) as unknown as PlayerSeason['positions'], [plan.pos]: best };
-    if (taller) { phys.heightInches += taller; phys.wingspanInches += taller; phys.standingReachInches += Math.round(taller * 1.32); phys.weightLbs = Math.max(140, phys.weightLbs + taller * 8); }
+    phys.heightInches = height; phys.wingspanInches += taller; phys.standingReachInches += Math.round(taller * 1.32);
+    phys.weightLbs = Math.round(Math.max(150, 192 + (height - 75) * 7.5 + (phys.strength - 50) * 0.35));
     return p;
   };
   const p = atLevel(reach(Math.min(levelOf(plan.overall), LEVEL.normalTop), 12, 170, 9, body), plan.overall);

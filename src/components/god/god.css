@@ -16,7 +16,7 @@
 .god-more .god-row { padding-block: 6px 4px; }
 :root .god-sub { margin: 16px 0 0; color: var(--menu-text); text-transform: none; letter-spacing: 0; font: 700 15px/1.4 var(--menu-font); }
 .god-list .god-acts { display: flex; gap: 6px; margin-inline-start: auto; }
-.god-list .god-acts button { margin-inline-start: 0; }
+.god-list .god-acts button { margin-inline-start: 0; white-space: nowrap; }
 .god-list .god-edit { flex: 1 0 100%; margin-block: 6px 4px; }
 .god-list li.is-open { border-color: var(--menu-accent); }
 .god-list li.is-done { opacity: .6; }

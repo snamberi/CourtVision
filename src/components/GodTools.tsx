@@ -115,7 +115,7 @@ export function GodPanel({ league, extras, controlledTeamId, onChange, onTakeTea
       </Fold>
       <Fold title="Make a player" icon="forge" note="For any team, or free agency" open={focus?.tool === 'player'}>
         <Suspense fallback={null}><MakePlayer kind="player" teamId={focus?.teamId} {...make} /></Suspense></Fold>
-      <Fold title="Make a prospect" icon="college" note={waiting ? `${plural(waiting, 'prospect')} waiting for a later draft` : 'For this year’s draft, or a later one'} open={focus?.tool === 'prospect'}>
+      <Fold title="Make a prospect" icon="dream" note={waiting ? `${plural(waiting, 'prospect')} waiting for a later draft` : 'For this year’s draft, or a later one'} open={focus?.tool === 'prospect'}>
         <Suspense fallback={null}><ProspectTools {...make} /></Suspense></Fold>
       <Fold title="Edit the draft" icon="podium" note={`The ${formatDraftYear(draftOnNow(league, extras))} prospects and the pick order`} open={focus?.tool === 'draft'}>
         <Suspense fallback={null}><DraftEditor {...make} /></Suspense></Fold>
