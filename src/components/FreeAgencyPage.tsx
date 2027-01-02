@@ -13,6 +13,7 @@ import { FreeAgentTable } from './FreeAgentTable';
 import { WaivePanel } from './WaivePanel';
 
 interface Props {
+  initialTeamId?: string | null;
   saveId?: string | null;
   sandboxMode?: boolean;
   league: League;
@@ -22,8 +23,8 @@ interface Props {
   onSelectPlayer: (id: string) => void;
 }
 
-export function FreeAgencyPage({ league, extras, controlledTeamId, onChange, onSelectPlayer, sandboxMode = false, saveId }: Props) {
-  const [selectedTeamId, setSignTeamId] = useState(controlledTeamId ?? league.teams[0]?.teamId ?? '');
+export function FreeAgencyPage({ initialTeamId, league, extras, controlledTeamId, onChange, onSelectPlayer, sandboxMode = false, saveId }: Props) {
+  const [selectedTeamId, setSignTeamId] = useState(initialTeamId ?? controlledTeamId ?? league.teams[0]?.teamId ?? '');
   const signTeamId = sandboxMode ? selectedTeamId : controlledTeamId ?? ''; 
   const [aiMessage, setAiMessage] = useState<string | null>(null);
   const manageableTeams = league.teams.filter((t) => canManageTeam(controlledTeamId, t.teamId));

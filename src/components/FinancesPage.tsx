@@ -26,7 +26,7 @@ interface Props {
 
 export function FinancesPage({ league, extras, controlledTeamId, onChange, sandboxMode = false }: Props) {
   const standings = computeStandings(league);
-  const [selectedTeamId, setSelectedTeamId] = useState(league.teams[0]?.teamId ?? '');
+  const [selectedTeamId, setSelectedTeamId] = useState(controlledTeamId ?? league.teams[0]?.teamId ?? '');
   const myTeam = league.teams.find(t => t.teamId === (sandboxMode ? selectedTeamId : controlledTeamId));
   return (
     <div className="league-finances-page office-page">

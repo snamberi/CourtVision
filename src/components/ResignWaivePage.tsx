@@ -20,7 +20,7 @@ interface Props {
 }
 
 export function ResignWaivePage({ league, extras, controlledTeamId, summary, onChange, onContinue, onSelectPlayer }: Props) {
-  const team = controlledTeamId ? league.teams.find((t) => t.teamId === controlledTeamId) : league.teams[0];
+  const team = league.teams.find((t) => t.teamId === controlledTeamId);
   const myOwnFreeAgents = team ? extras.freeAgents.filter((s) => priorTeamId(s) === team.teamId) : [];
 
   const [message, setMessage] = useState<string | null>(null);

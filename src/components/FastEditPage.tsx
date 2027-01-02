@@ -5,6 +5,7 @@ import type { PlayerSeason } from '../simulation/types';
 import { displayOverall, displayRating, OVERALL_OFFSET } from '../simulation/engine/overall';
 
 interface Props {
+  initialTeamId?: string | null;
   teams: LeagueTeam[];
   sandboxMode: boolean;
   onUpdatePlayer: (teamId: string, next: PlayerSeason) => void;
@@ -22,8 +23,8 @@ const COLUMNS: { key: string; label: string; group: 'offense' | 'defense' | 'dev
   { key: 'potential', label: 'POT', group: 'development' },
 ];
 
-export function FastEditPage({ teams, sandboxMode, onUpdatePlayer, onSelectPlayer }: Props) {
-  const [teamId, setTeamId] = useState(teams[0]?.teamId ?? '');
+export function FastEditPage({ initialTeamId, teams, sandboxMode, onUpdatePlayer, onSelectPlayer }: Props) {
+  const [teamId, setTeamId] = useState(initialTeamId ?? teams[0]?.teamId ?? '');
   const team = teams.find((t) => t.teamId === teamId) ?? teams[0];
   const max = sandboxMode ? 200 : 99;
 

@@ -14,17 +14,18 @@ const DEFAULT_MAPPING: ColumnMapping = {
 };
 
 interface Props {
+  initialTeamId?: string | null;
   teams: LeagueTeam[];
   onAddToTeam: (teamId: string, rows: NormalizedImportRow[]) => void;
   onBuildLeague: (teamNames: string[], rowsByTeam: Record<string, NormalizedImportRow[]>) => void;
 }
 
-export function ImportPage({ teams, onAddToTeam, onBuildLeague }: Props) {
+export function ImportPage({ initialTeamId, teams, onAddToTeam, onBuildLeague }: Props) {
   const [csvText, setCsvText] = useState(SAMPLE_IMPORT_CSV);
   const [rows, setRows] = useState<NormalizedImportRow[] | null>(null);
   const [report, setReport] = useState<DataQualityReport | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [targetTeamId, setTargetTeamId] = useState(teams[0]?.teamId ?? '');
+  const [targetTeamId, setTargetTeamId] = useState(initialTeamId ?? teams[0]?.teamId ?? '');
 
   const runPipeline = () => {
     const raw = parseCSV(csvText);

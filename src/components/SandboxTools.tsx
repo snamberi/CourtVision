@@ -8,6 +8,7 @@ import { setStick, isStuck, type StickRule } from '../simulation/sticky';
 import { PixelIcon } from './PixelIcon';
 
 interface Props {
+  initialTeamId?: string | null;
   league: League;
   extras: GMLeagueExtras;
   onChange: (league: League, extras: GMLeagueExtras) => void;
@@ -20,13 +21,13 @@ const loadHistory = () => (historyPromise ??= Promise.all([import('../history/nb
   .then(([data, mod]) => data.loadNbaHistory().then(h => ({ h, mod }))).catch(e => { historyPromise = null; throw e; }));
 
 /** Sandbox: bring in any real player from any season. */
-export function ImportHistoryPanel({ league, extras, onChange, onToast }: Props) {
+export function ImportHistoryPanel({ initialTeamId, league, extras, onChange, onToast }: Props) {
   const [tools, setTools] = useState<HistoryTools | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<HistPlayer | null>(null);
   const [end, setEnd] = useState<number | null>(null);
-  const [teamId, setTeamId] = useState<string>(league.teams[0]?.teamId ?? '');
+  const [teamId, setTeamId] = useState<string>(initialTeamId ?? league.teams[0]?.teamId ?? '');
   const open = () => { setError(null); loadHistory().then(setTools).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e))); };
   const results = useMemo(() => tools && !picked ? tools.mod.searchHistoryPlayers(tools.h, query) : [], [tools, query, picked]);
   const seasons = useMemo(() => tools && picked ? tools.mod.importableSeasons(tools.h, picked) : [], [tools, picked]);
