@@ -33,7 +33,7 @@ afterEach(async () => {
   await deleteCareer(saveId);
 });
 
-it('shows the correct Career season in current results and when reopening from History', async () => {
+it('shows the correct Career season in current results and when reopening from History', { tags: 'long' }, async () => {
   const history = parseNbaHistory(readFileSync('public/' + NBA_HISTORY_URL));
   vi.mocked(loadNbaHistory).mockResolvedValue(history);
   const identity = { name: 'Avery North', pos: 'SG' as const, jersey: 12 };

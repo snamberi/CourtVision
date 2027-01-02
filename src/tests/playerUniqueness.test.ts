@@ -39,7 +39,7 @@ describe('player id uniqueness (players used to vanish when two shared a name)',
     expect(new Set(['Marcus Boyd', a, b]).size).toBe(3);
   });
 
-  it('ten simulated offseasons never create a duplicate id or lose a player', () => {
+  it('ten simulated offseasons never create a duplicate id or lose a player', { tags: 'long' }, () => {
     let { league, extras } = generateFullLeague(21, 30, 15, 82, '2026');
     for (let year = 0; year < 10; year++) {
       const before = totalPlayers(league, extras) + extras.draftClass.length;

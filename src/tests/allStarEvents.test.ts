@@ -19,7 +19,7 @@ function atBreak(): League {
 const teamOf = (l: League, id: string) => l.teams.find(t => t.seasons.some(p => p.playerId === id))!.teamId;
 
 describe('All-Star captains draft', () => {
-  it('lets you pick for a captain while the other captain answers, starters first', () => {
+  it('lets you pick for a captain while the other captain answers, starters first', { tags: 'long' }, () => {
     let league = startCaptainsDraft(atBreak(), null);
     const rec = () => league.allStarWeekend!;
     const d0 = rec().draft!;

@@ -13,7 +13,7 @@ beforeEach(() => { localStorage.clear(); localStorage.setItem(AVATAR_KEY, JSON.s
 afterEach(cleanup);
 
 describe('character studio', () => {
-  it('tries locked pieces without equipping or saving them, and keeps shuffle within unlocks', () => {
+  it('tries locked pieces without equipping or saving them, and keeps shuffle within unlocks', { tags: 'long' }, () => {
     render(<AvatarEditor />);
     const before = readAvatar();
     fireEvent.change(screen.getByLabelText('Filter pieces'), { target: { value: 'locked' } });

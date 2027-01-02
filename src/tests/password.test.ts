@@ -13,9 +13,11 @@ beforeEach(() => { localStorage.clear(); h.token = null; h.user = 'me'; });
 
 describe('what makes a password', () => {
   const me = { name: 'PixelGM_23', email: 'baller@gmail.com' };
-  it.each([['short', /at least 8/], ['pixelgm_23', /too close/], ['PixelGM_23!!', null], ['baller99', /too close/], ['baller@gmail.com', /too close/], ['password', /easy to guess/], ['Password123', /easy to guess/], ['basketball1!', /easy to guess/], ['aaaaaaaaaa', /easy to guess/], ['12345678', /easy to guess/], ['987654321', /easy to guess/],
-    ['correct horse', null], ['დიდი კალათი', null], ['x'.repeat(72), /easy to guess/], ['ab'.repeat(37), /72 characters at most/], ['🏀🏀🏀🏀🏀🏀🏀', /at least 8/]] as const)('%s', (pw, why) => {
-    const got = passwordProblem(pw, me); if (why) expect(got).toMatch(why); else expect(got).toBeNull();
+  it('says what is wrong with a weak one, and takes a good one', () => {
+    for (const [pw, why] of [['short', /at least 8/], ['pixelgm_23', /too close/], ['PixelGM_23!!', null], ['baller99', /too close/], ['baller@gmail.com', /too close/], ['password', /easy to guess/], ['Password123', /easy to guess/], ['basketball1!', /easy to guess/], ['aaaaaaaaaa', /easy to guess/], ['12345678', /easy to guess/], ['987654321', /easy to guess/],
+    ['correct horse', null], ['დიდი კალათი', null], ['x'.repeat(72), /easy to guess/], ['ab'.repeat(37), /72 characters at most/], ['🏀🏀🏀🏀🏀🏀🏀', /at least 8/]] as const) {
+      const got = passwordProblem(pw, me); if (why) expect(got, pw).toMatch(why); else expect(got, pw).toBeNull();
+    }
   });
   it('a short GM name inside a longer password is fine', () => expect(passwordProblem('ace-of-the-court', { name: 'ace' })).toBeNull());
 });

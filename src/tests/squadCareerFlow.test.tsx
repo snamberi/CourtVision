@@ -25,7 +25,7 @@ class InlineWorker {
   static run: ((e: { data: unknown }) => Promise<void>) | null = null;
 }
 
-it('takes a player from an 82-0 team through the draft, with career dreams to pick', async () => {
+it('takes a player from an 82-0 team through the draft, with career dreams to pick', { tags: 'long' }, async () => {
   vi.stubGlobal('Worker', InlineWorker);
   const h = await loadHistoryForTests();
   const card = cardPool(h).cards.find(c => c.name === 'Ray Allen' && c.end === 2001)!;
@@ -54,4 +54,4 @@ it('takes a player from an 82-0 team through the draft, with career dreams to pi
   await waitFor(async () => expect((await listCareers())[0].years).toHaveLength(1), { timeout: 45_000 });
   await waitFor(() => expect(screen.queryByText('Win 3 MVPs')).toBeNull());
   expect((await listCareers())[0]).toMatchObject({ dreams: ['mvp:1'], mode: 'squad' });
-}, 90_000);
+});

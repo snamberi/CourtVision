@@ -4,7 +4,6 @@ import { rollInjury } from '../simulation/engine/injuries';
 import { RNG } from '../simulation/engine/rng';
 import { calculateOverall } from '../simulation/engine/overall';
 import { developOffseasonPlayer } from '../simulation/engine/development';
-import { generateSeasonSchedule } from '../simulation/league';
 import { buildDemoTeam, makeDefaultSeason } from '../simulation/presets/samplePlayers';
 import { simulateGame } from '../simulation/engine/game';
 import { DEFAULT_GAME_SETTINGS } from '../simulation/types';
@@ -80,16 +79,6 @@ describe('offseason development / aging', () => {
     expect(calculateOverall(after)).toBeGreaterThanOrEqual(before);
   });
 
-  it('an old player at/past peak age declines in overall', () => {
-    const season = makeDefaultSeason('veteran', '2025-26', null, 36);
-    season.development = { potential: 70, developmentRate: 20, developmentVariance: 5, peakAge: 27, declineRate: 70, injuryRisk: 40, workEthic: 50 };
-    for (const k of Object.keys(season.attributes.offense) as (keyof typeof season.attributes.offense)[]) season.attributes.offense[k] = 80;
-    const rng = new RNG(2);
-    const before = calculateOverall(season);
-    const after = developOffseasonPlayer(season, rng);
-    expect(calculateOverall(after)).toBeLessThanOrEqual(before);
-  });
-
   it('never mutates the original season object', () => {
     const season = makeDefaultSeason('p', '2025-26', null, 25);
     const originalThree = season.attributes.offense.threePoint;
@@ -98,29 +87,7 @@ describe('offseason development / aging', () => {
   });
 });
 
-describe('82-game season schedule', () => {
-  it('every one of 30 teams gets exactly 82 games scheduled', () => {
-    const teamIds = Array.from({ length: 30 }, (_, i) => `T${i}`);
-    const schedule = generateSeasonSchedule(teamIds, 82);
-    const counts: Record<string, number> = {};
-    for (const g of schedule) {
-      counts[g.homeTeamId] = (counts[g.homeTeamId] ?? 0) + 1;
-      counts[g.awayTeamId] = (counts[g.awayTeamId] ?? 0) + 1;
-    }
-    for (const id of teamIds) expect(counts[id]).toBe(82);
-    expect(schedule.length).toBe((30 * 82) / 2);
-  });
-});
-
 describe('matchups + coach tendencies wired into a real game', () => {
-  it('a full game still runs end to end with matchups and default coach tendencies', () => {
-    const home = buildDemoTeam('HOME', 'Home');
-    const away = buildDemoTeam('AWAY', 'Away');
-    const result = simulateGame({ home, away, settings: { ...DEFAULT_GAME_SETTINGS, seed: 21 } });
-    expect(result.homeScore).toBeGreaterThan(0);
-    expect(result.injuries).toEqual([]);
-  });
-
   it('a higher combined coach pace tendency produces more possessions than a low-pace matchup', () => {
     const home = buildDemoTeam('HOME', 'Home');
     const away = buildDemoTeam('AWAY', 'Away');

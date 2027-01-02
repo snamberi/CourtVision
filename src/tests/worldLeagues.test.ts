@@ -46,7 +46,7 @@ describe('other leagues', () => {
     });
   }
 
-  it('plays a season and its own playoff format (college: one game a round)', () => {
+  it('plays a season and its own playoff format (college: one game a round)', { tags: 'long' }, () => {
     const { league } = buildWorldLeague('college', 3, 2025);
     const played = simulateRounds(league, 12, 9);
     expect(played.schedule.filter(g => g.played).length).toBeGreaterThan(80);

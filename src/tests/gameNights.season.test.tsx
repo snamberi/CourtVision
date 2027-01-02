@@ -10,6 +10,7 @@ import { generateConferencePlayoffBracket, type PlayoffBracket } from '../simula
 import { GameNights } from '../components/nights/GameNights';
 import { resetFranchiseOptions } from '../lib/franchiseOptions';
 import { ChampionshipCelebration } from '../components/ChampionshipCelebration';
+import { shortSeason } from './helpers/shortSeason';
 
 const { league: made } = generateFullLeague(55, 30, 13, 20, '2026');
 const fresh: League = { ...made, rulesSettings: { ...DEFAULT_LEAGUE_RULES, allStarEnabled: false } };
@@ -19,6 +20,8 @@ const isMine = (g: ScheduledGame) => g.homeTeamId === me || g.awayTeamId === me;
 const play = (l: League, n = 1) => { const target = playedKeys(l, null, me).size + n; for (let i = 0; i < 60 && playedKeys(l, null, me).size < target; i++) l = simulateFullRound(l, 7); return l; };
 /** Rewrites your played games as wins and losses, oldest first. */
 const results = (l: League, wins: boolean[]) => { let i = 0; return { ...l, schedule: l.schedule.map(g => { if (!g.played || !g.result || !isMine(g)) return g; const won = wins[i++] ?? true, home = g.homeTeamId === me; return { ...g, result: { ...g.result, homeScore: won === home ? 110 : 100, awayScore: won === home ? 100 : 110 } }; }) }; };
+/** The same season, over, for the tests about its end. */
+const done = simulateRemainingSeason(shortSeason(fresh), 3);
 const look = (league: League, bracket: PlayoffBracket | null = null) => ({ league, bracket });
 
 describe('what a night came to', () => {
@@ -58,7 +61,7 @@ describe('what a night came to', () => {
 
   it('a spot is clinched only when nobody can take it, and once', () => {
     expect(clinched(fresh, me)).toBeNull();
-    const done = simulateRemainingSeason(fresh, 3), top = [...done.teams].map(t => t.teamId).filter(id => clinched(done, id) === 'top');
+    const top = [...done.teams].map(t => t.teamId).filter(id => clinched(done, id) === 'top');
     expect(top.length).toBeLessThanOrEqual(2);
     const bracket = generateConferencePlayoffBracket(done);
     for (const s of bracket.rounds[0]) if (s.teamAId) expect(clinched(done, s.teamAId)).not.toBeNull();
@@ -66,8 +69,7 @@ describe('what a night came to', () => {
     if (seeded) expect(spanBetween(look(fresh), look(done), seeded)!.moments.map(m => m.title)).toContain('The No. 1 seed is yours');
   });
 
-  it('plays your postseason a game at a time, with everyone else playing along', () => {
-    const done = simulateRemainingSeason(fresh, 3);
+  it('plays your postseason a game at a time, with everyone else playing along', { tags: 'long' }, () => {
     let bracket = generateConferencePlayoffBracket(done), league = done;
     const mine = bracket.rounds[0][2].teamAId!;
     expect(nextPostseasonGame(bracket, mine)).toBe('Play Game 1');

@@ -5,7 +5,7 @@ import { computeSeasonAwards } from '../simulation/awards';
 import { panelVote } from '../simulation/awardVoting';
 
 describe('award vote totals', () => {
-  it('a saved ballot always adds up to every point the panel cast, even with many vote-getters', () => {
+  it('a saved ballot always adds up to every point the panel cast, even with many vote-getters', { tags: 'long' }, () => {
     for (const seed of [3, 11, 29]) {
       const { league } = generateFullLeague(seed, 20, 13, 30, '2026', { priorSeasons: false });
       const played = simulateRounds(league, 4, seed);

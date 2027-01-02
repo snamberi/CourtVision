@@ -8,7 +8,7 @@ import { generateNewsFeed } from '../simulation/news';
 const rec = (season: string, champ: string | null): FranchiseHistoryRecord => ({ season, championTeamId: champ, championTeamName: champ, mvpPlayerId: null, mvpTeamName: null, dpoyPlayerId: null, royPlayerId: null, fmvpPlayerId: null });
 
 describe('rivalries and dynasties', () => {
-  it('playoff meetings create the hottest rivalries, and archived heat cools each season', () => {
+  it('playoff meetings create the hottest rivalries, and archived heat cools each season', { tags: 'long' }, () => {
     const { league } = generateFullLeague(61, 30, 13, 8, '2026');
     const played = simulateRemainingSeason(league, 2);
     const finished = simulateFullPlayoffs(generateConferencePlayoffBracket(played), played, 3).league;
@@ -28,7 +28,7 @@ describe('rivalries and dynasties', () => {
     const cooled = archiveRivalries({ ...finished, schedule: [], playoffBracket: undefined, rivalries: archived });
     expect(cooled[k].heat).toBeLessThan(archived[k].heat);
     expect(cooled[k].series).toBe(1);
-  }, 60_000);
+  });
 
   it('notable trades add heat', () => {
     const { league } = generateFullLeague(62, 30, 13, 10, '2026');

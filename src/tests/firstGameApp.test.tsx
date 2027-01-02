@@ -29,7 +29,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('the first game', () => {
-  it('goes from a tap on Career to building the player, then to his name', async () => {
+  it('goes from a tap on Career to building the player, then to his name', { tags: 'long' }, async () => {
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: /Career/ }, { timeout: 20_000 }));
     expect(await screen.findByRole('heading', { name: 'Build him yourself' }, { timeout: 20_000 })).toBeTruthy();
@@ -48,8 +48,8 @@ describe('the first game', () => {
     expect(screen.queryByRole('heading', { name: 'Choose how you play' })).toBeNull();
     // The way back is a step in the browser's history, which lands a moment later.
     await new Promise(done => setTimeout(done, 300));
-  }, 120_000);
-  it('goes from a tap on a team to that team’s opening game, then to the coach’s tour', async () => {
+  });
+  it('goes from a tap on a team to that team’s opening game, then to the coach’s tour', { tags: 'long' }, async () => {
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'Choose how you play' }, { timeout: 20_000 })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -80,5 +80,5 @@ describe('the first game', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show me the rest' }));
     expect(await screen.findByText('4 / 7')).toBeTruthy();
     expect(steps()).toEqual(['opened', 'franchise', 'team', 'played']);
-  }, 120_000);
+  });
 });

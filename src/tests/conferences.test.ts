@@ -38,7 +38,7 @@ describe('conferences and divisions', () => {
     }
   });
 
-  it('the Finals matchup is always one East team vs one West team, never same-conference', () => {
+  it('the Finals matchup is always one East team vs one West team, never same-conference', { tags: 'long' }, () => {
     const { league } = generateFullLeague(3, 30, 8, 20);
     const bracket = generateConferencePlayoffBracket(league);
     const { east, west } = computeConferenceStandings(league);

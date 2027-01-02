@@ -47,7 +47,7 @@ describe('Locked ratings', () => {
     expect(ratingAt(o, 'physical.agility')).toBeLessThan(ratingAt(old, 'physical.agility'));
   });
 
-  it('real player development and in-season practice keep locked ratings too', async () => {
+  it('real player development and in-season practice keep locked ratings too', { tags: 'long' }, async () => {
     const h = await loadHistoryForTests();
     const real = buildHistoricalLeague(h, 2016, { realDevelopment: true, difficulty: 'normal', seed: 11 });
     const curry = setRatingLocks(real.league.teams.flatMap(t => t.seasons).find(p => p.playerId === 'Stephen Curry')!, ['offense.threePoint', 'physical.speed'], true);
@@ -72,7 +72,7 @@ describe('Locked ratings', () => {
       for (const path of p.lockedRatings!) expect(ratingAt(p, path)).toBe(ratingAt(before, path));
     }
     expect(after.some(p => JSON.stringify(p.attributes) !== JSON.stringify(locked.find(x => x.playerId === p.playerId)!.attributes))).toBe(true);
-  }, 120_000);
+  });
 
   it('Career Create Anything: a locked rating keeps its built number from the rookie year to the prime', () => {
     let b = sandboxBuild(90);

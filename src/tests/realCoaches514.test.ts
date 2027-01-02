@@ -64,7 +64,7 @@ describe('the real head coaches', () => {
     expect(coachTraits("Mike D'Antoni").offense).toBeGreaterThan(coachTraits("Mike D'Antoni").defense);
   });
 
-  it('puts them on the bench of every league that starts from real history', () => {
+  it('puts them on the bench of every league that starts from real history', { tags: 'long' }, () => {
     for (const start of [1946, 1961, 1985, 2015, 2025]) {
       const { league, summary } = buildHistoricalLeague(h, start, { realDevelopment: true, difficulty: 'normal', forceRosters: true });
       for (const t of league.teams) expect(t.coachIdentity?.coachId, `${t.teamId} ${start}`).toBe(headCoachOf(t.teamId, start + 1));
@@ -114,7 +114,7 @@ describe('the real head coaches', () => {
     expect(headOf(applyTimeMachine(h, league, extras, 'GSW@2016', 'GSW').league, 'GSW')).toBe('Steve Kerr');
   });
 
-  it('keeps the real benches through played seasons, and lets other leagues go their own way', () => {
+  it('keeps the real benches through played seasons, and lets other leagues go their own way', { tags: 'long' }, () => {
     const play = (forceRosters: boolean, years: number) => {
       const built = buildHistoricalLeague(h, 1963, // nine teams: two whole years pass in seconds
         { realDevelopment: true, difficulty: 'normal', forceRosters });
@@ -127,5 +127,5 @@ describe('the real head coaches', () => {
     for (const t of real.teams) if (t.teamId !== 'DET') expect(t.coachIdentity?.coachId, t.teamId).toBe(headCoachOf(t.teamId, 1966));
     const own = play(false, 1);
     expect(own.teams.every(t => t.coachIdentity || t.teamId === 'DET')).toBe(true);
-  }, 240_000);
+  });
 });

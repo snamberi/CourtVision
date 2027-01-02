@@ -9,9 +9,12 @@ import { mergeCareers, mergeStorage, type ProgressBlob } from '../cloud/merge';
  * stand-in for the server. A "page load" is a fresh copy of the game's modules over the same device.
  */
 const URL_ = 'https://accounts.test';
-/** How everyone signs in here: with Google, Supabase's own email link, or our own one. accountsByEmail*.test.ts run all of this again with the other two. */
+/** How everyone signs in here: with Google, Supabase's own email link, or our own one. accountsByEmail and accountsByOurLink run the signing in again with the other two. */
 type Way = 'google' | 'supabase link' | 'our link';
 const way: Way = (globalThis as { signInBy?: Way }).signInBy ?? 'google';
+/** What doesn't depend on how someone signed in is checked once, with Google; the rest with all three. */
+const once: (name: string, test: () => Promise<void>, ms?: number) => void = way === 'google' ? it : () => {};
+const groupOnce: (name: string, tests: () => void) => void = way === 'google' ? describe : () => {};
 interface Server { offline: boolean; saves: Record<string, ProgressBlob & { at: string }>; refresh: Map<string, string>; ended: string[]; uploads: { user: string; keys: string[] }[]; onUpload: (() => Promise<void> | void) | null; refuse: number; owner?: string }
 let server: Server;
 let serial = 0;
@@ -187,7 +190,7 @@ describe('three accounts on one device', () => {
     expect(page.swap.savedAccounts().map(a => [a.account.name, a.current, a.signedIn])).toEqual([['gm_cat', true, true], ['gm_ann', false, true], ['gm_bob', false, true]]);
   }, 20_000);
 
-  it('keeps leagues in the account that made them', async () => {
+  once('keeps leagues in the account that made them', async () => {
     const { generateFullLeague } = await import('../simulation/leagueGenerator');
     const { league, extras } = generateFullLeague(3, 4, 10, 4, '2026', { priorSeasons: false });
     await visit(); await signIn('ann');
@@ -200,7 +203,7 @@ describe('three accounts on one device', () => {
     expect(page.slots.readRegistry().slots[1]).toMatchObject({ user: 'bob', leagues: 1, careers: 0, unsynced: false });
   }, 20_000);
 
-  it('the way to the Dev Panel follows the owner\'s account, also offline', async () => {
+  once('the way to the Dev Panel follows the owner\'s account, also offline', async () => {
     const shown = async () => {
       const [{ DevShortcut }, { renderToStaticMarkup }, { createElement }] = await Promise.all([import('../components/cloud/DevShortcut'), import('react-dom/server'), import('react')]);
       return renderToStaticMarkup(createElement(DevShortcut)).includes('href="/dev"');
@@ -218,7 +221,7 @@ describe('three accounts on one device', () => {
     await visit(); expect(await shown()).toBe(false);
   }, 20_000);
 
-  it('settings of the device stay the same for everyone', async () => {
+  once('settings of the device stay the same for everyone', async () => {
     await visit(); await signIn('ann');
     localStorage.setItem('cv-text-size', 'large'); localStorage.setItem('cv-age-13-ok', '1'); localStorage.setItem('courtvision:theme', 'x');
     await signIn('bob');
@@ -244,7 +247,7 @@ describe('three accounts on one device', () => {
   }, 20_000);
 });
 
-describe('progress that has not synced', () => {
+groupOnce('progress that has not synced', () => {
   it('switches offline, keeps what wasn\'t sent and sends it from the right account later', async () => {
     await visit(); await signIn('ann'); await signIn('bob');
     server.offline = true; play('bob-offline');
@@ -290,12 +293,12 @@ describe('progress that has not synced', () => {
     expect(me()).toBe('ann'); expect(album()).toEqual(['ann-1']); expect(online('ann')).toEqual(['ann-1']);
   }, 20_000);
 
-  it('a busy server is asked again before leaving', async () => {
+  it('a busy server is asked again before leaving', { tags: 'long' }, async () => {
     await visit(); await signIn('ann'); await signIn('bob'); play('bob-1'); server.refuse = 1;
     expect(await switchTo('ann')).toBeNull();
     expect(online('bob')).toEqual(['bob-1']);
     expect(page.swap.savedAccounts().find(a => a.account.user === 'bob')!.account.unsynced).toBe(false);
-  }, 20_000);
+  });
 
   it('doesn\'t leave when a league can\'t be saved, or when the browser can\'t store the progress', async () => {
     await visit(); await signIn('ann'); await signIn('bob'); play('bob-1');
@@ -332,7 +335,7 @@ describe('a change of account that is cut off', () => {
     await switchTo('bob'); expect(album()).toEqual(['bob-1']); expect(localStorage.getItem('cv-only-bob')).toBe('1');
   }, 20_000);
 
-  it('loses nothing whichever write it dies at', async () => {
+  once('loses nothing whichever write it dies at', async () => {
     await visit(); await signIn('ann'); play('ann-1'); localStorage.setItem('cv-only-ann', 'a'); await signIn('bob'); play('bob-1'); localStorage.setItem('cv-only-bob', 'b');
     const own = () => ({ album: album(), ann: localStorage.getItem('cv-only-ann'), bob: localStorage.getItem('cv-only-bob') });
     const ann = { album: ['ann-1'], ann: 'a', bob: null }, bob = { album: ['bob-1'], ann: null, bob: 'b' };
@@ -366,7 +369,7 @@ describe('a change of account that is cut off', () => {
     expect(died).toBeGreaterThan(5);
   }, 20_000);
 
-  it('two accounts that only fit in storage one at a time still switch', async () => {
+  once('two accounts that only fit in storage one at a time still switch', async () => {
     await visit(); await signIn('ann'); await signIn('bob');
     const big = 'x'.repeat(30_000);
     closePage();
@@ -384,7 +387,7 @@ describe('a change of account that is cut off', () => {
     slots = await fresh(); expect(localStorage.getItem('cv-a-ann')).toBe(big); expect(localStorage.getItem('cv-z-bob')).toBeNull();
   }, 20_000);
 
-  it('goes back when the other account doesn\'t fit', async () => {
+  once('goes back when the other account doesn\'t fit', async () => {
     await visit(); await signIn('ann'); play('ann-1'); await signIn('bob'); play('bob-1');
     closePage();
     let full = false;
@@ -397,7 +400,7 @@ describe('a change of account that is cut off', () => {
     expect(album()).toEqual(['bob-1']); expect(slots.pageIsCurrent()).toBe(true); expect(slots.moveUnfinished()).toBe(false);
   }, 20_000);
 
-  it('another open tab reloads as soon as the account changes, and stops writing', async () => {
+  once('another open tab reloads as soon as the account changes, and stops writing', async () => {
     await visit(); await signIn('ann'); play('ann-1'); await signIn('bob');
     const saved = vi.fn(async () => {});
     page.slots.watchAccount(saved);
@@ -412,7 +415,7 @@ describe('a change of account that is cut off', () => {
 });
 
 describe('signing out and coming back', () => {
-  it('signs out here only, keeps the progress, and leaves the other accounts signed in', async () => {
+  once('signs out here only, keeps the progress, and leaves the other accounts signed in', async () => {
     await visit(); await signIn('ann'); await signIn('bob'); play('bob-1');
     expect(await page.account.signOut()).toBe(true);
     expect(server.ended).toEqual(['bob:local']); expect(online('bob')).toEqual(['bob-1']);
@@ -425,7 +428,7 @@ describe('signing out and coming back', () => {
     await signIn('bob'); expect(me()).toBe('bob'); expect(online('bob')).toEqual(['bob-1', 'bob-guest']);
   }, 20_000);
 
-  it('says so when the last sync didn\'t get through, and signs out all the same', async () => {
+  once('says so when the last sync didn\'t get through, and signs out all the same', async () => {
     await visit(); await signIn('ann'); server.offline = true; play('ann-1');
     expect(await page.account.signOut()).toBe(false);
     expect(page.slots.hasSignIn(0)).toBe(false); expect(page.slots.readRegistry().slots[0]).toMatchObject({ user: 'ann', unsynced: true }); expect(album()).toEqual(['ann-1']);
@@ -448,7 +451,7 @@ describe('signing out and coming back', () => {
     await signIn('bob'); expect(me()).toBe('bob'); expect(online('bob')).toEqual(['bob-1']);
   }, 20_000);
 
-  it('offline with a sign-in that has run out: it waits, and nothing is asked', async () => {
+  once('offline with a sign-in that has run out: it waits, and nothing is asked', async () => {
     await visit(); await signIn('ann'); play('ann-1');
     localStorage.setItem('courtvision-auth', JSON.stringify(issue('ann', true)));
     server.offline = true;
@@ -460,7 +463,7 @@ describe('signing out and coming back', () => {
     expect(me()).toBe('ann'); expect(page.account.getAccount().waiting).toBe(false);
   }, 20_000);
 
-  it('a sign-in that ends while the game is open says so, but signing out yourself doesn\'t', async () => {
+  once('a sign-in that ends while the game is open says so, but signing out yourself doesn\'t', async () => {
     await visit(); await signIn('ann'); play('ann-1'); await page.sync.syncNow();
     const client = await page.account.supa(), stored = JSON.parse(localStorage.getItem('courtvision-auth')!) as { refresh_token: string };
     server.refresh.delete(stored.refresh_token);
@@ -481,7 +484,7 @@ describe('signing out and coming back', () => {
 });
 
 describe('taking an account off the device', () => {
-  it('one that isn\'t in use: its sign-in ends and only its things go', async () => {
+  once('one that isn\'t in use: its sign-in ends and only its things go', async () => {
     await visit(); await signIn('ann'); play('ann-1'); await signIn('bob'); play('bob-1'); await page.careers.restoreCareers({ metas: [career('b')], worlds: [] }); await switchTo('ann');
     expect(await page.swap.removeAccount(1)).toBeNull();
     expect(server.ended).toEqual(['bob:local']); expect(page.slots.hasSignIn(1)).toBe(false);
@@ -504,14 +507,14 @@ describe('taking an account off the device', () => {
   }, 20_000);
 });
 
-it('an account in use that can\'t sync stays, unless the player says to lose what hasn\'t', async () => {
+once('an account in use that can\'t sync stays, unless the player says to lose what hasn\'t', async () => {
   await visit(); await signIn('ann'); await signIn('bob'); server.offline = true; play('bob-offline');
   expect(await page.swap.removeAccount(1)).toBe(page.swap.UNSYNCED);
   expect(me()).toBe('bob'); expect(album()).toEqual(['bob-offline']); expect(page.reload).not.toHaveBeenCalled();
   expect(await page.swap.removeAccount(1, true)).toBeNull(); expect(page.reload).toHaveBeenCalledTimes(1);
 }, 20_000);
 
-describe('a device from before this update', () => {
+groupOnce('a device from before this update', () => {
   it('signed in: carries on with the same names, and asks for nothing', async () => {
     localStorage.setItem('courtvision-auth', JSON.stringify(issue('ann'))); localStorage.setItem('cv-cloud-owner', 'ann'); play('old');
     await visit();
@@ -539,7 +542,7 @@ describe('a device from before this update', () => {
   }, 20_000);
 });
 
-it('names every browser database through its account\'s slot, and no worker opens one', async () => {
+once('names every browser database through its account\'s slot, and no worker opens one', async () => {
   const { readdirSync, readFileSync } = await import('node:fs');
   const { ACCOUNT_DBS } = await import('../cloud/accountSlots');
   const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter(f => /\.tsx?$/.test(f) && !f.startsWith('tests'));

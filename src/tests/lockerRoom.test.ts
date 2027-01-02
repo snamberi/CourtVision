@@ -6,7 +6,7 @@ import { collectLockerEvents, answerLocker, lockerState, LOCKER_EVERY } from '..
 const { league: base } = generateFullLeague(42, 8, 13, 40, '2026', { priorSeasons: false });
 
 describe('locker room', () => {
-  it('a moment every couple of weeks, and the choice changes the players', () => {
+  it('a moment every couple of weeks, and the choice changes the players', { tags: 'long' }, () => {
     const me = base.teams[0].teamId;
     let l = simulateRounds(base, LOCKER_EVERY + 2, 3);
     l = collectLockerEvents(l, me);

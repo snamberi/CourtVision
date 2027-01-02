@@ -45,7 +45,7 @@ async function play() {
 
 
 describe('XP by the hour, in the real game', () => {
-  it('a league pays for the time since your last game', async () => {
+  it('a league pays for the time since your last game', { tags: 'long' }, async () => {
     localStorage.removeItem(FIRST_GAME_KEY);
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: /Franchise/ }, wait));
@@ -62,5 +62,5 @@ describe('XP by the hour, in the real game', () => {
     await waitFor(() => expect(paidXp(readXpPay(), 'gm')).toBeGreaterThanOrEqual(300), wait);
     expect(paidXp(readXpPay(), 'gm')).toBeLessThan(550);
     expect(unpaidSeconds('gm')).toBeLessThan(30);
-  }, 120_000);
+  });
 });

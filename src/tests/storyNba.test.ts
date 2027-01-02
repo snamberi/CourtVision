@@ -50,7 +50,7 @@ export async function playCareer(start: NbaRun, pick = 0, until = (r: NbaRun) =>
 }
 
 describe('Story Mode: the NBA years', () => {
-  it('drafted into a real league, fifteen seasons stop by stop, then an ending', async () => {
+  it('drafted into a real league, fifteen seasons stop by stop, then an ending', { tags: 'long' }, async () => {
     const s0 = toDraftNight(3);
     expect(currentBeat(s0).kind).toBe('draft');
     const world = await smallWorld(3);
@@ -104,9 +104,9 @@ describe('Story Mode: the NBA years', () => {
     // The league's copy of him has the story's ratings.
     const inLeague = findPlayer(r.world.league, r.world.extras, n.playerId);
     if (inLeague) expect(Math.abs(calculateOverall(inLeague.player) - overall(r.s))).toBeLessThanOrEqual(4);
-  }, 600_000);
+  });
 
-  it('the same story and choices play the same NBA years', async () => {
+  it('the same story and choices play the same NBA years', { tags: 'long' }, async () => {
     const play = async () => {
       const e = enterDraft(toDraftNight(5), await smallWorld(5));
       const d = await localSim.fromDraft(e.world, 9);
@@ -115,9 +115,9 @@ describe('Story Mode: the NBA years', () => {
     const [a, b] = [await play(), await play()];
     expect(a.s.nba!.years.map(y => y.stats.points)).toEqual(b.s.nba!.years.map(y => y.stats.points));
     expect(a.s.games.map(g => g.us)).toEqual(b.s.games.map(g => g.us));
-  }, 600_000);
+  });
 
-  it('the deck: eighty cards, every one can show, and each reads cleanly in every season', async () => {
+  it('the deck: eighty cards, every one can show, and each reads cleanly in every season', { tags: 'long' }, async () => {
     expect(NBA_DECK.length).toBeGreaterThanOrEqual(80);
     expect(new Set(NBA_DECK.map(c => c.id)).size).toBe(NBA_DECK.length);
     const e = enterDraft(toDraftNight(3), await smallWorld(3));
@@ -148,7 +148,7 @@ describe('Story Mode: the NBA years', () => {
     }
     // A chain's later chapters need a flag an earlier choice sets: every card is reachable.
     expect(NBA_DECK.filter(c => c.stops.length && !shown.has(c.id)).map(c => c.id)).toEqual([]);
-  }, 120_000);
+  });
 
   it('nine endings, each one reachable', () => {
     const bonds = { dre: 1, ray: 1, maya: 1 }, close = { dre: 5, ray: 4, maya: 4 };

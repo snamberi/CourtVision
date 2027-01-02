@@ -223,7 +223,7 @@ describe('the balance over years', () => {
     expect(new Set(career.seasons.map(r => r.cup!.champion)).size).toBeGreaterThan(2);
     expect(avg([0, 1, 2, 3].map(k => [...SCHOOLS].sort((a, b) => b.prestige - a.prestige)[k]).map(s => p[s.id]))).toBeGreaterThan(avg(p));
   });
-  it('rewards work: a careful coach beats the staff, and the staff beats doing nothing', () => {
+  it('rewards work: a careful coach beats the staff, and the staff beats doing nothing', { tags: 'long' }, () => {
     // Three seasons at the same middle school: the wins of the third, and the best eight men it leaves for the fourth.
     const after = (bot: Bot) => {
       const all = [31, 32].map(seed => { let r = start(seed), wins = 0; for (let y = 0; y < 3; y++) { r = year(r, bot); wins = r.rec[r.me][0]; r = stay(r); } return [wins, avg(r.rosters[r.me].map(p => p.o / 10).sort((a, b) => b - a).slice(0, 8))]; });
@@ -232,7 +232,7 @@ describe('the balance over years', () => {
     const none = after('nothing'), staff = after('staff'), good = after('careful');
     expect(good.wins).toBeGreaterThan(staff.wins); expect(staff.wins).toBeGreaterThan(none.wins);
     expect(good.men).toBeGreaterThan(staff.men); expect(staff.men).toBeGreaterThan(none.men + 3);
-  }, 120_000);
+  });
 });
 
 describe('the save', () => {

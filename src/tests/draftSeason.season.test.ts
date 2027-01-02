@@ -20,6 +20,7 @@ function finishSeason(league: League, extras: GMLeagueExtras, seed: number) {
 
 describe('draft season', () => {
   const { league, extras } = generateFullLeague(91, 30, 13, 10, '2026');
+  const next = finishSeason(league, { ...extras, draftWorkouts: { [league.teams[0].teamId]: [extras.draftClass[0].playerId] } }, 5);
 
   it('gives every prospect a deterministic, plausible pre-draft season that tracks talent', () => {
     for (const p of extras.draftClass) {
@@ -43,8 +44,6 @@ describe('draft season', () => {
 
   it('keeps the scouted class for the draft and puts next year\'s class on the board when the season starts', () => {
     const scouted = extras.draftClass.map(p => p.playerId);
-    const withWorkout = { ...extras, draftWorkouts: { [league.teams[0].teamId]: [scouted[0]] } };
-    const next = finishSeason(league, withWorkout, 5);
     expect(next.extras.draftClass.map(p => p.playerId)).toEqual(scouted);
     expect(next.extras.draftWorkouts?.[league.teams[0].teamId]).toEqual([scouted[0]]);
     // No class is invented outside the regular season.
@@ -73,7 +72,6 @@ describe('draft season', () => {
   });
 
   it('plays Summer League after the draft without touching rosters, ratings or season stats', () => {
-    const next = finishSeason(league, extras, 7);
     expect(canPlaySummerLeague(next.league, next.extras)).toBe(false); // draft still open
     const drafted = simEntireDraft(next.league, next.extras);
     expect(canPlaySummerLeague(drafted.league, drafted.extras)).toBe(true);

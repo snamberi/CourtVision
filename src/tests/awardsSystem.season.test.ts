@@ -32,9 +32,13 @@ function playSeason(league: League, seed: number): League {
 
 let season: League;
 let extras: GMLeagueExtras;
+/** The same season after twelve game days. */
+let early: League;
 beforeAll(() => {
   const gen = generateFullLeague(404, 30, 13, 30, '2026');
-  season = playSeason(gen.league, 11);
+  early = gen.league;
+  for (let day = 0; day < 12; day++) early = simulateFullRound(early, 11);
+  season = playSeason(early, 11);
   extras = gen.extras;
 }, 120_000);
 
@@ -111,10 +115,7 @@ describe('eligibility', () => {
     expect(gamesNeeded(82, AWARD_GAMES_SHARE)).toBe(65);
     const byId = new Map(season.teams.flatMap(t => t.seasons.map(s => [s.playerId, s])));
     expect(byId.get(full.mvp!.playerId)!.seasonStats!.gamesPlayed).toBeGreaterThanOrEqual(24);
-    const early = generateFullLeague(405, 30, 13, 30, '2026').league;
-    let mid = early;
-    for (let r = 0; r < 10; r++) mid = simulateFullRound(mid, 3);
-    expect(computeSeasonAwards(mid).minGamesRequired).toBe(gamesNeeded(10, AWARD_GAMES_SHARE));
+    expect(computeSeasonAwards(early).minGamesRequired).toBe(gamesNeeded(12, AWARD_GAMES_SHARE));
   });
 
   it('keeps award settings with the league and repairs malformed ones', () => {
@@ -157,11 +158,8 @@ describe('in-season races', () => {
 
 describe('All-Star Weekend', () => {
   it('picks All-Stars by conference: two backcourt and three frontcourt starters each', () => {
-    const fresh = generateFullLeague(406, 30, 13, 30, '2026').league;
-    let mid = fresh;
-    for (let r = 0; r < 12; r++) mid = simulateFullRound(mid, 5);
-    expect(hasConferenceStructure(mid)).toBe(true);
-    const selected = lockAllStarVoting(mid, 24).allStarWeekend!.voting!.selected!;
+    expect(hasConferenceStructure(early)).toBe(true);
+    const selected = lockAllStarVoting(early, 24).allStarWeekend!.voting!.selected!;
     for (const conf of ['east', 'west'] as const) {
       const mine = selected.filter(w => w.conference === conf);
       expect(mine).toHaveLength(12);

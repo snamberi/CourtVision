@@ -85,7 +85,7 @@ describe('how he turns out', () => {
     const mine = withTurn(p, 'sure', { peak: 64, prime: 30, lasts: 9, fall: 0, ethic: 12, injury: 90 }, 5).development;
     expect(mine).toMatchObject({ course: { peak: 84, fall: 0, sure: true }, peakAge: 30, primeLengthYears: 9, workEthic: 12, injuryRisk: 90 });
   });
-  it('holds over real seasons, with games, practice and summers', () => {
+  it('holds over real seasons, with games, practice and summers', { tags: 'long' }, () => {
     const g = generateFullLeague(5, 4, 12, 8, '2026', { priorSeasons: false });
     let league: League = { ...g.league, settings: { ...g.league.settings, sandboxMode: true } as League['settings'] }, extras = ensureUpcomingDraftClass(league, { ...(g.extras as GMLeagueExtras), draftClass: [] });
     const who = { 'Sure One': 'sure', 'Late One': 'late', 'Bust One': 'bust', 'Flash One': 'flash', 'Steal One': 'steal' } as const, best: Record<string, number[]> = {};
@@ -101,7 +101,7 @@ describe('how he turns out', () => {
     expect(peak('Steal One')).toBeGreaterThan(72);
     expect(best['Late One'][5]).toBeLessThan(53); expect(peak('Late One')).toBeGreaterThan(64);
     expect(best['Flash One'].indexOf(peak('Flash One'))).toBeLessThan(6); expect(best['Flash One'].at(-1)).toBeLessThan(55);
-  }, 60_000);
+  });
 });
 
 describe('a made player', () => {
@@ -267,7 +267,7 @@ describe('in a league with real history', () => {
     const made = buildHistoricalLeague(h, 2015, { realDevelopment: true, difficulty: 'normal', forceRosters: true });
     return { league: { ...made.league, seasonPhase: 'regular_season', settings: { ...made.league.settings, sandboxMode: true } } as League, extras: made.extras };
   };
-  it('drafts the real class the way you left it, with your prospects in it', () => {
+  it('drafts the real class the way you left it, with your prospects in it', { tags: 'long' }, () => {
     const { league, extras } = real(), star = extras.draftClass[0].playerId;
     let next = removeProspects(league, extras, [star]);
     next = addProspect(league, next, plan({ overall: 62, potential: 79 }), '2016');

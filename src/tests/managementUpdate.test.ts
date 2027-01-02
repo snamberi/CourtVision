@@ -48,10 +48,12 @@ describe('coach roster management', () => {
     }
     expect(manageCoachRosters(result.league, result.extras).moves).toEqual([]);
   });
-  it.each(['draft', 'resign_waive', 'free_agency', 'preseason', 'playoffs', 'awards_recap', 'all_star'] as const)('leaves %s rosters alone', phase => {
-    const { league, extras } = fixture(); league.seasonPhase = phase; league.teams[0].seasons = [];
-    const result = manageCoachRosters(league, extras);
-    expect(result.league).toBe(league); expect(result.extras).toBe(extras);
+  it('leaves rosters alone outside the regular season', () => {
+    for (const phase of ['draft', 'resign_waive', 'free_agency', 'preseason', 'playoffs', 'awards_recap', 'all_star'] as const) {
+      const { league, extras } = fixture(); league.seasonPhase = phase; league.teams[0].seasons = [];
+      const result = manageCoachRosters(league, extras);
+      expect(result.league).toBe(league); expect(result.extras).toBe(extras);
+    }
   });
   it('plays games even when a roster stays short (no free agents to sign)', () => {
     const state = fixture(); state.league.teams[0].seasons = state.league.teams[0].seasons.slice(0, 9);
@@ -68,18 +70,20 @@ describe('coach roster management', () => {
 });
 
 describe('two-round draft and trading', () => {
-  it.each([4, 6, 30])('makes exactly two rounds for %i teams; the last manual pick closes the draft', n => {
-    let { league, extras } = draftFixture(n);
-    // Imported third-round rows never create more picks.
-    extras.draftOrder!.push(...league.teams.map(t => t.teamId));
-    expect(currentDraftOrder(league, extras)).toHaveLength(n * 2);
-    const beforeFA = extras.freeAgents.length;
-    for (let i = 0; i < n * 2; i++) { const next = draftOnePick(league, extras); league = next.league; extras = next.extras; }
-    expect(extras.draftPicksMade).toHaveLength(n * 2);
-    expect(extras.draftDayOpen).toBe(false);
-    expect(extras.freeAgents).toHaveLength(beforeFA + 7);
-    expect(extras.draftClass).toHaveLength(0);
-    expect(league.teams.flatMap(t => t.seasons).every(p => (p.draftRound ?? 0) <= 2)).toBe(true);
+  it('makes exactly two rounds for any number of teams; the last manual pick closes the draft', () => {
+    for (const n of [4, 6, 30]) {
+      let { league, extras } = draftFixture(n);
+      // Imported third-round rows never create more picks.
+      extras.draftOrder!.push(...league.teams.map(t => t.teamId));
+      expect(currentDraftOrder(league, extras)).toHaveLength(n * 2);
+      const beforeFA = extras.freeAgents.length;
+      for (let i = 0; i < n * 2; i++) { const next = draftOnePick(league, extras); league = next.league; extras = next.extras; }
+      expect(extras.draftPicksMade).toHaveLength(n * 2);
+      expect(extras.draftDayOpen).toBe(false);
+      expect(extras.freeAgents).toHaveLength(beforeFA + 7);
+      expect(extras.draftClass).toHaveLength(0);
+      expect(league.teams.flatMap(t => t.seasons).every(p => (p.draftRound ?? 0) <= 2)).toBe(true);
+    }
   });
   it('rejects a late pick for the top pick; accepts a balanced package and transfers every asset once', () => {
     const { league: base, extras } = draftFixture();

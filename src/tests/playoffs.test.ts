@@ -101,7 +101,7 @@ import { computeConferenceStandings } from '../simulation/league';
 import { generateFullLeague as genLeague } from '../simulation/leagueGenerator';
 import { simulateRounds as simRounds } from '../simulation/league';
 describe('play-in tournament', () => {
-  it('seeds 7-10 play in, winners fill the 7 and 8 slots, and the bracket follows 1v8/4v5 and 3v6/2v7', () => {
+  it('seeds 7-10 play in, winners fill the 7 and 8 slots, and the bracket follows 1v8/4v5 and 3v6/2v7', { tags: 'long' }, () => {
     const league = simRounds(genLeague(21, 30, 12, 10).league, 10, 3);
     const bracket = generateConferencePlayoffBracket(league);
     const { east } = computeConferenceStandings(league);

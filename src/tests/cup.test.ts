@@ -33,7 +33,7 @@ describe('In-Season Cup', { timeout: 60_000 }, () => {
     expect(setupCup(base).cup).toEqual(cup); // deterministic
   });
 
-  it('plays the knockouts the night the group stage ends, without touching standings', () => {
+  it('plays the knockouts the night the group stage ends, without touching standings', { tags: 'long' }, () => {
     const l = cupNight();
     expect(cupGroupStageComplete(l)).toBe(true);
     const c = l.cup!;
@@ -67,7 +67,7 @@ describe('In-Season Cup', { timeout: 60_000 }, () => {
     expect(short.schedule.filter(g => g.cupGroupId).length).toBeGreaterThan(40);
   });
 
-  it('archives the Cup with the season, credits trophies and draws a new Cup next season', () => {
+  it('archives the Cup with the season, credits trophies and draws a new Cup next season', { tags: 'long' }, () => {
     // The season ends the week after the Cup: what comes later changes nothing for it.
     const l = cupNight(), today = l.schedule.find(g => !g.played)!.round;
     const played = simulateRemainingSeason({ ...l, schedule: l.schedule.filter(g => g.round < today + 7) }, 9);

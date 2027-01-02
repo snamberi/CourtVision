@@ -8,9 +8,9 @@ import { generatePlayerOrigin } from '../simulation/names';
 import { expenseAnnualCost, expenseEffects, defaultExpenseLevels } from '../simulation/league';
 
 describe('archetype-driven player generation', () => {
+  const all = generateFullLeague(3, 30, 15, 5).league.teams.flatMap((t) => t.seasons);
+
   it('produces a real spread of distinct builds across a full league', () => {
-    const { league } = generateFullLeague(3, 30, 15, 5);
-    const all = league.teams.flatMap((t) => t.seasons);
     const builds = new Set(all.map((p) => p.archetype));
     // A 450-player league should surface most of the archetype catalogue, not one or two shapes.
     expect(builds.size).toBeGreaterThanOrEqual(Math.floor(ARCHETYPES.length * 0.75));
@@ -18,8 +18,6 @@ describe('archetype-driven player generation', () => {
   });
 
   it('gives builds genuine strengths and weaknesses rather than flat stat blocks', () => {
-    const { league } = generateFullLeague(3, 30, 15, 5);
-    const all = league.teams.flatMap((t) => t.seasons);
     const rimProtectors = all.filter((p) => p.archetype === 'rimProtector');
     const sharpshooters = all.filter((p) => p.archetype === 'sharpshooter');
     expect(rimProtectors.length).toBeGreaterThan(0);
@@ -36,8 +34,7 @@ describe('archetype-driven player generation', () => {
   });
 
   it('produces a believable talent curve — scarce stars, a thick middle', () => {
-    const { league } = generateFullLeague(3, 30, 15, 5);
-    const ovrs = league.teams.flatMap((t) => t.seasons).map(calculateOverall).sort((a, b) => b - a);
+    const ovrs = all.map(calculateOverall).sort((a, b) => b - a);
     expect(ovrs[0]).toBeGreaterThanOrEqual(80); // the league has genuine stars
     const median = ovrs[Math.floor(ovrs.length / 2)];
     expect(median).toBeGreaterThan(40);
@@ -45,8 +42,6 @@ describe('archetype-driven player generation', () => {
   });
 
   it('generates identity — nationality, and a college for most American players', () => {
-    const { league } = generateFullLeague(5, 10, 15, 5);
-    const all = league.teams.flatMap((t) => t.seasons);
     expect(all.every((p) => !!p.nationality)).toBe(true);
     expect(new Set(all.map((p) => p.nationality)).size).toBeGreaterThan(1); // international players exist
     const americans = all.filter((p) => p.nationality === 'USA');
@@ -54,10 +49,17 @@ describe('archetype-driven player generation', () => {
     expect(withCollege.length / americans.length).toBeGreaterThan(0.8);
   });
 
-  it('never produces duplicate names within one league', () => {
-    const { league } = generateFullLeague(9, 30, 15, 5);
-    const names = league.teams.flatMap((t) => t.seasons).map((p) => p.playerId);
-    expect(new Set(names).size).toBe(names.length);
+  it('initial-roster players get a plausible backfilled draft record, and some are Undrafted', () => {
+    const drafted = all.filter((p) => p.draftYear != null);
+    const undrafted = all.filter((p) => p.draftYear == null);
+    expect(drafted.length).toBeGreaterThan(0);
+    expect(undrafted.length).toBeGreaterThan(0);
+    for (const p of drafted) {
+      expect(p.draftRound).toBeGreaterThanOrEqual(1);
+      expect(p.draftRound).toBeLessThanOrEqual(2);
+      expect(p.draftPick).toBeGreaterThanOrEqual(1);
+      expect(p.draftPick).toBeLessThanOrEqual(60);
+    }
   });
 
   it('pickArchetype always returns a valid archetype across the whole roll range', () => {

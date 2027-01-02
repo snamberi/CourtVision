@@ -20,8 +20,11 @@ const men = [prospect('Good Prospect', 62, 20, true), prospect('Raw Prospect', 4
 const start: League = { ...made.league, rulesSettings: { ...DEFAULT_LEAGUE_RULES, allStarEnabled: false }, frontOffice: undefined, coachingUserTeamId: me, teams: made.league.teams.map(t => t.teamId === me ? { ...t, seasons: [...t.seasons, ...men] } : t) };
 const team = (l: League) => l.teams.find(t => t.teamId === me)!;
 
+/** The same season, over. */
+const after = simulateRemainingSeason(catchUpGLeague(start, me), 9);
+
 describe('your G League team', () => {
-  it('plays its season alongside yours, for the players who are down, and saves little', () => {
+  it('plays its season alongside yours, for the players who are down, and saves little', { tags: 'long' }, () => {
     let l = sendDown(start, me, 'Sent Rookie', true);
     expect(prospectsOf(l, team(l)).map(p => p.playerId).sort()).toEqual(['Good Prospect', 'Raw Prospect', 'Sent Rookie']);
     expect(catchUpGLeague(l, me)).toBe(l);
@@ -55,7 +58,7 @@ describe('your G League team', () => {
     expect(isSentDown(ready, me, 'Sent Rookie')).toBe(false);
   });
   it('gives the same games again for the same squad, and none without a prospect', () => {
-    const after = simulateRemainingSeason(catchUpGLeague(start, me), 9), a = catchUpGLeague(after, me), b = catchUpGLeague(after, me);
+    const a = catchUpGLeague(after, me), b = catchUpGLeague(after, me);
     expect(a.gLeague).toEqual(b.gLeague);
     const none = { ...made.league, schedule: after.schedule };
     expect(catchUpGLeague(none, me)).toBe(none);
@@ -63,7 +66,7 @@ describe('your G League team', () => {
     expect(gLeagueOf({ ...a, season: '2027' }, me)).toBeUndefined();
   });
   it('has a page to call up, send down and follow them', () => {
-    const l = catchUpGLeague(simulateRemainingSeason(catchUpGLeague(start, me), 9), me), change = vi.fn();
+    const l = catchUpGLeague(after, me), change = vi.fn();
     render(<GLeaguePage league={l} teamId={me} onChange={change} onSelectPlayer={() => {}} />);
     expect(document.querySelectorAll('.gl-results li')).toHaveLength(10);
     fireEvent.click(screen.getAllByRole('button', { name: 'Call up' })[0]);

@@ -8,7 +8,7 @@ const player = '00000000-0000-4000-8000-000000000001';
 const other = '00000000-0000-4000-8000-000000000002';
 const owner = '00000000-0000-4000-8000-000000000003';
 
-it('scores Clutch wins once, keeps pass XP separate, and grants the 45-tier track safely across seasons', async () => {
+it('scores Clutch wins once, keeps pass XP separate, and grants the 45-tier track safely across seasons', { tags: 'long' }, async () => {
   const db = new PGlite();
   try {
     await db.exec(`
@@ -117,4 +117,4 @@ it('scores Clutch wins once, keeps pass XP separate, and grants the 45-tier trac
     expect(await pass(true, previous)).toEqual(all);
     expect(await read<number>("select count(*)::int as value from public.reward_receipts where cosmetics ? 'ranked-pass-clock'")).toBe(1);
   } finally { await db.close(); }
-}, 35_000);
+});

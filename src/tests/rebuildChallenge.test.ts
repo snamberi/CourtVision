@@ -17,13 +17,13 @@ const record = (season: string, teamId: string, wins: number, finish: PlayoffFin
 const withHistory = (config: RebuildChallengeConfig, rows: FranchiseHistoryRecord[]): League => ({ teams: [], schedule: [], settings: { sandboxMode: false } as League['settings'], rebuildChallenge: config, franchiseHistory: rows });
 
 describe('Rebuild Challenge', () => {
-  it('every scenario starts: the team is in that season\'s real league', async () => {
+  it('every scenario starts: the team is in that season\'s real league', { tags: 'long' }, async () => {
     const h = await loadHistoryForTests();
     for (const sc of SCENARIOS) {
       const built = buildHistoricalLeague(h, sc.startYear, { realDevelopment: true, difficulty: 'normal', seed: 1 });
       expect(built.league.teams.some(t => t.teamId === sc.team), `${sc.id}: ${sc.team} in ${sc.startYear}`).toBe(true);
     }
-  }, 120_000);
+  });
 
   it('scores seasons, stars and the title; runs out of time; history before the start does not count', () => {
     const config = { id: 'bulls99', teamId: 'CHI', startSeason: '1998', seasons: 6 };
@@ -57,7 +57,7 @@ describe('Rebuild Challenge', () => {
     expect(loadRebuildRecords().lakers17.attempts).toBe(1);
   });
 
-  it('a real season of Life After Michael counts as season one', async () => {
+  it('a real season of Life After Michael counts as season one', { tags: 'long' }, async () => {
     const h = await loadHistoryForTests();
     const built = buildHistoricalLeague(h, 1998, { realDevelopment: true, difficulty: 'normal', seed: 7 });
     let league: League = { ...ensureFrontOffice(shortSeason(initializeCoaching(built.league, 'CHI')), 'CHI'), rebuildChallenge: { id: 'bulls99', teamId: 'CHI', startSeason: built.league.season!, seasons: 6 } };
@@ -67,5 +67,5 @@ describe('Rebuild Challenge', () => {
     expect(p.results).toHaveLength(1);
     expect(p.results[0].wins + p.results[0].losses).toBeGreaterThanOrEqual(12);
     expect(p.seasonNumber).toBe(p.status === 'active' ? 2 : 1);
-  }, 300_000);
+  });
 });

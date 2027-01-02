@@ -16,8 +16,14 @@ built yet** below, not faked.
 npm install
 npm run dev       # local dev server
 npm run build     # production build (tsc -b && vite build)
-npx vitest run --maxWorkers=2 --testTimeout=20000
+npm run test:quick   # everyday changes: everything but the season-long tests
+npm run test:quick -- --changed   # only the tests your uncommitted changes can reach
+npm test             # every test: always run this before a release
 ```
+
+A test that plays seasons or opens the whole game gets `{ tags: 'long' }`. A file whose set-up plays a season
+is named `*.season.test.ts`. The quick run leaves both out, `npm test` runs them.
+To need a finished season, use `shortSeason()` from `src/tests/helpers` instead of 82 games.
 
 ## What's actually implemented
 

@@ -5,7 +5,7 @@ import { cardPool } from '../hunt/cards';
 import { ghostFromRun, validGhost, playPvp, eloDelta, type Ghost } from '../hunt/pvp';
 
 describe('League Hunt PvP', () => {
-  it('plays a seeded best-of-seven between two ghosts', async () => {
+  it('plays a seeded best-of-seven between two ghosts', { tags: 'long' }, async () => {
     const h = await loadHistoryForTests();
     const pool = [...cardPool(h).byId.values()].sort((a, b) => b.ovr - a.ovr);
     const make = (from: number): Ghost => ({ squad: pool.slice(from, from + 6).map(c => c.id), items: [], boosts: [], growth: { star: 0, sixth: 0, chemistry: 0, coach: 0 }, training: {}, reached: 10 });
@@ -27,7 +27,7 @@ describe('League Hunt PvP', () => {
     expect(won).toBeGreaterThanOrEqual(5);
     // Only finished runs with a full squad make a ghost.
     expect(ghostFromRun(newRun(h, 1))).toBeNull();
-  }, 120_000);
+  });
 
   it('Elo', () => {
     expect(eloDelta(1000, 1000, true)).toBe(16);

@@ -51,7 +51,7 @@ async function play() {
 }
 
 describe('god mode in the real game', () => {
-  it('shows the header, then takes a team, decides a game, follows a player, heals and edits a box score', async () => {
+  it('shows the header, then takes a team, decides a game, follows a player, heals and edits a box score', { tags: 'long' }, async () => {
     localStorage.removeItem(FIRST_GAME_KEY);
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: /Franchise/ }, wait));
@@ -118,5 +118,5 @@ describe('god mode in the real game', () => {
     await waitFor(() => expect(played().at(-1)!.getAttribute('aria-label')).toMatch(/133.*101/), wait);
     const nowWon = /You won/.test(played().at(-1)!.getAttribute('aria-label')!);
     expect(wins() === record).toBe(nowWon === mineWon);
-  }, 170_000);
+  });
 });

@@ -6,15 +6,17 @@ import { generateFullLeague } from '../simulation/leagueGenerator';
 import { simulateRemainingSeason } from '../simulation/league';
 import { DEFAULT_LEAGUE_RULES } from '../simulation/leagueRules';
 import { generateConferencePlayoffBracket } from '../simulation/playoffs';
+import { shortSeason } from './helpers/shortSeason';
 
 // The live game keeps drawing until it is taken off the page.
 afterEach(cleanup);
 
 describe('your playoff series', () => {
-  it('shows your series and plays to your next game live', () => {
-    const { league: g } = generateFullLeague(55, 30, 13, 20, '2026');
-    const league = simulateRemainingSeason({ ...g, rulesSettings: { ...DEFAULT_LEAGUE_RULES, allStarEnabled: false } }, 2);
-    const bracket = generateConferencePlayoffBracket(league);
+  const { league: g } = generateFullLeague(55, 30, 13, 20, '2026');
+  const league = simulateRemainingSeason(shortSeason({ ...g, rulesSettings: { ...DEFAULT_LEAGUE_RULES, allStarEnabled: false } }, 8), 2);
+  const bracket = generateConferencePlayoffBracket(league);
+
+  it('shows your series and plays to your next game live', { tags: 'long' }, () => {
     const me = bracket.rounds[0][2].teamAId!;
     const onBracket = vi.fn();
     const { rerender } = render(<PlayoffsPage league={league} onChange={() => {}} bracket={bracket} onBracketChange={onBracket} controlledTeamId={me} />);
@@ -30,9 +32,7 @@ describe('your playoff series', () => {
   });
 
   it('fills in game by game, and the last one of a tied series gets its own stage', () => {
-    const { league: g } = generateFullLeague(55, 30, 13, 20, '2026');
-    const league = simulateRemainingSeason({ ...g, rulesSettings: { ...DEFAULT_LEAGUE_RULES, allStarEnabled: false } }, 2);
-    const bracket = generateConferencePlayoffBracket(league), me = bracket.rounds[0][2].teamAId!, them = bracket.rounds[0][2].teamBId!;
+    const me = bracket.rounds[0][2].teamAId!, them = bracket.rounds[0][2].teamBId!;
     const game = (won: boolean, seed: number) => { const r = league.schedule[0].result!; return { ...r, seed, homeTeamId: me, awayTeamId: them, homeScore: won ? 110 : 90, awayScore: 100, homeBox: { ...r.homeBox, teamId: me }, awayBox: { ...r.awayBox, teamId: them } }; };
     const series = (wins: boolean[]) => ({ ...bracket, rounds: bracket.rounds.map((round, i) => i ? round : round.map((s, j) => j !== 2 ? s : { ...s, teamAWins: wins.filter(Boolean).length, teamBWins: wins.filter(w => !w).length, games: wins.map(game) })) });
     const page = (wins: boolean[]) => <PlayoffsPage league={league} onChange={() => {}} bracket={series(wins)} onBracketChange={() => {}} controlledTeamId={me} />;

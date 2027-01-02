@@ -24,7 +24,7 @@ describe('the header games list', () => {
     expect([next.homeTeamId, next.awayTeamId]).toContain(team);
   });
 
-  it('gives a win chance that matches how often the engine really gives that game to the home team', () => {
+  it('gives a win chance that matches how often the engine really gives that game to the home team', { tags: 'long' }, () => {
     const next = nextGameFor(fresh, team, null)!;
     const input = next.input()!;
     const chance = pregameHomeChance(input);

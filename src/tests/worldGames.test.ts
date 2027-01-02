@@ -153,7 +153,7 @@ describe('World Games in a league', () => {
 import { buildHistoricalLeague } from '../history/historicalLeague';
 
 describe('World Games in a real league', () => {
-  it('gives real players their national team and their real medals from before the start', () => {
+  it('gives real players their national team and their real medals from before the start', { tags: 'long' }, () => {
     const { league } = buildHistoricalLeague(h, 2016, { realDevelopment: true, difficulty: 'normal', seed: 1, allPlayers: true });
     const all = [...league.teams.flatMap(t => t.seasons), ...(league.retiredPlayers ?? []).map(r => r.finalSeasonData).filter(Boolean)] as import('../simulation/types').PlayerSeason[];
     const find = (name: string) => all.find(p => p.playerId === name);
@@ -163,7 +163,7 @@ describe('World Games in a real league', () => {
     expect(find('Michael Jordan')?.worldGames?.[0]).toMatchObject({ year: 1992, medal: 'gold', real: true });
     // Nothing from after the league began.
     expect(all.flatMap(p => p.worldGames ?? []).every(m => m.year <= 2016)).toBe(true);
-  }, 120_000);
+  });
 });
 
 import { countryCards, modeTeams, myPool, modeScore, MODE_GAMES } from '../worldGames/mode';

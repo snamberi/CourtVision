@@ -85,7 +85,7 @@ describe('parallel game days', () => {
     expect(played.schedule.some((g) => g.played)).toBe(true);
   });
 
-  it('Auto Play on engine workers ends the season in exactly the same state', async () => {
+  it('Auto Play on engine workers ends the season in exactly the same state', { tags: 'long' }, async () => {
     const { league, extras } = generateFullLeague(31, 8, 13, 8, '2026');
     const teamId = league.teams[0].teamId;
     const seq = autoPlayOneSeason(league, extras, teamId, DEFAULT_AWARD_SETTINGS, 1000);
@@ -95,7 +95,7 @@ describe('parallel game days', () => {
     expect(canonical(par.league)).toBe(canonical(seq.league));
     expect(canonical(par.extras)).toBe(canonical(seq.extras));
     expect(par.summary).toEqual(seq.summary);
-  }, 60_000);
+  });
 });
 
 describe('training copies', () => {

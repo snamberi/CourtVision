@@ -13,23 +13,25 @@ function counts(schedule: ScheduledGame[]) {
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `T${i}`);
 
 describe('season schedule with an odd number of teams', () => {
-  it.each([[29, 82], [15, 82], [9, 30], [5, 12], [31, 58], [7, 4]])('%i teams, %i games: everyone plays the full slate', (n, g) => {
-    const schedule = generateSeasonSchedule(ids(n), g);
-    const { games, home } = counts(schedule);
-    expect(games.size).toBe(n);
-    for (const id of ids(n)) {
-      expect(games.get(id)).toBe(g);
-      expect(Math.abs(2 * (home.get(id) ?? 0) - g)).toBeLessThanOrEqual(2); // home and away within a game or so
+  it('everyone plays the full slate, for any number of teams and games', () => {
+    for (const [n, g] of [[29, 82], [15, 82], [9, 30], [5, 12], [31, 58], [7, 4]]) {
+      const schedule = generateSeasonSchedule(ids(n), g);
+      const { games, home } = counts(schedule);
+      expect(games.size).toBe(n);
+      for (const id of ids(n)) {
+        expect(games.get(id)).toBe(g);
+        expect(Math.abs(2 * (home.get(id) ?? 0) - g)).toBeLessThanOrEqual(2); // home and away within a game or so
+      }
+      // No team plays twice on one game day, rounds run in order, ids are unique.
+      const byRound = new Map<number, string[]>();
+      for (const x of schedule) byRound.set(x.round, [...(byRound.get(x.round) ?? []), x.homeTeamId, x.awayTeamId]);
+      for (const teams of byRound.values()) expect(new Set(teams).size).toBe(teams.length);
+      expect(schedule.every((x, i) => i === 0 || schedule[i - 1].round <= x.round)).toBe(true);
+      expect(new Set(schedule.map(x => x.id)).size).toBe(schedule.length);
+      expect(schedule.every(x => x.homeTeamId !== x.awayTeamId)).toBe(true);
+      // Game days stay packed: about as few as a sit-out-each-round league allows.
+      expect(schedule.at(-1)!.round + 1).toBeLessThanOrEqual(Math.ceil(g * n / (n - 1)) + 3);
     }
-    // No team plays twice on one game day, rounds run in order, ids are unique.
-    const byRound = new Map<number, string[]>();
-    for (const x of schedule) byRound.set(x.round, [...(byRound.get(x.round) ?? []), x.homeTeamId, x.awayTeamId]);
-    for (const teams of byRound.values()) expect(new Set(teams).size).toBe(teams.length);
-    expect(schedule.every((x, i) => i === 0 || schedule[i - 1].round <= x.round)).toBe(true);
-    expect(new Set(schedule.map(x => x.id)).size).toBe(schedule.length);
-    expect(schedule.every(x => x.homeTeamId !== x.awayTeamId)).toBe(true);
-    // Game days stay packed: about as few as a sit-out-each-round league allows.
-    expect(schedule.at(-1)!.round + 1).toBeLessThanOrEqual(Math.ceil(g * n / (n - 1)) + 3);
   });
 
   it('odd teams and odd games: one team plays one fewer, the rest the full slate', () => {

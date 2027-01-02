@@ -11,7 +11,7 @@ import { generateNewsFeed } from '../simulation/news';
 import { autoPlayOneSeason } from '../simulation/autoPlay';
 import { DEFAULT_AWARD_SETTINGS } from '../components/LeagueSettingsPage';
 
-const { league: generated, extras } = generateFullLeague(71, 30, 13, 40, '2026');
+const { league: generated, extras } = generateFullLeague(71, 30, 13, 20, '2026');
 // No All-Star break in the way: these tests are about the deadline.
 const base: League = { ...generated, rulesSettings: { ...DEFAULT_LEAGUE_RULES, allStarEnabled: false } };
 const me = base.teams[0].teamId;
@@ -61,7 +61,7 @@ describe('Trade Deadline Day', () => {
     expect(isTradeDeadlinePassed(morning)).toBe(false);
   });
 
-  it('runs a 9-to-3 clock: rumors, calls, AI deals, then trading locks', () => {
+  it('runs a 9-to-3 clock: rumors, calls, AI deals, then trading locks', { tags: 'long' }, () => {
     const opened = openDeadlineDay(morning, extras, me, 11);
     const d = opened.league.deadlineDay!;
     expect(d.status).toBe('open');
@@ -107,7 +107,7 @@ describe('Trade Deadline Day', () => {
     expect(deadlineNews(done)[0].headline).toMatch(/^(BLOCKBUSTER|DEADLINE DEAL): .+ send .+ to .+ for .+\.$/);
   });
 
-  it('logs your own deals with the hour, and is deterministic', () => {
+  it('logs your own deals with the hour, and is deterministic', { tags: 'long' }, () => {
     const opened = openDeadlineDay(morning, extras, me, 3);
     const two = runToDeadline(opened.league, opened.extras, me, 3);
     const again = runToDeadline(openDeadlineDay(morning, extras, me, 3).league, opened.extras, me, 3);
@@ -132,12 +132,12 @@ describe('Trade Deadline Day', () => {
     expect(validateTrade(locked.league, locked.extras, offer).valid).toBe(false);
   });
 
-  it('Auto Play plays straight through a scheduled Deadline Day', () => {
+  it('Auto Play plays straight through a scheduled Deadline Day', { tags: 'long' }, () => {
     const g = generateFullLeague(71, 8, 12, 14, '2026'), you = g.league.teams[0].teamId;
     const due = scheduleDeadlineDay({ ...g.league, rulesSettings: base.rulesSettings }, you);
     expect(due.deadlineDay?.status).toBe('upcoming');
     const result = autoPlayOneSeason(due, g.extras, you, DEFAULT_AWARD_SETTINGS, 9);
     expect(result.league.season).not.toBe(base.season);
     expect(result.league.franchiseHistory?.some(r => r.season === base.season)).toBe(true);
-  }, 60_000);
+  });
 });

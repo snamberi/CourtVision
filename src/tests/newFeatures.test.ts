@@ -27,7 +27,7 @@ describe('Rivalry Week', () => {
     expect(hype).toBeGreaterThanOrEqual(0); expect(hype).toBeLessThanOrEqual(100);
   });
 
-  it('calls a trash-talk press conference, lets the answer raise the hype, and applies the fallout once played', () => {
+  it('calls a trash-talk press conference, lets the answer raise the hype, and applies the fallout once played', { tags: 'long' }, () => {
     let l = collectPress(base, me);
     const first = l.rivalryWeek!.games[0];
     const mine = l.schedule.filter(g => g.homeTeamId === me || g.awayTeamId === me);
@@ -48,7 +48,7 @@ describe('Rivalry Week', () => {
     expect(idx).toBeGreaterThanOrEqual(0);
     // Stable once settled.
     expect(collectPress(l, me)).toBe(l);
-  }, 60000);
+  });
 });
 
 describe('Chemistry web', () => {

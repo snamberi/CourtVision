@@ -15,7 +15,7 @@ describe('personalities and morale', () => {
     expect(types.size).toBeGreaterThanOrEqual(5);
   });
 
-  it('a buried, established player on a losing team asks for a trade once, and it makes news in his history', () => {
+  it('a buried, established player on a losing team asks for a trade once, and it makes news in his history', { tags: 'long' }, () => {
     const { league: base, extras } = generateFullLeague(32, 30, 13, 30, '2026');
     let league: League = { ...simulateRounds(base, 20, 5), seasonPhase: 'regular_season' };
     // The worst record among teams whose best player is established (60+ OVR).
@@ -44,7 +44,7 @@ describe('personalities and morale', () => {
       const adj = moraleContractAdjustment(after, team.teamId, true);
       expect(adj.refuses).toBeTruthy();
     }
-  }, 60_000);
+  });
 
   it('players remember teams that moved them when they did not ask to leave', () => {
     const { league, extras } = generateFullLeague(33, 30, 13, 10, '2026');

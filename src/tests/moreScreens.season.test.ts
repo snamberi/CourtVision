@@ -9,12 +9,37 @@ import { buildReel, drawReel, reelLength, SCENE_MS } from '../recap/reel';
 import { recentForm, heatOf, FORM_GAMES } from '../simulation/form';
 import { perGameAverages } from '../simulation/careerStats';
 import { tradeMood } from '../simulation/tradeMood';
+import { shortSeason } from './helpers/shortSeason';
 
 const { league: g, extras } = generateFullLeague(44, 30, 13, 30, '2026');
-const played = simulateRemainingSeason({ ...g, rulesSettings: { ...DEFAULT_LEAGUE_RULES, allStarEnabled: false } }, 3);
+const played = simulateRemainingSeason(shortSeason({ ...g, rulesSettings: { ...DEFAULT_LEAGUE_RULES, allStarEnabled: false } }), 3);
 const done = simulateFullPlayoffs(generateConferencePlayoffBracket(played), played, 4);
 const league = { ...done.league, playoffBracket: done.bracket, seasonPhase: 'awards_recap' as const };
 const champ = done.bracket.championTeamId!;
+
+describe('Year in Review', () => {
+  it('tells the champion\'s story, with moments, a grade and a draft board', () => {
+    const r = buildYearInReview(league, extras, champ, computeSeasonAwards(league))!;
+    expect(r.finish).toBe('Champion');
+    expect(r.wins + r.losses).toBe(league.schedule.filter(x => x.homeTeamId === champ || x.awayTeamId === champ).length);
+    expect(r.seasonYear).toBe('2026-27');
+    expect(r.story.at(-1)!.text).toMatch(/champions/);
+    expect(r.story.some(b => b.title === 'Finals' && b.tone === 'up')).toBe(true);
+    expect(r.moments.length).toBeGreaterThanOrEqual(3);
+    expect(r.grade.parts).toHaveLength(4);
+    expect(r.grade.letter).toMatch(/^[A-DF][+-]?$/);
+    expect(r.league.find(l => l.label === 'Champion')?.text).toBe(league.teams.find(t => t.teamId === champ)!.name);
+    for (const d of r.draft) expect(d.classRank).toBeGreaterThan(0);
+  });
+
+  it('grades a champion above a team that missed the playoffs', () => {
+    const a = buildYearInReview(league, extras, champ)!;
+    // A team outside the bracket and the play-in.
+    const b = league.teams.map(t => buildYearInReview(league, extras, t.teamId)!).find(r => r.finish === 'Missed Playoffs')!;
+    expect(b.finish).toBe('Missed Playoffs');
+    expect(a.grade.parts[1].score).toBeGreaterThan(b.grade.parts[1].score);
+  });
+});
 
 describe('season reel', () => {
   it('builds the scenes of the champion\'s season, about 20 seconds long', () => {

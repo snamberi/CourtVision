@@ -172,7 +172,7 @@ describe('historical NBA league (2016-17 start)', () => {
     expect(() => buildHistoricalLeague(h, 2026, { realDevelopment: true, difficulty: 'normal' })).toThrow();
   }, 120_000);
 
-  it('the earliest start (1946-47 BAA, 11 teams) plays a full season, playoffs, draft and rollover', () => {
+  it('the earliest start (1946-47 BAA, 11 teams) plays a full season, playoffs, draft and rollover', { tags: 'long' }, () => {
     const { league, extras } = buildHistoricalLeague(h, 1946, { realDevelopment: true, difficulty: 'normal', seed: 9 });
     const r = autoPlayOneSeason(league, extras, league.teams[0].teamId, DEFAULT_AWARD_SETTINGS, 1946);
     expect(r.league.season).toBe('1947');
@@ -182,5 +182,5 @@ describe('historical NBA league (2016-17 start)', () => {
     const drafted = r.league.teams.flatMap(t => t.seasons).filter(p => p.draftYear === '1947');
     expect(drafted.length).toBeGreaterThan(0);
     expect(drafted.every(p => p.real)).toBe(true); // the real 1947 draft class
-  }, 120_000);
+  });
 });

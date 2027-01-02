@@ -39,7 +39,7 @@ it('sends a draft class, for god mode leagues only', () => {
   expect(next.draftClass[0].scoutedPotential).toBe(Math.round(extras.draftClass[0].scoutedPotential));
 });
 
-it('sends a whole custom league and plays it, off the boards', () => {
+it('sends a whole custom league and plays it, off the boards', { tags: 'long' }, () => {
   const custom = { ...league, teams: league.teams.map((t, i) => i ? t : { ...t, name: 'Tbilisi Titans', identity: { ...resolveTeamIdentity(t), abbreviation: 'TBT', primary: '#aa0011' } }) };
   const code = shareLeague(custom, { ...extras, capSettings: { ...extras.capSettings, salaryCap: 200_000_000 } }, 'Titans world'), got = readShare(code);
   console.log('league', code.length);

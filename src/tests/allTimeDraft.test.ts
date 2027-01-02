@@ -8,7 +8,7 @@ import { initializeCoaching } from '../simulation/staffManagement';
 import { shortSeason } from './helpers/shortSeason';
 
 describe('All-Time Draft', () => {
-  it('drafts 13 rounds snake-style, fills needs, and builds a playable league', async () => {
+  it('drafts 13 rounds snake-style, fills needs, and builds a playable league', { tags: 'long' }, async () => {
     const h = await loadHistoryForTests();
     const pool = draftPool(h);
     expect(new Set(pool.map(c => c.playerId)).size).toBe(pool.length); // every player once
@@ -55,5 +55,5 @@ describe('All-Time Draft', () => {
     expect(r.league.franchiseHistory?.length).toBe(1);
     const champ = r.league.franchiseHistory![0].championTeamId;
     expect(champ).toBeTruthy();
-  }, 300_000);
+  });
 });

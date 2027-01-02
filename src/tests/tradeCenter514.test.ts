@@ -81,7 +81,7 @@ describe('Find me a trade', () => {
     }
     expect(found).toBeGreaterThan(5);
   });
-  it('never sells a star for a pile of bench players, and never suggests a deal that is bad for you', () => {
+  it('never sells a star for a pile of bench players, and never suggests a deal that is bad for you', { tags: 'long' }, () => {
     const stars = league.teams.flatMap(t => t.seasons.map(p => ({ p, t: t.teamId }))).sort((a, b) => displayOverall(b.p) - displayOverall(a.p)).slice(0, 25);
     let shown = 0;
     for (const mine of league.teams.filter((_, i) => i % 5 === 0)) {

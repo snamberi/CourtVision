@@ -4,7 +4,7 @@ import { runBatchSimulation } from '../simulation/engine/batchSimulate';
 import { DEFAULT_GAME_SETTINGS } from '../simulation/types';
 
 describe('team chemistry', () => {
-  it('a high-chemistry team produces fewer turnovers for its focus player than an identical low-chemistry team', () => {
+  it('a high-chemistry team produces fewer turnovers for its focus player than an identical low-chemistry team', { tags: 'long' }, () => {
     const homeHighChem = { ...buildDemoTeam('HOME', 'Home'), chemistry: 95 };
     const homeLowChem = { ...buildDemoTeam('HOME', 'Home'), chemistry: 10 };
     const away = buildDemoTeam('AWAY', 'Away');
@@ -20,7 +20,7 @@ describe('team chemistry', () => {
 
     // The effect is small next to game-to-game noise, so it needs a large sample.
     expect(highResult.tov).toBeLessThan(lowResult.tov);
-  }, 40000);
+  });
 
   it('disabling team chemistry makes high vs low chemistry produce identical results', () => {
     const homeHighChem = { ...buildDemoTeam('HOME', 'Home'), chemistry: 95 };
