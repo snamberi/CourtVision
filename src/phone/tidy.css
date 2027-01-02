@@ -44,7 +44,7 @@ html:is(.phone, .desk):not(#_) {
     & input[type=range] { height: 32px; }
 
     /* Tabs and filters: one row that slides, a finger tall. */
-    & :is([role=tablist]:not(.ph-segments, .ph-tidy-parts, .watch-game *), .stats-view-toggle, .settings-navigation, .section-links, .ranked-tabs, .holiday-event-tabs, .decade-tabs, .find-positions, .tab-row, .filter-row, .chip-row) { display: flex; flex-wrap: nowrap; gap: 6px; max-width: 100%; margin: 0 0 10px; padding: 0; overflow-x: auto; border: 0; border-radius: 0; background: none; scrollbar-width: none;
+    & :is([role=tablist]:not(.ph-segments, .ph-tidy-parts, .watch-game *), .stats-view-toggle, .settings-navigation, .section-links:where(html.phone *), .ranked-tabs, .holiday-event-tabs, .decade-tabs, .find-positions, .tab-row, .filter-row, .chip-row) { display: flex; flex-wrap: nowrap; gap: 6px; max-width: 100%; margin: 0 0 10px; padding: 0; overflow-x: auto; border: 0; border-radius: 0; background: none; scrollbar-width: none;
       & > button { flex: none; min-height: 40px; padding: 0 14px; border: 1px solid var(--menu-line); border-radius: 20px; background: var(--menu-surface); color: var(--menu-muted); font: 600 14px/1.2 var(--menu-font); white-space: nowrap; }
       & > button:is(.active, .selected, [aria-pressed=true], [aria-selected=true], [aria-current]) { border-color: var(--menu-accent); background: var(--menu-accent); color: var(--menu-on-accent); } }
 

@@ -21,7 +21,7 @@ function Harness({ start = 'trade', me = owner.teamId, sandbox = false, league: 
   return <><nav>{(['trade', 'tradeFind', 'tradeOffers', 'tradeBlock', 'tradeRumors'] as const).map(p => <button key={p} onClick={() => setPart(p)}>go {p}</button>)}</nav>
     <TradeCenter part={part} onPart={setPart} league={s.league} extras={s.extras} controlledTeamId={me} sandboxMode={sandbox} onSelectPlayer={vi.fn()} onChange={(league, extras) => { setS({ league, extras }); onState?.({ league, extras }); }} /></>;
 }
-const box = (id: string) => screen.getByRole('checkbox', { name: `Include ${id} in trade` });
+const box = (id: string) => screen.getByRole('button', { name: new RegExp(`^(Put|Take) ${id} (in|out of) the trade$`) });
 
 afterEach(cleanup);
 describe('the Trade Center', () => {
@@ -44,8 +44,8 @@ describe('the Trade Center', () => {
     fireEvent.click(screen.getByText('go tradeRumors'));
     expect(screen.getByRole('list', { name: "This week's rumors" })).toBeTruthy();
     fireEvent.click(screen.getByText('go trade'));
-    expect((box(id) as HTMLInputElement).checked).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Three or four teams' }));
+    expect(box(id).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Trade with three or four teams' }));
     expect(screen.getByRole('button', { name: 'Propose deal' })).toBeTruthy();
   });
   it('shows who is on the phone, and a lowball costs trust', () => {
@@ -53,7 +53,7 @@ describe('the Trade Center', () => {
     const partner = rest.find(t => t.teamId === (screen.getByRole('combobox', { name: 'Trade partner' }) as HTMLSelectElement).value)!;
     expect(screen.getByRole('region', { name: /general manager/ }).textContent).toMatch(/Wants.*Off limits/);
     fireEvent.click(box(ranked(owner).at(-1)!.playerId)); fireEvent.click(box(ranked(partner)[0].playerId));
-    fireEvent.click(screen.getByRole('button', { name: 'Propose Trade' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Propose trade' }));
     expect(screen.getAllByText(/off limits|serious offer/i).length).toBeGreaterThan(0);
   });
   it('lets you overpay, warns you first, and shows the reactions', () => {
@@ -62,7 +62,7 @@ describe('the Trade Center', () => {
     const partner = rest.find(t => t.teamId === (screen.getByRole('combobox', { name: 'Trade partner' }) as HTMLSelectElement).value)!;
     fireEvent.click(box(ranked(owner)[0].playerId)); fireEvent.click(box(ranked(partner).at(-1)!.playerId));
     expect(screen.getByText(/You'd give up clearly more/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Propose Trade' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Propose trade' }));
     expect(last!.league.teams.find(t => t === last!.league.teams.find(x => x.teamId === partner.teamId))!.seasons.some(p => p.playerId === ranked(owner)[0].playerId)).toBe(true);
     const reactions = within(screen.getByRole('region', { name: 'Reactions to your latest trade' }));
     for (const who of ['Fans', 'Locker room', 'Owner']) expect(reactions.getByText(who)).toBeTruthy();
@@ -75,7 +75,7 @@ describe('the Trade Center', () => {
     const result = screen.getByRole('region', { name: `Trades for ${wanted}` });
     expect(within(result).getAllByText('You send').length).toBeGreaterThan(0);
     fireEvent.click(within(result).getAllByRole('button', { name: 'Haggle over it' })[0]);
-    expect((box(wanted) as HTMLInputElement).checked).toBe(true);
+    expect(box(wanted).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Ask for a little more' }));
     fireEvent.click(screen.getByText('go tradeFind'));
     fireEvent.click(within(screen.getByRole('region', { name: `Trades for ${wanted}` })).getAllByRole('button', { name: 'Make this trade' })[0]);
@@ -98,16 +98,16 @@ describe('the Trade Center', () => {
   it('only god mode can force a trade: two teams, any two teams, three teams, after the deadline', () => {
     const late: League = { ...made.league, schedule: made.league.schedule.map(g => ({ ...g, played: true })), seasonPhase: 'regular_season' };
     const plain = render(<Harness league={late} />);
-    expect(screen.queryByRole('button', { name: 'Force trade' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Force this trade' })).toBeNull();
     plain.unmount();
     let last: { league: League; extras: GMLeagueExtras } | undefined;
     render(<Harness league={late} sandbox onState={s => { last = s; }} />);
     const partner = rest.find(t => t.teamId === (screen.getByRole('combobox', { name: 'Trade partner' }) as HTMLSelectElement).value)!, star = ranked(partner)[0].playerId;
     fireEvent.click(box(ranked(owner).at(-1)!.playerId)); fireEvent.click(box(star));
-    expect((screen.getByRole('button', { name: 'Propose Trade' }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Force trade' }));
+    expect((screen.getByRole('button', { name: 'Propose trade' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Force this trade' }));
     expect(last!.league.teams.find(t => t.teamId === owner.teamId)!.seasons.some(p => p.playerId === star)).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Three or four teams' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Trade with three or four teams' }));
     const [b, c] = last!.league.teams.filter(t => t.teamId !== owner.teamId), theirs = ranked(b)[1].playerId, mine = ranked(last!.league.teams.find(t => t.teamId === owner.teamId)!).at(-1)!.playerId;
     fireEvent.change(screen.getByRole('combobox', { name: `Send ${theirs}` }), { target: { value: owner.teamId } });
     fireEvent.change(screen.getByRole('combobox', { name: `Send ${mine}` }), { target: { value: c.teamId } });

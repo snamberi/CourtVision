@@ -15,7 +15,7 @@ describe('court viewer controls',()=>{
   const {container}=render(<WatchGame {...props} onBoxScore={onBoxScore}/>);
   expect(screen.getByTestId('watch-home-score').textContent).toBe('0');
   expect(container.querySelectorAll('.court-player')).toHaveLength(10);
-  fireEvent.click(screen.getByRole('button',{name:'Pause'}));expect(screen.getByText('PAUSED')).toBeTruthy();
+  fireEvent.click(screen.getAllByRole('button',{name:'Pause'})[0]);expect(screen.getByText('PAUSED')).toBeTruthy();
   fireEvent.change(screen.getByLabelText('Playback speed'),{target:{value:'4'}});expect((screen.getByLabelText('Playback speed') as HTMLSelectElement).value).toBe('4');
   fireEvent.click(screen.getByRole('button',{name:'Next Possession'}));
   expect(screen.getByTestId('watch-home-score').textContent).toBe(String(props.game.possessionLog[0].homeScoreAfter));
@@ -29,7 +29,7 @@ describe('court viewer controls',()=>{
  });
  it('shows the TV score bug and only charts shots that have already happened',()=>{
   const props=fixture();const {container}=render(<WatchGame {...props} onBoxScore={()=>{}}/>);
-  fireEvent.click(screen.getByRole('button',{name:'Pause'}));
+  fireEvent.click(screen.getAllByRole('button',{name:'Pause'})[0]);
   expect(screen.getByTestId('court-score-bug')).toBeTruthy();
   expect(container.querySelector('[data-testid="court-shot-chart"]')).toBeNull();
   fireEvent.click(screen.getByLabelText('Shot chart'));
@@ -55,12 +55,13 @@ describe('court viewer controls',()=>{
  });
 });
 
-it('starts in broadcast and remembers camera and zoom choices',()=>{
+it('shows the whole court first on a computer and remembers camera and zoom choices',()=>{
  localStorage.removeItem('cv-court-camera');
  const {container}=render(<WatchGame {...fixture()} onBoxScore={()=>{}}/>);
  const view=()=>container.querySelector('.watch-court')!.getAttribute('viewBox');
+ expect(screen.getByRole('button',{name:'Full court'}).getAttribute('aria-pressed')).toBe('true');
+ fireEvent.click(screen.getByRole('button',{name:'Broadcast'}));
  const broadcast=view();
- expect(screen.getByRole('button',{name:'Broadcast'}).getAttribute('aria-pressed')).toBe('true');
  fireEvent.change(screen.getByLabelText('Camera zoom'),{target:{value:'110'}});
  expect(localStorage.getItem('cv-watch-zoom')).toBe('1.1');
  expect(view()).not.toBe(broadcast);

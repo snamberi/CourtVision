@@ -10,7 +10,7 @@ const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(n,
 export const MAX_ZOOM = 2;
 export const limitZoom = (n: number) => Number.isFinite(n) ? clamp(n, .9, MAX_ZOOM) : 1;
 function cameraWidth(mode: CourtCamera, zoom: number) {
-  if (mode === 'full') return 1184;
+  if (mode === 'full') return 1104;
   return mode === 'follow' ? 846 - (limitZoom(zoom) - 1) * 360 : 984 / limitZoom(zoom);
 }
 

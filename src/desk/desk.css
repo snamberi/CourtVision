@@ -116,10 +116,12 @@ html.desk:not(#_) {
     & :is(input[type=checkbox], input[type=radio]) { width: 18px; height: 18px; }
     & input[type=range] { height: 24px; }
     & :is([role=tablist]:not(.ph-segments, .ph-tidy-parts, .watch-game *), .stats-view-toggle, .settings-navigation, .ranked-tabs, .holiday-event-tabs, .decade-tabs, .find-positions, .tab-row, .filter-row, .chip-row) { flex-wrap: wrap; & > button { min-height: 34px; font-size: 13.5px; } }
-    & .section-links { gap: 2px; border-bottom: 1px solid var(--menu-line); & > button { min-height: 38px; border: 0; border-radius: 0; background: none; &:hover { color: var(--menu-text); } &:is(.active, [aria-current]) { background: none; color: var(--menu-text); box-shadow: inset 0 -2px var(--menu-accent); } } }
     & th { height: 32px; }
     & td { height: 38px; padding: 3px 10px; }
     & td :is(.link-button, a):only-child { min-height: 28px; }
+    & td button:nth-child(n):not(.link-button) { min-height: 34px; padding: 4px 12px; font-size: 13.5px; }
+    & td.fa-actions { height: auto; flex-wrap: nowrap; }
+    & .newspaper50 button { border-color: currentcolor; background: none; color: inherit; }
     & .link-button:not(td *, p *, li *, span *) { min-height: 32px; }
     & table:is([data-ph-name="1"], [data-ph-name="2"]) :is(th, td) { max-width: none; }
     & table[data-ph-name="2"] :is(th, td):nth-child(1) { width: 40px; min-width: 40px; max-width: 40px; }
@@ -129,6 +131,15 @@ html.desk:not(#_) {
   & .franchise-entry .page-banner:not(.has-corner) { min-height: 84px; & .page-banner-copy { padding: 12px 20px; } & h1 { font-size: 28px; } }
   /* A mode's own banner is a slim strip too, with the way back in its corner. */
   & :is(.menu-banner, .page-banner.has-corner, .page-banner-slim) { min-height: 76px; margin-bottom: 14px; border-bottom-width: 1px; & .page-banner-copy { padding: 12px 20px; } & :is(h1, h2) { font-size: 26px; letter-spacing: -.03em; } & .page-banner-corner { top: 50%; translate: 0 -50%; } }
+}
+/* ---- A player's page and a game's page ---- */
+html.desk:not(#_) {
+  & .player-profile > button:not([class*=ph-]) { justify-self: start; width: auto; }
+  & .profile-quickstats-grid > div { border: 0; border-radius: 12px; background: var(--menu-raised); box-shadow: none; }
+  & .profile-quickstats-grid .qs-value { color: var(--menu-text); font: 700 28px/1.1 var(--ph-num); } & .profile-quickstats-grid .qs-label { font: 600 12px/1.2 var(--menu-font); letter-spacing: 0; }
+  & .gbs-scoreboard { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px 24px; padding: 14px 24px; border-radius: 16px;
+    & > :is(.gbs-linescore, .gbs-controls) { grid-column: 2; } & > .gbs-team { grid-row: 1 / span 3; } & > .gbs-team:first-child { grid-column: 1; } & > .gbs-team:not(:first-child) { grid-column: 3; } }
+  & .ph-watch-side .watch-tabpanel .coach-row { grid-template-columns: minmax(0, 1fr); & label { display: flex; align-items: center; justify-content: space-between; gap: 8px; } & select { min-width: 0; max-width: 70%; } }
 }
 /* ---- Making a player: the wheel or the sliders on the left, the player on the right, on one screen ---- */
 @media (min-width: 1001px) {

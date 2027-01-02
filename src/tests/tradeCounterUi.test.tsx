@@ -22,10 +22,10 @@ describe('trade counter-offers in the Trade page', () => {
     render(<Harness />);
     const theirs = [...them.seasons].sort((a, b) => calculateOverall(b) - calculateOverall(a))[1];
     const mine = [...me.seasons].sort((a, b) => calculateOverall(a) - calculateOverall(b))[0];
-    const labelFor = (id: string) => screen.getByRole('checkbox', { name: `Include ${id} in trade` });
+    const labelFor = (id: string) => screen.getByRole('button', { name: `Put ${id} in the trade` });
     fireEvent.click(labelFor(mine.playerId));
     fireEvent.click(labelFor(theirs.playerId));
-    fireEvent.click(screen.getByRole('button', { name: /Propose Trade/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Propose trade/ }));
     expect(screen.getByRole('group', { name: 'Counter-offer' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Accept counter' }));
     expect(screen.getByText(/Deal done on their terms/)).toBeTruthy();

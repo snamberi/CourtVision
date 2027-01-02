@@ -42,7 +42,7 @@ describe('player presentation and trading privacy', () => {
     expect(screen.queryByText('Force Through (Sandbox)')).toBeNull();
     fireEvent.click(screen.getByLabelText('Show trade values across the league'));
     expect(screen.getAllByText(/their view:/).length).toBeGreaterThan(0);
-    const firstColumn = container.querySelector('.trade-columns')! as HTMLElement;
+    const firstColumn = container.querySelector('.ph-trade-mine')! as HTMLElement;
     expect(within(firstColumn).getAllByText(/value \d/).length).toBeGreaterThan(0);
   });
 });

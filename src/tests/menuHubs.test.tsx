@@ -29,11 +29,11 @@ describe('CourtVision menu', () => {
   it('updates the franchise artwork in place', () => {
     const props = { onOpen: vi.fn(), onContinue: vi.fn(), onResume: vi.fn(), saves: [], busy: null };
     const { rerender } = render(<PlayHub {...props} />);
-    const franchise = screen.getByRole('button', { name: 'Franchise' });
+    const franchise = screen.getByRole('button', { name: /^Franchise ?(Run|Start)/ });
     const sources = new Set<string>();
     for (const { id } of MENU_DESIGNS) {
       rerender(<PlayHub {...props} design={id} />);
-      const card = screen.getByRole('button', { name: 'Franchise' });
+      const card = screen.getByRole('button', { name: /^Franchise ?(Run|Start)/ });
       expect(card).toBe(franchise);
       const src = card.querySelector('img')?.getAttribute('src');
       expect(src).toBeTruthy();
@@ -50,8 +50,8 @@ describe('CourtVision menu', () => {
   it('keeps all seven modes, saved leagues and franchise variants reachable', () => {
     const open = vi.fn(), list = vi.fn();
     render(<PlayHub onOpen={open} onContinue={list} onResume={vi.fn()} saves={[]} busy={null} />);
-    for (const mode of ['Franchise', 'Career Mode', 'League Hunt', 'Survival', 'Story Mode', 'Your Career']) {
-      fireEvent.click(screen.getByRole('button', { name: mode }));
+    for (const [name, mode] of [[/^Franchise ?Run/, 'Franchise'], [/^Career ?Be/, 'Career Mode'], ...['League Hunt', 'Survival', 'Story Mode', 'Your Career'].map(m => [m, m])] as [string | RegExp, string][]) {
+      fireEvent.click(screen.getByRole('button', { name }));
       expect(open.mock.lastCall?.[0].title).toBe(mode);
     }
     fireEvent.click(screen.getByRole('button', { name: 'Saved leagues' }));
@@ -72,7 +72,7 @@ describe('CourtVision menu', () => {
       { id: 'latest', name: 'Active league', createdAt: 1, updatedAt: 3, teamCount: 30 },
     ];
     render(<PlayHub onOpen={vi.fn()} onContinue={list} onResume={resume} saves={saves} busy={null} />);
-    fireEvent.click(screen.getByRole('button', { name: /Resume league Active league/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(resume).toHaveBeenCalledWith('latest');
     expect(list).not.toHaveBeenCalled();
   });

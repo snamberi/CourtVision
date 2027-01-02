@@ -29,6 +29,7 @@ export function PhonePlay({ design, latest, saves, busy, primary, others, status
       </section>}
       <div className={`ph-modes ${latest ? '' : 'is-tall'}`}>{primary.map(entry => <button type="button" key={entry.id} disabled={busy} onClick={() => onOpen(entry)}>
         <img src={menuArt(entry.id, design)} alt="" /><span><strong>{entry.id === 'career' ? 'Career' : entry.title}</strong><small>{entry.id === 'franchise' ? latest ? 'Start a new league' : 'Run an NBA team' : status(entry) || 'Be one player'}</small></span></button>)}</div>
+      {!latest && <button type="button" className="ph-more" disabled={busy} onClick={onContinue}>Saved leagues</button>}
     </div>
     {wide ? <><div className="ph-pane">{goals}</div><div className="ph-wide-more"><h2 className="ph-h">More ways to play</h2>{tiles}{extras}</div></> : <div className="ph-pane">
       <SegmentView label="More to play" current={part} onPick={setPart} items={[{ id: 'goals', label: 'Today' }, { id: 'modes', label: 'More modes' }, { id: 'extras', label: 'Extras' }]}>

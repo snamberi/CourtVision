@@ -75,8 +75,9 @@ it('shows all of it on the pages', () => {
   screen.getByLabelText(`Cash from ${me.name} goes to`);
   cleanup();
   render(<TradePage {...props} onSelectPlayer={() => {}} sandboxMode={false} />);
+  fireEvent.click(screen.getAllByText('Picks and cash')[0]);
   fireEvent.change(screen.getByLabelText(`Cash from ${me.name}`), { target: { value: '2' } });
-  screen.getAllByText(/Draft picks and cash · 1 selected/);
+  screen.getByRole('button', { name: 'Take $2M cash out' });
   cleanup();
   const p = [...me.seasons].find(s => owed(extras.capSettings, s, extras.contracts[s.playerId]))!;
   render(<WaivePanel {...props} team={me} onSelectPlayer={() => {}} />);
