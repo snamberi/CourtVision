@@ -1,5 +1,5 @@
 /**
- * Keeps every page of the game short on a phone without rewriting each one. While a phone layout shows, it watches the
+ * Keeps every page of the game short, on a phone and on a computer, without rewriting each one. It watches the
  * open page and, after each change:
  *  - a list or table longer than two screens shows its first rows, with "Show 20 more" and "Show all" under it;
  *  - a long page made of two or more headed parts gets a row of tabs and shows one part at a time (turned, the tabs stand
@@ -7,11 +7,13 @@
  *  - a table whose buttons would stand off the edge of the screen becomes a stack of cards, one for each row;
  *  - a long paragraph shows two lines, and a tap opens it.
  * It only sets `data-ph-*` attributes, which the styles in tidy.css read, and adds its own button rows beside React's
- * nodes; it never moves or removes one of React's. Everything it added is taken away again on a computer.
+ * nodes; it never moves or removes one of React's. A computer shows longer lists and never gets the cards.
  */
 /** Whatever holds a whole page: most have a <main>, the older modes a plain box. */
 const PAGE = 'main, .hunt, .extras-room';
-const FIRST = 12, STEP = 20, LONG_LIST = 16;
+/** A computer shows more at once, so it cuts later. */
+const wide = () => document.documentElement.classList.contains('desk');
+const first = () => wide() ? 20 : 12, step = () => wide() ? 50 : 20;
 /** Pages and parts that already have a phone layout of their own. */
 const OWN = '.ph-panes, .ph-sheet, .ph-top, .ph-bar, [data-ph-own], .play-menu, svg, canvas';
 /** Rows that stay in view however far down the list they are: your team, your player, the open row. */
@@ -39,7 +41,7 @@ function repeats(items: Element[]) {
 }
 
 function tidyList(list: HTMLElement) {
-  const items = rows(list), limit = limits.get(list) ?? FIRST, table = list.tagName === 'TBODY';
+  const items = rows(list), limit = limits.get(list) ?? first(), table = list.tagName === 'TBODY';
   // A second table row that only opens the one above it (details) counts with it.
   let shown = 0, hidden = 0;
   for (const item of items) {
@@ -48,7 +50,7 @@ function tidyList(list: HTMLElement) {
     if (off) hidden++; else shown++;
   }
   let more = lists.get(list);
-  if (!hidden && limit === FIRST) { more?.remove(); lists.delete(list); return; }
+  if (!hidden && limit === first()) { more?.remove(); lists.delete(list); return; }
   if (!more) { more = host('more'); lists.set(list, more); }
   const after = table ? list.closest('table')! : list, wrap = table && after.parentElement && rows(after.parentElement).length === 1 && after.parentElement.tagName !== 'MAIN' ? after.parentElement : after;
   if (more.previousElementSibling !== wrap) wrap.after(more);
@@ -56,14 +58,14 @@ function tidyList(list: HTMLElement) {
   if (more.dataset.state === state) return;
   more.dataset.state = state;
   const show = (n: number) => () => { limits.set(list, n); tidyList(list); again(); };
-  more.replaceChildren(...(hidden ? [...(hidden > STEP ? [button(`Show ${STEP} more`, show(limit + STEP))] : []), button(`Show all ${items.length}`, show(Infinity))]
-    : [button('Show fewer', () => { show(FIRST)(); list.scrollIntoView({ block: 'nearest' }); })]));
+  more.replaceChildren(...(hidden ? [...(hidden > step() ? [button(`Show ${step()} more`, show(limit + step()))] : []), button(`Show all ${items.length}`, show(Infinity))]
+    : [button('Show fewer', () => { show(first())(); list.scrollIntoView({ block: 'nearest' }); })]));
 }
 
 const ACT = 'button.primary, button.page-main';
 const HEAD = 'h2, h3, h4, legend, .section-label, .page-section-title';
 /** The top of a page, which stays over every part. */
-const HERO = 'header, .page-banner, .profile-header, .franchise-identity, [class*="-hero"]';
+const HERO = '[data-ph-hero], header, .page-banner, .profile-header, .franchise-identity, [class*="-hero"]';
 /** What most people open a page for, when it is not the page's first part. */
 const BEST: [RegExp, string][] = [[/\/editor\b/, 'Stats']];
 /** A part's title, when it stands at the top of the part. */
@@ -139,6 +141,8 @@ function findColumn(main: HTMLElement): HTMLElement | null {
   return best;
 }
 
+/** An old dark-blue fade behind a panel, with no picture in it: on a computer it goes flat like the rest. */
+const darkFade = (image: string) => wide() && /^(linear|radial)-gradient/.test(image) && !/url\(/.test(image) && [...image.matchAll(/rgba?\(([\d.]+), ([\d.]+), ([\d.]+)/g)].every(([, r, g, b]) => +r + +g + +b < 260);
 let dressed = new WeakSet<Element>();
 /** Marks the panels and the smallest print, so tidy.css can give all of them one shape and a readable size. */
 function dress(page: HTMLElement) {
@@ -154,7 +158,7 @@ function dress(page: HTMLElement) {
       const boxed = ['Top', 'Right', 'Bottom', 'Left'].every(side => parseFloat(style.getPropertyValue(`border-${side.toLowerCase()}-width`)) > 0);
       if (boxed || style.boxShadow !== 'none') {
         const [r, g, b, a = 1] = (style.backgroundColor.match(/[\d.]+/g) ?? []).map(Number);
-        marks.push([el, 'data-ph-panel', boxed && style.backgroundImage === 'none' && a > .5 && r + g + b < 190 && !el.parentElement!.closest('[data-ph-panel]') ? 'flat' : '']);
+        marks.push([el, 'data-ph-panel', boxed && (style.backgroundImage === 'none' && a > .5 && r + g + b < 190 || darkFade(style.backgroundImage)) && !el.parentElement!.closest('[data-ph-panel]') ? 'flat' : '']);
       }
     }
   }
@@ -235,15 +239,15 @@ function tidy() {
         if (column && column !== known && column.contains(known)) { dropColumn(known); tidyColumn(column); } else tidyColumn(known);
       } else if (page.scrollHeight > (page.matches('.ph-main') ? screen * 2 : Math.max(screen * 2, 1500)) && !page.querySelector('[data-ph-own], .ph-panes')) { const column = findColumn(page); if (column) tidyColumn(column); }
     }
-    if (page.matches(PAGE)) dock(page);
+    if (page.matches(PAGE) && !wide()) dock(page);
     for (const list of page.querySelectorAll<HTMLElement>('tbody, ul, ol, div, section')) {
       if (list.hasAttribute('data-ph-host') || list.closest(OWN)) continue;
       if (lists.has(list)) { tidyList(list); continue; }
-      if (list.childElementCount < LONG_LIST || !visible(list) || list.offsetHeight < screen * 1.6 || columns.has(list)) continue;
+      if (list.childElementCount < (wide() ? 26 : 16) || !visible(list) || list.offsetHeight < screen * 1.6 || columns.has(list)) continue;
       if (repeats(rows(list))) tidyList(list);
     }
-    for (const p of page.querySelectorAll<HTMLElement>('p')) if (!p.hasAttribute('data-ph-long') && !p.closest(OWN) && !p.closest('article, blockquote, [role=dialog], button, li, .story-main, .yc-message') && !p.querySelector('button, input, select') && (p.textContent?.length ?? 0) > 170) p.setAttribute('data-ph-long', '');
-    for (const table of page.querySelectorAll<HTMLTableElement>('table')) if (!table.closest(OWN)) { card(table); scrolls(table); }
+    for (const p of page.querySelectorAll<HTMLElement>('p')) if (!p.hasAttribute('data-ph-long') && !p.closest(OWN) && !p.closest('article, blockquote, [role=dialog], button, li, .story-main, .yc-message') && !p.querySelector('button, input, select') && (p.textContent?.length ?? 0) > 170 && parseFloat(getComputedStyle(p).paddingBottom || '0') < 4) p.setAttribute('data-ph-long', '');
+    for (const table of page.querySelectorAll<HTMLTableElement>('table')) if (!table.closest(OWN)) { if (!wide()) card(table); scrolls(table); }
     // Last, so the rows that were just put away cost nothing.
     dress(page);
   }

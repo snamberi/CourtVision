@@ -49,11 +49,11 @@ export function RecordsPage({ league, extras, onSelectPlayer }: { league: League
     <button role="tab" aria-selected={view === 'leaders'} className={view === 'leaders' ? 'active' : ''} onClick={() => setView('leaders')}>All-Time Leaders</button>
   </div>;
   if (view === 'leaders') return <div className="records-page">
-    <span className="pixel-eyebrow">EVERY PLAYER, EVER</span><h2>All-Time Leaders</h2>{views}
+    <span className="pixel-eyebrow">EVERY PLAYER, EVER</span><h2 className="page-old-title">All-Time Leaders</h2>{views}
     <AllTimeLeaders league={league} extras={extras} onSelectPlayer={onSelectPlayer} />
   </div>;
   return <div className="records-page">
-    <span className="pixel-eyebrow">THE RECORD BOOK</span><h2>League Records</h2>{views}
+    <span className="pixel-eyebrow">THE RECORD BOOK</span><h2 className="page-old-title">League Records</h2>{views}
     <p className="hint-text">{records.length} records, {held} set so far. Single-game records are tracked from every game played since this update; season, career, playoff and award records use every archived season, including retired players.</p>
     {league.historical && <p className="hint-text">Historical league: season and career records include the imported real seasons of players who are in this league. {preStartCount(league) > 0 ? `That includes the ${preStartCount(league).toLocaleString()} players who retired before it started.` : 'Players who retired before it started are not in the record book — load them from NBA History.'} Seasons that did not record a stat (e.g. steals before 1974) never count toward that stat's records.</p>}
     <div className="records-controls">

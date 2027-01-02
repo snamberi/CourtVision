@@ -1,8 +1,8 @@
 /*
  * One look for every page that has no phone layout of its own: the page kit's panels, tables, buttons and fields, a step
- * larger and flatter, and the short lists and part tabs that tidy.ts sets up. Phones only.
+ * larger and flatter, and the short lists and part tabs that tidy.ts sets up. Computers share the look (`:is(.phone, .desk)`), a step smaller (desk.css).
  */
-html.phone:not(#_) {
+html:is(.phone, .desk):not(#_) {
   & [data-ph-off], & [data-ph-off-part] { display: none !important; }
   /* The tab already says it. */
   & [data-ph-column] > :is(h2, h3, h4)[data-ph-title]:not(:has(button, select, input, small, a)) { display: none; }
@@ -25,10 +25,10 @@ html.phone-side:not(#_) {
 }
 
 /* ==== The page kit on a phone ==== */
-html.phone:not(#_) {
+html:is(.phone, .desk):not(#_) {
   & [data-ph-print] { font-size: 12px !important; letter-spacing: 0; }
   & [data-ph-panel] { border-width: 1px; border-radius: 14px; box-shadow: none; }
-  & [data-ph-panel=flat] { border-color: var(--menu-line); background-color: var(--menu-surface); }
+  & [data-ph-panel=flat] { border-color: var(--menu-line); background: var(--menu-surface); }
   & :is(main, .hunt, .extras-room) {
     font-family: var(--menu-font);
     & :is(h1, h2, h3, h4, h5, h6) { font-family: var(--menu-font); letter-spacing: -.02em; text-shadow: none; text-transform: none; }
@@ -132,7 +132,7 @@ html.phone-side:not(#_) {
 }
 
 /* The older modes read their colours and type from older names: on a phone all of them point at the menu's. */
-html.phone:not(#_) body :is(main, .hunt, .extras-room, .cv-modal) {
+html:is(.phone, .desk):not(#_) body :is(main, .hunt, .extras-room, .cv-modal) {
   --bg: var(--menu-page);
   --panel: var(--menu-surface);
   --panel-2: var(--menu-raised);
@@ -201,7 +201,7 @@ html.phone:not(#_) table[data-ph-cards]:not(#_) {
 html.phone-side:not(#_) table[data-ph-cards]:not(#_) tbody { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 html.phone:not(#_) .cc-layout { grid-template-columns: minmax(0, 1fr); & .cc-main { min-width: 0; grid-template-columns: minmax(0, 1fr); } & .cc-kinds { min-width: 0; max-width: 100%; flex-wrap: wrap; } }
 html.phone:not(#_) main :is(select, input) { max-width: 100%; box-sizing: border-box; }
-html.phone:not(#_) table[data-ph-scroll]:not([data-ph-cards]) { display: block; width: auto; min-width: 0; max-width: 100%; overflow-x: auto; }
+html:is(.phone, .desk):not(#_) table[data-ph-scroll]:not([data-ph-cards]) { display: block; width: auto; min-width: 0; max-width: 100%; overflow-x: auto; }
 html.phone:not(#_) .cmp-selectors { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; & select { min-width: 0; width: 100%; } }
 html.phone:not(#_) .yt-header { display: block; & > .rating-row { display: grid; grid-template-columns: auto minmax(0, 1fr) 56px; align-items: center; gap: 12px; max-width: none !important; margin-top: 8px; } }
 html.phone:not(#_) .th-sort { font-size: 12px; }

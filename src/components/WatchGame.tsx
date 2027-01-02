@@ -1,4 +1,4 @@
-import { usePhone } from '../phone/screen';
+import { readScreen, usePhone } from '../phone/screen';
 import { Segments } from '../phone/Segments';
 import { PhoneWatchBar } from '../phone/PhoneWatchBar';
 import { rivalText } from '../simulation/engine/rivalCoach';
@@ -164,7 +164,7 @@ export function WatchGame({game,home,away,homeRoster=EMPTY_ROSTER,awayRoster=EMP
     try { localStorage.setItem('cv-watch-zoom', String(n)); } catch { /* Session only */ }
   };
   // Respect a returning viewer's choice, including the fixed full-court view.
-  const [camera,setCameraState]=useState<CourtCamera>(()=>{try{const v=localStorage.getItem('cv-court-camera');return v==='full'||v==='broadcast'||v==='follow'?v:'broadcast';}catch{return 'broadcast';}});
+  const [camera,setCameraState]=useState<CourtCamera>(()=>{try{const v=localStorage.getItem('cv-court-camera');return v==='full'||v==='broadcast'||v==='follow'?v:readScreen()==='wide'?'full':'broadcast';}catch{return 'broadcast';}});
   const setCamera=(c:CourtCamera)=>{setCameraState(c);try{localStorage.setItem('cv-court-camera',c);}catch{/* storage blocked */}};
   const [sprites,setSpritesState]=useState<CourtSprites>(()=>{try{return localStorage.getItem('cv-court-sprites')==='v2'?'v2':'native';}catch{return 'native';}});
   const setSprites=(v:CourtSprites)=>{setSpritesState(v);try{localStorage.setItem('cv-court-sprites',v);}catch{/* storage blocked */}};

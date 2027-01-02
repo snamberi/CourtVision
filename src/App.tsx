@@ -531,7 +531,7 @@ function App() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importMessage, setImportMessage] = useState<string | null>(null);
   const phone = usePhone();
-  useEffect(() => phone ? startTidy() : undefined, [phone]);
+  useEffect(() => startTidy(), [phone]);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => window.matchMedia('(max-width: 900px)').matches);
   const [viewedGameId, setViewedGameId] = useState<string | null>(null);
   const [watchNextResult, setWatchNextResult] = useState(false);

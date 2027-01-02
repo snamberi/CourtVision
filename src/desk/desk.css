@@ -58,15 +58,17 @@ html.desk:not(#_) {
 
   /* ---- Watching: the court, one row of buttons, and one panel beside it ---- */
   & .app-shell:has(.watch-game) :is(.games-strip, .sidebar:not(.collapsed)) { display: none; }
-  & .app-shell:has(.watch-game) .app-body > main { padding: 14px 20px 20px; & > * { max-width: none; } }
-  & .watch-game.watch-broadcast { display: grid; grid-template-columns: minmax(0, 1fr) 350px; grid-template-rows: auto auto minmax(0, 1fr); gap: 0 18px; max-width: none; }
+  & .app-shell:has(.watch-game) .app-body > main { padding: 12px 12px 16px; & > * { max-width: none; } }
+  & .watch-game.watch-broadcast { display: grid; grid-template-columns: minmax(0, 1fr) 288px; grid-template-rows: auto auto minmax(0, 1fr); gap: 0 12px; max-width: none; }
   & .watch-game > * { grid-column: 1; }
-  & .watch-game .watch-stage { justify-self: center; width: min(100%, calc((100dvh - 200px) * 16 / 9)); border-radius: 14px; overflow: hidden; }
+  & .watch-game .watch-stage { justify-self: center; width: min(100%, calc((100dvh - 150px) * 16 / 9)); border-radius: 14px; overflow: hidden; }
   & .ph-watch-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; padding-top: 10px; }
   & .ph-watch-keys { flex: none; gap: 4px; & button { flex: none; width: 52px; min-height: 46px; cursor: pointer; &:hover:not(:disabled) { background: var(--menu-raised); } } & .is-main { width: 92px; } & .is-skip { width: 110px; } & .is-main:hover:not(:disabled) { background: var(--menu-accent); filter: brightness(1.08); } }
   & .ph-watch-keys .ph-only-side { display: grid; }
   & .ph-call { flex: 1 1 240px; min-height: 0; margin: 0; font-size: 15px; }
   & .ph-watch-side { grid-column: 2; grid-row: 1 / span 9; max-height: calc(100dvh - 100px); overflow-y: auto; scrollbar-width: thin; }
+  & .ph-watch-side .ph-segments button { padding: 0 2px; font-size: 13px; }
+  & .ph-watch-side :is(td, th) { padding-inline: 4px; }
   & .ph-watch-side > .ph-segments { position: sticky; z-index: 3; top: 0; }
   & .watch-game[data-big] { grid-template-columns: minmax(0, 1fr) 0; & .ph-watch-side { display: none; } }
 
@@ -99,6 +101,49 @@ html.desk:not(#_) {
   /* ---- Notes: small, in the corner the Play button left ---- */
   & .toast-stack { inset: auto 20px 20px auto; width: min(380px, calc(100vw - 40px)); }
   & .level-up.level-up-corner { inset: 64px 24px auto auto; max-width: 420px; }
+}
+/* ---- Every other page: the phone's shared look (tidy.css), a step smaller ---- */
+html.desk:not(#_) {
+  & [data-ph-long]:not([data-ph-long=open]) { -webkit-line-clamp: 1; position: relative; padding-right: 48px; &::after { content: 'More'; position: absolute; right: 0; top: 0; color: var(--menu-accent); font-weight: 650; } }
+  & .ph-tidy-more { justify-content: center; & button { flex: 0 1 auto; min-height: 38px; padding: 0 18px; font-size: 14px; cursor: pointer; } }
+  & .ph-tidy-parts { top: -18px; gap: 4px; margin: 0 0 14px; padding: 6px 0; border-bottom: 1px solid var(--menu-line); & button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 9px; background: none; cursor: pointer; } & button:hover { background: var(--menu-raised); } & button[aria-selected=true] { background: var(--menu-raised); color: var(--menu-text); } }
+  & [data-ph-panel] { border-radius: 12px; }
+  & :is(main, .hunt, .extras-room) {
+    & :is(h2, h3) { font-size: 18px; }
+    & button:not(.link-button, [role=tab], [class*=avatar], .ph-panes *) { min-height: 36px; border-radius: 9px; font-size: 14px; }
+    & button:is(.primary, .page-main):not(.link-button) { min-height: 42px; font-size: 15px; }
+    & :is(input:not([type=checkbox], [type=radio], [type=range], [type=color]), select, textarea) { min-height: 38px; border-radius: 9px; font-size: 14.5px; }
+    & :is(input[type=checkbox], input[type=radio]) { width: 18px; height: 18px; }
+    & input[type=range] { height: 24px; }
+    & :is([role=tablist]:not(.ph-segments, .ph-tidy-parts, .watch-game *), .stats-view-toggle, .settings-navigation, .ranked-tabs, .holiday-event-tabs, .decade-tabs, .find-positions, .tab-row, .filter-row, .chip-row) { flex-wrap: wrap; & > button { min-height: 34px; font-size: 13.5px; } }
+    & .section-links { gap: 2px; border-bottom: 1px solid var(--menu-line); & > button { min-height: 38px; border: 0; border-radius: 0; background: none; &:hover { color: var(--menu-text); } &:is(.active, [aria-current]) { background: none; color: var(--menu-text); box-shadow: inset 0 -2px var(--menu-accent); } } }
+    & th { height: 32px; }
+    & td { height: 38px; padding: 3px 10px; }
+    & td :is(.link-button, a):only-child { min-height: 28px; }
+    & .link-button:not(td *, p *, li *, span *) { min-height: 32px; }
+    & table:is([data-ph-name="1"], [data-ph-name="2"]) :is(th, td) { max-width: none; }
+    & table[data-ph-name="2"] :is(th, td):nth-child(1) { width: 40px; min-width: 40px; max-width: 40px; }
+    & table[data-ph-name="2"] :is(th, td):nth-child(2) { left: 40px; }
+    & tbody tr:hover:nth-child(n) > td { background-color: var(--menu-raised); }
+  }
+  & .franchise-entry .page-banner:not(.has-corner) { min-height: 84px; & .page-banner-copy { padding: 12px 20px; } & h1 { font-size: 28px; } }
+  /* A mode's own banner is a slim strip too, with the way back in its corner. */
+  & :is(.menu-banner, .page-banner.has-corner, .page-banner-slim) { min-height: 76px; margin-bottom: 14px; border-bottom-width: 1px; & .page-banner-copy { padding: 12px 20px; } & :is(h1, h2) { font-size: 26px; letter-spacing: -.03em; } & .page-banner-corner { top: 50%; translate: 0 -50%; } }
+}
+/* ---- Making a player: the wheel or the sliders on the left, the player on the right, on one screen ---- */
+@media (min-width: 1001px) {
+  html.desk:not(#_) .career-workspace:has(> .cv-builder > .cv-tools) {
+    & > .arena-heading { min-height: 44px; margin: 0 0 8px; & h1 { font-size: 26px; } }
+    & > .cv-builder { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); grid-auto-rows: min-content; gap: 10px 24px; align-items: start; padding: 16px 20px; text-align: left;
+      & > * { grid-column: 1; margin: 0; }
+      & > .cv-steps { display: none; }
+      & .cv-builder-head { text-align: left; & .pixel-eyebrow { display: none; } & h2 { margin: 0; } }
+      & .cv-tools { justify-content: flex-start; gap: 8px; & .cv-spin-btn { flex: 1 1 100%; min-height: 50px; font-size: 18px; } & button { flex: 1 1 auto; } }
+      & .cv-build-grid { display: contents; }
+      & .cv-build-grid > .cv-landed-col { grid-column: 1; }
+      & .cv-build-grid > :not(.cv-landed-col) { grid-column: 2; grid-row: 1 / span 12; width: 100%; max-width: 560px; margin: 0 auto; }
+    }
+  }
 }
 /* The Play button lives in the top bar. */
 @media (min-width: 901px) {
